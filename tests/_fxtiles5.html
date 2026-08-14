@@ -1,0 +1,54 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><base href="../"><title>#110 — do the Colour &amp; Light tiles show anything</title>
+<style>
+  html,body{margin:0;background:#0d1418;color:#dfe8ec;font:12px/1.55 ui-monospace,monospace}
+  pre{padding:12px;white-space:pre-wrap}
+  .grid{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 12px}
+  .cell{width:96px;text-align:center;font-size:9px;color:#9fb4bd}
+  canvas{width:88px;height:88px;border-radius:8px;background:#111;display:block}
+</style></head><body>
+<pre id="out">painting…</pre>
+<div class="grid" id="g"></div>
+<script src="js/settings.js"></script>
+<script src="js/screen.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/eases.js"></script>
+<script src="js/masks.js"></script>
+<script src="js/behaviors.js"></script>
+<script src="js/media.js"></script>
+<script src="js/blend-modes.js"></script>
+<script src="js/compositor.js"></script>
+<script src="js/fx-registry.js"></script>
+<script src="js/fx-presets.js"></script>
+<script src="js/fx-thumbs.js"></script>
+<script>
+/* #110, sixth measurement — with FM.fxThumbs.queueState() the state is finally readable instead of
+   inferred. Mount the whole category and watch the queue itself. */
+(async function () {
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const out = [];
+  const say = s => { out.push(s); document.getElementById('out').textContent = out.join('\n'); };
+  let renders = 0;
+  const realRender = FM.renderScene;
+  FM.renderScene = function () { renders++; return realRender.apply(this, arguments); };
+  const grid = document.getElementById('g');
+  const regs = FM.fxRegistry.byCategory('color').filter(Boolean);
+  const cvs = regs.map(reg => {
+    const d = document.createElement('div'); d.className = 'cell';
+    const cv = document.createElement('canvas'); cv.className = 'fxb-thumb-cv'; d.appendChild(cv);
+    const cap = document.createElement('div'); cap.textContent = reg.type; d.appendChild(cap);
+    grid.appendChild(d); FM.fxThumbs.mount(cv, reg.type); return cv;
+  });
+  const q0 = FM.fxThumbs.queueState();
+  say('right after mounting ' + regs.length + ': ' + JSON.stringify(q0));
+  for (let i = 1; i <= 40; i++) {
+    await sleep(250);
+    if (i % 8 === 0) {
+      const q = FM.fxThumbs.queueState();
+      say((i / 4) + 's  ready ' + cvs.filter(c => c.classList.contains('ready')).length +
+          '  renders ' + renders + '  ' + JSON.stringify(q));
+    }
+  }
+  window.__done = true;
+})();
+</script></body></html>

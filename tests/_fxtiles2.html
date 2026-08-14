@@ -36,7 +36,7 @@
   const slow = [], never = [];
   for (const reg of regs) {
     const d = document.createElement('div'); d.className = 'cell';
-    const cv = document.createElement('canvas');
+    const cv = document.createElement('canvas'); cv.className = 'fxb-thumb-cv';
     d.appendChild(cv);
     const cap = document.createElement('div'); cap.textContent = reg.type; d.appendChild(cap);
     grid.appendChild(d);
