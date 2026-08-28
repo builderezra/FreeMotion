@@ -60,10 +60,15 @@ async function run(w){
        pivots around, which is nothing for a group because applyLayerTransform never reads its anchor.
        Without this line the probe would keep re-enacting the ORIGINAL maths and reporting the bug as
        if nothing had been fixed — the same trap the #626 probe fell into. */
-    var anchorIsLive = g.type !== 'group';
-    var asz = anchorIsLive ? FM.layerSize(g) : { w: 0, h: 0 };
+    /* Mirrors the shipped rule. Since #630 the renderer DOES pivot a group, so anchorPivotBox returns
+       the members' bounds and the compensation is live again — the promise "the layer stays where it
+       is" must still hold, which is what this probe re-checks. */
+    var asz = FM.anchorPivotBox(g);
+    var isGroupPivot = (g.type === 'group');
     var eff = (FM.evalProp(g.transform.scale,0)||1);
-    var dx = (nx-oldX)*asz.w*eff, dy = (ny-oldY)*asz.h*eff;
+    // mirrors the shipped law: a group compensates by (R.S - 1).delta, zero at scale 1
+    var dx = (nx-oldX)*asz.w*(isGroupPivot ? 1 : eff), dy = (ny-oldY)*asz.h*(isGroupPivot ? 1 : eff);
+    if (isGroupPivot) { dx = dx*eff - dx; dy = dy*eff - dy; }
     FM.shiftTransform(g,'x', Math.round((FM.evalProp(g.transform.x,0)||0)+dx), 0);
     FM.shiftTransform(g,'y', Math.round((FM.evalProp(g.transform.y,0)||0)+dy), 0);
     await new Promise(function(r){ setTimeout(r,300); });
