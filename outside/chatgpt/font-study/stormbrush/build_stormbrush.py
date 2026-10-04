@@ -16,6 +16,9 @@ from shapely.ops import unary_union
 HERE=Path(__file__).resolve().parent
 ROOT=next(parent for parent in HERE.parents if (parent/'index.html').exists())
 ASSET_DIR=HERE if HERE.parent.name=='font-study' else HERE.parent
+TTF_DIR=HERE if HERE.parent.name=='font-study' else HERE/'fonts'
+SPECIMEN_PATH=HERE/('specimen.png' if HERE.parent.name=='font-study' else 'fm-stormbrush-preview.png')
+COMPARISON_PATH=HERE/('comparison.png' if HERE.parent.name=='font-study' else 'fm-stormbrush-comparison.png')
 
 def cubic(a,b,c,d,steps=25):
     return [((1-t)**3*a[0]+3*(1-t)**2*t*b[0]+3*(1-t)*t*t*c[0]+t**3*d[0],
@@ -513,7 +516,8 @@ def build(style):
         pos W a -25; pos W o -23; pos Y a -31; pos Y o -33;
         pos L T -31; pos L Y -30; pos P a -22;
     } kern;''')
-    path=HERE/('fm-stormbrush-'+style.lower()+'.ttf');f.save(path)
+    TTF_DIR.mkdir(parents=True,exist_ok=True)
+    path=TTF_DIR/('fm-stormbrush-'+style.lower()+'.ttf');f.save(path)
     f.flavor='woff2';f.save(ASSET_DIR/('fm-stormbrush-'+style.lower()+'.woff2'))
     return path
 
@@ -553,7 +557,7 @@ def specimen(regular,bold):
     d.text((48,2305),'LIGATURES AND SYMBOLS / 34 px regular',font=label,fill='#a4a498')
     d.text((48,2350),'Æ æ Œ œ ß Ð ð Þ þ € £ ¥ ¢ © ® °',font=ImageFont.truetype(regular,34),fill='#c7dbee')
     d.text((48,2415),'“Brush” — €25… ¿Sí? ¡Sí!',font=ImageFont.truetype(bold,32),fill='#f6b879')
-    img.save(HERE/'specimen.png')
+    img.save(SPECIMEN_PATH)
     comparison=Image.new('RGB',(1450,510),'#f2ede1');c=ImageDraw.Draw(comparison)
     c.text((48,20),'ACTUAL-SIZE COMPARISON / STORM FIRE',font=label,fill='#56636b')
     with tempfile.TemporaryDirectory(prefix='stormbrush-comparison-') as tmp:
@@ -564,7 +568,7 @@ def specimen(regular,bold):
         for i,(title,path) in enumerate(rows):
             y=75+i*100;c.text((48,y),title+' / 48 px',font=label,fill='#56636b')
             c.text((390,y-12),'STORM FIRE',font=ImageFont.truetype(path,48),fill='#152128')
-    comparison.save(HERE/'comparison.png')
+    comparison.save(COMPARISON_PATH)
 
 if __name__=='__main__':
     regular,bold=build('Regular'),build('Bold');specimen(regular,bold)
