@@ -15,6 +15,17 @@ const reset=(c,px)=>{ c.setTransform(px/100,0,0,px/100,0,0); c.globalAlpha=1; c.
 const sheet=(w,h)=>{ const C=document.createElement('canvas'); C.width=w; C.height=h===undefined?w:h; return [C,C.getContext('2d')]; };
 /* a canvas that is drawn once and read once: kept in memory, where the one getImageData costs a tenth of a GPU read-back */
 const sheetR=(w,h)=>{ const C=document.createElement('canvas'); C.width=w; C.height=h===undefined?w:h; return [C,C.getContext('2d',{willReadFrequently:true})]; };
+/* A picture that prepares a lot in make() prepares it as a generator instead (#1253, 17 Nov: on the laptop Soften Skin took 0.6 s,
+   Lens Blur 0.36 s, Sharpen 0.34 s and Temporal Denoise 0.29 s, each inside one frame). stage(gen) runs it to the end at once
+   (finish) or a few milliseconds at a time (step(ms), true once it is done). make() hands back its draw function with draw.step, so
+   the app can build it between frames and opening a menu never freezes; a draw before it is done finishes it there and then, which
+   is exactly what make() used to do, so every other caller (the picture page, truth.html, the suite's oracle) gets the same pixels.
+   Every yield is only a place the work may pause: no number changes. */
+const stage=gen=>{ let done=false, val, last='';
+  const run=ms=>{ if(done) return true; const t0=performance.now();
+    for(;;){ const r=gen.next(); if(r.done){ done=true; val=r.value; return true; } last=r.value; if(performance.now()-t0>=ms) return false; } };
+  return { step:ms=>run(Math.max(0,+ms||0)), finish:()=>{ run(Infinity); return val; }, done:()=>done, last:()=>last }; };
+const drain=g=>{ let r; do r=g.next(); while(!r.done); return r.value; };
 const settle=p=>p<=0?0:p>=1?1:1-Math.pow(2,-8.5*p)*Math.cos(p*9.5);
 function tab(c,x,y,txt,s,bg,fg){ c.font=MONO(s); const w=c.measureText(txt).width; c.fillStyle=bg; c.fillRect(x,y,w+s*.9,s*1.5); c.fillStyle=fg; c.textBaseline='middle'; c.textAlign='left'; c.fillText(txt,x+s*.45,y+s*.8); return w+s*.9; }
 function put(W,H,data){ const [C,x]=sheet(W,H), im=x.createImageData(W,H); im.data.set(data); x.putImageData(im,0,0); return C; }
@@ -78,12 +89,16 @@ window.FX_TILES.push(
       if(!rim) leg(0); arm(1);
       x.beginPath(); x.arc(X+1,top+3.6,3.4,0,TAU); x.fill();
     };
+    /* everything below depends on nothing in px: a generator, so it can be built between frames (stage, above) */
+    const build=function*(){
     const [BG,bg]=sheet(N); bg.setTransform(S,0,0,S,0,0); scene(bg);
     const [AT,at]=sheetR(N,N*NF);
     for(let f=0;f<NF;f++){ const X=walkX(f), ph=f/NF*TAU*3.5;
       at.setTransform(1,0,0,1,0,0); at.drawImage(BG,0,f*N);
-      at.setTransform(S,0,0,S,0,f*N); at.save(); at.translate(-.5,-.4); walker(at,X,ph,'#7a4e2c',true); at.restore(); walker(at,X,ph,'#0d0b0a'); }
+      at.setTransform(S,0,0,S,0,f*N); at.save(); at.translate(-.5,-.4); walker(at,X,ph,'#7a4e2c',true); at.restore(); walker(at,X,ph,'#0d0b0a'); if((f&7)===7) yield 'atlas'; }
+    yield 'atlas';
     const src=at.getImageData(0,0,N,N*NF).data;
+    yield 'read';
     const n=N*N, out=new Uint8ClampedArray(n*4*NF), prev=new Float32Array(n*3), prevC=new Float32Array(n*3), cur=new Float32Array(n*3);
     const bc=new Float32Array(GW*GW), bh=new Float32Array(GW*GW), mk=new Float32Array(GW*GW);
     const nl=new Float32Array(GN*GN), nb=new Float32Array(GN*GN), nr=new Float32Array(GN*GN);
@@ -100,26 +115,31 @@ window.FX_TILES.push(
     for(let s=-WARM;s<NF;s++){
       const f=(s+NF)%NF, o=f*n*4, R=rng(500+f);
       for(let i=0;i<GN*GN;i++){ nl[i]=(R()+R()-1)*2.449*32; nb[i]=(R()+R()-1)*2.449*6; nr[i]=(R()+R()-1)*2.449*6; }
-      up(nl,FL); up(nb,FB); up(nr,FC);
+      up(nl,FL); up(nb,FB); up(nr,FC); yield 'denoise';
       for(let y=0;y<N;y++){ for(let x=0;x<N;x++){ const j=y*N+x, i=o+j*4, L=FL[j], cb=FB[j], cr=FC[j];
         let v=src[i]+L+1.402*cr; cur[j*3]=v<0?0:v>255?255:Math.round(v);
         v=src[i+1]+L-.344*cb-.714*cr; cur[j*3+1]=v<0?0:v>255?255:Math.round(v);
         v=src[i+2]+L+1.772*cb; cur[j*3+2]=v<0?0:v>255?255:Math.round(v); } }
+      yield 'denoise';
       if(s>=0) for(let y=0;y<N;y++) for(let x=0;x<SPLIT;x++){ const j=y*N+x, i=o+j*4; out[i]=cur[j*3]; out[i+1]=cur[j*3+1]; out[i+2]=cur[j*3+2]; out[i+3]=255; }
       if(s>-WARM){
         bc.fill(0); bh.fill(0);
         for(let y=0;y<N;y++){ const by=BI[y]*GW; for(let x=0;x<N;x++){ const j=y*N+x, i=o+j*4, b=by+BI[x]; bc[b]+=.299*src[i]+.587*src[i+1]+.114*src[i+2]; bh[b]+=.299*prevC[j*3]+.587*prevC[j*3+1]+.114*prevC[j*3+2]; } }
-        for(let b=0;b<GW*GW;b++){ const dl=Math.abs(bc[b]-bh[b])/(BW*BW); mk[b]=dl>=THR?0:1-dl/THR; }
+        for(let b=0;b<GW*GW;b++){ const dl=Math.abs(bc[b]-bh[b])/(BW*BW); mk[b]=dl>=THR?0:1-dl/THR; } yield 'denoise';
         for(let y=0;y<N;y++){ const y0=I0[y]*GW, y1=I1[y]*GW, fy=FW[y];
           for(let x=0;x<N;x++){ const x0=I0[x], x1=I1[x], fx=FW[x], w=(mk[y0+x0]*(1-fx)+mk[y0+x1]*fx)*(1-fy)+(mk[y1+x0]*(1-fx)+mk[y1+x1]*fx)*fy, a=ALPHA*w, j=y*N+x, i=o+j*4;
-            for(let k=0;k<3;k++){ const q=j*3+k; cur[q]=Math.round(cur[q]+(prev[q]-cur[q])*a); prevC[q]=prevC[q]+(src[i+k]-prevC[q])*(1-a); } } }
+            for(let k=0;k<3;k++){ const q=j*3+k; cur[q]=Math.round(cur[q]+(prev[q]-cur[q])*a); prevC[q]=prevC[q]+(src[i+k]-prevC[q])*(1-a); } } if((y&31)===31) yield 'denoise'; }
       } else { for(let j=0;j<n;j++) for(let k=0;k<3;k++) prevC[j*3+k]=src[o+j*4+k]; }
       prev.set(cur);
       if(s>=0) for(let y=0;y<N;y++) for(let x=SPLIT;x<N;x++){ const j=y*N+x, i=o+j*4; out[i]=cur[j*3]; out[i+1]=cur[j*3+1]; out[i+2]=cur[j*3+2]; out[i+3]=255; }
+      yield 'denoise';
     }
     const [OUT,ox]=sheet(N,N*NF), oim=ox.createImageData(N,N*NF); oim.data.set(out); ox.putImageData(oim,0,0);
-    return (c,t)=>{
-      const f=Math.min(NF-1,Math.floor(mod(t,P)*FPS));
+    return OUT;
+    };
+    const st=stage(build());
+    const draw=(c,t)=>{
+      const OUT=st.finish(), f=Math.min(NF-1,Math.floor(mod(t,P)*FPS));
       c.setTransform(1,0,0,1,0,0); c.globalAlpha=1; c.globalCompositeOperation='source-over'; c.imageSmoothingEnabled=true;
       c.drawImage(OUT,0,f*N,N,N,0,0,px,px);
       reset(c,px);
@@ -127,6 +147,8 @@ window.FX_TILES.push(
       tab(c,3,92,'OFF',4.4,COAL,DIM);
       c.font=MONO(4.4); const w=c.measureText('ON').width+4.4*.9; tab(c,97-w,92,'ON',4.4,COAL,TEXT);
     };
+    draw.step=st.step; draw.stage=st;
+    return draw;
   } },
 
 /* UNSHARP MASK. F, viewer overlay: a 400% view of a soft-focus watch dial, 270 px for 270 project px, so Radius 3 is 3 px here as it is
@@ -161,8 +183,8 @@ window.FX_TILES.push(
     for(let i=0;i<n;i++){ sr[i]=im[i*4]; sg[i]=im[i*4+1]; sb[i]=im[i*4+2]; }
     for(const a of [sr,sg,sb]){ box(a,N,PH,2); box(a,N,PH,2); }          /* the source: a soft focus */
     const br=sr.slice(), bgr=sg.slice(), bb=sb.slice(); for(const a of [br,bgr,bb]) box(a,N,PH,3);   /* the effect's one box, Radius 3 */
-    const ANOTHER_APP=[0,.4,.8,1.2], FR=[], PR=[], row=Math.round(YR*S)*N;
-    for(const a of ANOTHER_APP){ const o=new Uint8ClampedArray(n*4), pr=new Float32Array(N);
+    const AM=[0,.4,.8,1.2], FR=[], PR=[], row=Math.round(YR*S)*N;
+    for(const a of AM){ const o=new Uint8ClampedArray(n*4), pr=new Float32Array(N);
       for(let i=0;i<n;i++){ const j=i*4; o[j]=sr[i]+(sr[i]-br[i])*a; o[j+1]=sg[i]+(sg[i]-bgr[i])*a; o[j+2]=sb[i]+(sb[i]-bb[i])*a; o[j+3]=255; }
       for(let x=0;x<N;x++){ const j=(row+x)*4; pr[x]=.299*o[j]+.587*o[j+1]+.114*o[j+2]; }
       FR.push(put(N,PH,o)); PR.push(pr); }
@@ -180,7 +202,7 @@ window.FX_TILES.push(
         for(let x=0;x<N;x++){ const X=(x+.5)/S, Y=TY1-pr[x]/255*(TY1-TY0); x?c.lineTo(X,Y):c.moveTo(X,Y); } c.stroke(); };
       if(k) trace(PR[0],'#66718a',.5);   /* the line as shot, under the sharpened one */
       trace(PR[k],TEXT,.6);
-      c.font=MONO(4.4); c.textBaseline='middle'; c.textAlign='left'; c.fillStyle=TEXT; c.fillText('AMOUNT '+ANOTHER_APP[k].toFixed(2),3,73.4);
+      c.font=MONO(4.4); c.textBaseline='middle'; c.textAlign='left'; c.fillStyle=TEXT; c.fillText('AMOUNT '+AM[k].toFixed(2),3,73.4);
       c.textAlign='right'; c.fillStyle=DIM; c.fillText('R 3  400%',97,73.4);
     };
   } },
@@ -193,7 +215,7 @@ window.FX_TILES.push(
 { id:'zoomstreaks', name:'Burst Streaks', section:'Blur', isNew:true, still:2.0,
   line:'The bright parts of the picture throw streaks of light outward from a centre point you place.',
   make(px){
-    const P=4.5, FPS=8, HX=42, HY=46, R0=30, PAD=80, M=2, NR=2*PAD*M, STEPS=24, ANOTHER_APP=[.25,.5,.7];
+    const P=4.5, FPS=8, HX=42, HY=46, R0=30, PAD=80, M=2, NR=2*PAD*M, STEPS=24, AM=[.25,.5,.7];
     const JIT=[[0,0,0,0],[.7,-1.3,.9,-.5],[-.9,1,-.6,.8],[.5,.7,-1.1,.3],[-.4,-.8,.7,-1]];   /* each blade cut a little untrue */
     const fan=(x,rot)=>{
       x.fillStyle=INK; x.fillRect(HX-PAD,HY-PAD,2*PAD,2*PAD);
@@ -207,24 +229,31 @@ window.FX_TILES.push(
       const hub=[]; for(let i=0;i<7;i++){ const a=rot+.4+i*TAU/7; hub.push([HX+Math.cos(a)*6.6,HY+Math.sin(a)*6.6]); } poly(x,hub);
     };
     /* the streak plate: the fan at rest on a plate wide enough to cover the frame at any turn, its centre on the hub */
+    const build=function*(){
     const [,rp]=sheetR(NR); rp.setTransform(M,0,0,M,M*(PAD-HX),M*(PAD-HY)); fan(rp,0);
     const s=rp.getImageData(0,0,NR,NR).data, W4=NR*4, cx=NR/2, cy=NR/2;
-    const rays=amt=>{ const o=new Uint8ClampedArray(NR*NR*4), st=.16+.74*amt, norm=st/STEPS;
-      for(let y=0;y<NR;y++) for(let x=0;x<NR;x++){ const i=y*W4+x*4, dx=cx-x, dy=cy-y; let ar=0,ag=0,ab=0,ws=0;
+    yield 'plate';
+    const rays=function*(amt){ const o=new Uint8ClampedArray(NR*NR*4), st=.16+.74*amt, norm=st/STEPS;
+      for(let y=0;y<NR;y++){ for(let x=0;x<NR;x++){ const i=y*W4+x*4, dx=cx-x, dy=cy-y; let ar=0,ag=0,ab=0,ws=0;
         for(let k=1;k<=STEPS;k++){ const f=k/STEPS*st; let ix=(x+dx*f)|0, iy=(y+dy*f)|0; ix=ix<0?0:ix>NR-1?NR-1:ix; iy=iy<0?0:iy>NR-1?NR-1:iy;
           const si=iy*W4+ix*4, r=s[si], g=s[si+1], b=s[si+2], lu=(r*.299+g*.587+b*.114)*(s[si+3]/255), dec=1-k/(STEPS+1); let bw=lu/255; bw*=bw; const wt=bw*dec; ar+=r*wt; ag+=g*wt; ab+=b*wt; ws+=wt; }
         if(ws>0){ o[i]=Math.min(255,ar*norm); o[i+1]=Math.min(255,ag*norm); o[i+2]=Math.min(255,ab*norm); } o[i+3]=255; }
+        if((y&3)===3) yield 'rays'; }
       return put(NR,NR,o); };
-    const RAYS=ANOTHER_APP.map(rays);
-    return (c,t)=>{
-      const f=Math.floor(mod(t,P)*FPS), q=f/FPS, rot=(f%36)*2*TAU/360;
+    const RAYS=[]; for(const a of AM){ const r=(yield* rays(a)); RAYS.push(r); }
+    return RAYS; };
+    const stg=stage(build());
+    const draw=(c,t)=>{
+      const RAYS=stg.finish(), f=Math.floor(mod(t,P)*FPS), q=f/FPS, rot=(f%36)*2*TAU/360;
       const k=q<.6?0:q<.725?1:q<.85?2:q<3.6?3:q<3.725?2:q<3.85?1:0;
       reset(c,px); c.save(); c.beginPath(); c.rect(0,0,100,100); c.clip();
       fan(c,rot);
       if(k){ c.globalCompositeOperation='screen'; c.translate(HX,HY); c.rotate(rot); c.drawImage(RAYS[k-1],-PAD,-PAD,2*PAD,2*PAD); }
       c.restore(); reset(c,px);
-      tab(c,3,91.6,'AMOUNT '+(k?ANOTHER_APP[k-1].toFixed(2):'0.00'),4.4,VERM,INK);
+      tab(c,3,91.6,'AMOUNT '+(k?AM[k-1].toFixed(2):'0.00'),4.4,VERM,INK);
     };
+    draw.step=stg.step; draw.stage=stg;
+    return draw;
   } },
 
 /* CARTOON. A, graded still: an electric guitar hung on a slate wall, drawn and lit here (sunburst carved top, chrome, gold knobs), then
