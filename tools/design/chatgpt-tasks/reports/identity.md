@@ -48,7 +48,7 @@ The confirmed resemblance findings below are ranked by how recognizable they are
 
 **Where and code:** `styles.css:6352-6361` defines the scrim and left-to-right slide-in (`transform: translateX(-100%)` to `translateX(0)`). `styles.css:6368-6370` defines rounded groups and divided setting rows: `.set-group { ... border-radius: 14px; ... }` and `.set-row + .set-row { border-top: 1px solid var(--line); }`. The current row set includes `Project sorting`, `Demo mode`, `Show touches`, `Show system fonts`, and `Default layer duration` (`js/settings.js:578-595`).
 
-**Why it reads as [another app]:** It combines a left-side settings drawer with grouped rounded cards and a familiar sequence of app-wide preference rows. The publishing note says both the drawer treatment and this row set came from an [another app] settings screenshot.
+**Why it reads as [another app]:** It combines a left-side settings drawer with grouped rounded cards and a familiar sequence of app-wide preference rows. The publishing note says both the drawer treatment and this row set came from a [another app] settings screenshot.
 
 **How to see it:** On Home, open the settings cog and scroll through the preferences.
 
@@ -96,7 +96,7 @@ The confirmed resemblance findings below are ranked by how recognizable they are
 
 **Status:** UNVERIFIED · **Severity:** Low · **Confidence:** UNVERIFIED
 
-`js/fx-browser.js:315-329` opens a preset sheet after a 420 ms press; `js/fx-browser.js:674` describes a full-cover sheet using the category-view chrome. `BEFORE-PUBLISHING.md` specifically says it could not tell whether either sheet was modelled on an [another app] screenshot. This source review cannot establish a visual match without comparing screenshots, so I am not counting these as confirmed copied UI.
+`js/fx-browser.js:315-329` opens a preset sheet after a 420 ms press; `js/fx-browser.js:674` describes a full-cover sheet using the category-view chrome. `BEFORE-PUBLISHING.md` specifically says it could not tell whether either sheet was modelled on a [another app] screenshot. This source review cannot establish a visual match without comparing screenshots, so I am not counting these as confirmed copied UI.
 
 **How to check:** Open the Effects browser, hold an effect to open its preset sheet, then compare both screens side by side with the [another app] screenshots used during development.
 

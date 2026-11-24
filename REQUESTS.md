@@ -7159,7 +7159,7 @@ better still, keep working inside the turn rather than parking work for a later 
       its own is not deprioritised, it is UNREACHABLE. The numbering jumped 152 → 154 and nobody noticed.
       Fourth distinct cause of this failure (after unnumbered items, the `[0-9]` grep, a malformed line,
       and an entry ticked `[x]` while saying "STAYS OPEN"). `tools/next.sh` now detects it.
-      (14 Aug, with an [another app] screenshot.) His words: *"When dragging a clip from the edges to
+      (14 Aug, with a [another app] screenshot.) His words: *"When dragging a clip from the edges to
       extend, in [another app] there's some differences, it tells you all of this information and also
       shows on little notches, by colouring in the exact notch it will land on, because the notches are
       frames and the whole thing has to actually line up with the notches."*
@@ -8211,7 +8211,7 @@ better still, keep working inside the turn rather than parking work for a later 
       Losing work is the worst class of bug in this app and it jumps the queue on his say-so.
       🚨 **17 Aug, AFTER v9.05 — HE SAYS IT IS STILL HAPPENING, AND IT IS THE APPEARANCE ONE.** His
       words, verbatim: *"The glitch that shows the old version of FreeMotion that has a more [another app]
-       look STILL shows up when I press refresh, you need to have this ur main focus when u
+      motion look STILL shows up when I press refresh, you need to have this ur main focus when u
       finish what ur doing and solve this, it's such a big issue, PLEASE"*. And then, on ordering:
       *"Make sure you're logging my new requests and continuing with the list oldest first. Except for
       the issue with the old version showing. That needs to be next in line"*.
@@ -8238,7 +8238,7 @@ better still, keep working inside the turn rather than parking work for a later 
       Classic rules, so there is no second layout to land on), and the difference the fix makes is a
       COLOUR SHIFT: inspector background rgb(10,20,26) vs rgb(22,28,40), and the page background. That
       is a real flash and worth removing, but it is not "an old version that looks a lot like [another app]
-      ". I could not reproduce what you are describing.
+      Motion". I could not reproduce what you are describing.
       **v9.11 CONTINUED — WHAT I HAVE NOW TESTED AND RULED OUT. Do not redo these.**
       1. *Layout at first paint* — RULED OUT. Rendered index.html with every `<script>` stripped (which
          IS first paint) at 1280px and at 380px. Both give the correct shape: at desktop, main on top
@@ -8402,7 +8402,7 @@ better still, keep working inside the turn rather than parking work for a later 
       asserting only that the rows are gone would have passed just as happily if the twin had been
       deleted in the same sweep or had never been wired, which is the half you cannot check. (17 Aug.) His words,
       verbatim: *"Also snapping magnet, we don't need the snapping magnet button and also we don't need
-      the [another app] settings button"* ("[another app]" is dictation for Canvas).
+      the Canvas settings button"* ("[another app]" is dictation for Canvas).
       Arrived directly after 308 and 309, so read as the same clear-out of that menu.
       **He then answered the obvious worry himself, verbatim:** *"They all have homes and don't need to
       be repeated there"* — i.e. every one of 308/309/310 is a DUPLICATE of a control that already
@@ -13938,7 +13938,7 @@ wait for them to report back."*
       the exact shape that keeps producing it.
 
 - [x] **363 — Rename the "Null" layer to something that actually describes it.** ✅ **v10.09 — it is a
-      "Controller".** It says what you use it for; Null is [another app]' word for what the thing is not.
+      "Controller".** It says what you use it for; Null is [another app]'s word for what the thing is not.
       Anchor and Pivot were rejected on purpose (every layer already has an anchor POINT, so it would
       collide with a different visible concept) and Empty repeats Null's mistake.
       `layer.type` stays `'null'`, so every saved project keeps working — that is a test, not a hope.
@@ -14390,7 +14390,7 @@ wait for them to report back."*
 
 - [x] **375 — The Template icon is [another app]'s, just recoloured. Make it our own.** ✅ **v10.24.** (18 Aug.) His
       words, verbatim: *"Template icon needs to be a little bit different as it's identical to [another app]
-       just with colour, should be a simple task just make it look good"*.
+      motions just with colour, should be a simple task just make it look good"*.
       **The icon:** the Template tab in the ADD sheet — the small window/layout glyph beside Elements,
       Shape, Media, Audio (visible in the #358 screenshots).
       ⚠️ **THIS IS THE FIRST ITEM WHERE HE HAS NAMED THE [another app] RESEMBLANCE HIMSELF**, which is
@@ -31204,7 +31204,7 @@ re-opened #480, which I had marked done and had not fixed.
       > Log out the pop-up menu for when you press on the three dots on the project in the home menu isn’t matching the theme of this menu and it needs to be changed up so it’s actually fitting
 
       **The screenshot he sent** is outside the repo on purpose (no binary in the tree):
-      `/Users/[name]/.claude/uploads/776d13bf-2ef3-46e2-9faf-76c2ce5f8539/51a95536-image.png`
+      `/Users/me/.claude/uploads/776d13bf-2ef3-46e2-9faf-76c2ce5f8539/51a95536-image.png`
       · **The Home screen around it is LIGHT** — white-to-pale-mint background, black wordmark, a circular search
         button, a "Select" pill and a gear all white with dark text; the tab row is pale pills with "Projects" a
         white pill; project cards are white, softly rounded, with a drop shadow, a thumbnail, a duration chip, a
@@ -33237,7 +33237,7 @@ re-opened #480, which I had marked done and had not fixed.
       ("[another app]" = [another app].)
       ⚠️ **HELD AT HIS REQUEST — do not build, do not prototype, do not "get it working".** His words: *"i don't want you to start working on it yet by yourself just log it as something that you need approval for me from from me for later on"*.
       His clauses:
-      1. [ ] 🔒 A PLAN for one app with two ways of editing — quick/easy ([another app]-like) and in-depth ([another app] / [another app]-like) — that switch easily, "simply and easily integrated and very easy to use".
+      1. [ ] 🔒 A PLAN for one app with two ways of editing — quick/easy ([another app]-like) and in-depth ([another app]-like) — that switch easily, "simply and easily integrated and very easy to use".
       2. [ ] 🔒 For three kinds of people: little skill; lots of skill; lots of skill but wants a quick system — and able to switch to the in-depth side when they want.
       3. [ ] 🔒 The aim: "one step closer to ticking every box that after effects has and adding extra ticks to stuff that [another app] has".
       4. [x] ✅ **25 Sep, at v16.93, with nothing else workable on the list: BRAINSTORMED AND RELAYED.** Three independent brainstormers (the easy side; the deep side and the switch; what FreeMotion already has) and a synthesis; the message sent to him is in `audits/923-brainstorm.json` with every idea behind it. Core idea: one project, a Quick | Full switch ([another app]-style strip ↔ today's editor, same playhead/selection/undo); start with Quick Edit on any project, the switch, and beat sync. His three questions back: one switch per project or also per clip; the names (Quick/Full, Cut/Motion, Easy/Pro); which of his three kinds of people the first version is for. NOTHING BUILT. — **Only when the list is fully out of work: BRAINSTORM IDEAS AND RELAY THEM TO HIM. Nothing else.**
@@ -33846,7 +33846,7 @@ re-opened #480, which I had marked done and had not fixed.
       - Strike these stale ❓ lines (the answer is already recorded): #595 ~21088; #603 ~21519 and ~21522; #606 ~21775; #621 ~22850 (turn into 'To overrule') and ~22778; #624 ~22934 and ~22944; #592 ~24237 and ~24258; #587 ~24496 and ~24502; #582 ~24563, ~24578, ~24764, ~24779, and turn ~24762 into a veto; #583 ~24803 (veto); #578 ~25014, ~25121, ~25127, ~25130; #570 ~25422 and ~25464-25472 (he picked 'stepped', see #865/#924); #669 ~26676; #672 ~26775; #765 ~29047 (decided under rule 16); #772 ~29132 (#803 answered it); #875 ~31144; #883 ~31261-31263 (tighten the classifier so struck ❓ text isn't read as live); #903 ~L32004 (superseded by #920).
       - Reword entries the classifier wrongly treats as waiting on him: #690 clause 1 ('42 wait on you'), #778 (quoted 'waiting on him' text; add UNBLOCKED), #591 ('❓ASK: nothing.'), #784 ~29506 (a builder note, not an ask; give the 14 mismatched param defaults their own hunt item).
       - Log as new numbered items: (a) his 1 Sep ask to rename EVERY effect away from [another app] and change the category order (~12809, currently only in BEFORE-PUBLISHING.md; step (a), listing ours vs [another app]'s, needs nothing from him). (b) The #941 side-find: widening the window moves the playhead back to 0 (L33133, hunt tier).
-      - Held, not to be asked as owed: identity pass (unnumbered, BEFORE-PUBLISHING.md), #545 and #206. For card 52, record from his own words that the effect hold card copies [another app] behaviour he described (25 Jul) and the presets menu was modelled on an [another app] screenshot (11 Aug, IMG_2436). Add both to BEFORE-PUBLISHING.md. If card 53 stays, cut it to the optional 'may I count the fiddliest shapes' yes/no.
+      - Held, not to be asked as owed: identity pass (unnumbered, BEFORE-PUBLISHING.md), #545 and #206. For card 52, record from his own words that the effect hold card copies [another app] behaviour he described (25 Jul) and the presets menu was modelled on a [another app] screenshot (11 Aug, IMG_2436). Add both to BEFORE-PUBLISHING.md. If card 53 stays, cut it to the optional 'may I count the fiddliest shapes' yes/no.
       - #945: add the '(#545) options drawn and shown to him before it ships' clause, as #947 and #948 have. #947 and #948: draw 2–3 options, render them at phone size and send with one marked Recommended. They only become questions after that.
       - Add one line under #870: 12 Sep 09:13:43Z, his words "idk u decide whats best, i just want everything safe to move over" (reply to his 09:08:44 Sonnet/limit question). Moot since #880.
       - Critic's note: these are the recommendations the logging chat chose where the entries gave none: #917 option rows (A), #937 (Keep), #679 (Yes), #882 Xcode (run it), effects-plan (show me). Optional veto items were deliberately NOT put to him, because nothing waits on them and he said to stop asking: card 61's ten decided items, #858's four extreme filters, #534 Stroke Colour rename, #664 line-height tile, #92 audio Favourites, #934's two calls, #482 speed sliders, #867 options 2/3.
@@ -33858,7 +33858,7 @@ re-opened #480, which I had marked done and had not fixed.
       1. [x] ✅ v17.57 — Every effect has a name different from its [another app] name. The 40 that were distinctly [another app]'s are renamed as drawn on the 26 Sep sheet (Light Glow → Highlight Bloom, Hot Colour → Heat Map, Circular Ripple → Pond Rings, Soft Glow → Dreamy Bloom, …; all 40 with their ids in `tools/design/954-effect-names.md`), the 70 plain craft names are kept as decided 11 Oct (#1130), and the other 96 were already ours.
       2. [x] ✅ v17.57 — The effect categories/ordering differ from [another app]'s: Colouring · Keying · Blur · Stylize · Drawing / Edge · Warping · Shakes / Movement · Repetition · Generative · 3D · Text · Opacity / Visibility.
       3. [x] ✅ 26 Sep — Step (a), listing ours against [another app]'s, needs nothing from him — do it first; the renames themselves are his to veto (#545 picture).
-      **26 Sep — step (a) DONE and the sheet SENT** (`tools/design/954-options.html`; the record with ids is `tools/design/954-effect-names.md`). [another app]'s names came from PARITY.md's effects table plus a third-party list of ~170 [another app] effects ([another app].com/effects-list — the official help centre refused the fetch), so "ours" means "in neither list", not proven original. Of 206: **40 distinctly [another app]'s** (proposed new names, checked for clashes with our own names and with [another app]'s), **70 generic craft names** (recommend keeping), **96 already ours**. [another app]'s category ORDER is published nowhere reachable, so a new order is proposed anyway. Labels only — type ids never move (BEFORE-PUBLISHING.md), and the old names stay as search aliases.
+      **26 Sep — step (a) DONE and the sheet SENT** (`tools/design/954-options.html`; the record with ids is `tools/design/954-effect-names.md`). [another app]'s names came from PARITY.md's effects table plus a third-party list of ~170 [another app] effects (a public list — the official help centre refused the fetch), so "ours" means "in neither list", not proven original. Of 206: **40 distinctly [another app]'s** (proposed new names, checked for clashes with our own names and with [another app]'s), **70 generic craft names** (recommend keeping), **96 already ours**. [another app]'s category ORDER is published nowhere reachable, so a new order is proposed anyway. Labels only — type ids never move (BEFORE-PUBLISHING.md), and the old names stay as search aliases.
       ✅ (answered 11 Oct, ~10:05 AWST, #1130) ❓ASK: (1) the 40 renames — OK as they are, or which to cross out? (2) the 70 plain names — keep (recommended) or rename too? (3) the proposed category order — OK?
       ✅ (answered 11 Oct, ~10:05 AWST, #1130) BUILT OUT UNTIL HE answers the three picks on the #954 sheet (sent 26 Sep).
       ✅ **UNBLOCKED 11 Oct, ~10:05 AWST — decided by the PM under his standing rule (#1130: "Go through each one and see where it's an obvious yes"); he can overrule:** keep the 70 plain names; the 40 renames and the new group order are OK as drawn.
@@ -34753,17 +34753,17 @@ re-opened #480, which I had marked done and had not fixed.
       ✅ **v17.13 — SHIPPED** (queue 979): every transport control takes its own click from 701px (the left track keeps its content width and Back moves clear); 900–964 had copy's centre under Back (clicking copy left the project), and 1161–1206 with one layer selected put ⋯ under the version chip (a click force-reloaded the app) — the band line moved 1160 → 1226px. #970's measured band stays held for his pick.
 
 
-- [ ] **980 — BUILDING PHASE 1 (his D15 A, 1 Oct — planned first, from the revised plan): the simple “[another app] / [another app]” editor alongside today's “[another app]” one — a quick switch, project conversion, and two-mode live collab** (28 Sep, ~23:39 AWST, via INBOX — his words)
+- [ ] **980 — BUILDING PHASE 1 (his D15 A, 1 Oct — planned first, from the revised plan): the simple “[another app]” editor alongside today's “[another app]” one — a quick switch, project conversion, and two-mode live collab** (28 Sep, ~23:39 AWST, via INBOX — his words)
       **STATUS: 🟢 READY — nothing is stopping this**
       Moved from INBOX.md whole, as the logging chat wrote it:
 
 
-      ### 28 Sep 2026, ~23:39 AWST — PLAN (do NOT build): the simple "[another app] / [another app]" editor alongside today's "[another app]" one, with a quick switch, project conversion, and two-mode live collab
+      ### 28 Sep 2026, ~23:39 AWST — PLAN (do NOT build): the simple "[another app]" editor alongside today's "[another app]" one, with a quick switch, project conversion, and two-mode live collab
 
       **His words (verbatim):** "I want you to brain storm and figure out how we're going to integrate the [another app] version into this. So like pretty much all the same features we've got now, like, you know, but like we've already talked about this. It's basically like a simple version and a complicated version. And right now we've got the complicated version, but there needs to be a way to quickly switch over to the simple version. That is basically like [another app]. Right now we're basically building the [another app] version, but there needs to be a [another app] version. And I just want you to think about how that's all going to work, how you're going to easily be able to switch over to it, whether we should allow you to turn a project that's already in the [another app]. I mean, that's already in the [another app] version into the [another app] version and so forth. How switching them around is going to work. and how someone using the [another app] version or [another app] version is going to be able to do a collab with someone who is also using the [another app] slash [another app] version. Like how are they both going to work on it at the same time and not interfere? This is a big job and I want you to think out every little bit of it and Basically, you're going to have to try and explain to me how it's going to work, how you foresee it happening, and don't build it until I say to do it, but definitely build visualizers and describe how it's going to work and how the code is going to implement. So if I do agree on it, then it'll be easy to actually go for it and do it. And yeah, just work on that. It's going to be a big project. Feel free to use lots of agents. You know, I don't care if you burn through my usage. I've got a lot of usage that I'm not even getting through. And yeah, you know, get this going. Make it good. Make it actually feel good. And pretty much what we were building before is a simple way to have a complex system with lots of different ways to edit it. Like what we have now is fairly simple to use once you learn it, but it has a lot in it but basically this other version is like gonna be very dumbed down very simple like someone who doesn't even know how to edit can figure it out like and it's also gonna be there just to be useful for someone who is experienced but just wants to quickly put together something nice and quick kind of like [another app] so take a lot of notes from [another app] you know just a quick and easy way to put clips together make them look nice you know maybe add some text and some captions But you're not necessarily doing super advanced 3D effects and lots of stuff. So yeah, I think it would be cool to have that as an option. See how much stuff is in [another app] because people think [another app] is pretty good and simple. So whatever level of complicatedness [another app] is, we can probably get away with, especially for the mobile side. The PC side, like it's, you know, it's pretty much just going to be like, if you are on PC and on mobile, you don't have to learn both. Like they're both, they both essentially function the same kind of like how it already is now. So yeah, get to that. It's a big job. Take it seriously. Put a lot of effort into it. Make sure you have a loop running. So you just keep going and just that loop just keeps on ticking every minute and you don't stop until it's all done. And You've got all the visualizers from in. You, you know, keep rethinking it through, seeing if there's anything, you know, like how is it going to work? How are you going to decide when you start a project? How is it all going to work out? Like definitely as well, because basically how [another app]'s timeline works is like, it's all just on one timeline where like, it's like clip after clip after clip, but with [another app] and like, well, what we're doing free motion It's like the timeline is just like, it's all, it can all go anywhere. You can drag any layer anywhere, put anything on top of anything. Like it's not just like add a clip and then it gets put on the timeline and you decide which order it goes in. And then if you want to look at the overlays, you go to the overlay section, effects, you go to the effects section. It's no, it's like, it's all there. It's all sitting in front of you. And you have to know how to use it and how to layer it, etc. So yeah, get to it."
 
       His clauses:
-      1. Design how a simple "[another app] / [another app]" editor is integrated alongside today's complex "[another app] / [another app]" FreeMotion, with pretty much the same features underneath.
+      1. Design how a simple "[another app]" editor is integrated alongside today's complex "[another app]" FreeMotion, with pretty much the same features underneath.
       2. A way to switch QUICKLY between the two.
       3. Decide whether an existing complex-mode project can be turned into a simple-mode one (and back), and how switching around works.
       4. Live collab between a simple-mode user and a complex-mode user on the same project at the same time, without interfering.
@@ -34778,7 +34778,7 @@ re-opened #480, which I had marked done and had not fixed.
       **Logger's note (not his words):** this is the go-ahead to PLAN #923 ("easy editor and deep editor, needs his approval before any build"). The approval is for planning and visualizers ONLY. #966 clause 5 ("this is the complex version") is context. **The LOGGING chat is running the whole design project**, with its own every-minute loop in that chat, at his request. Everything lands in `tools/design/plans/simple-mode/` (see `STATUS.md` there). **Builder: log this as a numbered item with `BUILT OUT UNTIL HE says to build the simple mode`, so it is never handed out as work, and do not touch the feature code for it.** Link #923 to it.
 
       Clauses (his):
-      1. [ ] Design how a simple “[another app] / [another app]” editor is integrated alongside today's complex “[another app] / [another app]” FreeMotion, with pretty much the same features underneath.
+      1. [ ] Design how a simple “[another app]” editor is integrated alongside today's complex “[another app]” FreeMotion, with pretty much the same features underneath.
       2. [ ] A way to switch QUICKLY between the two.
       3. [ ] Decide whether an existing complex-mode project can be turned into a simple-mode one (and back), and how switching around works.
       4. [ ] Live collab between a simple-mode user and a complex-mode user on the same project at the same time, without interfering.
@@ -34804,7 +34804,7 @@ re-opened #480, which I had marked done and had not fixed.
         - `vis/`: the visualizers.
       - The visualizers are published for him at https://claude.ai/artifact/9TWddZCGHH1aNyJDiXZbZB.
       - The Phase 0/1 build plan (`BUILD-PLAN.md`) is being written and reviewed now. It lands in the same folder.
-      - Core design: one project, two editors, like [another app] Resolve's Cut and Edit pages. `start` stays the only stored time. Optional `sm` flags on layers. Magnetism lives in the Simple editor's commands, each one undo step and one collab tx. The Full editor is unchanged. Any project opens in either editor with nothing converted.
+      - Core design: one project, two editors, like [another app]'s Cut and Edit pages. `start` stays the only stored time. Optional `sm` flags on layers. Magnetism lives in the Simple editor's commands, each one undo step and one collab tx. The Full editor is unchanged. Any project opens in either editor with nothing converted.
       - **Do not build any of it until his go-ahead (D15).**
       📝 Moved from INBOX.md whole (29 Sep ~16:02, logger's progress note):
 
