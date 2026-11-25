@@ -996,7 +996,7 @@ Ranking: things his edits use (beats, voices, trails, captions, overlays) and ch
 | Old record | lofi 0.7 + crackle |
 
   Plus "Save this stack as a voice".
-- Why: [another app]'s most-used audio feature, and FCP has a whole Voice category. The DSP exists already; only the packaging is missing.
+- Why: [another editor]'s most-used audio feature, and [another editor] has a whole Voice category. The DSP exists already; only the packaging is missing.
 - How: a `voice` entry in `FM.AFX_CATEGORIES` + `AUDIO_CAT_ICON`. A tile calls `makeInstance` per member inside one `history.commit`.
 - Risk: none for render. The stack counts against `AFX_MAX` 16. Robot needs the 7.7 square shape, Underwater needs the 7.5 slope, and Radio/Old record need 9.5, so ship B1 after batches 7 and 9, or ship v1 without those three.
 
@@ -1020,7 +1020,7 @@ Ranking: things his edits use (beats, voices, trails, captions, overlays) and ch
   - `start` 0–1 (1).
   - `order` Behind / In front.
   - `blend` Normal / Add / Screen / Lighten / Maximum.
-- Why: [another app] Echo, [another app] Ghost/Afterimage. Dance edits and light-painting. Nothing here renders a layer at past times.
+- Why: [another editor] Echo, [another editor] Ghost/Afterimage. Dance edits and light-painting. Nothing here renders a layer at past times.
 - How: a CANVAS_FX that calls `drawLayer` at t + k·time on the pooled plate (`_cfPool`), with the `FM._mfGhost` recursion guard. Stateless.
 - Risk: count × one layer render, so cap it and use the plate scale.
 
@@ -1051,7 +1051,7 @@ Ranking: things his edits use (beats, voices, trails, captions, overlays) and ch
   - Colour (#ffffff).
   - `falloff` 0.2–4 (1.2).
   - `rainbow` 0–1 (0).
-- Why: [another app] Starglow and [another app] Starlight, for sparkle on lights, jewellery and titles.
+- Why: [another editor] and [another editor] Starlight, for sparkle on lights, jewellery and titles.
 - How: highlight extract (the Light Glow pattern), then N/2 two-sided streak passes (the Linear Streaks tap walk), then screen. It may spread past alpha, and it skips dark pixels.
 
 **B7. Film Damage. Stylize, M.**
@@ -1090,7 +1090,7 @@ Ranking: things his edits use (beats, voices, trails, captions, overlays) and ch
   - Active colour; box colour.
   - `padding` px; `radius` px.
   - `past` Keep highlight / Return.
-- Why: the single most-requested caption look on TikTok and [another app]. `captions.js` exists already.
+- Why: the single most-requested caption look on TikTok and [another editor]. `captions.js` exists already.
 - How: the text renderer must accept styled runs (the `drawAnimatedText` per-unit path). Word times from captions-vad have to be stored.
 - Risk: touches the text renderer, so static text must stay byte-identical.
 
@@ -1238,7 +1238,7 @@ Ranking: things his edits use (beats, voices, trails, captions, overlays) and ch
 | B30 | Circle Array | count 2–36, radius, start, face centre, scale step, spin, spiral, fade |
 | B31 | Cartoon | smoothing, shading steps 2–12, edge width, edge threshold, edge colour, saturation, mix |
 | B32 | Oil Paint | brush 2–16 px, sharpness, detail 4/8 sectors, levels 0–32, mix. Summed-area Kuwahara. |
-| B33 | Black & White Mixer | Reds/Yellows/Greens/Cyans/Blues/Magentas −200..300 ([another app] 40/60/40/60/20/80), filter preset Neutral/Red/Orange/Yellow/Green/Blue/Infrared, tint + amount, contrast |
+| B33 | Black & White Mixer | Reds/Yellows/Greens/Cyans/Blues/Magentas −200..300 ([another editor] 40/60/40/60/20/80), filter preset Neutral/Red/Orange/Yellow/Green/Blue/Infrared, tint + amount, contrast |
 | B34 | Graphic EQ (10-band) | 31 Hz–16 kHz at ±12 dB, output, presets |
 
 **B35–B56: the rest, in order.**

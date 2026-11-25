@@ -48,7 +48,7 @@ file is a build note, not legal advice.)
 
 ## What is currently modelled on [another app]
 
-Each of these was built from an [another app] screenshot and needs an original treatment:
+Each of these was built from a [another app] screenshot and needs an original treatment:
 
 - **Home screen** — the list-row cards (86px thumb left, name + meta chips, ⋯ on the right), the
   pill tab row, the centred green + FAB, the duration badge on the thumbnail. This is [another app]'s layout.
@@ -68,7 +68,7 @@ Each of these was built from an [another app] screenshot and needs an original t
   the two icon glyphs (box → bar, open box → bar), and the multi-select bar carrying the same pair
   alongside the align set. The behaviour is worth keeping; the icon language is [another app]'s and needs redrawing.
 
-- **Top-bar parenting button** (v4.44) — the button beside the bin. It came from an [another app] screenshot and
+- **Top-bar parenting button** (v4.44) — the button beside the bin. It came from a [another app] screenshot and
   had been mis-read as "duplicate"; v4.44 corrected it to set parenting, which is what the screenshot
   was actually showing. The glyph and its placement are [another app]'s.
 
@@ -86,12 +86,12 @@ Our own already: the logo and splash animation (Ezra's: since #1180 the timeline
 above", and its Keyframes intro), the effect set and its internals, the
 slip ghost, the Apple-squircle corner rounding, the media library, and everything under the hood.
 
-_**Swept v4.26 → v4.70 on 2026-08-08** against POLISH-LOG. Only v4.44 above records an [another app] origin;
+_**Swept v4.26 → v4.70 on 2026-08-08** against POLISH-LOG. Only v4.44 above records a [another app] origin;
 everything else in that range was effects, render fixes or Ezra's own direction. Caveat: this sweep
 can only find what was written down at the time, so if a panel was built from a screenshot without
 saying so it is still missing here. The two worth Ezra's own eye are the **effect-browser hold sheet**
 (v4.50, the press-and-hold description/tag card) and the **preset sheet** (v4.59) — neither log entry
-claims an [another app] origin, and I can't tell from the code whether one was used._
+claims a [another app] origin, and I can't tell from the code whether one was used._
 
 - **The ⧉ layer-actions drop-down — DONE, v10.76/v10.77 (queue 436 + 437).** ✅ Its item list, order and
   wording were [another app]'s: *Select All Layers / Group Selection / Masking Group / Duplicate Layer / Copy Layer /
@@ -140,14 +140,14 @@ Not a re-skin — a different composition. Concretely:
 5. **Own words.** Rename the borrowed labels to what WE call them.
 6. **Own motion.** Panel transitions, the FAB, sheet behaviour — small signature moments.
 7. **Sweep for their marks.** No [another app] icons or sample assets in anything we publish, and nothing in a
-   screenshot or tutorial that shows their app. On strings: as of v3.73 there are **24 mentions of
-   "[another app]" in the source, all of them code comments** citing it as the design reference —
-   nothing user-visible, so nothing leaks to a user today. But they're visible to anyone reading a
-   public repo, so if this goes open-source, reword them to describe the behaviour instead of
-   naming the app. Check with:
+   screenshot or tutorial that shows their app. On strings: done (#1264, 24 Nov 2026).
+   No file names it any more: the comments describe the behaviour instead, his own quoted words say
+   [another app], and the ship refuses a release in which any file names another editing app
+   (`tools/names-gate.py`, which knows the names only as fingerprints). The old commits still hold
+   the name: rewriting the history is a separate step that needs his own yes. Check with:
 
    ```bash
-   grep -rin "alight" js/ index.html styles.css manifest.json
+   python3 tools/names-gate.py check
    ```
 
 ## 8. Six shapes are traced from stock images — REDRAW BEFORE PUBLISHING
@@ -223,7 +223,7 @@ Q7).**
 ## One thing here is already OURS
 
 **The cursor-proximity glow on the add / layer panel (queue 286, v8.78) is the first piece of visual
-identity in this app that was not modelled on an [another app] screenshot.** He asked for it out of
+identity in this app that was not modelled on a [another app] screenshot.** He asked for it out of
 nowhere — *"I just thought of a really premium feature… it makes it feel like the area around ur curser
 knows its there and is reacting to it"* — and nothing in [another app] does it.
 Worth saying when the identity pass starts, for two reasons: it is proof the app can carry its own
@@ -251,3 +251,6 @@ ideas rather than only borrowed ones, and it is a good seed to design the rest o
 - **#1243 ST7, the aspect-ratio presets.** His pick, 9 Nov: *"just do logos without names for the aspect ratios"*. They show the platforms' logos
   (TikTok, Instagram and so on) with no names. Those marks are other companies' trademarks: draw them ourselves as simple glyphs (no downloaded
   brand assets), and check each platform's brand rules before a store release, or swap them for neutral icons there.
+  **Built (#1243 ST7):** TikTok, Instagram, YouTube and Facebook, as our own line drawings in the chip's ink, in ONE table
+  (`FM.ASPECT_USES` / `PLAT_SVG` in js/app.js) read by the cog's Canvas chips and Home's New project chips. Swapping them for
+  neutral icons is that one table.

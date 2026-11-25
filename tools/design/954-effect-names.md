@@ -1,7 +1,7 @@
 # #954 step (a) — our effect names against [another app]'s (26 Sep)
 
 Sources for [another app]'s names: PARITY.md's effects table (95 [another app] feature rows) and a third-party list of ~170 [another app] effect names
-(<https://[another app].com/effects-list/>; the official help centre refused the fetch). Neither is [another app]'s complete catalogue,
+(a public list; the official help centre refused the fetch). Neither is [another app]'s complete catalogue,
 so "already ours" means "not found in either list", not "proven original". [another app]'s category ORDER is not in either source.
 
 Labels only: every effect keeps its type id, so saved projects are untouched (BEFORE-PUBLISHING.md's warning).
