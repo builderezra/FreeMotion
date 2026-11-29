@@ -1,0 +1,260 @@
+/* tools/look/layout/pc-home.css: HOME ON A COMPUTER IN THE NEW LOOK (#1255 H9a, "Open project + list"). His words: "h9a computer
+   is good" (21 Nov); "the texts on H9 saying free motion in the middle, okay. Good with the settings on the left. And I don't want
+   it to have a giant text saying projects" (20 Nov); no "Saved on this device only" line on PC Home (24 Nov, so the boards' footer
+   is not built); and rule 8: a computer's screen is designed for the computer. Boards: home/H9a-{dark,light}-desk, home2/HT-REC-,
+   HE-REC-, HS-REC- and HM-REC-{dark,light}-desk. Hand-written; tools/look/build.py writes it into both generated stylesheets after
+   everything else (its name sorts last), LOOK replaced by the look's name, so at the same prefix these rules win.
+
+   FROM 701 PX, the width Home's computer layout has always started at, Home is ONE GRID (#home-screen): a bar 64 px tall (and the
+   safe area over it), then a row for the search's date chips, a row for the select bar, and the list. Nothing moves in the page:
+   .hm-top and its .hm-top-actions are display: contents, so the cog, the logo, the search and the profile are the grid's own items,
+   and so are the four tabs (.hm-tabs, which is also the bar's ground and its hairline) and the + (#hm-new, New project). The search,
+   the + and the profile each have a column of their own, sized by what they hold, so none can run over another; the logo spans the
+   bar and sits in its middle. The panel beside the list (#hm-side, js/home.js renderSide: the open project, the chosen template or
+   element, or what Select has chosen) has the first column.
+   BETWEEN THE PHONE AND A WIDE SCREEN the bar keeps its order and gives up room, never its tabs:
+   · 701 to 959 px: the cog, the tabs, the search as a magnifier, the + as a key with no words, the profile; no logo (it would sit
+     on the tabs); no panel.
+   · 960 to 1099 px: the logo's tile alone in the middle, the + with its words.
+   · from 1100 px: the whole logo, the search as a field with its words, and the panel beside the list (40.5% of the screen, at
+     most the board's 584 px).
+   An open search is a field in the search's own column (as wide as the bar has room for, 380 px at the most), its date chips over
+   the list; a chip and Escape work as on a phone. */
+
+html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-side { display: none; }
+
+@media (min-width: 701px) {
+  /* THE FRAME */
+  html:root[data-ui="LOOK"][data-theme] #home-screen { --hm-sat: env(safe-area-inset-top, 0px); --hm-bar: calc(64px + var(--hm-sat)); --hm-pw: 0px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen:not(.hidden) { display: grid;
+    grid-template-columns: [s] var(--hm-pw) [p] minmax(0, 1fr) [r] auto [n] auto [f] auto [e];
+    grid-template-rows: [t] var(--hm-bar) [c] auto [k] auto [m] minmax(0, 1fr); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-top,
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-top > .hm-top-actions { display: contents; }
+  /* the dark Home's empty wash would be a grid item of its own (the light one is laid over the screen) */
+  html:root[data-ui="LOOK"][data-theme]:not([data-home="light"]) #home-screen > #hm-bleed { display: none; }
+
+  /* THE BAR'S GROUND IS THE TAB ROW: across the whole bar, with its hairline; the tabs start after the cog and a short rule */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs { grid-row: t; grid-column: s / e; position: relative; z-index: 2; order: 0;
+    display: flex; align-items: center; justify-content: flex-start; gap: 2px;
+    width: auto; max-width: none; height: auto; min-height: 0; margin: 0; padding: var(--hm-sat) 0 0 73px;
+    border: 0; border-bottom: 1px solid var(--n-line); border-radius: 0; background: var(--n-bg); background-image: none; box-shadow: none;
+    -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs::before { content: ''; position: absolute; left: 64px; top: calc(var(--hm-sat) + 21px);
+    width: 1px; height: 22px; background: var(--n-line); pointer-events: none; }
+  /* a tab: its word on a chip 36 px tall; the chosen one is a soft chip with a hairline ring, never a line under it (his rule) */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs > .hm-tab { flex: none; display: flex; align-items: center; justify-content: center; gap: 0;
+    width: auto; height: 36px; min-height: 0; min-width: 0; margin: 0; padding: 0 13px; overflow: visible;
+    border: 0; border-radius: 8px; background: transparent; background-image: none; box-shadow: none;
+    color: var(--n-t3); font-family: var(--font-ui); font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap;
+    transition: background-color 140ms ease-out, color 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs > .hm-tab > .hm-tab-ico { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs > .hm-tab > .hm-tab-label { color: inherit; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs > .hm-tab.active { background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs > .hm-tab.active > .hm-tab-label { color: var(--n-t1); }
+
+  /* THE BAR'S BUTTONS: the cog and the profile in 44 px targets, no disc behind a drawing */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top .hm-search-btn { position: relative; width: 44px; height: 44px; flex: none; padding: 0;
+    border: 0; border-radius: 10px; background: transparent; background-image: none; box-shadow: none; color: var(--n-t2);
+    -webkit-backdrop-filter: none; backdrop-filter: none; transition: background-color 140ms ease-out, border-color 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top .hm-search-btn:not(#hm-profile-btn) > svg { width: 22px; height: 22px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top .hm-search-btn:not(#hm-profile-btn) > svg * { stroke-width: 1.6; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-top > #hm-settings-btn { grid-row: t; grid-column: s / e; justify-self: start; align-self: center; z-index: 3; margin: var(--hm-sat) 0 0 14px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-top > .hm-brand { grid-row: t; grid-column: s / e; justify-self: center; align-self: center; z-index: 3; margin: var(--hm-sat) 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-search-btn { grid-row: t; grid-column: r; align-self: center; z-index: 3; margin: var(--hm-sat) 8px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn,
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn.has-profile { grid-row: t; grid-column: f; align-self: center; z-index: 3; margin: var(--hm-sat) 20px 0 0;
+    overflow: visible; background: transparent; border: 0; color: var(--n-t1); text-shadow: none; }
+  /* the profile: a quiet 32 px disc with the initial in the display face (the menu it opens says whose colour it is) */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn::before,
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn.has-profile::before { content: ''; position: absolute; inset: 6px; border-radius: 50%;
+    background: var(--n-s3); background-image: none; border: 0; box-shadow: none; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn > :is(svg, span) { position: relative; z-index: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn .hm-profile-initials { font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: 17px;
+    line-height: 1; letter-spacing: 0; padding-bottom: 1px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn .hm-profile-person { width: 18px; height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn > .hm-profile-photo { position: absolute; inset: 6px; width: 32px; height: 32px; z-index: 1; }
+  /* NEW: the vermilion key with the cut corner, its words the + button's own name (New project, New template, New element) */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-new { grid-row: t; grid-column: n; align-self: center; justify-self: start; z-index: 3;
+    position: relative; left: auto; right: auto; top: auto; bottom: auto; transform: none;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    width: auto; height: 40px; margin: var(--hm-sat) 8px 0 0; padding: 0 18px 0 14px;
+    border: 0; border-radius: 10px; box-shadow: none; animation: none;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%);
+    color: var(--n-on-accent); font-family: var(--font-ui); font-size: 14px; font-weight: 600; line-height: 1; letter-spacing: 0; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-new > svg { width: 18px; height: 18px; stroke-width: 2.2; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-new::before { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-new::after { content: attr(aria-label) !important; display: block !important; position: static; inset: auto;
+    width: auto; height: auto; margin: 0; background: none; border: 0; border-radius: 0; box-shadow: none; animation: none !important; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen.hm-intro > #hm-new.hm-in-fab { animation: hm-n-fade 420ms ease-out backwards; }
+
+  /* THE LIST: the rest of the screen beside the panel; today's 700 px column for what has no new shape yet (Tutorials, an empty tab) */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-scroll { grid-row: m; grid-column: p / e; order: 0; min-width: 0; min-height: 0; padding: 24px 40px 28px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll > .hm-grid { max-width: none; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll > .hm-grid:not(:has(> :is(.hm-row, .hm-poster, .hm-tile))) { max-width: var(--hm-col, 700px); margin: 0 auto; }
+  /* A PROJECT ROW on a computer (H9a's list): 100 px tall between hairlines, its picture in the project's own shape inside a 63 x 70
+     place, the name in the display face at 21 px, the one line under it; the project open in this tab on the panel's surface */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-row) { gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-row) > .hm-note { margin: 0 0 12px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row { --hm-th-h: min(70px, calc(63px / var(--hm-ar, .8)));
+    min-height: 100px; padding: 0 6px 0 10px; gap: 18px; isolation: isolate; outline: 0;
+    background: transparent; background-image: none; border: 0; border-top: 1px solid var(--n-line); border-radius: 0; box-shadow: none;
+    transition: background-color 120ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid > .hm-card.hm-row:last-child { border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row.hm-open { background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb { flex: 0 0 70px; width: 70px; height: 72px; display: flex; align-items: center; justify-content: center;
+    background: transparent; background-image: none; border-radius: 0; box-shadow: none; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb > :is(img, .hm-thumb-empty) { flex: none; width: calc(var(--hm-th-h) * var(--hm-ar, .8)); height: var(--hm-th-h);
+    border-radius: 4px; background: #000; opacity: 1; object-fit: cover; box-shadow: 0 0 0 1px var(--n-thumb-edge); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb > .hm-thumb-empty > * { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb > img ~ .hm-thumb-empty { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb :is(.hm-dur, .hm-open-badge, .hm-pin) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-body { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-name { display: flex; align-items: center; gap: 7px; min-width: 0; overflow: visible;
+    font-family: var(--font-display); font-weight: 500; font-size: 21px; letter-spacing: -.012em; line-height: 1.1; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-name-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-name-pin { display: block; flex: none; width: 14px; height: 14px; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row :is(.hm-meta, .hm-sub) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-line { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap;
+    font-family: var(--font-ui); font-size: 13px; font-weight: 400; line-height: 1.3; color: var(--n-t3); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-line-sep { flex: none; padding: 0 6px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-line-dot { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-line-b { flex: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-line-b:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-card-more { width: 44px; height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--n-t3); gap: 3px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-card-more .hm-dot { width: 2.5px; height: 2.5px; }
+  /* chosen in Select (HM2 on a computer): a soft fill and the check at the row's start, never a line or an outline */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row.hm-sel { outline: 0; background: var(--n-sel); }
+  html:root[data-ui="LOOK"][data-theme] body.hm-selecting #home-screen .hm-card.hm-row { padding-left: 56px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb > .hm-check { top: 50%; left: -40px; right: auto; margin-top: -12px; }
+
+  /* SELECT: the list's header becomes the select bar (the count, then Select all, the actions and Cancel), over the list */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar { grid-row: k; grid-column: p / e; position: relative; left: auto; right: auto; bottom: auto; z-index: 2;
+    display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; height: auto; margin: 0; padding: 20px 40px 0 50px;
+    border: 0; background: transparent; background-image: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; animation: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selcount { order: 0; color: var(--n-t1); font-family: var(--font-ui); font-size: 14px; font-weight: 600; line-height: 1;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selspacer { order: 1; flex: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbreak { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn { order: 2; display: inline-flex; align-items: center; height: 36px; min-height: 0; padding: 0 12px;
+    border: 0; border-radius: 8px; background: transparent; background-image: none; box-shadow: none;
+    color: var(--n-t1); font-family: var(--font-ui); font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn.danger { color: var(--n-danger); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn:disabled { opacity: .45; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn > .hm-selbtn-ic { display: none; }
+  html:root[data-ui="LOOK"][data-theme] body.hm-selecting #home-screen > .hm-scroll { padding-bottom: 28px; }
+
+  /* THE SEARCH, OPEN: the field in the search's own column of the bar, the date chips in a row over the list, no hint line and no
+     Cancel (Escape closes it, and so does leaving it empty) */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-searchbar:not(.hidden) { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen:has(> #hm-searchbar:not(.hidden)) .hm-top-actions > #hm-search-btn { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-wrap { grid-row: t; grid-column: r; align-self: center; z-index: 3; box-sizing: border-box;
+    width: min(380px, calc(100vw - 541px)); max-width: none; height: 40px; margin: var(--hm-sat) 8px 0 0; padding: 0 6px 0 12px; gap: 10px;
+    border: 1px solid var(--n-line-strong); border-radius: 10px; background: var(--n-s1); background-image: none; box-shadow: none;
+    animation: hm-n-fade 180ms ease-out both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-wrap > .hm-search-ico { width: 18px; height: 18px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar #hm-search-input { padding: 0; color: var(--n-t1); font-family: var(--font-ui); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > :is(.hm-search-hint, .hm-search-cancel) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-chips { grid-row: c; grid-column: p / e; display: flex; gap: 8px; margin: 0; padding: 20px 40px 0;
+    overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-chips > .hm-search-chip { flex: none; height: 32px; padding: 0 13px;
+    border: 1px solid var(--n-line-strong); border-radius: 999px; background: transparent; background-image: none; box-shadow: none;
+    color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; transition: background-color 140ms ease-out; }
+}
+@media (min-width: 701px) and (max-width: 959px) {
+  /* a narrow computer window: the logo would sit on the tabs, so it steps away; the + keeps its key and loses its words */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-top > .hm-brand { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-new { width: 40px; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-new::after { display: none !important; }
+}
+@media (min-width: 960px) and (max-width: 1099px) {
+  /* the logo's tile alone in the middle of the bar; an open field takes what is left beside it */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-top > .hm-brand { width: 34px; gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > .hm-brand > .hm-brand-wm { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-wrap { width: min(380px, calc(50vw - 270px)); }
+}
+@media (min-width: 1100px) {
+  /* the whole logo; the search a field with its words and the / key that opens it; an open field as wide as the logo leaves room for */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-search-btn { width: min(248px, calc(50vw - 350px)); height: 40px; display: flex; align-items: center;
+    justify-content: flex-start; gap: 10px; padding: 0 12px; overflow: hidden; border: 1px solid var(--n-line); border-radius: 10px;
+    color: var(--n-t3); font-family: var(--font-ui); font-size: 14px; font-weight: 500; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-search-btn.hm-search-btn > svg { order: 0; flex: none; width: 18px; height: 18px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-search-btn::before { content: attr(aria-label); order: 1; position: static; inset: auto; display: block;
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; background: none; border: 0; border-radius: 0; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-search-btn::after { content: '/'; order: 2; flex: none; margin-left: auto; padding: 3px 5px;
+    border: 1px solid var(--n-line); border-radius: 5px; color: var(--n-t3); font-size: 12px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-wrap { width: min(380px, calc(50vw - 350px)); }
+
+  /* THE PANEL (H9a's open project; HT2's and HE2's chosen template or element; HM2's selection): the first column, its own surface */
+  html:root[data-ui="LOOK"][data-theme] #home-screen.hm-side-on { --hm-pw: min(584px, 40.5vw); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen.hm-side-on > #hm-side { grid-row: c / -1; grid-column: s / p; z-index: 1; display: flex; flex-direction: column;
+    min-width: 0; min-height: 0; overflow: hidden; padding: 28px 40px 32px; background: var(--n-s1); border-right: 1px solid var(--n-line); }
+  /* with the panel there, Select's Duplicate and Delete are the panel's (HM2 on a computer: large, beside what is chosen) */
+  html:root[data-ui="LOOK"][data-theme] #home-screen.hm-side-on > #hm-selbar > .hm-selbtn:not(.hm-selall):not(.hm-selcancel) { display: none; }
+  /* the chosen template or element wears a ring in the ink, a gap of the ground inside it; Select's ring takes over while he selects */
+  html:root[data-ui="LOOK"][data-theme] body:not(.hm-selecting) #home-screen.hm-side-on .hm-card.hm-poster.hm-chosen > .hm-thumb { border-color: var(--n-line); box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 3.5px var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body:not(.hm-selecting) #home-screen.hm-side-on .hm-card.hm-tile.hm-chosen > .hm-thumb { box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 3.5px var(--n-t1); }
+}
+/* the panel's parts (it is only ever drawn from 1100 px, above) */
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-stage { position: relative; flex: 1 1 auto; min-height: 120px; display: grid; place-items: center; overflow: hidden;
+  border-radius: 12px; background: var(--n-stage); container-type: size; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-stage.hm-side-ck { background: #1d1d1f repeating-conic-gradient(#2a2a2d 0 25%, #1d1d1f 0 50%) 0 0 / 16px 16px; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-pic { grid-area: 1 / 1; display: block; width: min(100cqw - 48px, (100cqh - 48px) * var(--hm-ar, .8)); height: auto; aspect-ratio: var(--hm-ar, .8);
+  border-radius: 5px; background: #000; object-fit: cover; box-shadow: 0 0 0 1px var(--n-thumb-edge); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-ck > .hm-side-pic { background: transparent; object-fit: contain; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-fan { grid-area: 1 / 1; display: grid; place-items: center; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-fan > .hm-side-pic { grid-area: 1 / 1; width: min(60cqw, (100cqh - 64px) * var(--hm-ar, .8)); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-fan > .hm-side-pic:first-child { transform: translateX(-18%) rotate(-5deg); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-fan > .hm-side-pic:nth-child(2) { transform: translateX(14%) rotate(4deg); box-shadow: 0 0 0 1px var(--n-thumb-edge), var(--n-menu-shadow); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-head { flex: none; margin-top: 24px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-st { display: flex; align-items: center; color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-dot { flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-name { margin: 12px 0 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--n-t1); font-family: var(--font-display); font-size: 34px; font-weight: 500; line-height: 1.1; letter-spacing: -.015em; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-sub { margin: 12px 0 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--n-t3); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1.2; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-dl { flex: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 22px 0 0; border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-dl > div { min-width: 0; padding: 13px 8px 14px 0; border-bottom: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-dl dt { color: var(--n-t3); font-family: var(--font-ui); font-size: 12px; font-weight: 500; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-dl dd { margin: 8px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--n-t1); font-family: var(--font-ui); font-size: 16px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-acts { flex: none; display: flex; flex-wrap: wrap; gap: 8px; margin-top: 26px; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-go { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; height: 48px; padding: 0 16px;
+  border: 0; border-radius: 10px; background: var(--n-accent); color: var(--n-on-accent); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%);
+  font-family: var(--font-ui); font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; transition: filter 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #hm-side :is(.hm-side-b, .hm-side-more) { position: relative; flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 14px;
+  border: 1px solid var(--n-line-strong); border-radius: 10px; background: transparent; background-image: none; box-shadow: none;
+  color: var(--n-t1); font-family: var(--font-ui); font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; cursor: pointer; transition: background-color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-b.hm-side-wide { flex: 1 0 auto; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-b.danger { border-color: color-mix(in srgb, var(--n-danger) 55%, transparent); color: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-b:disabled { opacity: .45; cursor: default; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-more { width: 48px; padding: 0; gap: 3px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-more .hm-dot { width: 3px; height: 3px; background: currentColor; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-ic { flex: none; display: block; width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-go > .hm-side-ic { width: 19px; height: 19px; }
+html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-b:not(.danger) > .hm-side-ic { color: var(--n-t2); }
+@media (min-width: 1100px) and (max-width: 1439px) {
+  /* a panel under 584 px has no room for every word on one row: the second buttons keep their drawing and say their words on hover
+     (and to a screen reader), the main one keeps its words */
+  html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-b:not(.hm-side-wide) { width: 48px; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-b:not(.hm-side-wide) > .hm-side-w { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+}
+/* a computer's hover (his rule of 21 Nov: "some sort of subtle but nice change when hovering") */
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-tabs > .hm-tab:not(.active):hover { background: var(--n-s2); color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top .hm-search-btn:hover { background: var(--n-s2); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-profile-btn:hover { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row:not(.hm-open):not(.hm-sel):hover { background: color-mix(in srgb, var(--n-t1) 4%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-card-more:hover { background: var(--n-s2); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn:not(:disabled):hover { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-chips > .hm-search-chip:hover { background: color-mix(in srgb, var(--n-t1) 8%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-go:hover { filter: brightness(1.08); }
+  html:root[data-ui="LOOK"][data-theme] #hm-side :is(.hm-side-b, .hm-side-more):not(:disabled):hover { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #hm-side .hm-side-b.danger:not(:disabled):hover { background: color-mix(in srgb, var(--n-danger) 10%, transparent); }
+}
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions > #hm-search-btn:hover { background: var(--n-s1); border-color: var(--n-line-strong); color: var(--n-t3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-wrap { animation: none; }
+}

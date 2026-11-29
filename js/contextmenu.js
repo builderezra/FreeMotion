@@ -1,4 +1,5 @@
-/* FreeMotion — Right-click context menu. FM.contextMenu.show(x, y, items[, { right, above }]) — right/above anchor it to a button. */
+/* FreeMotion — Right-click context menu. FM.contextMenu.show(x, y, items[, { right, above }]) — right/above anchor it to a button;
+   from (the button's rect) and opener (the button) hang it from that button on a pointer, under the new look only (#1255 D1). */
 window.FM = window.FM || {};
 (function (FM) {
   'use strict';
@@ -21,6 +22,7 @@ window.FM = window.FM || {};
   let lastClick = { t: 0, el: null };
   let returnFocus = null;
   let insidePointerUntil = 0;
+  let opener = null;              // #1255 D1: the button an open pointer menu hangs from (it keeps a chip while the menu is up)
   function focusTrigger(node) {
     if (!(node instanceof Element)) return null;
     const target = node.closest('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
@@ -100,8 +102,18 @@ window.FM = window.FM || {};
       openedBy = (performance.now() - lastClick.t < 400) ? lastClick.el : null;
       if (!menu.contains(document.activeElement)) returnFocus = focusTrigger(openedBy) || focusTrigger(document.activeElement);
       menu.innerHTML = '';
+      /* #1255 D1 (his pick, 24 Nov: "D1 is good."): under the new look a menu opened FROM A BUTTON (the caller passes the button's
+         rect as opts.from, and the button as opts.opener) is the polished menu and hangs from the button on a pointer, placed
+         below. With the look off, or with no rect, none of it applies and the menu is today's. */
+      const tipFrom = (opts && opts.from && document.documentElement.hasAttribute('data-ui')) ? opts.from : null;
+      menu.classList.toggle('ctx-pt', !!tipFrom);
+      menu.classList.remove('ctx-tip');
+      if (opener) { opener.classList.remove('ctx-opener'); opener = null; }
+      if (tipFrom && opts.opener && opts.opener.classList) { opener = opts.opener; opener.classList.add('ctx-opener'); }
       items.forEach(it => {
         if (it.sep) { const s = document.createElement('div'); s.className = 'ctx-sep'; s.setAttribute('role', 'separator'); menu.appendChild(s); return; }
+        // #1255 HP2: a head that says who the menu is for (built by its caller from text nodes); not an item, so never focused
+        if (it.headEl) { it.headEl.setAttribute('role', 'none'); menu.appendChild(it.headEl); return; }
         if (it.swatches) {   // quick-colour strip (⋯ menu): ✕ clears, dots set a layer colour tag
           if (it.swatchLabel) { const lb = document.createElement('div'); lb.className = 'ctx-swatch-label'; lb.textContent = it.swatchLabel; menu.appendChild(lb); }
           const row = document.createElement('div'); row.className = 'ctx-swatches'; row.setAttribute('role', 'group');
@@ -203,6 +215,27 @@ window.FM = window.FM || {};
          Only when there is room above; otherwise the old clamp, which at least keeps every item on screen. */
       const upTop = (alignR && typeof opts.above === 'number') ? opts.above - 4 - r.height : -1;
       if (flipY) menu.style.top = (upTop >= 6 ? upTop : Math.max(6, window.innerHeight - r.height - 6)) + 'px';
+      /* #1255 D1, THE POINTER (the spec drawn with his pick: 1255 PICKS rule 19). The menu's edge is 13 px from the button's VISIBLE
+         chip (its box less 4 px top and bottom): 6 px of gap and a 12 x 9 pointer, centred on the button and kept 14 px from the
+         menu's corners. It opens below; where it does not fit below it opens above with the pointer turned under it; where it fits
+         neither way it keeps today's clamp and draws no pointer. It grows from the pointer's tip (O2, in the look's stylesheet). */
+      let origin = (flipX ? '100%' : '0%') + ' ' + (flipY ? '100%' : '0%'), up = flipY;
+      if (tipFrom) {
+        r = menu.getBoundingClientRect();
+        const below = tipFrom.bottom + 9, above = tipFrom.top - 9 - r.height;
+        up = below + r.height > window.innerHeight - 6;
+        if (!up || above >= 6) {
+          menu.style.top = (up ? above : below) + 'px';
+          r = menu.getBoundingClientRect();
+          const px = Math.round(Math.max(14, Math.min(r.width - 2 - 14 - 12, tipFrom.left + tipFrom.width / 2 - r.left - 1 - 6)) * 10) / 10;
+          const tip = document.createElement('span');
+          tip.className = 'ctx-pointer'; tip.setAttribute('aria-hidden', 'true'); tip.style.left = px + 'px';
+          tip.innerHTML = '<svg viewBox="0 0 12 9" width="12" height="9" focusable="false"><path class="ctx-pt-fill" d="M0 9V7.5L4.6 2.1Q6 .4 7.4 2.1L12 7.5V9z"/><path class="ctx-pt-line" d="M0 7.5 4.6 2.1Q6 .4 7.4 2.1L12 7.5"/></svg>';
+          menu.appendChild(tip);
+          menu.classList.add('ctx-tip');
+          origin = (1 + px + 6) + 'px ' + (up ? '100%' : '0%');
+        } else up = flipY;
+      }
       /* ═══ THE HINGE GOES ON LAST, AND THAT ORDER IS THE WHOLE TRICK (queue 612) ═══════════════
        * He picked the hinge: *"also do hinge for the animations"*. The menu swings open about the
        * corner it came from — but the clamping directly above measures `getBoundingClientRect()` to
@@ -212,9 +245,9 @@ window.FM = window.FM || {};
        * So it is added after every measurement is finished, and the origin follows whichever corner
        * the clamp actually put it on — a menu flipped to the left of your finger must hinge from the
        * right, or it swings away from the thing you tapped. */
-      menu.style.transformOrigin = (flipX ? '100%' : '0%') + ' ' + (flipY ? '100%' : '0%');
+      menu.style.transformOrigin = origin;   // (with no pointer: the corner the clamp put it on, as before #1255 D1)
       // #912: the PC pop family grows DOWN out of the click, or UP when the clamp lifted the menu above it
-      menu.classList.toggle('ctx-up', flipY);
+      menu.classList.toggle('ctx-up', up);
       void menu.offsetWidth;               // restart the animation when the menu is re-opened in place
       menu.classList.add('ctx-hinge');
       focusItem(menuItems()[0] || menu);
@@ -223,6 +256,7 @@ window.FM = window.FM || {};
       if (!menu) return;
       const hadFocus = menu.contains(document.activeElement) || document.activeElement === menu;
       menu.classList.add('hidden');
+      if (opener) { opener.classList.remove('ctx-opener'); opener = null; }   // #1255 D1: the button's chip goes with its menu
       if (hadFocus) {
         if (restore && returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
         else document.activeElement.blur();

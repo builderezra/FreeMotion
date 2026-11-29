@@ -7,7 +7,17 @@ html:root[data-ui="cutline"][data-theme] {
   --n-accent: #ff5a36; --n-accent-ink: #ff7656; --n-on-accent: #1d0904; --n-danger: #ff5c7a; --n-focus: #ffb29f;
   --n-chip: rgba(245, 240, 232, .09);       /* a chosen tab: the ink at 9 in 100, a soft chip and never a line under it */
   --n-thumb-edge: transparent;              /* a project's picture needs no edge on charcoal */
+  --n-sel: #232120;                         /* a row chosen in Select: a soft fill (HM2), never a line under it */
+  /* a menu opened from a button (D1): its fill and its shadow */
+  --n-menu: #232120; --n-menu-shadow: 0 22px 48px rgba(0, 0, 0, .55), 0 2px 6px rgba(0, 0, 0, .35);
+  /* the search at the bottom (HS2): its bar, and the field in it with its edge */
+  --n-sbar: #1b1a18; --n-field: #232120; --n-field-edge: #33302c;
+  /* the stage a picture stands on in Home's panel on a computer (H9a): darker than the ground, as a preview is */
+  --n-stage: #0c0b0a;
   /* the floating dock (his pick of 27 Nov, the Solid bar): a lifted surface, its hairline, and a soft shadow under it */
   --n-dock: #201e1b; --n-dock-edge: rgba(255, 244, 230, .09);
   --n-dock-shadow: 0 12px 28px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 244, 230, .04);
+  /* a sheet from the bottom (HB3, the tutorial reader on a phone): the scrim over what it covers, and its shadow with the hairline over its top */
+  --n-scrim: rgba(8, 7, 6, .68);
+  --n-sheet-shadow: 0 28px 60px rgba(0, 0, 0, .6), 0 -1px 0 #4a453f;
 }

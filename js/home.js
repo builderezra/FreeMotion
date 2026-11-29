@@ -1412,6 +1412,207 @@ window.FM = window.FM || {};
     return ln;
   }
 
+  /* ═══ #1255 THE TEMPLATES AND ELEMENTS TABS IN THE NEW LOOK (his picks HT2 and HE2, phone and computer) ═══════════════════════════
+     His words, 24 Nov: "Yeah, just go for HT2." and "For the Elements tab, just go with the recommended one." (HE2). While the look
+     is on, a template's card is also a POSTER (class hm-poster: its picture at the template's own shape, --hm-ar, on a quiet tile,
+     the name and ONE line under it, the shape and the length), and an element's a TILE (class hm-tile: a square on a dark checker,
+     the ⋯ on the tile, the name and the layer count under it). A draft is the same, with a Draft tag and its state in words (what
+     it says today, without the instructions: his rule of no explanation lines). The pin is the board's drawing on a dark plate.
+     tools/look/layout/home-library.css draws them; with the look off none of this runs and every card is today's. */
+  function lookShape(card, w, h) { if (w > 0 && h > 0) card.style.setProperty('--hm-ar', String(Math.round(w / h * 10000) / 10000)); }
+  function lookPinBadge() {   // a constant, nothing from the record goes in it
+    const t = document.createElement('template');
+    t.innerHTML = '<span class="hm-pin hm-pin-n" role="img" aria-label="Pinned"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + ROW_PIN + '</svg></span>';
+    return t.content.firstChild;
+  }
+  function libLine(words, tag) {   // plain text nodes, as rowLine; a draft's tag leads
+    const ln = rowLine(words, false);
+    if (tag) ln.insertBefore(el('span', 'hm-line-tag', tag), ln.firstChild);
+    return ln;
+  }
+
+  /* ═══ #1255 H9a: HOME ON A COMPUTER, THE PANEL BESIDE THE LIST (his pick, 21 Nov: "h9a computer is good") ═══════════════════════
+     Under the new look, from 1100 px (tools/look/layout/pc-home.css, which draws the rest of the frame), the first column of Home is
+     a panel (#hm-side) for one thing: on Projects the project open in this tab (else the first one listed), with Continue editing,
+     Duplicate, Export and its ⋯; on Templates the chosen template (HT2's computer board: New project from template, Edit template);
+     on Elements the chosen element (HE2's: Edit element, Add to the open project); while he selects, what is chosen (HM2's: the
+     count, the names, Duplicate and Delete). Every button is one the item already has (its own ⋯ menu's actions, the select bar's),
+     never a second copy of one. A click on a template or an element with the panel on screen chooses it; on the chosen one it opens,
+     as one click does today. Drawn after every render (renderSelBar calls it) and only redrawn when what it shows changes, so its
+     picture is not fetched twice. With the look off the panel is never made, and one left from the look is taken away. */
+  const SIDE_MQ = '(min-width: 1100px)';
+  const sideIds = { templates: null, elements: null };
+  let sideKey = '';
+  // an id inside a CSS selector is escaped (the 29 Nov security review): every id is storage.js newId() today, so this only hardens
+  const cssId = (id) => (window.CSS && CSS.escape ? CSS.escape(String(id)) : String(id).replace(/["\\]/g, '\\$&'));
+  function sideRoom() { return !!(window.matchMedia && matchMedia(SIDE_MQ).matches); }
+  function sideList(kind) { return kind === 'templates' ? pinSort('templates', FM.templates.list() || [], t => t.id) : pinSort('elements', FM.elements.list() || [], e => e.id); }
+  function sideChosenId(kind) {   // the one he chose, while it is still there, else the first listed
+    const list = sideList(kind), hit = list.find(x => x.id === sideIds[kind]);
+    return hit ? hit.id : (list[0] ? list[0].id : null);
+  }
+  function sideChoose(kind, id, card) {   // true when the click chose it (the panel is on screen and it was not the chosen one)
+    if (!lookOn() || !root || !root.classList.contains('hm-side-on') || !sideRoom() || sideChosenId(kind) === id) return false;
+    sideIds[kind] = id;
+    cancelPress(card);
+    if (grid) grid.querySelectorAll('.hm-card.hm-chosen').forEach(c => c.classList.remove('hm-chosen'));
+    card.classList.add('hm-chosen');
+    renderSide();
+    return true;
+  }
+  const SIDE_IC = {   // the drawings on the panel's buttons: constants, nothing from a record goes in them
+    go: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+    dup: '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>',
+    exp: '<path d="M12 14.5V3.5M7.5 8l4.5-4.5L16.5 8"/><path d="M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+    edit: '<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>',
+    add: '<path d="M12 5v14M5 12h14"/>',
+    del: '<path d="M4.5 7h15M9.5 7V5a1.5 1.5 0 0 1 1.5-1.5h2A1.5 1.5 0 0 1 14.5 5v2M6.5 7l.8 11.6A2 2 0 0 0 9.3 20.5h5.4a2 2 0 0 0 2-1.9L17.5 7"/>',
+  };
+  function sideIcon(k) {
+    const t = document.createElement('template');
+    t.innerHTML = '<svg class="hm-side-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + SIDE_IC[k] + '</svg>';
+    return t.content.firstChild;
+  }
+  function sideBtn(cls, words, ic, act, after) {   // words are constants; the icon leads, or follows the words (the arrow)
+    const b = el('button', cls);
+    b.type = 'button'; b.title = words;   // the words show as a hint where a narrower panel draws the button as its drawing alone
+    if (ic && !after) b.appendChild(sideIcon(ic));
+    b.appendChild(el('span', 'hm-side-w', words));
+    if (ic && after) b.appendChild(sideIcon(ic));
+    b.addEventListener('click', act);
+    return b;
+  }
+  function sideMore(name, menu) {   // the item's own ⋯ menu, hung from this button
+    const b = moreBtn();
+    b.classList.add('hm-side-more');
+    b.setAttribute('aria-label', 'More actions for ' + name);
+    b.addEventListener('click', ev => { ev.stopPropagation(); menu(b); });
+    return b;
+  }
+  function sidePic(w, h, src, check) {   // the picture at the thing's own shape on its stage (a black frame while there is none)
+    const stage = el('div', 'hm-side-stage' + (check ? ' hm-side-ck' : ''));
+    if (w > 0 && h > 0) stage.style.setProperty('--hm-ar', String(Math.round(w / h * 10000) / 10000));
+    const pic = document.createElement(src ? 'img' : 'span');
+    pic.className = 'hm-side-pic';
+    if (src) { pic.alt = ''; if (typeof src === 'string') pic.src = src; else src.then(u => { if (u) pic.src = u; else pic.removeAttribute('src'); }).catch(() => {}); }
+    stage.appendChild(pic);
+    return stage;
+  }
+  function sideHead(side, status, name, sub) {
+    const hd = el('div', 'hm-side-head');
+    if (status) { const st = el('div', 'hm-side-st'); if (status.dot) { const d = el('span', 'hm-side-dot'); d.setAttribute('aria-hidden', 'true'); st.appendChild(d); } st.appendChild(document.createTextNode(status.words)); hd.appendChild(st); }
+    const nm = el('h2', 'hm-side-name', name);
+    hd.appendChild(nm);
+    if (sub) hd.appendChild(el('div', 'hm-side-sub', sub));
+    side.appendChild(hd);
+  }
+  function sideFacts(side, facts) {   // [label, value] pairs, the empty ones left out
+    const dl = el('dl', 'hm-side-dl');
+    facts.filter(f => f[1]).forEach(f => { const d = el('div'); d.appendChild(el('dt', null, f[0])); d.appendChild(el('dd', null, String(f[1]))); dl.appendChild(d); });
+    side.appendChild(dl);
+  }
+  function sideCard(sel, make) {   // the item's card in Home's own list, or one made for its actions (a search can hide the row)
+    const c = grid && grid.querySelector(sel);
+    return (c && c._fmSide) ? c : make();
+  }
+  function sideProject() {
+    const list = projectsInGridOrder();
+    if (!list.length) return null;
+    const openId = FM.storage.openProjectId(), p = list.find(x => x.id === openId) || list[0], open = p.id === openId;
+    return {
+      key: ['p', p.id, p.name, p.width, p.height, p.fps, p.layers, p.duration, p.modified, open ? 1 : 0].join('|'),
+      label: open ? 'Open project' : 'Last edited project',
+      refresh: side => {   // the same project shown again: only its picture can have changed (a new one is taken after Home opens)
+        const pic = side.querySelector('.hm-side-stage > img.hm-side-pic');
+        if (pic) FM.projects.getThumb(p.id).then(u => { if (u && pic.isConnected && pic.getAttribute('src') !== u) pic.src = u; }).catch(() => {});
+      },
+      build: side => {
+        const card = sideCard('.hm-card[data-pid="' + cssId(p.id) + '"]', () => projectCard(p)), S = card._fmSide;
+        side.appendChild(sidePic(p.width, p.height, FM.projects.getThumb(p.id), false));
+        sideHead(side, open ? { dot: true, words: 'Open in the editor' } : null, p.name || 'Untitled');
+        sideFacts(side, [['Aspect', aspectLabel(p.width, p.height)], ['Resolution', p.width && p.height ? p.width + ' × ' + p.height : ''], ['Frame rate', p.fps ? p.fps + ' fps' : ''],
+          ['Layers', p.layers != null ? String(p.layers) : ''], ['Length', fmtDur(p.duration)], ['Edited', ago(p.modified)]]);
+        const acts = el('div', 'hm-side-acts'), has = S ? S.items().filter(Boolean).map(x => x.label) : [];
+        const run = w => () => { const it = S && S.items().find(x => x && x.label === w); if (it && it.action) it.action(); };
+        if (S) acts.appendChild(sideBtn('hm-side-go', 'Continue editing', 'go', () => S.go(), true));
+        if (has.indexOf('Duplicate') >= 0) acts.appendChild(sideBtn('hm-side-b', 'Duplicate', 'dup', run('Duplicate')));
+        if (has.indexOf('Export video…') >= 0) acts.appendChild(sideBtn('hm-side-b', 'Export', 'exp', run('Export video…')));
+        if (S) acts.appendChild(sideMore(p.name || 'Untitled', S.menu));
+        side.appendChild(acts);
+      },
+    };
+  }
+  function sideItem(kind) {   // the chosen template or element
+    const id = sideChosenId(kind), x = id && sideList(kind).find(y => y.id === id);
+    if (!x) return null;
+    const tpl = kind === 'templates', n = x.count || 0;
+    return {
+      key: [kind, x.id, x.name, x.width, x.height, x.duration, n, x.thumb ? x.thumb.length : 0].join('|'),
+      label: tpl ? 'Chosen template' : 'Chosen element',
+      build: side => {
+        const card = sideCard('.hm-card[data-pid="' + cssId(x.id) + '"]', () => (tpl ? templateCard(x) : elementCard(x))), S = card._fmSide;
+        side.appendChild(sidePic(tpl ? x.width : 1, tpl ? x.height : 1, x.thumb || null, !tpl));
+        sideHead(side, { words: tpl ? 'Template' : 'Element' }, x.name || (tpl ? 'Template' : 'Element'));
+        sideFacts(side, tpl ? [['Aspect', aspectLabel(x.width, x.height)], ['Size', x.width && x.height ? x.width + ' × ' + x.height : ''], ['Length', fmtDur(x.duration)]]
+          : [['Layers', String(n)], ['Size', x.width && x.height ? x.width + ' × ' + x.height : ''], ['Length', x.duration ? fmtDur(x.duration) : '']]);
+        const acts = el('div', 'hm-side-acts');
+        if (S && tpl) { acts.appendChild(sideBtn('hm-side-go', 'New project from template', 'go', () => S.go(), true)); acts.appendChild(sideBtn('hm-side-b', 'Edit template', 'edit', () => S.edit())); }
+        if (S && !tpl) { acts.appendChild(sideBtn('hm-side-go', 'Edit element', 'go', () => S.go(), true)); acts.appendChild(sideBtn('hm-side-b', 'Add to the open project', 'add', () => S.use())); }
+        if (S) acts.appendChild(sideMore(x.name || (tpl ? 'Template' : 'Element'), S.menu));
+        side.appendChild(acts);
+      },
+    };
+  }
+  function sideSelection() {   // HM2 on a computer: what Select has chosen, with the select bar's own Duplicate and Delete
+    const K = selKind(), ids = [...selected], all = K.noun === 'project' ? (FM.projects.list() || []) : sideList(tab);
+    const picked = ids.map(id => all.find(x => x.id === id) || (FM.projects.list() || []).find(x => x.id === id)).filter(Boolean);
+    const n = ids.length, noun = K.noun + (n === 1 ? '' : 's');
+    return {
+      key: ['sel', tab, ids.join(',')].join('|'),
+      label: 'Selection',
+      build: side => {
+        const stage = el('div', 'hm-side-stage');
+        if (picked.length) {
+          const fan = el('div', 'hm-side-fan');
+          picked.slice(0, 2).forEach(x => {
+            const one = sidePic(x.width || 1, x.height || 1, K.noun === 'project' ? FM.projects.getThumb(x.id) : (x.thumb || null), false).firstChild;
+            if (x.width > 0 && x.height > 0) one.style.setProperty('--hm-ar', String(Math.round(x.width / x.height * 10000) / 10000));
+            fan.appendChild(one);
+          });
+          stage.appendChild(fan);
+        }
+        side.appendChild(stage);
+        const len = picked.reduce((s, x) => s + (x.duration || 0), 0), lay = picked.reduce((s, x) => s + (x.layers || x.count || 0), 0);
+        const names = picked.slice(0, 3).map(x => x.name || 'Untitled').join(', ') + (picked.length > 3 ? ' and ' + (picked.length - 3) + ' more' : '');
+        sideHead(side, { words: 'Selected' }, n + ' ' + noun, n ? [names, K.noun === 'project' ? fmtDur(len) : '', lay ? lay + (lay === 1 ? ' layer' : ' layers') : ''].filter(Boolean).join(' · ') : '');
+        const acts = el('div', 'hm-side-acts');
+        const fwd = sel => () => { const b = document.querySelector('#hm-selbar ' + sel); if (b && !b.disabled) b.click(); };
+        if (K.canDuplicate) { const d = sideBtn('hm-side-b hm-side-wide', 'Duplicate', 'dup', fwd('.hm-selbtn:not(.danger):not(.hm-selall):not(.hm-selcancel)')); d.disabled = !n; acts.appendChild(d); }
+        const x = sideBtn('hm-side-b hm-side-wide danger', 'Delete', 'del', fwd('.hm-selbtn.danger')); x.disabled = !n; acts.appendChild(x);
+        side.appendChild(acts);
+      },
+    };
+  }
+  function renderSide() {
+    if (!root) return;
+    let side = document.getElementById('hm-side');
+    const what = (lookOn() && tab !== 'tutorials' && sideRoom()) ? (selectMode ? sideSelection() : tab === 'projects' ? sideProject() : sideItem(tab)) : null;
+    if (!what) {   // the look off, a screen under 1100 px, Tutorials, or nothing to show: no panel, and the list takes the whole width
+      if (side) side.remove();
+      if (root.classList.contains('hm-side-on')) root.classList.remove('hm-side-on');
+      sideKey = '';
+      return;
+    }
+    root.classList.add('hm-side-on');
+    if (side && side.parentNode === root && sideKey === what.key) { if (what.refresh) what.refresh(side); return; }
+    if (!side) { side = el('aside', 'hm-side'); side.id = 'hm-side'; }
+    if (side.parentNode !== root) root.insertBefore(side, root.querySelector('.hm-scroll'));
+    sideKey = what.key;
+    side.textContent = '';
+    side.setAttribute('aria-label', what.label);
+    what.build(side);
+  }
+
   function projectCard(p, subOverride) {
     // a DIV, not a button — a card is a <button> and the ⋯ is a nested <button>, which is invalid
     // HTML and silently breaks the inner tap on iOS Safari (the "three dots do nothing" bug).
@@ -1457,14 +1658,15 @@ window.FM = window.FM || {};
     }
     const more = moreBtn();
     more.setAttribute('aria-label', 'Project actions');
-    more.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const r = more.getBoundingClientRect();
+    const menu = (btn) => {   // #1255 H9a: the ⋯ menu, from the row's ⋯ or from the button on the computer's panel beside the list
+      const r = btn.getBoundingClientRect();
       /* `{ right, above }` at the end of this call (queue 918.13), and on the template / element / draft ⋯
          below: the menu hangs under the ⋯, right edge to right edge, at every window width (or sits above
          it when there is no room below). It opened from the dot's LEFT edge and hung 106px past the card
          column at 1280, and the `innerWidth - 210` clamp put it somewhere else again at 900. */
-      FM.contextMenu.show(Math.min(r.left, window.innerWidth - 210), r.bottom + 4, [
+      FM.contextMenu.show(Math.min(r.left, window.innerWidth - 210), r.bottom + 4, items(), { right: r.right, above: r.top, from: r, opener: btn });   // #1255 D1: under the new look it hangs from the ⋯ on a pointer
+    };
+    const items = () => [
         { label: 'Open', action: () => openProject(p.id) },
         pinMenuItem('projects', p.id),
         { label: 'Rename…', action: async () => { const n = await FM.ask({ title: 'Rename project', input: { value: p.name || '' }, ok: 'Rename' }); if (n && n.trim()) { FM.projects.rename(p.id, n.trim()); render(); revealCard(p.id); } } },   // a rename re-sorts the card (latest edit first, or A–Z) — show him where it went
@@ -1607,8 +1809,10 @@ window.FM = window.FM || {};
           if (shared) endSharedFor(p.id);
           await FM.projects.remove(p.id); render();
         } }]),
-      ], { right: r.right, above: r.top });
-    });
+      ];
+    more.addEventListener('click', (ev) => { ev.stopPropagation(); menu(more); });
+    // #1255 H9a: what the computer's panel beside the list does for this project (renderSide); nothing with the look off
+    if (lookOn()) card._fmSide = { go: () => openProject(p.id, false, card.isConnected ? card : undefined), menu: menu, items: items };
     const body = el('div', 'hm-body');
     body.appendChild(name); body.appendChild(meta); body.appendChild(sub);
     if (rowLn) body.appendChild(rowLn);
@@ -1763,7 +1967,8 @@ window.FM = window.FM || {};
     selectMode = true; selected.clear(); if (preId) selected.add(preId);
     render();
     // The menu opener is replaced by render(). Keep keyboard users at the selection controls.
-    const cancel = document.querySelector('#hm-selbar .hm-selcancel');
+    // (#1255 HM2: under the new look a phone's Cancel is in the header, #hm-selhead — the one that is drawn takes the focus)
+    const cancel = [].slice.call(document.querySelectorAll('#hm-selhead .hm-selcancel, #hm-selbar .hm-selcancel')).filter(b => b.getClientRects().length)[0];
     if (cancel) cancel.focus({ preventScroll: true });
   }
   /* WHICH SELECTED IDS A STORE CAN ACTUALLY DUPLICATE (queue 834 u14). A DRAFT is a project wearing an
@@ -1834,20 +2039,30 @@ window.FM = window.FM || {};
     mo.observe(root, { attributes: true, attributeFilter: ['class'] });
   }
 
+  /* #1255 HM2's two drawings for the actions (home2/HM2-dark-phone): constants, nothing from a record goes in them */
+  const SEL_DUP = '<rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2"/><path d="M14.25 11.6v5.3M11.6 14.25h5.3"/><path d="M15.5 8.5V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5"/>';
+  const SEL_DEL = '<path d="M4.5 7h15M9.5 7V5.2a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1V7"/><path d="m6.5 7 .8 11.6a1.6 1.6 0 0 0 1.6 1.5h6.2a1.6 1.6 0 0 0 1.6-1.5L17.5 7"/><path d="M10.2 11v5.5M13.8 11v5.5"/>';
+  function selIcon(d) {
+    const t = document.createElement('template');
+    t.innerHTML = '<svg class="hm-selbtn-ic" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
+    return t.content.firstChild;
+  }
   function renderSelBar() {
+    renderSide();   // #1255 H9a: the computer's panel follows every render and every change to what is selected (nothing with the look off)
     let bar = document.getElementById('hm-selbar');
-    if (!selectMode) { if (bar) bar.remove(); return; }
+    if (!selectMode) { if (bar) bar.remove(); const h = document.getElementById('hm-selhead'); if (h) h.remove(); return; }
     if (!bar) { bar = el('div', 'hm-selbar'); bar.id = 'hm-selbar'; root.appendChild(bar); }
     bar.innerHTML = '';
     const K = selKind();
     const n = selected.size;
     const count = el('span', 'hm-selcount', n + ' selected');
-    const all = el('button', 'hm-selbtn', 'Select all');
+    const all = el('button', 'hm-selbtn hm-selall', 'Select all');
     // "all" = everything CURRENTLY LISTED — with a search active, ticking things you can't see (and
     // then hitting Delete) would be a nasty surprise. No fallback to a store's full list any more:
     // an empty shownIds now means the grid is genuinely empty, and "select all of nothing" is
     // nothing. The old `|| FM.projects.list()` fallback was the trap that made this dangerous.
-    all.addEventListener('click', () => { shownIds.forEach(id => selected.add(id)); renderSelBar(); render(); });
+    const selectAll = () => { shownIds.forEach(id => selected.add(id)); renderSelBar(); render(); };
+    all.addEventListener('click', selectAll);
     const dup = el('button', 'hm-selbtn', 'Duplicate');
     dup.disabled = !n;
     /* ⚠️ IT SAID "Duplicating 1…" AND NOTHING HAPPENED (queue 834 u14).
@@ -1920,6 +2135,22 @@ window.FM = window.FM || {};
     // throws is worse than a button that isn't there.
     if (K.canDuplicate) bar.appendChild(dup);
     bar.appendChild(del); bar.appendChild(cancel); bar.appendChild(el('span', 'hm-selbreak'));
+    /* #1255 HM2 ("Go for HM2.", 24 Nov): under the new look the HEADER becomes Cancel, the count and Select all, and the DOCK the
+       actions, Duplicate and Delete, each a drawing over its word. The header is #hm-selhead, laid over Home's top bar (so it sits
+       exactly where the bar's buttons are); the bar below keeps every control it has today, and tools/look/layout/home.css shows
+       each in its one place on a phone (a computer keeps today's bar until H9a's frame is built). With the look off none of this
+       is made and the bar is today's. */
+    const head0 = document.getElementById('hm-selhead'), top = lookOn() && root.querySelector('.hm-top');
+    if (!top) { if (head0) head0.remove(); return; }
+    const head = head0 || el('div', 'hm-selhead');
+    if (!head0) { head.id = 'hm-selhead'; head.setAttribute('role', 'toolbar'); head.setAttribute('aria-label', 'Selection'); top.appendChild(head); }
+    head.innerHTML = '';
+    const hc = el('button', 'hm-selbtn hm-selcancel', 'Cancel');
+    hc.addEventListener('click', exitSelect);
+    const ha = el('button', 'hm-selbtn hm-selall', 'Select all');
+    ha.addEventListener('click', selectAll);
+    head.appendChild(hc); head.appendChild(el('span', 'hm-selcount', n + ' selected')); head.appendChild(ha);
+    [[dup, SEL_DUP], [del, SEL_DEL]].forEach(x => { const w = x[0].textContent; x[0].textContent = ''; x[0].appendChild(selIcon(x[1])); x[0].appendChild(el('span', 'hm-selbtn-t', w)); });
   }
 
   /* Everything a card needs to take part in Select, factored out of projectCard so templates and
@@ -2092,20 +2323,21 @@ window.FM = window.FM || {};
   function templateCard(t) {
     const card = el('div', 'hm-card');   // div not button — same nested-button fix as projectCard
     card.setAttribute('role', 'button'); card.tabIndex = 0;
+    const look = lookOn();   // #1255 HT2: a poster under the new look (see lookShape)
     const th = el('div', 'hm-thumb');
     if (t.thumb) { const img = document.createElement('img'); img.src = t.thumb; img.alt = ''; th.appendChild(img); }
     else th.appendChild(drawnMark('span', 'hm-thumb-empty', 'template'));
     th.appendChild(el('span', 'hm-dur', fmtDur(t.duration)));
-    if (isPinned('templates', t.id)) { th.appendChild(pinBadge()); card.classList.add('is-pinned'); }
+    if (isPinned('templates', t.id)) { th.appendChild(look ? lookPinBadge() : pinBadge()); card.classList.add('is-pinned'); }
     card.appendChild(th);
     const body = el('div', 'hm-body');
     body.appendChild(el('div', 'hm-name', t.name || 'Template'));
     body.appendChild(el('div', 'hm-meta', aspectLabel(t.width, t.height)));
+    if (look) { card.classList.add('hm-poster'); lookShape(card, t.width, t.height); body.appendChild(libLine([aspectLabel(t.width, t.height), fmtDur(t.duration)])); }
     card.appendChild(body);
     const more = moreBtn();
-    more.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const r = more.getBoundingClientRect();
+    const menu = (btn) => {   // #1255 H9a: from the poster's ⋯ or from the button on the computer's panel beside the list
+      const r = btn.getBoundingClientRect();
       FM.contextMenu.show(Math.min(r.left, window.innerWidth - 210), r.bottom + 4, [
         { label: 'New project from template', action: use },
         { label: 'Duplicate template', action: async () => { if (FM.toast) FM.toast('Duplicating…', 1200); const ok = await FM.templates.duplicate(t.id); render(); if (!ok && FM.toast) FM.toast('Could not duplicate — storage is full'); } },
@@ -2120,8 +2352,9 @@ window.FM = window.FM || {};
         { label: 'Select…', action: () => enterSelect(t.id) },
         { sep: true },
         { label: 'Delete template…', danger: true, action: async () => { if (!await FM.ask({ title: 'Delete template', message: 'Delete template "' + t.name + '"?', ok: 'Delete', danger: true })) return; await FM.templates.remove(t.id); render(); } },
-      ], { right: r.right, above: r.top });
-    });
+      ], { right: r.right, above: r.top, from: r, opener: btn });   // #1255 D1: under the new look it hangs from the ⋯ on a pointer
+    };
+    more.addEventListener('click', (ev) => { ev.stopPropagation(); menu(more); });
     more.setAttribute('aria-label', 'Template actions');
     /* ⚠️ TAPPING A TEMPLATE NOW EDITS THAT TEMPLATE (queue 505 clause 4). Ezra, 1 Sep: "The element opens
        as its own document" — asked as "Elements AND templates", and templates were the half left over.
@@ -2182,7 +2415,12 @@ window.FM = window.FM || {};
         } else if (FM.toast) FM.toast('Could not load that template');
       } finally { clearPress(true); }   // eased: on the push path startPush already took it, so this only runs when nothing happened
     }
-    if (selectify(card, th, t.id, edit)) card.appendChild(more);
+    if (look) {   // #1255 HT2 on a computer: the chosen template is the one the panel beside the list shows (renderSide)
+      card._fmSide = { go: use, edit: edit, menu: menu };
+      if (sideChosenId('templates') === t.id) card.classList.add('hm-chosen');
+    }
+    // a click on a template with the panel on screen chooses it (sideChoose); otherwise, and on the chosen one, it edits it as today
+    if (selectify(card, th, t.id, () => { if (!sideChoose('templates', t.id, card)) edit(); })) card.appendChild(more);
     keyActivate(card);
     return card;
   }
@@ -2193,20 +2431,21 @@ window.FM = window.FM || {};
   function elementCard(e) {
     const card = el('div', 'hm-card');   // div not button — same nested-button fix as projectCard
     card.setAttribute('role', 'button'); card.tabIndex = 0;
+    const look = lookOn();   // #1255 HE2: a tile under the new look (see lookShape)
     const th = el('div', 'hm-thumb');
     if (e.thumb) { const img = document.createElement('img'); img.src = e.thumb; img.alt = ''; th.appendChild(img); }
     else th.appendChild(drawnMark('span', 'hm-thumb-empty', 'element'));
-    if (isPinned('elements', e.id)) { th.appendChild(pinBadge()); card.classList.add('is-pinned'); }
+    if (isPinned('elements', e.id)) { th.appendChild(look ? lookPinBadge() : pinBadge()); card.classList.add('is-pinned'); }
     card.appendChild(th);
     const body = el('div', 'hm-body');
     body.appendChild(el('div', 'hm-name', e.name || 'Element'));
     const n = e.count || 0;
     body.appendChild(el('div', 'hm-meta', n + (n === 1 ? ' layer' : ' layers')));
+    if (look) { card.classList.add('hm-tile'); body.appendChild(libLine([n + (n === 1 ? ' layer' : ' layers')])); }
     card.appendChild(body);
     const more = moreBtn();
-    more.addEventListener('click', (ev) => {
-      ev.stopPropagation();
-      const r = more.getBoundingClientRect();
+    const menu = (btn) => {   // #1255 H9a: from the tile's ⋯ or from the button on the computer's panel beside the list
+      const r = btn.getBoundingClientRect();
       FM.contextMenu.show(Math.min(r.left, window.innerWidth - 210), r.bottom + 4, [
         { label: 'Add to the open project', action: use },
         { label: 'Duplicate element', action: async () => { if (FM.toast) FM.toast('Duplicating…', 1200); const ok = await FM.elements.duplicate(e.id); render(); if (!ok && FM.toast) FM.toast('Could not duplicate — storage is full'); } },
@@ -2220,8 +2459,9 @@ window.FM = window.FM || {};
         { label: 'Select…', action: () => enterSelect(e.id) },
         { sep: true },
         { label: 'Delete element…', danger: true, action: async () => { if (!await FM.ask({ title: 'Delete element', message: 'Delete element "' + e.name + '"?', ok: 'Delete', danger: true })) return; await FM.elements.remove(e.id); render(); } },
-      ], { right: r.right, above: r.top });
-    });
+      ], { right: r.right, above: r.top, from: r, opener: btn });   // #1255 D1: under the new look it hangs from the ⋯ on a pointer
+    };
+    more.addEventListener('click', (ev) => { ev.stopPropagation(); menu(more); });
     more.setAttribute('aria-label', 'Element actions');
     /* OPENING AN ELEMENT NOW OPENS IT (queue 342 clause 1). Ezra: *"When you open an element as well in
        the element section it just adds the element to ur open project, you can't even open it as a project
@@ -2267,7 +2507,12 @@ window.FM = window.FM || {};
         else if (FM.toast) FM.toast('That element’s data is missing — save it again');
       } finally { clearPress(true); }
     }
-    if (selectify(card, th, e.id, edit)) card.appendChild(more);   // tap EDITS; insert lives on the ⋯ menu (queue 342)
+    if (look) {   // #1255 HE2 on a computer: the chosen element is the one the panel beside the list shows (renderSide)
+      card._fmSide = { go: edit, use: use, menu: menu };
+      if (sideChosenId('elements') === e.id) card.classList.add('hm-chosen');
+    }
+    // tap EDITS; insert lives on the ⋯ menu (queue 342); with the computer's panel on screen a click chooses first (sideChoose)
+    if (selectify(card, th, e.id, () => { if (!sideChoose('elements', e.id, card)) edit(); })) card.appendChild(more);
     keyActivate(card);
     return card;
   }
@@ -2343,6 +2588,15 @@ window.FM = window.FM || {};
       : (p.libNew === 'element' || p.libNew === 'template') ? 'Not saved yet — open it, then go back Home and it saves itself as ' + (p.libNew === 'template' ? 'a template' : 'an element')
       : looseT ? 'Draft — open it, build it, then ⋯ → Save as template'
       : 'Draft — open it, build it, then ⋯ → Save as element'));
+    /* #1255 HT2 / HE2: under the new look a draft is a poster on Templates and a tile on Elements, its line a Draft tag and its
+       state in words (the line above says the same with the instructions, and stays in the card, hidden by the look) */
+    if (lookOn()) {
+      card.classList.add(p.templateDraft ? 'hm-poster' : 'hm-tile');
+      if (p.templateDraft) lookShape(card, p.width, p.height);
+      body.appendChild(libLine([p.ofTemplate ? (orphanT ? 'Its template was deleted' : 'Editing ' + (ofTpl ? '“' + ofTpl + '”' : 'a template'))
+        : p.ofElement ? (orphanE ? 'Its element was deleted' : 'Editing ' + (ofName ? '“' + ofName + '”' : 'an element'))
+        : 'Not saved yet'], 'Draft'));
+    }
     card.appendChild(body);
     /* A WAY TO THROW ONE AWAY BY HAND (queue 525). Deliberately NOT automatic: an orphan may hold work
        he never got round to saving as an element, and that is his to decide. `discardDraft` is the
@@ -2407,7 +2661,7 @@ window.FM = window.FM || {};
           }
           render();
         } },
-      ].filter(Boolean), { right: r.right, above: r.top });
+      ].filter(Boolean), { right: r.right, above: r.top, from: r, opener: more });   // #1255 D1, as the cards' ⋯
     });
     /* ⚠️ THE ⋯ IS APPENDED ONLY WHEN NOT SELECTING, exactly as projectCard does it — the tick occupies
        that same corner, and two overlapping controls in one corner on a phone is a coin flip about
@@ -2906,6 +3160,10 @@ window.FM = window.FM || {};
     // and its redraw carries the draw on from where it was, instead of starting it again from the middle of it
     if (FM.homeArrow) FM.homeArrow.clear({ soft: !root.classList.contains('hidden') });
     root.querySelectorAll('.hm-tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    /* #1255 H9a: under the new look a computer's search is a field in the bar that says what it searches (its words are this name,
+       pc-home.css); with the look off it is today's "Search projects", put back if the look had changed it */
+    const sBtn = document.getElementById('hm-search-btn'), sName = lookOn() && tab !== 'projects' ? 'Search ' + tab : 'Search projects';
+    if (sBtn && sBtn.getAttribute('aria-label') !== sName) sBtn.setAttribute('aria-label', sName);
     if (tab !== 'tutorials' && FM.tutorials) FM.tutorials.close();   // #1082: an open lesson belongs to its tab
     // Keep the legacy programmatic Select control in sync; cards' menus are the visible entry.
     const selBtn = document.getElementById('hm-select-btn');
@@ -3177,11 +3435,43 @@ window.FM = window.FM || {};
   FM._hmStampCards = stampCards;   // read by the suite
 
   // Search bar show/hide. Closing always clears the query so reopening Home is never mysteriously filtered.
+  /* #1255 HS2 ("Go for the recommended HS2 search bar.", 24 Nov): under the new look, on a phone, the search is at the BOTTOM. The
+     bar takes the dock's place and sits on the keyboard while it is up (FM.screen's fixedBottom, written as --hm-kb on Home while
+     the search is open), one row of date chips above the field (a chip fills the field with its words and searches; the last one
+     is last month by name, searched with its year), Cancel beside the field, and no hint line; nothing at the top moves
+     (tools/look/layout/home.css). The chips and Cancel carry the hidden attribute: only the look's stylesheet shows them, so with
+     the look off the bar is today's even after they were made. */
+  let searchKb = null;   // FM.screen.watch's undo while the look's search is open
+  function searchLook(bar, inp, on) {
+    if (searchKb) { searchKb(); searchKb = null; }
+    if (root) root.style.removeProperty('--hm-kb');
+    if (!on || !lookOn()) return;
+    if (!bar.querySelector(':scope > .hm-search-chips')) {
+      const row = el('div', 'hm-search-chips'); row.hidden = true;
+      row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Search by date');
+      const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1);
+      [['Yesterday', 'Yesterday'], ['Last week', 'Last week'], ['This month', 'This month'],
+        [last.toLocaleString('en', { month: 'long' }), last.toLocaleString('en', { month: 'long' }) + ' ' + last.getFullYear()]].forEach(w => {
+        const c = el('button', 'hm-search-chip', w[0]); c.type = 'button';
+        c.addEventListener('click', () => { inp.value = w[1]; query = w[1]; render(); });
+        row.appendChild(c);
+      });
+      bar.insertBefore(row, bar.firstChild);
+      const cancel = el('button', 'hm-search-cancel', 'Cancel'); cancel.type = 'button'; cancel.hidden = true;
+      cancel.addEventListener('click', () => toggleSearch(false));
+      bar.appendChild(cancel);
+    }
+    if (FM.screen && root) {
+      const kb = () => { if (root) root.style.setProperty('--hm-kb', Math.round(FM.screen.metrics().fixedBottom) + 'px'); };
+      kb(); searchKb = FM.screen.watch(kb);
+    }
+  }
   function toggleSearch(force) {
     const bar = document.getElementById('hm-searchbar'), btn = document.getElementById('hm-search-btn'), inp = document.getElementById('hm-search-input');
     if (!bar || !inp) return;
     const on = force != null ? force : bar.classList.contains('hidden');
     bar.classList.toggle('hidden', !on);
+    searchLook(bar, inp, on);   // #1255 HS2 (above): nothing with the look off
     if (btn) { btn.classList.toggle('on', on); btn.setAttribute('aria-expanded', on ? 'true' : 'false'); }
     // focus SYNCHRONOUSLY inside the tap handler — WebKit only raises the software keyboard for a
     // focus() that still holds the user-gesture token, and a setTimeout callback has lost it
@@ -3569,24 +3859,57 @@ window.FM = window.FM || {};
     window.addEventListener('pageshow', e => { if (e.persisted) loadHomePhoto(); });
   }
 
+  /* #1255 HP2 ("HP2,", 24 Nov: Who you are, then what to do): under the new look the profile menu opens on a head, his picture or
+     his initials, his name and his profile's colour with the words Local profile, then the same items in the same order, each with
+     its drawing (home2/HP2-dark-phone), in three groups. Built from nodes: the name is his own text. With no profile there is no
+     head (there is nobody to name yet); with the look off the menu is today's. */
+  const PROF_IC = {
+    edit: '<circle cx="10" cy="8" r="3.3"/><path d="M3.8 19.5c.5-3.3 2.9-5 6.2-5 1.1 0 2.1.2 2.9.5"/><path d="m14.6 20 .4-2.4 4.6-4.6 2 2-4.6 4.6z"/>',
+    photo: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.7"/><path d="m20.5 16-4.6-4.6L7 19"/>',
+    reframe: '<path d="M7 3.5v13.5h13.5"/><path d="M3.5 7h13.5v13.5"/>',
+    remove: SEL_DEL,
+    join: '<circle cx="9" cy="8.6" r="2.9"/><path d="M3.6 18.8c.4-3 2.5-4.6 5.4-4.6s5 1.6 5.4 4.6"/><circle cx="16.6" cy="9.6" r="2.3"/><path d="M16.2 14.3c2.4 0 4 1.4 4.3 4"/>',
+    settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  };
+  function profIcon(d) {
+    const t = document.createElement('template');
+    t.innerHTML = '<svg class="ctx-ic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + d + '</svg>';
+    return t.content.firstChild;
+  }
+  function profileHead(p, b) {
+    const h = el('div', 'ctx-head'), av = el('span', 'ctx-head-av'), photo = b.querySelector('.hm-profile-photo');
+    if (b.classList.contains('has-photo') && photo && photo.getAttribute('src')) { const im = document.createElement('img'); im.src = photo.getAttribute('src'); im.alt = ''; av.appendChild(im); }
+    else av.textContent = (b.querySelector('.hm-profile-initials') || {}).textContent || '';
+    const who = el('span', 'ctx-head-who'), sub = el('span', 'ctx-head-sub'), dot = el('i', 'ctx-head-dot');
+    dot.setAttribute('aria-hidden', 'true');
+    if (p.color) dot.style.background = p.color;   // his profile's own colour, through the CSSOM (never markup)
+    sub.appendChild(dot); sub.appendChild(document.createTextNode('Local profile'));
+    who.appendChild(el('b', 'ctx-head-name', p.name || '')); who.appendChild(sub);
+    h.appendChild(av); h.appendChild(who);
+    return h;
+  }
   function openHomeProfileMenu() {
     const b = document.getElementById('hm-profile-btn');
     const ui = FM.collab && FM.collab.ui;
     if (!b || !ui || !FM.contextMenu) return;
     const p = ui.getProfile();
     const r = b.getBoundingClientRect();
+    const look = lookOn(), ic = (it, k) => { if (look) it.iconEl = profIcon(PROF_IC[k]); return it; };   // #1255 HP2 (above)
     FM.contextMenu.show(r.left, r.bottom + 4, [
-      { label: p ? 'Edit local profile…' : 'Set up local profile…', action: () => ui.profile({ force: true }).then(refreshHomeProfile) },
-      { label: 'Choose profile photo…', action: chooseHomePhoto },
-      ...(b.classList.contains('has-photo') ? [{ label: 'Reframe photo…', action: reframeHomePhoto }] : []),   // #1243 G5
-      ...(b.classList.contains('has-photo') ? [{ label: 'Remove profile photo', action: () => {
+      ...(look && p ? [{ headEl: profileHead(p, b) }, { sep: true }] : []),
+      ic({ label: p ? 'Edit local profile…' : 'Set up local profile…', action: () => ui.profile({ force: true }).then(refreshHomeProfile) }, 'edit'),
+      ic({ label: 'Choose profile photo…', action: chooseHomePhoto }, 'photo'),
+      ...(b.classList.contains('has-photo') ? [ic({ label: 'Reframe photo…', action: reframeHomePhoto }, 'reframe')] : []),   // #1243 G5
+      ...(b.classList.contains('has-photo') ? [ic({ label: 'Remove profile photo', action: () => {
         homePhotoReadVersion++;
         const version = ++homePhotoActionVersion;
         queueHomePhotoWrite('delete', null, version).then(removed => { if (removed) showHomePhoto(null); }).catch(() => { if (version === homePhotoActionVersion && FM.toast) FM.toast('Could not remove that photo', 3500); });
-      } }] : []),
-      { label: 'Join a friend’s project…', action: () => ui.joinDoor() },
-      { label: 'Settings', action: () => { if (FM.settings) (FM.settings.open || FM.settings.toggle)(); } },
-    ], { right: r.right, above: r.top });
+      } }, 'remove')] : []),
+      ...(look ? [{ sep: true }] : []),
+      ic({ label: 'Join a friend’s project…', action: () => ui.joinDoor() }, 'join'),
+      ...(look ? [{ sep: true }] : []),
+      ic({ label: 'Settings', action: () => { if (FM.settings) (FM.settings.open || FM.settings.toggle)(); } }, 'settings'),
+    ], { right: r.right, above: r.top, from: r, opener: b });   // #1255 D1: under the new look it hangs from the button on a pointer
   }
 
   /* ---------- new-project dialog: every canvas option up front ---------------------------------
@@ -3919,6 +4242,11 @@ window.FM = window.FM || {};
          new-look script puts html[data-ui] on at its load and says so with fm-look), so the render above still drew cards; this
          one draws the rows. Off, or a stylesheet that never arrived, gives the cards back the same way. */
       window.addEventListener('fm-look', () => { if (FM.home.isOpen()) render(); });
+      /* #1255 H9a: the computer's panel comes and goes with the room for it (renderSide does nothing with the look off) */
+      if (window.matchMedia) {
+        const sideMq = matchMedia(SIDE_MQ), sideFit = () => { if (FM.home.isOpen()) renderSide(); };
+        if (sideMq.addEventListener) sideMq.addEventListener('change', sideFit); else if (sideMq.addListener) sideMq.addListener(sideFit);
+      }
       // The home ⋯ is GONE (v5.24). Its only two entries — Import project file and Shortcuts — moved
       // into the settings cog beside it, which is where app-level actions already live. Ezra: "Put the
       // options that show up in the three dots that are in the home menu specifically inside the menus
@@ -3940,6 +4268,22 @@ window.FM = window.FM || {};
           if (e.key === 'Escape') { e.preventDefault(); toggleSearch(false); }
           else if (e.key === 'Enter') { e.preventDefault(); sInp.blur(); }   // phones: close the keyboard, keep the results
         });
+        /* #1255 H9a, under the new look on a computer only (from 701 px): the field in the bar opens with the / key it shows, and
+           closes when he leaves it empty (a date chip fills it before the check, the clear button keeps the focus in it). */
+        const pcSearch = () => lookOn() && FM.home.isOpen() && !!(window.matchMedia && matchMedia('(min-width: 701px)').matches);
+        document.addEventListener('keydown', e => {
+          if ((e.key !== '/' && e.key !== 'Escape') || e.ctrlKey || e.metaKey || e.altKey || !pcSearch()) return;
+          const t = e.target, tag = t && t.tagName, bar = document.getElementById('hm-searchbar');
+          if (!bar || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;   // the field's own Escape is above
+          if (document.querySelector('#hm-dialog:not(.hidden), #hm-libnew:not(.hidden), #hm-reframe:not(.hidden), .tut-reader') || (FM.contextMenu && FM.contextMenu.isOpen && FM.contextMenu.isOpen()) || (FM.settings && FM.settings.isOpen && FM.settings.isOpen())) return;
+          const open = !bar.classList.contains('hidden');
+          if (e.key === '/' && !open) { e.preventDefault(); toggleSearch(true); }
+          else if (e.key === 'Escape' && open && !selectMode) { e.preventDefault(); toggleSearch(false); }   // after a date chip took the focus
+        });
+        sInp.addEventListener('blur', () => setTimeout(() => {
+          const bar = document.getElementById('hm-searchbar');
+          if (pcSearch() && bar && !bar.classList.contains('hidden') && document.activeElement !== sInp && !sInp.value.trim()) toggleSearch(false);
+        }, 160));
         const clr = document.getElementById('hm-search-clear');
         if (clr) clr.addEventListener('click', () => {
           sInp.value = ''; query = '';
@@ -4200,6 +4544,10 @@ window.FM = window.FM || {};
   /* #1255 suite seams: a project's card from a made-up record (a row under the new look, today's card without it), and a pin set
      or cleared for one project id (returns whether it is pinned now), so a test can draw a pinned row and put the pin back */
   FM.home._projectCard = projectCard;
-  FM.home._pin = function (id, on) { if (isPinned('projects', id) !== !!on) togglePin('projects', id); return isPinned('projects', id); };
+  FM.home._pin = function (id, on, t) { t = t || 'projects'; if (isPinned(t, id) !== !!on) togglePin(t, id); return isPinned(t, id); };
+  // …and a template's, an element's and a draft's card the same way (HT2, HE2: a poster and a tile under the look)
+  FM.home._templateCard = templateCard;
+  FM.home._elementCard = elementCard;
+  FM.home._draftCard = elementDraftCard;
 
 })(window.FM);

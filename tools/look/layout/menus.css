@@ -1,0 +1,58 @@
+/* tools/look/layout/menus.css: A MENU OPENED FROM A BUTTON, IN THE NEW LOOK (#1255 D1, with the O2 opening). His words, 24 Nov:
+   "D1 is good. Except I can't see the animation along with it, but whatever, I trust you'll do a good job at that." and rule 19
+   of his picks: every menu that opens from a button drops from that button, joined to it, with a short animation.
+   js/contextmenu.js marks the menu .ctx-pt when its caller passes the button (so far Home's ⋯ menus and the profile menu), puts it
+   13 px under the button's visible chip (6 px of gap and the pointer), and when it fits draws the pointer (.ctx-pointer; the menu
+   is then .ctx-tip, and .ctx-up when it opened above the button). These rules are the board's polished menu
+   (home/D1-{dark,light}-{phone,desk}): 6 px of padding, 12 px corners, a strong hairline, rows 44 px tall in 15 px type (14 px on
+   a computer) with 8 px corners, Delete in the rose, a separator 12 px in from each side; the button it came from keeps a soft
+   chip while it is open. It grows out of the pointer's tip, short and calm, and only fades in when less motion is asked for. */
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt { min-width: 212px; padding: 6px; border: 1px solid var(--n-line-strong); border-radius: 12px;
+  background: var(--n-menu); background-image: none; box-shadow: var(--n-menu-shadow); color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt.ctx-tip { overflow: visible; max-height: none; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item { display: flex; align-items: center; min-height: 44px; margin: 0; padding: 0 12px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--n-t1); font-family: var(--font-ui); font-size: 15px; font-weight: 400; line-height: 1.1; letter-spacing: .003em; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item.danger { color: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item.disabled { opacity: .45; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-sep { height: 1px; margin: 4px 12px; border: 0; background: var(--n-line); }
+/* the pointer: the menu's own fill over its top hairline, its two sides in the hairline; turned under it when it opened above */
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-pointer { position: absolute; top: -9px; width: 12px; height: 9px; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-pointer > svg { display: block; width: 12px; height: 9px; overflow: visible; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-pt-fill { fill: var(--n-menu); stroke: none; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-pt-line { fill: none; stroke: var(--n-line-strong); stroke-width: 1; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt.ctx-up .ctx-pointer { top: auto; bottom: -9px; transform: scaleY(-1); }
+/* O2: out of the pointer's tip (js/contextmenu.js sets the transform's origin there) */
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt.ctx-hinge,
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt.ctx-hinge.ctx-up { animation: ctx-n-open 200ms cubic-bezier(.2, .8, .2, 1) both; }
+/* the button the menu came from keeps a soft chip while it is open (a row's and a poster's ⋯; a tile's has its plate) */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card-more.ctx-opener { isolation: isolate; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-row, .hm-poster) > .hm-card-more.ctx-opener::before { content: ''; position: absolute; inset: 4px 0; z-index: -1;
+  border-radius: 9px; background: var(--n-s3); pointer-events: none; }
+/* HP2 (his pick, 24 Nov: "HP2,"; home2/HP2-dark-phone): the profile menu opens on who it is for, then the same items in the same
+   order, each with its drawing: the head is his picture or initials on a 44 px disc, his name in the display face, and under it his
+   profile's colour as a dot with the words Local profile; the menu is 264 px wide at the least */
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt:has(> .ctx-head) { min-width: 264px; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 10px 10px; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head-av { flex: none; display: grid; place-items: center; width: 44px; height: 44px; overflow: hidden; border-radius: 50%; background: var(--n-s3);
+  color: var(--n-t1); font-family: var(--font-display); font-style: italic; font-weight: 500; font-size: 22px; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head-av > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head-who { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--n-t1);
+  font-family: var(--font-display); font-size: 19px; font-weight: 500; line-height: 1.05; letter-spacing: -.012em; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head-sub { display: flex; align-items: center; white-space: nowrap; color: var(--n-t3); font-family: var(--font-ui); font-size: 12.5px; font-weight: 400; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head-dot { flex: none; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item.ctx-item-icon { gap: 10px; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon > .ctx-ic { flex: none; display: block; width: 18px; height: 18px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon > .ctx-icon-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item { font-size: 14px; }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item:not(.disabled):hover { background: var(--n-s3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt.ctx-hinge,
+  html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt.ctx-hinge.ctx-up { animation: ctx-n-fade 140ms ease-out both; }
+}
+@keyframes ctx-n-open { from { opacity: 0; transform: scale(.94); } }
+@keyframes ctx-n-fade { from { opacity: 0; } }

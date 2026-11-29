@@ -716,7 +716,7 @@ fi
 # …and the port's own (6 Oct, #1071): NOT RUN HERE as the judges read it, and the review's fixes to the gates and the driver.
 # EVERY script tools/test-port.sh exercises is listed, and test-port.sh checks that itself (6 Oct, the port audit): a release
 # that edited only tools/_shipgates.py — the feature gate, and the sh() that makes a failed git a refusal — ran no self-test.
-if [ -n "$(git status --porcelain -- tools/test-port.sh tools/_shiplock.sh tools/_shipidle.sh tools/_classify.py tools/_testfloor.sh tools/_docsonly.py tools/_redtitles.py tools/tick.sh tools/_spotjudge.py tools/spotcheck.sh tools/_platform.sh tools/_shipgates.sh tools/_shipgates.py tools/_srcfiles.py tools/_spottests.py tools/serve.sh tools/ship.sh tools/prove.sh tools/mutate.sh tests/_cdp.py tests/_platform.py tests/_shot.sh tests/_touch_pass.py tests/_slow_pass.py tests/_win_pass.py tests/_win_suite.py tools/record-baselines.sh 2>/dev/null)" ]; then
+if [ -n "$(git status --porcelain -- tools/test-port.sh tools/_shiplock.sh tools/_shipidle.sh tools/_classify.py tools/_testfloor.sh tools/_docsonly.py tools/_redtitles.py tools/tick.sh tools/_spotjudge.py tools/spotcheck.sh tools/_platform.sh tools/_shipgates.sh tools/_shipgates.py tools/_srcfiles.py tools/_spottests.py tools/serve.sh tools/ship.sh tools/prove.sh tools/mutate.sh tests/_cdp.py tests/_platform.py tests/_shot.sh tests/_touch_pass.py tools/_fingerwidth.py tests/_slow_pass.py tests/_win_pass.py tests/_win_suite.py tools/record-baselines.sh 2>/dev/null)" ]; then
   echo "→ the port's gates or the driver changed — proving them before shipping"
   if ! ./tools/test-port.sh; then
     echo "❌ THE PORT'S GATES OR THE DRIVER ARE BROKEN — not committing, not pushing."
@@ -1142,16 +1142,39 @@ suite_seconds_record "$_suite_secs"   # this machine's line; the other machines'
 # any red test, a green one leaves the NOT RUN list (it RAN), anything else stays on it with its reason. Run when shipped source
 # changed — the phone pass's own test — because that is when the gate needs them; a tools-only release lists them as before.
 _TOUCH_SRC="$(git diff --cached --name-only; git diff --name-only)"
-touch_pass() {   # $1 = width, $2 = the pass's saved driver output, $3 = a name for its files; sets NOTRUN_PASS
+# COVERED BY 1280 (29 Nov, #1262 Q4 — his yes to "the 380 finger pass dropped"): the 380 round is handed the 1280 round's verdicts
+# ($4). The app's frame is 900 x 760 at both widths (tests/run.html), so a finger test whose every input is inside atPhoneWidth
+# and that reads nothing of the runner page cannot tell the two rounds apart: when the 1280 round passed it alone, green, on this
+# same tree (its stamp), it is not run a second time. Every other finger test runs at 380 as before (tools/_fingerwidth.py).
+touch_pass() {   # $1 = width, $2 = the pass's saved driver output, $3 = a name for its files, [$4 = the 1280 round's verdicts]; sets NOTRUN_PASS
   NOTRUN_PASS="$(notrun_list "$(cat "$2")")"
   [ "$(fm_os)" = Darwin ] && return 0
   grep -q "$(printf '\t')needs real touch emulation" <<<"$NOTRUN_PASS" || return 0
   grep -qE '^(styles\.css|index\.html|js/)' <<<"$_TOUCH_SRC" || { echo "· finger tests stay NOT RUN at ${1}px — no shipped source changed"; return 0; }
   ship_phase "touch-$3"
-  echo "→ the finger tests the ${1}px pass could not run, each in a browser of its own…"
-  python3 tests/_touch_pass.py --port 8777 --width "$1" --from "$2" --out ".claude/ship/touch-$3.json" --remaining ".claude/ship/notrun-$3.tsv"
+  # THE BACKSTOP (29 Nov review, item 8): every 4th 380 round that leans on the 1280 one is an AUDIT — it runs every finger test
+  # in full, and a test the classifier called width-free that is red there is a CLASSIFIER MISS, refused by name. The count is
+  # .claude/ship/finger-rounds.count (tools/_fingerwidth.py round-kind; one that cannot be read makes the round an audit).
+  local cover="" kind=""
+  if [ -n "${4:-}" ]; then
+    kind="$(python3 tools/_fingerwidth.py round-kind .claude/ship/finger-rounds.count 2>/dev/null)"
+    case "$kind" in cover\ *) cover="--covered-by $4";; *) cover="--covered-by $4 --audit"; kind="audit ${kind#* }";; esac
+    case "$kind" in
+      audit*) echo "→ the finger tests the ${1}px pass could not run, each in a browser of its own — 380 round ${kind#* }: an AUDIT round, every one runs and the classifier is checked…";;
+      *)      echo "→ the finger tests the ${1}px pass could not run, each in a browser of its own — 380 round ${kind#* }: the width-free ones the green 1280 round passed are covered (every 4th round runs in full)…";;
+    esac
+  else
+    echo "→ the finger tests the ${1}px pass could not run, each in a browser of its own…"
+  fi
+  python3 tests/_touch_pass.py --port 8777 --width "$1" --from "$2" --out ".claude/ship/touch-$3.json" --remaining ".claude/ship/notrun-$3.tsv" $cover
   local rc=$?
   if [ "$rc" != 0 ]; then
+    if python3 -c 'import json,sys; sys.exit(0 if (json.load(open(sys.argv[1])).get("misses") or []) else 1)' ".claude/ship/touch-$3.json" 2>/dev/null; then
+      echo "❌ THE ${1}px AUDIT ROUND FOUND A CLASSIFIER MISS (named above): a finger test tools/_fingerwidth.py called width-free is red here."
+      echo "   Not committing, not pushing. Fix the classifier, or put 'FINGER-WIDTH: needs 380' in that test's own code — then ship again."
+      _FW_WHY="a classifier miss: a finger test called width-free was red at ${1}px in the audit round"
+      return 1
+    fi
     echo "❌ A REAL-FINGER TEST IS RED at ${1}px (run alone, in its own browser) — not committing, not pushing. The red ones are above."
     return 1
   fi
@@ -1160,7 +1183,13 @@ touch_pass() {   # $1 = width, $2 = the pass's saved driver output, $3 = a name 
   python3 - ".claude/ship/touch-$3.json" "$1" <<'PYEOF'
 import json, sys
 d = json.load(open(sys.argv[1]))
-print("✅ finger tests at %spx: %d of %d RAN here, one browser each, and passed — removed from NOT RUN; %d still NOT RUN; verdicts: %s" % (sys.argv[2], len(d["pass"]), d["total"], len(d["notRun"]), sys.argv[1]))
+c = len(d.get("covered") or [])
+cov = ("; %d more covered by the green 1280 round on this same tree (width-free: all input inside atPhoneWidth, nothing reading the runner page)" % c) if c else ""
+if d.get("audit"):
+    cov = "; an AUDIT round: all %d ran, the %d the 1280 round would have covered among them, no classifier miss" % (d["total"], len(d.get("wouldCover") or []))
+print("✅ finger tests at %spx: %d of %d RAN here, one browser each, and passed%s — removed from NOT RUN; %d still NOT RUN; verdicts: %s" % (sys.argv[2], len(d["pass"]), d["total"], cov, len(d["notRun"]), sys.argv[1]))
+if d.get("coverWhy"):
+    print("   (nothing was covered by the 1280 round: %s)" % d["coverWhy"])
 PYEOF
 }
 touch_pass 1280 .claude/ship/suite-desktop.out desktop || { _WHY="a real-finger test was red at 1280px"; exit 1; }
@@ -1267,7 +1296,7 @@ if grep -qE '^(styles\.css|index\.html|js/)' <<<"$PHONE_RELEVANT"; then
   fi
   test_floor_check "$POUT" || { echo "   Not committing, not pushing."; exit 1; }
   notrun_report "$POUT" phone || { _WHY="a test is NOT RUN HERE on the Mac"; exit 1; }
-  touch_pass 380 .claude/ship/suite-phone.out phone || { _WHY="a real-finger test was red at 380px"; exit 1; }
+  touch_pass 380 .claude/ship/suite-phone.out phone .claude/ship/touch-desktop.json || { _WHY="${_FW_WHY:-a real-finger test was red at 380px}"; exit 1; }
   slow_pass 380 phone || { _WHY="a speed test was red at 380px"; exit 1; }
   win_pass 380 phone || { _WHY="an AAC test was red in Windows Chrome at 380px"; exit 1; }
   NOTRUN_ALL="$(printf '%s\n%s\n' "$NOTRUN_ALL" "$NOTRUN_PASS" | sed '/^$/d' | sort -u)"

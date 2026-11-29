@@ -329,25 +329,32 @@ window.FM = window.FM || {};
   }
 
   // ---- long-press (or right-click) an effect → its preset sheet ----
+  /* A hold is judged by the events' own time stamps, never by when the timer happens to run (#1267). On a busy page the 420 ms
+     timer can run before the lift it should have lost to is handled: a quick tap then opened the presets sheet and its click was
+     thrown away (v18.59's second ship: one real tap at the end of a long pass picked nothing). So the timer only says a hold may
+     be due; the decision waits one more task, behind a lift already queued, and a lift decides by its own down-to-up time. */
   const LP_MS = 420, LP_SLOP = 10;
+  const evTime = (e) => (e && e.timeStamp > 0 ? e.timeStamp : perfNow());
   function attachLongPress(elm, reg) {
-    let timer = 0, x0 = 0, y0 = 0;
+    let timer = 0, x0 = 0, y0 = 0, t0 = 0, down = false;
     const clear = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+    const end = () => { clear(); down = false; };
+    const fire = () => {
+      end(); elm._lpFired = true;
+      if (navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} }
+      openPresets(reg);
+    };
     elm.addEventListener('pointerdown', (e) => {
       if (e.button && e.button !== 0) return;
       if (e.target && e.target.closest && e.target.closest('.fxb-star')) return;   // holding the ★ must not also open the preset sheet (#62)
-      x0 = e.clientX; y0 = e.clientY; elm._lpFired = false;
+      x0 = e.clientX; y0 = e.clientY; t0 = evTime(e); down = true; elm._lpFired = false;
       clear();
-      timer = setTimeout(() => {
-        timer = 0; elm._lpFired = true;
-        if (navigator.vibrate) { try { navigator.vibrate(10); } catch (_) {} }
-        openPresets(reg);
-      }, LP_MS);
+      timer = setTimeout(() => { timer = setTimeout(() => { timer = 0; if (down) fire(); }, 0); }, LP_MS);
     });
-    elm.addEventListener('pointermove', (e) => { if (timer && (Math.abs(e.clientX - x0) > LP_SLOP || Math.abs(e.clientY - y0) > LP_SLOP)) clear(); });   // a scroll-drag is not a hold
-    elm.addEventListener('pointerup', clear);
-    elm.addEventListener('pointercancel', clear);
-    elm.addEventListener('pointerleave', clear);
+    elm.addEventListener('pointermove', (e) => { if (down && (Math.abs(e.clientX - x0) > LP_SLOP || Math.abs(e.clientY - y0) > LP_SLOP)) end(); });   // a scroll-drag is not a hold
+    elm.addEventListener('pointerup', (e) => { const held = down && evTime(e) - t0 >= LP_MS; end(); if (held) fire(); });   // a hold the busy page had not acted on yet
+    elm.addEventListener('pointercancel', end);
+    elm.addEventListener('pointerleave', end);
     // desktop parity: right-click = presets (and block the OS menu the mobile hold would trigger)
     elm.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!elm._lpFired) { elm._lpFired = true; openPresets(reg); } });
   }

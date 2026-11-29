@@ -800,6 +800,155 @@ grep -q 'touch_pass 1280 .claude/ship/suite-desktop.out' tools/ship.sh && grep -
   && ok "ship.sh runs it after the 1280 and the 380 pass" || bad "ship.sh does not run tests/_touch_pass.py after both passes"
 awk '/^touch_pass 1280/{t=NR} /_shipgates.py feature-gate/{f=NR} END{exit !(t && f && t < f)}' tools/ship.sh && ok "…before the feature gate reads the NOT RUN list" || bad "the touch pass runs after the feature gate — it cannot clear a finger test's NOT RUN"
 
+echo "── #1262 Q4: the 380 finger round leans on the 1280 one — only width-free tests it passed alone, green, on this same tree ──"
+python3 tools/_fingerwidth.py self-test && ok "tools/_fingerwidth.py proves its classifier and its rule (self-test above)" || bad "tools/_fingerwidth.py self-test failed"
+# END TO END: the runner, a stub driver (it passes any name, and fails the names in $CBRED), a real loopback server on a temp git tree
+CB="$TMP/cover"; mkdir -p "$CB/tests" "$CB/tools" "$CB/js"
+cp tests/_touch_pass.py "$CB/tests/"; cp tools/_fingerwidth.py "$CB/tools/"
+cat > "$CB/tests/_cdp.py" <<'STUB'
+import json, os, sys, urllib.parse
+url = sys.argv[sys.argv.index("--url") + 1]; name = urllib.parse.unquote(url.split("only=", 1)[1])
+open(os.environ["TP_LOG"], "a").write(os.environ.get("FM_TOUCH_PAGE", "-") + "\t" + name + "\n")
+red = name in [x for x in os.environ.get("TP_RED", "").split("|") if x]
+print(json.dumps({"ok": not red, "summary": "x", "failures": (["FAIL" + name + " — red on purpose"] if red else []), "notRun": [], "ran": [{"name": name, "ok": not red}]}))
+STUB
+echo '<!doctype html><title>t</title>' > "$CB/index.html"; echo 'var a = 1;' > "$CB/js/a.js"; echo '{}' > "$CB/manifest.json"; echo '// sw' > "$CB/sw.js"
+cat > "$CB/tests/tests.js" <<'JS'
+(function () {
+  'use strict';
+  function test(name, opts, fn) {}
+  async function atPhoneWidth(fn, w) { var fe = window.frameElement; fe.style.width = (w || 390) + 'px'; return await fn(); }
+  async function atWideWidth(fn, w) { var fe = window.frameElement; fe.style.width = (w || 1100) + 'px'; return await fn(); }
+  async function realInput(steps) { window.__fmWantInput = { seq: 1, steps: steps }; while (window.__fmInputDone !== 1) await new Promise(r => setTimeout(r, 40)); }
+  test('cover free', async function () {
+    await atPhoneWidth(async function () { await realInput([{ t: 'touchStart', x: 1, y: 1 }]); });
+  });
+  test('cover wide', async function () {
+    await atWideWidth(async function () { await realInput([{ t: 'touchStart', x: 1, y: 1 }]); });
+  });
+})();
+JS
+printf '__pycache__/\n' > "$CB/.gitignore"   # as the repo's own: the runner's import of tools/_fingerwidth.py writes one
+( cd "$CB" && git init -q . )
+CBO="$TMP/cover-out"; mkdir -p "$CBO"   # every verdict, list and log OUTSIDE the stamped tree: a file the run writes would move it
+python3 - "$CBO/full.json" "$TR" <<'PY'
+import json, sys
+nr = [{"name": n, "reason": sys.argv[2]} for n in ("cover free", "cover wide")] + [{"name": "an aac test", "reason": "needs an AAC audio encoder"}]
+open(sys.argv[1], "w").write(json.dumps({"ok": True, "summary": "x", "failures": [], "notRun": nr}))
+PY
+freep() { python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])'; }
+serve_dir() { ( cd "$1" && exec python3 -m http.server "$2" --bind 127.0.0.1 ) >/dev/null 2>&1 & echo $!; }
+upwait() { for _ in $(seq 1 40); do curl -s -o /dev/null "http://127.0.0.1:$1/index.html" && break; sleep 0.25; done; }
+CBP="$(freep)"; CBSRV="$(serve_dir "$CB" "$CBP")"; upwait "$CBP"
+CBRED=""; CBTP="$CB/tests/_touch_pass.py"
+cbrun() { local log="$CBO/log-$1"; shift; rm -f "$log"; (cd "$CB" && TP_LOG="$log" TP_RED="$CBRED" python3 "$CBTP" --port "$CBP" --from "$CBO/full.json" "$@" >"$log.out" 2>&1); echo $?; }
+jget() { python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(eval(sys.argv[2]))' "$@" 2>/dev/null; }
+rc="$(cbrun a --width 1280 --out "$CBO/t1280.json" --remaining "$CBO/r1280.tsv")"
+T1="$(jget "$CBO/t1280.json" 'd["tree"] or ""')"
+[ "$rc" = 0 ] && [ -n "$T1" ] && [ "$T1" = "$(python3 tools/_fingerwidth.py stamp "$CB")" ] && ok "the 1280 round stamps its verdicts with the tree it tested ($T1)" || bad "1280 round: rc=$rc tree='$T1' — $(tail -2 "$CBO/log-a.out")"
+rc="$(cbrun b --width 380 --out "$CBO/t380.json" --remaining "$CBO/r380.tsv" --covered-by "$CBO/t1280.json")"
+ran="$(cut -f2 "$CBO/log-b" 2>/dev/null | tr '\n' '|')"
+[ "$rc" = 0 ] && [ "$ran" = "cover wide|" ] && [ "$(jget "$CBO/t380.json" '[x["name"] for x in d["covered"]]')" = "['cover free']" ] \
+  && ok "380 with the green 1280 round on the same tree: the width-free test is covered, NOT run again; the width one runs" || bad "380 covered run: rc=$rc ran=[$ran] covered=$(jget "$CBO/t380.json" 'd["covered"]') — $(tail -3 "$CBO/log-b.out")"
+[ "$(cut -f1 "$CBO/r380.tsv" | tr '\n' '|')" = "an aac test|" ] && ok "…both finger tests leave the 380 NOT RUN list (one ran, one covered); the AAC line stays for the feature gate" || bad "380 remaining: $(cat "$CBO/r380.tsv")"
+grep -q 'covered by the 1280 round (1 ' "$CBO/log-b.out" && grep -q '1 covered by the 1280 round, of 2' "$CBO/log-b.out" && ok "…and the log says so, by count, in the line ship.sh and prove.sh read" || bad "the covered run's log does not say what was covered: $(tail -2 "$CBO/log-b.out")"
+# THE AUDIT ROUND (item 8): everything runs; a red the cover would have skipped is a CLASSIFIER MISS, named, exit 1
+both() { [ "$(cut -f2 "$CBO/log-$1" 2>/dev/null | sort | tr '\n' '|')" = "cover free|cover wide|" ]; }
+rc="$(cbrun k --width 380 --out "$CBO/tk.json" --covered-by "$CBO/t1280.json" --audit)"
+[ "$rc" = 0 ] && both k && [ "$(jget "$CBO/tk.json" 'd.get("wouldCover")')" = "['cover free']" ] && [ "$(jget "$CBO/tk.json" 'd.get("misses")')" = "[]" ] && grep -q 'AUDIT ROUND' "$CBO/log-k.out" \
+  && ok "an audit round runs every finger test (the one it would have covered too) and says so; green → no miss, exit 0" || bad "audit round: rc=$rc ran=[$(cut -f2 "$CBO/log-k" | tr '\n' '|')] — $(tail -2 "$CBO/log-k.out")"
+CBRED="cover free"; rc="$(cbrun j --width 380 --out "$CBO/tj.json" --covered-by "$CBO/t1280.json" --audit)"; CBRED=""
+[ "$rc" = 1 ] && [ "$(jget "$CBO/tj.json" 'd.get("misses")')" = "['cover free']" ] && grep -q "CLASSIFIER MISS: 'cover free'" "$CBO/log-j.out" \
+  && ok "…and a red one it would have covered is a CLASSIFIER MISS, named, exit 1 (ship.sh refuses)" || bad "audit miss: rc=$rc misses=$(jget "$CBO/tj.json" 'd.get("misses")') — $(tail -2 "$CBO/log-j.out")"
+CBRED="cover wide"; rc="$(cbrun j2 --width 380 --out "$CBO/tj2.json" --covered-by "$CBO/t1280.json" --audit)"; CBRED=""
+[ "$rc" = 1 ] && [ "$(jget "$CBO/tj2.json" 'd.get("misses")')" = "[]" ] && ! grep -q 'CLASSIFIER MISS' "$CBO/log-j2.out" \
+  && ok "control: a red the cover would NOT have skipped is an ordinary red, not called a classifier miss" || bad "audit, a width test red: rc=$rc misses=$(jget "$CBO/tj2.json" 'd.get("misses")')"
+# CONTROLS — each must make the 380 round run BOTH finger tests, exactly as before Q4
+python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); d["red"]=[{"name":"another finger","why":"x"}]; d["total"]+=1; json.dump(d,open(sys.argv[2],"w"))' "$CBO/t1280.json" "$CBO/t1280red.json"
+rc="$(cbrun c --width 380 --out "$CBO/tc.json" --covered-by "$CBO/t1280red.json")"; both c && ok "control: a RED 1280 round covers nothing — both run at 380" || bad "a red 1280 round covered something: ran=[$(cut -f2 "$CBO/log-c" | tr '\n' '|')]"
+rc="$(cbrun d --width 380 --out "$CBO/td.json" --covered-by "$CBO/no-such.json")"; both d && ok "control: a missing 1280 round covers nothing" || bad "a missing 1280 round covered something"
+echo 'var a = 2;' > "$CB/js/a.js"
+rc="$(cbrun e --width 380 --out "$CBO/te.json" --covered-by "$CBO/t1280.json")"; both e && grep -q 'another tree' "$CBO/log-e.out" && ok "control: a 1280 round on another tree (an app file changed since) covers nothing, and says why" || bad "a 1280 round on another tree covered something: $(tail -2 "$CBO/log-e.out")"
+echo 'var a = 1;' > "$CB/js/a.js"
+rc="$(cbrun f --width 380 --out "$CBO/tf.json" --covered-by "$CBO/t1280.json")"; [ "$(cut -f2 "$CBO/log-f" | tr '\n' '|')" = "cover wide|" ] && ok "…and the same file put back is the same tree again: covered once more" || bad "the restored tree was not recognised: ran=[$(cut -f2 "$CBO/log-f" | tr '\n' '|')]"
+rc="$(cbrun g --width 380 --covered-by "$CBO/t1280.json" --in-order)"; [ "$rc" = 2 ] && ok "control: --covered-by with --in-order refuses (exit 2) — a slice would run the covered test anyway" || bad "--covered-by --in-order: rc=$rc"
+# a classifier that RAISES: both rounds on that same (broken) tree, so the stamps agree and the 380 round really asks it
+cp tools/_fingerwidth.py "$CB/tools/_fingerwidth.py"; printf '\n\ndef classify(text, titles):\n    raise RuntimeError("boom")\n' >> "$CB/tools/_fingerwidth.py"
+rc="$(cbrun i1 --width 1280 --out "$CBO/t1280i.json")"
+rc="$(cbrun i --width 380 --out "$CBO/ti.json" --covered-by "$CBO/t1280i.json")"
+[ "$rc" = 0 ] && both i && grep -q 'the width classifier failed (RuntimeError: boom)' "$CBO/log-i.out" \
+  && ok "control: a classifier that raises covers nothing and the whole round runs (exit 0) — never a crash ship.sh would read as red" || bad "a raising classifier: rc=$rc ran=[$(cut -f2 "$CBO/log-i" 2>/dev/null | tr '\n' '|')] — $(tail -2 "$CBO/log-i.out")"
+cp tools/_fingerwidth.py "$CB/tools/_fingerwidth.py"
+kill "$CBSRV" 2>/dev/null; wait "$CBSRV" 2>/dev/null
+rc="$(cbrun h --width 380 --out "$CBO/th.json" --covered-by "$CBO/t1280.json")"; both h && [ "$(jget "$CBO/th.json" 'd["tree"]')" = None ] && ok "control: nothing serving --root (the server's files cannot be compared) → no stamp, nothing covered" || bad "an unverified server still covered: ran=[$(cut -f2 "$CBO/log-h" | tr '\n' '|')] tree=$(jget "$CBO/th.json" 'd["tree"]')"
+# LEG (ii) (the review's item 7): a LIVE server serving ANOTHER tree (its tests.js differs) covers nothing — and a serves() that
+# answers without comparing must turn this check red (the mutant, run from outside $CB with --root $CB, so $CB's stamp holds)
+CB2="$TMP/cover-other"; cp -r "$CB" "$CB2"; rm -rf "$CB2/.git"; echo '// another tree' >> "$CB2/tests/tests.js"
+CBP="$(freep)"; CBSRV="$(serve_dir "$CB2" "$CBP")"; upwait "$CBP"
+rc="$(cbrun o --width 380 --out "$CBO/to.json" --covered-by "$CBO/t1280.json")"; both o && [ "$(jget "$CBO/to.json" 'd["tree"]')" = None ] \
+  && ok "a live server serving another tree (its tests.js differs from --root's) → no stamp, nothing covered" || bad "a server on another tree still covered: ran=[$(cut -f2 "$CBO/log-o" | tr '\n' '|')]"
+MS="$CBO/mut-serves"; mkdir -p "$MS/tests" "$MS/tools"; cp "$CB/tests/_cdp.py" "$MS/tests/"; cp tools/_fingerwidth.py "$MS/tools/"
+python3 - tests/_touch_pass.py "$MS/tests/_touch_pass.py" <<'PY'
+import sys
+s = open(sys.argv[1], encoding='utf-8').read()
+old = "                if got != hashlib.sha256(f.read()).hexdigest():\n                    return False"
+assert s.count(old) == 1, "the comparison in serves() is not where this mutant expects it"
+open(sys.argv[2], 'w', encoding='utf-8').write(s.replace(old, "                if False:\n                    return False"))
+PY
+CBTP="$MS/tests/_touch_pass.py"; rc="$(cbrun om --width 380 --out "$CBO/tom.json" --covered-by "$CBO/t1280.json" --root "$CB")"; CBTP="$CB/tests/_touch_pass.py"
+[ "$(cut -f2 "$CBO/log-om" 2>/dev/null | tr '\n' '|')" = "cover wide|" ] && ok "…control: with a serves() that stops comparing, that same run COVERS (so the check above sees the comparison)" || bad "the non-comparing serves() mutant did not cover — the other-tree check proves nothing: ran=[$(cut -f2 "$CBO/log-om" | tr '\n' '|')] — $(tail -2 "$CBO/log-om.out")"
+kill "$CBSRV" 2>/dev/null; wait "$CBSRV" 2>/dev/null
+# LEG (i) (the review's item 7): the tree moving DURING a round. serves() and run_one() stubbed, a file edited while one test
+# "runs": a 1280 round so edited carries tree null; a covered 380 round so edited puts its covered test back in --remaining with
+# the cover-void reason, exit 0. Control: a runner with the end-of-round re-stamp deleted must turn both checks red.
+cat > "$CBO/void.py" <<'PY'
+import importlib.util, json, os, sys
+tp_path, root, out = sys.argv[1], sys.argv[2], sys.argv[3]
+def load():
+    spec = importlib.util.spec_from_file_location('tp_void', tp_path)
+    m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    m.serves = lambda port, r: True
+    return m
+def run(argv, edit_on=None):
+    tp, calls = load(), []
+    def stub(name, a, after=None):
+        calls.append(name)
+        if edit_on and name == edit_on:
+            open(os.path.join(root, 'js', 'a.js'), 'w').write('var a = %d;' % (100 + len(calls)))
+        return 'pass', ''
+    tp.run_one = stub
+    sys.argv = ['_touch_pass.py'] + argv + ['--root', root]
+    return tp.main(), calls
+full = os.path.join(out, 'full.json')
+rc, calls = run(['--width', '1280', '--from', full, '--out', os.path.join(out, 'v1280m.json')], edit_on='cover free')
+moved = json.load(open(os.path.join(out, 'v1280m.json')))
+open(os.path.join(root, 'js', 'a.js'), 'w').write('var a = 1;')
+rc2, _ = run(['--width', '1280', '--from', full, '--out', os.path.join(out, 'v1280.json')])
+rc3, calls3 = run(['--width', '380', '--from', full, '--out', os.path.join(out, 'v380.json'), '--remaining', os.path.join(out, 'v380.tsv'),
+                   '--covered-by', os.path.join(out, 'v1280.json')], edit_on='cover wide')
+open(os.path.join(root, 'js', 'a.js'), 'w').write('var a = 1;')
+rem = open(os.path.join(out, 'v380.tsv'), encoding='utf-8').read()
+print('MOVED1280 %s' % ('null' if moved.get('tree') is None and moved.get('treeMoved') else 'stamped'))
+print('VOID380 rc=%s %s' % (rc3, 'back' if ('cover free\t' in rem and 'the tree moved during this round' in rem) else 'missing'))
+PY
+v="$(python3 "$CBO/void.py" tests/_touch_pass.py "$CB" "$CBO" 2>&1 | grep -E '^(MOVED1280|VOID380) ')"
+[ "$(sed -n 1p <<<"$v")" = "MOVED1280 null" ] && ok "a 1280 round whose tree moved mid-round carries tree null (treeMoved)" || bad "the 1280 round edited mid-round: $v"
+[ "$(sed -n 2p <<<"$v")" = "VOID380 rc=0 back" ] && ok "…and a covered 380 round whose tree moved mid-round puts the covered test back in --remaining, with the cover-void reason, exit 0" || bad "the covered 380 round edited mid-round: $v"
+MV="$CBO/mut-void"; mkdir -p "$MV/tests" "$MV/tools"; cp tools/_fingerwidth.py "$MV/tools/"
+python3 - tests/_touch_pass.py "$MV/tests/_touch_pass.py" <<'PY'
+import sys
+s = open(sys.argv[1], encoding='utf-8').read()
+old = "    tree1 = stamp_of(fw, a.port, a.root) if touch else None"
+assert s.count(old) == 1, "the end-of-round re-stamp is not where this mutant expects it"
+open(sys.argv[2], 'w', encoding='utf-8').write(s.replace(old, "    tree1 = tree0"))
+PY
+v="$(python3 "$CBO/void.py" "$MV/tests/_touch_pass.py" "$CB" "$CBO" 2>&1 | grep -E '^(MOVED1280|VOID380) ')"
+[ "$v" = "$(printf 'MOVED1280 stamped\nVOID380 rc=0 missing')" ] && ok "…control: with the end-of-round re-stamp deleted, both checks turn red (so they see the re-stamp)" || bad "the re-stamp mutant did not turn the checks red — they prove nothing: $v"
+grep -q 'touch_pass 380 .claude/ship/suite-phone.out phone .claude/ship/touch-desktop.json ||' tools/ship.sh && grep -qE '^touch_pass 1280 \.claude/ship/suite-desktop\.out desktop \|\|' tools/ship.sh \
+  && ok "ship.sh hands the 380 round the 1280 round's verdicts, and the 1280 round leans on nothing" || bad "ship.sh's touch_pass calls do not wire the 1280 verdicts into the 380 round (or wire something into the 1280 one)"
+grep -q 'round-kind .claude/ship/finger-rounds.count' tools/ship.sh && grep -q -- '--covered-by $4 --audit' tools/ship.sh && grep -q 'an AUDIT round' tools/ship.sh \
+  && ok "…every 4th such round is an audit (tools/_fingerwidth.py round-kind, kept in .claude/ship/), and the log says which kind ran" || bad "ship.sh does not run the 380 audit round from the counter, or does not say which round it ran"
+
 echo "── 11 Oct: a speed test the pass called this machine too slow for runs again alone (tests/_slow_pass.py) ──"
 # v17.38 was refused after two green hours: 921 S8 read the hot laptop as too slow at 1280 and said NOT RUN. A STUB driver
 # answers by the ?only= name and logs each call, so every judgement is seen without a browser.

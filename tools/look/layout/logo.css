@@ -1,0 +1,36 @@
+/* tools/look/layout/logo.css: HIS LOGO ON HOME'S TOP BAR, IN THE NEW LOOK (#1255; 1255-PICKS.md 3.16, the HTOP boards). His pick,
+   27 Nov about 21:05: "orange one only is good, with the size i prefered lock it in": LG5, the orange tile with the real mark at
+   the medium size, every copy made from one master (tools/design/plans/1255-logo-final.svg). Beside it the app's real wordmark,
+   recoloured and never typed (rule 32, Q3). The two take the old drawn wordmark's place in the middle of the bar, the cog on the
+   left, the search and the profile on the right (H9r; on a computer H9a's bar, pc-home.css, holds them with the tabs and New).
+   THE TILE is index.html's own copy of the master, shape for shape (a test holds every shape, place and colour to the file), in
+   .hm-brand-tile. That span carries the hidden attribute, so with the look off it is never drawn and nothing in styles.css knows
+   it; only these rules show it. Its corners are rounded at 22.37%, as the master says wherever the app draws the tile itself.
+   THE WORDMARK is the picture today's Home already shows (brand-wordmark-m.png: white letters on nothing), used as a mask on its
+   wrapper and filled with the look's ink, so it is the real one in the look's colour. The picture stays in its place, unseen,
+   for its size and for its name (alt FreeMotion); the glow the tails already switch off stays off (rule 21). The mask names the
+   same file as that <img>: a test holds the two together, as #643's does for today's glow, so a new wordmark cannot leave the
+   old one's shape filled with ink.
+   SIZES, from the boards: on a computer the tile is 34 px and the wordmark 150 x 22.15 px, 11 px after it (195 px in all,
+   HTOP-logo-dark-desk); on a phone 30 px and 128 x 18.9 px, 9 px after it (167 px, HTOP-logo-{dark,light}-phone at 390 x 844).
+   A phone narrower than 367 px has no room for 167 px between the cog and the search: the two then shrink together, as one
+   picture, to what is left, the screen less 200 px (the bar's two 8 px sides, its two 4 px gaps and the 88 px the search and
+   the profile take, kept on each side so the bar stays balanced and the logo in the middle of the screen). */
+
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > .hm-brand { display: flex; align-items: center; justify-content: center; gap: 11px; width: 195px; min-width: 0; margin: 0; overflow: visible; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-tile { display: block; flex: none; width: 34px; height: 34px; border-radius: 22.37%; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-tile > svg { display: block; width: 100%; height: 100%; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-wm { display: block; flex: none; width: 150px; height: auto; aspect-ratio: 650 / 96; min-width: 0;
+  background: var(--n-t1);
+  -webkit-mask-image: url('brand-wordmark-m.png?v=1'); mask-image: url('brand-wordmark-m.png?v=1');
+  -webkit-mask-size: 100% 100%; mask-size: 100% 100%;
+  -webkit-mask-position: 0 0; mask-position: 0 0;
+  -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand-wm > .hm-brand-img { display: block; width: 100%; height: 100%; max-width: none; min-width: 0; opacity: 0; filter: none; }
+
+@media (max-width: 700px) {
+  /* --hm-lk is the width of the two together; every size below is the board's own share of it */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > .hm-brand { --hm-lk: min(167px, calc(100vw - 200px)); width: var(--hm-lk); gap: calc(var(--hm-lk) * 9 / 167); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-tile { width: calc(var(--hm-lk) * 30 / 167); height: calc(var(--hm-lk) * 30 / 167); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-wm { width: calc(var(--hm-lk) * 128 / 167); }
+}

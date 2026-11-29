@@ -1,0 +1,101 @@
+/* tools/look/layout/home-library.css: HOME'S TEMPLATES AND ELEMENTS TABS IN THE NEW LOOK (#1255), on a phone and on a computer.
+   His picks, 24 Nov: HT2 Poster grid ("Yeah, just go for HT2.") and HE2 Tile grid ("For the Elements tab, just go with the
+   recommended one."). Hand-written; tools/look/build.py writes it into both generated stylesheets with LOOK replaced, before
+   home.css (name order), after the generated part, so at the same prefix these rules win. Colours come from tokens-<look>.css.
+   js/home.js marks a template's card .hm-poster and an element's .hm-tile while a look is on (a draft is the one its tab holds),
+   gives a poster its shape as --hm-ar (width over height) and each card ONE line (.hm-line: the shape and the length, the layer
+   count, or a Draft tag and the draft's state). Everything today's card holds stays in it; this file hides what the line says.
+   The boards' numbers (home2/HT2-dark-phone and HT-REC-{light-phone,dark-desk,light-desk}; home2/HE2-dark-phone and
+   HE-REC-{light-phone,dark-desk,light-desk}):
+   · a phone: posters two a row, 18 px between rows and 12 between columns, 20 px in from the sides; each poster a quiet tile
+     200 px tall with the picture at the template's own shape in its middle, 13 px clear of the tile's inner edge (140 x 172 at
+     the most on a 390 px phone); under it the name (17 px) and the line (12 px) with the ⋯ beside them. Elements three a row
+     (18 by 10): square tiles on a dark checker (the same in both looks: an element is a piece with nothing behind it), the ⋯
+     on the tile's corner on a dark plate, the name (16 px) and the line under the tile.
+   · a computer: the boards draw the same grids in H9a's right-hand pane, four posters and five tiles a row, 22 px by 20, a
+     poster 236 px tall and its name 18 px, a hover that lifts the tile's edge. They sit in H9a's list beside the panel
+     (pc-home.css, which also draws the panel with the chosen template or element), as many a row as fit.
+   · chosen in Select: a thin ring in the ink round the tile (never a line under it, his rule of 23 Nov), today's tick kept. */
+
+/* THE GRIDS: a poster or a tile in the list makes it a grid; a note or an empty state in it spans the whole row */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> :is(.hm-poster, .hm-tile)) { display: grid; align-content: start; align-items: start; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> :is(.hm-poster, .hm-tile)) > :not(.hm-poster):not(.hm-tile) { grid-column: 1 / -1; }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll:has(> .hm-grid > :is(.hm-poster, .hm-tile)) { padding-top: 0; padding-left: 0; padding-right: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-poster) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 12px; max-width: none; padding: 12px 20px 0; --hm-pst: 200px; --hm-pst-in: 13px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-tile) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 10px; max-width: none; padding: 12px 20px 0; }
+}
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-poster) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 22px 20px; --hm-pst: 236px; --hm-pst-in: 15px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-tile) { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 22px 20px; }
+}
+
+/* A POSTER (HT2): the tile across the top, the words and the ⋯ under it */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 9px 4px; align-items: start;
+  min-width: 0; min-height: 0; padding: 0; background: transparent; background-image: none; border: 0; border-radius: 0; box-shadow: none; outline: 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster:active { background: transparent; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster > .hm-thumb { grid-column: 1 / -1; grid-row: 1; position: relative; flex: none; width: auto; height: var(--hm-pst, 200px);
+  container-type: size; display: grid; place-items: center; overflow: hidden; border-radius: 10px; border: 1px solid var(--n-line); background: var(--n-s1); background-image: none; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster.hm-card-draft > .hm-thumb { border-style: dashed; border-color: var(--n-line-strong); }
+/* the picture at the template's own shape: as wide as the tile allows, or as tall, whichever comes first */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster > .hm-thumb > :is(img, .hm-thumb-empty) { grid-area: 1 / 1; display: block; flex: none;
+  width: min(100cqw - 2 * var(--hm-pst-in, 13px), (100cqh - 2 * var(--hm-pst-in, 13px)) * var(--hm-ar, .8)); height: auto; aspect-ratio: var(--hm-ar, .8);
+  border-radius: 4px; background: #000; opacity: 1; object-fit: cover; box-shadow: 0 0 0 1px var(--n-thumb-edge); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster > :is(.hm-body, .hm-meta) { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; flex-wrap: nowrap; gap: 6px; min-width: 0; margin: 0; padding: 2px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster > .hm-card-more { grid-column: 2; grid-row: 2; align-self: start; width: 44px; height: 44px; margin: -10px -12px -8px -6px; }
+
+/* A TILE (HE2): the square on the checker, the ⋯ on its corner, the words under it */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile { position: relative; display: flex; flex-direction: column; align-items: stretch; gap: 8px; min-width: 0; min-height: 0; padding: 0;
+  background: transparent; background-image: none; border: 0; border-radius: 0; box-shadow: none; outline: 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile:active { background: transparent; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-thumb { position: relative; flex: none; width: auto; height: auto; aspect-ratio: 1; display: block; overflow: hidden; border: 0; border-radius: 10px;
+  background: #1d1d1f repeating-conic-gradient(#2a2a2d 0 25%, #1d1d1f 0 50%) 0 0 / 12px 12px; box-shadow: 0 0 0 1px var(--n-thumb-edge); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile.hm-card-draft > .hm-thumb { outline: 1px dashed var(--n-line-strong); outline-offset: 3px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-thumb > .hm-thumb-empty { position: absolute; inset: 0; opacity: 1; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > :is(.hm-body, .hm-meta) { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 8px; min-width: 0; margin: 0; padding: 0; }
+/* the ⋯ is the card's own child: placed on the square's corner (the card is as wide as the square, and a margin in % is of that width) */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-card-more { position: absolute; top: 0; right: 0; margin: calc(100% - 44px) 0 0 0; z-index: 2; width: 44px; height: 44px; border: 0; border-radius: 0; background: transparent; color: #fff; gap: 3px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-card-more::before { content: ''; position: absolute; inset: 8px; border-radius: 7px; background: rgba(0, 0, 0, .6); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-card-more .hm-dot { position: relative; z-index: 1; width: 3px; height: 3px; }
+
+/* WHAT BOTH SHOW: no badge for what the line says, nothing drawn in a frame with no picture, the pin on a dark plate */
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-thumb :is(.hm-dur, .hm-open-badge) { display: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-thumb > .hm-thumb-empty > * { display: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-thumb > img ~ .hm-thumb-empty { display: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) :is(.hm-body > .hm-meta, .hm-meta > .hm-sub) { display: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-pin { top: 8px; left: 8px; right: auto; z-index: 1; width: 22px; height: 22px; border-radius: 5px; background: rgba(0, 0, 0, .6); color: #fff; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-tile .hm-pin { top: 6px; left: 6px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-pin > svg { width: 13px; height: 13px; color: inherit; fill: none; stroke: currentColor; }
+/* the look's tail paints every pin's drawing in the ink, the svg and each shape in it (its colour, fill and stroke): on the dark plate
+   it is the board's line drawing in the plate's white, never the ink (dark on the plate in Light) and never filled */
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-pin > svg * { color: inherit; fill: none; stroke: currentColor; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0;
+  font-family: var(--font-display); font-weight: 500; font-size: 17px; letter-spacing: -.012em; line-height: 1.1; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-tile .hm-name { font-size: 16px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-line { display: flex; align-items: center; min-width: 0; overflow: hidden; white-space: nowrap; margin: 0;
+  font-family: var(--font-ui); font-size: 12px; font-weight: 400; line-height: 1.3; color: var(--n-t3); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-tile .hm-line { flex-wrap: wrap; row-gap: 5px; white-space: normal; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-line-sep { flex: none; padding: 0 6px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-line-b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-line-tag { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 7px; margin-right: 8px;
+  border: 1px solid var(--n-line-strong); border-radius: 999px; font-family: var(--font-ui); font-size: 11px; font-weight: 600; line-height: 1; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster > .hm-card-more { border: 0; border-radius: 12px; background: transparent; color: var(--n-t3); gap: 3px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster > .hm-card-more .hm-dot { width: 2.5px; height: 2.5px; }
+/* chosen in Select: the ring in the ink, and no outline round the card */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-sel:is(.hm-poster, .hm-tile) { outline: 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-sel.hm-poster > .hm-thumb { border-color: transparent; box-shadow: 0 0 0 1.5px var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-sel.hm-tile > .hm-thumb { outline: 0; box-shadow: 0 0 0 1.5px var(--n-t1); }
+
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-poster .hm-name { font-size: 18px; }
+}
+/* a computer's hover (his rule of 21 Nov: "some sort of subtle but nice change when hovering"): the tile's edge, never a lift */
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card:is(.hm-poster, .hm-tile):hover:not(.fm-card-press) { transform: none; box-shadow: none; border-color: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster > .hm-thumb { transition: border-color 140ms ease-out, background-color 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-poster:not(.hm-sel):hover > .hm-thumb { border-color: var(--n-line-strong); background-color: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-thumb { transition: box-shadow 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile:not(.hm-sel):hover > .hm-thumb { box-shadow: 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-tile > .hm-card-more::after { display: none; }
+}

@@ -106127,6 +106127,62 @@
     }
   });
 
+  test('1267 a quick tap on an effect tile while the page is busy past the hold time still picks it: a hold is judged by the events’ own time stamps, not by when the timer runs', { item: '1267', budgetMs: 60000 }, async function () {
+    /* hunt LOW #1267. v18.59's second ship was refused by the 690 preset-row test: its first real tap picked nothing. The tile's
+       long-press (attachLongPress, js/fx-browser.js) judged a hold by WHEN its 420 ms timer ran, and on a busy page the timer can
+       run before the lift is handled: the tap opened the presets sheet and its click was thrown away. Here the lift is made right
+       after the press, BEFORE the main thread is held for 600 ms, so its time stamp is a tap's; the overdue timer then runs first,
+       as it did in the ship. Synthetic pointer events, so every pass runs it; a quiet tap first (CONTROL: the seam picks at all),
+       and a busy HOLD last (CONTROL: a real hold still opens the presets and its click still picks nothing). */
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const busy = ms => { const t = performance.now(); while (performance.now() - t < ms) { /* the page is busy */ } };
+    const saved = FM.scene, keep = hb2Keep(['fm.fx.recents', 'fm.fx.presetHint']);
+    try {
+      await atPhoneWidth(async function () {
+        const L = await huntBScene(() => [hb2Layer('LP 1267')]);
+        try { localStorage.setItem('fm.fx.presetHint', '1'); } catch (e) {}
+        const root = await hb2OpenBrowser(L[0], 'blur');
+        const cat = hb2TopView(root);
+        const tiles = [].slice.call(cat.querySelectorAll('.fxb-tile[data-fxid]'));
+        const byId = id => cat.querySelector('.fxb-tile[data-fxid="' + id + '"]');
+        /* the hold CONTROL's tile: any third effect. A hold opens the effect's presets sheet whether it ships presets or not (openPresets
+           draws Default and, with none, a line saying so), and the Blur category has no third effect that ships any */
+        const held = tiles.map(t => t.dataset.fxid).filter(id => id !== 'blur' && id !== 'zoomblur')[0];
+        if (!byId('blur') || !byId('zoomblur') || !held) throw new Error('setup: the Blur category lacks Gaussian Blur, Zoom Blur or a third effect');
+        const at = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+        const ev = (el, type) => { const p = at(el); return new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 41, pointerType: 'touch', isPrimary: true, clientX: p.x, clientY: p.y, button: 0, buttons: type === 'pointerup' ? 0 : 1 }); };
+        const click = el => { const p = at(el); el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: p.x, clientY: p.y })); };
+        /* CONTROL: a quick tap on a quiet page picks Gaussian Blur. */
+        const a = attached(byId('blur'), 'the Gaussian Blur tile');
+        a.dispatchEvent(ev(a, 'pointerdown')); await sleep(60); a.dispatchEvent(ev(a, 'pointerup')); click(a); await sleep(150);
+        if (FM._fxPicks().join(',') !== 'blur') throw new Error('CONTROL: a quiet synthetic tap did not pick Gaussian Blur (picks: ' + FM._fxPicks().join(', ') + ')');
+        /* THE CASE: the finger is down and up within a few milliseconds, but the page is busy for 600 ms before the lift is
+           handled; the hold timer, overdue, runs first. */
+        const b = attached(byId('zoomblur'), 'the Zoom Blur tile');
+        b.dispatchEvent(ev(b, 'pointerdown'));
+        const up = ev(b, 'pointerup');   // made now: its time stamp says the finger lifted at once
+        busy(600);
+        await new Promise(r => setTimeout(r, 0));   // the overdue hold timer runs before this
+        b.dispatchEvent(up); click(b); await sleep(200);
+        if (hb2TopView(root) !== cat) throw new Error(hb2Say('a quick tap on Zoom Blur while the page was busy opened its presets sheet: the hold timer ran late, before the lift, and was taken for a hold'));
+        if (FM._fxPicks().join(',') !== 'blur,zoomblur') throw new Error(hb2Say('a quick tap on Zoom Blur while the page was busy picked nothing (picks: ' + (FM._fxPicks().join(', ') || 'none') + ') — the tap was read as a hold and its click thrown away'));
+        /* CONTROL: a real hold on a busy page — the lift comes after the hold time — still opens the presets sheet, and its
+           click still picks nothing. */
+        const c = attached(byId(held), 'the ' + held + ' tile');
+        c.dispatchEvent(ev(c, 'pointerdown'));
+        busy(600);
+        await new Promise(r => setTimeout(r, 0));
+        c.dispatchEvent(ev(c, 'pointerup')); click(c); await sleep(500);
+        if (hb2TopView(root) === cat) throw new Error('CONTROL: a 600 ms hold on ' + held + ' did not open its presets sheet');
+        if (FM._fxPicks().indexOf(held) >= 0) throw new Error('CONTROL: the click that ended a hold on ' + held + ' also picked it');
+      }, 380);
+    } finally {
+      try { FM.fxBrowser.close(); } catch (e) {}
+      hb2Restore(keep);
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+    }
+  });
+
   test('690 an animated effect copied onto a clip that starts later animates from that clip start, by Copy and Paste and by a look + animations preset', { item: '690', budgetMs: 60000 }, async function () {
     /* Keyframe times are ABSOLUTE project time (scene.js says so above shiftLayerKeyframes), so anything that moves an
        animation to another clip has to re-anchor it by the difference in start. Paste look does (applyStyle's dt) and the
@@ -213637,6 +213693,209 @@
     if (fails.length) throw new Error(fails.join(' · '));
   });
 
+  /* ═══ #1255 · HIS LOGO ON HOME'S TOP BAR, IN THE NEW LOOK (LG5; 1255-PICKS.md 3.16 and the HTOP boards) ═════════════════════════
+   * His words, 27 Nov about 21:05: "orange one only is good, with the size i prefered lock it in"; rule 32 of his picks: the real
+   * logo is used and never redrawn, only recoloured; and Q3: the app's real wordmark recoloured, not a newly typed name. Under the
+   * look, Home's top bar carries the orange tile (index.html's copy of tools/design/plans/1255-logo-final.svg, its corners rounded
+   * at 22.37%) beside the app's real wordmark (brand-wordmark-m.png as a mask over the look's ink), in the middle of the bar between
+   * the cog and the search: on a phone 30 px and 128 x 18.9 px with 9 px between, the two shrinking together on a phone narrower
+   * than 367 px; on a computer 34 px and 150 x 22.15 px with 11 px between (tools/look/layout/logo.css). With the look off Home's
+   * top bar is today's: the tile is in the page and never drawn, and the wordmark is today's picture as it is. Every reading is
+   * taken at rest (Home's entrance brought to its end), at a width each test sets for itself. */
+  const logo1255 = {
+    MASTER: '../tools/design/plans/1255-logo-final.svg',
+    /* the boards' numbers: HTOP-logo-{dark,light}-phone (390 x 844) and HTOP-logo-dark-desk */
+    PHONE: { tile: 30, gap: 9, w: 128, h: 18.9, all: 167 },
+    DESK: { tile: 34, gap: 11, w: 150, h: 22.15, all: 195, search: [248, 40] },   // the search: H9a's field in the bar (pc-home.css)
+    tile: function () { return document.querySelector('#home-screen .hm-top > .hm-brand > .hm-brand-tile'); },
+    svg: function () { const t = logo1255.tile(); return t && t.querySelector(':scope > svg'); },
+    wm: function () { return document.querySelector('#home-screen .hm-top > .hm-brand > .hm-brand-wm'); },
+    /* each child of an svg as its tag and every attribute it carries, name=value, sorted by name */
+    shapes: function (root) {
+      return Array.from(root.children).map(function (n) { return n.localName + ' ' + Array.from(n.attributes).map(function (a) { return a.name + '=' + a.value; }).sort().join(' '); });
+    },
+    /* the master as its own file says it: its viewBox, its shapes and each shape's fill */
+    master: async function () {
+      const r = await fetch(logo1255.MASTER + '?t=' + Date.now(), { cache: 'no-store' });
+      if (!r.ok) throw new Error('setup: the master logo (' + logo1255.MASTER + ') answered ' + r.status);
+      const doc = new DOMParser().parseFromString(await r.text(), 'image/svg+xml'), root = doc.documentElement;
+      if (!root || root.localName !== 'svg' || doc.getElementsByTagName('parsererror').length) throw new Error('setup: the master logo is not an SVG that parses');
+      return { viewBox: root.getAttribute('viewBox'), shapes: logo1255.shapes(root), fills: Array.from(root.children).map(function (n) { return n.getAttribute('fill'); }) };
+    },
+    /* what differs between two lists of shapes, in words ([] when nothing does) */
+    differ: function (want, got) {
+      const out = [];
+      if (want.length !== got.length) out.push(got.length + ' shapes where the master has ' + want.length);
+      for (let i = 0; i < Math.max(want.length, got.length); i++) if (want[i] !== got[i]) out.push('shape ' + (i + 1) + ' is «' + (got[i] || 'missing') + '», the master’s «' + (want[i] || 'nothing') + '»');
+      return out;
+    },
+    rgb: function (hex) { const h = String(hex || '').replace('#', ''); return 'rgb(' + parseInt(h.slice(0, 2), 16) + ', ' + parseInt(h.slice(2, 4), 16) + ', ' + parseInt(h.slice(4, 6), 16) + ')'; },
+    /* each shape's colour as the page paints it (its computed fill) against the master's own, in words */
+    paints: function (svg, fills) {
+      const out = [];
+      Array.from(svg.children).forEach(function (n, i) {
+        const got = getComputedStyle(n).fill, want = logo1255.rgb(fills[i]);
+        if (got !== want) out.push('shape ' + (i + 1) + ' (' + n.localName + ') paints ' + got + ', the master’s ' + fills[i] + ' is ' + want);
+      });
+      return out;
+    },
+    /* the top bar at rest: Home's entrance, or any press reaction, brought to its end */
+    still: function () { const t = document.querySelector('#home-screen .hm-top'); if (t) t.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (e) {} }); },
+    /* Home open on Projects under LOOK ('' = off), at rest */
+    ready: async function (lk) { await home1255.setLook(lk); await home1255.open(); FM.home.showTab('projects'); await sleep(200); logo1255.still(); },
+    /* the boxes of the top bar's parts, and the parts themselves */
+    read: function () {
+      const tile = logo1255.tile(), wm = logo1255.wm(), img = wm && wm.querySelector(':scope > .hm-brand-img');
+      const cog = document.getElementById('hm-settings-btn'), search = document.getElementById('hm-search-btn'), prof = document.getElementById('hm-profile-btn');
+      const lack = [[tile, 'the tile'], [wm, 'the wordmark'], [img, 'its picture'], [cog, 'the cog'], [search, 'the search'], [prof, 'the profile']].filter(function (p) { return !p[0]; }).map(function (p) { return p[1]; });
+      if (lack.length) throw new Error('setup: Home’s top bar has no ' + lack.join(', '));
+      const svg = tile.querySelector(':scope > svg'), box = function (el) { return el.getBoundingClientRect(); };
+      return { tile: box(tile), svg: svg ? box(svg) : null, wm: box(wm), img: box(img), brand: box(tile.parentNode), cog: box(cog), search: box(search), prof: box(prof), el: { tile: tile, svg: svg, wm: wm, img: img } };
+    },
+    /* the logo as the boards draw it, at SIZE times K (under 1 where a narrow phone has less room), in INK; what is wrong goes in BAD */
+    judge: function (o, size, k, ink, say, bad) {
+      const H = home1255, cs = function (el, p, ps) { return getComputedStyle(el, ps || null)[p]; };
+      const t = o.tile, w = o.wm, mid = function (r) { return (r.top + r.bottom) / 2; }, n2 = function (v) { return Math.round(v * 100) / 100; };
+      if (cs(o.el.tile, 'display') === 'none' || !(t.width > 0)) { bad.push(say + 'the tile is not drawn'); return; }
+      if (!H.near(t.width, size.tile * k) || !H.near(t.height, size.tile * k)) bad.push(say + 'the tile is ' + H.px(t) + ', want ' + n2(size.tile * k) + ' px square');
+      if (cs(o.el.tile, 'borderTopLeftRadius') !== '22.37%' || cs(o.el.tile, 'borderBottomRightRadius') !== '22.37%' || cs(o.el.tile, 'overflow') !== 'hidden') bad.push(say + 'the tile’s corners are not rounded at 22.37% (' + cs(o.el.tile, 'borderTopLeftRadius') + ', overflow ' + cs(o.el.tile, 'overflow') + ')');
+      if (!o.svg || !H.near(o.svg.left, t.left) || !H.near(o.svg.top, t.top) || !H.near(o.svg.width, t.width) || !H.near(o.svg.height, t.height)) bad.push(say + 'the drawing does not fill its tile (' + (o.svg ? H.px(o.svg) : 'no drawing') + ' in ' + H.px(t) + ')');
+      if (!H.near(w.width, size.w * k) || !H.near(w.height, size.h * k)) bad.push(say + 'the wordmark is ' + H.px(w) + ', want ' + n2(size.w * k) + ' × ' + n2(size.h * k));
+      if (!H.near(w.left - t.right, size.gap * k)) bad.push(say + 'the wordmark starts ' + n2(w.left - t.right) + ' px after the tile, want ' + n2(size.gap * k));
+      if (!H.near(mid(t), mid(w)) || !H.near(mid(t), mid(o.cog), 1) || !H.near(mid(o.search), mid(o.cog), 1)) bad.push(say + 'the tile, the wordmark, the cog and the search are not on one middle line (' + [t, w, o.cog, o.search].map(function (r) { return n2(mid(r)); }).join(', ') + ')');
+      if (!H.near((t.left + w.right) / 2, innerWidth / 2, 1)) bad.push(say + 'the logo’s middle is at ' + n2((t.left + w.right) / 2) + ', not the screen’s (' + innerWidth / 2 + ')');
+      if (o.cog.right > t.left + 0.5 || w.right > o.search.left + 0.5) bad.push(say + 'the logo runs under a button (the cog ends at ' + n2(o.cog.right) + ' and the tile starts at ' + n2(t.left) + '; the wordmark ends at ' + n2(w.right) + ' and the search starts at ' + n2(o.search.left) + ')');
+      /* each a 44 px target; on a computer the search is H9a's field in the bar (size.search, 248 x 40) */
+      [['the cog', o.cog, [44, 44]], ['the search', o.search, size.search || [44, 44]], ['the profile', o.prof, [44, 44]]].forEach(function (b) {
+        if (!H.near(b[1].width, b[2][0]) || !H.near(b[1].height, b[2][1]) || b[1].left < -0.5 || b[1].right > innerWidth + 0.5) bad.push(say + b[0] + ' is ' + H.px(b[1]) + ', want ' + b[2][0] + ' × ' + b[2][1] + ' inside the screen');
+      });
+      /* the wordmark: cut from the very picture Home shows, filled with the look's ink, and that picture's own white letters unseen */
+      const m0 = cs(o.el.wm, 'maskImage'), mi = String(m0 && m0 !== 'none' ? m0 : cs(o.el.wm, 'webkitMaskImage') || 'none'), mu = /url\((["']?)(.*?)\1\)/.exec(mi);
+      if (!mu || mu[2] !== o.el.img.src) bad.push(say + 'the wordmark is not cut from the picture Home shows (its mask ' + (mu ? mu[2] : mi) + ', the picture ' + o.el.img.src + ')');
+      const ms = cs(o.el.wm, 'maskSize') || cs(o.el.wm, 'webkitMaskSize');
+      if (ms !== '100% 100%') bad.push(say + 'the wordmark’s mask is ' + ms + ', not the whole picture over the whole box (100% 100%)');
+      if (cs(o.el.wm, 'backgroundColor') !== ink.t1 || cs(o.el.wm, 'backgroundImage') !== 'none') bad.push(say + 'the wordmark’s ink is ' + cs(o.el.wm, 'backgroundColor') + ' ' + String(cs(o.el.wm, 'backgroundImage')).slice(0, 40) + ', want the look’s ' + ink.t1);
+      if (cs(o.el.img, 'opacity') !== '0') bad.push(say + 'the picture’s own white letters show over the ink (opacity ' + cs(o.el.img, 'opacity') + ')');
+      if (!H.near(o.img.left, w.left) || !H.near(o.img.top, w.top) || !H.near(o.img.width, w.width) || !H.near(o.img.height, w.height)) bad.push(say + 'the picture (' + H.px(o.img) + ') is not where its ink is (' + H.px(w) + ')');
+      /* no glow (his rule 21): neither the halo nor the glint is drawn, nor the sheen on the wordmark */
+      o.el.wm.querySelectorAll('.hm-brand-halo, .hm-brand-glint').forEach(function (g) { if (cs(g, 'display') !== 'none') bad.push(say + g.className + ' glows round the wordmark'); });
+      ['::before', '::after'].forEach(function (ps) { if (cs(o.el.wm, 'display', ps) !== 'none' && cs(o.el.wm, 'content', ps) !== 'none') bad.push(say + 'the wordmark’s ' + ps + ' sheen is drawn'); });
+    },
+  };
+
+  test('1255 logo · Home’s top bar carries the master logo shape for shape: index.html’s tile has the master’s viewBox and its seven shapes, each with the same attributes in the same order, and it is drawn under Dark and under Light, where every shape paints the master’s own colour (CONTROLS: tools/design/plans/1255-logo-final.svg reads as his locked logo, seven shapes at his medium size ending on the white flag; the comparer names a flag moved by half a unit; the colour probe sees a colour a stylesheet forces on the tile)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, L = logo1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const M = await L.master();
+    /* CONTROL · the master reads as the logo his icons were made from: his medium size, six rects and the white flag last */
+    if (M.viewBox !== '-15.035 -18.035 150.070 150.070' || M.shapes.length !== 7 || M.shapes.filter(function (s) { return /^rect /.test(s); }).length !== 6 || !/^path .*fill=#ffffff/.test(M.shapes[6]))
+      throw new Error('CONTROL: the master does not read as his locked logo (viewBox ' + M.viewBox + ', ' + M.shapes.length + ' shapes: ' + M.shapes.join(' | ').slice(0, 300) + ')');
+    /* CONTROL · the comparer names a shape that moved: the flag's tip half a unit lower */
+    const moved = M.shapes.slice(); moved[6] = moved[6].replace('89 8.5', '89 9');
+    if (moved[6] === M.shapes[6] || L.differ(M.shapes, moved).length !== 1) throw new Error('CONTROL: the comparer does not name a flag moved by half a unit');
+    const svg = L.svg();
+    if (!svg) throw new Error('Home’s top bar has no tile drawing (#home-screen .hm-top > .hm-brand > .hm-brand-tile > svg)');
+    if (svg.getAttribute('viewBox') !== M.viewBox) bad.push('the tile’s viewBox is ' + svg.getAttribute('viewBox') + ', the master’s ' + M.viewBox);
+    L.differ(M.shapes, L.shapes(svg)).forEach(function (d) { bad.push('the tile’s ' + d); });
+    try {
+      /* each width is the test's own: the runner's frame is 900 px wide, and from 701 to 959 px H9a's bar has no room for the logo
+         (tools/look/layout/pc-home.css), so the tile is read on a 390 px phone and a 1280 px computer, where the boards draw it */
+      for (const at of [[atPhoneWidth, 390], [atWideWidth, 1280]]) {
+        await at[0](async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = (lk === 'cutline' ? 'Dark' : 'Light') + ' at ' + at[1] + ' px';
+            await L.ready(lk);
+            if (getComputedStyle(L.tile()).display === 'none' || !(L.tile().getBoundingClientRect().width > 0)) bad.push(who + ': the tile is not drawn');
+            L.paints(svg, M.fills).forEach(function (d) { bad.push(who + ': ' + d); });
+            /* CONTROL · the colour probe sees a colour a stylesheet forces on the tile's first shape */
+            const st = document.createElement('style');
+            st.textContent = '#home-screen .hm-brand-tile > svg > rect:first-child { fill: rgb(1, 2, 3) !important; }';
+            document.head.appendChild(st);
+            let seen = [];
+            try { seen = L.paints(svg, M.fills); } finally { st.remove(); }
+            if (seen.length !== 1 || seen[0].indexOf('rgb(1, 2, 3)') < 0) throw new Error('CONTROL: ' + who + ': the colour probe does not see the tile’s first shape forced to rgb(1, 2, 3) (' + (seen.join(' · ') || 'nothing seen') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          }
+        }, at[1]);
+      }
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 logo · under the new look Home’s top bar shows his logo in the middle on a phone, in Dark and in Light: at 390 px the orange tile 30 px square with its corners rounded at 22.37% and the real wordmark 128 × 18.9 px 9 px after it, cut from the picture Home shows and filled with the look’s ink, its own white letters unseen and no glow, the two on one middle line with the cog and the search and centred on the screen; at 360 and 320 px the two shrink together into the room between the cog and the search, never under a button, every button still 44 px (CONTROLS: the wordmark’s picture is the real one, 650 × 96 and loaded; with the look off the same probe finds no tile drawn)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, L = logo1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      /* CONTROL · the look off: the same probe finds no tile, so a tile it reads under the look is the look's own */
+      await L.ready('');
+      await atPhoneWidth(async function () {
+        await sleep(120); L.still();
+        const off = [];
+        L.judge(L.read(), L.PHONE, 1, H.INK.cutline, '', off);
+        if (off[0] !== 'the tile is not drawn') throw new Error('CONTROL: with the look off the probe does not report the tile missing (' + (off.join(' · ') || 'nothing wrong') + '), so a tile under the look could not be told from none');
+      }, 390);
+      for (const lk of ['cutline', 'light']) {
+        await L.ready(lk);
+        for (const w of [390, 360, 320]) {
+          await atPhoneWidth(async function () {
+            await sleep(120); L.still();
+            const o = L.read(), im = o.el.img, k = Math.min(1, (innerWidth - 200) / L.PHONE.all);
+            if (!(im.complete && im.naturalWidth === 650 && im.naturalHeight === 96)) throw new Error('CONTROL: the wordmark’s picture is not the real one, loaded (' + im.naturalWidth + ' × ' + im.naturalHeight + ', ' + im.src + ')');
+            L.judge(o, L.PHONE, k, H.INK[lk], (lk === 'cutline' ? 'Dark' : 'Light') + ' at ' + w + ' px: ', bad);
+          }, w);
+        }
+      }
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 logo · under the new look Home’s top bar shows his logo in the middle on a computer, in Dark and in Light: at 1280 px the orange tile 34 px square with its corners rounded at 22.37% and the real wordmark 150 × 22.15 px 11 px after it, cut from the picture Home shows and filled with the look’s ink, its own white letters unseen and no glow, on one middle line with the cog and the search and centred on the screen (CONTROL: with the look off the same probe finds no tile drawn and today’s 160 px wordmark)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, L = logo1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await atWideWidth(async function () {
+        /* CONTROL · the look off: the same probe finds no tile, and today's wordmark box */
+        await L.ready('');
+        const o0 = L.read(), off = [];
+        L.judge(o0, L.DESK, 1, H.INK.cutline, '', off);
+        if (off[0] !== 'the tile is not drawn' || !H.near(o0.brand.width, 160)) throw new Error('CONTROL: with the look off the probe does not read today’s top bar (' + (off.join(' · ') || 'nothing wrong') + ', the wordmark’s box ' + H.px(o0.brand) + ')');
+        for (const lk of ['cutline', 'light']) {
+          await L.ready(lk);
+          L.judge(L.read(), L.DESK, 1, H.INK[lk], (lk === 'cutline' ? 'Dark' : 'Light') + ' at 1280 px: ', bad);
+        }
+      }, 1280);
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 logo · with the look off Home’s top bar is today’s, on a phone and on a computer: the tile is in the page but never drawn and takes no room, and the wordmark is today’s picture as it is, no mask on its wrapper, nothing painted behind it and the picture seen, in today’s 121 px box 20 px tall at 390 px and 160 px box 28 px tall at 1280 px, in the middle of the screen (CONTROL: under Dark the same probe finds the tile drawn and the wordmark cut from its picture)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, L = logo1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const today = function (say, bw, ih, into) {
+      const o = L.read(), tcs = getComputedStyle(o.el.tile), wcs = getComputedStyle(o.el.wm), ics = getComputedStyle(o.el.img);
+      const mi = (wcs.maskImage && wcs.maskImage !== 'none') ? wcs.maskImage : (wcs.webkitMaskImage || 'none');
+      if (tcs.display !== 'none' || o.tile.width !== 0 || o.tile.height !== 0) into.push(say + 'the tile is drawn (' + tcs.display + ', ' + H.px(o.tile) + ')');
+      if (mi !== 'none') into.push(say + 'the wordmark’s wrapper is masked (' + String(mi).slice(0, 80) + ')');
+      if (wcs.backgroundColor !== 'rgba(0, 0, 0, 0)' || wcs.backgroundImage !== 'none') into.push(say + 'something is painted behind the wordmark (' + wcs.backgroundColor + ' ' + String(wcs.backgroundImage).slice(0, 60) + ')');
+      if (ics.opacity !== '1' || ics.visibility === 'hidden') into.push(say + 'the picture is not seen (opacity ' + ics.opacity + ', ' + ics.visibility + ')');
+      if (!H.near(o.brand.width, bw) || !H.near(o.img.height, ih)) into.push(say + 'the wordmark’s box is ' + H.px(o.brand) + ' and its picture ' + H.px(o.img) + ', want today’s ' + bw + ' px box and a picture ' + ih + ' px tall');
+      if (!H.near(o.img.left, o.brand.left)) into.push(say + 'the picture starts ' + (o.img.left - o.brand.left).toFixed(1) + ' px into its box: something takes room before it');
+      if (!H.near((o.brand.left + o.brand.right) / 2, innerWidth / 2, 2)) into.push(say + 'the wordmark is not in the middle of the screen (' + H.px(o.brand) + ' on ' + innerWidth + ')');
+    };
+    try {
+      await atPhoneWidth(async function () {
+        await L.ready(''); await sleep(120); L.still();
+        today('at 390 px: ', 121, 20, bad);
+        /* CONTROL · under Dark the same probe finds what the look draws: the tile, and the wordmark cut from its picture */
+        await L.ready('cutline'); await sleep(120); L.still();
+        const on = [];
+        today('', 121, 20, on);
+        if (!on.some(function (s) { return s.indexOf('the tile is drawn') === 0; }) || !on.some(function (s) { return s.indexOf('the wordmark’s wrapper is masked') === 0; }))
+          throw new Error('CONTROL: under Dark the probe does not find the tile drawn and the wordmark masked (' + (on.join(' · ') || 'nothing') + '), so today’s top bar could not be told from the look’s' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      }, 390);
+      await atWideWidth(async function () {
+        await L.ready(''); await sleep(120); L.still();
+        today('at 1280 px: ', 160, 28, bad);
+      }, 1280);
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
   test('1255 home · under the new look a project on Home is a quiet row at a phone’s size, in Dark and in Light: no box, 82 px tall and edge to edge, its picture in the project’s own shape inside a 56 × 62 place (4:5 and 1:1 with a picture, 4:3 and 9:16 without), the name in the display face 16 px after it with the pin right after a pinned name and a long name cut short before its pin, one line under it in its own words (a vermilion dot, Open and the length for the open project, else the length and how long ago), the badges and sizes off the picture and the ⋯ a 44 px target 8 px from the edge (CONTROL: with the look off the same record is today’s card, a box with its badges and its sizes)', { item: '1255', budgetMs: 90000 }, async function () {
     if (!FM.home || !FM.home._projectCard || !FM.home._pin) throw new Error('setup: Home has no seam to draw a project card or to pin one (FM.home._projectCard, FM.home._pin)');
     const H = home1255, R = H.records(), bad = [];
@@ -213750,7 +214009,7 @@
     fadesAtFoot: function (sc) { const cs = getComputedStyle(sc), m = String(cs.maskImage && cs.maskImage !== 'none' ? cs.maskImage : cs.webkitMaskImage || ''); return /rgba\(0, 0, 0, 0\) 100%\)\s*$/.test(m); },
   };
 
-  test('1255 dock · under the new look Home’s dock floats on a 390 × 844 phone, in Dark and in Light: a capsule 64 px tall with 32 px ends, 14 px in from each side and lifted off the bottom edge, 12 px with no home bar and 24 px over an iPhone’s 34 px one, on the look’s own surface with its hairline and shadow and no blur; the + is the vermilion key 48 px square with its cut corner, whose corner really is cut; while he selects, the select bar sits 8 px above the bar and the + steps away with its drawing (CONTROLS: with the look off the same probe finds the dock on the screen’s foot; the look’s stylesheet fills the home bar’s inset from env(safe-area-inset-bottom); with its cut taken away the + is hit where the cut is; the + drawing shows before Select)', { item: '1255', budgetMs: 90000 }, async function () {
+  test('1255 dock · under the new look Home’s dock floats on a 390 × 844 phone, in Dark and in Light: a capsule 64 px tall with 32 px ends, 14 px in from each side and lifted off the bottom edge, 12 px with no home bar and 24 px over an iPhone’s 34 px one, on the look’s own surface with its hairline and shadow and no blur; the + is the vermilion key 48 px square with its cut corner, whose corner really is cut; while he selects, the select bar takes the bar’s place and shape (HM2) and the tabs and the + step away, the + with its drawing (CONTROLS: with the look off the same probe finds the dock on the screen’s foot; the look’s stylesheet fills the home bar’s inset from env(safe-area-inset-bottom); with its cut taken away the + is hit where the cut is; the tabs and the + drawing show before Select)', { item: '1255', budgetMs: 90000 }, async function () {
     const H = home1255, D = dock1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
     try {
       await atSize921(390, 844, async function () {
@@ -213788,15 +214047,19 @@
               else if (at(cx, cy)) bad.push(say + 'the + is still hit 41 px in and 2.5 px down (a tap there opens New project): its top-right corner is not cut');
               continue;
             }
-            /* while he selects (read over his home bar): the select bar sits 8 px above the floating bar and the + steps away with its
-               drawing (a tail keeps the drawing visible with an important rule). CONTROL: before Select the drawing shows. */
-            if (H.css(nb.querySelector('svg'), 'visibility') !== 'visible') bad.push(say + 'CONTROL: the + drawing does not show before Select, so its hiding cannot be read');
+            /* while he selects (read over his home bar): HM2 ("Go for HM2.", 24 Nov: the header and the dock switch roles), so the select
+               bar takes the floating bar's place and shape, lifted off the foot as the bar is, and the tabs and the + step away, the +
+               with its drawing (a tail keeps the drawing visible with an important rule). Until HM2 was built (v18.59) the select bar
+               sat 8 px above the bar. CONTROL: before Select the tabs and the + drawing show. */
+            if (H.css(nb.querySelector('svg'), 'visibility') !== 'visible' || H.css(dock, 'visibility') !== 'visible') bad.push(say + 'CONTROL: the tabs or the + drawing do not show before Select, so their stepping away cannot be read');
             try {
               const sb = await D.selectOn();
               if (!document.body.classList.contains('hm-selecting') || !sb) bad.push(say + 'setup: Select did not come on');
               else {
-                const sbb = H.box(sb), db2 = H.box(D.dock());
-                if (!H.near(db2.top - sbb.bottom, 8, 1) || !H.near(db2.bottom, db.bottom, 1)) bad.push(say + 'the select bar ends at ' + sbb.bottom.toFixed(1) + ' over a bar from ' + db2.top.toFixed(1) + ' to ' + db2.bottom.toFixed(1) + ', want it 8 px above the bar, the bar where it was');
+                const sbb = H.box(sb);
+                if (!H.near(sbb.left, db.left, 1) || !H.near(sbb.right, db.right, 1) || !H.near(sbb.top, db.top, 1) || !H.near(sbb.bottom, db.bottom, 1) || H.css(sb, 'borderTopLeftRadius') !== '32px')
+                  bad.push(say + 'the select bar is ' + H.px(sbb) + ' with ' + H.css(sb, 'borderTopLeftRadius') + ' ends over a floating bar at ' + H.px(db) + ', want it in the bar’s place and shape (HM2), ' + lift + ' px off the foot as the bar is');
+                if (H.css(dock, 'visibility') !== 'hidden') bad.push(say + 'while he selects the tabs still show under the select bar (' + H.css(dock, 'visibility') + ')');
                 if (H.css(nb, 'visibility') !== 'hidden' || H.css(nb.querySelector('svg'), 'visibility') !== 'hidden') bad.push(say + 'while he selects the + or its drawing still shows (the key ' + H.css(nb, 'visibility') + ', the drawing ' + H.css(nb.querySelector('svg'), 'visibility') + ')');
               }
             } finally { await D.selectOff(); }
@@ -214025,6 +214288,1379 @@
     } finally {
       if (FM.settings.get('newLook') === 'cutline' && look1255.ui() !== 'cutline') de.setAttribute('data-ui', 'cutline');
       await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 · HOME'S TEMPLATES AND ELEMENTS TABS IN THE NEW LOOK (his picks HT2 Poster grid and HE2 Tile grid) ══════════════════════
+   * His words, 24 Nov: "Yeah, just go for HT2." and "For the Elements tab, just go with the recommended one." (HE2). While New look
+   * (preview) is on, a template's card is a POSTER and an element's a TILE, a draft the one its tab holds (js/home.js templateCard,
+   * elementCard, elementDraftCard; tools/look/layout/home-library.css), measured against the boards (home2/HT2-dark-phone and
+   * HT-REC-*, home2/HE2-dark-phone and HE-REC-*): on a 390 x 844 phone posters two a row, 20 px in from the sides, 12 px apart and
+   * 18 between rows, each a 200 px tile with the picture at the template's own shape 13 px clear inside it; tiles three a row, 10 px
+   * apart, square on the dark checker, the ⋯ on the corner. On a 1280 x 800 computer the same grids fill today's 700 px column (H9a's
+   * frame is not built): four posters a row, 236 px tall with 15 px of room, and five tiles, 20 px apart and 22 between rows. With
+   * the look off every card is today's. The cards are drawn from made-up records (never stored) into a list of their own beside
+   * Home's, as home1255.draw does; nothing is stored but two pins, put back. */
+  const lib1255 = {
+    INK: {
+      cutline: { s1: 'rgb(27, 26, 24)', strong: 'rgb(74, 69, 63)', t2: 'rgb(189, 180, 168)' },
+      light: { s1: 'rgb(255, 252, 246)', strong: 'rgb(195, 182, 162)', t2: 'rgb(86, 77, 66)' },
+    },
+    PHONE: { w: 390, h: 844, pst: 200, room: 13, pcols: 2, pgap: [18, 12], ecols: 3, egap: [18, 10], side: 20, name: 17, col: null },
+    /* on a computer the grids are in H9a's list beside the panel (pc-home.css), 40 px in from its sides: as many a row as fit at 150
+       px (posters) or 112 px (tiles) and more, the way the grid's auto-fill counts them (pcols / ecols 0 = count them so) */
+    DESK: { w: 1280, h: 800, pst: 236, room: 15, pcols: 0, pmin: 150, pgap: [22, 20], ecols: 0, emin: 112, egap: [22, 20], side: null, name: 18, col: null, pane: 40 },
+    recs: function () {
+      const now = Date.now(), pic = function (w, h) { return home1255.pic(Math.round(w / 12), Math.round(h / 12), '#e9a07a'); };
+      return {
+        tdraft: { id: 'p_h1255td', name: 'Untitled template', width: 1080, height: 1920, duration: 4, templateDraft: true, libNew: 'template', modified: now, created: now },
+        tall: { id: 'tpl_h1255tall', name: 'Beat drop probe', width: 1080, height: 1920, duration: 8, thumb: pic(1080, 1920) },
+        wide: { id: 'tpl_h1255wide', name: 'Lower third probe', width: 1920, height: 1080, duration: 6, thumb: pic(1920, 1080) },
+        four: { id: 'tpl_h1255four', name: 'Quote card probe', width: 1080, height: 1350, duration: 5, thumb: pic(1080, 1350) },
+        sq: { id: 'tpl_h1255sq', name: 'Promo square probe', width: 1080, height: 1080, duration: 7, thumb: pic(1080, 1080) },
+        edraft: { id: 'p_h1255ed', name: 'Untitled element', width: 1080, height: 1080, duration: 4, elementDraft: true, libNew: 'element', modified: now, created: now },
+        el3: { id: 'el_h1255three', name: 'Logo probe', count: 3, thumb: pic(1080, 1080) },
+        el1: { id: 'el_h1255one', name: 'Watermark probe', count: 1 },
+        el2: { id: 'el_h1255two', name: 'Subscribe probe', count: 2, thumb: pic(1920, 1080) },
+        el4: { id: 'el_h1255four', name: 'Lower third element probe', count: 4, thumb: pic(1080, 1920) },
+        el5: { id: 'el_h1255five', name: 'Sticker probe', count: 5, thumb: pic(1080, 1080) },
+      };
+    },
+    LINE: { tdraft: 'DraftNot saved yet', tall: '9:16·0:08', wide: '16:9·0:06', four: '4:5·0:05', sq: '1:1·0:07', edraft: 'DraftNot saved yet', el3: '3 layers', el1: '1 layer', el2: '2 layers', el4: '4 layers', el5: '5 layers' },
+    TEMPLATES: ['tdraft', 'tall', 'wide', 'four', 'sq'],
+    ELEMENTS: ['edraft', 'el3', 'el1', 'el2', 'el4', 'el5'],
+    card: function (R, k) { return k === 'tdraft' || k === 'edraft' ? FM.home._draftCard(R[k]) : k.indexOf('el') === 0 ? FM.home._elementCard(R[k]) : FM.home._templateCard(R[k]); },
+    /* the cards for KEYS in a list of their own beside Home's, every picture in (a draft's comes from the stubbed store a moment later) */
+    draw: async function (R, keys) {
+      const sc = document.querySelector('#home-screen .hm-scroll');
+      if (!sc) throw new Error('setup: Home has no list to draw beside');
+      home1255.clear();
+      const list = document.createElement('div');
+      list.className = 'hm-grid'; list.setAttribute('data-h1255', '1');
+      const out = { list: list };
+      keys.forEach(function (k) { out[k] = lib1255.card(R, k); list.appendChild(out[k]); });
+      sc.appendChild(list);
+      await sleep(40);
+      const ims = function () { return Array.from(list.querySelectorAll('img')); };
+      for (let i = 0; i < 80 && !ims().every(function (im) { return im.complete && im.naturalWidth > 0; }); i++) await sleep(25);
+      if (!ims().every(function (im) { return im.complete && im.naturalWidth > 0; })) throw new Error('setup: a picture in the drawn list never loaded');
+      await sleep(40);
+      return out;
+    },
+    /* the state a test leaves behind: the look, Home, the pins, the stubbed store and Select */
+    was: function () { return { look: FM.settings.get('newLook'), open: FM.home.isOpen(), pins: localStorage.getItem('fm.home.pins') }; },
+    restore: async function (R, was, undo) {
+      try { if (FM.home._selectionState().selectMode) await dock1255.selectOff(); } catch (e) {}
+      try { FM.home._pin(R.wide.id, false, 'templates'); FM.home._pin(R.el3.id, false, 'elements'); } catch (e) {}
+      try { if (was.pins === null) localStorage.removeItem('fm.home.pins'); else localStorage.setItem('fm.home.pins', was.pins); } catch (e) {}
+      if (undo) undo();
+      await home1255.restore(was);
+    },
+    setup: async function (lk, which) { await home1255.setLook(lk); await home1255.open(); FM.home.showTab(which); await sleep(250); },
+    family: function (el) { return (getComputedStyle(el).fontFamily.split(',')[0] || '').trim().replace(/^["']|["']$/g, ''); },
+    /* the grid: COLS a row, GAP [between rows, between columns], SIDE px in from each side of the screen (or a COL px column) */
+    grid: function (o, keys, cols, gap, N, say, bad) {
+      const H = home1255, list = o.list, cs = getComputedStyle(list), pl = parseFloat(cs.paddingLeft) || 0, pr = parseFloat(cs.paddingRight) || 0, lb = H.box(list);
+      const left = lb.left + pl, width = lb.width - pl - pr;
+      if (!cols) cols = Math.max(1, Math.floor((width + gap[1]) / ((keys === lib1255.ELEMENTS ? N.emin : N.pmin) + gap[1])));   // auto-fill's own count
+      const cw = (width - (cols - 1) * gap[1]) / cols, n = cs.gridTemplateColumns.split(' ').filter(Boolean).length;
+      if (cs.display !== 'grid' || n !== cols) bad.push(say + 'the list is ' + cs.display + ' with ' + n + ' columns, want a grid of ' + cols + ' a row');
+      /* the list's own width is the screen's less a classic scroll bar where the runner draws one (clientWidth leaves it out) */
+      const sc = list.parentElement, sl = H.box(sc).left + sc.clientLeft, sr = sl + sc.clientWidth;
+      if (N.side != null && (!H.near(sl, 0) || !H.near(left, sl + N.side) || !H.near(left + width, sr - N.side))) bad.push(say + 'the grid runs from ' + left.toFixed(1) + ' to ' + (left + width).toFixed(1) + ' in a list from ' + sl.toFixed(1) + ' to ' + sr.toFixed(1) + ', want ' + N.side + ' px in from each side of the screen');
+      if (N.col != null && !H.near(width, N.col)) bad.push(say + 'the grid is ' + width.toFixed(1) + ' px wide, want today’s ' + N.col + ' px column');
+      if (N.pane != null && (!H.near(left, sl + N.pane) || !H.near(left + width, sr - N.pane))) bad.push(say + 'the grid runs from ' + left.toFixed(1) + ' to ' + (left + width).toFixed(1) + ' in a list from ' + sl.toFixed(1) + ' to ' + sr.toFixed(1) + ', want H9a’s list, ' + N.pane + ' px in from each of its sides');
+      keys.forEach(function (k, i) {
+        const tb = H.box(o[k].querySelector(':scope > .hm-thumb')), x = left + (i % cols) * (cw + gap[1]);
+        if (!H.near(tb.left, x, 0.75) || !H.near(tb.width, cw, 0.75)) bad.push(say + k + '’s tile is at ' + H.px(tb) + ', want x ' + x.toFixed(1) + ' and ' + cw.toFixed(1) + ' wide (' + cols + ' a row, ' + gap[1] + ' px apart)');
+      });
+      if (keys.length > cols) {
+        const above = Math.max.apply(null, keys.slice(0, cols).map(function (k) { return H.box(o[k]).bottom; })), t = H.box(o[keys[cols]]).top;
+        if (!H.near(t - above, gap[0], 0.75)) bad.push(say + 'the second row starts ' + (t - above).toFixed(1) + ' px under the first, want ' + gap[0]);
+      }
+      return cw;
+    },
+    /* the words under a poster or a tile: the name in Newsreader at NAME px in the ink, one line of LINE in 12 px, and what the line
+       says hidden from today's card */
+    words: function (c, R, k, lk, name, say, bad) {
+      const K = home1255.INK[lk], L = lib1255.INK[lk], nm = c.querySelector('.hm-name'), ln = c.querySelector('.hm-line');
+      if (!nm || nm.textContent !== R[k].name) bad.push(say + 'the name reads ' + (nm ? nm.textContent : '(none)'));
+      else {
+        const s = getComputedStyle(nm);
+        if (s.fontSize !== name + 'px' || s.color !== K.t1 || lib1255.family(nm) !== 'Newsreader' || s.whiteSpace !== 'nowrap') bad.push(say + 'the name is ' + s.fontSize + ' ' + lib1255.family(nm) + ' in ' + s.color + ' (' + s.whiteSpace + '), want ' + name + 'px Newsreader in ' + K.t1 + ' on one line');
+      }
+      if (!ln || getComputedStyle(ln).display === 'none') bad.push(say + 'no line under the name');
+      else {
+        const s = getComputedStyle(ln), words = ln.textContent.replace(/\s+/g, '');
+        if (words !== lib1255.LINE[k].replace(/\s+/g, '')) bad.push(say + 'the line says ' + words + ', want ' + lib1255.LINE[k]);
+        if (s.fontSize !== '12px' || s.color !== K.t3) bad.push(say + 'the line is ' + s.fontSize + ' in ' + s.color + ', want 12px in ' + K.t3);
+        const tag = ln.querySelector('.hm-line-tag');
+        if (/draft/.test(k)) {
+          const g = tag && getComputedStyle(tag);
+          if (!tag || tag.textContent !== 'Draft' || g.borderTopStyle !== 'solid' || g.borderTopColor !== L.strong || g.color !== L.t2 || !home1255.near(home1255.box(tag).height, 20) || parseFloat(g.borderTopLeftRadius) < 10)
+            bad.push(say + 'the draft’s tag is ' + (tag ? tag.textContent + ', ' + g.borderTopWidth + ' ' + g.borderTopStyle + ' ' + g.borderTopColor + ', ink ' + g.color + ', ' + home1255.box(tag).height.toFixed(1) + ' tall' : 'missing') + ', want a 20 px Draft pill with a ' + L.strong + ' hairline in ' + L.t2);
+        } else if (tag) bad.push(say + 'a Draft tag on a card that is no draft');
+      }
+      Array.from(c.querySelectorAll('.hm-dur, .hm-body > .hm-meta, .hm-meta > .hm-sub')).forEach(function (n) { if (getComputedStyle(n).display !== 'none') bad.push(say + 'today’s ' + n.className + ' still shows (' + n.textContent.slice(0, 40) + ')'); });
+    },
+    /* the pin: the board's drawing in white on a dark plate 22 px square, AT px in from the tile's inner corner */
+    pin: function (c, at, say, bad) {
+      const H = home1255, th = c.querySelector(':scope > .hm-thumb'), p = th.querySelector('.hm-pin'), tb = H.box(th);
+      if (!p) { bad.push(say + 'the pinned card has no pin'); return; }
+      const pb = H.box(p), s = getComputedStyle(p), path = p.querySelector('svg path');
+      if (!H.near(pb.width, 22) || !H.near(pb.height, 22) || !H.near(pb.left, tb.left + th.clientLeft + at) || !H.near(pb.top, tb.top + th.clientTop + at) || s.backgroundColor !== 'rgba(0, 0, 0, 0.6)')
+        bad.push(say + 'the pin’s plate is at ' + H.px(pb) + ' in ' + s.backgroundColor + ' on a tile at ' + H.px(tb) + ', want 22 px square, ' + at + ' px in from the corner, in rgba(0, 0, 0, 0.6)');
+      /* …in white on the plate: the drawing's own colour AND each of its lines, as the page paints them, stroked and never filled (the
+         look's tail paints a pin's svg and every shape in it with the ink: dark on the dark plate in Light, so the svg alone is not enough) */
+      const svg = p.querySelector('svg'), white = 'rgb(255, 255, 255)';
+      const lines = svg ? Array.from(svg.querySelectorAll('*')).map(function (q) { const g = getComputedStyle(q); return g.stroke + (g.fill === 'none' ? '' : ' filled ' + g.fill); }) : [];
+      if (!path || !/^M12 17v4\.5/.test(path.getAttribute('d') || '') || getComputedStyle(svg).color !== white || lines.some(function (x) { return x !== white; }))
+        bad.push(say + 'the pin is not the board’s drawing in white (' + (path ? (path.getAttribute('d') || '').slice(0, 16) : 'no drawing') + (svg ? ', drawn in ' + getComputedStyle(svg).color + ', its lines ' + lines.join(', ') : '') + ')');
+    },
+  };
+
+  /* HT2 ON A PHONE AND ON A COMPUTER, DARK AND LIGHT. Every number is the board's (see lib1255). FAILS BEFORE #1255 HT2: the
+     templates are today's cards, one a row. Mutation: js/home.js `card.classList.add('hm-poster'); lookShape(card, t.width` with
+     'hm-poster' made 'hm-posterx' turns every reading red; in theme-cutline.css `--hm-pst-in: 13px` made 9px turns the phone's
+     picture readings red in Dark. */
+  test('1255 home · under the new look the Templates tab is HT2’s poster grid, in Dark and in Light: on a 390 × 844 phone two a row 20 px in from the sides, 12 px apart and 18 between rows, each a 200 px tile in the surface colour with a hairline (a draft’s dashed), the picture at the template’s own shape in its middle 13 px clear inside it, the name in Newsreader 17 px, one line of its shape and length (a draft’s Draft tag and its state), the ⋯ beside them and the pin on a dark plate; chosen in Select a thin ring in the ink; on a 1280 × 800 computer the same in H9a’s list beside the panel, 40 px in from its sides, as many a row as fit at 150 px or more, 236 px tiles and an 18 px name (CONTROL: with the look off the same records are today’s cards in one column)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, R = lib1255.recs(), bad = [], was = lib1255.was();
+    const undo = H.thumbs({ p_h1255td: H.pic(90, 160, '#86b8dc'), p_h1255ed: null });
+    try {
+      FM.home._pin(R.wide.id, true, 'templates');
+      for (const N of [lib1255.PHONE, lib1255.DESK]) {
+        await atSize921(N.w, N.h, async function () {
+          for (const lk of ['cutline', 'light']) {
+            const say = (lk === 'cutline' ? 'Dark' : 'Light') + ' at ' + N.w + ': ', K = H.INK[lk], L = lib1255.INK[lk];
+            await lib1255.setup(lk, 'templates');
+            const o = await lib1255.draw(R, lib1255.TEMPLATES);
+            lib1255.grid(o, lib1255.TEMPLATES, N.pcols, N.pgap, N, say, bad);
+            lib1255.TEMPLATES.forEach(function (k) {
+              const c = o[k], s2 = say + k + ': ';
+              if (!c.classList.contains('hm-poster')) { bad.push(s2 + 'not a poster (' + c.className + ')'); return; }
+              const th = c.querySelector(':scope > .hm-thumb'), tb = H.box(th), ts = getComputedStyle(th), draft = k === 'tdraft';
+              if (!H.near(tb.height, N.pst)) bad.push(s2 + 'the tile is ' + tb.height.toFixed(1) + ' px tall, want ' + N.pst);
+              if (ts.borderTopLeftRadius !== '10px' || ts.backgroundColor !== L.s1) bad.push(s2 + 'the tile has ' + ts.borderTopLeftRadius + ' corners in ' + ts.backgroundColor + ', want 10px in the surface ' + L.s1);
+              const edge = draft ? ['dashed', L.strong] : ['solid', K.line];
+              if (ts.borderTopWidth !== '1px' || ts.borderTopStyle !== edge[0] || ts.borderTopColor !== edge[1]) bad.push(s2 + 'the tile’s edge is ' + ts.borderTopWidth + ' ' + ts.borderTopStyle + ' ' + ts.borderTopColor + ', want 1px ' + edge[0] + ' ' + edge[1]);
+              const pic = th.querySelector(':scope > img'), pb = pic && H.box(pic);
+              if (!pb) bad.push(s2 + 'no picture in the tile');
+              else {
+                const ar = R[k].width / R[k].height, rw = tb.width - 2 - 2 * N.room, rh = tb.height - 2 - 2 * N.room, w = Math.min(rw, rh * ar), hh = w / ar;   // inside its 1 px hairline
+                if (!H.near(pb.width, w, 0.75) || !H.near(pb.height, hh, 0.75) || !H.near(pb.left + pb.width / 2, tb.left + tb.width / 2, 0.75) || !H.near(pb.top + pb.height / 2, tb.top + tb.height / 2, 0.75))
+                  bad.push(s2 + 'the picture is ' + H.px(pb) + ' in a tile at ' + H.px(tb) + ', want ' + w.toFixed(1) + ' × ' + hh.toFixed(1) + ' in its middle (its own shape, ' + N.room + ' px clear inside the tile)');
+                if (getComputedStyle(pic).borderTopLeftRadius !== '4px') bad.push(s2 + 'the picture’s corners are ' + getComputedStyle(pic).borderTopLeftRadius + ', want 4px');
+              }
+              lib1255.words(c, R, k, lk, N.name, s2, bad);
+              const more = c.querySelector(':scope > .hm-card-more'), mb = more && H.box(more);
+              if (!mb || !H.near(mb.width, 44) || !H.near(mb.height, 44) || !H.near(mb.right, tb.right + 12, 0.75) || !H.near(mb.top, tb.bottom - 1, 0.75) || mb.left < tb.left + tb.width / 2)
+                bad.push(s2 + 'the ⋯ is ' + (mb ? 'at ' + H.px(mb) : 'missing') + ' under a tile at ' + H.px(tb) + ', want a 44 px target beside the words, its right edge 12 px past the tile’s (the dots line up with it)');
+              else if (getComputedStyle(more).color !== K.t3) bad.push(s2 + 'the ⋯ is ' + getComputedStyle(more).color + ', want ' + K.t3);
+            });
+            lib1255.pin(o.wide, 8, say + 'wide: ', bad);
+            /* chosen in Select: a thin ring in the ink round the tile, never a line, no outline round the card */
+            FM.home._setSelection([R.four.id]);
+            const s = await lib1255.draw(R, ['four']), st = getComputedStyle(s.four.querySelector(':scope > .hm-thumb')), sc = getComputedStyle(s.four);
+            if (!s.four.classList.contains('hm-sel')) bad.push(say + 'setup: the chosen poster is not marked chosen');
+            else if (!(sc.outlineStyle === 'none' || sc.outlineWidth === '0px') || st.boxShadow.indexOf(K.t1) < 0 || !/ 1\.5px/.test(st.boxShadow)) bad.push(say + 'a chosen poster shows outline ' + sc.outlineStyle + ' ' + sc.outlineWidth + ' and ring ' + st.boxShadow + ', want no outline and a 1.5 px ring in ' + K.t1);
+            await dock1255.selectOff();
+          }
+          /* CONTROL · the look off: the same records are today's cards, one a row */
+          await lib1255.setup('', 'templates');
+          const off = await lib1255.draw(R, lib1255.TEMPLATES);
+          if (off.tall.classList.contains('hm-poster') || getComputedStyle(off.list).display === 'grid' || H.near(H.box(off.tall.querySelector(':scope > .hm-thumb')).height, N.pst))
+            throw new Error('CONTROL: with the look off the probe still reads a poster grid (' + off.tall.className + ', list ' + getComputedStyle(off.list).display + '), so a poster could not be told from today’s card · ' + bad.join(' · '));
+        });
+      }
+    } finally { await lib1255.restore(R, was, undo); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* HE2 ON A PHONE AND ON A COMPUTER, DARK AND LIGHT. FAILS BEFORE #1255 HE2: the elements are today's cards. Mutation: js/home.js
+     `if (look) { card.classList.add('hm-tile');` made 'hm-tilex' turns every reading red; in theme-cutline.css the phone's
+     `repeat(3, minmax(0, 1fr)); gap: 18px 10px` made repeat(4, …) turns the phone's grid readings red in Dark. */
+  test('1255 home · under the new look the Elements tab is HE2’s tile grid, in Dark and in Light: on a 390 × 844 phone three a row 20 px in from the sides, 10 px apart and 18 between rows, each a square on the dark checker with 10 px corners (a draft’s with a dashed ring), its picture over the whole square, the ⋯ on its corner on a dark plate, the name in Newsreader 16 px and one line of its layer count (a draft’s Draft tag and its state), the pin on a dark plate; on a 1280 × 800 computer in H9a’s list beside the panel, 40 px in from its sides, as many a row as fit at 112 px or more, 20 px apart (CONTROL: with the look off the same records are today’s cards in one column)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, R = lib1255.recs(), bad = [], was = lib1255.was();
+    const undo = H.thumbs({ p_h1255td: null, p_h1255ed: null });
+    try {
+      FM.home._pin(R.el3.id, true, 'elements');
+      for (const N of [lib1255.PHONE, lib1255.DESK]) {
+        await atSize921(N.w, N.h, async function () {
+          for (const lk of ['cutline', 'light']) {
+            const say = (lk === 'cutline' ? 'Dark' : 'Light') + ' at ' + N.w + ': ', K = H.INK[lk], L = lib1255.INK[lk];
+            await lib1255.setup(lk, 'elements');
+            const o = await lib1255.draw(R, lib1255.ELEMENTS);
+            lib1255.grid(o, lib1255.ELEMENTS, N.ecols, N.egap, N, say, bad);
+            lib1255.ELEMENTS.forEach(function (k) {
+              const c = o[k], s2 = say + k + ': ';
+              if (!c.classList.contains('hm-tile')) { bad.push(s2 + 'not a tile (' + c.className + ')'); return; }
+              const th = c.querySelector(':scope > .hm-thumb'), tb = H.box(th), ts = getComputedStyle(th), draft = k === 'edraft';
+              if (!H.near(tb.height, tb.width)) bad.push(s2 + 'the tile is ' + H.px(tb) + ', want a square');
+              if (ts.borderTopLeftRadius !== '10px' || !/repeating-conic-gradient/.test(ts.backgroundImage) || ts.backgroundColor !== 'rgb(29, 29, 31)') bad.push(s2 + 'the tile has ' + ts.borderTopLeftRadius + ' corners on ' + ts.backgroundColor + ' ' + String(ts.backgroundImage).slice(0, 60) + ', want 10px on the dark checker');
+              if (draft ? (ts.outlineStyle !== 'dashed' || ts.outlineWidth !== '1px' || ts.outlineOffset !== '3px' || ts.outlineColor !== L.strong) : (ts.outlineStyle !== 'none' && ts.outlineWidth !== '0px'))
+                bad.push(s2 + 'the tile’s ring is ' + ts.outlineWidth + ' ' + ts.outlineStyle + ' ' + ts.outlineColor + ' at ' + ts.outlineOffset + (draft ? ', want a 1px dashed ' + L.strong + ' ring 3px out' : ', want none'));
+              const pic = th.querySelector(':scope > img');
+              if (pic && !(H.near(H.box(pic).width, tb.width) && H.near(H.box(pic).height, tb.height) && getComputedStyle(pic).objectFit === 'contain')) bad.push(s2 + 'the picture is ' + H.px(H.box(pic)) + ' (' + getComputedStyle(pic).objectFit + ') in a tile at ' + H.px(tb) + ', want the whole square, the piece kept whole');
+              if (k === 'el1' && pic) bad.push(s2 + 'setup: the element with no picture has one');
+              const more = c.querySelector(':scope > .hm-card-more'), mb = more && H.box(more);
+              if (!mb || !H.near(mb.width, 44) || !H.near(mb.height, 44) || !H.near(mb.right, tb.right) || !H.near(mb.bottom, tb.bottom))
+                bad.push(s2 + 'the ⋯ is ' + (mb ? 'at ' + H.px(mb) : 'missing') + ' on a tile at ' + H.px(tb) + ', want a 44 px target in the square’s bottom right corner');
+              else {
+                const plate = getComputedStyle(more, '::before'), dot = getComputedStyle(more.querySelector('.hm-dot'));
+                if (plate.backgroundColor !== 'rgba(0, 0, 0, 0.6)' || dot.backgroundColor !== 'rgb(255, 255, 255)') bad.push(s2 + 'the ⋯ is ' + dot.backgroundColor + ' on ' + plate.backgroundColor + ', want white dots on rgba(0, 0, 0, 0.6)');
+              }
+              lib1255.words(c, R, k, lk, 16, s2, bad);
+            });
+            lib1255.pin(o.el3, 6, say + 'el3: ', bad);
+          }
+          /* CONTROL · the look off: the same records are today's cards, one a row */
+          await lib1255.setup('', 'elements');
+          const off = await lib1255.draw(R, lib1255.ELEMENTS);
+          if (off.el3.classList.contains('hm-tile') || getComputedStyle(off.list).display === 'grid' || /repeating-conic-gradient/.test(getComputedStyle(off.el3.querySelector(':scope > .hm-thumb')).backgroundImage))
+            throw new Error('CONTROL: with the look off the probe still reads a tile grid (' + off.el3.className + ', list ' + getComputedStyle(off.list).display + '), so a tile could not be told from today’s card · ' + bad.join(' · '));
+        });
+      }
+    } finally { await lib1255.restore(R, was, undo); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE LOOK OFF IS TODAY'S. Mutation: js/home.js `const look = lookOn();   // #1255 HT2` made `const look = true;   // #1255 HT2`
+     turns it red (a template is a poster with the look off). */
+  test('1255 home · with the look off the Templates and Elements tabs are today’s, on a 390 × 844 phone and on a 1280 × 800 computer: a template’s, an element’s and a draft’s card carry no poster or tile class, no shape of their own and no line, their children and words are today’s, a pin is today’s tack and the list is today’s one column (CONTROL: the same records under the look are a poster and a tile, so the check sees one where there is one)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, R = lib1255.recs(), bad = [], was = lib1255.was();
+    const undo = H.thumbs({ p_h1255td: null, p_h1255ed: null });
+    const today = function (c, k, say) {
+      const draft = /draft/.test(k);
+      if (c.classList.contains('hm-poster') || c.classList.contains('hm-tile') || c.style.getPropertyValue('--hm-ar')) bad.push(say + 'the card carries the new look’s class or shape (' + c.className + ', style ' + c.getAttribute('style') + ')');
+      if (c.querySelector('.hm-line, .hm-line-tag, .hm-pin-n')) bad.push(say + 'the card holds a piece of the new look (' + Array.from(c.querySelectorAll('.hm-line, .hm-line-tag, .hm-pin-n')).map(function (n) { return n.getAttribute('class'); }).join(', ') + ')');
+      const kids = Array.from(c.children).map(function (n) { return n.className; }).join('|'), want = draft ? 'hm-thumb hm-thumb-draft|hm-meta|hm-card-more' : 'hm-thumb|hm-body|hm-card-more';
+      if (kids !== want) bad.push(say + 'the card’s children are ' + kids + ', want today’s ' + want);
+      const body = c.children[1], bk = body ? Array.from(body.children).map(function (n) { return n.className; }).join('|') : '', wantB = draft ? 'hm-name|hm-sub' : 'hm-name|hm-meta';
+      if (bk !== wantB) bad.push(say + 'its words are ' + bk + ', want today’s ' + wantB);
+      const pin = c.querySelector('.hm-pin'), d = pin && pin.querySelector('path') ? pin.querySelector('path').getAttribute('d') : '';
+      if (pin && !/^M9\.6 1\.4/.test(d || '')) bad.push(say + 'the pin is not today’s tack (' + String(d).slice(0, 16) + ')');
+    };
+    try {
+      FM.home._pin(R.wide.id, true, 'templates'); FM.home._pin(R.el3.id, true, 'elements');
+      for (const N of [lib1255.PHONE, lib1255.DESK]) {
+        await atSize921(N.w, N.h, async function () {
+          for (const which of ['templates', 'elements']) {
+            const keys = which === 'templates' ? ['tdraft', 'tall', 'wide'] : ['edraft', 'el3', 'el1'], say = 'off at ' + N.w + ', ' + which + ': ';
+            await lib1255.setup('', which);
+            const o = await lib1255.draw(R, keys);
+            keys.forEach(function (k) { today(o[k], k, say + k + ': '); });
+            const pinned = which === 'templates' ? 'wide' : 'el3';   // the two records pinned above (keys[1] on Templates is tall, never pinned)
+            if (!o[pinned].querySelector('.hm-pin')) bad.push(say + 'setup: the pinned card (' + pinned + ') has no pin');
+            const ls = getComputedStyle(o.list);
+            if (ls.display !== 'flex' || ls.flexDirection !== 'column') bad.push(say + 'the list is ' + ls.display + ' ' + ls.flexDirection + ', want today’s one column');
+            if (look1255.ui() !== null) bad.push(say + 'html carries data-ui=' + look1255.ui());
+          }
+          /* CONTROL · under the look the same records are a poster and a tile */
+          await lib1255.setup('cutline', 'templates');
+          const on = await lib1255.draw(R, ['tall', 'el3']);
+          if (!on.tall.classList.contains('hm-poster') || !on.tall.querySelector('.hm-line') || !on.el3.classList.contains('hm-tile') || !/--hm-ar/.test(on.tall.getAttribute('style') || ''))
+            throw new Error('CONTROL: under the look the same records are not a poster and a tile (' + on.tall.className + ' / ' + on.el3.className + '), so the look-off checks cannot be told from a probe that sees nothing · ' + bad.join(' · '));
+        });
+      }
+    } finally { await lib1255.restore(R, was, undo); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 · SELECT IN THE NEW LOOK (his pick HM2, Header and dock switch roles; on a phone) ═════════════════════════════════════
+   * His words, 24 Nov: "Go for HM2." While New look (preview) is on, Select on a phone lays #hm-selhead over Home's top bar (Cancel,
+   * the count in the display face, Select all) and the select bar takes the floating bar's place and shape with the actions, each a
+   * drawing over its word, Delete in the rose; a chosen row gets a soft rounded fill 4 px in from its edges and a check at its start
+   * (js/home.js renderSelBar; tools/look/layout/home.css). A computer keeps today's bar until H9a's frame is built. One of Home's own
+   * projects is chosen (Select is on Home's own list) and one made-up row is drawn beside it, unchosen. */
+  const sel1255 = {
+    DANGER: { cutline: 'rgb(255, 92, 122)', light: 'rgb(184, 40, 74)' },
+    FILL: { cutline: 'rgb(35, 33, 32)', light: 'rgb(235, 227, 214)' },
+    rec: function () { const now = Date.now(); return { id: 'p_sel1255', name: 'Select probe', width: 1080, height: 1350, duration: 5, fps: 30, layers: 2, modified: now - 3600000, created: now - 7200000 }; },
+    own: function () { return Array.from(document.querySelectorAll('#home-screen .hm-grid:not([data-h1255]) > .hm-card[data-pid]')); },
+    /* Select on, Home's first own project chosen, every entrance brought to its end */
+    on: async function () {
+      const own = sel1255.own();
+      if (!own.length) throw new Error('setup: Home lists no project of its own to choose');
+      FM.home._setSelection([own[0].dataset.pid]); FM.home._render('projects'); await sleep(150);
+      ['hm-selbar', 'hm-selhead'].forEach(function (id) { const b = document.getElementById(id); if (b) b.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (e) {} }); });
+      return own[0].dataset.pid;
+    },
+    shown: function (el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; },
+  };
+
+  /* Mutation: js/home.js `top = lookOn() && root.querySelector('.hm-top')` made `top = false && root.querySelector('.hm-top')` turns
+     every header and dock reading red; in theme-cutline.css the bar's `bottom: var(--hm-dock-lift); height: 64px;` made 50px turns the
+     dock readings red in Dark. FAILS BEFORE #1255 HM2: Select is today's bar above the floating dock, the header untouched. */
+  test('1255 select · under the new look Select on a 390 × 844 phone is HM2, in Dark and in Light: the header over the top bar holds Cancel at its start, the count in Newsreader 21 px in the middle and Select all at its end, on the ground and over the bar’s own buttons; the select bar takes the floating bar’s place and shape holding only Duplicate and Delete, each a drawing over its word, Delete in the rose; the tabs step away; a chosen row has a soft rounded fill 4 px in, no outline, and a filled check at its start with a drawn tick; Cancel ends it all (CONTROL: before Select comes on the header is not there and the dock is)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, D = dock1255, S = sel1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await atSize921(390, 844, async function () {
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ': ', K = H.INK[lk];
+          await D.ready(lk);
+          if (document.getElementById('hm-selhead') || !S.shown(D.dock())) throw new Error(say + 'CONTROL: before Select the header is already there or the dock is not shown, so the switch cannot be seen');
+          await S.on();
+          const top = document.querySelector('#home-screen .hm-top'), head = document.getElementById('hm-selhead'), bar = document.getElementById('hm-selbar');
+          if (!head || head.parentElement !== top || !bar) { bad.push(say + 'Select made ' + (head ? 'a header outside the top bar' : 'no header') + (bar ? '' : ' and no bar')); await D.selectOff(); continue; }
+          /* THE HEADER */
+          const tb = H.box(top), hb = H.box(head), hs = getComputedStyle(head);
+          if (!H.near(hb.left, tb.left) || !H.near(hb.top, tb.top) || !H.near(hb.width, tb.width) || !H.near(hb.height, tb.height) || hs.backgroundColor !== K.bg) bad.push(say + 'the header is ' + H.px(hb) + ' in ' + hs.backgroundColor + ' over a top bar at ' + H.px(tb) + ', want it laid exactly over the bar on the ground ' + K.bg);
+          const hk = Array.from(head.children), cancel = hk[0], count = hk[1], all = hk[2], cog = document.getElementById('hm-settings-btn');
+          if (hk.length !== 3 || !cancel.classList.contains('hm-selcancel') || cancel.textContent !== 'Cancel' || !count.classList.contains('hm-selcount') || count.textContent !== '1 selected' || !all.classList.contains('hm-selall') || all.textContent !== 'Select all')
+            bad.push(say + 'the header holds ' + hk.map(function (n) { return n.className + ' ‘' + n.textContent + '’'; }).join(', ') + ', want Cancel, 1 selected and Select all');
+          else {
+            const cb = H.box(cancel), nb = H.box(count), ab = H.box(all), cy = cog ? H.box(cog).top + H.box(cog).height / 2 : NaN, cs = getComputedStyle(count);
+            if (!H.near(cb.left, tb.left + 8) || !H.near(ab.right, tb.right - 8) || !H.near(nb.left + nb.width / 2, innerWidth / 2, 1)) bad.push(say + 'Cancel starts at ' + cb.left.toFixed(1) + ', Select all ends at ' + ab.right.toFixed(1) + ' and the count is centred on ' + (nb.left + nb.width / 2).toFixed(1) + ', want 8 px in from each side and the middle of the screen');
+            [cb, nb, ab].forEach(function (b, i) { if (!H.near(b.top + b.height / 2, cy, 1)) bad.push(say + ['Cancel', 'the count', 'Select all'][i] + ' is centred at ' + (b.top + b.height / 2).toFixed(1) + ', want on the top bar’s row (' + cy.toFixed(1) + ')'); });
+            if (cs.fontSize !== '21px' || lib1255.family(count) !== 'Newsreader' || cs.color !== K.t1) bad.push(say + 'the count is ' + cs.fontSize + ' ' + lib1255.family(count) + ' in ' + cs.color + ', want 21px Newsreader in ' + K.t1);
+            [cancel, all].forEach(function (b) { const s = getComputedStyle(b); if (s.fontSize !== '15px' || s.color !== K.t1 || !H.near(H.box(b).height, 44) || s.backgroundColor !== 'rgba(0, 0, 0, 0)') bad.push(say + b.textContent + ' is ' + s.fontSize + ' in ' + s.color + ' on ' + s.backgroundColor + ', ' + H.box(b).height.toFixed(1) + ' tall, want a bare 44 px 15px word in ' + K.t1); });
+            if (cog) { const c = H.box(cog), at = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2); if (!at || !head.contains(at)) bad.push(say + 'over the cog the finger reaches ' + (at ? at.id || at.className : 'nothing') + ', not the header'); }
+          }
+          /* THE DOCK */
+          const bb = H.box(bar), bs = getComputedStyle(bar), lift = 12;
+          if (!H.near(bb.left, 14) || !H.near(bb.right, innerWidth - 14) || !H.near(bb.height, 64) || !H.near(bb.bottom, innerHeight - lift) || bs.borderTopLeftRadius !== '32px' || bs.backgroundColor !== D.INK[lk].bg)
+            bad.push(say + 'the select bar is ' + H.px(bb) + ' with ' + bs.borderTopLeftRadius + ' ends in ' + bs.backgroundColor + ', want the floating bar’s place and shape: 14 px in, 64 px tall, 12 px off the foot, 32px ends, ' + D.INK[lk].bg);
+          const vis = Array.from(bar.children).filter(S.shown), words = vis.map(function (n) { return n.textContent; });
+          if (words.join('|') !== 'Duplicate|Delete') bad.push(say + 'the select bar shows ' + words.join(', ') + ', want only Duplicate and Delete (the header holds the rest)');
+          vis.forEach(function (b) {
+            const ic = b.querySelector(':scope > svg.hm-selbtn-ic'), t = b.querySelector(':scope > .hm-selbtn-t'), want = /Delete/.test(b.textContent) ? S.DANGER[lk] : K.t1;
+            if (!ic || !t || !(H.box(ic).bottom <= H.box(t).top + 0.5) || !H.near(H.box(ic).width, 21)) bad.push(say + b.textContent + ' is not a 21 px drawing over its word');
+            if (getComputedStyle(b).color !== want || getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)') bad.push(say + b.textContent + ' is ' + getComputedStyle(b).color + ' on ' + getComputedStyle(b).backgroundColor + ', want bare ' + want);
+            if (!H.near(H.box(b).width, (bb.width - 12) / vis.length, 1)) bad.push(say + b.textContent + ' is ' + H.box(b).width.toFixed(1) + ' wide, want an equal share of the bar');
+          });
+          if (S.shown(D.dock())) bad.push(say + 'the tabs still show under the select bar');
+          /* A CHOSEN ROW, AND ONE NOT CHOSEN */
+          const chosen = S.own()[0], other = (await H.draw({ o: S.rec() }, [])).o;
+          const pb = getComputedStyle(chosen, '::before'), rb = H.box(chosen), chk = chosen.querySelector('.hm-check'), ck = chk && H.box(chk);
+          if (!chosen.classList.contains('hm-sel')) bad.push(say + 'setup: Home’s first project is not chosen');
+          if (pb.backgroundColor !== S.FILL[lk] || pb.top !== '4px' || pb.left !== '4px' || pb.right !== '4px' || pb.bottom !== '4px' || pb.borderTopLeftRadius !== '12px' || getComputedStyle(chosen).backgroundColor !== 'rgba(0, 0, 0, 0)' || getComputedStyle(chosen).outlineStyle !== 'none')
+            bad.push(say + 'a chosen row has a fill of ' + pb.backgroundColor + ' at ' + [pb.top, pb.right, pb.bottom, pb.left].join(' ') + ' with ' + pb.borderTopLeftRadius + ' corners, background ' + getComputedStyle(chosen).backgroundColor + ', outline ' + getComputedStyle(chosen).outlineStyle + '; want ' + S.FILL[lk] + ' 4 px in all round with 12px corners and nothing else');
+          if (!ck || !H.near(ck.width, 24) || !H.near(ck.left, rb.left + 18, 0.75) || !H.near(ck.top + ck.height / 2, rb.top + rb.height / 2, 0.75) || !chk.classList.contains('on') || getComputedStyle(chk).backgroundColor !== K.accent || getComputedStyle(chk).fontSize !== '0px' || getComputedStyle(chk, '::after').borderRightStyle !== 'solid')
+            bad.push(say + 'the chosen row’s check is ' + (ck ? H.px(ck) + ' in ' + getComputedStyle(chk).backgroundColor + ' (' + getComputedStyle(chk).fontSize + ' text)' : 'missing') + ' on a row at ' + H.px(rb) + ', want a 24 px accent disc 18 px in from the row’s start on its middle, with a drawn tick and no typed one');
+          const th = chosen.querySelector(':scope > .hm-thumb');
+          if (!H.near(H.box(th).left, rb.left + 56, 0.75)) bad.push(say + 'the chosen row’s picture starts at ' + H.box(th).left.toFixed(1) + ', want 56 px in (after the check)');
+          const oc = other.querySelector('.hm-check');
+          if (other.classList.contains('hm-sel') || !oc || oc.classList.contains('on') || getComputedStyle(oc).backgroundColor !== 'rgba(0, 0, 0, 0)' || !/inset/.test(getComputedStyle(oc).boxShadow) || getComputedStyle(other, '::before').backgroundColor === S.FILL[lk])
+            bad.push(say + 'a row not chosen is not a bare ring with no fill (' + (oc ? getComputedStyle(oc).backgroundColor + ', ' + getComputedStyle(oc).boxShadow : 'no check') + ')');
+          H.clear();
+          /* SELECT ALL, THEN CANCEL: the header's own two words do the work */
+          all.click(); await sleep(150);
+          const n = FM.home._selectionState().shown.length, h2 = document.getElementById('hm-selhead');
+          if (!h2 || !h2.querySelector('.hm-selcount') || h2.querySelector('.hm-selcount').textContent !== n + ' selected') bad.push(say + 'Select all in the header left the count at ' + (h2 && h2.querySelector('.hm-selcount') ? h2.querySelector('.hm-selcount').textContent : 'nothing') + ', want ' + n + ' selected');
+          const c2 = h2 && h2.querySelector('.hm-selcancel');
+          if (c2) { c2.click(); await sleep(200); }
+          if (document.body.classList.contains('hm-selecting') || document.getElementById('hm-selhead') || document.getElementById('hm-selbar') || !S.shown(D.dock())) bad.push(say + 'Cancel in the header did not end Select (still selecting ' + document.body.classList.contains('hm-selecting') + ', header ' + !!document.getElementById('hm-selhead') + ', bar ' + !!document.getElementById('hm-selbar') + ')');
+          await D.selectOff();
+        }
+      });
+    } finally { H.clear(); try { await D.selectOff(); } catch (e) {} await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: js/home.js `top = lookOn() && root.querySelector('.hm-top')` made `top = root.querySelector('.hm-top')` turns it red (a
+     header over the top bar with the look off). */
+  test('1255 select · with the look off Select is today’s on a 390 × 844 phone and on a 1280 × 800 computer: no header over the top bar, the bar at the foot shows the count, Select all, Delete and Cancel as plain words with no drawing, the dock stays, and a chosen card keeps today’s outline and its typed tick (CONTROL: under the look the same selection lays the header over the top bar on the phone)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, D = dock1255, S = sel1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      for (const sz of [[390, 844], [1280, 800]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          const say = 'off at ' + sz[0] + ': ';
+          await D.ready('');
+          await S.on();
+          const bar = document.getElementById('hm-selbar'), chosen = S.own()[0], chk = chosen && chosen.querySelector('.hm-check');
+          if (document.getElementById('hm-selhead')) bad.push(say + 'a header lies over the top bar');
+          const words = bar ? Array.from(bar.children).filter(S.shown).map(function (n) { return n.textContent; }) : [];
+          ['1 selected', 'Select all', 'Delete', 'Cancel'].forEach(function (w) { if (words.indexOf(w) < 0) bad.push(say + 'the bar does not show ' + w + ' (it shows ' + words.join(', ') + ')'); });
+          if (bar && bar.querySelector('svg')) bad.push(say + 'the bar’s words carry a drawing');
+          if (!S.shown(D.dock())) bad.push(say + 'the dock does not show while selecting');
+          if (!chosen || !chosen.classList.contains('hm-sel') || getComputedStyle(chosen).outlineStyle !== 'solid' || !chk || chk.textContent !== '✓' || getComputedStyle(chk).fontSize === '0px')
+            bad.push(say + 'the chosen card is not today’s (outline ' + (chosen ? getComputedStyle(chosen).outlineStyle : '?') + ', tick ' + (chk ? '‘' + chk.textContent + '’ at ' + getComputedStyle(chk).fontSize : 'none') + ')');
+          await D.selectOff();
+          if (sz[0] === 390) {
+            /* CONTROL · under the look the same selection lays the header over the top bar */
+            await D.ready('cutline');
+            await S.on();
+            const head = document.getElementById('hm-selhead');
+            const ok = !!head && S.shown(head) && head.parentElement === document.querySelector('#home-screen .hm-top');
+            await D.selectOff();
+            if (!ok) throw new Error('CONTROL: under the look Select laid no header over the top bar, so its absence with the look off says nothing · ' + bad.join(' · '));
+          }
+        });
+      }
+    } finally { try { await D.selectOff(); } catch (e) {} await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 · A MENU FROM A BUTTON IN THE NEW LOOK (his pick D1, the pointer, with the O2 opening; Home's ⋯ and profile menus) ══════
+   * His words, 24 Nov: "D1 is good." and rule 19 of his picks: every menu that opens from a button drops from that button, joined to
+   * it. Under the look a Home ⋯ menu is the board's polished menu (home/D1-{dark,light}-{phone,desk}) hung 13 px under the button's
+   * visible chip on a 12 x 9 pointer centred on the button, or above it with the pointer turned under it where it does not fit
+   * below, growing from the pointer's tip, the ⋯ keeping a chip while it is open (js/contextmenu.js, tools/look/layout/menus.css).
+   * A made-up project row is drawn at the top of Home's list (or pushed down the screen for the upward case) and its own ⋯ tapped. */
+  const menu1255 = {
+    INK: { cutline: { bg: 'rgb(35, 33, 32)', edge: 'rgb(74, 69, 63)', danger: 'rgb(255, 92, 122)' }, light: { bg: 'rgb(255, 252, 246)', edge: 'rgb(195, 182, 162)', danger: 'rgb(184, 40, 74)' } },
+    m: function () { return document.getElementById('ctx-menu'); },
+    /* a made-up row first in Home's list, PAD px down it, the list at its top; returns its ⋯ */
+    row: async function (pad) {
+      const sc = document.querySelector('#home-screen .hm-scroll');
+      home1255.clear();
+      const list = document.createElement('div');
+      list.className = 'hm-grid'; list.setAttribute('data-h1255', '1'); list.style.paddingTop = pad + 'px';
+      list.appendChild(FM.home._projectCard(sel1255.rec()));
+      sc.insertBefore(list, sc.firstChild); sc.scrollTop = 0;
+      await sleep(80);
+      return list.querySelector('.hm-card-more');
+    },
+    /* tap B and let the menu settle at its end */
+    open: async function (b) {
+      FM.contextMenu.hide();
+      b.click(); await sleep(60);
+      const m = menu1255.m();
+      if (!m || m.classList.contains('hidden')) throw new Error('setup: tapping the button opened no menu');
+      const names = m.getAnimations().map(function (a) { return a.animationName; });
+      m.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (e) {} });
+      return { m: m, names: names };
+    },
+  };
+
+  /* Mutation: js/contextmenu.js `const tipFrom = (opts && opts.from && document.documentElement.hasAttribute('data-ui'))` made
+     `(false && opts && opts.from …)` turns every reading red; in theme-cutline.css `#ctx-menu.ctx-pt .ctx-pointer { position:
+     absolute; top: -9px;` made -4px turns the pointer's place red in Dark. FAILS BEFORE #1255 D1: today's menu, 4 px under the
+     button, with no pointer. */
+  test('1255 home · under the new look a Home ⋯ menu is D1, in Dark and in Light, on a 390 × 844 phone and a 1280 × 800 computer: the polished menu (12 px corners, 6 px in, a strong hairline, rows 44 px tall in 15 px type or 14 on the computer, Delete in the rose) hangs 9 px under the ⋯ on a 12 × 9 pointer centred on it, right edge to the ⋯’s, and grows from the pointer’s tip; low on the phone it opens above with the pointer turned under it; the ⋯ keeps a chip while it is open; the profile menu hangs from its button the same way (CONTROL: with the look off the same tap opens today’s menu 4 px under the ⋯ with no pointer)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, D = dock1255, M = menu1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const tipOf = function (m) { const t = m.querySelector(':scope > .ctx-pointer'); return t ? { t: t, b: H.box(t) } : null; };
+    try {
+      for (const sz of [[390, 844], [1280, 800]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const say = (lk === 'cutline' ? 'Dark' : 'Light') + ' at ' + sz[0] + ': ', K = H.INK[lk], I = M.INK[lk];
+            await D.ready(lk);
+            const more = await M.row(0), mb = H.box(more), o = await M.open(more), m = o.m, rb = H.box(m), ms = getComputedStyle(m);
+            if (!m.classList.contains('ctx-pt') || !m.classList.contains('ctx-tip') || m.classList.contains('ctx-up')) bad.push(say + 'the menu is ' + m.className + ', want the polished menu on its pointer, opened below');
+            if (!H.near(rb.top, mb.bottom + 9) || !H.near(rb.right, mb.right)) bad.push(say + 'the menu is at ' + H.px(rb) + ' under a ⋯ at ' + H.px(mb) + ', want its top 9 px under the ⋯ (13 under its chip) and its right edge on the ⋯’s');
+            if (ms.borderTopLeftRadius !== '12px' || ms.paddingTop !== '6px' || ms.borderTopWidth !== '1px' || ms.borderTopColor !== I.edge || ms.backgroundColor !== I.bg) bad.push(say + 'the menu is ' + ms.backgroundColor + ' with ' + ms.borderTopLeftRadius + ' corners, ' + ms.paddingTop + ' in and a ' + ms.borderTopWidth + ' ' + ms.borderTopColor + ' edge, want ' + I.bg + ', 12px, 6px and 1px ' + I.edge);
+            const tp = tipOf(m);
+            if (!tp || !H.near(tp.b.width, 12) || !H.near(tp.b.height, 9) || !H.near(tp.b.left + tp.b.width / 2, mb.left + mb.width / 2) || !H.near(tp.b.top, rb.top - 8))
+              bad.push(say + 'the pointer is ' + (tp ? 'at ' + H.px(tp.b) : 'missing') + ' on a menu at ' + H.px(rb) + ', want 12 × 9 centred on the ⋯ (' + (mb.left + mb.width / 2).toFixed(1) + '), standing on the menu’s top edge');
+            else {
+              const f = getComputedStyle(tp.t.querySelector('.ctx-pt-fill')), l = getComputedStyle(tp.t.querySelector('.ctx-pt-line'));
+              if (f.fill !== I.bg || l.stroke !== I.edge) bad.push(say + 'the pointer is filled ' + f.fill + ' and edged ' + l.stroke + ', want the menu’s own ' + I.bg + ' and ' + I.edge);
+              const ox = parseFloat(ms.transformOrigin), want = tp.b.left + tp.b.width / 2 - rb.left;
+              if (!H.near(ox, want, 0.75) || o.names.indexOf('ctx-n-open') < 0) bad.push(say + 'the menu grows from ' + ms.transformOrigin + ' with ' + (o.names.join(', ') || 'no animation') + ', want from the pointer’s tip (' + want.toFixed(1) + 'px 0px) with ctx-n-open');
+            }
+            const items = Array.from(m.querySelectorAll('.ctx-item'));
+            if (items.length < 5) bad.push(say + 'setup: the menu holds ' + items.length + ' items');
+            items.forEach(function (it) {
+              const s = getComputedStyle(it), want = it.classList.contains('danger') ? I.danger : K.t1;
+              if (!H.near(H.box(it).height, 44) || s.fontSize !== (sz[0] < 700 ? '15px' : '14px') || s.color !== want || s.borderTopLeftRadius !== '8px')
+                bad.push(say + it.textContent + ' is ' + H.box(it).height.toFixed(1) + ' tall in ' + s.fontSize + ' ' + s.color + ' with ' + s.borderTopLeftRadius + ' corners, want 44 px, ' + (sz[0] < 700 ? '15px' : '14px') + ', ' + want + ', 8px');
+            });
+            if (!items.some(function (it) { return it.classList.contains('danger'); })) bad.push(say + 'setup: the menu has no Delete');
+            const sep = m.querySelector('.ctx-sep');
+            if (!sep || getComputedStyle(sep).marginLeft !== '12px' || getComputedStyle(sep).backgroundColor !== K.line) bad.push(say + 'the separator is ' + (sep ? getComputedStyle(sep).marginLeft + ' in, ' + getComputedStyle(sep).backgroundColor : 'missing') + ', want 12px in, ' + K.line);
+            if (!more.classList.contains('ctx-opener')) bad.push(say + 'the ⋯ does not keep its chip while its menu is open');
+            FM.contextMenu.hide(); await sleep(40);
+            if (more.classList.contains('ctx-opener')) bad.push(say + 'the ⋯ keeps its chip after its menu has gone');
+            /* LOW ON THE PHONE: above the ⋯, the pointer turned under the menu */
+            if (sz[0] < 700) {
+              const low = await M.row(520), lb = H.box(low), u = (await M.open(low)).m, ub = H.box(u), ut = tipOf(u);
+              if (!u.classList.contains('ctx-tip') || !u.classList.contains('ctx-up') || !H.near(ub.bottom, lb.top - 9)) bad.push(say + 'low on the screen the menu is ' + u.className + ' at ' + H.px(ub) + ' over a ⋯ at ' + H.px(lb) + ', want it above the ⋯, its foot 9 px over it');
+              if (!ut || !H.near(ut.b.bottom, ub.bottom + 8) || !/matrix\(1, 0, 0, -1/.test(getComputedStyle(ut.t).transform)) bad.push(say + 'the pointer of a menu above is ' + (ut ? H.px(ut.b) + ', ' + getComputedStyle(ut.t).transform : 'missing') + ', want it turned under the menu’s foot');
+              FM.contextMenu.hide(); await sleep(40);
+            }
+            /* THE PROFILE MENU hangs from its button the same way */
+            const pf = document.getElementById('hm-profile-btn');
+            if (!pf || !(FM.collab && FM.collab.ui && FM.collab.ui.getProfile)) bad.push(say + 'setup: no profile button or profile menu to open');
+            else {
+              const pb = H.box(pf), p = (await M.open(pf)).m, pr = H.box(p), pt = tipOf(p);
+              if (!p.classList.contains('ctx-tip') || !pt || !H.near(pt.b.left + pt.b.width / 2, pb.left + pb.width / 2) || !H.near(pr.top, pb.bottom + 9)) bad.push(say + 'the profile menu is ' + p.className + ' at ' + H.px(pr) + (pt ? ' with its pointer at ' + H.px(pt.b) : ' with no pointer') + ' under a button at ' + H.px(pb) + ', want it on a pointer centred on the button, 9 px under it');
+              FM.contextMenu.hide(); await sleep(40);
+            }
+          }
+          /* CONTROL · the look off: the same tap opens today's menu, 4 px under the ⋯, with no pointer */
+          await D.ready('');
+          const more = await M.row(0), mb = H.box(more), m = (await M.open(more)).m;
+          if (m.classList.contains('ctx-pt') || m.classList.contains('ctx-tip') || m.querySelector('.ctx-pointer') || more.classList.contains('ctx-opener') || !H.near(H.box(m).top, mb.bottom + 4))
+            throw new Error('CONTROL: with the look off the ⋯ menu is ' + m.className + ' at ' + H.px(H.box(m)) + ' under a ⋯ at ' + H.px(mb) + ', not today’s menu 4 px under it with no pointer · ' + bad.join(' · '));
+          FM.contextMenu.hide();
+        });
+      }
+    } finally { try { FM.contextMenu.hide(); } catch (e) {} H.clear(); await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* HP2, THE PROFILE MENU'S HEAD (his pick, 24 Nov: "HP2,"). The profile is a stand-in for the length of the test (the menu reads it
+     when it opens), so the head has a name and a colour to show; nothing is stored. Mutation: js/home.js
+     `...(look && p ? [{ headEl: profileHead(p, b) }, { sep: true }] : []),` made `(false && p ? …` turns it red; in theme-cutline.css
+     `#ctx-menu.ctx-pt .ctx-head-av { flex: none; display: grid; place-items: center; width: 44px; height: 44px;` made 36px turns
+     the head's readings red in Dark. FAILS BEFORE #1255 HP2: the menu opens straight on its first item. */
+  test('1255 home · under the new look the profile menu is HP2, in Dark and in Light, on a 390 × 844 phone and a 1280 × 800 computer: it opens on a head, a 44 px disc, the name in Newsreader 19 px and under it the profile’s colour as a dot with the words Local profile, then a separator and today’s items in today’s order in three groups, each with an 18 px drawing in the second ink, at least 264 px wide (CONTROL: with the look off the same menu is today’s: no head, no separator and no drawing, the same words in the same order)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, D = dock1255, M = menu1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const U = FM.collab && FM.collab.ui;
+    if (!U || !U.getProfile || !document.getElementById('hm-profile-btn')) throw new Error('setup: Home has no profile button or no profile to read');
+    const real = U.getProfile, S3 = { cutline: 'rgb(45, 42, 39)', light: 'rgb(235, 227, 214)' }, T2 = { cutline: 'rgb(189, 180, 168)', light: 'rgb(86, 77, 66)' };
+    const shape = function (m) { return Array.from(m.children).filter(function (n) { return !n.classList.contains('ctx-pointer'); }).map(function (n) { return n.classList.contains('ctx-head') ? 'head' : n.classList.contains('ctx-sep') ? 'sep' : 'item'; }).join(' '); };
+    const words = function (m) { return Array.from(m.querySelectorAll('.ctx-item')).map(function (n) { return n.textContent; }); };
+    try {
+      U.getProfile = function () { return { name: 'Probe Person', color: '#86b8dc' }; };
+      let today = null;
+      for (const sz of [[390, 844], [1280, 800]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          /* CONTROL · with the look off the menu is today's */
+          await D.ready('');
+          const off = (await M.open(document.getElementById('hm-profile-btn'))).m;
+          today = words(off);
+          if (off.querySelector('.ctx-head, .ctx-ic') || off.querySelector('.ctx-sep') || today.length < 3) throw new Error('CONTROL: with the look off the profile menu is not today’s (' + shape(off) + ': ' + today.join(', ') + ')');
+          FM.contextMenu.hide();
+          for (const lk of ['cutline', 'light']) {
+            const say = (lk === 'cutline' ? 'Dark' : 'Light') + ' at ' + sz[0] + ': ', K = H.INK[lk];
+            await D.ready(lk);
+            const m = (await M.open(document.getElementById('hm-profile-btn'))).m, head = m.querySelector(':scope > .ctx-head');
+            const want = 'head sep item item' + (today.length > 4 ? ' item'.repeat(today.length - 4) : '') + ' sep item sep item';
+            if (shape(m) !== want) bad.push(say + 'the menu reads ' + shape(m) + ', want ' + want);
+            if (words(m).join('|') !== today.join('|')) bad.push(say + 'the items read ' + words(m).join(', ') + ', want today’s ' + today.join(', '));
+            if (!(H.box(m).width >= 264 - 0.5)) bad.push(say + 'the menu is ' + H.box(m).width.toFixed(1) + ' px wide, want at least 264');
+            if (!head) bad.push(say + 'the menu has no head');
+            else {
+              const av = head.querySelector('.ctx-head-av'), nm = head.querySelector('.ctx-head-name'), sub = head.querySelector('.ctx-head-sub'), dot = head.querySelector('.ctx-head-dot');
+              const ab = av && H.box(av), as = av && getComputedStyle(av);
+              if (!ab || !H.near(ab.width, 44) || !H.near(ab.height, 44) || as.borderTopLeftRadius !== '50%' || as.backgroundColor !== S3[lk]) bad.push(say + 'the head’s disc is ' + (ab ? H.px(ab) + ' ' + as.borderTopLeftRadius + ' ' + as.backgroundColor : 'missing') + ', want a 44 px disc in ' + S3[lk]);
+              if (!nm || nm.textContent !== 'Probe Person' || getComputedStyle(nm).fontSize !== '19px' || lib1255.family(nm) !== 'Newsreader' || getComputedStyle(nm).color !== K.t1) bad.push(say + 'the head’s name is ' + (nm ? nm.textContent + ' ' + getComputedStyle(nm).fontSize + ' ' + lib1255.family(nm) + ' ' + getComputedStyle(nm).color : 'missing') + ', want Probe Person in 19px Newsreader, ' + K.t1);
+              if (!sub || sub.textContent !== 'Local profile' || getComputedStyle(sub).color !== K.t3 || !dot || getComputedStyle(dot).backgroundColor !== 'rgb(134, 184, 220)' || !H.near(H.box(dot).width, 9)) bad.push(say + 'under the name is ' + (sub ? sub.textContent + ' in ' + getComputedStyle(sub).color : 'nothing') + (dot ? ' with a ' + H.box(dot).width.toFixed(1) + ' px dot in ' + getComputedStyle(dot).backgroundColor : ' and no dot') + ', want the profile’s colour as a 9 px dot and the words Local profile in ' + K.t3);
+              if (ab && nm && !(H.box(nm).left >= ab.right + 11.4)) bad.push(say + 'the name starts ' + (H.box(nm).left - ab.right).toFixed(1) + ' px after the disc, want 12');
+            }
+            Array.from(m.querySelectorAll('.ctx-item')).forEach(function (it) {
+              const ic = it.querySelector(':scope > svg.ctx-ic');
+              if (!ic || !H.near(H.box(ic).width, 18) || getComputedStyle(ic).color !== T2[lk]) bad.push(say + it.textContent + ' has ' + (ic ? 'a ' + H.box(ic).width.toFixed(1) + ' px drawing in ' + getComputedStyle(ic).color : 'no drawing') + ', want an 18 px drawing in ' + T2[lk]);
+            });
+            FM.contextMenu.hide(); await sleep(40);
+          }
+        });
+      }
+    } finally { U.getProfile = real; try { FM.contextMenu.hide(); } catch (e) {} await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 · SEARCH IN THE NEW LOOK (his pick HS2, Search at the bottom; on a phone) ═══════════════════════════════════════════
+   * His words, 24 Nov: "Go for the recommended HS2 search bar." Under the look, on a phone, an open search is a bar in the dock's
+   * place (js/home.js searchLook, tools/look/layout/home.css), on the keyboard while one is up: FM.screen's fixedBottom stands in for a
+   * keyboard here, the way the app reads one. A computer keeps today's search under the top bar until H9a's frame is built.
+   * Mutation: js/home.js `searchLook(bar, inp, on);   // #1255 HS2` made `searchLook(bar, inp, false);` turns it red (no chips, no
+   * keyboard); in theme-cutline.css `#home-screen #hm-searchbar:not(.hidden) { position: fixed; left: 0; right: 0; bottom:
+   * var(--hm-kb, 0px);` made `bottom: 120px` turns the bar's place red in Dark. FAILS BEFORE #1255 HS2: the search opens under the
+   * top bar, with its hint line, pushing the list down. */
+  test('1255 search · under the new look the search on a 390 × 844 phone is HS2, in Dark and in Light: opened, its bar takes the dock’s place across the screen’s foot behind a hairline, and sits on the keyboard while one is up; it holds one row of date chips (Yesterday, Last week, This month and last month by name) as 44 px targets above the field, the field 42 px tall with 12 px corners and Cancel beside it, and no hint line; the tabs and the + step away; nothing at the top moves; a chip fills the field and searches; Cancel closes it all (CONTROL: with the look off the same search opens today’s bar near the top with its hint, no chips and no Cancel)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, D = dock1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const bar = function () { return document.getElementById('hm-searchbar'); }, btn = document.getElementById('hm-search-btn'), shown = sel1255.shown;
+    const realM = FM.screen && FM.screen.metrics;
+    if (!btn || !bar() || !realM) throw new Error('setup: no search button, no search bar or no FM.screen');
+    const close = async function () { if (!bar().classList.contains('hidden')) { btn.click(); await sleep(150); } };
+    try {
+      await atSize921(390, 844, async function () {
+        /* CONTROL · the look off: today's bar near the top, with its hint, no chips and no Cancel */
+        await D.ready('');
+        btn.click(); await sleep(150);
+        const ob = H.box(bar()), offOk = shown(bar()) && getComputedStyle(bar()).position !== 'fixed' && ob.top < innerHeight / 2 && shown(bar().querySelector('.hm-search-hint'))
+          && !shown(bar().querySelector('.hm-search-chips')) && !shown(bar().querySelector('.hm-search-cancel'));
+        const offAt = H.px(ob) + ', ' + getComputedStyle(bar()).position;
+        await close();
+        if (!offOk) throw new Error('CONTROL: with the look off the search bar is not today’s (at ' + offAt + ')');
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ': ', K = H.INK[lk];
+          await D.ready(lk);
+          const top0 = H.box(document.querySelector('#home-screen .hm-top')), list0 = H.box(document.querySelector('#home-screen .hm-scroll')).top;
+          btn.click(); await sleep(300);
+          const b = bar(), bb = H.box(b), bs = getComputedStyle(b);
+          if (!shown(b) || bs.position !== 'fixed' || !H.near(bb.left, 0) || !H.near(bb.right, innerWidth) || !H.near(bb.bottom, innerHeight)) bad.push(say + 'the open search bar is ' + bs.position + ' at ' + H.px(bb) + ', want it across the screen’s foot in the dock’s place');
+          if (bs.borderTopWidth !== '1px' || bs.borderTopColor !== K.line) bad.push(say + 'the bar’s top edge is ' + bs.borderTopWidth + ' ' + bs.borderTopColor + ', want a 1px hairline in ' + K.line);
+          const chips = Array.from(b.querySelectorAll('.hm-search-chips > .hm-search-chip')), f = b.querySelector('.hm-search-wrap'), fb = H.box(f), fs = getComputedStyle(f), cancel = b.querySelector('.hm-search-cancel');
+          const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1);
+          const want = ['Yesterday', 'Last week', 'This month', last.toLocaleString('en', { month: 'long' })];
+          if (chips.map(function (c) { return c.textContent; }).join('|') !== want.join('|') || !chips.length || !shown(chips[0])) bad.push(say + 'the chips read ' + chips.map(function (c) { return c.textContent; }).join(', ') + ', want ' + want.join(', '));
+          chips.forEach(function (c) { const cb = H.box(c); if (!H.near(cb.height, 44) || cb.bottom > fb.top + 0.5) bad.push(say + 'the ' + c.textContent + ' chip is ' + H.px(cb) + ', want a 44 px target in the row above the field'); });
+          if (!H.near(fb.height, 42) || fs.borderTopLeftRadius !== '12px') bad.push(say + 'the field is ' + H.px(fb) + ' with ' + fs.borderTopLeftRadius + ' corners, want 42 px tall with 12px corners');
+          if (!cancel || !shown(cancel) || cancel.textContent !== 'Cancel' || !(H.box(cancel).left >= fb.right) || !H.near(H.box(cancel).top + H.box(cancel).height / 2, fb.top + fb.height / 2, 1) || getComputedStyle(cancel).color !== K.t1)
+            bad.push(say + 'Cancel is ' + (cancel ? H.px(H.box(cancel)) + ' in ' + getComputedStyle(cancel).color : 'missing') + ', want it beside the field on its line, in ' + K.t1);
+          if (shown(b.querySelector('.hm-search-hint'))) bad.push(say + 'the hint line still shows');
+          if (shown(D.dock()) || shown(document.getElementById('hm-new'))) bad.push(say + 'the tabs or the + still show under the search');
+          const top1 = H.box(document.querySelector('#home-screen .hm-top')), list1 = H.box(document.querySelector('#home-screen .hm-scroll')).top;
+          if (!H.near(top1.top, top0.top) || !H.near(top1.height, top0.height) || !H.near(list1, list0)) bad.push(say + 'opening the search moved the top: the top bar from ' + H.px(top0) + ' to ' + H.px(top1) + ', the list from ' + list0.toFixed(1) + ' to ' + list1.toFixed(1));
+          /* ON THE KEYBOARD: a 291 px keyboard, as FM.screen reports one, and the bar sits on it */
+          FM.screen.metrics = function () { const m = realM.apply(this, arguments); m.fixedBottom = 291; return m; };
+          window.dispatchEvent(new Event('resize')); await sleep(120);
+          const kb = H.box(b);
+          if (!H.near(kb.bottom, innerHeight - 291)) bad.push(say + 'with a 291 px keyboard up the bar ends at ' + kb.bottom.toFixed(1) + ', want on the keyboard (' + (innerHeight - 291) + ')');
+          FM.screen.metrics = realM;
+          window.dispatchEvent(new Event('resize')); await sleep(120);
+          /* A CHIP fills the field and searches */
+          const inp = document.getElementById('hm-search-input');
+          if (chips[1]) { chips[1].click(); await sleep(250); }
+          const note = document.querySelector('#home-screen .hm-grid:not([data-h1255]) > :is(.hm-note, .hm-empty)');
+          if (inp.value !== 'Last week' || !note) bad.push(say + 'the Last week chip left the field at ‘' + inp.value + '’ with ' + (note ? 'a' : 'no') + ' search result on the list');
+          /* CANCEL closes it all */
+          if (cancel) { cancel.click(); await sleep(200); }
+          if (shown(bar()) || !shown(D.dock()) || inp.value !== '' || document.getElementById('home-screen').style.getPropertyValue('--hm-kb') !== '')
+            bad.push(say + 'Cancel left the search ' + (shown(bar()) ? 'open' : 'shut') + ', the dock ' + (shown(D.dock()) ? 'shown' : 'hidden') + ', the field ‘' + inp.value + '’ and the keyboard height ‘' + document.getElementById('home-screen').style.getPropertyValue('--hm-kb') + '’');
+          await close();
+        }
+      });
+    } finally { if (realM) FM.screen.metrics = realM; try { await close(); } catch (e) {} await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 · HOME ON A COMPUTER IN THE NEW LOOK (his pick H9a, Open project + list) ════════════════════════════════════════════
+   * His words, 21 Nov: "h9a computer is good"; 20 Nov: the name in the middle, the settings on the left, no giant Projects heading.
+   * From 701 px under the look Home is one grid (tools/look/layout/pc-home.css): a bar 64 px tall holding the cog, the four tabs, the
+   * logo in its middle, the search, New and the profile; from 1100 px a panel beside the list (js/home.js renderSide) holds the
+   * project open in this tab, the chosen template or element, or what Select has chosen. Read at 1280 x 800, the boards' numbers:
+   * the cog 14 px in, the tabs from 73 px on 36 px chips, the search a 248 x 40 field with its words, New the vermilion key with its
+   * words 8 px before the profile, the profile 20 px from the edge, the panel 40.5% of the screen (at most 584 px), rows 100 px. */
+  const pc1255 = {
+    S1: { cutline: 'rgb(27, 26, 24)', light: 'rgb(255, 252, 246)' },
+    S2: { cutline: 'rgb(35, 33, 32)', light: 'rgb(248, 243, 234)' },
+    mid: function (r) { return (r.top + r.bottom) / 2; },
+    hs: function () { return document.getElementById('home-screen'); },
+    shown: function (el) { return !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden'; },
+    /* Home open on TAB under LOOK ('' = off), every entrance brought to its end */
+    ready: async function (lk, tab) {
+      await home1255.setLook(lk); await home1255.open(); FM.home.showTab(tab || 'projects'); await sleep(250);
+      const hs = pc1255.hs(); if (hs) hs.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (e) {} });
+    },
+    /* the panel's words: its status, its name, its facts' labels and its buttons ('⋯' for its more button) */
+    side: function () {
+      const s = document.getElementById('hm-side');
+      if (!s) return null;
+      const t = function (q) { const n = s.querySelector(q); return n ? n.textContent : null; };
+      return { el: s, st: t('.hm-side-st'), name: t('.hm-side-name'), sub: t('.hm-side-sub'),
+        facts: Array.from(s.querySelectorAll('.hm-side-dl > div')).map(function (d) { return d.firstChild.textContent + '=' + d.lastChild.textContent; }),
+        acts: Array.from(s.querySelectorAll('.hm-side-acts > button')).map(function (b) { return b.classList.contains('hm-side-more') ? '⋯' : b.textContent.trim(); }) };
+    },
+  };
+
+  /* Mutations: in theme-cutline.css `--hm-bar: calc(64px + var(--hm-sat));` made `calc(56px + var(--hm-sat));` turns the bar's readings
+     red in Dark; in js/home.js `const what = (lookOn() && tab !== 'tutorials' && sideRoom())` made `const what = (false && lookOn() &&
+     tab !== 'tutorials' && sideRoom())` turns the panel and the list readings red in both. FAILS BEFORE #1255 H9a: Home on a computer
+     is today's column under a top bar, its tabs a row under it, the + a round button at the foot, no panel. */
+  test('1255 pc · under the new look Home on a 1280 × 800 computer is H9a’s frame, in Dark and in Light: one bar 64 px tall across the screen in the ground over a hairline, the cog 14 px in, a short rule, then the four tabs as words on 36 px chips, the chosen one a soft chip with a hairline ring and nothing under it, the logo in the middle, the search a 248 × 40 field that says what it searches, New project as the vermilion key with its words 8 px after it and 8 px before the profile, the profile 20 px from the edge, all on one middle line; under it the panel, 40.5% of the screen in the surface colour, holding the open project’s picture, Open in the editor, its name, its facts and Continue editing, Duplicate, Export and its ⋯; beside it the list from the panel to the edge, its rows 100 px tall, the open one on the panel’s surface (CONTROL: with the look off the same Home is today’s, its tabs a row under the top bar and no panel)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, P = pc1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await atSize921(1280, 800, async function () {
+        /* CONTROL · the look off: today's Home, its tabs a row under the top bar, no grid and no panel */
+        await P.ready('');
+        const t0 = H.box(document.querySelector('#home-screen .hm-top')), d0 = H.box(document.querySelector('#home-screen .hm-tabs'));
+        if (getComputedStyle(P.hs()).display === 'grid' || document.getElementById('hm-side') || !(d0.top >= t0.bottom - 0.5))
+          throw new Error('CONTROL: with the look off Home is not today’s (' + getComputedStyle(P.hs()).display + ', the tabs at ' + H.px(d0) + ' under a bar at ' + H.px(t0) + (document.getElementById('hm-side') ? ', a panel drawn' : '') + ')');
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ' at 1280: ', K = H.INK[lk];
+          await P.ready(lk);
+          const hs = P.hs(), strip = hs.querySelector(':scope > .hm-tabs'), sb = H.box(strip), ss = getComputedStyle(strip), mid = 32;
+          if (getComputedStyle(hs).display !== 'grid') bad.push(say + 'Home is ' + getComputedStyle(hs).display + ', not one grid');
+          if (!H.near(sb.top, 0) || !H.near(sb.height, 64) || !H.near(sb.left, 0) || !H.near(sb.width, innerWidth) || ss.borderBottomWidth !== '1px' || ss.borderBottomColor !== K.line || ss.backgroundColor !== K.bg)
+            bad.push(say + 'the bar is ' + H.px(sb) + ' in ' + ss.backgroundColor + ' over a ' + ss.borderBottomWidth + ' ' + ss.borderBottomColor + ' edge, want 64 px across the screen in ' + K.bg + ' over a 1px ' + K.line + ' hairline');
+          const cog = H.box(document.getElementById('hm-settings-btn'));
+          if (!H.near(cog.left, 14) || !H.near(cog.width, 44) || !H.near(cog.height, 44) || !H.near(P.mid(cog), mid)) bad.push(say + 'the cog is ' + H.px(cog) + ', want 44 px square, 14 px in, on the bar’s middle');
+          const rule = getComputedStyle(strip, '::before');
+          if (rule.width !== '1px' || rule.height !== '22px' || rule.backgroundColor !== K.line) bad.push(say + 'no short rule between the cog and the tabs (' + rule.width + ' × ' + rule.height + ' in ' + rule.backgroundColor + ')');
+          const tabs = Array.from(strip.querySelectorAll(':scope > .hm-tab'));
+          if (tabs.map(function (t) { return t.textContent.trim(); }).join('|') !== 'Projects|Templates|Elements|Tutorials') bad.push(say + 'the bar’s tabs read ' + tabs.map(function (t) { return t.textContent.trim(); }).join(', '));
+          if (!tabs[0] || !tabs[0].classList.contains('active')) bad.push(say + 'setup: Projects is not the chosen tab');
+          else if (!H.near(H.box(tabs[0]).left, 73)) bad.push(say + 'the first tab starts at ' + H.box(tabs[0]).left.toFixed(1) + ', want 73 (after the cog and the rule)');
+          tabs.forEach(function (t) {
+            const b = H.box(t), s = getComputedStyle(t), on = t.classList.contains('active'), ico = t.querySelector('.hm-tab-ico');
+            if (!H.near(b.height, 36) || !H.near(P.mid(b), mid) || s.borderBottomWidth !== '0px' || (ico && getComputedStyle(ico).display !== 'none'))
+              bad.push(say + 'the ' + t.textContent.trim() + ' tab is ' + H.px(b) + ' with a ' + s.borderBottomWidth + ' line under it' + (ico && getComputedStyle(ico).display !== 'none' ? ' and its drawing shown' : '') + ', want its word on a 36 px chip on the bar’s middle, nothing under it');
+            if (on && (s.backgroundColor !== P.S2[lk] || s.boxShadow.indexOf('inset') < 0 || s.boxShadow.indexOf(K.line) < 0 || s.color !== K.t1))
+              bad.push(say + 'the chosen tab is ' + s.color + ' on ' + s.backgroundColor + ' ringed ' + s.boxShadow + ', want ' + K.t1 + ' on a ' + P.S2[lk] + ' chip with a 1px inset ring in ' + K.line);
+            if (!on && (s.color !== K.t3 || s.backgroundColor !== 'rgba(0, 0, 0, 0)')) bad.push(say + 'the ' + t.textContent.trim() + ' tab is ' + s.color + ' on ' + s.backgroundColor + ', want ' + K.t3 + ' on nothing');
+          });
+          const brand = H.box(hs.querySelector('.hm-top > .hm-brand'));
+          if (!H.near((brand.left + brand.right) / 2, innerWidth / 2, 1) || !H.near(P.mid(brand), mid, 1) || (tabs[3] && brand.left < H.box(tabs[3]).right + 8))
+            bad.push(say + 'the logo is at ' + H.px(brand) + ', want it in the middle of the screen on the bar’s middle, clear of the tabs');
+          const se = document.getElementById('hm-search-btn'), seb = H.box(se), nw = document.getElementById('hm-new'), nb = H.box(nw), ns = getComputedStyle(nw), pf = H.box(document.getElementById('hm-profile-btn'));
+          /* the words a pseudo-element writes from the button's own name: read as the name itself, or as attr(aria-label) where the
+             engine does not resolve it in a computed style (then the name is read from the attribute) */
+          const said = function (el, ps) { const c = String(getComputedStyle(el, ps).content); return /attr\(\s*aria-label\s*\)/.test(c) ? '"' + el.getAttribute('aria-label') + '"' : c; };
+          const sWords = said(se, '::before'), nWords = said(nw, '::after');
+          if (!H.near(seb.width, 248) || !H.near(seb.height, 40) || !H.near(P.mid(seb), mid) || sWords.indexOf('Search projects') < 0 || seb.left < brand.right + 8)
+            bad.push(say + 'the search is ' + H.px(seb) + ' saying ' + sWords + ', want a 248 × 40 field on the bar’s middle saying Search projects, clear of the logo');
+          if (!H.near(nb.height, 40) || !H.near(nb.left, seb.right + 8) || !H.near(nb.right, pf.left - 8) || !H.near(P.mid(nb), mid) || nWords.indexOf('New project') < 0 || ns.backgroundColor !== K.accent || ns.clipPath === 'none' || ns.position === 'fixed')
+            bad.push(say + 'New is ' + H.px(nb) + ' (' + ns.position + ') saying ' + nWords + ' on ' + ns.backgroundColor + ', clip ' + ns.clipPath + ', want the 40 px vermilion key with the cut corner saying New project, 8 px after the search and 8 px before the profile');
+          if (!H.near(pf.width, 44) || !H.near(pf.height, 44) || !H.near(pf.right, innerWidth - 20) || !H.near(P.mid(pf), mid)) bad.push(say + 'the profile is ' + H.px(pf) + ', want 44 px square, 20 px from the edge, on the bar’s middle');
+          /* THE PANEL: the project open in this tab, the suite's own */
+          const openId = FM.storage.openProjectId(), open = (FM.projects.list() || []).find(function (x) { return x.id === openId; }), S = P.side(), pw = Math.min(584, 0.405 * innerWidth);
+          if (!open) throw new Error('setup: no project is open in this tab, so there is no open project for the panel');
+          if (!S || !P.shown(S.el)) { bad.push(say + 'no panel beside the list'); continue; }
+          const pb = H.box(S.el), ps = getComputedStyle(S.el);
+          if (!H.near(pb.left, 0) || !H.near(pb.top, 64, 1) || !H.near(pb.width, pw, 1) || !H.near(pb.bottom, innerHeight, 1) || ps.backgroundColor !== P.S1[lk])
+            bad.push(say + 'the panel is ' + H.px(pb) + ' in ' + ps.backgroundColor + ', want ' + pw.toFixed(1) + ' px wide from the bar to the foot in ' + P.S1[lk]);
+          if (S.st !== 'Open in the editor' || S.name !== (open.name || 'Untitled')) bad.push(say + 'the panel says ' + S.st + ' / ' + S.name + ', want Open in the editor / ' + (open.name || 'Untitled'));
+          const labels = S.facts.map(function (f) { return f.split('=')[0]; }).join('|');
+          if (labels.indexOf('Aspect|Resolution') !== 0 || labels.indexOf('Length') < 0 || labels.indexOf('Edited') < 0) bad.push(say + 'the panel’s facts are ' + S.facts.join(', '));
+          if (S.acts.join('|') !== 'Continue editing|Duplicate|Export|⋯') bad.push(say + 'the panel’s buttons are ' + S.acts.join(', ') + ', want Continue editing, Duplicate, Export and its ⋯');
+          const go = S.el.querySelector('.hm-side-go'), pic = S.el.querySelector('.hm-side-stage > .hm-side-pic');
+          if (!go || getComputedStyle(go).backgroundColor !== K.accent) bad.push(say + 'Continue editing is ' + (go ? getComputedStyle(go).backgroundColor : 'missing') + ', want the vermilion ' + K.accent);
+          if (!pic || !(H.box(pic).width > 40) || (open.width > 0 && open.height > 0 && !H.near(H.box(pic).width / H.box(pic).height, open.width / open.height, 0.02)))
+            bad.push(say + 'the panel’s picture is ' + (pic ? H.px(H.box(pic)) : 'missing') + ', want the project at its own shape (' + open.width + ' × ' + open.height + ')');
+          /* THE LIST beside it */
+          const sc = H.box(hs.querySelector(':scope > .hm-scroll')), row = hs.querySelector('.hm-grid:not([data-h1255]) > .hm-card.hm-row'), orow = hs.querySelector('.hm-grid:not([data-h1255]) > .hm-card.hm-row[data-pid="' + open.id + '"]');
+          if (!H.near(sc.left, pb.right, 1) || !H.near(sc.right, innerWidth, 1) || !H.near(sc.top, 64, 1)) bad.push(say + 'the list is at ' + H.px(sc) + ', want it from the panel (' + pb.right.toFixed(1) + ') to the edge, under the bar');
+          if (!row || !H.near(H.box(row).height, 100, 1)) bad.push(say + 'a project row is ' + (row ? H.px(H.box(row)) : 'missing') + ', want 100 px tall');
+          if (!orow || getComputedStyle(orow).backgroundColor !== P.S1[lk]) bad.push(say + 'the open project’s row is ' + (orow ? 'on ' + getComputedStyle(orow).backgroundColor : 'not listed') + ', want on the panel’s surface ' + P.S1[lk]);
+        }
+      });
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: js/home.js `function sideRoom() { return !!(window.matchMedia && matchMedia(SIDE_MQ).matches); }` made
+     `function sideRoom() { return true; }` turns it red (a panel is made on the phone). PASSES BEFORE #1255 H9a too, by design: it
+     says this work left the phone alone. */
+  test('1255 pc · the computer’s frame leaves the phone alone: under the new look on a 390 × 844 phone, in Dark and in Light, Home is the column it was, no panel is made, the top bar is one box holding the cog, the logo, the search and the profile as 44 px targets, the tabs float in the dock 64 px tall 14 px in from the sides with their drawings, the + is the 48 px key in its middle and a project row is 82 px tall (CONTROL: at 1280 × 800 the same look makes the grid and the panel)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, P = pc1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await atSize921(1280, 800, async function () {
+        /* CONTROL · on a computer the same look makes the grid and the panel, so their absence on the phone means something */
+        await P.ready('cutline');
+        if (getComputedStyle(P.hs()).display !== 'grid' || !P.shown(document.getElementById('hm-side'))) throw new Error('CONTROL: at 1280 × 800 the look makes no grid or no panel (' + getComputedStyle(P.hs()).display + '), so their absence on the phone says nothing');
+      });
+      await atSize921(390, 844, async function () {
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ' at 390: ';
+          await P.ready(lk);
+          const hs = P.hs(), top = hs.querySelector(':scope > .hm-top'), dock = hs.querySelector(':scope > .hm-tabs'), db = H.box(dock), nb = H.box(document.getElementById('hm-new'));
+          if (getComputedStyle(hs).display !== 'flex') bad.push(say + 'Home is ' + getComputedStyle(hs).display + ', not its column');
+          if (document.getElementById('hm-side') || hs.classList.contains('hm-side-on')) bad.push(say + 'a panel is made on the phone');
+          if (getComputedStyle(top).display === 'contents' || !(H.box(top).height > 40)) bad.push(say + 'the top bar is not one box (' + getComputedStyle(top).display + ', ' + H.px(H.box(top)) + ')');
+          ['hm-settings-btn', 'hm-search-btn', 'hm-profile-btn'].forEach(function (id) { const b = H.box(document.getElementById(id)); if (!H.near(b.width, 44) || !H.near(b.height, 44) || b.bottom > H.box(top).bottom + 0.5) bad.push(say + id + ' is ' + H.px(b) + ', want a 44 px target in the top bar'); });
+          if (getComputedStyle(dock).position !== 'absolute' || !H.near(db.height, 64) || !H.near(db.left, 14) || !H.near(db.right, innerWidth - 14) || db.top < innerHeight / 2) bad.push(say + 'the dock is ' + getComputedStyle(dock).position + ' at ' + H.px(db) + ', want the floating bar 64 px tall 14 px in from the sides at the foot');
+          const ico = dock.querySelector('.hm-tab-ico');
+          if (!ico || getComputedStyle(ico).display === 'none') bad.push(say + 'the dock’s tabs lost their drawings');
+          if (!H.near(nb.width, 48) || !H.near(nb.height, 48) || !H.near((nb.left + nb.right) / 2, innerWidth / 2, 1)) bad.push(say + 'the + is ' + H.px(nb) + ', want the 48 px key in the middle of the dock');
+          const row = hs.querySelector('.hm-grid:not([data-h1255]) > .hm-card.hm-row');
+          if (!row || !H.near(H.box(row).height, 82, 1)) bad.push(say + 'a project row is ' + (row ? H.px(H.box(row)) : 'missing') + ', want 82 px tall');
+        }
+      });
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: js/home.js `sName = lookOn() && tab !== 'projects' ? 'Search ' + tab : 'Search projects';` made `sName = tab !==
+     'projects' ? 'Search ' + tab : 'Search projects';` turns it red (the search is renamed with the look off). PASSES BEFORE #1255
+     H9a too, by design: it says the computer's frame is the look's alone. */
+  test('1255 pc · with the look off Home on a 1280 × 800 computer is today’s: Home is a column, the top bar one box with its 44 px search named Search projects on every tab and nothing written in it, the tabs a row under the bar with today’s chosen pill, the + today’s round button at the foot, no panel and no panel class, and Templates opens as today’s cards (CONTROL: under Dark the same probe finds the grid, the field and the panel)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, P = pc1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const read = function (say, into) {
+      const hs = P.hs(), top = hs.querySelector(':scope > .hm-top'), tb = H.box(top), tabs = hs.querySelector(':scope > .hm-tabs'), se = document.getElementById('hm-search-btn'), nw = document.getElementById('hm-new');
+      if (getComputedStyle(hs).display !== 'flex') into.push(say + 'Home is ' + getComputedStyle(hs).display);
+      if (getComputedStyle(top).display !== 'grid') into.push(say + 'the top bar is ' + getComputedStyle(top).display + ', not today’s grid');
+      if (!(H.box(tabs).top >= tb.bottom - 0.5) || getComputedStyle(tabs).display !== 'flex') into.push(say + 'the tabs are ' + getComputedStyle(tabs).display + ' at ' + H.px(H.box(tabs)) + ', not a row under the bar at ' + H.px(tb));
+      if (!H.near(H.box(se).width, 44) || !H.near(H.box(se).height, 44) || se.getAttribute('aria-label') !== 'Search projects') into.push(say + 'the search is ' + H.px(H.box(se)) + ' named ' + se.getAttribute('aria-label') + ', want today’s 44 px button named Search projects');
+      const sw = getComputedStyle(se, '::before').content;
+      if (/Search/.test(String(sw))) into.push(say + 'the search has words written in it (' + sw + ')');
+      if (getComputedStyle(nw).position !== 'fixed' || getComputedStyle(nw).borderTopLeftRadius !== '50%' || /New/.test(String(getComputedStyle(nw, '::after').content))) into.push(say + 'the + is ' + getComputedStyle(nw).position + ' with ' + getComputedStyle(nw).borderTopLeftRadius + ' corners, not today’s round button');
+      if (document.getElementById('hm-side') || hs.classList.contains('hm-side-on')) into.push(say + 'a panel is made');
+    };
+    try {
+      await atSize921(1280, 800, async function () {
+        await P.ready('');
+        read('off, Projects: ', bad);
+        FM.home.showTab('templates'); await sleep(200);
+        read('off, Templates: ', bad);
+        if (document.querySelector('#home-screen .hm-grid:not([data-h1255]) > .hm-card.hm-poster')) bad.push('off, Templates: a template is a poster');
+        if (look1255.ui() !== null) bad.push('off: html carries data-ui=' + look1255.ui());
+        /* CONTROL · under Dark the same probe finds the grid, the field and the panel */
+        await P.ready('cutline');
+        const on = [];
+        read('', on);
+        if (!on.some(function (s) { return s.indexOf('Home is grid') === 0; }) || !on.some(function (s) { return s.indexOf('the search is') === 0; }) || !on.some(function (s) { return s.indexOf('a panel is made') === 0; }))
+          throw new Error('CONTROL: under Dark the probe does not find the grid, the field and the panel (' + (on.join(' · ') || 'nothing') + '), so today’s Home could not be told from the frame' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      });
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 HU3 · HOME'S TUTORIALS TAB IN THE NEW LOOK, ON A PHONE (1255-PICKS.md 3.1; his words, 24 Nov about 12:16: Do HU3.) ═══
+   * Boards: home2/HU3-dark-phone and home3/HU3-light-phone (390 x 844): the Full editor / Simple editor switch 42 px tall and 20 px
+   * in from the sides with each editor's count, lesson 1 as one Start here row 12 px under it, then one tile per chapter with
+   * lessons, two a row 10 px apart, 118 px tall, 14 px under the row, and All lessons last. A tile opens its chapter's lessons as
+   * rows. On a computer from 1100 px (home3/HU3-{dark,light}-desk) the same column stands on the left of H9a's frame and the chosen
+   * lesson reads in a pane on the right. js/tutorials.js (hu3) draws it under the look, tools/look/layout/home-tutorials.css styles
+   * it; with the look off (and in a window between 701 and 1099 px) the tab is today's cards. */
+  const tut1255 = {
+    S3: { cutline: 'rgb(45, 42, 39)', light: 'rgb(235, 227, 214)' },
+    GROUPS: ['Start', 'Look', 'Move', 'Make', 'Share and manage'],
+    lessons: async function () {
+      const all = await FM.tutorials.list();
+      return { full: all.filter(function (e) { return (e.mode || 'full') === 'full'; }), simple: all.filter(function (e) { return e.mode === 'simple'; }) };
+    },
+    box: function () { return document.querySelector('#home-screen .hm-grid > .tut-hu3'); },
+    cards: function () { return document.querySelectorAll('#home-screen .hm-grid > .hm-card.tut-card'); },
+    still: function () { const hs = document.getElementById('home-screen'); if (hs) hs.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (e) {} }); },
+    reset: function () { const S = FM.tutorials && FM.tutorials._hu3; if (S) { S.mode = 'full'; S.chapter = null; S.lesson = null; } },
+    /* Home open on Tutorials under LOOK ('' = off), the lessons drawn: HU3's box when WANT is hu3, else today's cards */
+    ready: async function (lk, want) {
+      tut1255.reset();
+      await home1255.setLook(lk); await home1255.open(); FM.home.showTab('tutorials');
+      for (let i = 0; i < 160; i++) { if (want === 'hu3' ? tut1255.box() : tut1255.cards().length) break; await sleep(25); }
+      await sleep(80); tut1255.still();
+    },
+    /* the tab's words and parts as HU3 draws them (null when there is no HU3 box) */
+    read: function () {
+      const b = tut1255.box();
+      if (!b) return null;
+      const t = function (n, q) { const x = n && n.querySelector(q); return x ? x.textContent : null; };
+      const seg = b.querySelector(':scope > .tut-seg'), first = b.querySelector(':scope > .tut-first');
+      return {
+        el: b, seg: seg, first: first,
+        segs: seg ? Array.from(seg.querySelectorAll(':scope > .tut-seg-b')).map(function (x) { return { el: x, w: t(x, '.tut-seg-w'), n: t(x, '.tut-seg-n'), on: x.getAttribute('aria-pressed') === 'true' }; }) : [],
+        firstWords: first ? [t(first, '.tut-nt'), t(first, '.tut-tt'), t(first, '.tut-gw'), t(first, '.tut-here')].join(' / ') : null,
+        tiles: Array.from(b.querySelectorAll(':scope > .tut-tiles > .tut-tile')).map(function (x) { return { el: x, name: t(x, '.tut-tile-name'), n: t(x, '.tut-tile-n'), ic: x.querySelector(':scope > svg.tut-tile-ic') }; }),
+        head: t(b, ':scope > .tut-chead > .tut-cname'), back: b.querySelector(':scope > .tut-chead > .tut-cback'),
+        subs: Array.from(b.querySelectorAll(':scope > .tut-sub')).map(function (x) { return x.textContent; }),
+        rows: Array.from(b.querySelectorAll(':scope > .tut-rows > .tut-row')).map(function (x) { return { el: x, n: t(x, '.tut-rn'), title: t(x, '.tut-tt'), line: t(x, '.tut-gw'), here: !!x.querySelector('.tut-here'), file: x.dataset.tut }; }),
+      };
+    },
+    /* the tiles a list of lessons should have: each chapter with lessons, in order, with its count, then All lessons */
+    want: function (items) {
+      const out = tut1255.GROUPS.map(function (g) { return [g, items.filter(function (e) { return e.group === g; }).length]; }).filter(function (p) { return p[1] > 0; });
+      out.push(['All lessons', items.length]);
+      return out.map(function (p) { return p[0] + '=' + p[1] + (p[1] === 1 ? ' lesson' : ' lessons'); });
+    },
+    tileOf: function (r, name) { return r.tiles.filter(function (x) { return x.name === name; })[0]; },
+    restore: async function (was) {
+      tut1255.reset();
+      try { if (FM.tutorials.isOpen()) FM.tutorials.close(); } catch (e) {}
+      try { const inp = document.getElementById('hm-search-input'), bar = document.getElementById('hm-searchbar'); if (inp && bar && !bar.classList.contains('hidden')) inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch (e) {}
+      try { if (FM.home.isOpen()) FM.home.showTab('projects'); } catch (e) {}
+      await home1255.restore(was);
+    },
+  };
+
+  /* Mutation: in theme-cutline.css `.tut-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;` made
+     `gap: 16px;` turns Dark's tile readings red (the same line in theme-light.css turns Light's). FAILS BEFORE #1255 HU3: under the
+     look the tab is today's cards. */
+  test('1255 tutorials · under the new look Home’s Tutorials tab on a 390 × 844 phone is HU3’s chapter tiles, in Dark and in Light: the list holds one box; the Full editor and Simple editor switch 42 px tall and 20 px in from each side with each editor’s lesson count, Full chosen, ink on a soft chip and nothing under it, each half a 44 px target; 12 px under it lesson 1 as one Start here row on the surface colour, its number, its title, its chapter and the Start here tag; 14 px under that a tile for each chapter with lessons and then All lessons, two a row 10 px apart, each 118 px tall on the surface colour with its drawing, its name in 20 px and its count (CONTROL: with the look off the same probe finds no box and today’s cards)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, T = tut1255, P = pc1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const L = await T.lessons();
+    if (L.full.length < 2 || L.simple.length < 2) throw new Error('setup: index.json lists ' + L.full.length + ' Full and ' + L.simple.length + ' Simple lessons');
+    try {
+      await atSize921(390, 844, async function () {
+        /* CONTROL · the look off: the probe finds no box, and today's cards are drawn */
+        await T.ready('', 'cards');
+        if (T.read() || T.cards().length !== L.full.length + L.simple.length) throw new Error('CONTROL: with the look off the probe reads ' + (T.read() ? 'a HU3 box' : 'no box') + ' and ' + T.cards().length + ' of today’s cards, want none and ' + (L.full.length + L.simple.length));
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ': ';
+          await T.ready(lk, 'hu3');
+          const r = T.read(), W = document.documentElement.clientWidth;
+          if (!r) { bad.push(say + 'the tab is not HU3 (no box in the list, ' + T.cards().length + ' of today’s cards)'); continue; }
+          if (r.el.parentNode.children.length !== 1 || T.cards().length) bad.push(say + 'the list holds ' + r.el.parentNode.children.length + ' things and ' + T.cards().length + ' of today’s cards, want the box alone');
+          /* the switch */
+          if (!r.seg) { bad.push(say + 'there is no switch'); continue; }
+          const sb = H.box(r.seg);
+          if (!H.near(sb.left, 20) || !H.near(sb.right, W - 20) || !H.near(sb.height, 42)) bad.push(say + 'the switch is ' + H.px(sb) + ', want 20 px in from each side of ' + W + ' and 42 px tall');
+          const sw = r.segs.map(function (s) { return s.w + ' ' + s.n + (s.on ? ' (chosen)' : ''); }).join(', ');
+          if (sw !== 'Full editor ' + L.full.length + ' (chosen), Simple editor ' + L.simple.length) bad.push(say + 'the switch says ' + sw);
+          r.segs.forEach(function (s) {
+            const cs = getComputedStyle(s.el), chip = getComputedStyle(s.el, '::before').backgroundColor, hb = H.box(s.el);
+            if (s.on && chip !== T.S3[lk]) bad.push(say + 'the chosen half’s chip is ' + chip + ', want ' + T.S3[lk]);
+            if (!s.on && chip !== 'rgba(0, 0, 0, 0)') bad.push(say + 'the half not chosen has a chip (' + chip + ')');
+            if (cs.color !== (s.on ? H.INK[lk].t1 : H.INK[lk].t3)) bad.push(say + s.w + ' is in ' + cs.color + ', want ' + (s.on ? H.INK[lk].t1 : H.INK[lk].t3));
+            if (cs.borderBottomWidth !== '0px' || cs.textDecorationLine !== 'none' || cs.boxShadow !== 'none' || !/^(none|normal)?$/.test(String(getComputedStyle(s.el, '::after').content))) bad.push(say + s.w + ' has a line under it (' + cs.borderBottomWidth + ', ' + cs.textDecorationLine + ', ' + cs.boxShadow + ')');
+            if (hb.height < 43.5) bad.push(say + s.w + ' is a ' + hb.height.toFixed(1) + ' px target');
+          });
+          /* the Start here row */
+          if (!r.first) { bad.push(say + 'there is no Start here row'); continue; }
+          const fb = H.box(r.first), f = L.full[0], fcs = getComputedStyle(r.first);
+          if (!H.near(fb.top - sb.bottom, 12) || !H.near(fb.left, 20) || !H.near(fb.right, W - 20)) bad.push(say + 'the Start here row is ' + H.px(fb) + ', want 12 px under the switch and 20 px in from each side');
+          if (r.firstWords !== ['1', f.title, f.group, 'Start here'].join(' / ')) bad.push(say + 'the Start here row says ' + r.firstWords + ', want ' + ['1', f.title, f.group, 'Start here'].join(' / '));
+          if (fcs.backgroundColor !== P.S1[lk] || fcs.borderTopColor !== H.INK[lk].line) bad.push(say + 'the Start here row is ' + fcs.backgroundColor + ' edged ' + fcs.borderTopColor + ', want ' + P.S1[lk] + ' edged ' + H.INK[lk].line);
+          /* the tiles */
+          const got = r.tiles.map(function (x) { return x.name + '=' + x.n; }).join(', '), want = T.want(L.full).join(', ');
+          if (got !== want) bad.push(say + 'the tiles are ' + (got || 'none') + ', want ' + want);
+          const tw = (W - 40 - 10) / 2;
+          r.tiles.forEach(function (x, i) {
+            const b = H.box(x.el), top0 = fb.bottom + 14 + Math.floor(i / 2) * 128, left0 = 20 + (i % 2) * (tw + 10), tcs = getComputedStyle(x.el);
+            if (!H.near(b.top, top0) || !H.near(b.left, left0) || !H.near(b.width, tw) || !H.near(b.height, 118)) bad.push(say + 'the ' + x.name + ' tile is ' + H.px(b) + ', want ' + H.px({ left: left0, top: top0, width: tw, height: 118 }));
+            if (!x.ic || !x.ic.childElementCount) bad.push(say + 'the ' + x.name + ' tile has no drawing');
+            if (tcs.backgroundColor !== P.S1[lk] || tcs.borderTopColor !== H.INK[lk].line) bad.push(say + 'the ' + x.name + ' tile is ' + tcs.backgroundColor + ' edged ' + tcs.borderTopColor);
+            const ncs = getComputedStyle(x.el.querySelector('.tut-tile-name'));
+            if (ncs.fontSize !== '20px' || ncs.color !== H.INK[lk].t1) bad.push(say + 'the ' + x.name + ' tile’s name is ' + ncs.fontSize + ' in ' + ncs.color);
+          });
+        }
+      });
+    } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: in js/tutorials.js `hu.chapter = chapter; redraw();` made `hu.chapter = null; redraw();` turns the chapter readings red
+     (a tile opens nothing). FAILS BEFORE #1255 HU3: under the look the tab is today's cards, with no switch and no tiles. */
+  test('1255 tutorials · inside HU3 on a 390 × 844 phone under the new look: Simple editor turns the Start here row into the Simple editor’s lesson 1 and the tiles into its chapters and counts; a chapter’s tile opens its lessons as rows under a back button and the chapter’s name, each with its number in its editor, the focus on the back button; a row opens that lesson in the reader; back returns to the tiles; All lessons lists every lesson of the editor with its chapter; a search shows the matching lessons of both editors as rows under each editor’s name, with no switch and no tiles (CONTROL: before the press Full is the chosen editor and its tiles are drawn)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, T = tut1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const L = await T.lessons();
+    const titles = function (a) { return a.map(function (e) { return e.title; }).join(' | '); };
+    try {
+      await atSize921(390, 844, async function () {
+        await T.ready('cutline', 'hu3');
+        let r = T.read();
+        /* CONTROL · before the press: Full chosen, its tiles drawn */
+        if (!r || !r.segs.length || !r.segs[0].on || r.tiles.map(function (x) { return x.name + '=' + x.n; }).join(', ') !== T.want(L.full).join(', ')) throw new Error('CONTROL: before the press the probe does not read Full chosen with its tiles (' + (r ? r.segs.map(function (s) { return s.w + (s.on ? ' chosen' : ''); }).join(', ') + '; ' + r.tiles.length + ' tiles' : 'no HU3 box, ' + T.cards().length + ' of today’s cards') + ')');
+        /* Simple editor */
+        r.segs[1].el.click(); await sleep(60); r = T.read();
+        if (!r.segs[1].on || r.segs[0].on) bad.push('after Simple editor the switch is ' + r.segs.map(function (s) { return s.w + (s.on ? ' chosen' : ''); }).join(', '));
+        if (r.firstWords !== ['1', L.simple[0].title, L.simple[0].group, 'Start here'].join(' / ')) bad.push('after Simple editor the Start here row says ' + r.firstWords);
+        if (r.tiles.map(function (x) { return x.name + '=' + x.n; }).join(', ') !== T.want(L.simple).join(', ')) bad.push('after Simple editor the tiles are ' + r.tiles.map(function (x) { return x.name + '=' + x.n; }).join(', ') + ', want ' + T.want(L.simple).join(', '));
+        r.segs[0].el.click(); await sleep(60); r = T.read();
+        if (!r.segs[0].on) bad.push('Full editor does not choose Full again');
+        /* a chapter: Look */
+        const look = L.full.filter(function (e) { return e.group === 'Look'; }), tile = T.tileOf(r, 'Look');
+        if (!tile) throw new Error('the Full editor has no Look tile (' + r.tiles.map(function (x) { return x.name; }).join(', ') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        tile.el.click(); await sleep(60); r = T.read();
+        if (r.head !== 'Look' || !r.back || r.tiles.length || r.first) bad.push('the Look tile opened ' + (r.head || 'no chapter') + (r.back ? '' : ', no back button') + (r.tiles.length ? ', the tiles still drawn' : '') + (r.first ? ', the Start here row still drawn' : ''));
+        if (titles(r.rows) !== titles(look)) bad.push('the Look chapter lists ' + (titles(r.rows) || 'nothing') + ', want ' + titles(look));
+        const nums = r.rows.map(function (x) { return x.n; }).join(','), wantN = look.map(function (e) { return String(L.full.indexOf(e) + 1); }).join(',');
+        if (nums !== wantN) bad.push('the Look chapter’s numbers are ' + nums + ', want ' + wantN);
+        if (r.back && document.activeElement !== r.back) bad.push('the focus is on ' + (document.activeElement ? document.activeElement.className || document.activeElement.tagName : 'nothing') + ', not the back button');
+        if (r.rows[0]) {
+          const file = r.rows[0].file;
+          r.rows[0].el.click(); await sleep(120);
+          const rd = document.querySelector('#home-screen .tut-reader');
+          if (!FM.tutorials.isOpen() || !rd || rd.dataset.tut !== file) bad.push('a row did not open its lesson (' + (rd ? rd.dataset.tut : 'no reader') + ', want ' + file + ')');
+          FM.tutorials.close(); await sleep(40);
+        }
+        r = T.read();
+        if (r.back) { r.back.click(); await sleep(60); r = T.read(); }
+        if (r.head || r.tiles.length !== T.want(L.full).length || !r.first) bad.push('back did not return to the tiles (' + (r.head || 'no chapter') + ', ' + r.tiles.length + ' tiles)');
+        /* All lessons */
+        const allT = T.tileOf(r, 'All lessons');
+        if (allT) {
+          allT.el.click(); await sleep(60); r = T.read();
+          if (r.head !== 'All lessons' || titles(r.rows) !== titles(L.full)) bad.push('All lessons lists ' + r.rows.length + ' rows under ' + r.head + ', want the ' + L.full.length + ' Full lessons in order');
+          const lines = r.rows.map(function (x) { return x.line; }).join(','), wantL = L.full.map(function (e) { return e.group; }).join(',');
+          if (lines !== wantL) bad.push('All lessons’ rows say ' + lines + ', want their chapters ' + wantL);
+          if (!r.rows[0] || !r.rows[0].here || r.rows.slice(1).some(function (x) { return x.here; })) bad.push('in All lessons the Start here tag is not on lesson 1 alone');
+          if (r.back) { r.back.click(); await sleep(60); }
+        } else bad.push('there is no All lessons tile');
+        /* a search */
+        const sBtn = document.getElementById('hm-search-btn'), sInp = document.getElementById('hm-search-input');
+        if (!sBtn || !sInp) throw new Error('setup: Home has no search' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        sBtn.click(); await sleep(60);
+        sInp.value = 'music'; sInp.dispatchEvent(new Event('input', { bubbles: true }));
+        for (let i = 0; i < 60; i++) { await sleep(25); const x = T.read(); if (x && !x.tiles.length && !x.seg) break; }
+        r = T.read();
+        const hit = function (a, name) { return a.filter(function (e) { return (e.title + ' ' + (e.group || '') + ' ' + name).toLowerCase().indexOf('music') >= 0; }); };
+        const hf = hit(L.full, 'Full editor'), hsim = hit(L.simple, 'Simple editor');
+        if (!hf.length || !hsim.length) throw new Error('setup: the word music matches ' + hf.length + ' Full and ' + hsim.length + ' Simple lessons, want some of each' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        if (!r || r.seg || r.tiles.length || r.first) bad.push('the search shows ' + (r ? (r.seg ? 'the switch ' : '') + (r.tiles.length ? 'the tiles ' : '') + (r.first ? 'the Start here row' : '') : 'no HU3 box'));
+        else {
+          if (r.subs.join(', ') !== 'Full editor, Simple editor') bad.push('the search’s heads are ' + (r.subs.join(', ') || 'none') + ', want Full editor, Simple editor');
+          if (titles(r.rows) !== titles(hf.concat(hsim))) bad.push('the search lists ' + (titles(r.rows) || 'nothing') + ', want ' + titles(hf.concat(hsim)));
+        }
+        sInp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); await sleep(80);
+      });
+    } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: in js/tutorials.js `const look = hu3On();` made `const look = true;` turns this red (HU3 is drawn with the look off).
+     FAILS BEFORE #1255 HU3: its CONTROL throws (under Dark there is no HU3 box to find); its look-off readings held then too. */
+  test('1255 tutorials · with the look off Home’s Tutorials tab is today’s at a 390 × 844 phone’s size and a 1280 × 800 computer’s: every lesson a card, Start here on the first card’s picture, a head for each editor, no HU3 box, no switch and no tiles, the list today’s column and html with no data-ui (CONTROL: under Dark the same probe on the phone finds the HU3 box and no cards)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, T = tut1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const L = await T.lessons(), n = L.full.length + L.simple.length;
+    const read = function (say, into) {
+      const cards = T.cards(), grid = document.querySelector('#home-screen .hm-scroll > .hm-grid');
+      if (T.read() || document.querySelector('#home-screen :is(.tut-seg, .tut-tiles, .tut-first)')) into.push(say + 'a HU3 part is drawn');
+      if (cards.length !== n) into.push(say + cards.length + ' cards, want ' + n);
+      const rib = cards[0] && cards[0].querySelector('.tut-ribbon');
+      if (!rib || rib.textContent !== 'Start here' || document.querySelectorAll('#home-screen .tut-ribbon').length !== 1) into.push(say + 'Start here is not on the first card alone');
+      const heads = Array.from(document.querySelectorAll('#home-screen .hm-grid > .tut-section')).map(function (x) { return x.textContent; }).join(', ');
+      if (heads !== 'Full editor, Simple editor') into.push(say + 'the heads are ' + (heads || 'none'));
+      if (!grid || getComputedStyle(grid).display !== 'flex') into.push(say + 'the list is ' + (grid ? getComputedStyle(grid).display : 'missing') + ', not today’s column');
+    };
+    try {
+      await atSize921(390, 844, async function () {
+        await T.ready('', 'cards');
+        read('at 390 px: ', bad);
+        if (look1255.ui() !== null) bad.push('html carries data-ui=' + look1255.ui());
+        /* CONTROL · under Dark the same probe finds the HU3 box and no cards */
+        await T.ready('cutline', 'hu3');
+        const on = [];
+        read('', on);
+        if (!on.some(function (s) { return s.indexOf('a HU3 part is drawn') === 0; }) || !on.some(function (s) { return / cards, want /.test(s); }))
+          throw new Error('CONTROL: under Dark the probe does not find the HU3 box in place of the cards (' + (on.join(' · ') || 'nothing') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      });
+      await atSize921(1280, 800, async function () {
+        await T.ready('', 'cards');
+        read('at 1280 px: ', bad);
+      });
+    } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: in theme-cutline.css `.tut-hu3.tut-pc { display: grid; grid-template-columns: min(584px, 40.5vw) minmax(0, 1fr);` made
+     `min(584px, 30vw) minmax(0, 1fr);` turns Dark's column and pane readings red (the same line in theme-light.css turns Light's).
+     FAILS BEFORE #1255 HU3's computer pane: a computer under the look showed today's cards in the 700 px column. */
+  test('1255 tutorials · under the new look Home’s Tutorials tab on a 1280 × 800 computer is HU3 in H9a’s frame, in Dark and in Light: under the 64 px bar the chapter column on the left on the ground, as wide as H9a’s panel with a hairline at its edge, the switch 22 px from its top and 24 px in, the Start here row 14 px under it ringed in the ink as the lesson shown, the tiles 136 px tall, 16 px under the row and 12 px apart; on the right, on the surface colour, the pane with lesson 1: its chapter, its place in it and Start here, its title in 40 px, its steps, Previous off and Next on, pinned at its foot; a chapter’s tile lists its lessons and shows its first lesson in the pane, that row on a soft fill, Next moves the pane on, and nothing opens over Home (CONTROL: with the look off the same probe finds today’s cards and no pane)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, T = tut1255, P = pc1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const L = await T.lessons();
+    const pcBox = function () { return document.querySelector('#home-screen .hm-grid > .tut-hu3.tut-pc'); };
+    const titled = async function (pane, want) {   // the lesson's text arrives by fetch: its title, once it is the one wanted
+      for (let i = 0; i < 120; i++) { const t = pane.querySelector('.tut-pbody .tut-title'); if (t && t.textContent === want) return t; await sleep(25); }
+      return pane.querySelector('.tut-pbody .tut-title');
+    };
+    try {
+      await atSize921(1280, 800, async function () {
+        /* CONTROL · the look off: today's cards, no pane */
+        await T.ready('', 'cards');
+        if (pcBox() || T.cards().length !== L.full.length + L.simple.length) throw new Error('CONTROL: with the look off the probe reads ' + (pcBox() ? 'a HU3 pane' : 'no pane') + ' and ' + T.cards().length + ' of today’s cards, want none and ' + (L.full.length + L.simple.length));
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ': ';
+          await T.ready(lk, 'hu3');
+          const box = pcBox(), W = document.documentElement.clientWidth, Hh = document.documentElement.clientHeight;
+          if (!box) { bad.push(say + 'the tab is not HU3 on a computer (' + (T.box() ? 'a HU3 box with no pane' : T.cards().length + ' of today’s cards') + ')'); continue; }
+          const col = box.querySelector(':scope > .tut-col'), pane = box.querySelector(':scope > .tut-pane');
+          if (!col || !pane) { bad.push(say + 'the box has no column or no pane'); continue; }
+          const cb = H.box(col), pb = H.box(pane), cw = Math.min(584, W * 0.405);
+          if (!H.near(cb.left, 0, 1) || !H.near(cb.width, cw, 1) || !H.near(cb.top, 64, 1) || !H.near(cb.bottom, Hh, 1)) bad.push(say + 'the column is ' + H.px(cb) + ', want ' + H.px({ left: 0, top: 64, width: cw, height: Hh - 64 }));
+          if (!H.near(pb.left, cb.right, 1) || !H.near(pb.right, W, 1) || !H.near(pb.top, 64, 1) || !H.near(pb.bottom, Hh, 1)) bad.push(say + 'the pane is ' + H.px(pb) + ', want from the column to the edge, under the bar to the foot');
+          const ccs = getComputedStyle(col), pcs = getComputedStyle(pane);
+          if (ccs.backgroundColor !== H.INK[lk].bg || ccs.borderRightWidth !== '1px' || ccs.borderRightColor !== H.INK[lk].line) bad.push(say + 'the column is ' + ccs.backgroundColor + ' with a ' + ccs.borderRightWidth + ' ' + ccs.borderRightColor + ' edge, want ' + H.INK[lk].bg + ' and a 1px ' + H.INK[lk].line + ' hairline');
+          if (pcs.backgroundColor !== P.S1[lk]) bad.push(say + 'the pane is on ' + pcs.backgroundColor + ', want ' + P.S1[lk]);
+          const seg = col.querySelector(':scope > .tut-seg'), first = col.querySelector(':scope > .tut-first'), tiles = Array.from(col.querySelectorAll(':scope > .tut-tiles > .tut-tile'));
+          if (!seg || !first || tiles.length < 2) { bad.push(say + 'the column has no switch, no Start here row or too few tiles'); continue; }
+          const sb = H.box(seg), fb = H.box(first), t0 = H.box(tiles[0]), t1 = H.box(tiles[1]);
+          if (!H.near(sb.top - cb.top, 22) || !H.near(sb.left, 24) || !H.near(sb.right, cb.right - 25, 1)) bad.push(say + 'the switch is ' + H.px(sb) + ', want 22 px from the column’s top and 24 px in from each side');
+          if (!H.near(fb.top - sb.bottom, 14) || !first.classList.contains('tut-on') || String(getComputedStyle(first).boxShadow).indexOf(H.INK[lk].t1) < 0) bad.push(say + 'the Start here row is ' + H.px(fb) + (first.classList.contains('tut-on') ? '' : ', not marked as the lesson shown') + ' ringed ' + getComputedStyle(first).boxShadow + ', want 14 px under the switch and a ring in ' + H.INK[lk].t1);
+          if (!H.near(t0.top - fb.bottom, 16) || !H.near(t0.height, 136) || !H.near(t1.left - t0.right, 12)) bad.push(say + 'the tiles are ' + H.px(t0) + ' and ' + H.px(t1) + ', want 136 px tall, 16 px under the row and 12 px apart');
+          /* the pane: lesson 1 */
+          const f = L.full[0], inCh = L.full.filter(function (e) { return e.group === f.group; });
+          if (pane.dataset.tut !== f.file) bad.push(say + 'the pane shows ' + pane.dataset.tut + ', want lesson 1, ' + f.file);
+          const wh = ['.tut-wh-c', '.tut-wh-i', '.tut-here'].map(function (q) { const x = pane.querySelector('.tut-wh ' + q); return x ? x.textContent : '(none)'; }).join(' / ');
+          if (wh !== [f.group, '1 of ' + inCh.length, 'Start here'].join(' / ')) bad.push(say + 'the pane’s head says ' + wh + ', want ' + [f.group, '1 of ' + inCh.length, 'Start here'].join(' / '));
+          const tt = await titled(pane, f.title);
+          if (!tt || tt.textContent !== f.title || getComputedStyle(tt).fontSize !== '40px' || getComputedStyle(tt).color !== H.INK[lk].t1) bad.push(say + 'the pane’s title is ' + (tt ? tt.textContent + ' at ' + getComputedStyle(tt).fontSize + ' in ' + getComputedStyle(tt).color : 'missing') + ', want ' + f.title + ' at 40px in ' + H.INK[lk].t1);
+          if (!pane.querySelectorAll('.tut-pbody .tut-steps > li').length) bad.push(say + 'the pane shows no steps');
+          const pn = pane.querySelector(':scope > .tut-ppn'), pv = pane.querySelector('.tut-pprev'), nx = pane.querySelector('.tut-pnext');
+          if (!pn || !pv || !nx || !H.near(H.box(pn).bottom, pb.bottom, 1) || !pv.disabled || nx.disabled || pv.textContent !== 'Previous' || nx.textContent !== 'Next') bad.push(say + 'Previous and Next are ' + (pn ? H.px(H.box(pn)) + ', Previous ' + (pv && pv.disabled ? 'off' : 'on') + ', Next ' + (nx && nx.disabled ? 'off' : 'on') : 'missing') + ', want pinned at the pane’s foot, Previous off and Next on');
+          /* a chapter: its lessons in the column, its first lesson in the pane */
+          const ch = L.full.filter(function (e) { return e.group === 'Look'; }), lt = tiles.filter(function (x) { return (x.querySelector('.tut-tile-name') || {}).textContent === 'Look'; })[0];
+          if (!lt || !ch.length) { bad.push(say + 'there is no Look tile'); continue; }
+          lt.click(); await sleep(80);
+          const rows = Array.from(col.querySelectorAll(':scope > .tut-rows > .tut-row'));
+          if (rows.map(function (x) { return x.dataset.tut; }).join(',') !== ch.map(function (e) { return e.file; }).join(',')) bad.push(say + 'the Look tile lists ' + rows.length + ' rows, want its ' + ch.length + ' lessons');
+          const pane2 = box.querySelector(':scope > .tut-pane');
+          if (!pane2 || pane2.dataset.tut !== ch[0].file) bad.push(say + 'after the Look tile the pane shows ' + (pane2 ? pane2.dataset.tut : 'nothing') + ', want ' + ch[0].file);
+          const on = rows.filter(function (x) { return x.classList.contains('tut-on'); });
+          if (on.length !== 1 || on[0].dataset.tut !== ch[0].file || getComputedStyle(on[0]).backgroundColor !== T.S3[lk]) bad.push(say + 'the lesson shown is not the one row on a soft fill (' + on.map(function (x) { return x.dataset.tut + ' on ' + getComputedStyle(x).backgroundColor; }).join(', ') + ')');
+          if (FM.tutorials.isOpen() || document.querySelector('#home-screen .tut-reader')) bad.push(say + 'a reader opened over Home');
+          /* Next: the pane moves on through the editor's lessons */
+          const nx2 = pane2 && pane2.querySelector('.tut-pnext'), after = L.full[L.full.indexOf(ch[0]) + 1];
+          if (nx2 && after) {
+            nx2.click(); await sleep(80);
+            const pane3 = box.querySelector(':scope > .tut-pane');
+            if (!pane3 || pane3.dataset.tut !== after.file) bad.push(say + 'Next shows ' + (pane3 ? pane3.dataset.tut : 'nothing') + ', want ' + after.file);
+            else { const t3 = await titled(pane3, after.title); if (!t3 || t3.textContent !== after.title) bad.push(say + 'after Next the pane’s title is ' + (t3 ? t3.textContent : 'missing') + ', want ' + after.title); }
+          }
+        }
+      });
+    } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 HB3 · THE TUTORIAL READER AS A SHEET FROM THE BOTTOM, ON A PHONE (1255-PICKS.md 3.1; his words, 24 Nov about 12:33:
+   * Just go with HB3 for now.) ═══ Boards: home2/HB3-dark-phone and home2/HB-REC-light-phone (390 x 844): the lesson rises as a tall
+   * sheet over the Tutorials tab, 49 px under the safe area and down to the foot, on the surface colour with 16 px corners at its top,
+   * over a scrim; the handle, a back button pointing down, where the lesson is; Previous and Next pinned at its foot, Next on the
+   * accent with the next lesson's title under it. js/tutorials.js (open) draws it under the look on a phone (up to 700 px),
+   * tools/look/layout/home-tutorials.css styles it; with the look off, and in a wider window, the reader is today's. */
+  const rd1255 = {
+    SCRIM: { cutline: 'rgba(8, 7, 6, 0.68)', light: 'rgba(30, 24, 16, 0.34)' },
+    reader: function () { return document.querySelector('#home-screen > .tut-reader'); },
+    scrim: function () { return document.querySelector('#home-screen > .tut-scrim'); },
+    /* the reader's parts and words (null when none is open) */
+    read: function () {
+      const r = rd1255.reader();
+      if (!r) return null;
+      const q = function (s) { return r.querySelector(s); }, back = q(':scope > .tut-bar > .tut-back'), path = back && back.querySelector('svg path');
+      const pv = q(':scope > .tut-pn > .tut-prev'), nx = q(':scope > .tut-pn > .tut-next'), nt = nx && nx.querySelector('.tut-nx-t'), wh = q(':scope > .tut-bar > .tut-where');
+      return { el: r, sheet: r.classList.contains('tut-hb3'), grab: q(':scope > .tut-grab'), bar: q(':scope > .tut-bar'), back: back, chev: path ? path.getAttribute('d') : null,
+        where: wh ? wh.textContent : null, title: q(':scope > .tut-scroll .tut-title'), pn: q(':scope > .tut-pn'), pv: pv, nx: nx, nxt: nt ? nt.textContent : null };
+    },
+    /* the lesson drawn in the reader (its fetch done) */
+    loaded: async function () { for (let i = 0; i < 160; i++) { const r = rd1255.reader(); if (r && r.querySelector('.tut-scroll .tut-title')) return true; await sleep(25); } return false; },
+    /* the reader and the scrim both gone from Home */
+    gone: async function () { for (let i = 0; i < 60; i++) { if (!rd1255.reader() && !rd1255.scrim()) return true; await sleep(25); } return false; },
+    /* every style rule and keyframes rule in SHEET, each style rule with the media text it sits under */
+    rules: function (sheet) {
+      const out = { style: [], keys: {} };
+      const walk = function (list, media) {
+        Array.from(list || []).forEach(function (x) {
+          if (x.type === CSSRule.KEYFRAMES_RULE) out.keys[x.name] = x;
+          else if (x.type === CSSRule.MEDIA_RULE) walk(x.cssRules, media + ' ' + x.media.mediaText);
+          else if (x.type === CSSRule.STYLE_RULE) out.style.push({ sel: x.selectorText, media: media, style: x.style });
+          else if (x.cssRules) walk(x.cssRules, media);   // a layer or a supports block: its rules count where they stand
+        });
+      };
+      walk(sheet && sheet.cssRules, '');
+      return out;
+    },
+    /* whether the keyframes NAME move anything (a transform in any frame), and whether they change the opacity */
+    moves: function (R, name) {
+      const k = R.keys[name];
+      if (!k) return null;
+      const f = Array.from(k.cssRules);
+      return { move: f.some(function (x) { return !!x.style.transform && x.style.transform !== 'none'; }), fade: f.some(function (x) { return x.style.opacity !== ''; }) };
+    },
+  };
+
+  /* Mutation: in theme-cutline.css `inset: calc(env(safe-area-inset-top, 0px) + 49px) 0 0 0;` made `inset: calc(env(safe-area-inset-top, 0px) + 0px) 0 0 0;`
+     turns Dark's sheet readings red (the same line in theme-light.css turns Light's). FAILS BEFORE #1255 HB3: under the look a lesson
+     opened in today's reader, the whole screen with no handle and no scrim. */
+  test('1255 reader · under the new look a lesson opened from HU3 on a 390 × 844 phone is HB3’s sheet from the bottom, in Dark and in Light: over a scrim on the Tutorials tab, 49 px from the top down to the foot, the full width, on the surface colour with 16 px corners at its top only; the handle 36 × 5 px, 8 px from its top and centred; a 48 px bar with a 44 px back button pointing down and Full editor · 1 of the count; the title in the display face at 30 px; pinned at its foot Previous off in the quiet ink and Next on the accent with the next lesson’s title under it, two halves 10 px apart and 56 px tall; Next shows lesson 2 in the same sheet with no new rise; the back button puts it away and the scrim goes with it (CONTROL: with the look off the same probe finds today’s reader, the whole screen, no handle and no scrim)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, T = tut1255, P = pc1255, R = rd1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const L = await T.lessons();
+    if (L.full.length < 3) throw new Error('setup: index.json lists ' + L.full.length + ' Full lessons, want 3 or more');
+    try {
+      await atSize921(390, 844, async function () {
+        /* CONTROL · the look off: today's reader, the whole screen, no handle and no scrim */
+        await T.ready('', 'cards');
+        T.cards()[0].click();
+        if (!(await R.loaded())) throw new Error('CONTROL: with the look off the first card opened no lesson');
+        T.still();
+        const o = R.read(), ob = H.box(o.el), oh = H.box(document.getElementById('home-screen'));
+        if (o.sheet || o.grab || R.scrim() || !H.near(ob.top, oh.top) || !H.near(ob.bottom, oh.bottom))
+          throw new Error('CONTROL: with the look off the reader is ' + H.px(ob) + (o.sheet ? ', a sheet' : '') + (o.grab ? ', with a handle' : '') + (R.scrim() ? ', over a scrim' : '') + ', want today’s, the whole of Home ' + H.px(oh));
+        FM.tutorials.close();
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ': ';
+          await T.ready(lk, 'hu3');
+          const hu = T.read();
+          if (!hu || !hu.first || !hu.tiles.length) { bad.push(say + 'there is no Start here row to open'); continue; }
+          const disp = getComputedStyle(hu.tiles[0].el.querySelector('.tut-tile-name')).fontFamily;
+          hu.first.click();
+          if (!(await R.loaded())) { bad.push(say + 'the Start here row opened no lesson'); continue; }
+          T.still();
+          const r = R.read(), hs = H.box(document.getElementById('home-screen')), W = hs.width;
+          if (!r.sheet) { bad.push(say + 'the lesson opened in today’s reader (' + H.px(H.box(r.el)) + '), not a sheet'); FM.tutorials.close(); continue; }
+          const b = H.box(r.el), cs = getComputedStyle(r.el);
+          if (!H.near(b.top, hs.top + 49) || !H.near(b.bottom, hs.bottom) || !H.near(b.left, hs.left) || !H.near(b.width, W)) bad.push(say + 'the sheet is ' + H.px(b) + ', want 49 px from the top of Home ' + H.px(hs) + ' down to its foot, its full width');
+          if (cs.backgroundColor !== P.S1[lk] || cs.borderTopLeftRadius !== '16px' || cs.borderTopRightRadius !== '16px' || cs.borderBottomLeftRadius !== '0px' || cs.borderBottomRightRadius !== '0px')
+            bad.push(say + 'the sheet is ' + cs.backgroundColor + ' with corners ' + [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].join(' ') + ', want ' + P.S1[lk] + ' with 16 px corners at its top only');
+          /* the scrim, under the sheet over the whole of Home */
+          const s = R.scrim();
+          if (!s) bad.push(say + 'there is no scrim');
+          else {
+            const sb = H.box(s), scs = getComputedStyle(s);
+            if (!H.near(sb.top, hs.top) || !H.near(sb.bottom, hs.bottom) || !H.near(sb.width, W) || scs.backgroundColor !== R.SCRIM[lk] || !(+scs.zIndex < +cs.zIndex) || s.nextElementSibling !== r.el)
+              bad.push(say + 'the scrim is ' + H.px(sb) + ' in ' + scs.backgroundColor + ' at z ' + scs.zIndex + ' under a sheet at z ' + cs.zIndex + ', want the whole of Home in ' + R.SCRIM[lk] + ' just under the sheet');
+          }
+          /* the handle and the bar */
+          if (!r.grab) bad.push(say + 'there is no handle');
+          else {
+            const gb = H.box(r.grab);
+            if (!H.near(gb.width, 36) || !H.near(gb.height, 5) || !H.near(gb.top - b.top, 8) || !H.near((gb.left + gb.right) / 2, b.left + W / 2)) bad.push(say + 'the handle is ' + H.px(gb) + ', want 36 × 5 px, 8 px from the sheet’s top and centred');
+          }
+          const barb = H.box(r.bar), bb = H.box(r.back);
+          if (!H.near(barb.height, 48) || bb.width < 43.5 || bb.height < 43.5) bad.push(say + 'the bar is ' + barb.height.toFixed(1) + ' px tall and the back button ' + H.px(bb) + ', want 48 px and a 44 px target');
+          if (r.chev !== 'M7 10l5 5 5-5' || r.back.getAttribute('aria-label') !== 'Back to the tutorials') bad.push(say + 'the back button draws ' + r.chev + ' and is named ' + r.back.getAttribute('aria-label') + ', want the chevron pointing down, named Back to the tutorials');
+          if (r.where !== 'Full editor · 1 of ' + L.full.length) bad.push(say + 'the bar says ' + r.where + ', want Full editor · 1 of ' + L.full.length);
+          /* the title */
+          const tcs = r.title ? getComputedStyle(r.title) : null;
+          if (!tcs || tcs.fontSize !== '30px' || tcs.fontFamily !== disp || tcs.color !== H.INK[lk].t1) bad.push(say + 'the title is ' + (tcs ? tcs.fontSize + ' ' + tcs.fontFamily + ' in ' + tcs.color : 'missing') + ', want 30 px in ' + disp + ' in ' + H.INK[lk].t1);
+          /* Previous and Next, pinned at its foot */
+          const pb = H.box(r.pn), vb = H.box(r.pv), nb = H.box(r.nx), pcs = getComputedStyle(r.pv), ncs = getComputedStyle(r.nx);
+          if (!H.near(pb.bottom, b.bottom) || !H.near(vb.height, 56) || !H.near(nb.height, 56) || !H.near(nb.left - vb.right, 10) || !H.near(vb.width, nb.width) || !H.near(vb.top, nb.top))
+            bad.push(say + 'Previous is ' + H.px(vb) + ' and Next ' + H.px(nb) + ' in a bar ' + H.px(pb) + ', want two halves 10 px apart and 56 px tall at the sheet’s foot');
+          if (!r.pv.disabled || pcs.color !== H.INK[lk].t3) bad.push(say + 'Previous is ' + (r.pv.disabled ? 'off' : 'on') + ' in ' + pcs.color + ', want off in ' + H.INK[lk].t3);
+          if (r.nx.disabled || ncs.backgroundColor !== H.INK[lk].accent || r.nxt !== L.full[1].title) bad.push(say + 'Next is ' + (r.nx.disabled ? 'off' : 'on') + ' on ' + ncs.backgroundColor + ' with ' + r.nxt + ' under it, want on ' + H.INK[lk].accent + ' with ' + L.full[1].title + ' under it');
+          /* Next: lesson 2 in the same sheet, with no new rise */
+          r.nx.click();
+          await sleep(40);
+          if (!(await R.loaded())) { bad.push(say + 'Next opened no lesson'); FM.tutorials.close(); continue; }
+          const r2 = R.read(), s2 = R.scrim();
+          if (!r2.sheet || r2.where !== 'Full editor · 2 of ' + L.full.length || r2.pv.disabled || r2.nxt !== L.full[2].title || !H.near(H.box(r2.el).top, hs.top + 49))
+            bad.push(say + 'after Next the reader is ' + (r2.sheet ? 'a sheet' : 'not a sheet') + ' at ' + H.px(H.box(r2.el)) + ' saying ' + r2.where + ', Previous ' + (r2.pv.disabled ? 'off' : 'on') + ', ' + r2.nxt + ' under Next');
+          if (r2.el.classList.contains('tut-arrive') || !s2 || s2.classList.contains('tut-arrive') || document.querySelectorAll('#home-screen > .tut-scrim').length !== 1)
+            bad.push(say + 'after Next the sheet or the scrim rose again, or there are ' + document.querySelectorAll('#home-screen > .tut-scrim').length + ' scrims');
+          /* back: the sheet goes and the scrim with it */
+          r2.back.click();
+          if (FM.tutorials.isOpen()) bad.push(say + 'after the back button the reader still says it is open');
+          T.still();
+          if (!(await R.gone())) bad.push(say + 'after the back button the sheet or the scrim is still on Home');
+        }
+      });
+    } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: in theme-cutline.css `.tut-hb3.tut-arrive { animation: tut-n-fade 160ms ease both; }` made
+     `.tut-hb3.tut-arrive { animation: tut-n-rise 160ms ease both; }` turns Dark's reduced-motion reading red (the same line in
+     theme-light.css turns Light's). FAILS BEFORE #1255 HB3: there was no sheet and no rule for it. */
+  test('1255 reader · HB3’s sheet on a 390 × 844 phone moves in O2’s calm family, in Dark and in Light: it comes in rising 28 px in 260 ms as the scrim fades in, and leaves sliding away down as the scrim fades out; with less motion asked for (the look’s own reduced-motion rules, read from its stylesheet) the sheet and the scrim only fade, in and out, and nothing moves (CONTROL: the same reading of the rules without less motion finds the sheet moving both ways)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, T = tut1255, R = rd1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const less = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    try {
+      await atSize921(390, 844, async function () {
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ': ';
+          await T.ready(lk, 'hu3');
+          const RU = R.rules(look1255.link(lk) && look1255.link(lk).sheet);
+          const rule = function (part, reduce) {
+            const x = RU.style.filter(function (s) { return s.sel.indexOf(part) >= 0 && /max-width: 700px/.test(s.media) && /prefers-reduced-motion: reduce/.test(s.media) === reduce && s.style.animationName; });
+            return x.length ? x[x.length - 1].style : null;
+          };
+          /* CONTROL · without less motion the sheet moves both ways and the scrim fades */
+          const inN = rule('.tut-hb3.tut-arrive', false), outN = rule('.tut-hb3.tut-leave', false), sinN = rule('.tut-scrim.tut-arrive', false);
+          const mi = inN && R.moves(RU, inN.animationName), mo = outN && R.moves(RU, outN.animationName);
+          if (!mi || !mi.move || !mo || !mo.move) throw new Error('CONTROL: ' + say + 'the rules without less motion do not move the sheet (in: ' + (inN ? inN.animationName : 'no rule') + ', out: ' + (outN ? outN.animationName : 'no rule') + ')');
+          if (inN.animationDuration !== '260ms') bad.push(say + 'the sheet rises in ' + inN.animationDuration + ', want 260ms');
+          const rk = Array.from(RU.keys[inN.animationName].cssRules).map(function (x) { return x.style.transform; }).filter(Boolean).join(' ');
+          if (rk !== 'translateY(28px)') bad.push(say + 'the sheet rises from ' + (rk || 'nowhere') + ', want translateY(28px)');
+          const si = sinN && R.moves(RU, sinN.animationName);
+          if (!si || si.move || !si.fade) bad.push(say + 'the scrim comes in with ' + (sinN ? sinN.animationName : 'no rule') + ', want a fade');
+          /* with less motion asked for: fades only */
+          [['the sheet coming in', '.tut-hb3.tut-arrive'], ['the sheet leaving', '.tut-hb3.tut-leave'], ['the scrim coming in', '.tut-scrim.tut-arrive'], ['the scrim leaving', '.tut-scrim.tut-leave']].forEach(function (w) {
+            const st = rule(w[1], true), m = st && R.moves(RU, st.animationName);
+            if (!m || m.move || !m.fade) bad.push(say + 'with less motion ' + w[0] + ' runs ' + (st ? st.animationName + (m ? (m.move ? ', which moves' : '') + (m.fade ? '' : ', which does not fade') : ', which has no keyframes') : 'nothing') + ', want a fade alone');
+          });
+          /* the live sheet runs the rule this window asks for, in and out */
+          const hu = T.read();
+          if (!hu || !hu.first) { bad.push(say + 'there is no Start here row to open'); continue; }
+          hu.first.click();
+          await sleep(30);
+          const r = R.reader(), s = R.scrim();
+          if (!r || !r.classList.contains('tut-hb3')) { bad.push(say + 'the Start here row opened no sheet'); FM.tutorials.close(); continue; }
+          const want = less ? 'tut-n-fade' : inN.animationName, an = getComputedStyle(r).animationName, sn = s ? getComputedStyle(s).animationName : '(no scrim)';
+          if (an !== want || sn !== 'tut-n-fade') bad.push(say + 'the sheet came in with ' + an + ' and the scrim with ' + sn + ', want ' + want + ' and tut-n-fade');
+          await R.loaded(); T.still();
+          r.querySelector(':scope > .tut-bar > .tut-back').click();
+          const ao = getComputedStyle(r).animationName, so = s ? getComputedStyle(s).animationName : '(no scrim)', wo = less ? 'tut-n-fade-out' : outN.animationName;
+          if (ao !== wo || so !== 'tut-n-fade-out') bad.push(say + 'the sheet left with ' + ao + ' and the scrim with ' + so + ', want ' + wo + ' and tut-n-fade-out');
+          T.still();
+          if (!(await R.gone())) bad.push(say + 'after leaving the sheet or the scrim is still on Home');
+        }
+      });
+    } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutation: in js/tutorials.js `const again = !!reader, sheet = hb3On();` made `const again = !!reader, sheet = true;` turns this red
+     (the sheet is drawn with the look off). FAILS BEFORE #1255 HB3: its CONTROL throws (under Dark there was no sheet to find); its
+     look-off readings held then too. */
+  test('1255 reader · with the look off a lesson opens in today’s reader at a 390 × 844 phone’s size and a 1280 × 800 computer’s: the whole of Home, no handle and no scrim, the back chevron pointing left, ‹ Previous and Next › as words alone, and html with no data-ui (CONTROL: under Dark the same probe on the phone finds the sheet)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, T = tut1255, R = rd1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const read = function (say, into) {
+      const r = R.read();
+      if (!r) { into.push(say + 'no reader opened'); return; }
+      const b = H.box(r.el), hs = H.box(document.getElementById('home-screen'));
+      if (r.sheet || r.grab || R.scrim()) into.push(say + 'a HB3 part is drawn');
+      if (!H.near(b.top, hs.top) || !H.near(b.bottom, hs.bottom) || !H.near(b.width, hs.width)) into.push(say + 'the reader is ' + H.px(b) + ', want the whole of Home ' + H.px(hs));
+      if (r.chev !== 'M15 5l-7 7 7 7') into.push(say + 'the back button draws ' + r.chev + ', want today’s chevron pointing left');
+      if (!r.pv || !r.nx || r.pv.textContent !== '‹ Previous' || r.nx.textContent !== 'Next ›' || r.nxt !== null) into.push(say + 'the buttons say ' + (r.pv ? r.pv.textContent : 'nothing') + ' and ' + (r.nx ? r.nx.textContent : 'nothing') + ', want ‹ Previous and Next › alone');
+    };
+    try {
+      for (const sz of [[390, 844], [1280, 800]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          const at = 'at ' + sz[0] + ' px: ';
+          await T.ready('', 'cards');
+          const c = T.cards()[0];
+          if (!c) { bad.push(at + 'there is no card to open'); return; }
+          c.click();
+          if (!(await R.loaded())) { bad.push(at + 'the first card opened no lesson'); return; }
+          T.still();
+          read(at, bad);
+          if (look1255.ui() !== null) bad.push(at + 'html carries data-ui=' + look1255.ui());
+          FM.tutorials.close();
+          if (sz[0] !== 390) return;
+          /* CONTROL · under Dark the same probe on the phone finds the sheet */
+          await T.ready('cutline', 'hu3');
+          const hu = T.read();
+          if (!hu || !hu.first) throw new Error('CONTROL: under Dark there is no Start here row to open' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          hu.first.click();
+          await R.loaded(); T.still();
+          const on = [];
+          read('', on);
+          FM.tutorials.close();
+          if (!on.some(function (s) { return s.indexOf('a HB3 part is drawn') === 0; }))
+            throw new Error('CONTROL: under Dark the probe does not find the sheet (' + (on.join(' · ') || 'nothing') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        });
+      }
+    } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Mutations: js/home.js `sideIds[kind] = id;` made `sideIds[kind] = null;` turns the chosen template's readings red (a click does
+     not move the panel); `(selectMode ? sideSelection() : tab === 'projects' ? sideProject() : sideItem(tab))` made `(false ?
+     sideSelection() : …` turns Select's readings red; in theme-cutline.css `#home-screen > #hm-searchbar:not(.hidden) { display:
+     contents; }` made `display: block;` turns the search's readings red in Dark. FAILS BEFORE #1255 H9a: no panel, the search opens
+     under the top bar, the select bar sits at the foot. */
+  test('1255 pc · inside H9a’s frame on a 1280 × 800 computer, in Dark and in Light: on Templates the panel holds the chosen template, Template, its name, its shape, size and length and New project from template, Edit template and its ⋯, the chosen poster ringed in the ink, and a click on another poster moves the panel and the ring to it; an open search is a field in the bar between the logo and New with its date chips over the list and no hint or Cancel, the panel staying, Escape closing it and the / key opening it again; Select turns the list’s head into the select bar (the count, Select all, Cancel) and the panel into what is chosen with Duplicate and Delete, the chosen row on a soft fill with its check before its picture (CONTROL: before the click one of the tab’s two templates is the chosen one)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, P = pc1255, R = lib1255.recs(), bad = [], was = lib1255.was();
+    const listD = Object.getOwnPropertyDescriptor(FM.templates, 'list'), realList = FM.templates.list;
+    const key = function (k, el) { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })); };
+    try {
+      FM.home._pin(R.tall.id, false, 'templates'); FM.home._pin(R.wide.id, false, 'templates');
+      FM.templates.list = function () { return [R.tall, R.wide]; };   // two made-up templates for the tab (never stored)
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          const say = (lk === 'cutline' ? 'Dark' : 'Light') + ' at 1280: ', K = H.INK[lk];
+          /* TEMPLATES: the chosen one in the panel, the ring on its poster; a click chooses another */
+          await P.ready(lk, 'templates');
+          const card = function (id) { return document.querySelector('#home-screen .hm-grid:not([data-h1255]) > .hm-card.hm-poster[data-pid="' + id + '"]'); };
+          let S = P.side();
+          const now = S && [R.tall, R.wide].find(function (x) { return x.name === S.name; }), other = now === R.tall ? R.wide : R.tall;
+          if (!now) throw new Error('CONTROL: ' + say + 'the panel holds neither of the tab’s two templates (' + (S ? S.name : 'no panel') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          const facts = function (x) { return 'Aspect=' + (x.width < x.height ? '9:16' : '16:9') + '|Size=' + x.width + ' × ' + x.height + '|Length=' + H.dur(x.duration); };
+          if (S.st !== 'Template' || S.facts.join('|') !== facts(now) || S.acts.join('|') !== 'New project from template|Edit template|⋯')
+            bad.push(say + 'the template panel reads ' + S.st + ' / ' + S.facts.join(', ') + ' / ' + S.acts.join(', ') + ', want Template / ' + facts(now) + ' / New project from template, Edit template, ⋯');
+          const ring = function (id) { const c = card(id); return c ? getComputedStyle(c.querySelector(':scope > .hm-thumb')).boxShadow : ''; };
+          if (!card(now.id) || !card(now.id).classList.contains('hm-chosen') || ring(now.id).indexOf('3.5px') < 0 || ring(now.id).indexOf(K.t1) < 0) bad.push(say + 'the chosen poster wears ' + ring(now.id) + ', want a 3.5 px ring in ' + K.t1);
+          const first = card(R.tall.id) && H.box(card(R.tall.id)), side = H.box(S.el);
+          if (!first || first.left < side.right + 39) bad.push(say + 'the posters start at ' + (first ? first.left.toFixed(1) : '?') + ', want in the list beside the panel (' + side.right.toFixed(1) + ' and 40 px in)');
+          if (card(other.id)) card(other.id).click();
+          await sleep(120);
+          S = P.side();
+          if (!S || S.name !== other.name || S.facts.join('|') !== facts(other) || !card(other.id) || !card(other.id).classList.contains('hm-chosen') || card(now.id).classList.contains('hm-chosen'))
+            bad.push(say + 'a click on ' + other.name + ' left the panel on ' + (S ? S.name : 'nothing') + ' and the ring on ' + Array.from(document.querySelectorAll('#home-screen .hm-card.hm-chosen')).map(function (c) { return c.dataset.pid; }).join(', '));
+          if (FM.home.isOpen() !== true) throw new Error(say + 'a click on a poster left Home' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          /* SEARCH: the field in the bar, the chips over the list */
+          await P.ready(lk, 'projects');
+          const btn = document.getElementById('hm-search-btn'), bar = document.getElementById('hm-searchbar'), inp = document.getElementById('hm-search-input');
+          const strip0 = H.box(document.querySelector('#home-screen > .hm-tabs')), side0 = document.getElementById('hm-side') && H.box(document.getElementById('hm-side'));
+          btn.click(); await sleep(250);
+          const f = H.box(bar.querySelector('.hm-search-wrap')), nb = H.box(document.getElementById('hm-new')), lg = H.box(document.querySelector('#home-screen .hm-top > .hm-brand'));
+          const chips = Array.from(bar.querySelectorAll('.hm-search-chips > .hm-search-chip')), strip1 = H.box(document.querySelector('#home-screen > .hm-tabs'));
+          if (bar.classList.contains('hidden') || !H.near(f.height, 40) || !H.near(P.mid(f), 32) || !H.near(f.right, nb.left - 8) || f.left < lg.right + 8 || P.shown(btn))
+            bad.push(say + 'the open search is ' + H.px(f) + (P.shown(btn) ? ' with its button still shown' : '') + ', want a 40 px field on the bar’s middle between the logo (' + lg.right.toFixed(1) + ') and New (' + nb.left.toFixed(1) + ')');
+          if (chips.length !== 4 || !P.shown(chips[0]) || !(H.box(chips[0]).top >= 64) || !H.near(H.box(chips[0]).height, 32) || (side0 && H.box(chips[0]).left < side0.right + 39))
+            bad.push(say + 'the date chips are ' + (chips[0] ? H.px(H.box(chips[0])) : 'missing') + ', want four 32 px chips over the list beside the panel');
+          if (P.shown(bar.querySelector('.hm-search-hint')) || P.shown(bar.querySelector('.hm-search-cancel'))) bad.push(say + 'the open search shows its hint line or Cancel');
+          if (!H.near(strip1.height, strip0.height) || !side0 || !P.shown(document.getElementById('hm-side')) || !H.near(H.box(document.getElementById('hm-side')).left, side0.left)) bad.push(say + 'opening the search moved the bar or the panel');
+          key('Escape', inp); await sleep(150);
+          if (!bar.classList.contains('hidden') || !P.shown(btn)) bad.push(say + 'Escape left the search open');
+          key('/', document.body); await sleep(150);
+          if (bar.classList.contains('hidden')) bad.push(say + 'the / key did not open the search');
+          key('Escape', document.body); await sleep(150);
+          if (!bar.classList.contains('hidden')) bad.push(say + 'Escape with the focus away from the field left the search open');
+          /* SELECT: the list's head is the select bar, the panel what is chosen */
+          const own = Array.from(document.querySelectorAll('#home-screen .hm-grid:not([data-h1255]) > .hm-card.hm-row[data-pid]'));
+          if (!own.length) throw new Error('setup: Home lists no project of its own to choose');
+          FM.home._setSelection([own[0].dataset.pid]); FM.home._render('projects'); await sleep(150);
+          const sb = document.getElementById('hm-selbar'), sbb = sb && H.box(sb), sp = P.side(), sel = document.querySelector('#home-screen .hm-grid:not([data-h1255]) > .hm-card.hm-row.hm-sel');
+          const words = sb ? Array.from(sb.children).filter(function (n) { return P.shown(n) && n.textContent.trim(); }).map(function (n) { return n.textContent.trim(); }) : [];
+          if (!sb || getComputedStyle(sb).position === 'fixed' || !(sbb.top >= 64) || sbb.bottom > 64 + 80 || (sp && sbb.left < H.box(sp.el).right - 1)) bad.push(say + 'the select bar is ' + (sb ? getComputedStyle(sb).position + ' at ' + H.px(sbb) : 'missing') + ', want it as the list’s head under the bar, beside the panel');
+          if (words.join('|') !== '1 selected|Select all|Cancel') bad.push(say + 'the select bar shows ' + words.join(', ') + ', want 1 selected, Select all and Cancel');
+          if (!sp || sp.st !== 'Selected' || sp.name !== '1 project' || sp.acts.join('|') !== 'Duplicate|Delete' || !sp.el.querySelector('.hm-side-b.danger')) bad.push(say + 'the panel reads ' + (sp ? sp.st + ' / ' + sp.name + ' / ' + sp.acts.join(', ') : 'nothing') + ', want Selected, 1 project, Duplicate and Delete in the rose');
+          if (!sel || getComputedStyle(sel).backgroundColor !== sel1255.FILL[lk] || getComputedStyle(sel).outlineStyle === 'solid' || !(H.box(sel.querySelector('.hm-check')).right <= H.box(sel.querySelector('.hm-thumb')).left + 0.5))
+            bad.push(say + 'the chosen row is ' + (sel ? getComputedStyle(sel).backgroundColor + ', outline ' + getComputedStyle(sel).outlineStyle : 'missing') + ', want a soft fill in ' + sel1255.FILL[lk] + ', no outline, its check before its picture');
+          await dock1255.selectOff();
+        }
+      });
+    } finally {
+      if (listD) Object.defineProperty(FM.templates, 'list', listD); else { delete FM.templates.list; if (FM.templates.list !== realList) FM.templates.list = realList; }
+      try { await dock1255.selectOff(); } catch (e) {}
+      await lib1255.restore(R, was);
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });

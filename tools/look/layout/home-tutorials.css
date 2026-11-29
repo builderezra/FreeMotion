@@ -1,0 +1,216 @@
+/* tools/look/layout/home-tutorials.css: HOME'S TUTORIALS TAB IN THE NEW LOOK (#1255 HU3, Chapter tiles), on a phone and, from
+   1100 px, on a computer. His words, 24 Nov about 12:16: "Do HU3." Hand-written; tools/look/build.py writes it into both generated
+   stylesheets with LOOK replaced, after the generated part, so at the same prefix these rules win. Colours come from
+   tokens-<look>.css only. js/tutorials.js (hu3) draws the tab into Home's list as one box, .tut-hu3 (on a computer .tut-pc, with
+   the column and the pane in it), only while a look is on, on a phone (up to 700 px) or from 1100 px; with the look off, and in a
+   window between the two, the tab is today's cards.
+   The boards' numbers (home2/HU3-dark-phone, home3/HU3-light-phone, 390 x 844):
+   · the switch: 42 px tall, 20 px in from each side and 10 px under the top bar, a hairline frame with 11 px corners and 3 px
+     inside it; each half a 44 px target, the chosen one ink on a soft chip (8 px corners), never a line under it; the counts quiet.
+   · the Start here row: 12 px under the switch, on the surface colour in a hairline frame (12 px corners), the number in a 52 px
+     square in the display face, the title (15 px), then the chapter and the Start here tag (the accent at 16 in 100, its ink).
+   · the tiles: 14 px under the row, two a row 10 px apart both ways, each 118 px tall on the surface colour in a hairline frame
+     (12 px corners): the drawing (22 px) at the top, the name in the display face (20 px) and the count (12.5 px) at the foot.
+   · a chapter (not drawn on a board; built from the boards' own row): a back button and the chapter's name in the display face
+     with its count, then its lessons as rows 62 px tall, the number in the display face, the title and, in All lessons and a
+     search, the chapter under it, the chevron at the end. */
+
+@media (max-width: 700px) {
+  /* THE LIST'S FRAME: the box takes the list's whole width and draws its own sides */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll:has(> .hm-grid > .tut-hu3) { padding-top: 0; padding-left: 0; padding-right: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .tut-hu3) { display: block; max-width: none; margin: 0; padding: 0; gap: 0; }
+}
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 { display: block; padding: 0 0 8px; color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3,
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 * { box-sizing: border-box; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 button { margin: 0; font-family: var(--font-ui); letter-spacing: 0; text-transform: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 button:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 svg .tut-dot { fill: currentColor; stroke: none; }
+
+/* THE SWITCH: Full editor and Simple editor, each with its count */
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-seg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; height: 42px; margin: 10px 20px 0; padding: 3px;
+  border: 1px solid var(--n-line); border-radius: 11px; background: transparent; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-seg-b { position: relative; isolation: isolate; display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 0;
+  height: 44px; margin: -5px 0; padding: 0 6px; border: 0; border-radius: 8px; background: none; box-shadow: none; text-decoration: none;
+  color: var(--n-t3); font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-seg-b::before { content: ''; position: absolute; left: 0; right: 0; top: 5px; bottom: 5px; z-index: -1; border-radius: 8px; background: transparent; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-seg-b[aria-pressed="true"] { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-seg-b[aria-pressed="true"]::before { background: var(--n-s3); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-seg-n { color: var(--n-t3); font-weight: 500; font-variant-numeric: tabular-nums; }
+
+/* THE START HERE ROW: lesson 1 of the chosen editor */
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-first { display: flex; align-items: center; gap: 14px; width: calc(100% - 40px); min-height: 0; margin: 12px 20px 0;
+  padding: 12px 10px 12px 12px; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s1); box-shadow: none; color: var(--n-t1); text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-nt { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid var(--n-line); border-radius: 10px;
+  background: var(--n-s2); color: var(--n-t1); font-family: var(--font-display); font-size: 24px; font-weight: 500; line-height: 1; font-variant-numeric: lining-nums tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-tt { color: var(--n-t1); font-size: 15px; font-weight: 600; line-height: 1.25; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-g { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--n-t3); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-gw { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-here { flex: none; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px;
+  background: color-mix(in srgb, var(--n-accent) 16%, transparent); color: var(--n-accent-ink); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .01em; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-cv { width: 18px; height: 18px; color: var(--n-t3); }
+
+/* THE TILES: one per chapter with lessons, then All lessons */
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; padding: 14px 20px 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-tile { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; min-width: 0; height: 118px;
+  padding: 14px 14px 13px; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s1); box-shadow: none; color: var(--n-t1); text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-tile-ic { width: 22px; height: 22px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-tile-name { display: block; max-width: 100%; margin-top: auto; color: var(--n-t1); font-family: var(--font-display); font-size: 20px; font-weight: 500;
+  letter-spacing: -.012em; line-height: 1.1; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-tile-n { display: block; margin-top: 6px; color: var(--n-t3); font-size: 12.5px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 :is(.tut-first, .tut-tile, .tut-row):active { background: var(--n-s2); }
+
+/* A CHAPTER: the back button and its name with its count, then its lessons as rows */
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-chead { display: flex; align-items: center; gap: 4px; min-height: 52px; margin: 8px 0 0; padding: 0 20px 0 8px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-cback { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px;
+  background: transparent; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-cback-ic { width: 22px; height: 22px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-cname { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--n-t1);
+  font-family: var(--font-display); font-size: 22px; font-weight: 500; letter-spacing: -.015em; line-height: 1.1; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-ccount { flex: none; margin-left: 6px; color: var(--n-t3); font-size: 13px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-sub { display: flex; align-items: center; height: 40px; padding: 12px 20px 2px; color: var(--n-t2); font-size: 13px; font-weight: 600; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-rows { display: flex; flex-direction: column; padding: 4px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 62px; padding: 6px 14px 6px 20px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t1); text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-rn { flex: none; width: 26px; color: var(--n-t3); font-family: var(--font-display); font-size: 19px; font-weight: 500; line-height: 1;
+  text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-row .tut-tx { gap: 5px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3 .tut-row .tut-g { font-size: 12.5px; }
+
+/* ON A COMPUTER, FROM 1100 PX (home3/HU3-{dark,light}-desk, 1440 x 900): the tab fills H9a's frame under the bar. On the left the
+   same column on the ground with a hairline at its edge, as wide as H9a's panel (40.5% of the screen, 584 px at most): the switch
+   22 px from its top and 24 px in, the Start here row 14 px under it, the tiles 16 px under that, 12 px apart and 136 px tall, their
+   names in 22 px. On the right, on the surface colour, the lesson the column chose: where it is (its chapter, its place in it, Start
+   here on lesson 1), its title in the display face at 40 px, its intro in 17 px, its steps each beside a numbered ring, a note in a
+   hairline box on the ground; Previous and Next pinned at the pane's foot over a hairline. The lesson shown is ringed in the ink
+   (the Start here row) or on a soft fill (a row), never a line under it. Each side scrolls on its own. */
+@media (min-width: 1100px) {
+  /* (one class more than pc-home.css's 700 px column for a list with no new shape, which would otherwise win here by coming later) */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-scroll:has(> .hm-grid > .tut-hu3.tut-pc) { padding: 0; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll > .hm-grid:has(> .tut-hu3.tut-pc) { display: block; height: 100%; max-width: none; margin: 0; padding: 0; gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hu3.tut-pc { display: grid; grid-template-columns: min(584px, 40.5vw) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+    height: 100%; min-height: 0; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc > .tut-col { min-width: 0; min-height: 0; overflow-y: auto; padding: 0 0 28px; border-right: 1px solid var(--n-line); background: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-seg { margin: 22px 24px 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-first { width: calc(100% - 48px); margin: 14px 24px 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-first.tut-on { border-color: transparent; box-shadow: 0 0 0 1.5px var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-tiles { gap: 12px; padding: 16px 24px 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-tile { height: 136px; padding: 16px 16px 15px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-tile-name { font-size: 22px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-chead { margin-top: 14px; padding: 0 24px 0 14px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-sub { padding: 12px 24px 2px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-row { width: calc(100% - 24px); min-height: 58px; margin: 0 12px; padding: 6px 12px 6px 10px; border-radius: 10px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-row.tut-on { background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-row.tut-on .tut-rn { color: var(--n-t1); }
+  /* THE PANE */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc > .tut-pane { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--n-s1); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pscroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 44px 72px 32px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-wh { display: flex; align-items: center; gap: 10px; color: var(--n-t3); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody { max-width: 720px; margin: 0; padding: 0; overflow-wrap: anywhere; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody .tut-title { margin: 14px 0 0; color: var(--n-t1); font-family: var(--font-display); font-size: 40px; font-weight: 500;
+    letter-spacing: -.02em; line-height: 1.08; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody p { margin: 14px 0 0; max-width: 700px; color: var(--n-t2); font-size: 15.5px; line-height: 1.5; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody p.tut-intro { font-size: 17px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody strong { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody .tut-steps { display: flex; flex-direction: column; gap: 14px; margin: 26px 0 0; padding: 0; list-style: none; counter-reset: tut; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody .tut-steps li { position: relative; min-height: 26px; margin: 0; padding: 0 0 0 40px; counter-increment: tut;
+    color: var(--n-t1); font-size: 15.5px; line-height: 1.5; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody .tut-steps li::before { content: counter(tut); position: absolute; left: 0; top: -1px; display: grid; place-items: center;
+    width: 26px; height: 26px; border: 1px solid var(--n-line-strong); border-radius: 50%; background: transparent; color: var(--n-t2); font-size: 12px; font-weight: 600; line-height: 1;
+    font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody .tut-callout { margin: 22px 0 0; max-width: 720px; padding: 14px 16px; border: 1px solid var(--n-line); border-radius: 12px;
+    background: var(--n-bg); color: var(--n-t2); font-size: 14.5px; line-height: 1.5; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody .tut-lab { display: block; margin: 0 0 8px; color: var(--n-t2); font-size: 12px; font-weight: 600; letter-spacing: .01em; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbody .tut-lab::after { content: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-ppn { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 72px 20px;
+    border-top: 1px solid var(--n-line); background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbtn { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 15px; border: 1px solid var(--n-line-strong); border-radius: 10px;
+    background: transparent; box-shadow: none; color: var(--n-t1); font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbtn:disabled { border-color: var(--n-line); color: var(--n-t3); cursor: default; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbtn-ic { width: 18px; height: 18px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbtn:disabled .tut-pbtn-ic { color: var(--n-t3); }
+}
+/* a computer's hover (his rule of 21 Nov: "some sort of subtle but nice change when hovering"): the edge and the ground, never a lift */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc :is(.tut-first, .tut-tile) { transition: border-color 140ms ease-out, background-color 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc :is(.tut-first:not(.tut-on), .tut-tile):hover { border-color: var(--n-line-strong); background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-row { transition: background-color 120ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-row:not(.tut-on):hover { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-seg-b[aria-pressed="false"]:hover { color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-seg-b[aria-pressed="false"]:hover::before { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pc .tut-cback:hover { background: var(--n-s2); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-pane .tut-pbtn:not(:disabled):hover { background: var(--n-s2); }
+}
+
+/* #1255 HB3, THE READER AS A SHEET FROM THE BOTTOM, ON A PHONE (home2/HB3-dark-phone, home2/HB-REC-light-phone, 390 x 844; his pick,
+   24 Nov about 12:33: "Just go with HB3 for now."). js/tutorials.js (open) draws it only while a look is on and the window is a
+   phone's (up to 700 px): .tut-reader.tut-hb3 over .tut-scrim, both in #home-screen (a sheet sliding away keeps .tut-hb3 alone, so
+   the reader is gone at once for everything that asks, and these rules hold it to its end). The boards' numbers: the sheet 49 px under the
+   safe area (96 px on a phone with a 47 px status bar) down to the foot, 16 px corners at its top, on the surface colour with a
+   hairline over its top; the handle 36 x 5, 8 px from the top; the bar 48 px, the back button a 44 px target pointing down, where
+   the lesson is in 13 px; the title in the display face at 30 px, the intro 15 px, each step 15 px beside its number, a note in a
+   hairline box; Previous and Next pinned at the foot over a hairline, two halves 10 px apart and 56 px tall, Next on the accent with
+   its corner cut and the next lesson's title under it. Motion (his MOTION RULE, O2's family, short and calm): the sheet rises 28 px
+   in 260 ms as the scrim fades in, and leaving it slides away down; with less motion asked for, both only fade. */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-scrim { position: absolute; inset: 0; z-index: 29; background: var(--n-scrim); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-scrim.tut-arrive { animation: tut-n-fade 200ms ease both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-scrim.tut-leave { animation: tut-n-fade-out 220ms ease both; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-hb3 { position: absolute; inset: calc(env(safe-area-inset-top, 0px) + 49px) 0 0 0; z-index: 30; display: flex;
+    flex-direction: column; overflow: hidden; border-radius: 16px 16px 0 0; background: var(--n-s1); box-shadow: var(--n-sheet-shadow); color: var(--n-t1); font-family: var(--font-ui); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-hb3.tut-arrive { animation: tut-n-rise 260ms cubic-bezier(.2, .8, .2, 1) both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-hb3.tut-leave { animation: tut-n-fall 220ms cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3,
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 * { box-sizing: border-box; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 svg { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 button { margin: 0; font-family: var(--font-ui); letter-spacing: 0; text-transform: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 button:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 > .tut-grab { flex: none; display: block; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 > .tut-bar { flex: none; display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 12px 0 6px; border: 0; background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-back { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px;
+    background: transparent; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-back:active { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-down-ic { width: 22px; height: 22px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-where { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--n-t3); font-size: 13px; font-weight: 600;
+    line-height: 1; font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 > .tut-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-article { max-width: none; margin: 0; padding: 6px 20px 28px; color: var(--n-t1); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-title { margin: 0; color: var(--n-t1); font-family: var(--font-display); font-size: 30px; font-weight: 500; letter-spacing: -.02em; line-height: 1.12; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-article p { margin: 12px 0 0; color: var(--n-t2); font-size: 15px; font-weight: 500; line-height: 1.5; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-article strong { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-steps { display: flex; flex-direction: column; gap: 14px; margin: 20px 0 0; padding: 0; list-style: none; counter-reset: tut; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-steps li { position: relative; min-height: 0; margin: 0; padding: 0 0 0 34px; counter-increment: tut; color: var(--n-t1); font-size: 15px;
+    font-weight: 500; line-height: 1.5; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-steps li::before { content: counter(tut); position: absolute; left: 0; top: 0; display: block; width: 28px; height: auto; border-radius: 0;
+    background: none; color: var(--n-t3); font-size: 13px; font-weight: 600; line-height: 23px; font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-callout { margin: 16px 0 0; padding: 13px 14px; border: 1px solid var(--n-line-strong); border-radius: 12px; background: transparent;
+    color: var(--n-t2); font-size: 14px; line-height: 1.5; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-lab { display: block; margin: 0 0 7px; color: var(--n-t1); font-size: 12px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-lab::after { content: none; }
+  /* Previous and Next, pinned */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 > .tut-pn { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; justify-content: stretch;
+    padding: 12px 16px max(12px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--n-line); background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-btn { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 4px; min-width: 0; max-width: none;
+    height: 56px; padding: 0 18px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t1); font-size: 15px; font-weight: 600;
+    line-height: 1; opacity: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-next { align-items: flex-end; border-color: var(--n-accent); background: var(--n-accent); color: var(--n-on-accent);
+    clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-btn[disabled] { border-color: var(--n-line); background: transparent; color: var(--n-t3); clip-path: none; cursor: default; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-prev:not([disabled]):active { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-bl { display: inline-flex; align-items: center; gap: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-bl-ic { width: 16px; height: 16px; stroke-width: 2; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .tut-hb3 .tut-nx-t { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font-size: 12px;
+    font-weight: 500; line-height: 1; }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-hb3.tut-arrive { animation: tut-n-fade 160ms ease both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-hb3.tut-leave { animation: tut-n-fade-out 160ms ease both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-scrim.tut-arrive { animation: tut-n-fade 160ms ease both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .tut-scrim.tut-leave { animation: tut-n-fade-out 160ms ease both; }
+}
+@keyframes tut-n-rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes tut-n-fall { to { opacity: 0; transform: translateY(48px); } }
+@keyframes tut-n-fade { from { opacity: 0; } }
+@keyframes tut-n-fade-out { to { opacity: 0; } }

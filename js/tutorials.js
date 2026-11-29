@@ -137,8 +137,10 @@ window.FM = window.FM || {};
     const n = ++fills;
     const still = () => n === fills && (!ctx || !ctx.still || ctx.still());
     const empty = (ctx && ctx.emptyState) || ((m, t, l) => el('div', 'hm-empty', null, t + (l ? ' — ' + l : '')));
+    const look = hu3On();   // #1255 HU3 (below): only under the new look, on a phone; off, everything here is today's
     list().then(all => {
       if (!still()) return;
+      if (look) { hu3(grid, query, all, empty); return; }
       const q = String(query || '').trim().toLowerCase();
       const both = MODES.filter(m => all.some(e => (e.mode || 'full') === m[0])).length > 1;
       let shown = 0;
@@ -157,16 +159,215 @@ window.FM = window.FM || {};
     });
   }
 
+  /* ═══ #1255 HU3: THE TUTORIALS TAB IN THE NEW LOOK, ON A PHONE AND A COMPUTER (his pick, 24 Nov about 12:16: "Do HU3.") ══════
+     Chapter tiles (home2/HU3-dark-phone, home3/HU3-light-phone): the Full editor / Simple editor switch with each editor's count,
+     lesson 1 of the chosen editor as one Start here row, one tile per chapter that has lessons with its count, then All lessons.
+     A tile opens that chapter's lessons as rows (its back button returns to the tiles); a lesson opens in the reader as today,
+     Previous and Next walking that editor's lessons. A search shows the matching lessons as rows.
+     ON A COMPUTER (from 1100 px, where H9a's frame has its panel; home3/HU3-{dark,light}-desk, rule 8 of his picks) the same
+     column stands on the left and the chosen lesson reads on the right (the pane: where it is, the lesson, Previous and Next
+     pinned at its foot); a row, the Start here row or a chapter's tile shows its lesson there instead of opening the reader, and
+     the lesson shown is ringed (the Start here row) or on a soft fill (a row). New project stays in the bar (pc-home.css).
+     Drawn only while the new look is on (FM.newLook.on(): the look really on, its stylesheet arrived), on a phone (up to 700 px)
+     or a computer from 1100 px. With the look off, and in a window between the two, the tab is today's cards (fill, above).
+     Every word is textContent, every drawing is built from the constants below with createElementNS;
+     tools/look/layout/home-tutorials.css styles it. */
+  const HU3_MQ = '(max-width: 700px)', HU3_PC = '(min-width: 1100px)';
+  function hu3Pc() { return !!(window.matchMedia && matchMedia(HU3_PC).matches); }
+  function hu3On() { return !!(FM.newLook && FM.newLook.on && FM.newLook.on()) && !!(window.matchMedia && (matchMedia(HU3_MQ).matches || hu3Pc())); }
+  // the editor chosen, the chapter open (null: the tiles; '*': All lessons), and the lesson a computer's pane shows (its file)
+  const hu = { mode: 'full', chapter: null, lesson: null };
+  const HU3_IC = {   // the boards' drawings on a 24 grid: [tag, attributes] each
+    Start: [['path', { d: 'M6 21V4' }], ['path', { d: 'M6 4.5h10.5l-2 3.5 2 3.5H6' }]],
+    Look: [['circle', { cx: '12', cy: '12', r: '4' }], ['path', { d: 'M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4' }]],
+    Move: [['circle', { cx: '18', cy: '6', r: '2.5' }], ['path', { d: 'M15.6 7.2C10 9 13 15 7.5 16.6' }], ['circle', { cx: '5.5', cy: '17.5', r: '1.2', class: 'tut-dot' }], ['path', { d: 'M3 11.5h3M2.5 14.5h2.5' }]],
+    Make: [['path', { d: 'M14.5 4.5l5 5L9 20H4v-5z' }], ['path', { d: 'M12.5 6.5l5 5' }]],
+    'Share and manage': [['path', { d: 'M3.5 7.5a2 2 0 0 1 2-2h4l2 2.5h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z' }], ['path', { d: 'M12 11v5.5M9.5 13.5 12 11l2.5 2.5' }]],
+    all: [['path', { d: 'M8.5 6.5h11M8.5 12h11M8.5 17.5h11' }], ['circle', { cx: '4.75', cy: '6.5', r: '1.1', class: 'tut-dot' }], ['circle', { cx: '4.75', cy: '12', r: '1.1', class: 'tut-dot' }], ['circle', { cx: '4.75', cy: '17.5', r: '1.1', class: 'tut-dot' }]],
+    next: [['path', { d: 'M9.5 6l6 6-6 6' }]],
+    back: [['path', { d: 'M14.5 6l-6 6 6 6' }]],
+    down: [['path', { d: 'M7 10l5 5 5-5' }]],   // #1255 HB3: the sheet's back button points the way it goes
+  };
+  function huIcon(k, cls) {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    [['class', cls], ['viewBox', '0 0 24 24'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.6'], ['stroke-linecap', 'round'],
+      ['stroke-linejoin', 'round'], ['aria-hidden', 'true'], ['focusable', 'false']].forEach(a => s.setAttribute(a[0], a[1]));
+    (HU3_IC[k] || []).forEach(p => { const n = document.createElementNS(NS, p[0]); Object.keys(p[1]).forEach(a => n.setAttribute(a, p[1][a])); s.appendChild(n); });
+    return s;
+  }
+  const lessons = n => n + (n === 1 ? ' lesson' : ' lessons');
+  function hu3(grid, query, all, empty) {
+    const pc = hu3Pc(), box = el('div', 'tut-hu3' + (pc ? ' tut-pc' : ''), grid);
+    const col = pc ? el('div', 'tut-col', box) : box, pane = pc ? el('div', 'tut-pane', box) : null;
+    if (pane) { pane.setAttribute('role', 'region'); pane.setAttribute('aria-label', 'Lesson'); }
+    if (!draw3(col, query, all, pane)) { box.remove(); grid.appendChild(empty('tutorial', 'No tutorial matches “' + query + '”')); }
+  }
+  function btn3(cls, parent) { const b = el('button', cls, parent); b.type = 'button'; return b; }
+  /* A COMPUTER'S PANE: the lesson ITEMS[I] of its editor, where it is in its chapter, Previous and Next walking the editor (PICK) */
+  function pane3(pane, items, i, pick) {
+    const it = items[i];
+    pane.textContent = '';
+    if (!it) { delete pane.dataset.tut; return; }
+    pane.dataset.tut = it.file;
+    const sc = el('div', 'tut-pscroll', pane), wh = el('div', 'tut-wh', sc), ch = items.filter(e => e.group === it.group);
+    if (it.group) { el('span', 'tut-wh-c', wh, it.group); el('span', 'tut-wh-s', wh, '·').setAttribute('aria-hidden', 'true'); }
+    el('span', 'tut-wh-i', wh, (ch.indexOf(it) + 1) + ' of ' + ch.length);
+    if (i === 0) el('span', 'tut-here', wh, 'Start here');
+    const body = el('div', 'tut-pbody', sc);
+    el('p', 'tut-intro', body, 'Loading…');
+    const pn = el('div', 'tut-ppn', pane), pv = btn3('tut-pbtn tut-pprev', pn), nx = btn3('tut-pbtn tut-pnext', pn);
+    pv.appendChild(huIcon('back', 'tut-pbtn-ic')); el('span', '', pv, 'Previous');
+    el('span', '', nx, 'Next'); nx.appendChild(huIcon('next', 'tut-pbtn-ic'));
+    pv.disabled = i === 0;
+    nx.disabled = i === items.length - 1;
+    pv.addEventListener('click', () => pick(items, i - 1));
+    nx.addEventListener('click', () => pick(items, i + 1));
+    const mine = () => pane.isConnected && pane.dataset.tut === it.file;
+    load(it.file).then(src => { if (mine()) render(src, body); })
+      .catch(() => { if (mine()) { body.textContent = ''; el('p', 'tut-intro', body, 'Couldn’t load this tutorial. Check your connection.'); } });
+  }
+  function row3(parent, e, items, line, go) {   // one lesson: its number in its editor, its title, a line when one is needed, the chevron
+    const i = items.indexOf(e), r = btn3('tut-row' + (go !== open && e.file === hu.lesson ? ' tut-on' : ''), parent);
+    r.dataset.tut = e.file;
+    el('span', 'tut-rn', r, String(i + 1));
+    const tx = el('span', 'tut-tx', r);
+    el('span', 'tut-tt', tx, e.title);
+    if (line || i === 0) {
+      const g = el('span', 'tut-g', tx);
+      if (line) el('span', 'tut-gw', g, line);
+      if (i === 0) el('span', 'tut-here', g, 'Start here');
+    }
+    r.appendChild(huIcon('next', 'tut-cv'));
+    r.addEventListener('click', () => (go || open)(items, i));
+  }
+  /* draw3(box, query, all, pane): fills the column (on a phone the box itself) and, on a computer, the pane; false when a search
+     matched nothing (hu3 shows the empty state instead) */
+  function draw3(box, query, all, pane) {
+    box.textContent = '';
+    const q = String(query || '').trim().toLowerCase(), of = m => all.filter(e => (e.mode || 'full') === m);
+    const have = MODES.filter(m => of(m[0]).length), redraw = () => draw3(box, query, all, pane);
+    if (have.length && !have.some(m => m[0] === hu.mode)) hu.mode = have[0][0];
+    const items = of(hu.mode);
+    // on a computer a lesson is shown in the pane (its editor becomes the chosen one), never opened over Home
+    const go = pane ? (its, i) => { if (!its[i]) return; hu.mode = its[i].mode || 'full'; hu.lesson = its[i].file; redraw(); } : open;
+    if (pane && !items.some(e => e.file === hu.lesson)) hu.lesson = items[0] ? items[0].file : null;
+    const done = ok => {   // the pane follows the lesson chosen, drawn again only when that changes
+      if (pane) { const i = items.findIndex(e => e.file === hu.lesson); if (i < 0 || pane.dataset.tut !== items[i].file) pane3(pane, items, i, go); }
+      return ok;
+    };
+    if (q) {   // a search: the matching lessons as rows, under each editor's name when both have some
+      let shown = 0;
+      have.forEach(([mode, name]) => {
+        const its = of(mode), hits = its.filter(e => (e.title + ' ' + (e.group || '') + ' ' + name).toLowerCase().indexOf(q) >= 0);
+        if (!hits.length) return;
+        if (have.length > 1) el('div', 'tut-sub', box, name);
+        const rows = el('div', 'tut-rows', box);
+        hits.forEach(e => row3(rows, e, its, e.group || '', go));
+        shown += hits.length;
+      });
+      return done(shown > 0);
+    }
+    if (have.length > 1) {   // the switch: each editor with its count, the chosen one pressed
+      const seg = el('div', 'tut-seg', box);
+      seg.setAttribute('role', 'group');
+      seg.setAttribute('aria-label', 'Editor');
+      have.forEach(([mode, name]) => {
+        const b = btn3('tut-seg-b', seg);
+        b.dataset.mode = mode;
+        b.setAttribute('aria-pressed', mode === hu.mode ? 'true' : 'false');
+        el('span', 'tut-seg-w', b, name);
+        el('span', 'tut-seg-n', b, String(of(mode).length));
+        b.addEventListener('click', () => { hu.mode = mode; hu.chapter = null; redraw(); });
+      });
+    }
+    if (!items.length) return done(true);
+    if (hu.chapter && hu.chapter !== '*' && !items.some(e => e.group === hu.chapter)) hu.chapter = null;
+    if (hu.chapter) {   // a chapter's lessons (or All lessons), the back button first
+      const head = el('div', 'tut-chead', box), back = btn3('tut-cback', head);
+      back.setAttribute('aria-label', 'Back to the chapters');
+      back.appendChild(huIcon('back', 'tut-cback-ic'));
+      back.addEventListener('click', () => { hu.chapter = null; redraw(); });
+      const allOf = hu.chapter === '*', list = allOf ? items : items.filter(e => e.group === hu.chapter);
+      el('h2', 'tut-cname', head, allOf ? 'All lessons' : hu.chapter);
+      el('span', 'tut-ccount', head, String(list.length));
+      const rows = el('div', 'tut-rows', box);
+      list.forEach(e => row3(rows, e, items, allOf ? (e.group || '') : '', go));
+      return done(true);
+    }
+    const f = items[0], first = btn3('tut-first' + (pane && f.file === hu.lesson ? ' tut-on' : ''), box);   // lesson 1 of this editor: Start here
+    first.dataset.tut = f.file;
+    el('span', 'tut-nt', first, '1');
+    const tx = el('span', 'tut-tx', first);
+    el('span', 'tut-tt', tx, f.title);
+    const g = el('span', 'tut-g', tx);
+    if (f.group) el('span', 'tut-gw', g, f.group);
+    el('span', 'tut-here', g, 'Start here');
+    first.appendChild(huIcon('next', 'tut-cv'));
+    first.addEventListener('click', () => go(items, 0));
+    const tiles = el('div', 'tut-tiles', box);
+    const tile = (ic, name, n, chapter) => {
+      const t = btn3('tut-tile', tiles);
+      t.dataset.chapter = chapter;
+      t.appendChild(huIcon(ic, 'tut-tile-ic'));
+      el('span', 'tut-tile-name', t, name);
+      el('span', 'tut-tile-n', t, lessons(n));
+      t.addEventListener('click', () => {
+        if (pane) { const c = chapter === '*' ? items[0] : items.find(e => e.group === chapter); if (c) hu.lesson = c.file; }   // its first lesson in the pane
+        hu.chapter = chapter; redraw();
+        const b = box.querySelector('.tut-cback');   // the focus goes to the chapter's back button, as a new page's first control
+        if (b) try { b.focus({ preventScroll: true }); } catch (_) {}
+      });
+    };
+    GROUPS.forEach(name => { const n = items.filter(e => e.group === name).length; if (n) tile(name, name, n, name); });
+    tile('all', 'All lessons', items.length, '*');
+    return done(true);
+  }
+  /* a window crossing 700 px or 1100 px with the tab on screen draws the tab again, so a phone's width gets HU3's column, a
+     computer's from 1100 px the column and the pane, and the widths between today's cards; with the look off it does nothing */
+  try {
+    const refit = () => {
+      if (reader && reader.classList.contains('tut-hb3') && !hb3On()) close();   // #1255 HB3: the sheet is a phone's; a wider window puts it away
+      if (!(FM.newLook && FM.newLook.on && FM.newLook.on()) || !(FM.home && FM.home.isOpen && FM.home.isOpen() && FM.home.showTab)) return;
+      if (document.querySelector('#home-screen .hm-grid > :is(.tut-hu3, .tut-card, .tut-section)')) FM.home.showTab('tutorials');
+    };
+    [HU3_MQ, HU3_PC].forEach(q => {
+      const mq = window.matchMedia && matchMedia(q);
+      if (mq) { if (mq.addEventListener) mq.addEventListener('change', refit); else if (mq.addListener) mq.addListener(refit); }
+    });
+  } catch (_) {}
+
   /* THE READER — one lesson over Home, Previous and Next within the same editor's lessons. It lives inside
      #home-screen, so it goes when Home goes; Home's render() closes it on any other tab. */
-  let reader = null;
+  let reader = null, scrim = null;
   function close() {
     if (!reader) return;
     reader.remove();
     reader = null;
+    if (scrim) { scrim.remove(); scrim = null; }
     document.removeEventListener('keydown', onKey, true);
   }
-  function onKey(e) { if (e.key === 'Escape' && reader) { e.stopPropagation(); close(); } }
+  /* #1255 HB3 (his pick, 24 Nov about 12:33: "Just go with HB3 for now."): under the new look on a phone (up to 700 px) the
+     reader is a tall sheet from the bottom over the Tutorials tab (home2/HB3-dark-phone, home2/HB-REC-light-phone): a scrim
+     behind it, the phone's handle, a back button pointing down, the lesson, then Previous and Next pinned at its foot, Next with
+     the next lesson's title under it. It rises in and slides away down; with less motion asked for, a fade
+     (tools/look/layout/home-tutorials.css). With the look off, and in a wider window, the reader is today's. */
+  function hb3On() { return !!(FM.newLook && FM.newLook.on && FM.newLook.on()) && !!(window.matchMedia && matchMedia(HU3_MQ).matches); }
+  /* the back button, the scrim and Escape: the sheet slides away before it goes; today's reader goes at once (close) */
+  function dismiss() {
+    const r = reader, s = scrim;
+    if (!r || !r.classList.contains('tut-hb3')) { close(); return; }
+    reader = null; scrim = null;
+    document.removeEventListener('keydown', onKey, true);
+    r.inert = true;
+    r.classList.remove('tut-reader');   // gone at once for anything that looks for the reader; .tut-hb3 holds the sheet to its end
+    r.classList.add('tut-leave');
+    if (s) s.classList.add('tut-leave');
+    let gone = false;
+    const end = () => { if (gone) return; gone = true; r.remove(); if (s) s.remove(); };
+    r.addEventListener('animationend', e => { if (e.target === r) end(); });
+    setTimeout(end, 400);   // a sheet with no animation to end (one left before it was drawn) still goes
+  }
+  function onKey(e) { if (e.key === 'Escape' && reader) { e.stopPropagation(); dismiss(); } }
 
   function chevron(parent) {
     const NS = 'http://www.w3.org/2000/svg';
@@ -182,31 +383,48 @@ window.FM = window.FM || {};
     const it = items && items[i];
     if (!it) return;
     const host = document.getElementById('home-screen') || document.body;
-    const again = !!reader;
+    const again = !!reader, sheet = hb3On();
     close();
-    reader = el('div', 'tut-reader' + (again ? '' : ' tut-arrive'), host);
+    if (sheet) {   // #1255 HB3: the scrim over the tab, under the sheet; a tap on it puts the sheet away
+      scrim = el('div', 'tut-scrim' + (again ? '' : ' tut-arrive'), host);
+      scrim.setAttribute('aria-hidden', 'true');
+      scrim.addEventListener('click', dismiss);
+    }
+    reader = el('div', 'tut-reader' + (sheet ? ' tut-hb3' : '') + (again ? '' : ' tut-arrive'), host);
     reader.setAttribute('role', 'dialog');
+    if (sheet) reader.setAttribute('aria-modal', 'true');
     reader.setAttribute('aria-label', it.title);
     reader.dataset.tut = it.file;
+    if (sheet) el('span', 'tut-grab', reader).setAttribute('aria-hidden', 'true');
     const bar = el('div', 'tut-bar', reader);
     const back = el('button', 'tut-back', bar);
     back.type = 'button';
     back.setAttribute('aria-label', 'Back to the tutorials');
-    chevron(back);
+    if (sheet) back.appendChild(huIcon('down', 'tut-down-ic')); else chevron(back);
     const mode = MODES.find(m => m[0] === (it.mode || 'full'));
     el('div', 'tut-where', bar, (mode ? mode[1] : '') + ' · ' + (i + 1) + ' of ' + items.length);
     const scroll = el('div', 'tut-scroll', reader);
     const body = el('article', 'tut-article', scroll);
     el('p', 'tut-intro', body, 'Loading…');
     const pn = el('div', 'tut-pn', reader);
-    const pv = el('button', 'tut-btn tut-prev', pn, '‹ Previous');
-    const nx = el('button', 'tut-btn tut-next', pn, 'Next ›');
+    let pv, nx;
+    if (sheet) {   // #1255 HB3: the board's arrows beside the words, and the next lesson's title under Next
+      pv = el('button', 'tut-btn tut-prev', pn);
+      nx = el('button', 'tut-btn tut-next', pn);
+      const pl = el('span', 'tut-bl', pv), nl = el('span', 'tut-bl', nx);
+      pl.appendChild(huIcon('back', 'tut-bl-ic')); el('span', '', pl, 'Previous');
+      el('span', '', nl, 'Next'); nl.appendChild(huIcon('next', 'tut-bl-ic'));
+      if (items[i + 1]) el('small', 'tut-nx-t', nx, items[i + 1].title);
+    } else {
+      pv = el('button', 'tut-btn tut-prev', pn, '‹ Previous');
+      nx = el('button', 'tut-btn tut-next', pn, 'Next ›');
+    }
     pv.type = nx.type = 'button';
     pv.disabled = i === 0;
     nx.disabled = i === items.length - 1;
     pv.addEventListener('click', () => open(items, i - 1));
     nx.addEventListener('click', () => open(items, i + 1));
-    back.addEventListener('click', close);
+    back.addEventListener('click', dismiss);
     document.addEventListener('keydown', onKey, true);
     const mine = reader;
     load(it.file).then(src => { if (reader === mine) render(src, body); })
@@ -214,5 +432,6 @@ window.FM = window.FM || {};
     try { back.focus({ preventScroll: true }); } catch (_) {}
   }
 
-  FM.tutorials = { render: render, clean: clean, list: list, load: load, fill: fill, open: open, close: close, isOpen: () => !!reader };
+  FM.tutorials = { render: render, clean: clean, list: list, load: load, fill: fill, open: open, close: close, isOpen: () => !!reader,
+    _hu3: hu };   // #1255 HU3 suite seam: the editor chosen and the chapter open, so a test can put them back
 })(window.FM);

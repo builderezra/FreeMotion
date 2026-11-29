@@ -5,8 +5,9 @@
    Hand-written. tools/look/build.py writes this into both generated stylesheets, LOOK replaced by the look's name, after the
    generated part and its tails, so at the same prefix these rules win. Colours come from tokens-<look>.css only.
    ONLY A PROJECT'S ROW CHANGES SHAPE: js/home.js marks a project card .hm-row while a look is on and gives it its one line
-   (.hm-line) and, when pinned, a pin after its name. Templates, Elements and Tutorials keep today's cards in the new colours
-   until their own picks (HT2, HE2, HU3) are built. A computer keeps today's Home in the new colours until H9a is built.
+   (.hm-line) and, when pinned, a pin after its name. Templates and Elements are posters and tiles (their picks HT2 and HE2,
+   home-library.css); Tutorials is HU3's chapter tiles (home-tutorials.css: on a phone, and from 1100 px beside the lesson's pane).
+   A computer's frame, H9a, is pc-home.css (from 701 px).
    Two places differ from the boards ON PURPOSE: the wordmark is the app's own picture (his rule of 21 Nov: the real logo,
    recoloured, never typed), and the header's buttons keep today's distance from the top of the screen (the board has them
    6 px higher, nearer the iPhone's own blur at the top, which he has asked about four times). */
@@ -19,7 +20,8 @@ html:root[data-ui="LOOK"][data-theme] body.hm-selecting #hm-new > svg { visibili
 
 @media (max-width: 700px) {
   /* THE HEADER. The cog and search are bare drawings in a 44 px target, no disc behind them; the profile is a small quiet disc
-     with the initial in the display face. The wordmark is the app's own picture (the tails recolour it). */
+     with the initial in the display face. The wordmark is the app's own picture: logo.css puts his tile beside it and fills it
+     with the look's ink. */
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top { padding-left: 8px; padding-right: 8px; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top-actions { gap: 0; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top .hm-search-btn { color: var(--n-t2); }
@@ -39,13 +41,18 @@ html:root[data-ui="LOOK"][data-theme] body.hm-selecting #hm-new > svg { visibili
   /* THE LIST. Rows, not cards: no box, no rule between them, 82 px each; the picture keeps the project's own shape inside a
      56 x 62 place (js/home.js gives the row --hm-ar, width over height); the name in the display face; one quiet line under it. */
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll:has(> .hm-grid > .hm-row) { padding: 2px 0 calc(var(--hm-dock-lift) + 76px); }
-  html:root[data-ui="LOOK"][data-theme] body.hm-selecting #home-screen .hm-scroll:has(> .hm-grid > .hm-row) { padding-bottom: calc(var(--hm-dock-lift) + 232px); }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-row) { gap: 0; max-width: none; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-grid:has(> .hm-row) > .hm-note { margin: 0 20px 10px; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row { --hm-th-h: min(62px, calc(56px / var(--hm-ar, .8)));
     min-height: 82px; padding: 0 8px 0 20px; gap: 16px; background: transparent; background-image: none; border: 0; border-radius: 0; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row { isolation: isolate; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row:active { background: var(--n-s1); }
-  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row.hm-sel { outline: 0; background: var(--n-s2); }
+  /* chosen in Select (HM2): a soft rounded fill 4 px in from the row's edges, never a line; the check sits at the row's start */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row.hm-sel { outline: 0; background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card.hm-row.hm-sel::before { content: ''; position: absolute; inset: 4px; z-index: -1; border-radius: 12px;
+    background: var(--n-sel); background-image: none; opacity: 1; animation: none; }
+  html:root[data-ui="LOOK"][data-theme] body.hm-selecting #home-screen .hm-card.hm-row { padding-left: 56px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb > .hm-check { top: 50%; left: -38px; right: auto; margin-top: -12px; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb { flex: 0 0 56px; width: 56px; height: 62px; background: transparent; background-image: none; border-radius: 0; box-shadow: none; overflow: visible; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb > :is(img, .hm-thumb-empty) { flex: none; width: calc(var(--hm-th-h) * var(--hm-ar, .8)); height: var(--hm-th-h); border-radius: 4px; background: #000; opacity: 1; box-shadow: 0 0 0 1px var(--n-thumb-edge); }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-row .hm-thumb > img { object-fit: cover; }
@@ -74,7 +81,7 @@ html:root[data-ui="LOOK"][data-theme] body.hm-selecting #hm-new > svg { visibili
      chip that fills its column, 52 px tall with 26 px ends, so it has the same 6 px above, below and at the bar's rounded end
      (never a line, his rule of 23 Nov). Each tab's drawing and word sit in the middle of the chip, the + key keeps N1's size,
      corners and cut and sits in the bar's middle, both ways. The list runs on under the bar and fades out under it, with room
-     at its foot to scroll its last row clear above it; the select bar sits above the bar.
+     at its foot to scroll its last row clear above it; while he selects, the select bar takes its place (HM2, below).
      --hm-sab is the home bar's inset, read once (and so one value a test can stand in for); --hm-dock-lift is the bar's gap. */
   html:root[data-ui="LOOK"][data-theme] #home-screen { --hm-sab: env(safe-area-inset-bottom, 0px); --hm-dock-lift: max(12px, calc(var(--hm-sab) - 10px)); }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-tabs { position: absolute; left: 14px; right: 14px; bottom: var(--hm-dock-lift); z-index: 3;
@@ -88,13 +95,58 @@ html:root[data-ui="LOOK"][data-theme] body.hm-selecting #hm-new > svg { visibili
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-tabs .hm-tab.active { background: var(--n-chip); color: var(--n-t1); font-weight: 600; }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-tabs .hm-tab.active :is(svg, svg *, .hm-tab-ico, .hm-tab-label) { color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-tabs .hm-tab-ico { width: 21px; height: 21px; stroke-width: 1.6; }
-  html:root[data-ui="LOOK"][data-theme] .hm-selbar { bottom: calc(var(--hm-dock-lift) + 72px); }
+  /* SELECT (HM2, "Go for HM2.", 24 Nov; home2/HM2-dark-phone): the header and the dock switch roles. THE HEADER is #hm-selhead
+     (js/home.js renderSelBar), laid over the top bar with the bar's own padding, so its row is the bar's row: Cancel at the start,
+     the count in the middle in the display face, Select all at the end, on the ground. THE DOCK is the select bar in the floating
+     bar's place and shape, its actions each a drawing over its word (Delete in the rose); the tabs step away under it, and what
+     the header holds is not shown in it twice. */
+  html:root[data-ui="LOOK"][data-theme] body.hm-selecting #home-screen .hm-top { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > #hm-selhead { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center; column-gap: 4px; padding: inherit; margin: 0; background: var(--n-bg); animation: hm-n-fade 160ms ease-out both; }
+  html:root[data-ui="LOOK"][data-theme] #hm-selhead > .hm-selbtn { height: 44px; min-height: 0; padding: 0 10px; border: 0; border-radius: 10px; background: transparent; box-shadow: none;
+    color: var(--n-t1); font-family: var(--font-ui); font-size: 15px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #hm-selhead > .hm-selcancel { grid-column: 1; justify-self: start; }
+  html:root[data-ui="LOOK"][data-theme] #hm-selhead > .hm-selall { grid-column: 3; justify-self: end; }
+  html:root[data-ui="LOOK"][data-theme] #hm-selhead > .hm-selcount { grid-column: 2; white-space: nowrap; color: var(--n-t1); font-family: var(--font-display); font-size: 21px; font-weight: 500;
+    letter-spacing: -.015em; line-height: 1; font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar { left: 14px; right: 14px; bottom: var(--hm-dock-lift); height: 64px; margin: 0; padding: 5px;
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); align-items: stretch; gap: 0;
+    border: 1px solid var(--n-dock-edge); border-radius: 32px; background: var(--n-dock); background-image: none; box-shadow: var(--n-dock-shadow); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn { order: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    min-height: 0; height: auto; padding: 0; border: 0; border-radius: 26px; background: transparent; box-shadow: none; color: var(--n-t1); font-family: var(--font-ui); font-size: 11px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn > .hm-selbtn-ic { display: block; width: 21px; height: 21px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn.danger,
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > .hm-selbtn.danger > .hm-selbtn-ic { color: var(--n-danger); }
+  /* what the header holds is not in the bar twice. AFTER the rule above, which shows every .hm-selbtn at the same weight: Select all
+     and Cancel are .hm-selbtn too, and while this rule came first they stood in the bar beside Duplicate and Delete */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar > :is(.hm-selcount, .hm-selspacer, .hm-selall, .hm-selcancel, .hm-selbreak) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] body.hm-selecting #home-screen .hm-tabs { visibility: hidden; }
+  /* SEARCH (HS2, "Go for the recommended HS2 search bar.", 24 Nov; home2/HS2-dark-phone): the bar takes the dock's place, across the
+     screen on the keyboard while it is up (--hm-kb, js/home.js searchLook) and clear of the home bar when it is down; one row of
+     date chips (44 px targets, a pill drawn in each), then the field (42 px, 12 px corners) and Cancel; no hint line. Nothing at
+     the top moves: the bar leaves the flow. The tabs and the + step away under it, and the list keeps room at its foot for it. */
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar:not(.hidden) { position: fixed; left: 0; right: 0; bottom: var(--hm-kb, 0px); z-index: 6; margin: 0;
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 6px;
+    padding: 4px 6px max(0px, calc(var(--hm-sab) - var(--hm-kb, 0px))) 12px; border-top: 1px solid var(--n-line); background: var(--n-sbar);
+    animation: hm-n-up 220ms cubic-bezier(.2, .8, .2, 1) both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-chips { grid-column: 1 / -1; display: flex; gap: 8px; margin: 0 -6px 0 -12px; padding: 0 16px;
+    overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-chips > .hm-search-chip { position: relative; isolation: isolate; flex: none; height: 44px; padding: 0 13px;
+    border: 0; background: transparent; color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-chips > .hm-search-chip::before { content: ''; position: absolute; inset: 6px 0; z-index: -1;
+    border: 1px solid var(--n-line-strong); border-radius: 999px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-wrap { grid-column: 1; height: 42px; max-width: none; margin: 9px 0; padding: 0 6px 0 12px; gap: 10px;
+    border: 1px solid var(--n-field-edge); border-radius: 12px; background: var(--n-field); animation: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-cancel { grid-column: 2; display: grid; place-items: center; height: 44px; padding: 0 10px;
+    border: 0; border-radius: 10px; background: transparent; color: var(--n-t1); font-family: var(--font-ui); font-size: 15px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-hint { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen:has(#hm-searchbar:not(.hidden)) :is(.hm-tabs, #hm-new) { visibility: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen:has(#hm-searchbar:not(.hidden)) .hm-scroll { padding-bottom: calc(max(var(--hm-kb, 0px), var(--hm-sab)) + 124px); }
   html:root[data-ui="LOOK"][data-theme] #hm-new { bottom: calc(var(--hm-dock-lift) + 8px); width: 48px; height: 48px; border-radius: 14px; box-shadow: none;
     clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
   html:root[data-ui="LOOK"][data-theme] #hm-new > svg { width: 24px; height: 24px; stroke-width: 2.2; }
-  /* the list under the bar: room at its foot for the bar, its gap and 12 more (and for the select bar while he selects) */
+  /* the list under the bar: room at its foot for the bar, its gap and 12 more (the select bar takes the same place) */
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll { padding-bottom: calc(var(--hm-dock-lift) + 76px); }
-  html:root[data-ui="LOOK"][data-theme] body.hm-selecting #home-screen .hm-scroll { padding-bottom: calc(var(--hm-dock-lift) + 232px); }
   /* …and its rows fade out as they pass under the bar: from 28 px above its top to nothing at the screen's foot (a mask, so
      they dissolve into whatever ground is behind them; the fade at the top, which follows the scroll, stays as it is) */
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll {
@@ -110,4 +162,20 @@ html:root[data-ui="LOOK"][data-theme] body.hm-selecting #hm-new > svg { visibili
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll {
     -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - var(--hm-dock-lift) - 92px), rgba(0, 0, 0, .12) calc(100% - (var(--hm-dock-lift) + 92px) * .45), transparent 100%);
     mask-image: linear-gradient(to bottom, #000 calc(100% - var(--hm-dock-lift) - 92px), rgba(0, 0, 0, .12) calc(100% - (var(--hm-dock-lift) + 92px) * .45), transparent 100%); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > #hm-selhead,
+  html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar:not(.hidden) { animation: none; }
 }
+@media (min-width: 701px) {
+  /* on a computer the select bar is the list's head (H9a, pc-home.css): no header over the top bar, no drawings in it */
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > #hm-selhead,
+  html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-selbar .hm-selbtn-ic { display: none; }
+}
+@keyframes hm-n-fade { from { opacity: 0; } }
+@keyframes hm-n-up { from { opacity: 0; transform: translateY(16px); } }
+/* THE CHECK (HM2), at every width: a ring in the ink; chosen, the accent with a drawn tick (the typed tick the card carries is not
+   shown: his rule of no typed symbols); on a poster's or a tile's picture an open check keeps a dark plate and a white ring */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-check { width: 24px; height: 24px; border: 0; border-radius: 50%; background: transparent;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--n-t1) 42%, transparent); color: transparent; font-size: 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-check.on { background: var(--n-accent); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-check.on::after { content: ''; display: block; width: 5px; height: 10px; margin-top: -2px; border: solid var(--n-on-accent); border-width: 0 2.2px 2.2px 0; transform: rotate(45deg); }
+html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-poster, .hm-tile) .hm-check:not(.on) { background: rgba(0, 0, 0, .45); box-shadow: inset 0 0 0 1.5px #fff; }
