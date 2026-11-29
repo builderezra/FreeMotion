@@ -1278,7 +1278,9 @@ window.FM = window.FM || {};
            beside eight others (`addmenu-grid--pics`, styles.css). Same guard as F1: the sheet only, Full's own menu only.
            The Template tab counts whatever its thumbs: a template saved before thumbs existed (or whose capture failed) shows
            the glyph instead, and on its own it was still one card stretched over the whole sheet (review of F4). */
-        var picsPage = variant === 'sheet' && !own && (tab.key === 'template' || opts.some(function (o) { return o.mid || o.thumb; }));
+        /* #1243 S21: …and Simple's Templates (its own tab list, the Template tab alone) keeps them that size too, so one saved template
+           is never one card over the whole sheet there either. Full's menu reads exactly as before (`own` is false there). */
+        var picsPage = variant === 'sheet' && (tab.key === 'template' || (!own && opts.some(function (o) { return o.mid || o.thumb; })));
         /* #1243 F1: the library half of Media / Audio with nothing imported yet is one ordinary page holding one faint line
            (queue 275: every tab still renders a body and a pager). Words only, built as text. */
         if (stripAlways && !opts.length) {

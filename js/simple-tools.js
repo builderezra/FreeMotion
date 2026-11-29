@@ -66,6 +66,9 @@ window.FM = window.FM || {};
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     /* Phase 3 · Effect segments: the D16 A set's Effects, Change effect and Strength (tools/design/plans/simple-mode/vis/kit.js) */
     effects: '<path d="M11 3.5l1.9 5.1 5.1 1.9-5.1 1.9L11 17.5l-1.9-5.1L4 10.5l5.1-1.9z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+    /* #1243 S21: Templates — his Stacked cards (#1255, 24 Nov: "I just want them to be consistent"), read when the row is drawn from the
+       one table Home's Templates tab and the Add menu's Template tab draw from too (FM.ICON.template, js/drawn-x.js), so it cannot drift */
+    get template() { return (FM.ICON && FM.ICON.template) || ''; },
     /* #1243 S14: Ask & edit — a speech bubble with two lines of writing and one small spark, our own drawing in the D16 A stroke.
        Not the assistant's four-point star: beside Effects in this row a second sparkle would read as the same tool (plan 1243-A S14).
        The bubble is 12.5 units wide, not 13.5 (the 24 Nov review, SEE-3): at the 22 px the row draws it the spark's left tip came
@@ -526,7 +529,11 @@ window.FM = window.FM || {};
         band, a phone's sheet from the sheet line). It left the clip's tray: "you shouldn't have the look menu on each layer" */
      { id: 'look', label: w.look || 'Look', icon: 'look', title: w.lookTitle, run: (b, e) => FM.simpleTools.toggleLook(null, e) },
      /* Phase 3 · Effect segments (§8.5, §8.5c item 2): a new whole-frame segment at the playhead, picked first in its own row */
-     { id: 'effects', label: w.effects || 'Effects', icon: 'effects', title: w.effectsTitle, run: () => FM.simpleTools.openEffects(null) }
+     { id: 'effects', label: w.effects || 'Effects', icon: 'effects', title: w.effectsTitle, run: () => FM.simpleTools.openEffects(null) },
+     /* #1243 S21 (his words, 8 Nov: "a template section, which we have templates, so we could integrate that as well into the simple
+        mode"; 1243-R (a) row 10 "Templates | panel | Tiles", decision 4 "their own project-row tool… one home"): his saved templates in a
+        panel of their own, the last tool (R's Background, row 9, goes in before it when it is built). Clips › Extras no longer has them. */
+     { id: 'templates', label: w.templates || 'Templates', icon: 'template', title: w.templatesTitle, run: () => FM.simpleTools.openTemplates() }
     ].forEach(t => run.appendChild(tool(t)));
     edges(run);
   }
@@ -2019,24 +2026,38 @@ window.FM = window.FM || {};
      insert command"; §17 D21, his answer 1 Oct "D21 A"). ═══
      CLIPS opens its row (#1243 S9: a sub-row, it was a short list): Add clips (what Clips did until Phase 3: the picker, or At the end /
      After Clip N with the playhead inside the clips) and Extras. EXTRAS is the Add menu itself (js/addmenu.js render, with its opt-in
-     `tabs`), showing only three tabs: Elements — his saved elements as tiles with their own pictures (Full keeps them behind its Custom
-     elements browser) — Shape, and Template, each tile's tap running Simple's own one-step command (FM.spine.cmd.addShape / addElement /
-     addTemplate), never Full's add. It is a panel: on a phone it is the Add sheet he knows, risen from the bottom (FM.mobile.openAdd, then
+     `tabs`), showing only two tabs: Elements — his saved elements as tiles with their own pictures (Full keeps them behind its Custom
+     elements browser) — and Shape, each tile's tap running Simple's own one-step command (FM.spine.cmd.addShape / addElement), never
+     Full's add. (Template was its third tab until #1243 S21 gave templates their own tool on the project row, the same panel.) It is a panel: on a phone it is the Add sheet he knows, risen from the bottom (FM.mobile.openAdd, then
      the three tabs drawn into it); on a PC it takes the left band, where Look's panel goes (D20 A), with the band title's ‹ as its way
      back. The bar hides while it is up, and the Clips row is under it when it goes. It needs nothing selected (a selection is let go
      first), and it closes on a pick, on its ‹, on any selection, or on leaving Simple. Its open tab and pages are its own: Full's Add menu
      reopens on the tab Full left it on. Names are his own words: addmenu's cards put them in as text. */
   let extrasOpen = false;
+  /* #1243 S21: the one panel shows one of two lists — 'extras' (Clips › Extras: Elements and Shape) or 'templates' (the project row's
+     Templates: his saved templates, their own home since 1243-R decision 4, so Extras has no Template tab now). Set on every opening; it
+     means something only while the panel is up. */
+  let extrasKind = 'extras';
   /* (7B grew the PC band while a panel was open, 6 Nov. #1243 S9 gives a panel the whole band and hides the bar instead, so the picture
      keeps its size and nothing is grown, stored or put back: 1280×800 leaves the panel about 207 px, what 7B's growth gave it.) */
   const xIco ='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'
     + '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>';
-  /* The three tabs, each with Simple's own list. Shapes and templates are the Add menu's own tiles (their words, pictures and order),
-     read at draw time; what a tap does is Simple's. A saved element is a tile of its own (Full lists them only behind a button). */
-  function extrasTabs() {
+  /* Each tab with Simple's own list. Shapes and templates are the Add menu's own tiles (their words, pictures and order), read at draw
+     time; what a tap does is Simple's. A saved element is a tile of its own (Full lists them only behind a button). Extras is Elements and
+     Shape; Templates (#1243 S21) is the Template tab alone. */
+  function extrasTabs(kind) {
     const S = FM.spine, w = W(), all = (FM.addMenu && FM.addMenu._tabs) ? FM.addMenu._tabs() : [];
     const listOf = k => { const t = all.filter(x => x.key === k)[0]; if (!t) return []; try { return (typeof t.options === 'function' ? t.options() : t.options) || []; } catch (e) { return []; } };
     const elIcon = () => { const ce = listOf('object').filter(o => o && o.label === 'Custom elements')[0]; return ce && typeof ce.icon === 'string' ? ce.icon : xIco; };
+    /* #1243 S21: his templates as the Add menu draws them (each its own picture, or the Stacked cards with none; the name as text). With
+       none, ONE short line under the drawing and no paragraph (his H3: "you don't need to put an explanation on literally everything") */
+    if (kind === 'templates') return [
+      { key: 'template', options: () => {
+        const list = listOf('template').filter(o => o && !o.emptyPanel && o.templateId != null);
+        if (!list.length) return [{ emptyPanel: { icon: 'template', title: w.tplNone || 'Save a project as a template from Home' } }];
+        return list.map(o => ({ label: o.label, thumb: o.thumb || null, icon: o.icon, add: () => tplAdd(o) }));
+      } }
+    ];
     return [
       { key: 'object', options: () => {
         const list = ((FM.elements && FM.elements.list) ? FM.elements.list() : []) || [], ic = elIcon();
@@ -2045,10 +2066,23 @@ window.FM = window.FM || {};
           add: () => { if (S && S.cmd && S.cmd.addElement) S.cmd.addElement(e.id); } }));
       } },
       { key: 'shape', options: () => listOf('shape').map(o => ({ label: o.label, icon: o.icon,
-        add: () => { const f = o.add; if (S && S.cmd && S.cmd.addShape) S.cmd.addShape(f && f.shape, f && f.shapeOpts); } })) },
-      { key: 'template', options: () => listOf('template').map(o => o.emptyPanel ? o : ({ label: o.label, thumb: o.thumb || null, icon: o.icon,
-        add: () => { if (S && S.cmd && S.cmd.addTemplate) S.cmd.addTemplate(o.templateId); } })) }
+        add: () => { const f = o.add; if (S && S.cmd && S.cmd.addShape) S.cmd.addShape(f && f.shape, f && f.shapeOpts); } })) }
     ];
+  }
+  /* #1243 S21: a template tile's tap is Simple's own ONE step, as Extras' tile was (FM.spine.cmd.addTemplate: its clips go into the clip
+     row at the cut nearest the playhead, the rest to their bands), and then ONE line with Swap media, which opens Insert your Media on the
+     first thing it brought (his #343: "when you press on them you can quickly swap out the media for ur own clips"). The line is the
+     step's own words with his template's name, as text; a step that refused has already said why, so nothing more is said then. */
+  function tplAdd(o) {
+    const S = FM.spine;
+    if (!S || !S.cmd || !S.cmd.addTemplate) return;
+    Promise.resolve(S.cmd.addTemplate(o.templateId)).then(ok => {
+      if (ok !== true || !isSimple()) return;
+      const w = W(), lines = FM.spineWords && FM.spineWords.lines, first = FM.scene.selectedId;
+      const text = lines && lines.templateAdded ? lines.templateAdded(o.label, 0) : '';
+      if (!text || !FM.templateFill || !FM.templateFill.open) return;
+      S.say(text, { buttons: [{ label: w.tplSwap || 'Swap media', fn: () => { FM.templateFill.open(first); } }] });
+    }).catch(() => {});
   }
   /* "Moves with the shape" (DESIGN §8.5 Block row "its members show their own trays … with 'Moves with ‘Hello’'", §4.1): for a layer of an
      element or template that follows the anchor of its sm.unit group (js/spine.js 6c); '' for anything else. The anchor is named the
@@ -2062,8 +2096,10 @@ window.FM = window.FM || {};
   }
   function withTag(text) { const s = el('span', 'sm-with', text); s.title = text; return s; }
   function extrasMark() {
-    const b = tools && tools.querySelector('.sm-tool[data-tool="clips"]');
-    if (b) b.setAttribute('aria-pressed', extrasOpen ? 'true' : 'false');
+    /* the tool that opened the panel shows pressed while it is up: Clips for Extras, Templates for his templates (#1243 S21) */
+    const b = tools && tools.querySelector('.sm-tool[data-tool="clips"]'), t = tools && tools.querySelector('.sm-tool[data-tool="templates"]');
+    if (b) b.setAttribute('aria-pressed', extrasOpen && extrasKind !== 'templates' ? 'true' : 'false');
+    if (t) t.setAttribute('aria-pressed', extrasOpen && extrasKind === 'templates' ? 'true' : 'false');
   }
   /* the phone's Add sheet, when it is showing Extras: closed (the next Full opening draws Full's own menu into it, as it always does) */
   function extrasSheetOff() {
@@ -2075,12 +2111,12 @@ window.FM = window.FM || {};
      against #inspector itself (`host`), and the band's title row says Extras, as Full's says Add, with its ‹ in front (pbackSync): the
      bar hides while Extras is up, so the whole band is the menu's (#1243 S9). */
   function drawExtras(root, title) {
-    const w = W();
-    if (title) title.textContent = w.extras || 'Extras';
+    const w = W(), name = extrasKind === 'templates' ? (w.templates || 'Templates') : (w.extras || 'Extras');   // #1243 S21: the band says which
+    if (title) title.textContent = name;
     if (!FM.addMenu || !FM.addMenu.render) return false;
-    FM.addMenu.render(root, { variant: 'panel', tabs: extrasTabs(), host: root, onAfterAdd: () => FM.simpleTools.closeExtras() });
+    FM.addMenu.render(root, { variant: 'panel', tabs: extrasTabs(extrasKind), host: root, onAfterAdd: () => FM.simpleTools.closeExtras() });
     const am = root.querySelector(':scope > .addmenu');
-    if (am) { am.dataset.sm = 'extras'; am.setAttribute('aria-label', w.extras || 'Extras'); }
+    if (am) { am.dataset.sm = 'extras'; am.dataset.smKind = extrasKind; am.setAttribute('aria-label', name); }
     return true;
   }
 
@@ -2485,7 +2521,7 @@ window.FM = window.FM || {};
           const n = bar.dataset.mode === 'project' ? tools.querySelector('[data-tool="ai"]') : tray.querySelector('button, input'); if (n) n.focus({ preventScroll: true });   // AI-SM4: with an item selected, its first tool
           return;
         }
-        if (extrasUp()) { backTo = 'extras'; this.closeExtras(); return; }
+        if (extrasUp()) { backTo = extrasKind === 'templates' ? 'templates' : 'extras'; this.closeExtras(); return; }   // #1243 S21: focus to the tool that opened it
         /* #1243 S6: Export's panel was opened from the Export button, which is not on the bar: focus goes back there */
         if (panelKind === 'export') { backTo = ''; this.closePanel(); const x = exportBtn(); if (x) x.focus({ preventScroll: true }); return; }
         backTo = panelKind === 'look' ? 'look' : panelKind === 'lines' ? 'editlines' : panelKind === 'more' ? (tray.querySelector('[data-tool="style"]') ? 'style' : 'capstyle') : '';   // 'more': Full's own panel for the item (a text's Style, a caption track's Style)
@@ -2544,17 +2580,21 @@ window.FM = window.FM || {};
     aiUp: () => aiUp(),
     /* Phase 3 · Clips › Extras: open (nothing selected; a selection is let go first), close, and whether it is up. Only while Simple
        is on screen: in Full openExtras opens nothing. A panel: the Clips row it was opened from stays under it. */
-    openExtras() {
+    openExtras(kind) {
       if (!isSimple() || !mount()) return false;
-      if (subFor && subFor.key !== 'clips') { subFor = null; segUndrag(); }   // one menu at a time
+      const k = kind === 'templates' ? 'templates' : 'extras';
+      /* one menu at a time: Extras is opened from the Clips row, which stays under it; Templates (#1243 S21) from the project row, so no
+         row stays under it and closing it gives the project row back */
+      if (subFor && (k === 'templates' || subFor.key !== 'clips')) { subFor = null; segUndrag(); }
       if (FM.selectionIds && FM.selectionIds().length && FM.selectLayer) FM.selectLayer(null);
+      extrasKind = k;
       if (phone.matches) {
         if (!FM.mobile || !FM.mobile.openAdd || !FM.addMenu || !FM.addMenu.render) return false;
         FM.mobile.openAdd();
         const sheet = document.getElementById('add-sheet'), grid = document.getElementById('add-grid');
         if (!sheet || !grid || !sheet.classList.contains('open')) return false;   // a Viewer adds nothing: the sheet stays down
-        FM.addMenu.render(grid, { variant: 'sheet', tabs: extrasTabs(), onAfterAdd: () => { if (FM.mobile && FM.mobile.closeAdd) FM.mobile.closeAdd(); } });
-        const am = grid.querySelector(':scope > .addmenu'); if (am) am.dataset.sm = 'extras';
+        FM.addMenu.render(grid, { variant: 'sheet', tabs: extrasTabs(k), onAfterAdd: () => { if (FM.mobile && FM.mobile.closeAdd) FM.mobile.closeAdd(); } });
+        const am = grid.querySelector(':scope > .addmenu'); if (am) { am.dataset.sm = 'extras'; am.dataset.smKind = k; }
         lastSig = ''; this.sync();
         armSheet();
         return true;
@@ -2565,6 +2605,8 @@ window.FM = window.FM || {};
       armSheet();
       return true;
     },
+    /* #1243 S21: the project row's Templates: the same panel as Extras, showing his saved templates alone */
+    openTemplates() { return this.openExtras('templates'); },
     closeExtras() {
       extrasSheetOff();   // the phone's Add sheet (its own observer brings the Clips row back)
       if (!extrasOpen) return;
@@ -2584,7 +2626,7 @@ window.FM = window.FM || {};
     bandWords: bandWords,
     /* suite seam (sm3 review, lens 6: Look's remembered focus and scroll and the #1171 arm time are state too, so one test's
        Look panel can no longer hand focus, or a held press, to the next) */
-    _reset() { lookUndrag(); segUndrag(); panelFor = null; panelKind = null; lookTab = 'filters'; lookSeen = ''; lookLeft = 0; lookTop = 0; lookFocus = ''; sheetArmAt = -1e9; shutArmAt = -1e9; sheetPressAt = -1e9; lastPress = null; clearTimeout(sheetOff); sheetListen(false); linesSeen = ''; linesTop = 0; subFor = null; backTo = ''; extrasOpen = false; extrasSheetOff(); pbackSync(null); hintSync('off'); tfClear(); lastSig = ''; stripKey = ''; posterCv = null; posterAt = NaN; },
+    _reset() { lookUndrag(); segUndrag(); panelFor = null; panelKind = null; lookTab = 'filters'; lookSeen = ''; lookLeft = 0; lookTop = 0; lookFocus = ''; sheetArmAt = -1e9; shutArmAt = -1e9; sheetPressAt = -1e9; lastPress = null; clearTimeout(sheetOff); sheetListen(false); linesSeen = ''; linesTop = 0; subFor = null; backTo = ''; extrasOpen = false; extrasKind = 'extras'; extrasSheetOff(); pbackSync(null); hintSync('off'); tfClear(); lastSig = ''; stripKey = ''; posterCv = null; posterAt = NaN; },
     ICON: ICON
   };
 })(window.FM);

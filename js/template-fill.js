@@ -294,14 +294,16 @@ window.FM = window.FM || {};
        shapes, which is very nearly an empty one. It used to mean "no media", and since his templates
        are text and shapes it returned false EVERY time and said nothing, which he reported twice as
        the feature not existing. */
-    open() {
+    /* `firstId` (#1243 S21, Simple's Swap media only): the slot to open on, when it is one; Full calls open() with nothing, which is
+       list[0] exactly as before */
+    open(firstId) {
       if (!root) build();
       const list = drawSlots();
       if (!list.length) { close(); return false; }
       scrub.max = String(total());
       scrub.value = '0';
       root.classList.remove('hidden');
-      select(list[0]);
+      select((firstId != null && list.filter(l => l.id === firstId)[0]) || list[0]);
       // after the overlay has a box to measure
       requestAnimationFrame(() => paint(+scrub.value || 0));
       return true;

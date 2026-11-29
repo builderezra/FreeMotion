@@ -1563,6 +1563,7 @@ html[data-ui="cutline"]:not([data-home="light"]):not(.splash-on):has(#home-scree
   [data-ui="cutline"] body.cv-anchored #canvas-dialog .export-card { animation: none; }
   [data-ui="cutline"] body.cv-anchored #canvas-dialog.cv-pair > #cv-friends { animation: none; }
 }
+[data-ui="cutline"] #canvas-dialog.cv-pair.cv-peek { background-color: rgba(10,9,8,.2); backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media (min-width: 701px) {
   [data-ui="cutline"] body.cv-anchored #canvas-dialog.cv-pair > #cv-app { animation: cv-grow 160ms cubic-bezier(.2, .8, .3, 1); }
 }

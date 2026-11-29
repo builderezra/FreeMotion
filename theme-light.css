@@ -1538,6 +1538,7 @@ html[data-ui="light"][data-home="light"] .hm-rf-more { color: #6e6559; }
   [data-ui="light"] body.cv-anchored #canvas-dialog .export-card { animation: none; }
   [data-ui="light"] body.cv-anchored #canvas-dialog.cv-pair > #cv-friends { animation: none; }
 }
+[data-ui="light"] #canvas-dialog.cv-pair.cv-peek { background-color: rgba(43,33,22,.096); backdrop-filter: none; -webkit-backdrop-filter: none; }
 @media (min-width: 701px) {
   [data-ui="light"] body.cv-anchored #canvas-dialog.cv-pair > #cv-app { animation: cv-grow 160ms cubic-bezier(.2, .8, .3, 1); }
 }

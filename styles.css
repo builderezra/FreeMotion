@@ -9308,16 +9308,37 @@ svg.cog-turn { animation: cog-turn 280ms cubic-bezier(.2, .8, .3, 1); }
 #cv-editor .ed-sw:not(.big) .ed-l svg { width: 20px; height: 20px; }
 #cv-editor .ed-sw:not(.big) .ed-k { width: 40px; }
 #cv-editor .ed-sw:not(.big)[data-mode="full"] .ed-k { transform: translateX(40px); }
+/* #1243 ST2 — his words: "it should have text above the swapper button… push the swapper button down a bit, and then it should be text
+   that says swap editor. And then you can just press that to swap it." The words on top (dim, 11.5 / 13 px), the switch under them
+   (js/app.js edSwap: a tap on the words is a tap on the switch). To keep the bar 64 px the small switch is 30 px and the bar's padding
+   9 px: 9 + 13 + 3 + 30 + 9 = 64, so every cap that counts the bar is unchanged. A short PC screen's pill has no room: the words
+   are hidden there and the switch's own tooltip says what it does. */
+#cv-editor .ed-swap { display: inline-flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
+#cv-editor .ed-swap-l { font-size: 11.5px; line-height: 13px; font-weight: 600; color: var(--text-dim); white-space: nowrap; cursor: pointer; }
+#cv-editor .ed-sw:not(.big) { height: 30px; }
+#canvas-dialog.cv-pair #cv-ed-bar { padding-top: 9px; padding-bottom: 9px; }
+#canvas-dialog.cv-ed-short:not(.cv-ed-big) #cv-ed-bar .ed-swap-l { display: none; }
+/* …and in a short open block the explanation SCROLLS rather than squashing its rows: the refusal line under the switch (min-height 0)
+   was shrunk to nothing at 380×640 ('980 cog T13') */
+#cv-ed-body > * { flex-shrink: 0; }
+/* #1243 ST3 — his words: "when you swap it, it shouldn't boot you out of the settings menu." The cog stays open; pick A, the peek (js/app.js
+   cvPeek): for a moment after a switch the cog's dim and blur ease off and its blocks go faint, so the editor's morph can be seen
+   behind them, then it all eases back. Every rule here hangs on a class of that moment (.cv-peek, then .cv-peek-back), so at rest
+   the cog's style is exactly as before. */
+#canvas-dialog.cv-pair.cv-peek { background-color: rgba(0, 0, 0, .2); backdrop-filter: blur(0); -webkit-backdrop-filter: blur(0);
+  transition: background-color .12s ease, backdrop-filter .12s ease, -webkit-backdrop-filter .12s ease; }
+#canvas-dialog.cv-pair.cv-peek > * { opacity: .35; transition: opacity .12s ease; }
+#canvas-dialog.cv-pair.cv-peek-back { transition: background-color .2s ease, backdrop-filter .2s ease, -webkit-backdrop-filter .2s ease; }
+#canvas-dialog.cv-pair.cv-peek-back > * { transition: opacity .2s ease; }
 /* (The phone's two-line "What should you use?" door and its 320 px narrowing went with #1132: the door is a 38 px ⤢.) */
 #cv-editor .ed-now { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-#cv-editor .ed-now-t { font-size: 13px; color: var(--text-dim); }
 #cv-editor .ed-opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel-2); }
 #cv-editor .ed-opt.here { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
 #cv-editor .ed-opt > svg { width: 64px; height: 34px; flex: none; color: var(--accent); margin-top: 2px; }
 #cv-editor .ed-opt b { display: flex; align-items: center; gap: 8px; font-size: 14.5px; }
 #cv-editor .ed-opt p { margin: 4px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--text-dim); }
-#cv-editor .ed-here { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: #06231d;
-  background: linear-gradient(180deg, var(--accent), var(--accent-2)); }
+/* (#1243 ST4: the "You're in …" line and the "You're here" pill went — his "no shit. It's pretty obvious what you're in". The
+   current editor's card keeps its accent edge, .ed-opt.here above.) */
 #cv-editor .ed-note { margin: 0; font-size: 12px; color: var(--text-dim); line-height: 1.4; }
 #cv-editor .ed-why { font-size: 12.5px; color: #ffb4a8; min-height: 0; }
 #cv-editor .ed-why:empty { display: none; }

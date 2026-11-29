@@ -139357,19 +139357,28 @@
     });
   });
 
-  test('980 cog T11 after a switch the cog closes, but not over an unapplied aspect pick, an unapplied background pick alone, or Friends open — and the pick or the Friends block is still there', { item: '980', budgetMs: 90000 }, async function () {
+  /* #1243 ST3 REWROTE THIS — it was '980 cog T11 after a switch the cog closes, but not over an unapplied aspect pick, an unapplied
+     background pick alone, or Friends open — and the pick or the Friends block is still there'. His #1243 words: "when you swap it, it
+     shouldn't boot you out of the settings menu" — the cog stays open after every switch (D23 A's close is gone), so an unapplied pick
+     and the Friends block are simply still there. */
+  test('980 cog T11 after a switch the cog stays open — with nothing open, over an unapplied aspect pick (still picked), over an unapplied background pick alone, and with Friends open (still the big block) — and the editor really changed each time', { item: '980', budgetMs: 90000 }, async function () {
     await smCog(async function (c) {
       const sw = () => document.querySelector('#cv-ed-bar .ed-sw');
-      sw().click(); await c.sleep(600);
-      if (!c.dlg.classList.contains('hidden')) throw new Error('after a switch with nothing pending the cog stayed open (D23 A: it closes)');
+      const swap = async (where) => {
+        const m = FM.editor.mode();
+        sw().click(); await c.sleep(600);
+        if (c.dlg.classList.contains('hidden')) throw new Error(where + ': the switch closed the cog — his words: “when you swap it, it shouldn’t boot you out of the settings menu”');
+        if (FM.editor.mode() === m) throw new Error(where + ': CONTROL: the switch did not switch (still ' + m + '), so the cog staying up says nothing');
+      };
+      await swap('with nothing open');
+      FM.closeCanvasDialog(); await c.sleep(120);
       await c.open();
       /* an aspect pick he has not applied */
       const P = FM.scene.project, cur = P.width > P.height ? '16:9' : '9:16', other = cur === '16:9' ? '1:1' : '16:9';
       const chip = c.dlg.querySelector('.aspect-chip[data-aspect="' + other + '"]');
       if (!chip) throw new Error('setup: no aspect chip ' + other + ' in the Canvas card');
       chip.click(); await c.sleep(80);
-      sw().click(); await c.sleep(600);
-      if (c.dlg.classList.contains('hidden')) throw new Error('a switch closed the cog over an unapplied aspect pick (' + other + ') — the pick would be lost');
+      await swap('over an unapplied aspect pick (' + other + ')');
       if (!chip.classList.contains('active') && !chip.classList.contains('on') && !chip.classList.contains('sel')) {
         const on = c.dlg.querySelector('.aspect-chip.active, .aspect-chip.on, .aspect-chip.sel');
         if (on && on.dataset.aspect !== other) throw new Error('after the switch the aspect pick went back to ' + on.dataset.aspect);
@@ -139381,15 +139390,13 @@
       const swb = Array.prototype.find.call(c.dlg.querySelectorAll('.cv-bg-sw'), b => String(b.dataset.bg).toLowerCase() !== bgNow);
       if (!swb) throw new Error('setup: no other background swatch in the Canvas card');
       swb.click(); await c.sleep(80);
-      sw().click(); await c.sleep(600);
-      if (c.dlg.classList.contains('hidden')) throw new Error('a switch closed the cog over an unapplied background pick — the pick would be lost (the summary-based check missed it)');
+      await swap('over an unapplied background pick');
       FM.closeCanvasDialog(); await c.sleep(120);
       /* Friends open */
       await c.open();
       document.getElementById('cv-fr-bar').click(); await c.sleep(520); await c.land();
       if (c.big() !== 'friends') throw new Error('setup: Friends did not open');
-      sw().click(); await c.sleep(600);
-      if (c.dlg.classList.contains('hidden')) throw new Error('a switch closed the cog while Friends was the big block');
+      await swap('with Friends open');
       if (c.big() !== 'friends') throw new Error('after the switch the Friends block is no longer the big one (' + c.big() + ')');
     });
   });
@@ -201626,15 +201633,15 @@
   const smCpMeta = () => FM.history._metaHere() || {};
   const smCpStop = () => { try { if (FM.textEdit && FM.textEdit.isActive && FM.textEdit.isActive()) FM.textEdit.stop(); } catch (e) {} };
 
-  test('simple P3 · Captions at 380 the project row is Ask & edit · Clips · Text · Captions · Sound · Overlay · Look · Effects, Captions opens a row of Type captions, Find speech, Caption looks and Style, and a selected caption track’s tray is Edit lines · Style · Find speech · Follows the clips · Stays with the sound | Delete — the last two one two-way choice, ONE step each, their faces one word each on a phone (Follows · Stays) with the five on show and Delete at the strip’s end after its line (#1243 S31)', { item: '980', budgetMs: 90000 }, async function () {
+  test('simple P3 · Captions at 380 the project row is Ask & edit · Clips · Text · Captions · Sound · Overlay · Look · Effects · Templates, Captions opens a row of Type captions, Find speech, Caption looks and Style, and a selected caption track’s tray is Edit lines · Style · Find speech · Follows the clips · Stays with the sound | Delete — the last two one two-way choice, ONE step each, their faces one word each on a phone (Follows · Stays) with the five on show and Delete at the strip’s end after its line (#1243 S31)', { item: '980', budgetMs: 90000 }, async function () {
     smNeedP2();
     await atPhoneWidth(async function () {
       await smP2((W, H) => [smCap('Caps', 0, 6, [[0.5, 1.5], [3, 4]], W, H)].concat(smClips3(W, H)), async function (v) {
         const fails = [];
         const tools = Array.from(document.querySelectorAll('#sm-tools .sm-tool')).map(b => b.dataset.tool).join(',');
         /* the stack (sm3-stack): Phase 3 · Effect segments put Effects after Overlay, DESIGN §8.5's order; #1243 S12 put Look (for the whole
-           video) before Effects, R (a)'s order; #1243 S14 put Ask & edit first */
-        if (tools !== 'ai,clips,text,captions,sound,overlay,look,effects') throw new Error('380: the project tools are ' + tools + ', want ai,clips,text,captions,sound,overlay,look,effects');
+           video) before Effects, R (a)'s order; #1243 S14 put Ask & edit first; #1243 S21 put Templates last (R (a) row 10) */
+        if (tools !== 'ai,clips,text,captions,sound,overlay,look,effects,templates') throw new Error('380: the project tools are ' + tools + ', want ai,clips,text,captions,sound,overlay,look,effects,templates');
         const ct = smTool('captions').getBoundingClientRect();
         if (ct.width < 44 || ct.right > innerWidth + 0.5) fails.push('Captions is ' + Math.round(ct.width) + ' px wide or off screen');
         smTool('captions').click(); await v.sleep(80);
@@ -202192,8 +202199,8 @@
     });
     return out;
   }
-  /* The ⚙ on screen, the Editor block's switch, the cog closing itself (D23 A) — and the morph caught the moment it starts (null when
-     none came). The cog is opened on Canvas (fm.cvPair cleared): with Friends big it stays open and nothing would play. */
+  /* The ⚙ on screen, the Editor block's switch — and the morph caught the moment it starts (null when none came), then the cog put
+     away (#1243 ST3: it no longer closes itself). The cog is opened on Canvas (fm.cvPair cleared). */
   async function sm3CogTo(want) {
     const dlg = document.getElementById('canvas-dialog');
     const cog = ['m-settings', 'btn-settings'].map(id => document.getElementById(id)).find(b => b && b.getClientRects().length);
@@ -202209,7 +202216,9 @@
     let m = null;
     while (!m && performance.now() - t0 < 1500) { await sm3Sleep(4); m = document.getElementById('ed-morph'); }
     if (FM.editor.mode() !== want) throw new Error('setup: the cog’s switch did not reach ' + want + ' (mode ' + FM.editor.mode() + ')');
-    if (!m && !dlg.classList.contains('hidden')) throw new Error('setup: the cog stayed open after the switch (D23 A closes it with nothing pending), so nothing could play');
+    /* #1243 ST3: the cog stays open after a switch and the morph plays at once behind it (it used to wait for the cog to close itself,
+       D23 A). Caught, the cog is put away, so what comes next reaches the editor and not the cog. */
+    if (!dlg.classList.contains('hidden')) FM.closeCanvasDialog();
     return m;
   }
   /* The door the cog calls, then the cog's close — what the ⚙ does, without its 260 ms wait, for the moments that matter */
@@ -203021,7 +203030,7 @@
   const smXMem = () => { try { return localStorage.getItem('fm.addmenu'); } catch (e) { return null; } };
   const smXMemPut = s => { try { if (s === null) localStorage.removeItem('fm.addmenu'); else localStorage.setItem('fm.addmenu', s); } catch (e) {} };
 
-  test('simple P3 · Extras at 380 Clips opens its row — Add clips and Extras — and Extras raises the Add sheet over it with only Elements, Shape and Template: his saved elements as tiles with their names as text, the Shape tab’s own tiles in its order, his templates; nothing is written until a tile is tapped, Full’s remembered tab is left alone, closing it gives the Clips row back, and Add clips still offers At the end and After Clip 1', { item: '980', budgetMs: 90000 }, async function () {
+  test('simple P3 · Extras at 380 Clips opens its row — Add clips and Extras — and Extras raises the Add sheet over it with only Elements and Shape, a saved template not among them (#1243 S21 gave templates their own tool): his saved elements as tiles with their names as text and the Shape tab’s own tiles in its order; nothing is written until a tile is tapped, Full’s remembered tab is left alone, closing it gives the Clips row back, and Add clips still offers At the end and After Clip 1', { item: '980', budgetMs: 90000 }, async function () {
     smNeedP2();
     const mem0 = smXMem();
     try {
@@ -203036,7 +203045,7 @@
             let am = await smXOpen(v);
             if (!document.getElementById('add-sheet').classList.contains('open')) fails.push('Extras did not raise the Add sheet');
             if (document.getElementById('sm-bar').getAttribute('data-mode') !== 'panel') fails.push('with Extras up the bar is in mode “' + document.getElementById('sm-bar').getAttribute('data-mode') + '”, want panel (one menu at a time)');
-            if (smXTabs(am).join() !== 'object,shape,template') fails.push('Extras shows the tabs ' + smXTabs(am).join() + ', want object,shape,template');
+            if (smXTabs(am).join() !== 'object,shape') fails.push('Extras shows the tabs ' + smXTabs(am).join() + ', want object,shape (#1243 S21: his templates have their own tool)');
             am = await smXTab(v, 'object');
             const names = smXCards(am).map(c => c.title);
             if (names.join(' | ') !== 'Lower third | ' + evil) fails.push('the Elements tab holds ' + JSON.stringify(names) + ', want his two saved elements');
@@ -203047,8 +203056,7 @@
             am = await smXTab(v, 'shape');
             const want = FM.addMenu._tabs().filter(t => t.key === 'shape')[0].options.map(o => o.label), got = smXCards(am).map(c => c.title);
             if (got.join('|') !== want.join('|')) fails.push('the Shape tab offers ' + got.length + ' tiles, not Full’s ' + want.length + ' in Full’s order');
-            am = await smXTab(v, 'template');
-            if (!smXCard(am, 'Promo')) fails.push('the Template tab has no Promo');
+            if (smXCard(am, 'Promo')) fails.push('Extras still offers his template Promo');
             if (!FM.simpleTools.extrasOpen()) fails.push('FM.simpleTools.extrasOpen() is false with Extras up');
             if (v.doc() !== doc0 || v.steps() !== n0) fails.push('opening Extras and its tabs wrote to the project');
             let mem = null; try { mem = JSON.parse(smXMem() || 'null'); } catch (e) {}
@@ -203174,7 +203182,7 @@
     }, 380);
   });
 
-  test('simple P3 · Extras at 1280×800 Clips › Extras takes the left band with the bar hidden, titled Extras with a ‹ in the title row that gives the Clips row back — Elements, Shape and Template, a whole row of its tiles on show and pressable in the band — and a template’s two clips go into the clip row at the cut nearest the playhead in ONE step labelled Add template: the clip after moves along by their length, its title rides its first clip and its song stays put where it lands (CONTROL: the template alone reads as two clips)', { item: '980', budgetMs: 120000 }, async function () {
+  test('simple P3 · Extras at 1280×800 Clips › Extras takes the left band with the bar hidden, titled Extras with a ‹ in the title row that gives the Clips row back — Elements and Shape, a whole row of its tiles on show and pressable in the band — and the project row’s Templates (#1243 S21) takes the band titled Templates, shown pressed, its ‹ giving the project row back; there a template’s two clips go into the clip row at the cut nearest the playhead in ONE step labelled Add template: the clip after moves along by their length, its title rides its first clip and its song stays put where it lands, and the line offers Swap media, which opens Insert your Media on its first clip (CONTROL: the template alone reads as two clips)', { item: '980', budgetMs: 120000 }, async function () {
     smNeedP2();
     await smTrayBAt(1280, 800, async function () {
       await smP2((W, H) => [smPic('B', 3, 3, W, H), smPic('A', 0, 3, W, H)], async function (v) {
@@ -203190,7 +203198,7 @@
           FM.time = 2.4;
           let am = await smXOpen(v);
           if (!band.contains(am)) fails.push('Extras did not open in the left band');
-          if (smXTabs(am).join() !== 'object,shape,template') fails.push('Extras shows the tabs ' + smXTabs(am).join());
+          if (smXTabs(am).join() !== 'object,shape') fails.push('Extras shows the tabs ' + smXTabs(am).join() + ', want object,shape');
           const bar = document.getElementById('sm-bar'), br = band.getBoundingClientRect();
           if (bar.getBoundingClientRect().height > 1 || document.getElementById('sm-tray').getClientRects().length || document.getElementById('sm-tools').getClientRects().length) fails.push('with Extras in the band the bar still shows (' + Math.round(bar.getBoundingClientRect().height) + ' px): it should take the band');
           const box = { left: br.left, right: br.right, top: br.top, bottom: br.bottom };
@@ -203203,17 +203211,32 @@
           const inspR = document.getElementById('inspector').getBoundingClientRect();
           const whole = smXCards(am).filter(c => { const r = c.getBoundingClientRect(); if (!(r.width > 0) || r.top < inspR.top - 0.5 || r.bottom > inspR.bottom + 0.5) return false; const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return e && c.contains(e); });
           if (whole.length < 3) fails.push('only ' + whole.length + ' of Extras’ tiles are whole and pressable in the band');
-          am = await smXTab(v, 'template');
-          smXInside(smXCard(am, 'Promo'), 'the Promo tile', box, fails);
           if (pb()) {
             pb().click(); await v.sleep(150);
             if (smXMenu()) fails.push('the band title’s ‹ did not close Extras');
             if (pb()) fails.push('the ‹ stayed in the band’s title row');
             if (bar.getAttribute('data-mode') !== 'sub' || bar.getAttribute('data-sub') !== 'clips') fails.push('the ‹ left the bar in mode “' + bar.getAttribute('data-mode') + '”, want the Clips row back');
           }
+          /* #1243 S21: Templates, from the project row, takes the same band titled Templates, shown pressed; its ‹ gives the project row back */
+          FM.simpleTools._reset(); FM.selectLayer(null); await v.sleep(60);
+          const tpl = () => smTool('templates');
+          if (!tpl()) throw new Error('1280×800: ' + fails.concat('the project row has no Templates tool').join(' · '));
+          tpl().click(); await v.sleep(200);
+          am = smXMenu();
+          if (!am || !band.contains(am)) throw new Error('1280×800: ' + fails.concat('Templates opened nothing in the band').join(' · '));
+          if (smXTabs(am).join() !== 'template') fails.push('Templates shows the tabs ' + smXTabs(am).join() + ', want the Template tab alone');
+          const lbl2 = document.querySelector('#inspector-panel .panel-title-label');
+          if (!lbl2 || lbl2.textContent !== 'Templates') fails.push('with Templates up the band’s title says “' + (lbl2 && lbl2.textContent) + '”, want Templates');
+          if (tpl() && tpl().getAttribute('aria-pressed') !== 'true') fails.push('Templates is not shown pressed while its panel is up');
+          smXInside(smXCard(am, 'Promo'), 'the Promo tile', box, fails);
+          if (pb()) {
+            pb().click(); await v.sleep(150);
+            if (smXMenu()) fails.push('the band title’s ‹ did not close Templates');
+            if (bar.getAttribute('data-mode') !== 'project') fails.push('Templates’ ‹ left the bar in mode “' + bar.getAttribute('data-mode') + '”, want the project row back');
+          } else fails.push('Templates’ band has no ‹ in its title row');
           FM.simpleTools._reset(); await v.sleep(60);
-          await smXOpen(v);
-          am = await smXTab(v, 'template');
+          tpl().click(); await v.sleep(200);
+          am = smXMenu();
           if (!smXCard(am, 'Promo')) throw new Error('1280×800: ' + fails.concat('no Promo tile').join(' · '));
           smXCard(am, 'Promo').click(); await smXIdle(v);
           const P1 = v.L('P1'), P2 = v.L('P2'), T = v.L('Promo title'), S = v.L('Song'), A = v.L('A'), B = v.L('B');
@@ -203234,7 +203257,21 @@
           const m = FM.media.get(P1.id);
           if (!m || m.width !== W) fails.push('P1 plays no picture of its own here');
           if (v.steps() !== n0 + 1) fails.push('the pick made ' + (v.steps() - n0) + ' undo steps');
-          if (smXMenu()) fails.push('Extras stayed open after the pick');
+          if (smXMenu()) fails.push('Templates stayed open after the pick');
+          /* #1243 S21: the line names it and offers Swap media (once its buttons are armed), which opens Insert your Media on P1 */
+          let sw = null;
+          for (let i = 0; i < 40 && !sw; i++) { await v.sleep(60); sw = Array.from(document.querySelectorAll('#sm-say .sm-say-b')).filter(b => b.textContent === 'Swap media' && b.getAttribute('aria-disabled') === 'false')[0] || null; }
+          if (!sw) fails.push('after the pick the line says “' + v.say() + '” with ' + JSON.stringify(Array.from(document.querySelectorAll('#sm-say .sm-say-b')).map(b => b.textContent)) + ', want Swap media');
+          else {
+            if (v.say().indexOf('Promo') < 0) fails.push('the line does not name Promo: “' + v.say() + '”');
+            sw.click(); await v.sleep(250);
+            const open = !!(FM.templateFill && FM.templateFill.isOpen && FM.templateFill.isOpen()), slot = document.querySelector('#tpl-fill .tfill-slot.is-sel');
+            if (!open) fails.push('Swap media did not open Insert your Media');
+            else if (!slot || slot.dataset.id !== P1.id) fails.push('Insert your Media opened on ' + (slot ? nm(slot.dataset.id) : 'no slot') + ', want P1, the template’s first clip');
+            if (FM.templateFill && FM.templateFill.close) FM.templateFill.close();
+            await v.sleep(100);
+          }
+          if (v.steps() !== n0 + 1) fails.push('Swap media’s sheet wrote ' + (v.steps() - n0 - 1) + ' more undo steps before anything was swapped');
           FM.history.undo(); await v.sleep(100);
           const ls = FM.history.lastStep || {};
           if (ls.label !== 'Add template' || ls.ed !== 's') fails.push('Undo names ' + JSON.stringify({ label: ls.label, ed: ls.ed }) + ', want Add template from Simple');
@@ -203245,7 +203282,7 @@
     });
   });
 
-  test('simple P3 · Extras leaves Full’s Add menu alone: in Full the Add sheet still opens on the tab Full last left it on, with its five tabs and Camera, Controller, Custom elements and Text in Elements; a Star still adds Full’s own shape (at the playhead, its full length, one step) and a Template tile still calls Full’s own insert (CONTROL: in Simple, Extras shows only three tabs)', { item: '980', budgetMs: 120000 }, async function () {
+  test('simple P3 · Extras leaves Full’s Add menu alone: in Full the Add sheet still opens on the tab Full last left it on, with its five tabs and Camera, Controller, Custom elements and Text in Elements; a Star still adds Full’s own shape (at the playhead, its full length, one step) and a Template tile still calls Full’s own insert (CONTROL: in Simple, Extras shows only two tabs, Elements and Shape, since #1243 S21)', { item: '980', budgetMs: 120000 }, async function () {
     smNeedP2();
     const mem0 = smXMem();
     try {
@@ -203253,11 +203290,11 @@
       await atPhoneWidth(async function () {
         await smP2((W, H) => [smPic('B', 3, 3, W, H), smPic('A', 0, 3, W, H)], async function (v) {
           await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: smXPack([smT('Hi', 0, 1, v.W, v.H)]) }] }, async function () {
-            /* CONTROL: Simple's Extras is three tabs, and it is left on Template */
+            /* CONTROL: Simple's Extras is two tabs since #1243 S21 (his templates have their own tool), and it is left on Shape */
             FM.time = 1;
             const am = await smXOpen(v);
-            if (smXTabs(am).join() !== 'object,shape,template') throw new Error('CONTROL: Simple’s Extras shows ' + smXTabs(am).join());
-            await smXTab(v, 'template');
+            if (smXTabs(am).join() !== 'object,shape') throw new Error('CONTROL: Simple’s Extras shows ' + smXTabs(am).join() + ', want object,shape');
+            await smXTab(v, 'shape');
             await smXClose(v);
             FM.editor.apply('full', { force: true, quiet: true }); await v.sleep(150);
             FM.selectLayer(null); FM.time = 1;
@@ -203301,6 +203338,99 @@
         });
       }, 380);
     } finally { smXMemPut(mem0); }
+  });
+
+  /* ── #1243 S21: TEMPLATES IN SIMPLE. His words, 8 Nov: "a template section, which we have templates, so we could integrate that as well
+     into the simple mode." 1243-R (a) row 10 and decision 4: their own project-row tool opening a panel of tiles, one home (Extras gives
+     its Template tab up). The panel is Extras' own (the Add sheet on a phone, the left band on a PC: the 1280×800 Extras test above walks
+     the band, the step and Swap media); these two are the phone, and the empty line. The library is stubbed by smXLib, as above. ── */
+  test('1243 S21 · at 380 Templates is the last tool of the project row, drawn as his Stacked cards, and raises the Add sheet with his saved templates alone: two tiles named as text (a name with markup in it stays text), each no wider than a third of the sheet’s grid (the size a picture is beside eight others, never two stretched across it), nothing written until one is tapped, and closing it with nothing picked gives the project row back; a tap adds that template in ONE step labelled Add template, the sheet goes down and the line names it with Swap media (CONTROL: at the same moment Clips › Extras shows Elements and Shape)', { item: '980', budgetMs: 120000 }, async function () {
+    smNeedP2();
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smPic('B', 3, 3, W, H), smPic('A', 0, 3, W, H)], async function (v) {
+        const bar = () => smXPack([FM.makeLayer('shape', { name: 'Bar', shape: 'rect', x: v.W / 2, y: v.H * 0.8, shapeW: 120, shapeH: 20, fill: '#222', start: 0, duration: 2 })]);
+        const evil = '<img src=x onerror="window.__smTplXss=1">Intro';
+        await smXLib({ elements: [{ id: 'eLT', name: 'Lower third', pack: bar() }], templates: [{ id: 'tP', name: 'Promo', pack: bar() }, { id: 'tX', name: evil, pack: bar() }] }, async function () {
+          const fails = [], doc0 = v.doc(), n0 = v.steps(), mode = () => document.getElementById('sm-bar').getAttribute('data-mode');
+          FM.time = 1;
+          /* CONTROL: Clips › Extras at this moment is Elements and Shape */
+          let am = await smXOpen(v);
+          if (smXTabs(am).join() !== 'object,shape') throw new Error('CONTROL: Clips › Extras shows the tabs ' + smXTabs(am).join() + ', want object,shape');
+          await smXClose(v);
+          FM.simpleTools._reset(); FM.selectLayer(null); await v.sleep(80);
+          const row = Array.from(document.querySelectorAll('#sm-tools .sm-tool')).map(b => b.dataset.tool);
+          if (row[row.length - 1] !== 'templates') fails.push('the project row is ' + row.join(',') + ', want Templates last');
+          const tt = smTool('templates');
+          if (!tt) throw new Error('380: ' + fails.concat('no Templates tool on the project row').join(' · '));
+          const face = tt.querySelector('.sm-tool-l');
+          if (!face || face.textContent !== 'Templates') fails.push('the tool’s face reads ' + JSON.stringify(face && face.textContent) + ', want Templates');
+          const ico = tt.querySelector('svg.sm-ico'), ref = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          ref.innerHTML = (FM.ICON && FM.ICON.template) || 'none';
+          if (!ico || ico.innerHTML !== ref.innerHTML) fails.push('the tool is not drawn as the Stacked cards (FM.ICON.template)');
+          tt.click(); await v.sleep(220);
+          am = smXMenu();
+          if (!am || !document.getElementById('add-sheet').classList.contains('open')) throw new Error('380: ' + fails.concat('Templates did not raise the Add sheet').join(' · '));
+          if (smXTabs(am).join() !== 'template') fails.push('Templates shows the tabs ' + smXTabs(am).join() + ', want the Template tab alone');
+          if (mode() !== 'panel') fails.push('with Templates up the bar is in mode “' + mode() + '”, want panel (one menu at a time)');
+          const cards = smXCards(am), names = cards.map(c => c.title);
+          if (names.join(' | ') !== 'Promo | ' + evil) fails.push('Templates holds ' + JSON.stringify(names) + ', want his two templates');
+          const ev = smXCard(am, evil), lb = ev && ev.querySelector('.addmenu-lbl');
+          if (ev && (!lb || lb.textContent !== evil || lb.children.length)) fails.push('a template’s name went in as markup, not as text');
+          if (window.__smTplXss) fails.push('a template’s name ran as markup');
+          /* #1243 F4's size (his "make it like the size it should be"): a third of the grid at most, as a picture is beside eight others;
+             two stretched over the sheet (its two-column fill) are half of it each */
+          const gw = am.querySelector('.addmenu-body .addmenu-grid') ? am.querySelector('.addmenu-body .addmenu-grid').getBoundingClientRect().width : 0;
+          if (!(gw > 200)) fails.push('the sheet’s grid is ' + Math.round(gw) + ' px wide, too narrow to measure against');
+          else cards.forEach(c => { const w = c.getBoundingClientRect().width; if (w > gw / 3 + 1) fails.push('the ' + String(c.title).slice(0, 12) + ' tile is ' + Math.round(w) + ' px wide, more than a third of the ' + Math.round(gw) + ' px grid'); });
+          if (v.doc() !== doc0 || v.steps() !== n0) fails.push('opening Templates wrote to the project');
+          await smXClose(v);
+          if (mode() !== 'project') fails.push('closing Templates left the bar in mode “' + mode() + '”, want the project row');
+          /* a tap: ONE step labelled Add template from Simple, the sheet down, and the line naming it with Swap media */
+          smTool('templates').click(); await v.sleep(220);
+          const promo = smXCard(smXMenu(), 'Promo');
+          if (!promo) throw new Error('380: ' + fails.concat('no Promo tile the second time').join(' · '));
+          promo.click(); await smXIdle(v);
+          const meta = FM.history._metaHere() || {};
+          if (v.steps() !== n0 + 1) fails.push('the tap made ' + (v.steps() - n0) + ' undo steps, want 1');
+          if (meta.label !== 'Add template' || meta.ed !== 's') fails.push('the step is ' + JSON.stringify({ label: meta.label, ed: meta.ed }) + ', want Add template from Simple');
+          if (!v.L('Bar')) fails.push('the template’s shape did not go in');
+          if (document.getElementById('add-sheet').classList.contains('open')) fails.push('the sheet stayed up after the pick');
+          let sw = null;
+          for (let i = 0; i < 40 && !sw; i++) { await v.sleep(60); sw = Array.from(document.querySelectorAll('#sm-say .sm-say-b')).filter(b => b.textContent === 'Swap media' && b.getAttribute('aria-disabled') === 'false')[0] || null; }
+          if (!sw) fails.push('after the pick the line says “' + v.say() + '” with ' + JSON.stringify(Array.from(document.querySelectorAll('#sm-say .sm-say-b')).map(b => b.textContent)) + ', want Swap media');
+          else if (v.say().indexOf('Promo') < 0) fails.push('the line does not name Promo: “' + v.say() + '”');
+          if (fails.length) throw new Error('380: ' + fails.join(' · '));
+        });
+      });
+    }, 380);
+  });
+
+  test('1243 S21 · at 380 with no template saved Templates says ONE short line under the Stacked cards, Save a project as a template from Home, as plain text with no paragraph under it (CONTROL: with one saved, its tile is there and no line)', { item: '980', budgetMs: 90000 }, async function () {
+    smNeedP2();
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smPic('A', 0, 3, W, H)], async function (v) {
+        const fails = [], one = smXPack([FM.makeLayer('shape', { name: 'Bar', shape: 'rect', x: v.W / 2, y: v.H * 0.8, shapeW: 120, shapeH: 20, fill: '#222', start: 0, duration: 2 })]);
+        const open = async () => { const t = smTool('templates'); if (!t) throw new Error('380: no Templates tool on the project row'); t.click(); await v.sleep(220); return smXMenu(); };
+        /* CONTROL: one template saved is its tile, and no empty line */
+        await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: one }] }, async function () {
+          const am = await open();
+          if (!am || !smXCard(am, 'Promo') || am.querySelector('.am-empty')) throw new Error('CONTROL: with one template saved Templates shows ' + (am ? JSON.stringify(smXCards(am).map(c => c.title)) + (am.querySelector('.am-empty') ? ' and an empty line' : '') : 'nothing'));
+          await smXClose(v);
+        });
+        FM.simpleTools._reset(); FM.selectLayer(null); await v.sleep(60);
+        await smXLib({ templates: [] }, async function () {
+          const am = await open(), box = am && am.querySelector('.am-empty');
+          if (!box) throw new Error('380: with none saved Templates shows no line (' + (am ? smXCards(am).length + ' tiles' : 'no menu') + ')');
+          const t = box.querySelector('.am-empty-title'), ps = box.querySelectorAll('p'), mk = box.querySelector('.am-empty-mark');
+          if (!t || t.textContent !== 'Save a project as a template from Home') fails.push('the line reads ' + JSON.stringify(t && t.textContent) + ', want Save a project as a template from Home');
+          if (t && t.children.length) fails.push('the line is not plain text');
+          if (ps.length) fails.push('a paragraph stands under the line: ' + JSON.stringify(Array.from(ps).map(p => p.textContent.slice(0, 40))));
+          if (!mk || !mk.firstElementChild) fails.push('no drawing above the line');
+          await smXClose(v);
+        });
+        if (fails.length) throw new Error('380: ' + fails.join(' · '));
+      });
+    }, 380);
   });
 
   test('simple P3 · Extras an sm.unit group moves as one: its later members ride the clip of its earliest one even past a cut, Stay put on one takes only that one out, and the next one leads when the first is gone (CONTROL: the same layers in a plain group ride their own start clips); the pack route strips main, tail, mute mode, author, pick and a transition, keeping a template’s Stay put, and the duplicate route is as it was', { item: '980', budgetMs: 60000 }, async function () {
@@ -205397,9 +205527,9 @@
   /* N5 · S15 IN THE PC BAND. Red on v18.36: the six tools share the 371 px band at about 62 px each, never scrolling. #1243 S12 (R9) put Look
      on the row: seven tools of at least 64 px (448) never fit the band, which is at most 420 px (styles.css --insp-w), so the old 1680×1050
      half (six tools spread to 70 px with no fade) has nothing left to measure, and both windows must now scroll. #1243 S14 put Ask & edit
-     first on the row: eight tools (512 px). CONTROL: the band at 1680×1050 is wider than at 1280×800, so the two halves measure two
-     different bands. */
-  test('1243 R4 · S15 in the PC band the project row scrolls when its tools overflow: with Ask & edit and Look on it its eight tools overflow the band at 1280×800 and at 1680×1050, every tool at least 64 px, the end fade on, and the last pressable once the row is scrolled to its end (CONTROL: the band at 1680×1050 is wider than at 1280×800)', { item: '1243', budgetMs: 90000 }, async function () {
+     first on the row: eight tools (512 px). #1243 S21 put Templates last: nine tools (576 px). CONTROL: the band at 1680×1050 is wider
+     than at 1280×800, so the two halves measure two different bands. */
+  test('1243 R4 · S15 in the PC band the project row scrolls when its tools overflow: with Ask & edit, Look and Templates on it its nine tools overflow the band at 1280×800 and at 1680×1050, every tool at least 64 px, the end fade on, and the last pressable once the row is scrolled to its end (CONTROL: the band at 1680×1050 is wider than at 1280×800)', { item: '1243', budgetMs: 90000 }, async function () {
     smNeedP2();
     const got = {};
     await smHintKeep('1', async function () {
@@ -205420,10 +205550,10 @@
     if (!a || !b) throw new Error('setup: a window did not run: ' + JSON.stringify(got));
     if (!(b.band > a.band + 20)) throw new Error('CONTROL: the band at 1680×1050 (' + Math.round(b.band) + ' px) is not wider than at 1280×800 (' + Math.round(a.band) + ' px), so the two windows measure one band');
     for (const [at, g] of [['1280×800', a], ['1680×1050', b]]) {
-      if (g.n !== 8 || g.tools.split(',').indexOf('look') < 0 || g.tools.split(',')[0] !== 'ai') fails.push(at + ': the project row holds ' + g.tools + ', want eight tools, Ask & edit first, with Look');
+      if (g.n !== 9 || g.tools.split(',').indexOf('look') < 0 || g.tools.split(',')[0] !== 'ai' || g.tools.split(',')[8] !== 'templates') fails.push(at + ': the project row holds ' + g.tools + ', want nine tools, Ask & edit first, with Look, Templates last');
       if (g.ws.some(x => x < 63.5)) fails.push(at + ': the project tools are squeezed to ' + f(g.ws) + ' px, under 64');
       if (!g.run) { fails.push(at + ': the project row has no strip of its own to scroll'); continue; }
-      if (!(g.over > 1)) fails.push(at + ': the eight tools fit the band (' + Math.round(g.over) + ' px over), so nothing is cut');
+      if (!(g.over > 1)) fails.push(at + ': the nine tools fit the band (' + Math.round(g.over) + ' px over), so nothing is cut');
       if (g.fades.indexOf('sm-more-e') < 0) fails.push(at + ': no end fade while tools lie past the band’s edge (' + g.fades.join(',') + ')');
       if (!g.last) fails.push(at + ': scrolled to its end, the last tool is not pressable');
     }
@@ -211572,6 +211702,146 @@
     }
     if (fails.length) throw new Error(fails.join(' · ') + ' — his words: “There shouldn’t be any explanations like that… not, you know, constantly there”');
     } finally { _isoK.put(); }
+  });
+
+  /* #1243 ST2 — his words: "with the simple editor and complex editor switcher button, you should make it so that it actually says swap
+     editor. Like, it should have text above the swapper button. Like, so you should push the swapper button down a bit, and then it should
+     be text that says swap editor. And then you can just press that to swap it." (Built on land/e1 on 24 Nov; ported lock-clean.) */
+  test('1243 ST2 · the Editor’s switch has the words Swap editor right above it — on the closed bar and inside the open block — inside the bar, over the switch, and a tap on the words swaps the editor, at 380 and 1280 (CONTROL: a tap on the switch itself asks the same)', { item: '1243', budgetMs: 90000 }, async function () {
+    smNeedEditor();
+    await editorWithShape(async function () {
+      await with945(async function () {
+        const dlg = document.getElementById('canvas-dialog'), mode0 = FM.editor.mode();
+        let unReq = null;
+        const above = function (where, lab, sw, box) {
+          if (!lab || (lab.textContent || '').trim() !== 'Swap editor') throw new Error(where + ': there are no words Swap editor above the switch (' + (lab ? '“' + lab.textContent.trim() + '”' : 'none') + ') — his words: “it should have text above the swapper button… text that says swap editor”');
+          const l = lab.getBoundingClientRect(), s = sw.getBoundingClientRect(), b = box.getBoundingClientRect();
+          if (!(l.height > 0 && s.height > 0)) throw new Error(where + ': setup: the words or the switch have no box');
+          if (l.bottom > s.top + 0.5) throw new Error(where + ': the words (' + R978(l) + ') are not above the switch (' + R978(s) + ')');
+          if (!(Math.min(l.right, s.right) - Math.max(l.left, s.left) > 4)) throw new Error(where + ': the words (' + R978(l) + ') are not over the switch (' + R978(s) + ')');
+          [l, s].forEach(function (r) { if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5 || r.left < b.left - 0.5 || r.right > b.right + 0.5) throw new Error(where + ': ' + R978(r) + ' runs out of its bar ' + R978(b)); });
+        };
+        const look = async function (label) {
+          window.__fmStep = '1243 ST2: ' + label;
+          FM.openCanvasDialog({ block: 'none' }); await entranceDone(dlg); await land945();
+          try {
+            const bar = document.getElementById('cv-ed-bar'), sw = bar.querySelector('.ed-sw'), lab = bar.querySelector('.ed-swap-l');
+            if (!sw) throw new Error(label + ': setup: no switch on the Editor bar');
+            above(label + ', the closed bar', lab, sw, bar);
+            const r = bar.getBoundingClientRect();
+            if (r.height > 66) throw new Error(label + ': the words made the Editor bar ' + Math.round(r.height) + ' px tall — the switch is pushed down inside the 64 px bar, not the bar grown');
+            const asked = [];
+            unReq = stub1132(FM.editor, 'request', function (to) { asked.push(to); return Promise.resolve(false); });
+            const lr = lab.getBoundingClientRect(), at = document.elementFromPoint(lr.left + lr.width / 2, lr.top + lr.height / 2);
+            if (!at || !lab.contains(at)) throw new Error(label + ': the words are covered by ' + (at && (at.id || at.className)));
+            lab.click(); await sleep(30);
+            if (asked.length !== 1) throw new Error(label + ': a tap on the words Swap editor did not ask to swap (' + asked.length + ' asks) — his words: “you can just press that to swap it”');
+            if (dlg.classList.contains('cv-ed-big')) throw new Error(label + ': a tap on the words opened the explanation instead of swapping');
+            sw.click(); await sleep(30);
+            if (asked.length !== 2 || asked[1] !== asked[0]) throw new Error(label + ': CONTROL: a tap on the switch itself did not ask the same (' + asked.join(', ') + ')');
+            unReq(); unReq = null;
+            document.getElementById('cv-ed-what').click(); await land945();
+            const body = document.getElementById('cv-ed-body');
+            above(label + ', the open block', body.querySelector('.ed-swap-l'), body.querySelector('.ed-sw.big'), body);
+          } finally { if (unReq) { unReq(); unReq = null; } FM.closeCanvasDialog(); await sleep(60); }
+        };
+        try {
+          await atPhoneWidth(function () { return look('380'); }, 380);
+          await atWideWidth(function () { return look('1280'); }, 1280);
+          /* and for real, once: the words swap the editor */
+          await atPhoneWidth(async function () {
+            FM.openCanvasDialog({ block: 'none' }); await entranceDone(dlg); await land945();
+            const want = FM.editor.mode() === 'simple' ? 'full' : 'simple';
+            document.querySelector('#cv-ed-bar .ed-swap-l').click();
+            for (let i = 0; i < 40 && FM.editor.mode() !== want; i++) await sleep(50);
+            if (FM.editor.mode() !== want) throw new Error('a tap on the words Swap editor did not swap the editor (still ' + FM.editor.mode() + ')');
+          }, 380);
+        } finally {
+          try { FM.closeCanvasDialog(); } catch (e) {}
+          try { if (FM.editor.mode() !== mode0) FM.editor.set(mode0, { quiet: true }); } catch (e) {}
+          await sleep(120);
+        }
+      });
+    });
+  });
+
+  /* #1243 ST3 (BUG) — his words: "And also, when you swap it, it shouldn't boot you out of the settings menu. Because it currently does that,
+     it boots you out of it." Pick A: stay open and peek (the morph plays at once behind a cog that eases back for a moment). (Built on
+     land/e1 on 24 Nov; ported lock-clean: the peek's transitions hang on its own classes, so the cog at rest is unchanged.) */
+  test('1243 ST3 · swapping editors from the cog leaves Settings open — the editor changes behind it with its morph starting at once while the cog eases back, and a second tap swaps back with the cog still up, at 380 and 1280 (CONTROL: the cog’s Cancel still closes it)', { item: '1243', budgetMs: 120000 }, async function () {
+    smNeedEditor();
+    await editorWithShape(async function () {
+      const run = async function (label) {
+        await smCog(async function (c) {
+          window.__fmStep = '1243 ST3: ' + label;
+          FM.closeCanvasDialog(); await c.sleep(80);
+          await c.open({ block: 'none' });
+          for (let round = 1; round <= 2; round++) {
+            const m0 = FM.editor.mode(), sw = document.querySelector('#cv-ed-bar .ed-sw');
+            if (!sw) throw new Error(label + ': setup: no switch on the Editor bar');
+            let morph = false, peeked = false;
+            const panel = document.getElementById('timeline-panel');
+            /* the switch's animation, read from the records (a morph's layer can come and go between two callbacks): the morph's
+               #ed-morph, or — with nothing to fly — the crossfade it falls back to (#timeline-panel.ed-xfade) */
+            const mo = new MutationObserver(function (recs) {
+              recs.forEach(function (r) {
+                if ([].some.call(r.addedNodes || [], function (n) { return n.id === 'ed-morph'; })) morph = true;
+                if (r.target === panel && panel.classList.contains('ed-xfade')) morph = true;
+              });
+              if (c.dlg.classList.contains('cv-peek')) peeked = true;
+            });
+            mo.observe(document.body, { childList: true, subtree: false });
+            mo.observe(c.dlg, { attributes: true, attributeFilter: ['class'] });
+            if (panel) mo.observe(panel, { attributes: true, attributeFilter: ['class'] });
+            try {
+              sw.click();
+              await c.sleep(900);
+            } finally { mo.disconnect(); }
+            const where = label + ', swap ' + round;
+            if (FM.editor.mode() === m0) throw new Error(where + ': setup: the switch did not swap the editor (still ' + m0 + ')');
+            if (c.dlg.classList.contains('hidden')) throw new Error(where + ': swapping closed Settings — his words: “when you swap it, it shouldn’t boot you out of the settings menu”');
+            if (!morph) throw new Error(where + ': the editor changed behind the cog with no morph to see (pick A: it plays at once, behind the cog)');
+            if (!peeked) throw new Error(where + ': the cog never eased back (cv-peek) — the morph played behind the full dim, where it cannot be seen');
+            if (c.dlg.classList.contains('cv-peek') || c.dlg.classList.contains('cv-peek-back')) throw new Error(where + ': 900 ms on, the cog is still eased back');
+            if (document.getElementById('ed-morph')) throw new Error(where + ': 900 ms on, the morph is still on screen');
+          }
+          document.getElementById('cv-cancel').click(); await c.sleep(120);
+          if (!c.dlg.classList.contains('hidden')) throw new Error(label + ': CONTROL: the cog’s Cancel did not close it');
+        });
+      };
+      await atPhoneWidth(function () { return run('380'); }, 380);
+      await atWideWidth(function () { return run('1280'); }, 1280);
+    });
+  });
+
+  /* #1243 ST4 — his words: "And then also, when you expand it and it has the explanation, get rid of the text that says you're in full or
+     you're in simple, because no shit. It's pretty obvious what you're in. And make it so it says best for a quick video, or if you're new
+     to editing, not if you've never edited." (Built on land/e1 on 24 Nov.) */
+  test('1243 ST4 · the open Editor block no longer says You’re in Simple or Full, nor You’re here, in either editor, and Simple’s line ends Best for a quick video, or if you’re new to editing — never never edited — at 380 and 1280 (CONTROL: the card of the editor he is in is still marked by its lit edge)', { item: '1243', budgetMs: 90000 }, async function () {
+    smNeedEditor();
+    const look = async function (label) {
+      await smCog(async function (c) {
+        for (const m of ['full', 'simple']) {
+          const where = label + ', in ' + m;
+          window.__fmStep = '1243 ST4: ' + where;
+          if (FM.editor.mode() !== m) { FM.editor.set(m, { quiet: true }); await c.sleep(80); }
+          FM.closeCanvasDialog(); await c.sleep(60);
+          await c.open({ block: 'none' });
+          document.getElementById('cv-ed-what').click(); await c.sleep(520); await c.land();
+          if (c.big() !== 'editor') throw new Error(where + ': setup: the explanation did not open');
+          const ed = document.getElementById('cv-editor'), text = ed.textContent.replace(/\s+/g, ' ');
+          if (/You[’']re in|You[’']re here/.test(text)) throw new Error(where + ': the block still says “' + (text.match(/You[’']re (in|here)[^.]{0,12}/) || [''])[0] + '” — his words: “get rid of the text that says you’re in full or you’re in simple, because no shit”');
+          const sp = ed.querySelector('.ed-opt[data-k="simple"] p');
+          if (!sp || !/Best for a quick video, or if you’re new to editing\.$/.test(sp.textContent.trim()) || /never edited/.test(sp.textContent)) throw new Error(where + ': Simple’s line reads “' + (sp && sp.textContent) + '” — his words: “best for a quick video, or if you’re new to editing, not if you’ve never edited”');
+          const here = ed.querySelector('.ed-opt.here');
+          if (!here || here.dataset.k !== m) throw new Error(where + ': CONTROL: the card of the editor he is in is not marked (' + (here && here.dataset.k) + ')');
+          const bc = getComputedStyle(here).borderTopColor, oc = getComputedStyle(ed.querySelector('.ed-opt:not(.here)')).borderTopColor;
+          if (bc === oc) throw new Error(where + ': CONTROL: the current editor’s card has the same edge as the other (' + bc + ')');
+        }
+      });
+    };
+    await atPhoneWidth(function () { return look('380'); }, 380);
+    await atWideWidth(function () { return look('1280'); }, 1280);
   });
 
   /* #1243 G9 — his words: "you have the friends button with like a plus. In the top left in there, get rid of that. We do not

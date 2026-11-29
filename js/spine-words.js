@@ -32,8 +32,10 @@ window.FM = window.FM || {};
       simple: 'Simple', full: 'Full', title: 'Editor',
       toSimple: 'Switch to Simple editor', toFull: 'Switch to Full editor',   // the switch names its ACTION (§8.10 item 1)
       liveSimple: 'Simple editor', liveFull: 'Full editor',                   // the polite live region after a switch
-      what: 'What should you use?', youreIn: 'You’re in ', here: 'You’re here',
-      simpleText: 'Clips one after another, with text, captions and music. Gaps close up by themselves. Best for a quick video, or if you’ve never edited.',
+      swap: 'Swap editor',   // #1243 ST2, his words: "it should have text above the swapper button… text that says swap editor"
+      what: 'What should you use?',   // #1243 ST4: "You’re in …" and "You’re here" went ("get rid of the text that says you're in full or you're in simple")
+      /* #1243 ST4, his words: "make it so it says best for a quick video, or if you're new to editing, not if you've never edited" */
+      simpleText: 'Clips one after another, with text, captions and music. Gaps close up by themselves. Best for a quick video, or if you’re new to editing.',
       fullText: 'Everything FreeMotion does: layers anywhere, keyframes, masks, 3D and every effect. For animation, and anything Simple can’t do.',
       note: 'Same project in both. Nothing is converted, and you can switch back any time.',
       /* (firstSimple, the first arrival's toast, went with #1255's 20:53 follow-up: no explanations that show by themselves) */
@@ -346,7 +348,10 @@ window.FM = window.FM || {};
       addEffect: 'Add effect', addEffectTitle: 'Add effect to the selected item',
       /* Phase 3 · Clips › Extras (queue 980, DESIGN §8.5 "Clips: Add clips · … · Extras", D21 A): Clips opens a short list; Extras shows
          his saved elements, the shapes and his templates (the Add menu's own tabs) */
-      clipsTitle: 'Add clips, or shapes, elements and templates', addClips: 'Add clips', extras: 'Extras', extrasTitle: 'Shapes, saved elements and templates',
+      clipsTitle: 'Add clips, or shapes and elements', addClips: 'Add clips', extras: 'Extras', extrasTitle: 'Shapes and saved elements',
+      /* #1243 S21: templates have their own tool on the project row (his words, 8 Nov: "a template section… integrate that as well into
+         the simple mode"); with none saved, one short line says where they come from; after one goes in, Swap media opens Insert your Media */
+      templates: 'Templates', templatesTitle: 'Templates you saved', tplNone: 'Save a project as a template from Home', tplSwap: 'Swap media',
       extrasNoElements: 'No elements yet', extrasElement: 'Element',
       extrasElementsHow: 'An element is a piece you build once and drop into any video — a title, a logo, a lower third. To make one, open Full, select its layers and choose ⋯ › Save selection as element.'
     },

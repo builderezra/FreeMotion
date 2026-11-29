@@ -9759,7 +9759,7 @@ window.FM = window.FM || {};
       /* THE THIRD BLOCK (Simple mode, his rule of 1 Oct: "the option to switch between the two editors should be in the settings
          cog, making a third section in there … stays small unless you want the explanation"). Small: one switch and a "What should
          you use?" button. Big: the explanation. Same pair rule: one block big, the others small (DESIGN.md §6.1). */
-      let cvEd = null, cvEdBar = null, cvEdBody = null, cvEdSwitched = false;
+      let cvEd = null, cvEdBar = null, cvEdBody = null;
       const cvEdOn = () => !!(FM.editor && FM.editor.enabled && FM.editor.enabled());
       const ED_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M8 14h5M8 10v9"/></svg>';
       const ED_PIC = { simple: '<svg viewBox="0 0 64 34" aria-hidden="true"><rect x="1" y="13" width="19" height="11" rx="2" fill="currentColor" opacity=".9"/><rect x="22" y="13" width="14" height="11" rx="2" fill="currentColor" opacity=".9"/><rect x="38" y="13" width="25" height="11" rx="2" fill="currentColor" opacity=".9"/><rect x="5" y="4" width="22" height="6" rx="3" fill="currentColor" opacity=".45"/><rect x="1" y="27" width="62" height="5" rx="2.5" fill="currentColor" opacity=".3"/></svg>',
@@ -9794,14 +9794,42 @@ window.FM = window.FM || {};
           e.stopPropagation();
           const to = FM.editor.mode() === 'simple' ? 'full' : 'simple';
           if (!(await FM.editor.request(to, { from: 'cog' }))) return;
-          cvEdPaint(); cvEdSwitched = true;
-          /* D23 A: close, so he sees the new editor — unless Canvas holds picks he has not applied, or Friends is the big block
-             (he is in the middle of something there; closing would unmount it). DESIGN §21 F3: compare EVERY pending value with
-             the snapshot taken at open — cvSummary() leaves the background out, so a background pick was thrown away. */
-          const pending = cvPendingFp() !== cvOpenFp;
-          if (!pending && cvPairBig() !== 'friends') setTimeout(() => { if (!cvDialog.classList.contains('hidden')) cvClose(); }, 260);
+          cvEdPaint();
+          /* #1243 ST3 (BUG) — his words: "when you swap it, it shouldn't boot you out of the settings menu. Because it currently does
+             that, it boots you out of it." The cog STAYS OPEN (D23 A's close 260 ms later, never his own pick, is gone; so is its
+             reason to read the unapplied picks: nothing is thrown away when nothing closes), and he still sees the editor change:
+             pick A, stay open and peek — the dim and the blur ease off for a moment, the blocks go faint, the switch's morph plays
+             at once behind them (FM.editor.afterCogClose plays the morph the switch held, now rather than at a close that may never
+             come), and the cog comes back. */
+          cvPeek();
+          if (FM.editor && FM.editor.afterCogClose) { try { FM.editor.afterCogClose(); } catch (e) {} }
         });
         return b;
+      };
+      /* #1243 ST3: the peek — for the 440 ms the morph plays behind them the cog eases its dim and blur off and its blocks go faint
+         (styles.css #canvas-dialog.cv-peek), then eases back (.cv-peek-back, 220 ms). Both are classes of the moment only: at rest the
+         cog's style is exactly as before (the lock measures Full's cog at rest). Reduced motion: no peek (the switch lands at once). */
+      let cvPeekT = 0;
+      const cvPeek = () => {
+        if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        clearTimeout(cvPeekT);
+        cvDialog.classList.remove('cv-peek-back'); cvDialog.classList.add('cv-peek');
+        cvPeekT = setTimeout(() => {
+          cvDialog.classList.add('cv-peek-back'); cvDialog.classList.remove('cv-peek');
+          cvPeekT = setTimeout(() => cvDialog.classList.remove('cv-peek-back'), 220);
+        }, 440);
+      };
+      /* #1243 ST2 — his words: "with the simple editor and complex editor switcher button, you should make it so that it actually says
+         swap editor. Like, it should have text above the swapper button. Like, so you should push the swapper button down a bit, and
+         then it should be text that says swap editor. And then you can just press that to swap it." The words sit ABOVE the switch,
+         the switch under them (styles.css .ed-swap), and a tap on the words is a tap on the switch. The switch keeps its own name for
+         a screen reader (cvEdPaint: "Switch to …"), so the words are aria-hidden — said once, not twice. */
+      const edSwap = sw => {
+        const wrap = edEl('span', 'ed-swap'), lab = edEl('span', 'ed-swap-l', edW().swap || 'Swap editor');
+        lab.setAttribute('aria-hidden', 'true');
+        lab.addEventListener('click', e => { e.stopPropagation(); sw.click(); });
+        wrap.append(lab, sw);
+        return wrap;
       };
       const cvEdBuild = () => {
         if (cvEd) return;
@@ -9821,17 +9849,21 @@ window.FM = window.FM || {};
         what.setAttribute('aria-label', 'Open ' + (w.title || 'Editor')); what.title = w.what || 'What should you use?';
         what.innerHTML = CV_EXP_SVG;   // fixed string
         const why = edEl('div', 'ed-why'); why.id = 'cv-ed-why'; why.setAttribute('role', 'status'); why.setAttribute('aria-live', 'polite');
-        cvEdBar.append(edSwitch(false), edEl('span', 'ed-gap'), what);
+        cvEdBar.append(edSwap(edSwitch(false)), edEl('span', 'ed-gap'), what);   // #1243 ST2: "Swap editor" above the switch
         cvEdBody = edEl('div'); cvEdBody.id = 'cv-ed-body';
-        const now = edEl('div', 'ed-now'); now.append(edSwitch(true), Object.assign(edEl('span', 'ed-now-t'), { id: 'cv-ed-now' }));
-        cvEdBody.append(edEl('div', 'export-title', w.what || 'What should you use?'), now);
+        /* #1243 ST4 — his words: "when you expand it and it has the explanation, get rid of the text that says you're in full or you're in
+           simple, because no shit. It's pretty obvious what you're in." The "You're in …" line beside the big switch went; the words
+           Swap editor sit over the switch in its place (ST2), and the refusal line sits right under the switch it is about (the words
+           made the body taller, and at the foot of the cards a refusal fell below the open block's fold). */
+        const now = edEl('div', 'ed-now'); now.append(edSwap(edSwitch(true)));
+        cvEdBody.append(edEl('div', 'export-title', w.what || 'What should you use?'), now, why);
         ['simple', 'full'].forEach(k => {
           const o = edEl('div', 'ed-opt'); o.dataset.k = k;
           const pic = edEl('span'); pic.innerHTML = ED_PIC[k];   // fixed string
           const t = edEl('div'); t.append(edEl('b', '', k === 'simple' ? (w.simple || 'Simple') : (w.full || 'Full')), edEl('p', '', k === 'simple' ? w.simpleText : w.fullText));
           o.append(pic.firstChild, t); cvEdBody.append(o);
         });
-        cvEdBody.append(edEl('p', 'ed-note', w.note || ''), why);
+        cvEdBody.append(edEl('p', 'ed-note', w.note || ''));
         cvEd.append(cvEdBar, cvEdBody);
         cvDialog.insertBefore(cvEd, cvApp || null);   // #1132: before App settings, so Tab meets App settings last, where the column ends
         cvEdBar.addEventListener('click', () => cvPairSwap('editor'));   // the bar away from the switch, and "What should you use?"
@@ -9843,12 +9875,8 @@ window.FM = window.FM || {};
         if (!cvEd) return;
         const w = edW(), m = FM.editor.mode(), to = m === 'full' ? (w.toSimple || 'Switch to Simple editor') : (w.toFull || 'Switch to Full editor');
         cvEd.querySelectorAll('.ed-sw').forEach(b => { b.dataset.mode = m; b.setAttribute('aria-label', to); b.title = to; });
-        const now = document.getElementById('cv-ed-now'); if (now) now.textContent = (w.youreIn || 'You’re in ') + (m === 'full' ? (w.full || 'Full') : (w.simple || 'Simple'));
-        cvEd.querySelectorAll('.ed-opt').forEach(o => {
-          const here = o.dataset.k === m; o.classList.toggle('here', here);
-          const b = o.querySelector('b'), t = b.querySelector('.ed-here'); if (t) t.remove();
-          if (here) b.append(edEl('span', 'ed-here', w.here || 'You’re here'));
-        });
+        /* #1243 ST4: the current editor's card keeps its accent edge (.ed-opt.here) and loses its "You're here" pill — same "no shit" */
+        cvEd.querySelectorAll('.ed-opt').forEach(o => { o.classList.toggle('here', o.dataset.k === m); });
       };
       if (FM.editor && FM.editor.onChange) FM.editor.onChange(cvEdPaint);
       /* A refusal is shown INSIDE the block, never as a toast under the dialog (the #921 S7 lesson, cvRoleNote below) */
@@ -9903,8 +9931,9 @@ window.FM = window.FM || {};
         const fps = Math.max(1, Math.min(120, parseInt(raw, 10) || 30));
         return (cvAspect === 'custom' ? 'Custom' : cvAspect) + ' · ' + sz.w + ' × ' + sz.h + ' · ' + fps + ' fps';
       };
-      /* Every value Apply would write, in one string (DESIGN §21 F3): the third block's switch closes the cog after a swap
-         only when nothing here is pending — cvSummary() leaves the background out, so it cannot be the judge. */
+      /* Every value Apply would write, in one string (DESIGN §21 F3) — cvSummary() leaves the background out, so it cannot be the
+         judge. It marks the closed Canvas bar's pending dot (#1132); the third block's switch read it too until #1243 ST3, when a
+         swap stopped closing the cog. */
       let cvOpenFp = '';
       const cvPendingFp = () => {
         const sz = cvCompute();
@@ -10191,7 +10220,8 @@ window.FM = window.FM || {};
          Friends block (which starts the room code's half hour, as closing the Share card does) and stops the width watch. */
       const cvClose = () => {
         cvPairSettle();
-        if (cvEdSwitched) { cvEdSwitched = false; if (FM.editor && FM.editor.afterCogClose) { try { FM.editor.afterCogClose(); } catch (e) {} } }   // §6.3: the held switch animation plays as the cog closes
+        /* (§6.3's held switch animation, played as the cog closed, plays at the switch since #1243 ST3: the cog stays open) */
+        clearTimeout(cvPeekT); cvDialog.classList.remove('cv-peek', 'cv-peek-back');
         friendsUnmount();
         cvWatchWidth(false);
         cvSrc = null; cvDialog.classList.remove('cv-side');
