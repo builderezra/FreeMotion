@@ -40,7 +40,7 @@ word in lower case. `list` takes files or folders.
 import hashlib, itertools, os, re, subprocess, sys
 
 SALT = b'fm-1264|'
-EXEMPT = {'CLAUDE.md': 'only he may have this file reworded: asked 24 Nov (#1264)'}
+EXEMPT = {}   # #1264: CLAUDE.md was the one exception until he had it reworded (29 Nov, the logger, with his yes); no file is exempt now
 ALLOW_FILE = os.path.join('tools', '.names-allow')
 BINARY = ('.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp3', '.m4a', '.wav', '.ogg', '.mp4', '.mov', '.webm', '.woff', '.woff2',
           '.ttf', '.otf', '.ico', '.zip', '.gz', '.pdf', '.psd', '.bin', '.wasm')
@@ -486,9 +486,10 @@ def self_test():
         put('CLAUDE.md', 'the look of zzq studio\n'); put('msg.txt', 'a message that says ZZQ STUDIO\n')
         found, exempt, read = scan_tree(d, None, os.path.join(d, 'msg.txt'))
         got = sorted((f, k) for f, _, k, _, _ in found)
-        want = sorted([('tracked.txt', 'name'), ('new/Zzq-Studio/notes.md', 'name'), ('pic.png', 'metadata'), ('pic.png', 'name'), ('the commit message', 'name'), ('msg.txt', 'name')])
+        # #1264 (29 Nov): no file is exempt any more, so CLAUDE.md is read like every other file and its name is a finding
+        want = sorted([('tracked.txt', 'name'), ('new/Zzq-Studio/notes.md', 'name'), ('pic.png', 'metadata'), ('pic.png', 'name'), ('the commit message', 'name'), ('msg.txt', 'name'), ('CLAUDE.md', 'name')])
         ok(got == want, 'the walk of a tree found %s, not %s' % (got, want))
-        ok([f for f, *_ in exempt] == ['CLAUDE.md'], 'the one exception is not listed apart from the findings')
+        ok(exempt == [], 'a file was set apart as an exception, and none is one since #1264: %r' % [f for f, *_ in exempt])
         only, _, _ = scan_tree(d, ['new'], None)
         ok([f for f, *_ in only] == ['new/Zzq-Studio/notes.md'], 'a folder named on the command line is not read as that folder and what is under it')
         # an OLD commit, as tools/rollback.sh would put it back: its own files (gone.txt is deleted from the tree now), minus the kept ones

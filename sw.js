@@ -22,6 +22,8 @@
  *     index.html already says, and it would go stale the moment a `?v=` bumped — the exact class of
  *     two-sources-of-truth bug this codebase keeps getting bitten by. The cache fills as the app loads,
  *     so the second launch is the offline-capable one.
+ *     ONE EXCEPTION (#1255): the new look's four font files, FONTS below, which no page may fetch before
+ *     the look is on. A fixed set of stamped files, held equal to the look's stylesheets by the suite.
  *
  * Nothing here touches IndexedDB or blob: URLs, so imported media is unaffected — that lives in
  * storage.js and never goes through fetch.
@@ -44,10 +46,50 @@ const STALE_KEY = 'served-stale-shell';
  * Nothing sets it in a real worker. */
 const NAV_BUDGET_MS = (typeof self.FM_NAV_TIMEOUT_MS === 'number' && self.FM_NAV_TIMEOUT_MS > 0) ? self.FM_NAV_TIMEOUT_MS : 8000;
 
+/* #1255 — THE NEW LOOK'S TYPEFACE IS FETCHED WHEN THE WORKER INSTALLS. A rule of the identity he chose (1255-PICKS.md 40):
+ * "Self-host both fonts and precache them in sw.js"; his yes to the files, 27 Nov: "Yes to the font".
+ * Newsreader (his one typeface for the look, 28 Nov: "just do newsreader", then "a") is four woff2 files in fonts/, declared ONLY by
+ * the new look's two generated stylesheets (tools/look/layout/fonts.css), which a page fetches only while New look (preview) is
+ * on, so no page ever asks for one with the preview off. A browser fetches a face only when text in it is first drawn: without
+ * this, the look switched on with no signal would draw in its fallbacks, and a latin-ext face would stay missing until a name
+ * with a character of its range (a ł, an ő) had once been shown online.
+ * Each address carries ?v= (the first ten hex of the file's sha256), so these are versioned assets like any other: the asset
+ * branch at the bottom answers them from this same cache, and they never go stale. The list is a second copy of the
+ * stylesheets' addresses, on purpose, and the suite holds the two equal ('1255 fonts' tests).
+ * NEVER FATAL, NEVER LONG: a font that cannot be fetched (no signal, a full disk) is skipped and the install goes on, the asset
+ * branch caching it the first time the look asks for it; one already cached is not fetched again; and the install waits for
+ * them at most NAV_BUDGET_MS (the app's own 8 s), so a network that never answers cannot hold a new worker back. A copy under
+ * fonts/ that this list no longer names is a superseded one and is deleted, as pruneSuperseded does for the page's files: the
+ * origin's storage is one budget, shared with his projects' media. */
+const FONTS = [
+  'fonts/newsreader-italic-latin-ext.woff2?v=bb24f6648f',
+  'fonts/newsreader-italic-latin.woff2?v=5dfcd10d24',
+  'fonts/newsreader-latin-ext.woff2?v=45683de03d',
+  'fonts/newsreader-latin.woff2?v=6e4f2958c3',
+];
+
+async function precacheFonts() {
+  const c = await caches.open(CACHE);
+  const want = new Set(FONTS.map((f) => new URL(f, self.location.href).href));
+  await Promise.all(Array.from(want).map(async (u) => {
+    try {
+      if (await c.match(u)) return;
+      const res = await fetch(u);
+      if (res && res.ok) await c.put(u, res);
+    } catch (_) { /* skipped: the asset branch caches it the first time the look asks for it */ }
+  }));
+  let keys = [];
+  try { keys = await c.keys(); } catch (_) { return; }
+  const dir = new URL('fonts/', self.location.href).href;
+  await Promise.all(keys.map((r) => (r.url.indexOf(dir) === 0 && !want.has(r.url) ? Promise.resolve(c.delete(r)).catch(() => {}) : null)));
+}
+
 self.addEventListener('install', (e) => {
   // Take over immediately. index.html reloads once on controllerchange (and deliberately skips that on
   // a first install), so waiting would only delay the worker by one launch for no benefit.
   self.skipWaiting();
+  // …once the new look's typefaces are in (#1255, above), for at most NAV_BUDGET_MS; nothing here can fail the install.
+  e.waitUntil(Promise.race([precacheFonts().catch(() => {}), new Promise((r) => setTimeout(r, NAV_BUDGET_MS))]));
 });
 
 self.addEventListener('activate', (e) => {

@@ -329,6 +329,11 @@ def map_value(val, ctx):
 SYS_FONT = re.compile(r'-apple-system|system-ui|BlinkMacSystemFont|"SF Pro|Segoe UI|\bInter\b|Helvetica|Arial|sans-serif', re.I)
 
 
+# #1255, his pick of 28 Nov ("alright just do newsreader", then "a": Newsreader for ALL text in the new look, menus, buttons and
+# times too): the face every re-pointed stack starts with. It was Instrument Sans (1255-PICKS.md 40) until then.
+UI_FACE = "'Newsreader', "
+
+
 def map_font(v, shorthand=False):
     """-> the font-family to re-emit (always, when one can be read: the cascade between family declarations is kept)."""
     if v.strip() in ('inherit', 'initial', 'unset'):
@@ -346,8 +351,8 @@ def map_font(v, shorthand=False):
         m = re.search(r'(?:\d+(?:\.\d+)?|\.\d+)(?:px|em|rem|%)(?:\s*/\s*[\w.%-]+)?\s+', v)
         if not m:
             return None
-        return "'Instrument Sans', " + v[m.end():].strip()
-    return "'Instrument Sans', " + v
+        return UI_FACE + v[m.end():].strip()
+    return UI_FACE + v
 
 
 def snap_r(px):
@@ -451,7 +456,7 @@ def emit_nodes(nodes, kf_map, indent=''):
                 if c in ('font', 'fontsh'):
                     v2 = map_font(v, c == 'fontsh')
                     if v2:
-                        STATS['fonts'] += 'Instrument' in v2 and 'Instrument' not in v
+                        STATS['fonts'] += 'Newsreader' in v2 and 'Newsreader' not in v
                         ds.append('font-family: %s%s' % (v2, imp))
                     continue
                 if c == 'radius':

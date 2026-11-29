@@ -21,10 +21,9 @@ html:root[data-ui="light"][data-theme] {
   --l-shadow-2: 0 6px 16px -10px rgba(60, 40, 20, .28);
   --l-shadow-3: 0 18px 40px -18px rgba(60, 40, 20, .32);
   --scrim: rgba(30, 24, 16, .34);
-  --font-ui: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-display: 'Newsreader', Georgia, serif;
+  /* --font-ui and --font-display: tools/look/layout/fonts.css, beside the face they name (#1255, self-hosted; both are Newsreader since 28 Nov) */
 }
-/* H1. TYPE: Instrument Sans for the whole UI (every stack is also re-pointed in lmin.py's TYPE block) */
+/* H1. TYPE: Newsreader for the whole UI (his pick, 28 Nov) (every stack is also re-pointed in lmin.py's TYPE block) */
 html:root[data-ui="light"][data-theme] body { font-family: var(--font-ui); }
 :where(html[data-ui="light"]) :where(button, input, select, textarea) { font-family: inherit; }
 

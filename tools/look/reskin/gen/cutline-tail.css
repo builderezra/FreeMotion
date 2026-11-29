@@ -41,8 +41,7 @@ html:root[data-ui="cutline"][data-theme] {
   --c-t1: #f5f0e8; --c-t2: #bdb4a8; --c-t3: #9a9084;
   --c-accent: #ff5a36; --c-accent-ink: #ff7656; --c-on-accent: #1d0904;
   --c-yellow: #f2c14e; --c-blue: #86b8dc; --c-danger: #ff5c7a; --c-success: #86d18f;
-  --font-ui: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --font-display: 'Newsreader', Georgia, serif;
+  /* --font-ui and --font-display: tools/look/layout/fonts.css, beside the face they name (#1255, self-hosted; both are Newsreader since 28 Nov) */
   background: #121110;
 }
 html:root[data-ui="cutline"][data-theme] body { background: #121110; font-family: var(--font-ui); }
@@ -269,7 +268,7 @@ html:root[data-ui="cutline"][data-theme] .tl-addrow-plus { color: #f5f0e8; backg
 html:root[data-ui="cutline"][data-theme] .hm-open-badge { background: #ebe4d8; background-image: none; color: #14110d; box-shadow: none; text-shadow: none; }
 /* L3. Director: the key button stays the accent; the links are dim ink, underlined */
 html:root[data-ui="cutline"][data-theme] :is(.ai-link, .ai-getkey) { color: #bdb4a8; text-decoration: underline; text-underline-offset: 2px; }
-/* L4. Simple tool bar labels: 11px (from 10) so Instrument Sans reads like today's face; the bar's height is unchanged */
+/* L4. Simple tool bar labels: 11px (from 10) so the look's face (Newsreader since 28 Nov) reads like today's; the bar's height is unchanged */
 html:root[data-ui="cutline"][data-theme] #sm-tools .sm-tool { font-size: 11px; }
 /* M1. The Simple editor's Extras sheet: the chosen tab is the paper chip, like every other Simple tray */
 html:root[data-ui="cutline"][data-theme] body.ed-simple .addmenu-tab.active { background: #ebe4d8; border-color: #ebe4d8; color: #14110d; }

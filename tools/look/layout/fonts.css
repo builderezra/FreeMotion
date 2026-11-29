@@ -1,0 +1,61 @@
+/* tools/look/layout/fonts.css: THE NEW LOOK'S ONE TYPEFACE, SELF-HOSTED (#1255). His pick, 28 Nov, in the logger chat after seeing
+   the two side by side: "alright just do newsreader", and asked whether he meant Newsreader for everything or only for names: "a".
+   So Newsreader draws ALL text in the new look, menus, buttons and times too; Instrument Sans (1255-PICKS.md 40's UI face) is gone.
+   THE FILES are in fonts/: the woff2 files Google Fonts' CSS2 API serves for Newsreader's variable faces (fonts.gstatic.com,
+   fetched with his yes, 28 Nov: "yes u can download it"): weight 200 to 800 and the optical-size axis 6 to 72, so small text is drawn
+   sturdier and large text finer by itself (font-optical-sizing is auto), upright and italic, the latin and latin-ext subsets only,
+   with the SIL Open Font License 1.1 beside them (fonts/OFL-Newsreader.txt). The rules below are the API's own, in its order, with
+   each address made relative to the stylesheet.
+   ONLY HERE, SO ONLY UNDER THE LOOK: build.py puts this file into the two generated stylesheets and nowhere else, and index.html
+   fetches those only while New look (preview) is on. With the preview off no face is declared, so not one font file is asked for.
+   With it on a face is fetched when text in it is first drawn (a latin-ext one only for a character of its range), and sw.js
+   fetches all four when it installs, so the look has them offline.
+   WEIGHTS: styles.css asks for 400 to 900 and the family is drawn from 200 to 800, so a 900 is drawn at 800.
+   ?v= IS THE FIRST TEN HEX OF THE FILE'S SHA-256: the promise sw.js's asset branch keeps (the bytes at that address never
+   change), and the suite checks every stamp against its file, so a replaced file cannot keep an old address.
+   The two names every rule uses (--font-ui, --font-display) live at the end; both are Newsreader now. */
+
+/* Newsreader italic 200 800, latin-ext */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/newsreader-italic-latin-ext.woff2?v=bb24f6648f') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Newsreader italic 200 800, latin */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: italic;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/newsreader-italic-latin.woff2?v=5dfcd10d24') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Newsreader normal 200 800, latin-ext */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/newsreader-latin-ext.woff2?v=45683de03d') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* Newsreader normal 200 800, latin */
+@font-face {
+  font-family: 'Newsreader';
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url('fonts/newsreader-latin.woff2?v=6e4f2958c3') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+html:root[data-ui="LOOK"][data-theme] {
+  --font-ui: 'Newsreader', Georgia, 'Times New Roman', serif;
+  --font-display: 'Newsreader', Georgia, serif;
+}

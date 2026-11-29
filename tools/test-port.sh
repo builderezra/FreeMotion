@@ -270,6 +270,16 @@ out="$(cd "$SF" && python3 tools/_srcfiles.py --worktree 2>&1)"; rc=$?
 ( cd "$SF" && sed -i 's/<p>body</<p>BODY</' index.html )
 out="$(cd "$SF" && python3 tools/_srcfiles.py --worktree 2>&1)"
 [ "$out" = "index.html" ] && ok "control: a real index.html change beside the bumps is app source" || bad "_srcfiles control: out=[$out]"
+# #1262 (28 Nov, the test audit, his yes): the new look's stylesheets are app source, and a look stamp that begins with a letter is a
+# bump, not a change (v18.59 changed only the look and was proved by nothing)
+( cd "$SF" && git checkout -q -- index.html && printf '<link rel="stylesheet" href="theme-cutline.css?v=0a1b2c3d4e">\n' >> index.html \
+  && printf 'a { color: red; }\n' > theme-cutline.css && git add -A && git commit -qm look \
+  && sed -i 's/theme-cutline\.css?v=0a1b2c3d4e/theme-cutline.css?v=fba671c1ce/' index.html )
+out="$(cd "$SF" && python3 tools/_srcfiles.py --worktree 2>&1)"
+[ -z "$out" ] && ok "a look stamp bump beginning with a letter is not app source" || bad "_srcfiles read a hex look stamp as app source: out=[$out]"
+( cd "$SF" && printf 'a { color: blue; }\n' > theme-cutline.css )
+out="$(cd "$SF" && python3 tools/_srcfiles.py --worktree 2>&1)"
+[ "$out" = "theme-cutline.css" ] && ok "the new look's stylesheet changed is app source (prove proves its tests)" || bad "_srcfiles missed theme-cutline.css: out=[$out]"
 
 echo "── spotcheck: a control that TIMED OUT on a healthy machine is the release's NO-CONTROL, not 'the machine' (review minor) ──"
 SC="$TMP/spot"; mkdir -p "$SC/tools" "$SC/tests" "$SC/js"

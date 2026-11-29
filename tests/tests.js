@@ -214028,4 +214028,360 @@
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });
+
+  /* ═══ #1255 · THE NEW LOOK'S ONE TYPEFACE, SELF-HOSTED ═══════════════════════════════════════════════════════════════════════
+   * His pick, 28 Nov, in the logger chat after seeing the two side by side: "alright just do newsreader", and asked whether he meant
+   * Newsreader for everything or only for names: "a". So Newsreader draws ALL text in the new look (1255-PICKS.md 40 had Instrument
+   * Sans for the UI and Newsreader for display; "Self-host both fonts and precache them in sw.js" stands). His yes to the files: 27 Nov
+   * "Yes to the font", 28 Nov "yes u can download it". The faces are four woff2 files in fonts/ (Google Fonts' own variable
+   * Newsreader, weight 200 to 800 with its optical size, upright and italic, latin and latin-ext), declared ONLY in
+   * tools/look/layout/fonts.css, so only in the look's two generated stylesheets, and sw.js fetches all four when it installs.
+   * Four promises: under Dark and Light the text is in Newsreader and drawn from its faces; with the look off not one font file is
+   * asked for; the worker holds every face for offline; every file in fonts/ is what its name says, with its licence. */
+  const font1255 = {
+    NAMES: ['newsreader-italic-latin-ext', 'newsreader-italic-latin', 'newsreader-latin-ext', 'newsreader-latin'],
+    first: function (el) { return (getComputedStyle(el).fontFamily.split(',')[0] || '').trim().replace(/^["']|["']$/g, ''); },
+    rest: function (el) { return getComputedStyle(el).fontFamily.split(',').slice(1).join(',').trim(); },
+    /* a line of text in EL's own font, or with its family set to FAMILY: placed absolutely, so no flex or grid around it squeezes it */
+    width: function (el, family) {
+      const s = document.createElement('span');
+      s.textContent = 'Hamburgefonstiv Quick 0123';
+      s.style.cssText = 'position:absolute;left:0;top:0;white-space:nowrap;visibility:hidden;pointer-events:none;letter-spacing:normal;';
+      if (family) s.style.fontFamily = family;
+      el.appendChild(s);
+      const w = s.getBoundingClientRect().width;
+      s.remove();
+      return w;
+    },
+    /* the @font-face rules in a stylesheet's text: [{ family, style, weight, display, url, range }] */
+    facesOf: function (css) {
+      const out = [];
+      String(css).replace(/@font-face\s*\{([^}]*)\}/g, function (all, body) {
+        const p = function (k) { const m = new RegExp('(?:^|;)\\s*' + k + '\\s*:\\s*([^;]+)').exec(body); return m ? m[1].trim() : ''; };
+        const u = /url\(\s*['"]?([^'")]+)['"]?\s*\)/.exec(p('src'));
+        out.push({ family: p('font-family').replace(/^['"]|['"]$/g, ''), style: p('font-style'), weight: p('font-weight'), display: p('font-display'), url: u ? u[1] : '', range: p('unicode-range') });
+        return all;
+      });
+      return out;
+    },
+    /* the first code point a unicode-range names: 0 for the latin subset, 0x100 for latin-ext */
+    start: function (range) { const m = /U\+([0-9A-Fa-f]+)/.exec(range || ''); return m ? parseInt(m[1], 16) : -1; },
+    sheets: async function () {
+      const out = {};
+      for (const f of ['theme-cutline.css', 'theme-light.css']) {
+        const r = await fetch(f + '?t=' + Date.now());
+        if (!r.ok) throw new Error('setup: ' + f + ' answered ' + r.status);
+        out[f] = font1255.facesOf(await r.text());
+      }
+      return out;
+    },
+    hex: async function (buf) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).map(function (b) { return b.toString(16).padStart(2, '0'); }).join(''); },
+    /* one character drawn 200 px high in FONT: per row its leftmost and rightmost dark pixel, and the longest run of inked rows
+       (the letter's body: the dot over an İ is a run of its own) */
+    ink: function (font, ch) {
+      const W = 320, Hh = 320, cv = document.createElement('canvas');
+      cv.width = W; cv.height = Hh;
+      const g = cv.getContext('2d', { willReadFrequently: true });
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, Hh); g.fillStyle = '#000'; g.font = font; g.textBaseline = 'alphabetic'; g.fillText(ch, 90, 270);
+      const d = g.getImageData(0, 0, W, Hh).data, rows = [];
+      for (let y = 0; y < Hh; y++) { let a = -1, b = -1; for (let x = 0; x < W; x++) if (d[(y * W + x) * 4] < 128) { if (a < 0) a = x; b = x; } rows.push(a < 0 ? null : [a, b]); }
+      let best = null, s = -1;
+      for (let y = 0; y <= Hh; y++) {
+        if (y < Hh && rows[y]) { if (s < 0) s = y; }
+        else if (s >= 0) { if (!best || y - 1 - s > best[1] - best[0]) best = [s, y - 1]; s = -1; }
+      }
+      return { rows: rows, top: best ? best[0] : -1, bottom: best ? best[1] : -1 };
+    },
+    /* the widest row at the letter's very top or foot over its middle stroke's width: a plain stem reads about 1, a serif 2 or more */
+    serif: function (k) {
+      const h = k.bottom - k.top, e = Math.max(2, Math.round(h * 0.06)), wd = function (y) { const r = k.rows[y]; return r ? r[1] - r[0] + 1 : 0; };
+      let end = 0;
+      for (let y = k.top; y <= k.top + e; y++) end = Math.max(end, wd(y));
+      for (let y = k.bottom - e; y <= k.bottom; y++) end = Math.max(end, wd(y));
+      const mid = [];
+      for (let y = Math.round(k.top + h * 0.35); y <= Math.round(k.top + h * 0.65); y++) mid.push(wd(y));
+      mid.sort(function (a, b) { return a - b; });
+      return h > 20 ? end / Math.max(1, mid[mid.length >> 1]) : NaN;
+    },
+    /* how far right the stroke's middle moves per row going up, from three quarters of its height to a quarter: about 0 upright */
+    slant: function (k) {
+      const h = k.bottom - k.top, c = function (y) { let s = 0, n = 0; for (let t = y - 2; t <= y + 2; t++) { const r = k.rows[t]; if (r) { s += (r[0] + r[1]) / 2; n++; } } return n ? s / n : NaN; };
+      const y1 = Math.round(k.top + h * 0.25), y2 = Math.round(k.top + h * 0.75);
+      return h > 20 ? (c(y1) - c(y2)) / (y2 - y1) : NaN;
+    },
+    /* does FAMILY, ahead of a fixed-width fallback, draw these two characters itself? A face that holds them sets a narrow one and
+       a wide one apart; one that does not leaves both to the fallback, whose every character is the same width */
+    covers: function (family, pair) {
+      const g = document.createElement('canvas').getContext('2d');
+      g.font = '40px "' + family + '", monospace';
+      return Math.abs(g.measureText(pair[0].repeat(8)).width - g.measureText(pair[1].repeat(8)).width) > 2;
+    },
+  };
+
+  /* (1) UNDER THE LOOK ALL TEXT IS NEWSREADER, DRAWN FROM ITS FACES (his pick, 28 Nov: "just do newsreader", then "a"). On a
+     phone's Home, Dark then Light: the page, a dock tab, a project's line and its name all compute to Newsreader; its latin upright
+     face is loaded by the page itself once Home has laid its text out; every one of the four faces the look's stylesheet declares
+     loads from fonts/ when asked with a character of its own range; and a line of text
+     in the tab's and the name's own font measures exactly as the same line in the face alone (so no letter fell back) and apart
+     from the line in its fallbacks.
+     CONTROLS: with the look off the same three texts are not in Newsreader; a family with no face measures exactly as its fallback.
+     FAILS BEFORE #1255 fonts: no face is declared, so the page loads none and the text measures as Georgia or the system font. */
+  test('1255 fonts · under Dark and under Light all text is Newsreader, his one typeface, drawn from its own faces: the page, a Home tab, a project’s line and its name, the face Home uses is loaded, every face the look declares loads from fonts/ when asked, and the text measures as its face, not its fallback (CONTROLS: with the look off the same text is not in Newsreader, and a family with no face measures exactly as its fallback)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, F = font1255, R = H.records(), bad = [];
+    const was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const tab = function () { return document.querySelector('#home-screen .hm-tabs .hm-tab'); };
+    try {
+      await atPhoneWidth(async function () {
+        /* CONTROL · the look off: the same text is today's, in neither family */
+        await H.setLook('');
+        await H.open();
+        FM.home.showTab('projects'); await sleep(250);
+        let card = (await H.draw({ open: R.open }, [])).open;
+        const off = [['the page', document.body], ['a Home tab', tab()], ['a project name', card.querySelector('.hm-name')]];
+        off.forEach(function (x) { if (!x[1]) throw new Error('setup: with the look off there is no ' + x[0] + ' to read'); });
+        if (off.some(function (x) { return /^Newsreader$/.test(F.first(x[1])); }))
+          throw new Error('CONTROL: with the look off the text is already in Newsreader (' + off.map(function (x) { return x[0] + ' ' + F.first(x[1]); }).join(', ') + '), so the families below could not be told from today’s');
+        for (const lk of ['cutline', 'light']) {
+          const who = lk === 'cutline' ? 'Dark' : 'Light';
+          await H.setLook(lk);
+          FM.home.showTab('projects'); await sleep(200);
+          card = (await H.draw({ open: R.open }, [])).open;
+          const name = card.querySelector('.hm-name'), tb = tab();
+          [['the page', document.body], ['a Home tab', tb], ['a project’s line', card.querySelector('.hm-line')]].forEach(function (x) {
+            if (!x[1] || F.first(x[1]) !== 'Newsreader') bad.push(who + ': ' + x[0] + ' is in ' + (x[1] ? F.first(x[1]) : 'nothing') + ', not Newsreader');
+          });
+          if (!name || F.first(name) !== 'Newsreader') { bad.push(who + ': a project’s name is in ' + (name ? F.first(name) : 'nothing') + ', not Newsreader'); continue; }
+          /* the faces Home draws with are loaded by the page itself: its text laid out, then the loads that started waited for */
+          name.getBoundingClientRect(); tb.getBoundingClientRect(); await sleep(60);
+          await document.fonts.ready;
+          [['Newsreader', 'the look’s']].forEach(function (x) {
+            const fs = Array.from(document.fonts).filter(function (f) { return f.family.replace(/["']/g, '') === x[0] && f.style === 'normal' && F.start(f.unicodeRange) === 0; });
+            if (!fs.length) bad.push(who + ': no latin upright face of ' + x[0] + ' is declared to the page');
+            else if (!fs.some(function (f) { return f.status === 'loaded'; }) || fs.some(function (f) { return f.status === 'error'; }))
+              bad.push(who + ': ' + x[1] + ' face, ' + x[0] + ', is ' + fs.map(function (f) { return f.status; }).join('/') + ' after Home laid out its text, not loaded');
+          });
+          /* every face THIS look's stylesheet declares loads from fonts/ when asked, with a character of its own range */
+          const link = look1255.link(lk), rules = link && link.sheet ? Array.from(link.sheet.cssRules).filter(function (r) { return r.type === 5; }) : [];
+          if (rules.length !== 4) bad.push(who + ': the look’s stylesheet declares ' + rules.length + ' faces, not 4');
+          for (const r of rules) {
+            const fam = r.style.getPropertyValue('font-family').replace(/["']/g, '').trim(), st = r.style.getPropertyValue('font-style');
+            const rs = F.start(r.style.getPropertyValue('unicode-range')), spec = st + ' ' + r.style.getPropertyValue('font-weight').split(' ')[0] + ' 16px "' + fam + '"', ch = rs > 0 ? 'ł' : 'A';
+            let got = [];
+            try { got = await document.fonts.load(spec, ch); } catch (e) { bad.push(who + ': ' + spec + ' with ' + ch + ' did not load: ' + e.message); continue; }
+            const hit = got.filter(function (f) { return f.family.replace(/["']/g, '') === fam && f.style === st && F.start(f.unicodeRange) === rs; });
+            if (!hit.length || hit.some(function (f) { return f.status !== 'loaded'; })) bad.push(who + ': asked for ' + spec + ' with ' + ch + ', the page has ' + (hit.length ? hit.map(function (f) { return f.status; }).join('/') : 'no such face'));
+          }
+          /* the text is DRAWN in its face, every letter of it: a line in the element's own font measures exactly as the same line in
+             the face alone (ahead of a fixed-width fallback, which any letter the face lacks would fall to), and apart from the line
+             in its fallbacks. Not merely apart: a face that holds only the spaces (its latin face pointed at the latin-ext file)
+             measured 177.1 px against the fallback's 180.6, while the real face measures 149.6 (27 Nov, a dock tab, 11 px 600) */
+          [['a Home tab', tb], ['a project’s name', name]].forEach(function (x) {
+            const el = x[1], back = F.rest(el), w = F.width(el), wb = F.width(el, back), wn = F.width(el, '"NoSuch1255", ' + back);
+            const wf = F.width(el, '"' + F.first(el) + '", monospace');
+            if (Math.abs(wn - wb) > 0.5) bad.push(who + ': CONTROL: a family with no face measures ' + wn.toFixed(1) + ' px, not its fallback’s ' + wb.toFixed(1) + ' px, so a width cannot tell a face from a fallback');
+            else if (Math.abs(w - wf) > 0.5) bad.push(who + ': ' + x[0] + ' measures ' + w.toFixed(1) + ' px in its own font and ' + wf.toFixed(1) + ' px in ' + F.first(el) + ' alone: some of its letters are not in the face and are drawn in the fallback');
+            else if (Math.abs(w - wb) < 3) bad.push(who + ': ' + x[0] + ' measures ' + w.toFixed(1) + ' px in ' + F.first(el) + ' and ' + wb.toFixed(1) + ' px in its fallback (' + back.slice(0, 40) + '): it is drawn in the fallback, not its face');
+          });
+        }
+      }, 380);
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (2) WITH THE LOOK OFF NOT ONE FONT FILE IS ASKED FOR. Judged on a launch of its own (rig921: a whole app on its own origin,
+     driven through tests/collab-agent.js's fonts1255), so nothing this frame did before can hide or fake a request: opened with
+     ?ui=now (the preview off, whatever is stored), its editor and then Home drawn and laid out, its record of requests read.
+     CONTROLS: the same launch with ?ui=cutline fetched Newsreader's latin face from fonts/ (so the record does show a font when
+     one is fetched), declares all four faces, and fetched nothing from another host; each record holds under the 250
+     entries a page keeps by default, so nothing fell off it.
+     FAILS if a face is declared anywhere the look is not (styles.css, index.html, a script): the launch with the look off fetches it. */
+  test('1255 fonts · with the look off a launch asks for no font file: an app of its own opened with the preview off, its editor and Home drawn, fetched nothing under fonts/ and no font file at all, and declares no Newsreader face (CONTROLS: the same launch with the look on fetched Newsreader’s latin face from fonts/ and nothing from another host, and each record had room for every request)', { item: '1255', budgetMs: 180000 }, async function () {
+    const R = rig921(), port = location.port;
+    const at = function (tag, ui) { return 'http://' + tag + '.localhost:' + port + '/index.html?fmtest=collab&fmwipe=1&ui=' + ui + '&tag=' + tag; };
+    const say = function (s) { return JSON.stringify({ ui: s.ui, entries: s.entries, fonts: s.fonts, files: s.fontFiles, foreign: s.foreign, faces: s.faces.length, rows: s.rows }).replace(/"/g, "'"); };
+    let off = null, on = null;
+    try {
+      await R.bootSrc('f1255off', at('f1255off', 'now'), 390, 844);
+      off = await R.rpc('f1255off', 'fonts1255');
+      R.drop('f1255off');
+      await R.bootSrc('f1255on', at('f1255on', 'cutline'), 390, 844);
+      on = await R.rpc('f1255on', 'fonts1255');
+    } finally { R.drop('f1255off'); R.drop('f1255on'); }
+    /* CONTROLS: the same launch under the look fetched the latin face (the record shows a font when one is fetched), and each
+       record has room left (nothing fell off it). Only these stop the test before the look off is judged: a fault that declares
+       a face where the look is not also adds one under the look, and must be reported as what it does with the look off */
+    if (on.ui !== 'cutline' || !on.rows) throw new Error('setup: the launch with ?ui=cutline is not under the look or drew no project name (' + say(on) + ')');
+    const missing = ['fonts/newsreader-latin.woff2'].filter(function (w) { return !on.fonts.some(function (f) { return f.indexOf(w + '?v=') === 0; }); });
+    if (missing.length) throw new Error('CONTROL: the same launch with the look on did not fetch ' + missing.join(', ') + ' (' + say(on) + '), so an empty record with the look off would prove nothing');
+    [['on', on], ['off', off]].forEach(function (x) { if (!(x[1].entries < 250)) throw new Error('CONTROL: the launch with the look ' + x[0] + ' recorded ' + x[1].entries + ' requests, the most a page keeps by default, so a request missing from it proves nothing'); });
+    if (off.ui !== null) throw new Error('setup: the launch with ?ui=now is under the look (' + off.ui + ')');
+    /* the look off */
+    const bad = [], was = 'with the look off the launch ';
+    if (off.fonts.length) bad.push(was + 'fetched ' + off.fonts.join(', ') + ' from fonts/');
+    if (off.fontFiles.length) bad.push(was + 'fetched the font file(s) ' + off.fontFiles.join(', '));
+    if (off.faces.length) bad.push(was + 'declares ' + off.faces.join(', '));
+    if (/Newsreader/.test([off.body, off.tab, off.name].join(' '))) bad.push(was + 'sets text in Newsreader (' + [off.body, off.tab, off.name].join(' | ') + ')');
+    if (off.foreign.length) bad.push(was + 'fetched from another host: ' + off.foreign.slice(0, 4).join(', '));
+    /* …and under the look: all four faces declared, nothing from another host */
+    if (on.faces.length < 4) bad.push('under the look the page declares only ' + on.faces.length + ' faces of Newsreader: ' + on.faces.join(', '));
+    if (on.foreign.length) bad.push('under the look the app fetched from another host: ' + on.foreign.slice(0, 4).join(', ') + ' (nothing may leave the device)');
+    if (bad.length) throw new Error(bad.join(' · ') + ' (off: ' + say(off) + ')');
+  });
+
+  /* (3) THE WORKER HOLDS EVERY FACE FOR OFFLINE. The real sw.js run in a stub scope, as runSW and the bughunt6 tests run it: its
+     install dispatched with the real server as the network, then a request for each face with no network at all. Its list must be
+     exactly the addresses both stylesheets declare (held from the worker's behaviour, not its text), a face it already holds is
+     not fetched again, a superseded copy under fonts/ is deleted and nothing else is, and a network that fails or never answers
+     neither fails the install nor holds it past the worker's budget (NAV_BUDGET_MS, made 300 ms here).
+     CONTROLS: offline before the install a listed face is not answered, and after it an address the worker does not list is not
+     answered, so each answer came from what the install fetched.
+     FAILS BEFORE #1255 fonts: the install fetches nothing, so offline no face is answered. */
+  test('1255 fonts · the worker fetches every face the look declares when it installs and answers each from its cache with no network: its list is exactly the two stylesheets’ addresses, a font it already holds is not fetched again, a superseded font is deleted and nothing else is, and a network that fails or never answers neither fails nor holds the install (CONTROLS: offline, a listed font is not answered before the install, and an address the worker does not list is not answered after it)', { item: '1255', budgetMs: 60000 }, async function () {
+    const F = font1255, bad = [];
+    const src = await fetch('../sw.js?probe=1255f-' + Date.now()).then(function (r) { return r.text(); });
+    if (src.length < 500 || src.indexOf("addEventListener('install'") < 0) throw new Error('setup: ../sw.js came back as ' + src.length + ' characters with no install handler, so this would test nothing');
+    const sheets = await F.sheets(), lists = Object.keys(sheets).map(function (k) { return sheets[k].map(function (f) { return f.url; }).sort(); });
+    if (lists[0].length !== 4 || lists[0].join() !== lists[1].join()) throw new Error('the two stylesheets do not declare the same four font files: ' + lists.map(function (l) { return l.join(', '); }).join(' | '));
+    const swUrl = location.origin + '/sw.js', abs = function (u) { return new URL(u, swUrl).href; }, want = lists[0].map(abs);
+    const worker = function (opts) {
+      const o = opts || {}, store = new Map(), tries = [], key = function (k) { return new URL(typeof k === 'string' ? k : k.url, swUrl).href; };
+      (o.seed || []).forEach(function (s) { store.set(key(s[0]), new Response(s[1])); });
+      const cache = {
+        match: function (k) { return Promise.resolve(store.get(key(k))); },
+        put: function (k, v) { store.set(key(k), v); return Promise.resolve(); },
+        delete: function (k) { return Promise.resolve(store.delete(key(k))); },
+        keys: function () { return Promise.resolve(Array.from(store.keys()).map(function (u) { return { url: u }; })); },
+        /* as Cache Storage does it: every address fetched, and nothing kept unless every one came back good */
+        addAll: function (urls) {
+          return Promise.all(urls.map(function (u) { return net(key(u)).then(function (r) { if (!r || !r.ok) throw new TypeError('addAll: ' + u + ' failed'); return r; }); }))
+            .then(function (rs) { rs.forEach(function (r, i) { store.set(key(urls[i]), r); }); });
+        },
+      };
+      const handlers = {}, state = { online: true };
+      const scope = { addEventListener: function (t, fn) { (handlers[t] = handlers[t] || []).push(fn); }, skipWaiting: function () {},
+        clients: { claim: function () { return Promise.resolve(); } }, location: { origin: location.origin, href: swUrl }, registration: { scope: location.origin + '/' } };
+      if (o.budget) scope.FM_NAV_TIMEOUT_MS = o.budget;
+      const net = function (req) {
+        const u = typeof req === 'string' ? req : req.url;
+        tries.push(key(u));
+        if (o.net) return o.net(u);
+        return state.online ? fetch(u, { cache: 'no-store' }) : Promise.reject(new TypeError('offline'));
+      };
+      // eslint-disable-next-line no-new-func
+      new Function('self', 'caches', 'fetch', 'Response', 'URL', src)(scope, { open: function () { return Promise.resolve(cache); }, keys: function () { return Promise.resolve(['freemotion-v1']); }, delete: function () { return Promise.resolve(true); } }, net, Response, URL);
+      if (!handlers.install || !handlers.fetch) throw new Error('setup: sw.js registered no install or no fetch handler');
+      return {
+        store: store, tries: tries, state: state,
+        install: function () { const held = []; handlers.install.forEach(function (fn) { fn({ waitUntil: function (p) { held.push(p); } }); }); return { held: held.length, done: Promise.all(held) }; },
+        ask: async function (u) {
+          let answer = null;
+          handlers.fetch[0]({ request: { method: 'GET', url: abs(u), mode: 'cors' }, respondWith: function (p) { answer = p; }, waitUntil: function () {} });
+          if (!answer) return { none: true };
+          try { const r = await answer, b = new Uint8Array(await r.clone().arrayBuffer()); return { ok: r.ok, head: String.fromCharCode.apply(null, Array.from(b.slice(0, 4))), size: b.length }; }
+          catch (e) { return { failed: e.message }; }
+        },
+      };
+    };
+    const SEEDED = lists[0].filter(function (u) { return /newsreader-latin\.woff2/.test(u); })[0], OLD = 'fonts/instrument-sans-latin.woff2?v=0000000000';   // a typeface the look no longer uses (28 Nov): a superseded copy
+    if (!SEEDED) throw new Error('setup: the stylesheets declare no fonts/newsreader-latin.woff2');
+    const W = worker({ seed: [[SEEDED, 'seeded'], [OLD, 'old'], ['js/app.js?v=1', 'app'], ['index-fallback', '<html>']] });
+    /* CONTROL · offline before the install: a listed face the worker does not hold yet is not answered */
+    W.state.online = false;
+    const before = await W.ask(lists[0][0]);
+    if (before.ok) throw new Error('CONTROL: offline, before the install, the worker answered ' + lists[0][0] + ', so an answer after it would not show the install fetched it');
+    W.state.online = true; W.tries.length = 0;
+    const ins = W.install();
+    if (!ins.held) bad.push('the install hands nothing to waitUntil, so the worker can be stopped before the faces are in');
+    await ins.done;
+    const lacking = want.filter(function (u) { return !W.store.has(u); });
+    if (lacking.length) bad.push('after the install the cache lacks ' + lacking.map(function (u) { return u.replace(/^.*\/fonts\//, 'fonts/'); }).join(', '));
+    const fetched = W.tries.filter(function (u) { return /\/fonts\//.test(u); });
+    if (fetched.indexOf(abs(SEEDED)) >= 0) bad.push('the install fetched ' + SEEDED + ' again although the cache held it');
+    if (fetched.length !== 3) bad.push('the install fetched ' + fetched.length + ' faces, not the 3 it did not hold: ' + fetched.map(function (u) { return u.replace(/^.*\/fonts\//, ''); }).join(', '));
+    const extra = Array.from(W.store.keys()).filter(function (u) { return /\/fonts\//.test(u) && want.indexOf(u) < 0; });
+    if (extra.length) bad.push('a superseded face is still cached: ' + extra.join(', '));
+    if (!W.store.has(abs('js/app.js?v=1')) || !W.store.has(abs('index-fallback'))) bad.push('the install deleted something that is not a font (an app file or the offline page)');
+    /* offline after it: every face answered from the cache, with its own bytes */
+    W.state.online = false;
+    for (const u of lists[0]) {
+      const a = await W.ask(u);
+      if (!a.ok) bad.push('offline after the install ' + u + ' was not answered (' + (a.failed || 'no answer') + ')');
+      else if (u !== SEEDED && a.head !== 'wOF2') bad.push('offline, ' + u + ' was answered with something that is not a woff2 (' + JSON.stringify(a.head) + ')');
+    }
+    /* CONTROL · an address the worker does not list is still not answered offline */
+    const stray = await W.ask('fonts/no-such-face-1255.woff2?v=1');
+    if (stray.ok) bad.push('CONTROL: offline the worker answered a font it never fetched, so its answers prove nothing');
+    /* never fatal: with no network at all the install still finishes */
+    const dead = worker({ net: function () { return Promise.reject(new TypeError('offline')); } });
+    try { await dead.install().done; } catch (e) { bad.push('with no network the install itself failed (' + e.message + '): the new worker would never take over'); }
+    /* never long: a network that never answers holds the install no longer than the worker's budget */
+    const hung = worker({ budget: 300, net: function () { return new Promise(function () {}); } }), t0 = performance.now();
+    const raced = await Promise.race([hung.install().done.then(function () { return 'done'; }), sleep(4000).then(function () { return 'held'; })]);
+    if (raced !== 'done') bad.push('with a network that never answers the install was still waiting after 4 s: a new worker would be held back');
+    else if (performance.now() - t0 < 250) bad.push('the install with a network that never answers finished in ' + Math.round(performance.now() - t0) + ' ms, inside its 300 ms budget: it is not waiting for the faces');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (4) EVERY FILE IN fonts/ IS WHAT ITS NAME SAYS. For each face both stylesheets declare (the same four, in both): its address
+     is fonts/newsreader[-italic]-<subset>.woff2?v=<stamp> and the rule declaring it says Newsreader, that style, weight 200 800,
+     subset and swap; the file is a whole TrueType woff2 (wOF2, the length its own header gives); its stamp is the first ten
+     hex of its sha256; it loads as a font; it holds its subset and not the other (latin: the alphabet and no ł; latin-ext: ł
+     and no alphabet); its letter (I, or İ in latin-ext, which holds no plain I) leans as italic or stands upright as named and
+     has Newsreader's serifs. And its SIL Open Font License 1.1 is beside it (Instrument Sans and its licence went on 28 Nov).
+     CONTROLS: a family with no face holds nothing; the probe reads the system serif as serif and the system sans as plain; the
+     plain upright face slanted by the browser reads slanted and drawn as it is reads upright.
+     THE BOUNDS SIT BETWEEN MEASURED VALUES (27 Nov, this runner, 200 px): lean, every upright face 0.000, Instrument Sans italic
+     0.231, Newsreader italic 0.303 and 0.306, the browser's own slant of the upright 0.251 (bounds: under 0.04 upright, over 0.08
+     italic); ends over stroke, Instrument Sans 1.00 and 1.06 (italic), Newsreader 2.43 to 2.48, the system serif 2.79 and sans 1.00
+     (bounds: under 1.3 plain, over 1.6 serif). Proven by swapping files under their names, each with its new stamp (27 Nov):
+     Newsreader's bytes as instrument-sans-latin read 2.45, the italic's read 0.231, and the latin subset as a latin-ext file held
+     the alphabet; each was caught. */
+  test('1255 fonts · every file in fonts/ is what its name says: each face both stylesheets declare is a whole woff2 stamped with the first ten hex of its own sha256 that loads as a font, holds its own subset and not the other, is upright or italic as named and the serif Newsreader, and its SIL Open Font License 1.1 is beside it (CONTROLS: a family with no face holds nothing, the system serif reads serif and the system sans plain, and an upright face slanted by the browser reads slanted)', { item: '1255', budgetMs: 90000 }, async function () {
+    const F = font1255, bad = [], added = [];
+    if (F.covers('NoSuch1255', ['i', 'W']) || F.covers('NoSuch1255', ['ł', 'Ŵ'])) throw new Error('CONTROL: a family with no face sets i and W, or ł and Ŵ, apart: its fixed-width fallback does not hold them, so what a face holds cannot be read');
+    const sSerif = F.serif(F.ink('200px serif', 'I')), sSans = F.serif(F.ink('200px sans-serif', 'I'));
+    if (!(sSerif > 1.6) || !(sSans < 1.3)) throw new Error('CONTROL: the probe reads the system serif ' + sSerif.toFixed(2) + ' and the system sans ' + sSans.toFixed(2) + ' (want over 1.6 and under 1.3), so it cannot tell a serif face');
+    const sheets = await F.sheets(), names = Object.keys(sheets), a = sheets[names[0]];
+    if (JSON.stringify(a) !== JSON.stringify(sheets[names[1]])) bad.push('the two stylesheets declare different faces');
+    const got = a.map(function (f) { return f.url.replace(/\?.*$/, '').replace(/^fonts\//, '').replace(/\.woff2$/, ''); }).sort();
+    if (got.join() !== F.NAMES.slice().sort().join()) throw new Error('the look declares ' + got.join(', ') + ', not the four faces ' + F.NAMES.join(', ') + (bad.length ? ' · ' + bad.join(' · ') : ''));
+    let upright = null;
+    try {
+      for (let i = 0; i < a.length; i++) {
+        const f = a[i], m = /^fonts\/(newsreader)(-italic)?-(latin|latin-ext)\.woff2\?v=([0-9a-f]{10})$/.exec(f.url);
+        if (!m) { bad.push(f.url + ' is not a plain fonts/newsreader[-italic]-<subset>.woff2?v=<stamp> address'); continue; }
+        const fam = 'Newsreader', italic = !!m[2], ext = m[3] === 'latin-ext', say = f.url.replace(/\?.*$/, '') + ': ';
+        if (f.family !== fam || f.style !== (italic ? 'italic' : 'normal') || (F.start(f.range) > 0) !== ext || f.weight !== '200 800' || f.display !== 'swap')
+          bad.push(say + 'its rule says ' + [f.family, f.style, f.weight, f.display, f.range.slice(0, 14)].join(' / ') + ', which is not what its name says');
+        const r = await fetch(f.url);
+        if (!r.ok) { bad.push(say + 'answered ' + r.status); continue; }
+        const buf = await r.arrayBuffer(), dv = new DataView(buf), head = String.fromCharCode.apply(null, Array.from(new Uint8Array(buf, 0, 4)));
+        if (head !== 'wOF2') { bad.push(say + 'does not begin wOF2 (' + JSON.stringify(head) + ')'); continue; }
+        if (dv.getUint32(8) !== buf.byteLength || dv.getUint32(4) !== 0x00010000) bad.push(say + 'its header gives ' + dv.getUint32(8) + ' bytes and flavour 0x' + dv.getUint32(4).toString(16) + ' for a file of ' + buf.byteLength + ': cut short, or not a TrueType woff2');
+        const sha = await F.hex(buf);
+        if (sha.slice(0, 10) !== m[4]) bad.push(say + 'is stamped ?v=' + m[4] + ' but its sha256 begins ' + sha.slice(0, 10) + ': the file changed and kept an old address');
+        const fname = 'p1255-' + i, ff = new FontFace(fname, buf);
+        try { await ff.load(); } catch (e) { bad.push(say + 'does not load as a font (' + e.message + ')'); continue; }
+        document.fonts.add(ff); added.push(ff);
+        const alpha = F.covers(fname, ['i', 'W']), latx = F.covers(fname, ['ł', 'Ŵ']);
+        if (ext ? (!latx || alpha) : (!alpha || latx)) bad.push(say + 'holds ' + (alpha ? 'the alphabet' : 'no alphabet') + ' and ' + (latx ? 'ł and Ŵ' : 'no ł or Ŵ') + ', not the ' + (ext ? 'latin-ext' : 'latin') + ' subset its name says');
+        const k = F.ink('200px "' + fname + '"', ext ? 'İ' : 'I'), sl = F.slant(k), se = F.serif(k);
+        if (!(italic ? sl > 0.08 : Math.abs(sl) < 0.04)) bad.push(say + 'its letter leans ' + sl.toFixed(3) + ' (want ' + (italic ? 'over 0.08: italic' : 'under 0.04: upright') + ')');
+        if (!(se > 1.6)) bad.push(say + 'its letter’s ends are ' + se.toFixed(2) + ' times its stroke (want over 1.6: the serif Newsreader)');
+        if (!italic && !ext) upright = fname;
+      }
+      /* CONTROL · the slant probe: the plain upright face slanted by the browser reads slanted, and drawn as it is reads upright */
+      if (!upright) bad.push('CONTROL: no upright latin Newsreader was read, so the slant probe has no control');
+      else {
+        const s0 = F.slant(F.ink('200px "' + upright + '"', 'I')), s1 = F.slant(F.ink('italic 200px "' + upright + '"', 'I'));
+        if (!(s1 > 0.08) || !(Math.abs(s0) < 0.04)) bad.push('CONTROL: the slant probe reads the upright face ' + s0.toFixed(3) + ' and the same face slanted by the browser ' + s1.toFixed(3) + ' (want under 0.04 and over 0.08)');
+      }
+    } finally { added.forEach(function (ff) { try { document.fonts.delete(ff); } catch (e) {} }); }
+    for (const L of [['OFL-Newsreader.txt', 'Copyright 2020 The Newsreader Project Authors']]) {
+      const r = await fetch('fonts/' + L[0] + '?t=' + Date.now()), t = r.ok ? await r.text() : '';
+      const lacks = ['SIL OPEN FONT LICENSE Version 1.1', 'PREAMBLE', 'PERMISSION & CONDITIONS', 'TERMINATION', 'DISCLAIMER', L[1]].filter(function (p) { return t.indexOf(p) < 0; });
+      if (!r.ok || lacks.length) bad.push('fonts/' + L[0] + (r.ok ? ' lacks ' + lacks.join(', ') : ' answered ' + r.status) + ': Newsreader’s SIL Open Font License travels with it');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
 })();

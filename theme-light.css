@@ -2477,11 +2477,11 @@ html[data-ui="light"][data-home="light"] .hm-glint i { background: conic-gradien
 @media (prefers-reduced-motion: reduce) {
   html[data-ui="light"][data-home="light"] .hm-glint i { background: rgba(26,24,21,.3); }
 }
-[data-ui="light"] #top-test { font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif; }
-[data-ui="light"] #top-test .top-test-fig { font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif; }
-[data-ui="light"] #top-test .top-test-status { font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif; }
-[data-ui="light"] #top-test .top-test-btn { border-radius: 12px; font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif; }
-[data-ui="light"] body { font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif; }
+[data-ui="light"] #top-test { font-family: 'Newsreader', system-ui, -apple-system, sans-serif; }
+[data-ui="light"] #top-test .top-test-fig { font-family: 'Newsreader', system-ui, -apple-system, sans-serif; }
+[data-ui="light"] #top-test .top-test-status { font-family: 'Newsreader', system-ui, -apple-system, sans-serif; }
+[data-ui="light"] #top-test .top-test-btn { border-radius: 12px; font-family: 'Newsreader', system-ui, -apple-system, sans-serif; }
+[data-ui="light"] body { font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Inter, sans-serif; }
 [data-ui="light"] .tb-back { border-radius: 50%; }
 [data-ui="light"] .brand .ver { border-radius: 999px; }
 [data-ui="light"] .proj-name { border-radius: 6px; }
@@ -3043,17 +3043,17 @@ html[data-ui="light"][data-home="light"] .hm-glint i { background: conic-gradien
 @media (min-width: 701px) {
   [data-ui="light"] .collab-card.fm-ask-card { border-radius: 16px; }
 }
-[data-ui="light"] .cb-tag { border-radius: 9px; font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+[data-ui="light"] .cb-tag { border-radius: 9px; font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 [data-ui="light"] .cb-tap > i { border-radius: 50%; }
 [data-ui="light"] .clip .peer-dots i { border-radius: 50%; }
-[data-ui="light"] .clip .peer-dots b { font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-ui="light"] .clip .peer-dots b { font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, sans-serif; }
 [data-ui="light"] .clip .peer-lock { border-radius: 4px; }
-[data-ui="light"] .tl-peerhead::after { border-radius: 0 6px 6px 0; font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
-[data-ui="light"] .tl-peerchip { border-radius: 50%; font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-ui="light"] .tl-peerhead::after { border-radius: 0 6px 6px 0; font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-ui="light"] .tl-peerchip { border-radius: 50%; font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, sans-serif; }
 [data-ui="light"] .collab-people { border-radius: 12px; }
-[data-ui="light"] .collab-people .cp-av { border-radius: 50%; font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+[data-ui="light"] .collab-people .cp-av { border-radius: 50%; font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 [data-ui="light"] .collab-people .cp-av.joining::after { border-radius: 50%; }
-[data-ui="light"] .collab-people .cp-more { border-radius: 9px; font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, sans-serif; }
+[data-ui="light"] .collab-people .cp-more { border-radius: 9px; font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, sans-serif; }
 @media (min-width: 701px) {
   [data-ui="light"] .collab-people { border-radius: 16px; }
 }
@@ -3067,7 +3067,7 @@ html[data-ui="light"][data-home="light"] .hm-glint i { background: conic-gradien
 [data-ui="light"] .cs-qrframe { border-radius: 9px; }
 [data-ui="light"] .cs-roomcode.cs-veiled::after,
 [data-ui="light"] .cs-qr.cs-veiled .cs-qrframe::after,
-[data-ui="light"] .cs-copywrap.cs-veiled::after { border-radius: 999px; font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif; }
+[data-ui="light"] .cs-copywrap.cs-veiled::after { border-radius: 999px; font-family: 'Newsreader', system-ui, -apple-system, sans-serif; }
 [data-ui="light"] .cs-copycode { border-radius: 9px; }
 [data-ui="light"] .cs-privmore { font-family: inherit; }
 [data-ui="light"] .ck-sas b,
@@ -3075,10 +3075,10 @@ html[data-ui="light"][data-home="light"] .hm-glint i { background: conic-gradien
 [data-ui="light"] .cj-alt { border-radius: 9px; }
 [data-ui="light"] .cl-after { border-radius: 12px; }
 [data-ui="light"] .collab-banner .cb-act { border-radius: 12px; }
-[data-ui="light"] .collab-live { border-radius: 12px; font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+[data-ui="light"] .collab-live { border-radius: 12px; font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 [data-ui="light"] .collab-live .clv-dot { border-radius: 50%; }
 [data-ui="light"] .collab-cmt { border-radius: 12px; }
-[data-ui="light"] .collab-cmt .ccm-n { border-radius: 9px; font-family: 'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+[data-ui="light"] .collab-cmt .ccm-n { border-radius: 9px; font-family: 'Newsreader', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
 [data-ui="light"] .cs-how b { border-radius: 50%; }
 [data-ui="light"] .cs-help { border-radius: 50%; font-family: inherit; }
 [data-ui="light"] .collab-ro-note { border-radius: 9px; }
@@ -3208,7 +3208,7 @@ html:root[data-ui="light"][data-theme] .addmenu-tab.active .addmenu-ic svg [fill
 }
 html:root[data-ui="light"] .fm-edge[data-edge="home-light"] { background-color: #f0dfcc; }
 html:root[data-ui="light"] .fm-edge[data-edge="home-light-dim"] { background-color: #ada093; }
-html:root[data-ui="light"][data-theme] { --glass-tint: #fffcf6; --glass-tint-strong: #fffcf6; --glass-rim: transparent; --glass-rim-soft: #ddd3c3; --glass-glow: transparent; --glass-blur: none; --lg-fill: linear-gradient(#c63c1b, #c63c1b); --lg-catch: linear-gradient(transparent, transparent); --lg-rim: inset 0 0 0 1px rgba(30, 26, 21, .08); --lg-lift: none; --l-shadow-2: 0 6px 16px -10px rgba(60, 40, 20, .28); --l-shadow-3: 0 18px 40px -18px rgba(60, 40, 20, .32); --scrim: rgba(30, 24, 16, .34); --font-ui: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif; --font-display: 'Newsreader', Georgia, serif; }
+html:root[data-ui="light"][data-theme] { --glass-tint: #fffcf6; --glass-tint-strong: #fffcf6; --glass-rim: transparent; --glass-rim-soft: #ddd3c3; --glass-glow: transparent; --glass-blur: none; --lg-fill: linear-gradient(#c63c1b, #c63c1b); --lg-catch: linear-gradient(transparent, transparent); --lg-rim: inset 0 0 0 1px rgba(30, 26, 21, .08); --lg-lift: none; --l-shadow-2: 0 6px 16px -10px rgba(60, 40, 20, .28); --l-shadow-3: 0 18px 40px -18px rgba(60, 40, 20, .32); --scrim: rgba(30, 24, 16, .34); }
 html:root[data-ui="light"][data-theme] body { font-family: var(--font-ui); }
 :where(html[data-ui="light"]) :where(button, input, select, textarea) { font-family: inherit; }
 html:root[data-ui="light"][data-theme] *,
@@ -3337,6 +3337,11 @@ html:root[data-ui="light"][data-theme] :is(.set-group, #set-friends) > .set-grou
 html:root[data-ui="light"][data-theme] :is(#draw-bar, #crop-bar, #mask-bar, #mpath-bar, #touchup-bar) { border-color: #ddd3c3; box-shadow: 0 8px 20px -8px rgba(60, 40, 20, .3); }
 html:root[data-ui="light"][data-theme] :is(#export-dialog, #export-overlay, #export-ready, #canvas-dialog) { background-color: rgba(30, 24, 16, .34); }
 html:root[data-ui="light"][data-theme] { --n-bg: #f3eee5; --n-s1: #fffcf6; --n-s2: #f8f3ea; --n-s3: #ebe3d6; --n-line: #ddd3c3; --n-line-strong: #c3b6a2; --n-t1: #1e1a15; --n-t2: #564d42; --n-t3: #6c6256; --n-accent: #c63c1b; --n-accent-ink: #bd3a1a; --n-on-accent: #ffffff; --n-danger: #b8284a; --n-focus: #d9411f; --n-chip: rgba(30, 26, 21, .09); --n-thumb-edge: rgba(30, 24, 16, .10); --n-dock: #fffcf6; --n-dock-edge: rgba(30, 24, 16, .12); --n-dock-shadow: 0 10px 24px rgba(60, 42, 22, .16), inset 0 1px 0 rgba(255, 255, 255, .7); }
+@font-face { font-family: 'Newsreader'; font-style: italic; font-weight: 200 800; font-display: swap; src: url('fonts/newsreader-italic-latin-ext.woff2?v=bb24f6648f') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Newsreader'; font-style: italic; font-weight: 200 800; font-display: swap; src: url('fonts/newsreader-italic-latin.woff2?v=5dfcd10d24') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Newsreader'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('fonts/newsreader-latin-ext.woff2?v=45683de03d') format('woff2'); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: 'Newsreader'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('fonts/newsreader-latin.woff2?v=6e4f2958c3') format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+html:root[data-ui="light"][data-theme] { --font-ui: 'Newsreader', Georgia, 'Times New Roman', serif; --font-display: 'Newsreader', Georgia, serif; }
 html:root[data-ui="light"][data-theme] #home-screen .hm-row :is(.hm-line, .hm-name-pin) { display: none; }
 html:root[data-ui="light"][data-theme] body.hm-selecting #hm-new > svg { visibility: hidden !important; }
 @media (max-width: 700px) {

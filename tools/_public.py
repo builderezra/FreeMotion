@@ -28,6 +28,7 @@ SITE = 'https://builderezra.github.io/FreeMotion/'
 APP = {
     'index.html', 'styles.css', 'theme-glass.css', 'sw.js', 'manifest.json',
     'theme-cutline.css', 'theme-light.css',   # #1255: the new look's two generated stylesheets (fetched only while its preview is on)
+    'fonts',                                  # #1255: the new look's typeface (Newsreader), named by those stylesheets and precached by sw.js
     'js', 'vendor', 'fx-art', 'fx-pics', 'launch', 'tutorials',
     'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'brand-wordmark.png', 'brand-wordmark-m.png',
     'export-btn.png', 'fab-cross.png', 'fab-plus.png', 'open-badge.png', 'splash-poster.png', 'splash.mp4', 'splash-v2.mp4',
@@ -35,6 +36,9 @@ APP = {
 # Inside an app folder, a file with one of these endings is a note or a script that slipped in, not the app.
 STRAY = ('.md', '.py', '.sh', '.txt', '.log', '.bak', '.orig', '.diff', '.patch')
 STRAY_OK = re.compile(r'^tutorials/(?:[^/]+/)*[^/]+\.md$')      # the lessons ARE markdown (tutorials/ and tutorials/simple/), fetched by js/tutorials.js
+# #1255: a typeface's licence travels with it on purpose (the SIL Open Font License asks for its text beside every copy of the
+# font handed out, and the site hands the fonts out), so fonts/OFL-<Family>.txt is the app too. Only that name, only in fonts/.
+LICENCE_OK = re.compile(r'^fonts/OFL-[A-Za-z]+\.txt$')
 
 
 def read_excludes(text):
@@ -110,7 +114,7 @@ def judge(files, pats):
                 seen_top.add(top)
                 problems.append("'%s' would be PUBLIC on the site and is not the app: add it to _config.yml's exclude "
                                 "(or, if the app really loads it, to APP in tools/_public.py)" % top)
-        elif f.lower().endswith(STRAY) and not STRAY_OK.match(f):
+        elif f.lower().endswith(STRAY) and not STRAY_OK.match(f) and not LICENCE_OK.match(f):
             problems.append("'%s' is a note or a script inside an app folder, so it would be PUBLIC: move it out" % f)
     return problems, private, served
 
@@ -207,6 +211,9 @@ def cmd_selftest():
     p2, _, _ = judge(['js/app.js', 'index.html'], ['js'])
     want(any("takes the app path 'js'" in x for x in p2), 'an exclude that takes the app off the site is refused')
     want(not any('tutorials/simple/01.md' in x for x in judge(['tutorials/simple/01.md'], pats)[0]), 'a lesson in a sub-folder of tutorials/ is the app too')
+    p3, _, s3 = judge(['fonts/newsreader-500-latin.woff2', 'fonts/OFL-Newsreader.txt', 'fonts/notes.txt', 'fonts/OFL-Newsreader.md', 'js/OFL-X.txt'], pats)
+    want(not any('OFL-Newsreader.txt' in x or 'woff2' in x for x in p3) and 'fonts/OFL-Newsreader.txt' in s3, "#1255: a font and its licence beside it (fonts/OFL-<Family>.txt) are the app: %r" % p3)
+    want(all(any("'%s' is a note" % f in x for x in p3) for f in ('fonts/notes.txt', 'fonts/OFL-Newsreader.md', 'js/OFL-X.txt')), "#1255: any other note in fonts/, or a licence name anywhere else, is still refused: %r" % p3)
     pr = probes_for(pats, ['.gitignore', '_config.yml', 'CLAUDE.md', 'LOOP.md', 'js/app.js', 'tests/_cdp.py', 'tests/run.html', 'tools/ship.sh'])
     want(pr == ['CLAUDE.md', 'CLAUDE.html', 'LOOP.md', 'LOOP.html', 'tools/ship.sh', 'tests/run.html'],
          'live asks for one real file per line and a note\'s .html twin, never a hidden file (the 17 Nov bug asked for .gitignore 25 times): %r' % pr)

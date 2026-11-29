@@ -443,6 +443,30 @@
       }
       return { lit: lit, total: d.length / 4, pct: Math.round(lit / (d.length / 4) * 1000) / 10, colours: n };
     },
+    /* #1255 fonts: what THIS instance's page fetched under fonts/ (and any font file at all, and anything from another host),
+       the faces it declares for the new look's two families, and the families its text computes to. The editor and then Home
+       are put up and every element holding text is laid out first: a frame off screen is not painted, so layout is asked for
+       directly, and laying out text is when a browser decides it needs a face. Then the loads it started are waited for.
+       Changes nothing but which screen is up. */
+    fonts1255: async function () {
+      const lay = function () { let w = 0; document.querySelectorAll('body *').forEach(function (n) { if (n.firstChild && n.firstChild.nodeType === 3) w += n.offsetWidth; }); return w; };
+      if (FM.home && FM.home.isOpen && FM.home.isOpen()) FM.home.close();
+      await sleep(700); lay();
+      if (FM.home && FM.home.open) FM.home.open();
+      await sleep(2400); lay();
+      for (let i = 0; i < 50; i++) { try { await document.fonts.ready; } catch (e) {} if (document.fonts.status !== 'loading') break; await sleep(100); }
+      const all = performance.getEntriesByType('resource');
+      const path = function (u) { try { return new URL(u).pathname; } catch (e) { return String(u); } };
+      const fam = function (s) { const el = document.querySelector(s); return el ? getComputedStyle(el).fontFamily : null; };
+      return {
+        ui: document.documentElement.getAttribute('data-ui'), home: !!(FM.home && FM.home.isOpen && FM.home.isOpen()), entries: all.length,
+        fonts: all.filter(function (e) { return /\/fonts\//.test(path(e.name)); }).map(function (e) { return e.name.replace(/^.*\/fonts\//, 'fonts/'); }),
+        fontFiles: all.filter(function (e) { return /\.(woff2?|ttf|otf|eot)$/i.test(path(e.name)); }).map(function (e) { return e.name; }),
+        foreign: all.filter(function (e) { try { return new URL(e.name).origin !== location.origin; } catch (x) { return true; } }).map(function (e) { return e.name; }),
+        faces: Array.from(document.fonts).filter(function (f) { return /Newsreader/.test(f.family); }).map(function (f) { return f.family.replace(/["']/g, '') + ' ' + f.style + ' ' + f.status; }),
+        body: fam('body'), tab: fam('#home-screen .hm-tabs .hm-tab'), name: fam('#home-screen .hm-name'), rows: document.querySelectorAll('#home-screen .hm-name').length
+      };
+    },
     collabKeys: async function (a) { return await FM.storage.collabKeys((a && a.prefix) || 'collab:'); },
     prune: async function () { await FM.projects.pruneOrphans(); return true; },
     idbKeys: async function (a) { return await FM.storage.listMediaKeys(a && a.prefix); }

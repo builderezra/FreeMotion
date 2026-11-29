@@ -8,7 +8,7 @@ Reads <app>/theme-light.css as light/gen/gen.py just wrote it, and rewrites it i
      colours: coloured glows, white blooms and inset lit rims go; radial washes and translucent rainbow washes go;
      neutral two-tone washes collapse to one flat paper; vermilion key gradients become one flat vermilion.
   2. a TYPE + RADIUS block is inserted after it: every font stack of styles.css / theme-glass.css re-pointed at
-     Instrument Sans (monospace untouched) and every radius snapped to the token set, exactly as cgen.py does for dark,
+     Newsreader (his one typeface since 28 Nov; monospace untouched) and every radius snapped to the token set, exactly as cgen.py does for dark,
      scoped with gen.py's own selector rules (so the cascade between those declarations is kept).
   3. light-tail.css (the light agent's hand rules) follows unchanged, then reskin/gen/light-cutline-tail.css (wins).
 Refuses to run twice on the same file (it would minimise its own output): run gen.py first.
@@ -217,7 +217,7 @@ def type_nodes(nodes, indent=''):
                 if pl in ('font-family', 'font'):
                     v2 = CG.map_font(v, pl == 'font')
                     if v2:
-                        ST['fonts'] += 'Instrument' in v2 and 'Instrument' not in v
+                        ST['fonts'] += 'Newsreader' in v2 and 'Newsreader' not in v
                         ds.append('font-family: %s%s' % (v2, imp))
                 elif 'radius' in pl and not pl.startswith('--'):
                     v2 = CG.map_radius(v)
@@ -243,7 +243,7 @@ def main():
     typ = ''.join(type_nodes(G.parse(G.strip_comments(s))) for s in srcs)
     mine = open(os.path.join(HERE, 'light-cutline-tail.css'), encoding='utf-8').read()
     out = (head + '\n/* MINIMISED by reskin/gen/lmin.py (glows, washes, lit rims and blur removed; see its docstring). */\n' + mini
-           + '\n/* ======================== reskin/gen/lmin.py: TYPE + RADII (Instrument Sans, token radii) ======================== */\n'
+           + '\n/* ======================== reskin/gen/lmin.py: TYPE + RADII (Newsreader, token radii) ======================== */\n'
            + typ + tail
            + '\n' + MINE + ': light-cutline-tail.css (reskin/REVIEW.md fixes, wins) ======================== */\n' + mine)
     open(path, 'w', encoding='utf-8').write(out)
