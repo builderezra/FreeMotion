@@ -1,0 +1,105 @@
+/* #1255 HX2 + HR3, A PROJECT'S DELETE AND RENAME IN THE NEW LOOK (his picks, 24 Nov: "hx2," and "HR3 is good."). js/home.js (hxOpen)
+   draws them only while a look is on; with it off the ⋯ menu asks today's FM.ask. Both live in #home-screen over .hx-scrim.
+   ON A PHONE (up to 700 px; home2/HX2-dark-phone, home2/HR3-dark-phone, home2/HX-REC-light-phone, home2/HR-REC-light-phone, 390 x 844):
+   a sheet from the bottom on the surface colour, 16 px corners at its top with a hairline over it, the handle 36 x 5, 8 px from the top.
+   Delete: the title in 17 px, the project's picture 48 x 60 beside its name in the display face at 21 px and its details in 13 px,
+   the question in 15 px, then Delete full width and 48 px tall in a rose outline (never vermilion) and Cancel 10 px under it.
+   Rename sits on the keyboard: Cancel and the title in a 50 px head, then the picture 40 x 50, the field 48 px tall in the display face
+   at 20 px with the name chosen, and Rename on the accent with its corner cut, in one row.
+   ON A COMPUTER (home2/HX-REC-dark-desk, home2/HR-REC-dark-desk, 1440 x 900): Delete is a 400 px panel hung 9 px under the ⋯ on a
+   12 x 9 pointer, 14 px corners, the question in 14 px, Cancel and Delete 40 px tall at its foot, right; Rename turns the project's own
+   row into the picture, the field (21 px, at most 380 px wide), Cancel and Rename.
+   Motion (his MOTION RULE, O2's family, short and calm): the sheet rises 28 px in 260 ms as the scrim fades in and slides away down;
+   the panel drops from its pointer in 200 ms; with less motion asked for, everything only fades. */
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-scrim { position: fixed; inset: 0; z-index: 60; background: var(--n-scrim); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-scrim.hx-clear { background: transparent; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-scrim.hx-arrive { animation: hx-n-fade 200ms ease both; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-scrim.hx-leave { animation: hx-n-out 220ms ease both; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-box { position: fixed; z-index: 61; margin: 0; background: var(--n-s1); color: var(--n-t1); font-family: var(--font-ui);
+  text-align: left; -webkit-font-smoothing: antialiased; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box,
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box * { box-sizing: border-box; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-title { margin: 0; color: var(--n-t1); font: 600 17px/1.2 var(--font-ui); letter-spacing: -.005em; text-transform: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-proj { display: flex; align-items: center; gap: 14px; margin: 16px 0 0; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-th { position: relative; flex: none; display: block; width: 48px; height: 60px; overflow: hidden; border-radius: 4px; background: #000; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-th > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-vs { flex: 1 1 auto; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--n-t1); font-family: var(--font-display); font-size: 21px;
+  font-weight: 500; letter-spacing: -.012em; line-height: 1.1; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-ln { margin: 7px 0 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--n-t3); font-size: 13px; font-weight: 500;
+  line-height: 1.2; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-msg { margin: 16px 0 0; color: var(--n-t2); font: 500 15px/1.45 var(--font-ui); overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; min-width: 0; margin: 0; padding: 0 18px;
+  border: 0; border-radius: 9px; background: transparent; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font: 600 15px/1 var(--font-ui); letter-spacing: 0;
+  text-transform: none; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color .12s ease; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-btn:focus-visible,
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-field:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-del { box-shadow: inset 0 0 0 1px var(--n-danger); color: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-ic { display: block; flex: none; width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-btn:not(.hx-del):not(.hx-save):active { background: var(--n-s2); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-del:active { background: color-mix(in srgb, var(--n-danger) 10%, transparent); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-save { box-shadow: none; background: var(--n-accent); color: var(--n-on-accent); padding: 0 18px 0 16px;
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-row { display: flex; align-items: center; gap: 12px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-row > .hx-th { width: 40px; height: 50px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-field { flex: 1 1 auto; min-width: 0; width: auto; height: 48px; margin: 0; padding: 0 14px; border: 0; border-radius: 9px;
+  background: var(--n-field); box-shadow: inset 0 0 0 1.5px var(--n-accent); color: var(--n-t1); font-family: var(--font-display); font-size: 20px; font-weight: 500;
+  letter-spacing: -.01em; line-height: 1; outline: none; -webkit-appearance: none; appearance: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-field::selection { background: color-mix(in srgb, var(--n-accent) 22%, transparent); color: var(--n-t1); }
+
+/* the phone's sheets */
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet { left: 0; right: 0; bottom: 0; max-height: calc(100% - env(safe-area-inset-top, 0px) - 49px); overflow-y: auto;
+  border-radius: 16px 16px 0 0; box-shadow: var(--n-sheet-shadow); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet > .hx-grab { display: block; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-delete { padding: 0 16px max(20px, calc(env(safe-area-inset-bottom, 0px) + 12px)); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-delete > .hx-bd { padding: 14px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-delete > .hx-ft { display: flex; flex-direction: column; gap: 10px; margin: 20px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-delete > .hx-ft > .hx-btn { width: 100%; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-rename { bottom: var(--hx-kb, 0px); padding: 0 16px 16px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-rename > .hx-shd { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: 50px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-rename > .hx-shd > .hx-title { font-size: 16px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-rename .hx-txt { justify-self: start; height: 44px; padding: 0 6px; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-arrive { animation: hx-n-rise 260ms cubic-bezier(.2, .8, .2, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-leave { animation: hx-n-fall 220ms cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+
+/* the computer's panel and the row that becomes the field */
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl { width: 400px; max-width: calc(100vw - 24px); border-radius: 14px; box-shadow: var(--n-menu-shadow), 0 0 0 1px var(--n-line-strong);
+  transform-origin: var(--hx-ox, 100%) 0; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-up { transform-origin: var(--hx-ox, 100%) 100%; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-mid { transform-origin: 50% 50%; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl > .hx-ptr { position: absolute; top: -9px; left: calc(var(--hx-ox, 100%) - 6px); display: block; width: 12px; height: 9px; overflow: visible; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-up > .hx-ptr { top: auto; bottom: -9px; transform: rotate(180deg); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-mid > .hx-ptr { display: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl > .hx-ptr .hx-pf { fill: var(--n-s1); stroke: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl > .hx-ptr .hx-ps { fill: none; stroke: var(--n-line-strong); stroke-width: 1; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl > .hx-bd { padding: 20px 20px 4px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-rename { padding: 16px; }   /* Rename on a computer with no row to turn into the field */
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl .hx-proj { margin-top: 14px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl .hx-msg { margin-top: 14px; font-size: 14px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl > .hx-ft { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 16px 20px 18px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl .hx-btn,
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow .hx-btn { height: 40px; padding: 0 14px; font-size: 14px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-arrive { animation: hx-n-drop 200ms cubic-bezier(.2, .9, .3, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-up.hx-arrive { animation-name: hx-n-lift; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow { display: flex; align-items: center; padding: 0 12px 0 0; background: var(--n-bg); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow > .hx-row { flex: 1 1 auto; height: 100%; gap: 16px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow > .hx-row > .hx-th { width: 56px; height: 70px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow .hx-field { flex: 0 1 380px; height: 44px; font-size: 21px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow .hx-cancel { margin-left: auto; }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow .hx-save { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-inrow.hx-arrive { animation: hx-n-fade 160ms ease both; }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-btn:not(.hx-del):not(.hx-save):hover { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hx-box .hx-del:hover { background: color-mix(in srgb, var(--n-danger) 10%, transparent); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-box.hx-arrive,
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-pnl.hx-up.hx-arrive { animation: hx-n-fade 160ms ease both; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hx-sheet.hx-leave { animation: hx-n-out 160ms ease both; }
+}
+@keyframes hx-n-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hx-n-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes hx-n-rise { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hx-n-fall { from { transform: none; opacity: 1; } to { transform: translateY(100%); opacity: 1; } }
+@keyframes hx-n-drop { from { transform: translateY(-6px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes hx-n-lift { from { transform: translateY(6px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }

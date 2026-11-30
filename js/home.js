@@ -1358,6 +1358,157 @@ window.FM = window.FM || {};
     if (shared) endSharedFor(p.id);
     await FM.projects.remove(p.id); render();
   }
+  /* ═══ #1255 HX2 + HR3: A PROJECT'S DELETE AND RENAME IN THE NEW LOOK (his picks, 24 Nov: "hx2," and "HR3 is good.") ═══════════
+     Only while the look is on (lookOn); with it off the ⋯ menu asks FM.ask exactly as before. They answer as FM.ask does, so the
+     callers keep their semantics: Delete resolves true and anything else (Cancel, a tap on the dim area, Escape) false; Rename
+     resolves the field's text and anything else null. On a phone (up to 700 px) both are sheets from the bottom over a scrim
+     (home2/HX2-dark-phone, home2/HR3-dark-phone): Delete shows the project's picture, name and details, the question, a
+     full-width Delete in a rose outline and Cancel under it; Rename is a short sheet on the keyboard, Cancel and the title over
+     the picture, the field with the name chosen, and Rename in one row. On a computer (home2/HX-REC-dark-desk,
+     home2/HR-REC-dark-desk) Delete is a panel hung from the ⋯ on its pointer, and Rename turns the project's own row into the
+     field with Cancel and Rename. Names are text only (el sets textContent). Rules: tools/look/layout/home-sheets.css. */
+  const HX_MQ = '(max-width: 700px)';
+  let hxNow = null;   // the one on screen: { box, scrim, end(answer) }
+  function hxPhone() { return !!(window.matchMedia && matchMedia(HX_MQ).matches); }
+  function hxSvg(ds, cls) {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); if (cls) s.setAttribute('class', cls);
+    ds.forEach(d => { const q = document.createElementNS(NS, 'path'); q.setAttribute('d', d); s.appendChild(q); });
+    return s;
+  }
+  function hxThumb(p, parent) {
+    const t = el('span', 'hx-th'); parent.appendChild(t);
+    t.setAttribute('aria-hidden', 'true');
+    if (FM.projects.getThumb) FM.projects.getThumb(p.id).then(url => { if (url) { const img = document.createElement('img'); img.src = url; img.alt = ''; t.appendChild(img); } }).catch(() => {});
+    return t;
+  }
+  function hxProject(p, parent) {   // the picture, the name and its details: length · layers · when
+    const row = el('div', 'hx-proj'); parent.appendChild(row);
+    hxThumb(p, row);
+    const vs = el('div', 'hx-vs'); row.appendChild(vs);
+    vs.appendChild(el('div', 'hx-nm', p.name || 'Untitled'));
+    const bits = [fmtDur(p.duration)];
+    if (p.layers != null) bits.push(p.layers + (p.layers === 1 ? ' layer' : ' layers'));
+    if (p.modified) bits.push(ago(p.modified));
+    vs.appendChild(el('div', 'hx-ln', bits.join(' · ')));
+  }
+  /* #1255 HX2 FOR THE REST OF HOME'S DELETES (a template, an element, a draft, and Select's bulk Delete): the same sheet or panel,
+     with what is being deleted drawn as a project's is. A draft is a project and draws as one (hxProject); a template or an element
+     brings its own stored poster (it.thumb, the picture its card shows), several at once the first one's poster, how many, and
+     their names. Text only, as el sets it; the poster is the card's own data URL or the stored project picture. */
+  function hxItem(it, parent) {
+    const row = el('div', 'hx-proj'); parent.appendChild(row);
+    if (it.pid) hxThumb({ id: it.pid }, row);
+    else {
+      const t = el('span', 'hx-th'); row.appendChild(t); t.setAttribute('aria-hidden', 'true');
+      if (it.thumb) { const img = document.createElement('img'); img.src = it.thumb; img.alt = ''; t.appendChild(img); }
+    }
+    const vs = el('div', 'hx-vs'); row.appendChild(vs);
+    vs.appendChild(el('div', 'hx-nm', it.name));
+    if (it.line) vs.appendChild(el('div', 'hx-ln', it.line));
+  }
+  /* Select's bulk Delete: the first one's poster, how many of what, and the first three names */
+  function hxMany(ids, noun) {
+    const lib = noun === 'template' ? FM.templates : noun === 'element' ? FM.elements : null;
+    const find = id => (lib ? (lib.list() || []).find(x => x.id === id) : null) || (FM.projects.list() || []).find(x => x.id === id) || null;
+    const first = lib ? (lib.list() || []).find(x => x.id === ids[0]) : null;
+    const names = ids.map(id => (find(id) || {}).name || 'Untitled');
+    return { thumb: first ? first.thumb : null, pid: first ? null : ids[0], name: ids.length + ' ' + noun + (ids.length === 1 ? '' : 's'),
+      line: names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : '') };
+  }
+  function hxShown(b) { if (!b || !b.isConnected) return null; const r = b.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? r : null; }
+  /* a computer's panel hangs 9 px under the ⋯ on a 12 x 9 pointer centred on it, right edge to the ⋯'s, or above it where it does
+     not fit below; with no ⋯ to hang from it sits in the middle */
+  function hxHang(box, from) {
+    const r = hxShown(from), w = box.offsetWidth, h = box.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    if (!r) { box.style.left = Math.max(12, Math.round((vw - w) / 2)) + 'px'; box.style.top = Math.max(12, Math.round((vh - h) / 2)) + 'px'; box.classList.add('hx-mid'); return; }
+    const left = Math.round(Math.min(Math.max(12, r.right - w), vw - w - 12));
+    const up = r.bottom + 9 + h > vh - 12 && r.top - 9 - h >= 12;
+    box.style.left = left + 'px';
+    box.style.top = Math.round(up ? r.top - 9 - h : r.bottom + 9) + 'px';
+    box.style.setProperty('--hx-ox', Math.round(Math.min(Math.max(18, r.left + r.width / 2 - left), w - 18)) + 'px');
+    if (up) box.classList.add('hx-up');
+  }
+  function hxClose(answer) { if (hxNow) hxNow.end(answer); }
+  function hxOpen(kind, p, opts) {
+    hxClose(kind === 'delete' ? false : null);
+    return new Promise(resolve => {
+      const host = document.getElementById('home-screen') || document.body, phone = hxPhone(), del = kind === 'delete';
+      const row = !del && !phone ? hxShown(document.querySelector('#home-screen .hm-grid > .hm-card[data-pid="' + cssId(p.id) + '"]')) : null;
+      const shape = phone ? 'hx-sheet' : row ? 'hx-inrow' : 'hx-pnl';
+      const scrim = el('div', 'hx-scrim hx-arrive' + (phone ? '' : ' hx-clear'));
+      scrim.setAttribute('aria-hidden', 'true');
+      const box = el('div', 'hx-box hx-on ' + shape + ' hx-' + kind + ' hx-arrive');
+      box.setAttribute('role', del ? 'alertdialog' : 'dialog'); box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-label', del ? (opts.title || 'Delete project') : 'Rename project');
+      if (phone) box.appendChild(el('span', 'hx-grab')).setAttribute('aria-hidden', 'true');
+      let field = null;
+      const cancelB = el('button', 'hx-btn hx-cancel', 'Cancel'); cancelB.type = 'button';
+      if (shape === 'hx-pnl') { const t = hxSvg([], 'hx-ptr'); t.removeAttribute('viewBox'); t.setAttribute('viewBox', '0 0 12 9'); const NS = 'http://www.w3.org/2000/svg'; [['hx-pf', 'M0 9L6 0l6 9z'], ['hx-ps', 'M0 9L6 0l6 9']].forEach(a => { const q = document.createElementNS(NS, 'path'); q.setAttribute('class', a[0]); q.setAttribute('d', a[1]); t.appendChild(q); }); box.appendChild(t); }
+      if (del) {
+        const bd = el('div', 'hx-bd'); box.appendChild(bd);
+        bd.appendChild(el('h2', 'hx-title', opts.title || 'Delete project'));
+        if (opts.item) hxItem(opts.item, bd); else hxProject(p, bd);   // a template, an element or several at once draw their own (hxItem)
+        bd.appendChild(el('p', 'hx-msg', opts.message));
+        const go = el('button', 'hx-btn hx-del'); go.type = 'button';
+        go.appendChild(hxSvg(['M4.5 7h15M9.5 7V4.8h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7', 'M10 11v6M14 11v6'], 'hx-ic'));
+        go.appendChild(document.createTextNode('Delete'));
+        go.addEventListener('click', () => end(true));
+        const ft = el('div', 'hx-ft'); box.appendChild(ft);
+        if (phone) { ft.appendChild(go); ft.appendChild(cancelB); } else { ft.appendChild(cancelB); ft.appendChild(go); }
+      } else {
+        field = document.createElement('input');
+        field.type = 'text'; field.className = 'hx-field'; field.value = p.name || '';
+        field.setAttribute('aria-label', 'Rename project'); field.setAttribute('enterkeyhint', 'done'); field.autocomplete = 'off'; field.spellcheck = false;
+        const save = el('button', 'hx-btn hx-save', 'Rename'); save.type = 'button';
+        save.addEventListener('click', () => end(field.value));
+        field.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); end(field.value); } });
+        if (phone) {
+          const hd = el('div', 'hx-shd'); box.appendChild(hd);
+          cancelB.classList.add('hx-txt'); hd.appendChild(cancelB);
+          hd.appendChild(el('h2', 'hx-title', 'Rename project'));
+          hd.appendChild(el('span', 'hx-gap'));
+        }
+        const line = el('div', 'hx-row'); box.appendChild(line);
+        hxThumb(p, line);
+        line.appendChild(field);
+        if (!phone) line.appendChild(cancelB);
+        line.appendChild(save);
+      }
+      cancelB.addEventListener('click', () => end(del ? false : null));
+      scrim.addEventListener('click', () => end(del ? false : null));
+      const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(del ? false : null); } };
+      window.addEventListener('keydown', onKey, true);   // on the window, so Escape reaches it before anything of Home's on the document
+      const vv = window.visualViewport;   // a phone's keyboard: the rename sheet sits on it
+      const lift = () => { if (vv) box.style.setProperty('--hx-kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'); };
+      if (phone && !del && vv) { vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift); lift(); }
+      let done = false;
+      function end(answer) {
+        if (done) return; done = true;
+        if (hxNow && hxNow.box === box) hxNow = null;
+        window.removeEventListener('keydown', onKey, true);
+        if (phone && !del && vv) { vv.removeEventListener('resize', lift); vv.removeEventListener('scroll', lift); }
+        box.classList.remove('hx-on', 'hx-arrive'); scrim.classList.remove('hx-arrive');
+        box.inert = true;
+        if (phone) {   // the sheet slides away; anything that looks for it finds it gone at once (no .hx-on)
+          box.classList.add('hx-leave'); scrim.classList.add('hx-leave');
+          let gone = false;
+          const off = () => { if (gone) return; gone = true; box.remove(); scrim.remove(); };
+          box.addEventListener('animationend', e => { if (e.target === box) off(); });
+          setTimeout(off, 400);
+        } else { box.remove(); scrim.remove(); }
+        resolve(answer);
+      }
+      hxNow = { box: box, scrim: scrim, end: end };
+      host.appendChild(scrim); host.appendChild(box);
+      if (shape === 'hx-inrow') {
+        box.style.left = Math.round(row.left) + 'px'; box.style.top = Math.round(row.top) + 'px';
+        box.style.width = Math.round(row.width) + 'px'; box.style.height = Math.round(row.height) + 'px';
+      } else if (shape === 'hx-pnl') hxHang(box, opts.from);
+      if (field) { try { field.focus({ preventScroll: true }); } catch (e) { field.focus(); } field.select(); }
+      else { try { cancelB.focus({ preventScroll: true }); } catch (e) {} }
+    });
+  }
   /* #967 B3 (J4-11): the projects with save points, read when Home draws — "Earlier versions…" shows on those only. */
   let ckptPids = null;
   function readVersionPids() {
@@ -1658,7 +1809,9 @@ window.FM = window.FM || {};
     }
     const more = moreBtn();
     more.setAttribute('aria-label', 'Project actions');
+    let menuFrom = null;   // #1255 HX2: the button the menu opened from, for the computer's Delete panel to hang from
     const menu = (btn) => {   // #1255 H9a: the ⋯ menu, from the row's ⋯ or from the button on the computer's panel beside the list
+      menuFrom = btn;
       const r = btn.getBoundingClientRect();
       /* `{ right, above }` at the end of this call (queue 918.13), and on the template / element / draft ⋯
          below: the menu hangs under the ⋯, right edge to right edge, at every window width (or sits above
@@ -1669,7 +1822,7 @@ window.FM = window.FM || {};
     const items = () => [
         { label: 'Open', action: () => openProject(p.id) },
         pinMenuItem('projects', p.id),
-        { label: 'Rename…', action: async () => { const n = await FM.ask({ title: 'Rename project', input: { value: p.name || '' }, ok: 'Rename' }); if (n && n.trim()) { FM.projects.rename(p.id, n.trim()); render(); revealCard(p.id); } } },   // a rename re-sorts the card (latest edit first, or A–Z) — show him where it went
+        { label: 'Rename…', action: async () => { const n = await (lookOn() ? hxOpen('rename', p, { from: menuFrom }) : FM.ask({ title: 'Rename project', input: { value: p.name || '' }, ok: 'Rename' })); /* #1255 HR3 under the look */ if (n && n.trim()) { FM.projects.rename(p.id, n.trim()); render(); revealCard(p.id); } } },   // a rename re-sorts the card (latest edit first, or A–Z) — show him where it went
         // queue 915 clause 3: duplicate() now says when there is no whole copy — the template/element twins' wording
         /* §19.6: somebody else's shared copy is not his to duplicate, template or share — it can be kept as his
            own (the same detach Leave does), exported, or left and deleted. */
@@ -1805,7 +1958,7 @@ window.FM = window.FM || {};
           const message = who.length ? namesOf(who) + (who.length === 1 ? ' is' : ' are') + ' working in this now — deleting ends it for everyone. This cannot be undone.'
             : shared ? 'Delete "' + (p.name || 'Untitled') + '"? It is shared — deleting it stops sharing, and the link and short code stop working. This cannot be undone.'
             : 'Delete "' + (p.name || 'Untitled') + '"? This cannot be undone.';
-          if (!await FM.ask({ title: 'Delete project', message: message, ok: 'Delete', danger: true })) return;
+          if (!await (lookOn() ? hxOpen('delete', p, { message: message, from: menuFrom }) : FM.ask({ title: 'Delete project', message: message, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look
           if (shared) endSharedFor(p.id);
           await FM.projects.remove(p.id); render();
         } }]),
@@ -2105,7 +2258,8 @@ window.FM = window.FM || {};
       const shareNote = sh.who.length ? ' ' + namesOf(sh.who) + (sh.who.length === 1 ? ' is' : ' are') + ' working in “' + liveName + '” now — deleting ends it for everyone.'
         : sh.ids.length ? ' ' + (sh.ids.length === 1 ? '“' + onlyName + '” is shared' : sh.ids.length + ' of them are shared') + ' — deleting stops sharing, and the link and short code stop working.'
         : '';
-      if (!await FM.ask({ title: 'Delete ' + ids.length + ' ' + K.noun + (ids.length === 1 ? '' : 's'), message: 'Delete ' + ids.length + ' ' + K.noun + (ids.length === 1 ? '' : 's') + '?' + shareNote + ' This cannot be undone.', ok: 'Delete', danger: true })) return;
+      const bt = 'Delete ' + ids.length + ' ' + K.noun + (ids.length === 1 ? '' : 's'), bq = bt + '?' + shareNote + ' This cannot be undone.';
+      if (!await (lookOn() ? hxOpen('delete', null, { title: bt, message: bq, from: del, item: hxMany(ids, K.noun) }) : FM.ask({ title: bt, message: bq, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look
       if (FM.toast) FM.toast('Deleting ' + ids.length + '…');
       if (K.noun === 'project') {
         // delete the CURRENTLY-OPEN project LAST: remove() does a full project-switch (media decode +
@@ -2351,7 +2505,7 @@ window.FM = window.FM || {};
         pinMenuItem('templates', t.id),
         { label: 'Select…', action: () => enterSelect(t.id) },
         { sep: true },
-        { label: 'Delete template…', danger: true, action: async () => { if (!await FM.ask({ title: 'Delete template', message: 'Delete template "' + t.name + '"?', ok: 'Delete', danger: true })) return; await FM.templates.remove(t.id); render(); } },
+        { label: 'Delete template…', danger: true, action: async () => { const q = 'Delete template "' + t.name + '"?'; if (!await (lookOn() ? hxOpen('delete', t, { title: 'Delete template', message: q, from: btn, item: { thumb: t.thumb, name: t.name || 'Template', line: aspectLabel(t.width, t.height) + ' · ' + fmtDur(t.duration) } }) : FM.ask({ title: 'Delete template', message: q, ok: 'Delete', danger: true }))) return; await FM.templates.remove(t.id); render(); } },   // #1255 HX2 under the look
       ], { right: r.right, above: r.top, from: r, opener: btn });   // #1255 D1: under the new look it hangs from the ⋯ on a pointer
     };
     more.addEventListener('click', (ev) => { ev.stopPropagation(); menu(more); });
@@ -2458,7 +2612,7 @@ window.FM = window.FM || {};
         pinMenuItem('elements', e.id),
         { label: 'Select…', action: () => enterSelect(e.id) },
         { sep: true },
-        { label: 'Delete element…', danger: true, action: async () => { if (!await FM.ask({ title: 'Delete element', message: 'Delete element "' + e.name + '"?', ok: 'Delete', danger: true })) return; await FM.elements.remove(e.id); render(); } },
+        { label: 'Delete element…', danger: true, action: async () => { const q = 'Delete element "' + e.name + '"?'; if (!await (lookOn() ? hxOpen('delete', e, { title: 'Delete element', message: q, from: btn, item: { thumb: e.thumb, name: e.name || 'Element', line: n + (n === 1 ? ' layer' : ' layers') } }) : FM.ask({ title: 'Delete element', message: q, ok: 'Delete', danger: true }))) return; await FM.elements.remove(e.id); render(); } },   // #1255 HX2 under the look
       ], { right: r.right, above: r.top, from: r, opener: btn });   // #1255 D1: under the new look it hangs from the ⋯ on a pointer
     };
     more.addEventListener('click', (ev) => { ev.stopPropagation(); menu(more); });
@@ -2647,7 +2801,8 @@ window.FM = window.FM || {};
         { label: 'Select…', action: () => enterSelect(p.id) },
         { sep: true },
         { label: 'Delete draft…', danger: true, action: async () => {
-          if (!await FM.ask({ title: 'Delete draft', message: 'Delete the draft “' + (p.name || 'Untitled') + '”? ' + (p.ofTemplate ? 'Anything in it that you have not saved back to its template will be lost.' : p.ofElement ? 'Anything in it that you have not saved back to its element will be lost.' : looseT ? 'It was never saved as a template, so everything in it will be lost.' : 'It was never saved as an element, so everything in it will be lost.'), ok: 'Delete', danger: true })) return;   // queue 771: the right noun
+          const q = 'Delete the draft “' + (p.name || 'Untitled') + '”? ' + (p.ofTemplate ? 'Anything in it that you have not saved back to its template will be lost.' : p.ofElement ? 'Anything in it that you have not saved back to its element will be lost.' : looseT ? 'It was never saved as a template, so everything in it will be lost.' : 'It was never saved as an element, so everything in it will be lost.');   // queue 771: the right noun
+          if (!await (lookOn() ? hxOpen('delete', p, { title: 'Delete draft', message: q, from: more }) : FM.ask({ title: 'Delete draft', message: q, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look: a draft is a project, drawn as one
           /* DO IT FOR HIM (queue 617 clause 4). This used to call `discardDraft`, which refuses on the
              draft you have open, and then TOLD HIM to go and open another one first — so the last
              draft in the list could never be deleted. His words: "as long as there's one left I can't

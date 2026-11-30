@@ -561,7 +561,7 @@ window.FM = window.FM || {};
     }
     if (!items.length || !FM.contextMenu) return;
     const b = anchor.getBoundingClientRect();
-    FM.contextMenu.show(b.left, b.bottom + 4, items);
+    FM.contextMenu.show(b.left, b.bottom + 4, items, { from: b, opener: anchor });   // #1255 D1: under the new look it hangs from the ⋯ on a pointer
   }
 
   function render() {

@@ -1,5 +1,6 @@
 /* FreeMotion — Right-click context menu. FM.contextMenu.show(x, y, items[, { right, above }]) — right/above anchor it to a button;
-   from (the button's rect) and opener (the button) hang it from that button on a pointer, under the new look only (#1255 D1). */
+   from (the button's rect) and opener (the button) hang it from that button on a pointer, under the new look only (#1255 D1), and
+   up opens that one above its button when it fits there. */
 window.FM = window.FM || {};
 (function (FM) {
   'use strict';
@@ -222,8 +223,13 @@ window.FM = window.FM || {};
       let origin = (flipX ? '100%' : '0%') + ' ' + (flipY ? '100%' : '0%'), up = flipY;
       if (tipFrom) {
         r = menu.getBoundingClientRect();
+        /* #1255 D1 in the Full editor: the pointer comes no closer than 21 px to a side of the menu (14 px in, the border, half its
+           width), and the editor's buttons are narrower than Home's ⋯, so a menu set right edge to right edge, or from a guessed x,
+           left the pointer off its button. The menu slides just far enough that the pointer stands on the button's middle. */
+        const cx = tipFrom.left + tipFrom.width / 2, slide = cx > r.right - 21 ? cx - (r.right - 21) : (cx < r.left + 21 ? cx - (r.left + 21) : 0);
+        if (slide) { menu.style.left = Math.max(6, Math.min(window.innerWidth - 6 - r.width, r.left + slide)) + 'px'; r = menu.getBoundingClientRect(); }
         const below = tipFrom.bottom + 9, above = tipFrom.top - 9 - r.height;
-        up = below + r.height > window.innerHeight - 6;
+        up = below + r.height > window.innerHeight - 6 || (!!opts.up && above >= 6);   // opts.up: opens above when it fits there (Layer actions on a computer, PICKS 3.2)
         if (!up || above >= 6) {
           menu.style.top = (up ? above : below) + 'px';
           r = menu.getBoundingClientRect();

@@ -503,7 +503,7 @@ window.FM = window.FM || {};
          back with the link like anybody. */
       items.push({ label: 'Forget', action: function () { forgetRid(rid); redrawShare(); } });
       items.push({ label: 'Remove…', danger: true, action: function () { removePerson(null, null, m.name, rid); } });
-      FM.contextMenu.show(r.left, r.bottom + 4, items);
+      FM.contextMenu.show(r.left, r.bottom + 4, items, { from: r, opener: b });   // #1255 D1: under the new look it hangs from the button on a pointer
       e.stopPropagation();
     });
     b.setAttribute('aria-label', 'Change what ' + (cleanName(m.name) || 'they') + ' can do');
@@ -584,7 +584,7 @@ window.FM = window.FM || {};
         const f = followItem(mid, name);
         if (f) items.push(f);
         items.push({ label: 'Remove…', danger: true, action: function () { removePerson(s, mid, name); } });
-        FM.contextMenu.show(r.left, r.bottom + 4, items);
+        FM.contextMenu.show(r.left, r.bottom + 4, items, { from: r, opener: b });   // #1255 D1
         e.stopPropagation();
       });
       b.setAttribute('aria-label', 'Change what ' + (cleanName(name) || 'they') + ' can do');
@@ -1879,7 +1879,7 @@ window.FM = window.FM || {};
           pushSettings();
           redrawShare();
         } };
-      }));
+      }), { from: r, opener: b });   // #1255 D1
       e.stopPropagation();
     });
     b.setAttribute('aria-label', 'New people join as ' + labelFor(cur));
@@ -1982,7 +1982,7 @@ window.FM = window.FM || {};
           items.push({ label: String(n) + (n === maxPeople() ? '  \u2713' : ''), action: function () { st.max = n; saveRoom(hostRoomPid || currentPid(), hostRoom); pushSettings(); redrawShare(); } });
         })(n);
       }
-      FM.contextMenu.show(r.left, r.bottom + 4, items);
+      FM.contextMenu.show(r.left, r.bottom + 4, items, { from: r, opener: mb });   // #1255 D1
       e.stopPropagation();
     });
     mb.setAttribute('aria-label', 'Most people at once: ' + maxPeople());

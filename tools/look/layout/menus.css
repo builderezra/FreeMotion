@@ -1,7 +1,8 @@
 /* tools/look/layout/menus.css: A MENU OPENED FROM A BUTTON, IN THE NEW LOOK (#1255 D1, with the O2 opening). His words, 24 Nov:
    "D1 is good. Except I can't see the animation along with it, but whatever, I trust you'll do a good job at that." and rule 19
    of his picks: every menu that opens from a button drops from that button, joined to it, with a short animation.
-   js/contextmenu.js marks the menu .ctx-pt when its caller passes the button (so far Home's ⋯ menus and the profile menu), puts it
+   js/contextmenu.js marks the menu .ctx-pt when its caller passes the button (Home's ⋯ menus and the profile menu; in the Full editor Layer actions, a layer's ⋯, the parent picker, an effect card's ⋯ and
+   the export's layer picker), puts it
    13 px under the button's visible chip (6 px of gap and the pointer), and when it fits draws the pointer (.ctx-pointer; the menu
    is then .ctx-tip, and .ctx-up when it opened above the button). These rules are the board's polished menu
    (home/D1-{dark,light}-{phone,desk}): 6 px of padding, 12 px corners, a strong hairline, rows 44 px tall in 15 px type (14 px on
@@ -28,6 +29,9 @@ html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt.ctx-hinge.ctx-up { animat
 html:root[data-ui="LOOK"][data-theme] #home-screen .hm-card-more.ctx-opener { isolation: isolate; color: var(--n-t1); }
 html:root[data-ui="LOOK"][data-theme] #home-screen :is(.hm-row, .hm-poster) > .hm-card-more.ctx-opener::before { content: ''; position: absolute; inset: 4px 0; z-index: -1;
   border-radius: 9px; background: var(--n-s3); pointer-events: none; }
+/* …and every other button a menu hangs from (the Full editor's: Layer actions, a layer's ⋯, the parent picker, an effect card's ⋯,
+   the export's layer picker; PICKS 3.2 and rule 19), on the phone and the computer */
+html:root[data-ui="LOOK"][data-theme] .ctx-opener:not(#home-screen *) { background-color: var(--n-s3); color: var(--n-t1); }
 /* HP2 (his pick, 24 Nov: "HP2,"; home2/HP2-dark-phone): the profile menu opens on who it is for, then the same items in the same
    order, each with its drawing: the head is his picture or initials on a 44 px disc, his name in the display face, and under it his
    profile's colour as a dot with the words Local profile; the menu is 264 px wide at the least */

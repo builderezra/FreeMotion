@@ -1241,7 +1241,7 @@ window.FM = window.FM || {};
   // Each candidate shows its own THUMBNAIL, the same preview the timeline row carries, so you pick
   // the layer you can see rather than one of three things called "Copy Copy 2" — which is exactly
   // what [the reference app]'s panel does in the screenshot Ezra sent.
-  FM.openParentPicker = function (layer, x, y) {
+  FM.openParentPicker = function (layer, x, y, at) {
     const mkThumb = (L) => { const cv = document.createElement('canvas'); cv.className = 'ctx-thumb'; cv.width = 38; cv.height = 24; if (FM.renderThumb) { try { FM.renderThumb(L, cv); } catch (e) {} } return cv; };
     const mkGlyph = (g) => { const s = document.createElement('span'); s.className = 'ctx-thumb ctx-thumb-glyph'; s.textContent = g; return s; };
     const cands = FM.scene.layers.filter(l => l.id !== layer.id && l.type !== 'camera' && !(FM.isAncestor && FM.isAncestor(FM.scene, layer.id, l.id)));
@@ -1250,7 +1250,7 @@ window.FM = window.FM || {};
     const items = [{ label: (!layer.parent ? '✓ ' : '') + 'None', iconEl: mkGlyph('⊘'), action: () => link(null, 'Parent removed', 1200) }, { sep: true }];
     if (!cands.length) items.push({ label: 'No other layers to attach to', disabled: true });
     cands.forEach(c => items.push({ label: (layer.parent === c.id ? '✓ ' : '') + (c.name || c.type), iconEl: mkThumb(c), action: () => link(c.id, 'Parented to ' + (c.name || c.type), 1300) }));
-    if (FM.contextMenu) FM.contextMenu.show(Math.max(8, x), y, items);
+    if (FM.contextMenu) FM.contextMenu.show(Math.max(8, x), y, items, at);   // #1255 D1: at = { from, opener } hangs it from its button under the new look
   };
 
   function syncTopBar() {
@@ -6933,7 +6933,7 @@ window.FM = window.FM || {};
         items.push({ label: (l.name || l.type || 'Layer'), action: () => { expSoloId = l.id; syncSoloBtn(); } });
       });
       if (items.length <= 2) { if (FM.toast) FM.toast('This project has no layers to isolate', 1800); return; }
-      FM.contextMenu.show(Math.max(8, r.right - 230), r.bottom + 6, items);
+      FM.contextMenu.show(Math.max(8, r.right - 230), r.bottom + 6, items, { from: r, opener: btn });   // #1255 D1
     });
   }
   /* THE ONE PLACE THE EXPORT FRAME RATE IS DECIDED — and it is exposed on purpose (queue 141).
@@ -8313,7 +8313,7 @@ window.FM = window.FM || {};
     if (parentBtn) parentBtn.addEventListener('click', () => {
       const sel = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null; if (!sel) return;
       const r = parentBtn.getBoundingClientRect();
-      FM.openParentPicker(sel, Math.max(8, r.right - 220), r.bottom + 4);
+      FM.openParentPicker(sel, Math.max(8, r.right - 220), r.bottom + 4, { from: r, opener: parentBtn });   // #1255 D1
     });
     // Mark / clear the export-loop region at the playhead — shared by the [ ] \ keys, the ⛶ view
     // bar's vb-markin/out/clear, and the phone's ⋯ (no bracket keys there, and the phone view bar's
@@ -8492,7 +8492,7 @@ window.FM = window.FM || {};
       const L = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
       if (!L || !FM.contextMenu || !FM.layerMenuItems) return;
       const r = moreLayerBtn.getBoundingClientRect();
-      FM.contextMenu.show(Math.max(8, r.right - 230), r.bottom + 6, FM.layerMenuItems(L));
+      FM.contextMenu.show(Math.max(8, r.right - 230), r.bottom + 6, FM.layerMenuItems(L), { from: r, opener: moreLayerBtn });   // #1255 D1
     });
     // ⧉ Layer-actions menu. Re-ordered and re-worded away from [the reference app]'s list at queue 437 — see the note
     // on the item array below for the rule his two examples imply.
@@ -8514,7 +8514,7 @@ window.FM = window.FM || {};
         // SEE which layer you're pasting above, not just read a name
         FM.scene.layers.forEach((L, i) => items.push({ label: 'Above: ' + (L.name || L.type || 'layer'), iconEl: mkThumb(L), action: () => FM.pasteClipboard(i) }));
         items.push({ label: 'At the bottom', iconEl: mkGlyph('⤓'), action: () => FM.pasteClipboard(FM.scene.layers.length) });
-        FM.contextMenu.show(Math.max(8, r.right - 240), r.bottom + 4, items, { right: r.right, above: r.top });   // queue 918.10: under its button
+        FM.contextMenu.show(Math.max(8, r.right - 240), r.bottom + 4, items, { right: r.right, above: r.top, from: r, opener: layerMenuBtn });   // queue 918.10: under its button; #1255 D1
       };
       /* ---- OUR OWN MENU, NOT [THE REFERENCE APP]'S (queue 437) --------------------------------------
        * Ezra, unprompted: "With this drop down menu also re order the buttons in it because it's the
@@ -8559,7 +8559,7 @@ window.FM = window.FM || {};
         { label: 'Paste look…', disabled: !(hasSel && hasStyle), action: () => { if (FM.openPasteStyle) FM.openPasteStyle(); } },
         { sep: true },
         { label: 'Save as element…', disabled: !hasSel, action: () => FM.saveElementPrompt() },
-      ], { right: r.right, above: r.top });
+      ], { right: r.right, above: r.top, from: r, opener: layerMenuBtn, up: window.innerWidth > 700 });   // #1255 D1: under the new look it hangs from the ⧉ on a pointer, above it on a computer
     });
     // ⛶ → toggle [the reference app]'s right-side VIEW toolbar (fit · grid · layers · camera · canvas zoom).
     const amFitBtn = document.getElementById('btn-amfit');

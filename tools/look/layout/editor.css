@@ -1,0 +1,65 @@
+/* tools/look/layout/editor.css: THE FULL EDITOR ON A PHONE, IN THE NEW LOOK (#1255; 1255-PICKS.md 3.2, the first row: T1r,
+   "today's layout in Cutline", boards full/T1r-{dark,light}-phone at 390 x 844). This file holds its TOP BAR (#topbar-m), the
+   first part of T1r built. Today's bar keeps every control, its order, its colours and its top strip (the bar's fill and the
+   iOS strip above it are the look's own, set in the tails, and are not touched here); what T1r redraws is the bar's shape:
+     - every button a 44 px square (today 42), the bar 2 px in on the left and 6 px on the right with no gap between them;
+     - the project name in the display face, 21 px, weight 500, a hundredth of an em tighter (today 16 px at 600);
+     - the version chip a 28 px pill with the strong hairline, 12 px at 600 in the second ink, 4 px clear of its neighbours, and
+       its typed refresh sign drawn instead (rule 17: no typed symbols as icons): the board's 14 px refresh drawing, as a mask
+       filled with the chip's ink, 5 px before the number;
+     - the notes button a line drawing in the support yellow (the board's notepad: the page 14 x 18 with three rules, at the
+       icon set's 1.6 stroke): today's paper, painted in fixed colours, is outlined instead, and drawn at the board's size by
+       scaling today's page about the middle of its box, so the drawing is today's shape and only its paint changes;
+     - Export the vermilion key with its top right corner cut 11 px, 44 x 36 with 6 px corners, 2 px clear each side (no glow).
+   NO RULE HERE SETS display: the bar's states (one layer chosen, Select) show and hide its buttons with body classes in
+   styles.css at a lower weight than these rules, so a display written here would bring a hidden button back.
+   THE SIMPLE EDITOR'S BAR IS THIS SAME ELEMENT, and its own board (simple/E1-{dark,light}-phone) draws the same bar: the same
+   44 px buttons, name, chip and line notepad. Only its Export key differs (40 x 40 with 9 px corners), which a Simple release
+   can set; these rules name nothing of Simple's, by the lock's rule.
+   NARROW PHONES: below 361 px today's bar already pays for the name with narrower buttons (34 px, then 32) and a chip with no
+   sign (styles.css, queue 917); under the look those tiers stand, so the 44 px width, the chip's padding and its drawing are
+   only from 361 px up.
+   THE RULER (the same row of his pick: "a small ruler with no numbers", rule 36). Today's is already 22 px with no numbers; T1r
+   hangs its marks from the BOTTOM edge, where the ruler meets the tracks, in the strong hairline: a major mark 6 px, the fine
+   ones 3 px (today's hang from the top, 10 and 6 px, the fine ones half seen). The fine marks follow the zoom down to 5 px apart
+   (js/timeline.js buildRuler), so they keep a lighter hand than the board's, which draws them 18 px apart. Only the Full
+   timeline's ruler (#tl-ruler), so nothing else that draws a .tick moves. The bookmark pins and their lines are untouched.
+   THE ADD ROW'S WORDS (1255-PICKS.md 3.2, the second row: "Tap to add a layer" at today's width, wider than the layers). T1r sets
+   them 15 px at 500 in the second ink, 14 px after the head column (today 12.5 px in the dim ink, 12 px after it); on a hover
+   or a focus they go to the first ink, as today's do. Only the phone's full row: the big empty-project panel and the PC's
+   thin line keep their own words.
+   THE ADD ROW'S + (the same row; rule 41: "Vermilion means do it or you are here only: Export, the + buttons, primary keys").
+   T1r draws it as a key: 38 x 30 in the vermilion with 6 px corners and its top right corner cut 9 px (Export's cut, scaled
+   down), its + 20 px at a 2.1 stroke in the key's ink, no ring and no glow, centred in the head column as today's box is.
+   This OVERRIDES the re-skin's tail on purpose: cutline-tail.css "10." and "M7" (and the Light tail's M7) keep this + a quiet
+   hairline box so the playhead stays the region's one accent; his standing answer (rule 41, the board) settles the two the
+   board's way, here only, so the tails stay as they are for every other + they reach. Only the phone's full row: the big
+   empty-project orb and the PC's thin line keep their own +. */
+
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #topbar-m { gap: 0; padding-left: 2px; padding-right: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-tbtn { height: 44px; border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-projname { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 21px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-ver { flex: none; box-sizing: border-box; height: 28px; margin: 0 4px; padding: 0 6px; border: 1px solid var(--n-line-strong); border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 26px; letter-spacing: .01em; white-space: nowrap; color: var(--n-t2); background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-ver:active { color: var(--n-accent-ink); border-color: var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > #m-notes { margin: 0; color: var(--n-support); }
+  html:root[data-ui="LOOK"][data-theme] #m-notes > svg > path { fill: none; stroke: currentColor; stroke-width: 1.95px; transform: scale(.82); transform-origin: 12px 12px; }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > #m-export { box-sizing: border-box; width: 44px; height: 36px; margin: 0 2px; padding: 0; border: 0; border-radius: 6px; background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; filter: none; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > #m-export:active { filter: brightness(1.08); }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > #m-export > .m-ico { width: 22px; height: 22px; color: var(--n-on-accent); stroke: currentColor; }
+  html:root[data-ui="LOOK"][data-theme] #tl-ruler > .tick { top: auto; bottom: 0; height: 6px; border-left: 1px solid var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #tl-ruler > .notch { top: auto; bottom: 0; height: 3px; border-left: 1px solid var(--n-line-strong); opacity: .6; }
+  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-label { padding-left: 14px; font-size: 15px; font-weight: 500; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line):is(:hover, :focus-visible) .tl-addrow-label { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus { box-sizing: border-box; width: 38px; height: 30px; border: 0; border-radius: 6px; background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; filter: none; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line):active .tl-addrow-plus { filter: brightness(1.08); }
+  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus > svg { width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus > svg > path { stroke: currentColor; stroke-width: 2.1px; }
+}
+@media (min-width: 361px) and (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-tbtn { width: 44px; }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-ver { padding: 0 10px 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-ver::before { content: ''; display: inline-block; width: 14px; height: 14px; margin-right: 5px; vertical-align: -2.5px; opacity: 1; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M19.2 4.2V8h-3.8'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M19.2 4.2V8h-3.8'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+}

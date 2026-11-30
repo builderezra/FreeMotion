@@ -240,7 +240,7 @@ window.FM = window.FM || {};
     if (mDup) mDup.addEventListener('click', function () {
       var L = curLayer(); if (!L) return;
       var r = mDup.getBoundingClientRect();
-      if (FM.openParentPicker) FM.openParentPicker(L, Math.min(r.left - 60, window.innerWidth - 250), r.bottom + 6);
+      if (FM.openParentPicker) FM.openParentPicker(L, Math.min(r.left - 60, window.innerWidth - 250), r.bottom + 6, { from: r, opener: mDup });   // #1255 D1
     });
     // ⋯ More — the full clip menu (split, lock, reverse, replace media, reset, loop, blend, parent…),
     // the same set desktop reaches by right-clicking a clip. Anchored under the button, right-aligned.
@@ -248,7 +248,7 @@ window.FM = window.FM || {};
     if (mMore) mMore.addEventListener('click', function () {
       var L = curLayer(); if (!L || !FM.contextMenu || !FM.layerMenuItems) return;
       var r = mMore.getBoundingClientRect();
-      FM.contextMenu.show(Math.max(8, r.right - 230), r.bottom + 6, FM.layerMenuItems(L));
+      FM.contextMenu.show(Math.max(8, r.right - 230), r.bottom + 6, FM.layerMenuItems(L), { from: r, opener: mMore });   // #1255 D1
     });
     if (mDel) mDel.addEventListener('click', function () {
       var ids = FM.selectionIds ? FM.selectionIds() : [];

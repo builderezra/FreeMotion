@@ -21,3 +21,12 @@ html:root[data-ui="light"][data-theme] {
   --n-scrim: rgba(30, 24, 16, .34);
   --n-sheet-shadow: 0 28px 60px -18px rgba(60, 40, 20, .4), 0 -1px 0 #ddd3c3;
 }
+/* the Full editor on a phone (T1r, tools/look/layout/editor.css): the support yellow the board draws the notes button in */
+html:root[data-ui="light"][data-theme] { --n-support: #a77a00; }
+/* the effects browser's category cards (C2, tools/look/layout/effects.css): each category's own colour, on its icon only (rule 22),
+   deep enough to read on the light card */
+html:root[data-ui="light"][data-theme] {
+  --n-cat-color: #b8452a; --n-cat-blur: #2f6e9e; --n-cat-distort: #1f7d8a; --n-cat-proc: #7b56c4; --n-cat-matte: #2f7a3c;
+  --n-cat-stylize: #b8406a; --n-cat-drawing: #9a6f00; --n-cat-move: #23805a; --n-cat-repeat: #8a46a8; --n-cat-opacity: #4a5aa8;
+  --n-cat-text: #5f574c; --n-cat-threed: #2a7894; --n-cat-other: #6c6256;
+}

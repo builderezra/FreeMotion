@@ -1744,7 +1744,7 @@ window.FM = window.FM || {};
       } },
       { sep: true },
       { label: 'Delete', danger: true, action: () => { listFor().splice(idx, 1); done(); } },
-    ]));
+    ]), { from: r, opener: btn });   // #1255 D1: under the new look it hangs from the card's ⋯ on a pointer
   }
 
   // Gestures on an effect row: SWIPE LEFT to delete, PRESS-HOLD then drag up/down to reorder.
@@ -2524,7 +2524,7 @@ window.FM = window.FM || {};
           const i = _fltPicks.indexOf(f.id); if (i >= 0) { _fltPicks.splice(i, 1); restartFilterPreview(); }
           if (FM.toast) FM.toast('Deleted “' + f.name + '”', 1600);
           FM.inspector.refresh();
-        } }]);
+        } }], { from: row.getBoundingClientRect(), opener: row });   // #1255 D1: under the new look it hangs from the held tile on a pointer
       };
       const stop = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
       row.addEventListener('pointerdown', e => {
@@ -2945,7 +2945,7 @@ window.FM = window.FM || {};
     FM.contextMenu.show(Math.max(8, r.right - 170), r.bottom + 4, items.concat([
       { sep: true },
       { label: 'Delete', danger: true, action: () => { layer.audioFx.splice(idx, 1); afterAudioFx(); } },
-    ]));
+    ]), { from: r, opener: btn });   // #1255 D1
   }
 
   /* ═══ THE COMPRESSOR'S "TURNING DOWN" BAR (#482 polish 3.7) ═══════════════════════════════════════════════
@@ -4648,7 +4648,7 @@ window.FM = window.FM || {};
               if (FM.history) FM.history.commit();   // ONE undo step for the whole group, per the entry
               if (FM.toast) FM.toast('Reset ' + label);
             };
-            if (FM.contextMenu) FM.contextMenu.show(Math.max(8, Math.min(r.left, window.innerWidth - 220)), r.bottom + 6, [{ label: 'Reset ' + label, action: doReset }]);
+            if (FM.contextMenu) FM.contextMenu.show(Math.max(8, Math.min(r.left, window.innerWidth - 220)), r.bottom + 6, [{ label: 'Reset ' + label, action: doReset }], { from: r, opener: card });   // #1255 D1
             else doReset();
           }, 480);
         });
@@ -7169,7 +7169,7 @@ window.FM = window.FM || {};
               FM.presetTags.set(o.storeKey, String(t).split(','));
               if (FM.toast) FM.toast(String(t).trim() ? 'Tagged “' + o.name + '”' : 'Tags cleared');
             } }
-        ]);
+        ], { from: r, opener: anchorEl });   // #1255 D1: under the new look it hangs from the held preset on a pointer
       }
 
       function presetRow(o) {

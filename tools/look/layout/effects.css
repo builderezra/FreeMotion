@@ -1,0 +1,127 @@
+/* tools/look/layout/effects.css: THE EFFECTS BROWSER AND THE EFFECT SETTINGS IN THE NEW LOOK (#1255; 1255-PICKS.md 3.5).
+   Phone first: the browser as the multi-pick sheet a phone opens (#fx-browser.fxb-sheet, at 700 px and under), in the shape
+   of his picks, boards browser/B1r-{dark,light}-phone (and -cat, -faves, -presets) at 390 x 844. Every control, every tile
+   and every drawn effect picture is today's (rule 1, rule 26): only the shape and the paint move.
+     - THE SHEET (B1r): the first surface, a 16 px top corner and the strong hairline over it, opaque (no blur, no glow).
+       Close and search are 40 px discs with the strong hairline, each icon a line in the first ink (the app's drawn
+       close keeps its cross and loses its filled disc, as the board draws it). The Visual / Filters / Audio switch is B1r's track: 40 px,
+       the second surface with a hairline, the chosen side a paper chip in Dark and an ink chip in Light (rule 41) with its
+       top right corner cut 8 px, never a line under it (rule 11); a side that cannot be used is the third ink, faded.
+       Section titles are the board's small capitals: 11 px at 600, spaced .09 em, in the third ink.
+     - THE CATEGORY BUTTONS (C2 Cut Paper): two columns of cards, each the second surface with a neutral hairline and its
+       top right corner cut 16 px (the cut drawn by a hairline of its own), the name bottom left in the display face, 19 px
+       at 500, the count under it in the second ink. The category's colour goes on its ICON only (rule 22: "they should keep
+       their colors, but only for the logo ... the outline around it should stay black and white"), where today's whole card
+       is a coloured gradient. The board's layered paper drawings are new art and are not drawn here (today's icons stay).
+     - INSIDE A CATEGORY (his pick M1, menu/M1-{dark,light}-phone; it wins over the B1r -cat board's bare tiles): three
+       columns 8 px apart; a tile is a card on the second surface in the hairline with 12 px corners and 5 px in, its picture
+       4:3 with 6 px corners, its name under it, 12.5 px at 600, left, in the first ink. The favourite star sits on the
+       picture's top right on a 28 px dark disc, white, yellow when on (a picture's overlay is never re-themed). The same
+       tiles are used in every grid of the browser (the Faves screen too), so there is one tile. The sub-view header that
+       every sub-view shares is B1r's: 50 px with a hairline under it, the title centred in the display face, 21 px; Back in
+       the first ink, Done in the vermilion ink.
+     - THE MULTI-PICK ADD BAR (B1r): opaque, the first surface with a hairline over it, 60 px; Clear is a quiet word, the
+       keep toggle a 32 px pill (a soft chip when on, rule 41), the Add key vermilion with its corner cut 9 px. A picked tile
+       (M1) has its edge and a ring inside it in the vermilion ink (rule 11: a thin ring, never a line), and its number on a
+       vermilion tab, 22 px, slanted on its right, no shadow.
+     - FAVES: the Faves button keeps its place and words, flat (rule 21: no glow), its star and words in the support yellow.
+       The sort chips of the Faves view are 30 px pills, the chosen one a paper chip in Dark and an ink chip in Light.
+     - AN EFFECT'S PRESETS (B1r -presets): rows with a hairline between them instead of cards (the note at its rules).
+   NOT HERE (code, not paint, in files the Simple editor shares): Faves and Recents moved up front as strips (rule 25), the
+   opening motion (MO1r), press and hold (M5), search grouped by category (MES2), the Filters tab (MFL2), the PC panel (B4r,
+   M3), C2's paper drawings and its wider cards for bigger groups.
+   THE EFFECT SETTINGS (M6r, the Ruler): today's drag control is already a ruler; its paint is made visible in both looks
+   (rule 12: today's white ticks vanish on paper): the track the second surface with a hairline, the ticks in the third
+   ink (the fine ones lighter), the marks in the inks, the number a field. This part is the same at every width. The feel
+   (a hard swipe going further, the glide, 0.1 steps) is code, and waits for his try of the prototype (Q10).
+   NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock); with the preview Off nothing here is even fetched. */
+
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet { background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet > .fxb-top { gap: 8px; padding: 6px 10px 8px; background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet :is(.fxb-close, .fxb-search-btn) { box-sizing: border-box; width: 40px; height: 40px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-disc { fill: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-cross { stroke: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode { box-sizing: border-box; height: 40px; gap: 2px; padding: 3px; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode-btn { min-height: 0; height: 100%; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; text-decoration: none; font-size: 14px; font-weight: 600; letter-spacing: .005em; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode-btn.on { background: var(--n-t1); color: var(--n-bg); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode-btn.off { background: transparent; color: var(--n-t3); opacity: .55; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-sec-title { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet :is(.fxb-catview, .fxb-favview) { background: var(--n-s1); }
+
+  /* C2 Cut Paper: the category cards */
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-cats { grid-template-columns: 1fr 1fr; gap: 10px; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner { position: relative; box-sizing: border-box; aspect-ratio: auto; min-height: 116px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; padding: 12px 14px; text-align: left; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; color: var(--n-t1); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner::after { content: ''; position: absolute; right: 0; top: 0; width: 22.6px; height: 1px; background: var(--n-line); transform-origin: right top; transform: translateX(-16px) rotate(45deg) translateX(16px); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner:active { background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner-ico { position: absolute; right: 14px; top: 14px; width: 34px; height: 34px; margin: 0; opacity: 1; filter: none; color: var(--fxb-cc, var(--n-t2)); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner-label { max-width: 100%; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 1.05; letter-spacing: -.015em; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner-count { font-size: 12px; font-weight: 500; color: var(--n-t2); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="color"] { --fxb-cc: var(--n-cat-color); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="blur"] { --fxb-cc: var(--n-cat-blur); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="distort"] { --fxb-cc: var(--n-cat-distort); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="proc"] { --fxb-cc: var(--n-cat-proc); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="matte"] { --fxb-cc: var(--n-cat-matte); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="stylize"] { --fxb-cc: var(--n-cat-stylize); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="drawing"] { --fxb-cc: var(--n-cat-drawing); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="move"] { --fxb-cc: var(--n-cat-move); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="repeat"] { --fxb-cc: var(--n-cat-repeat); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="opacity"] { --fxb-cc: var(--n-cat-opacity); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="text"] { --fxb-cc: var(--n-cat-text); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="threed"] { --fxb-cc: var(--n-cat-threed); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="other"] { --fxb-cc: var(--n-cat-other); }
+
+  /* M1: inside a category, and the sub-view header every sub-view shares */
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-catview-top { box-sizing: border-box; min-height: 50px; gap: 0; padding: 3px 4px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-catview-title { text-align: center; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 21px; font-weight: 500; letter-spacing: -.01em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-catview-top .fxb-back { min-width: 76px; min-height: 44px; padding: 0 4px 0 8px; text-align: left; font-size: 14px; font-weight: 600; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-catview-top .fxb-subdone { min-width: 76px; min-height: 44px; margin-left: 0; padding: 0 12px 0 4px; text-align: right; font-size: 14px; font-weight: 700; color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile { padding: 5px 5px 0; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile-name { padding: 7px 2px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-star { top: 9px; right: 9px; box-sizing: border-box; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 15px; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-star::before { content: ''; position: absolute; inset: -8px; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-star.on { color: #f2c14e; }
+
+  /* the multi-pick add bar, and what a pick wears (M1: the picked tile's edge and a ring inside it in the vermilion ink; its number on a vermilion tab) */
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile.is-picked { border-color: var(--n-accent-ink); box-shadow: inset 0 0 0 1px var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-pick { left: 5px; top: 5px; box-sizing: border-box; min-width: 26px; height: 22px; padding: 0 9px 0 7px; border-radius: 6px 0 0 0; background: var(--n-accent); color: var(--n-on-accent); font-size: 12px; font-weight: 700; line-height: 22px; box-shadow: none; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-card > .fxb-pick { left: 0; top: 0; border-radius: 0; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-commit { box-sizing: border-box; min-height: 60px; gap: 6px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)) 6px; background: var(--n-s1); border-top: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-commit-clear { height: 44px; padding: 0 10px; background: transparent; border: 0; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-commit-keep { height: 32px; padding: 0 11px; background: transparent; border: 1px solid var(--n-line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-commit-keep.on { background: var(--n-chip); border-color: var(--n-line-strong); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-commit-go { flex: 0 0 auto; margin-left: auto; height: 40px; padding: 0 16px; background: var(--n-accent); border: 0; border-radius: 9px; box-shadow: none; font-size: 14px; font-weight: 700; color: var(--n-on-accent); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+
+  /* Faves: the button flat, the sort chips */
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-favmore-bar { background: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-favmore-face { border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-support); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-favmore-star { filter: none; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-favmore-txt { font-size: 12px; font-weight: 600; letter-spacing: .09em; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-favsort { gap: 6px; padding: 10px 16px 2px; border-bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-sortbtn { flex: 0 0 auto; min-height: 30px; height: 30px; padding: 0 12px; background: transparent; border: 1px solid var(--n-line-strong); border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-sortbtn.on { background: var(--n-t1); border-color: var(--n-t1); color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-search-input { background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
+
+  /* the presets of one effect (B1r -presets): rows, not cards; 52 px, a hairline between them, a 44 x 32 picture with 5 px
+     corners, the name 14 px at 600 in the first ink, the length and the words under it in the third ink, the delete quiet.
+     Today's sub-view keeps its place (a full-height view over the category): the board's bottom-sheet shape is not drawn
+     here, because a tap above a shorter sheet would land on the category's tiles under it. */
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-list { gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-row { box-sizing: border-box; min-height: 52px; gap: 12px; padding: 6px 0; background: transparent; border: 0; border-top: 1px solid var(--n-line); border-radius: 0; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-list > .fxp-row:first-of-type { border-top: 0; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-row:active { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-thumb { flex: 0 0 44px; width: 44px; height: 32px; border-radius: 5px; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-name { font-size: 14px; font-weight: 600; line-height: 1.1; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-dur { padding: 0; background: transparent; font-size: 12px; font-weight: 500; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-desc { margin-top: 3px; font-size: 12px; line-height: 1.2; color: var(--n-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-del { width: 44px; height: 44px; margin-right: -6px; background: transparent; color: var(--n-t3); }
+}
+
+/* M6r: the effect settings' drag ruler, painted to be seen in Dark and in Light (every width) */
+html:root[data-ui="LOOK"][data-theme] .fx-scrub { box-sizing: border-box; background-color: var(--n-s2); border: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-ticks { background-image: repeating-linear-gradient(90deg, var(--n-t3) 0 1px, transparent 1px 35px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--n-t3) 62%, transparent) 0 1px, transparent 1px 7px); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-mark { background: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-mark.end { background: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-val { background: var(--n-field); border-color: var(--n-field-edge); color: var(--n-t1); }

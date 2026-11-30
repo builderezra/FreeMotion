@@ -21,3 +21,11 @@ html:root[data-ui="cutline"][data-theme] {
   --n-scrim: rgba(8, 7, 6, .68);
   --n-sheet-shadow: 0 28px 60px rgba(0, 0, 0, .6), 0 -1px 0 #4a453f;
 }
+/* the Full editor on a phone (T1r, tools/look/layout/editor.css): the support yellow the board draws the notes button in */
+html:root[data-ui="cutline"][data-theme] { --n-support: #f2c14e; }
+/* the effects browser's category cards (C2, tools/look/layout/effects.css): each category's own colour, on its icon only (rule 22) */
+html:root[data-ui="cutline"][data-theme] {
+  --n-cat-color: #ff7656; --n-cat-blur: #86b8dc; --n-cat-distort: #7fd0dc; --n-cat-proc: #c6a6f0; --n-cat-matte: #93cc9b;
+  --n-cat-stylize: #ec88a4; --n-cat-drawing: #f2c14e; --n-cat-move: #9ad8b4; --n-cat-repeat: #d59ae8; --n-cat-opacity: #a9b4e8;
+  --n-cat-text: #c9c0b4; --n-cat-threed: #8fc8f0; --n-cat-other: #aaa298;
+}
