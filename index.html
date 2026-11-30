@@ -30,7 +30,7 @@
      holds this value, so a new release plays it once even in a session that already saw the last one (a resumed app, the
      update chip), and a reload of the same build stays silent. It sits in <head> because the splash script runs before the
      version label (.ver) is parsed. A test pins it equal to that label: a release bumps BOTH. -->
-<meta name="fm-build" content="v18.64">
+<meta name="fm-build" content="v18.65">
 <!-- The FIRST thing in the document that paints. An external stylesheet is render-blocking, but on an
      iOS home-screen launch the WebView can still show one white frame before it resolves; declaring
      the ground colour inline means the earliest possible paint is already black. -->
@@ -420,9 +420,10 @@
        Esc-Enter-Space, a cap measured from when the take's clock starts, and a ceiling. Reduced motion, a take that cannot be
        drawn, or a clock that has not started 1 s after the load: the END FRAME as a still, no animation, then the hand-over.
        With the look off the name is set in the font the app really shows (no download, no webfont): SF on an iPhone, Segoe on
-       Windows; under the new look (#1255) in the look's own face, Newsreader from fonts/, which its stylesheet declares, painted
-       again wherever it shows once the face has come (splash-boot's refont). The sheets print no word, and their numbers (the
-       timecodes and the ruler) are drawn outlines (splash-take). -->
+       Windows. Under the new look (#1255) the intro is the look's own (splash-look, I2 and PC1); if that were missing take 13
+       plays with the name in the look's own face, Newsreader from fonts/, which its stylesheet declares, painted again wherever
+       it shows once the face has come (splash-boot's refont). The sheets print no word, and their numbers (the timecodes and the
+       ruler) are drawn outlines (splash-take). -->
   <!-- THE GROUND IS THE TAKE'S OWN: bone (#e7e2d5) until the matte lands at 2.14 s, then the matte's black (#0c0c0d), on
        #splash, on the canvas round it (a wide window's surround) and on the document canvas, so nothing round the take is a
        different colour from the frame. The iPhone launch images and the manifest stay black (his answer, 6 Nov ~12:10:
@@ -453,7 +454,7 @@
     #splash.splash-kf.splash-nl, #splash.splash-kf.splash-nl.splash-dark { background-color: #121110; background-image: linear-gradient(#121110, #121110); }
     html.splash-on.splash-kf-on.splash-nl-on, html.splash-on.splash-kf-on.splash-nl-on body { background: #121110; }
     html.splash-on.splash-kf-on.splash-nl-on:has(#splash), html.splash-on.splash-kf-on.splash-nl-on body { background: #121110; }
-    /* the new light look hands the strip to its paper whichever intro plays (#1255, 30 Nov: take 13 plays under the look again) */
+    /* the new light look hands the strip to its paper whichever intro plays (the look's own, or take 13 if that is missing) */
     html[data-ui="light"][data-home="light"].splash-kf-out:has(#home-screen:not(.hidden)) #splash.splash-kf.splash-out { background-color: #f3eee5; }
     html[data-ui="light"][data-home="light"].splash-on.splash-kf-on.splash-kf-out:has(#splash):has(#home-screen:not(.hidden)), html[data-ui="light"][data-home="light"].splash-on.splash-kf-on.splash-kf-out:has(#home-screen:not(.hidden)) body { background-color: #f3eee5; transition: background-color .28s ease; }
     #splash-stage { position: relative; flex: none; overflow: hidden; pointer-events: none; }
@@ -1441,11 +1442,13 @@
   </script>
   <script id="splash-look">
     /* #1255 THE NEW LOOK'S INTRO: I2 "LAYERS TO LINES" ON A PHONE, PC1 "SIDE BY SIDE" ON A COMPUTER (1255-PICKS.md section 8: the
-       design run drew I1 to I4 for the phone and PC1 to PC3 for a computer on 29 Nov, and the recommended ones stood by his own
-       rule, "For everything I don't say, just assume the recommended."). IT DOES NOT PLAY (#1255, his words 30 Nov: "I'm seeing a
-       new version of the intro that I never picked. I never picked that."): it is defined and never made, under the look and with
-       it off, and the intro is take 13 (take 28 on a window wider than tall) everywhere, until he picks from the options;
-       splash-boot's own comment holds the one line that would switch it back on.
+       design run drew I1 to I4 for the phone and PC1 to PC3 for a computer on 29 Nov). It plays ONLY under Settings, New look
+       (preview): splash-boot picks it when <html> carries data-ui. With the preview off it is defined and never made, and the
+       intro is take 13 (take 28 on a window wider than tall). On 30 Nov he said "I'm seeing a new version of the intro that I
+       never picked" and it was switched off; shown the options, he picked it (30 Nov about 22:10): "urr reconmended oen is good as
+       long as it has the changes i asked for". His changes (30 Nov 13:52): no sample layer shows a word (no Golden hour, the
+       layers' chips their colour alone), no old logo and no old text in the old font: it ends on his LG5 tile and the name
+       FreeMotion in Newsreader, Free upright and Motion italic.
        THE TAKE: the project's frame splits into its layers (a colour layer, the footage, a sun shape and a title), they fan out
        into a stack as the camera tips round them, each with its layer-colour label and a thin ring; then the camera comes back
        to face them and each layer flattens into its place in the logo: the colour layer becomes the orange tile, the footage,
@@ -1455,9 +1458,10 @@
        computer (the drawn take's own numbers, moved here from the design run's options-w3.js and options-w3-pc.js).
        THE END FRAME is the SPLASH board's (home3/SPLASH-dark-phone): his LG5 tile, the seven shapes of
        tools/design/plans/1255-logo-final.svg attribute for attribute (rule 32: the real mark, only recoloured, never redrawn),
-       rounded at 22.37%, and the app's real wordmark (the outline traced 1:1 from brand-wordmark-m.png, the #fmwm symbol of the
+       rounded at 22.37%, and the name (since 30 Nov typed FreeMotion in Newsreader, at the size of the traced wordmark's box of the
        LG5 and SPLASH boards) in the look's ink #f5f0e8, on Home's dark ground #121110. At 390 x 844 the tile is 179.4 px at
-       (105.3, 276.59) and the name 168.64 x 24.91 at (110.68, 491.87); on a computer the name sits beside the tile (PC1).
+       (105.3, 276.59) and the name 24.91 tall at y 491.87, centred under it; on a computer the name sits beside the tile (PC1), the
+       two centred as one block on the width the page lays the name out at (lockup's nameW, make's refit).
        ON THE COMPOSITOR from the first frame, as take 13 is since v18.55 (the stutter he saw on his phone): every layer is an
        element placed by the take's own camera written as CSS (the same chain take 13's layers use), and the motion is Web
        Animations keyframes sampled from the take's own curves, TRANSFORM and OPACITY only. A layer that changes shape as it
@@ -1527,17 +1531,24 @@
         const s = side / LOGO.tile.s;
         return { side, s, cx, cy, r: side * LOGO.round, x0: cx - side / 2, y0: cy - side / 2, wmX, wmY, wmW, wmH, X: (lx) => cx + (lx - TCX) * s, Y: (ly) => cy + (ly - TCY) * s };
       }
+      /* THE NAME'S REAL WIDTH (nameW below). The boards measured the name in the traced wordmark's box (650 x 96), but the name is
+         typed in Newsreader now, and typed it is wider than that box (488 px in a 439 px box on a 1440 x 900 computer), so a lockup
+         centred on the box stood about 25 px right of the middle. So the name keeps the board's size (its box's height) and the
+         tile and the name are centred on the width the page really lays the name out at (make() measures it, and again when the
+         look's face comes, refit). With no width given (0) the board's box stands. */
       /* a phone (I2): the tile at app-icon size with the name under it, the SPLASH board's own numbers at 390 x 844 */
-      function lockup(W, H) {
-        const side = Math.min(W * 0.46, H * 0.215), wmW = side * 0.94, wmH = (wmW * WM.h) / WM.w, gap = side * 0.2;
+      function lockup(W, H, nameW) {
+        const side = Math.min(W * 0.46, H * 0.215), box = side * 0.94, wmH = (box * WM.h) / WM.w, gap = side * 0.2;
+        const wmW = nameW > 0 ? nameW : box;
         const top = H * 0.47 - (side + gap + wmH) / 2;
         return placed(side, W / 2, top + side / 2, W / 2 - wmW / 2, top + side + gap, wmW, wmH);
       }
       /* a computer (PC1, Side by side): the name beside the tile, centred on it, the two centred as one block */
-      function lockupPC(W, H) {
+      function lockupPC(W, H, nameW) {
         let side = H * 0.24, wmH = side * 0.3, wmW = (wmH * WM.w) / WM.h, gap = side * 0.2;
         const fit = Math.min(1, (W * 0.8) / (side + gap + wmW));
         side *= fit; wmH *= fit; wmW *= fit; gap *= fit;
+        if (nameW > 0) wmW = nameW;
         const left = (W - (side + gap + wmW)) / 2, cy = H * 0.48;
         return placed(side, left + side / 2, cy, left + side + gap, cy - wmH / 2, wmW, wmH);
       }
@@ -1583,10 +1594,10 @@
         return c;
       }
 
-      // ---- the numbers of one opening: the phone take (I2) or the computer one (PC1), from the stage's own size ----
-      function plan(kit) {
+      // ---- the numbers of one opening: the phone take (I2) or the computer one (PC1), from the stage's own size and the name's real width ----
+      function plan(kit, nameW) {
         const W = kit.w, H = kit.h, wide = W > H;
-        const L = wide ? lockupPC(W, H) : lockup(W, H);
+        const L = wide ? lockupPC(W, H, nameW) : lockup(W, H, nameW);
         const fs = wide ? H / 680 : W / 390, lf = wide ? H / 600 : fs;
         const cw = wide ? Math.round(Math.min(W * 0.4, H * 0.66)) : Math.round(W * 0.78), ch = Math.round((cw * 9) / 16);
         const S0 = { mx: 0, my: L.cy - H / 2, hw: cw / 2, hh: ch / 2, r: 8 * fs };   // the frame starts level with where the tile lands
@@ -1640,22 +1651,34 @@
         parent.appendChild(s);
         return s;
       }
-      /* the name, at rest where the end frame has it: FreeMotion as the HP2 board set it, Newsreader 500 at -0.02em, Free upright
-         and Motion italic, in the look's ink, in the traced wordmark's box (centred under the tile, or from the box's start beside it) */
+      /* the name: FreeMotion as the HP2 board set it, Newsreader 500 at -0.02em, Free upright and Motion italic, in the look's ink,
+         at the board's size (its box's height); where it stands is put() once its real width is known */
       function wordmark(root, L) {
-        const el = node(root, 'left:' + px(L.wmX) + ';top:' + px(L.wmY) + ';width:' + px(L.wmW) + ';height:' + px(L.wmH) + ';display:flex;align-items:center;justify-content:' + (L.wmX > L.x0 + L.side ? 'flex-start' : 'center') + ';white-space:nowrap;font-family:' + UI + ';font-weight:500;font-style:normal;letter-spacing:-0.02em;line-height:1;font-size:' + px(L.wmH * 1.5) + ';color:' + C.text, 'wordmark');
+        const el = node(root, 'display:flex;align-items:center;white-space:nowrap;font-family:' + UI + ';font-weight:500;font-style:normal;letter-spacing:-0.02em;line-height:1;font-size:' + px(L.wmH * 1.5) + ';color:' + C.text, 'wordmark');
         el.appendChild(document.createTextNode('Free'));
         const it = document.createElement('i'); it.style.fontStyle = 'italic'; it.textContent = 'Motion'; el.appendChild(it);
         return el;
       }
+      /* the width the page lays the name out at now: in the look's face once it has come, in its fallback until then (0 when it
+         cannot be measured, and the board's box stands) */
+      function realWidth(el) {
+        try { const r = document.createRange(); r.selectNodeContents(el); const w = r.getBoundingClientRect().width; return w > 1 ? w : 0; } catch (e) { return 0; }
+      }
       /* the finished logo, at rest: the tile with its lines (rounded at 22.37%), the playhead's gap, the playhead and its flag */
       function logo(root, L) {
-        const at = 'left:' + px(L.x0) + ';top:' + px(L.y0) + ';';
-        const tile = node(root, at + 'width:' + px(L.side) + ';height:' + px(L.side) + ';border-radius:22.37%;overflow:hidden', 'tile');
+        const tile = node(root, 'width:' + px(L.side) + ';height:' + px(L.side) + ';border-radius:22.37%;overflow:hidden', 'tile');
         picture(tile, VB, L.side, L.side, 'width:100%;height:100%', 'tile-art', MASTER.slice(0, 4));
-        const knock = picture(root, VB, L.side, L.side, at, 'knock', MASTER.slice(4, 5));
-        const head = picture(root, VB, L.side, L.side, at, 'head', MASTER.slice(5));
+        const knock = picture(root, VB, L.side, L.side, '', 'knock', MASTER.slice(4, 5));
+        const head = picture(root, VB, L.side, L.side, '', 'head', MASTER.slice(5));
         return { tile, knock, head };
+      }
+      /* the end frame where lockup L puts it: the tile, its gap and its playhead on the tile's place, and the name's box its real
+         width, centred under the tile or from the gap beside it */
+      function put(lg, name, L) {
+        [lg.tile, lg.knock, lg.head].forEach(function (e) { e.style.left = px(L.x0); e.style.top = px(L.y0); });
+        const s = name.style;
+        s.left = px(L.wmX); s.top = px(L.wmY); s.width = px(L.wmW); s.height = px(L.wmH);
+        s.justifyContent = L.wmX > L.x0 + L.side ? 'flex-start' : 'center';
       }
 
       const U = 100;   // a bar's own size: it is scaled to its length and its thickness
@@ -1677,8 +1700,13 @@
       const chain = (c, s) => 'translate(' + px(c.cx) + ',' + px(c.cy) + ') perspective(' + px(c.f) + ') translateZ(' + px(c.f - c.dist) + ') rotateX(' + n5(c.pitch) + 'deg) rotateZ(' + n5(c.az) + 'deg) translate3d(' + px(s.mx) + ',' + px(s.my) + ',' + px(s.z - c.tz) + ') rotateZ(' + n5(s.ang / RAD) + 'deg)';
 
       function make(stage, kit) {
-        const P = plan(kit), W = P.W, H = P.H, L = P.L, D = T.dur, texS = Math.min(kit.dpr || 1, 1.6);
+        const W = kit.w, H = kit.h, D = T.dur, texS = Math.min(kit.dpr || 1, 1.6);
         const root = node(stage, 'width:' + W + 'px;height:' + H + 'px', 'root');
+        // the name first, at the board's size: the width the page lays it out at places the tile and the name (refit, below)
+        let P = plan(kit, 0);
+        const name = wordmark(root, P.L);
+        P = plan(kit, realWidth(name));
+        let L = P.L;
         root.dataset.variant = P.id;
         const tracks = [];
         /* fn(frame) gives the element's transform and/or opacity at that frame; steps are the moments it jumps (a keyframe on
@@ -1687,11 +1715,11 @@
         const stretch = (s, cw, ch) => 'translate(' + px(-s.hw) + ',' + px(-s.hh) + ') scale(' + n5((2 * s.hw) / cw) + ',' + n5((2 * s.hh) / ch) + ')';
 
         // ---- under the layers: the name and the ground that covers it until it opens (nothing above them is hidden) ----
-        const name = wordmark(root, L);
         track(name, (F) => ({ op: F.t < T.name0 ? 0 : 1 }), [T.name0]);
-        const bw = L.wmW + 4, soft = P.soft;
-        const cover = node(root, 'left:' + px(L.wmX - 2 - soft) + ';top:' + px(L.wmY - 4) + ';width:' + px(bw + soft + 1) + ';height:' + px(L.wmH + 8) + ';background:' + (soft ? 'linear-gradient(90deg, rgba(18, 17, 16, 0), ' + C.ground + ' ' + soft + 'px)' : C.ground), 'cover');
-        track(cover, (F) => ({ tf: 'translate(' + px((bw + soft) * F.wipe) + ',0px)', op: F.t < T.name1 ? 1 : 0 }), [T.name1], [[T.name0, T.name1, 120]]);
+        const soft = P.soft, bw = () => L.wmW + 4;
+        const cover = node(root, 'background:' + (soft ? 'linear-gradient(90deg, rgba(18, 17, 16, 0), ' + C.ground + ' ' + soft + 'px)' : C.ground), 'cover');
+        const putCover = () => { const s = cover.style; s.left = px(L.wmX - 2 - soft); s.top = px(L.wmY - 4); s.width = px(bw() + soft + 1); s.height = px(L.wmH + 8); };
+        track(cover, (F) => ({ tf: 'translate(' + px((bw() + soft) * F.wipe) + ',0px)', op: F.t < T.name1 ? 1 : 0 }), [T.name1], [[T.name0, T.name1, 120]]);
 
         // ---- the four layers, bottom first: COLOUR (the tile), VIDEO, SHAPE and TEXT (the three lines) ----
         const cw = P.cw, ch = P.ch, fs = P.fs, lf = P.lf, D0 = 2 * P.S0.r;   // the discs at the frame's own corner: crisp while it fans out
@@ -1746,6 +1774,7 @@
 
         // ---- the finished logo, from 1.9 s: the tile and its lines, the gap as the playhead lands, the playhead dropping in ----
         const end = logo(root, L), landing = [[T.land, T.land + 0.35, 240]];
+        put(end, name, L); putCover();
         track(end.tile, (F) => ({ tf: 'translate(0px,' + px(F.shake) + ')', op: F.t < T.flat ? 0 : 1 }), [T.flat, T.land], landing);
         track(end.knock, (F) => ({ tf: 'translate(0px,' + px(F.shake) + ')', op: F.t < T.land ? 0 : 1 }), [T.land], landing);
         track(end.head, (F) => ({ tf: 'translate(0px,' + px(F.t < T.land ? F.drop : F.shake) + ')', op: F.t < T.drop ? 0 : 1 }), [T.drop, T.land], [[T.drop, T.land, 240]].concat(landing));
@@ -1755,7 +1784,9 @@
           const st = [0, 1, 2, 3].map((i) => P.card(i, t));
           return { t, cam: P.cam(t), st, rr: st.map((s) => rounded(s.hw, s.hh, s.r, D0)), fa: st.map((s) => ease.out2(map(s.pm, 0.12, 0.62))), shake: P.shake(t), drop: P.drop(t), wipe: P.wipe(t) };
         };
+        let lastT = 0;
         const pose = (t) => {
+          lastT = t;
           const F = frameAt(t);
           tracks.forEach((tr) => { const v = tr.fn(F); if (v.tf !== undefined) tr.el.style.transform = v.tf; if (v.op !== undefined) tr.el.style.opacity = String(v.op); });
         };
@@ -1789,13 +1820,32 @@
           anims.forEach((a) => a.pause());   // every animation made now and held on frame 0, so the start is only play()
           built = true;
         };
+        /* REFIT (#1255, the end frame centred as one block): the look's face for the name can come after all this was laid out on its
+           fallback's width (splash-boot asks for it and calls refont when it has come; the end frame asks again, settle). Measured
+           again, the tile, the name and the lines the layers flatten into are placed on the width the page now lays the name out
+           at; keyframes already made are made again and put back on the same clock (or the same moment, if held), so the boot's
+           clock and the frame on screen carry on as they were. Nothing happens when the width did not move. */
+        const refit = () => {
+          const w = realWidth(name);
+          if (!(w > 0) || Math.abs(w - L.wmW) < 0.25) return false;
+          P = plan(kit, w); L = P.L;
+          put(end, name, L); putCover();
+          if (!built) { pose(lastT); return true; }
+          const a0 = anims[0], was = a0 ? { st: a0.startTime, ct: a0.currentTime, state: a0.playState } : null;
+          prepare();   // made again, held on frame 0
+          if (!was) return true;
+          if (was.state === 'paused') anims.forEach((a) => { a.currentTime = was.ct; });            // held where it was (not started, or cut)
+          else if (was.st !== null) anims.forEach((a) => { a.startTime = was.st; });           // playing or ended: the same clock
+          else anims.forEach((a) => { a.currentTime = was.ct; a.play(); });                      // asked to play, its start not yet fixed
+          return true;
+        };
         const player = {
           /* for the tests: the numbers the take draws at t (its camera, each layer's footprint, the playhead, the wipe) and its plan */
           pose: frameAt,
-          plan: P,
+          get plan() { return P; },
           prepare() { if (!built) prepare(); },
           start() { if (!built) prepare(); anims.forEach((a) => a.play()); },
-          settle() {},   // the end frame is the layers' own last keyframe: there is no canvas to lay over them
+          settle() { refit(); },   // the end frame is the layers' own last keyframe; it is placed on the name's real width once more
           zero() {
             if (z0 !== null || !anims.length || anims[0].startTime === null) return z0;
             z0 = anims[0].startTime;
@@ -1809,6 +1859,7 @@
         };
         const seek = function seek(t) { pose(Math.min(D, Math.max(0, t))); return 1; };
         seek.layers = function () { return player; };
+        seek.refont = refit;   // splash-boot calls it once the look's face for the name has come
         return seek;
       }
 
@@ -1824,12 +1875,16 @@
         /* THE END FRAME ALONE, for reduced motion (and a take that cannot be made): fading up from the ground in 0.3 s by opacity
            alone, nothing moving, as the board's own reduced-motion pass shows it */
         still(stage, kit) {
-          const P = plan(kit);
-          const root = node(stage, 'width:' + P.W + 'px;height:' + P.H + 'px', 'still');
-          root.dataset.variant = P.id;
-          wordmark(root, P.L);
-          logo(root, P.L);
+          let L = plan(kit, 0).L;
+          const root = node(stage, 'width:' + kit.w + 'px;height:' + kit.h + 'px', 'still');
+          root.dataset.variant = kit.w > kit.h ? 'PC1' : 'I2';
+          const name = wordmark(root, L);
+          L = plan(kit, realWidth(name)).L;
+          const lg = logo(root, L);
+          put(lg, name, L);
           if (typeof root.animate === 'function') root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease-out', fill: 'both' });
+          /* placed again on the name's real width once the look's face for it has come (splash-boot's refont), as make()'s refit */
+          return function () { const w = realWidth(name); if (w > 0 && Math.abs(w - L.wmW) >= 0.25) { L = plan(kit, w).L; put(lg, name, L); } };
         },
         makeKit(stage, w, h, dpr) { return { stage, w, h, dpr }; },
         /* empty every canvas the take made (the splash calls this as it removes itself) */
@@ -1858,14 +1913,16 @@
         sessionStorage.setItem('fm.splashed', BUILD);
       } catch (e) { return; }
       var sp = document.getElementById('splash'), stage = document.getElementById('splash-stage'), TAKE = window.FM_TAKE;
-      /* #1255, HIS WORDS (30 Nov): "I'm seeing a new version of the intro that I never picked. I never picked that." So under
-         Settings, New look (preview) the intro is take 13 again (take 28 on a window wider than tall), his own pick, as with the
-         look off, until he picks from the options. The new look's own intro (splash-look above) stays in the file, unused: his pick
-         switches it back on with one line here, if (LOOK && window.FM_TAKE_LOOK) TAKE = window.FM_TAKE_LOOK;
-         The look is known before this runs (the new-look script in the head puts data-ui on the root element while the head is
-         read); under it the end frame's name is in the look's face (splash-take's wordmark). */
+      /* #1255: under Settings, New look (preview) the intro is the new look's own (splash-look above): I2 Layers to lines on a
+         phone and PC1 Side by side on a computer, split as take 13 and take 28 are. HIS PICK (30 Nov about 22:10, from the options):
+         "urr reconmended oen is good as long as it has the changes i asked for", the changes of 30 Nov 13:52: no word on any
+         sample layer, no old logo and no old text in the old font, so it ends on his LG5 tile and FreeMotion in Newsreader. With
+         the look off it is take 13 (take 28 on a window wider than tall) exactly as before. The look is known before this runs:
+         the new-look script in the head puts data-ui on the root element while the head is read. (If the look's intro is missing,
+         take 13 plays under the look with the name in the look's face, splash-take's wordmark.) */
       var LOOK = '';
       try { LOOK = document.documentElement.getAttribute('data-ui') || ''; } catch (e) {}
+      if (LOOK && window.FM_TAKE_LOOK) TAKE = window.FM_TAKE_LOOK;
       if (!sp || !stage || !TAKE) return;
       /* #1231: the take's own clock. END_S is its dur, the last frame (the finished logo on black); HOLD_S is how long that
          is held before the hand-over, the 0.7 s the picker held it for him; STILL_MS is how long the still is shown when
@@ -1898,7 +1955,8 @@
       /* #1255: under the new look the end frame's name is in the look's face (Newsreader, Free upright and Motion italic), and a
          canvas draws a fallback until the face has come. So its two faces are asked for here, and every surface that prints the
          name (the matte, the layers' name, the still, and the canvas's end frame once it is up) is painted again once they have.
-         With the look off nothing is asked for. */
+         The look's own intro (I2, PC1) sets the name as text, which the browser draws again in the face by itself once it has
+         come; asking for it here starts its download with the take. With the look off nothing is asked for. */
       var refonts = [];
       function refont() { refonts.forEach(function (f) { try { f(); } catch (e) {} }); }
       if (LOOK && document.fonts && typeof document.fonts.load === 'function') {
@@ -2104,7 +2162,7 @@
            where every app puts back, at the size of a real control rather than an icon, and the
            accessible name lives on aria-label so nothing is lost by dropping the text node. -->
       <button id="btn-back" class="icon-btn tb-back" title="Back to projects" aria-label="Back to projects"><svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-7.5 7.5 7.5 7.5"/></svg></button>
-      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" title="Tap to force-update to the very latest build">v18.64</span></div>
+      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" title="Tap to force-update to the very latest build">v18.65</span></div>
       <div class="top-actions">
         <!-- Undo/Redo moved to the centred transport row ([the reference app] keeps them by the play button, not the top bar). -->
         <!-- Generate + Import (and Text/Captions/etc.) live in the inspector's ADD menu (shown when nothing

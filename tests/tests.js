@@ -217502,19 +217502,187 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* ═══ #1255 · THE INTRO UNDER THE NEW LOOK IS TAKE 13 AGAIN (his words, 30 Nov 13:52) ═══════════════════════════════════════════
-   * "I'm seeing a new version of the intro that I never picked. I never picked that. I never agreed to that unless it was just in the
-   * big batch and I never saw it. Show me all the options. I never picked that one and also I don't like how it says golden hour
-   * because people are gonna see that and think that the app is called golden hour or something and you've also got the old logo
-   * still in there with the old text in the old font." Decided with the logger from his picks: under Settings, New look (preview)
-   * the intro is take 13 (take 28 on a window wider than tall), his own pick, until he picks from the options, and I2 and PC1 stay in
-   * index.html unused; no intro prints a word on a sample layer; every end frame is his LG5 tile beside the name, FreeMotion in
-   * Newsreader (Free upright, Motion italic, as the HP2 board set it) under the look and in the system font with the look off.
+  /* ═══ #1255 · THE INTRO UNDER THE NEW LOOK IS ITS OWN AGAIN, WITH HIS CHANGES (his pick, 30 Nov about 22:10) ════════════════════
+   * His words at 13:52: "I'm seeing a new version of the intro that I never picked. I never picked that. I never agreed to that
+   * unless it was just in the big batch and I never saw it. Show me all the options. I never picked that one and also I don't like how
+   * it says golden hour because people are gonna see that and think that the app is called golden hour or something and you've also
+   * got the old logo still in there with the old text in the old font." So the look's intro was switched off (v18.64, take 13 under
+   * the look) and its words, its old logo and its old name went. Shown the options, he picked (about 22:10): "urr reconmended oen is
+   * good as long as it has the changes i asked for". So under Settings, New look (preview), Dark and Light, the intro is the look's
+   * own again: I2 Layers to lines in a window no wider than tall, PC1 Side by side in one wider than tall (window.FM_TAKE_LOOK), with
+   * no word on any sample layer, ending on his LG5 tile beside FreeMotion in Newsreader (Free upright, Motion italic, as the HP2 board
+   * set it), on Home's dark ground #121110 and in no colour of the old look. With the look off it is take 13 (take 28 on a window
+   * wider than tall), ending on his tile beside the name in the system font.
    * The boots run the shipped splash block in a frame (boot1180) with data-ui on the root element, as the new-look script in the head
    * leaves it before the body is read; the rest read window.FM_TAKE and window.FM_TAKE_LOOK in the runner. */
   const intro1255 = {
-    PAPER: 'rgb(243, 238, 229)',
+    END: 2.7, HOLD: 0.7, GROUND: 'rgb(18, 17, 16)', INK: 'rgb(245, 240, 232)', PAPER: 'rgb(243, 238, 229)',
+    /* the end frame in the stage's own px, the boards' numbers: the tile's side and top, the name's top and height (its size: the
+       traced wordmark's box, 650 x 96, sets it) and the gap between them. I2 (the SPLASH board: the tile 0.46 of the width or 0.215
+       of the height, the name's box 0.94 of the tile wide, 0.2 of the tile under it, the three centred on 0.47 of the height): at
+       390 x 844 the tile 179.4 at y 276.59 and the name 24.91 tall at 491.87; at 380 x 844 174.8 at 279.67, 24.27 at 489.43. PC1
+       (side by side: the tile 0.24 of the height with its middle at 0.48 of it, the name 0.3 of the tile tall and 0.2 of the tile
+       after it): at 1280 x 800 192 at 288, 57.6 at 355.2; at 1440 x 900 216 at 324, 64.8 at 399.6. ACROSS no number is the board's:
+       the tile and the name are one block centred on the width the page lays the name out at (30 Nov: typed in Newsreader the name
+       ran 49 px past the traced box, so the block stood 25 px right of the middle on a 1440 x 900 computer). */
+    BOARD: {
+      I2: { id: 'I2', size: [390, 844], side: 179.4, tileY: 276.59, nameY: 491.87, nameH: 24.91, gap: 35.88 },
+      PC1: { id: 'PC1', size: [1280, 800], side: 192, tileY: 288, nameY: 355.2, nameH: 57.6, gap: 38.4 },
+      'I2 380': { id: 'I2', size: [380, 844], side: 174.8, tileY: 279.67, nameY: 489.43, nameH: 24.27, gap: 34.96 },
+      'PC1 1440': { id: 'PC1', size: [1440, 900], side: 216, tileY: 324, nameY: 399.6, nameH: 64.8, gap: 43.2 },
+    },
     attrs: function (look) { return 'data-theme="glass"' + (look ? ' data-ui="' + look + '" data-home="' + (look === 'light' ? 'light' : 'dark') + '"' : ''); },
+    who: function (look) { return look === 'light' ? 'Light' : look ? 'Dark' : 'the look off'; },
+    /* an element's box in its stage's px, to 0.01 */
+    box: function (el, st) { const r = el.getBoundingClientRect(), s = st.getBoundingClientRect(); return [r.left - s.left, r.top - s.top, r.width, r.height].map(function (v) { return Math.round(v * 100) / 100; }); },
+    /* the name's letters as the page lays them out (a Range round them), in its stage's px, to 0.01: not its box, which a name can run past */
+    textBox: function (el, st) { const r = el.ownerDocument.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(), s = st.getBoundingClientRect(); return [b.left - s.left, b.top - s.top, b.width, b.height].map(function (v) { return Math.round(v * 100) / 100; }); },
+    /* THE END FRAME AS ONE BLOCK on stage ST: the tile's box and the name's letters, from the leftmost to the rightmost, the room each
+       side of it, and how far its middle is off the stage's (off, px) */
+    block: function (st) {
+      const tile = st.querySelector('[data-take="tile"]'), name = st.querySelector('[data-take="wordmark"]');
+      if (!tile || !name) return null;
+      const tb = intro1255.box(tile, st), tx = intro1255.textBox(name, st), W = st.getBoundingClientRect().width;
+      const l = Math.min(tb[0], tx[0]), r = Math.max(tb[0] + tb[2], tx[0] + tx[2]);
+      return { tb: tb, tx: tx, W: W, left: Math.round(l * 100) / 100, right: Math.round((W - r) * 100) / 100, off: Math.round(((l + r) / 2 - W / 2) * 100) / 100 };
+    },
+    /* the block centred within 1 px, in words for BAD */
+    centred: function (st, say, bad) {
+      const b = intro1255.block(st);
+      if (!b) { bad.push(say + 'the end frame has no tile or no name to centre'); return null; }
+      if (!(Math.abs(b.off) <= 1)) bad.push(say + 'the tile and the name are not centred as one block: ' + b.left + ' px of room on the left and ' + b.right + ' on the right, its middle ' + b.off + ' px off the window’s');
+      return b;
+    },
+    /* the animations whose target is on the stage */
+    anims: function (d, st) { return d.getAnimations().filter(function (a) { return a.effect && a.effect.target && st.contains(a.effect.target); }); },
+    /* the look's end frame as it stands on stage ST of window W, against the board's numbers B and the master logo M; what is wrong
+       goes in BAD, each starting with SAY. The name is typed: FreeMotion, Free upright and Motion italic, in Newsreader 500 at
+       -0.02em in the look's ink (his words, 30 Nov: "the old logo still in there with the old text in the old font"). */
+    judgeEnd: function (w, st, B, M, say, bad) {
+      const q = function (n) { return st.querySelector('[data-take="' + n + '"]'); }, cs = function (el, p) { return w.getComputedStyle(el)[p]; };
+      const near = function (a, b) { return Math.abs(a - b) <= 0.1; };
+      const tile = q('tile'), art = q('tile-art'), knock = q('knock'), head = q('head'), name = q('wordmark');
+      const lack = [['the tile', tile], ['its drawing', art], ['the playhead’s gap', knock], ['the playhead', head], ['the name', name]].filter(function (p) { return !p[1]; }).map(function (p) { return p[0]; });
+      if (lack.length) { bad.push(say + 'the end frame has no ' + lack.join(', ')); return; }
+      const tb = intro1255.box(tile, st);
+      if (!near(tb[1], B.tileY) || !near(tb[2], B.side) || !near(tb[3], B.side)) bad.push(say + 'the tile is ' + tb.join(', ') + ', the board has it ' + B.side + ' px square at y ' + B.tileY);
+      if (cs(tile, 'borderTopLeftRadius') !== '22.37%' || cs(tile, 'borderBottomRightRadius') !== '22.37%' || cs(tile, 'overflow') !== 'hidden') bad.push(say + 'the tile’s corners are not rounded at 22.37% (' + cs(tile, 'borderTopLeftRadius') + ', overflow ' + cs(tile, 'overflow') + ')');
+      [['its drawing', art], ['the playhead’s gap', knock], ['the playhead', head]].forEach(function (p) {
+        const b = intro1255.box(p[1], st);
+        if (!near(b[0], tb[0]) || !near(b[1], tb[1]) || !near(b[2], tb[2]) || !near(b[3], tb[3])) bad.push(say + p[0] + ' is ' + b.join(', ') + ', not on the tile at ' + tb.join(', '));
+        if (p[1].getAttribute('viewBox') !== M.viewBox) bad.push(say + p[0] + ' has the viewBox ' + p[1].getAttribute('viewBox') + ', the master’s is ' + M.viewBox);
+      });
+      logo1255.differ(M.shapes, logo1255.shapes(art).concat(logo1255.shapes(knock), logo1255.shapes(head))).forEach(function (x) { bad.push(say + 'the logo’s ' + x); });
+      [].concat([].slice.call(art.children), [].slice.call(knock.children), [].slice.call(head.children)).forEach(function (n, i) {
+        const got = cs(n, 'fill'), want = logo1255.rgb(M.fills[i]);
+        if (got !== want) bad.push(say + 'shape ' + (i + 1) + ' of the logo (' + n.localName + ') paints ' + got + ', the master’s ' + M.fills[i] + ' is ' + want);
+      });
+      const nb = intro1255.box(name, st), tx = intro1255.textBox(name, st);
+      if (!near(nb[1], B.nameY) || !near(nb[3], B.nameH)) bad.push(say + 'the name’s box is ' + nb.join(', ') + ', the board has it ' + B.nameH + ' tall at y ' + B.nameY);
+      /* the name's box is the name as the page lays it out (not a box it runs past), and the block of tile and name is centred */
+      if (Math.abs(nb[0] - tx[0]) > 0.5 || Math.abs(nb[2] - tx[2]) > 0.5) bad.push(say + 'the name’s box runs from ' + nb[0] + ' and is ' + nb[2] + ' px wide, but the page lays the name out from ' + tx[0] + ', ' + tx[2] + ' px wide');
+      if (B.id === 'PC1' && Math.abs(tx[0] - (tb[0] + tb[2]) - B.gap) > 0.5) bad.push(say + 'the name starts ' + (tx[0] - tb[0] - tb[2]).toFixed(2) + ' px after the tile, the board has ' + B.gap);
+      if (B.id === 'I2' && Math.abs((tx[0] + tx[2] / 2) - (tb[0] + tb[2] / 2)) > 0.5) bad.push(say + 'the name’s middle is ' + ((tx[0] + tx[2] / 2) - (tb[0] + tb[2] / 2)).toFixed(2) + ' px off the tile’s, not under it');
+      intro1255.centred(st, say, bad);
+      const it = name.querySelector(':scope > i'), first = name.firstChild;
+      if (name.textContent !== 'FreeMotion' || !first || first.nodeType !== 3 || first.nodeValue !== 'Free' || !it || it.textContent !== 'Motion') bad.push(say + 'the name is «' + name.innerHTML.slice(0, 90) + '», not Free then Motion set apart');
+      if (name.querySelector('svg, img, canvas, path')) bad.push(say + 'the name carries a picture (the old wordmark), not the typed name');
+      const fam = cs(name, 'fontFamily');
+      if (!/^["']?Newsreader["']?\s*(,|$)/.test(fam)) bad.push(say + 'the name is set in ' + fam + ', not Newsreader');
+      if (cs(name, 'fontWeight') !== '500' || cs(name, 'fontStyle') !== 'normal') bad.push(say + 'Free is set at weight ' + cs(name, 'fontWeight') + ' ' + cs(name, 'fontStyle') + ', not 500 upright');
+      if (it && cs(it, 'fontStyle') !== 'italic') bad.push(say + 'Motion is set ' + cs(it, 'fontStyle') + ', not italic');
+      const fpx = parseFloat(cs(name, 'fontSize')), ls = parseFloat(cs(name, 'letterSpacing'));
+      if (!(fpx > 0) || !(Math.abs(ls + 0.02 * fpx) <= 0.01)) bad.push(say + 'the name is spaced ' + cs(name, 'letterSpacing') + ' at ' + cs(name, 'fontSize') + ', not -0.02em');
+      if (cs(name, 'color') !== intro1255.INK) bad.push(say + 'the name is painted ' + cs(name, 'color') + ', not the look’s ink ' + intro1255.INK);
+      const words = st.textContent.replace(/FreeMotion/g, ' ');
+      if (/[A-Za-z]/.test(words)) bad.push(say + 'the stage shows the words ' + words.replace(/\s+/g, ' ').trim().slice(0, 60));
+      [['the tile', tile], ['the playhead’s gap', knock], ['the playhead', head], ['the name', name]].forEach(function (p) {
+        if (cs(p[1], 'opacity') !== '1' || cs(p[1], 'display') === 'none' || cs(p[1], 'visibility') === 'hidden') bad.push(say + p[0] + ' is not shown at the end (opacity ' + cs(p[1], 'opacity') + ', display ' + cs(p[1], 'display') + ')');
+      });
+      [].slice.call(st.querySelectorAll('[data-take]')).filter(function (el) { return /^card\d$/.test(el.dataset.take); }).forEach(function (el) { if (cs(el, 'opacity') !== '0') bad.push(say + 'the layer ' + el.dataset.take + ' still shows at the end (opacity ' + cs(el, 'opacity') + ')'); });
+      const cover = q('cover');
+      if (cover && cs(cover, 'opacity') !== '0' && intro1255.box(cover, st)[0] < nb[0] + nb[2] - 0.5) bad.push(say + 'the ground that hides the name until it opens still lies over it at the end');
+    },
+    /* THE NAME AS THE PAGE LAYS IT OUT: the box of every letter (a Range round each), [width, height] in CSS px. A face lays its letters
+       out at its own advances and its own ascent and descent, so this is which face the page drew it in. */
+    adv: function (el) {
+      const d = el.ownerDocument, out = [];
+      const walk = function (n) {
+        if (n.nodeType === 3) {
+          for (let i = 0; i < n.nodeValue.length; i++) { const r = d.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); const b = r.getBoundingClientRect(); out.push([b.width, b.height]); }
+        } else n.childNodes.forEach(walk);
+      };
+      walk(el);
+      return out;
+    },
+    /* the same, for the name cloned beside itself with FAMILY alone (its own size, weight, style and spacing kept) */
+    advIn: function (el, family) {
+      const c = el.cloneNode(true);
+      c.removeAttribute('data-take'); c.style.fontFamily = family;
+      el.parentNode.appendChild(c);
+      try { return intro1255.adv(c); } finally { c.remove(); }
+    },
+    /* the most two layouts of the name differ by, letter for letter, in px (Infinity when their letters do not pair up) */
+    gap: function (a, b) {
+      if (!a.length || a.length !== b.length) return Infinity;
+      let m = 0;
+      a.forEach(function (v, i) { m = Math.max(m, Math.abs(v[0] - b[i][0]), Math.abs(v[1] - b[i][1])); });
+      return Math.round(m * 1000) / 1000;
+    },
+    /* THE OLD LOOK'S COLOURS, by what each is: take 13's teal (the old accent #29d9bb), any cyan (its family, hue 160 to 215), the old
+       F's greys (#f5f5f7 down to #3a3a3f: neutral, the blue a little over the red and green), take 13's bone and its matte's black */
+    OLD: [
+      ['take 13’s teal #29d9bb', function (r, g, b) { return Math.abs(r - 41) + Math.abs(g - 217) + Math.abs(b - 187) < 40; }],
+      ['a cyan', function (r, g, b) {
+        const mx = Math.max(r, g, b), mn = Math.min(r, g, b), dd = mx - mn;
+        if (!dd || mx < 64 || dd / mx < 0.3) return false;
+        let h = mx === r ? 60 * (((g - b) / dd) % 6) : mx === g ? 60 * ((b - r) / dd + 2) : 60 * ((r - g) / dd + 4);
+        if (h < 0) h += 360;
+        return h >= 160 && h <= 215;
+      }],
+      ['the old F’s grey (#f5f5f7 to #3a3a3f)', function (r, g, b) { const e = b - Math.max(r, g); return Math.abs(r - g) <= 3 && e >= 1 && e <= 8 && r >= 50 && r <= 250; }],
+      ['take 13’s matte black #0c0c0d', function (r, g, b) { return Math.max(Math.abs(r - 12), Math.abs(g - 12), Math.abs(b - 13)) <= 2; }],
+      ['take 13’s bone #e7e2d5', function (r, g, b) { return Math.max(Math.abs(r - 231), Math.abs(g - 226), Math.abs(b - 213)) <= 3; }],
+    ],
+    /* EVERY COLOUR A FRAME PAINTS on stage ST of window W, into SEEN (colour 'r, g, b' to where it was first seen): for each element
+       shown (its opacity and every parent's up to the stage over 0.02, not display none, not hidden) its background colour and its
+       gradient's, its borders, its text's colour where it holds text, a drawing's fill and stroke, a shadow; and on a canvas every
+       pixel over 200 alpha. AT is the moment, for the record. */
+    colours: function (w, st, at, seen) {
+      const add = function (r, g, b, a, where) { if (!(a > 0.02)) return; const k = Math.round(r) + ', ' + Math.round(g) + ', ' + Math.round(b); if (!seen.has(k)) seen.set(k, where + ' at ' + at + ' s'); };
+      const parse = function (s, where) { String(s || '').replace(/rgba?\(([^)]+)\)/g, function (m, x) { const p = x.split(/[\s,\/]+/).filter(Boolean).map(parseFloat); add(p[0], p[1], p[2], p.length > 3 ? p[3] : 1, where); return m; }); };
+      const shown = function (el) { let o = 1; for (let x = el; x && x !== st.parentNode; x = x.parentElement) o *= parseFloat(w.getComputedStyle(x).opacity); return o > 0.02; };
+      [st].concat([].slice.call(st.querySelectorAll('*'))).forEach(function (el) {
+        const cs = w.getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || !shown(el)) return;
+        const who = (el.dataset && el.dataset.take) || el.localName;
+        if (el.localName === 'canvas') {
+          if (!el.width || !el.height) return;
+          const D = el.getContext('2d').getImageData(0, 0, el.width, el.height).data;
+          for (let i = 0; i < D.length; i += 4) if (D[i + 3] > 200) add(D[i], D[i + 1], D[i + 2], 1, who + '’s pixels');
+          return;
+        }
+        parse(cs.backgroundColor, who + '’s ground');
+        if (cs.backgroundImage !== 'none') parse(cs.backgroundImage, who + '’s gradient');
+        ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) { if (parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none') parse(cs['border' + s + 'Color'], who + '’s border'); });
+        if ([].some.call(el.childNodes, function (n) { return n.nodeType === 3 && n.nodeValue.trim(); })) parse(cs.color, who + '’s text');
+        if (el.namespaceURI === 'http://www.w3.org/2000/svg' && el.localName !== 'svg') {
+          if (cs.fill !== 'none') parse(cs.fill, who + '’s fill');
+          if (cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) parse(cs.stroke, who + '’s stroke');
+        }
+        if (cs.boxShadow !== 'none') parse(cs.boxShadow, who + '’s shadow');
+      });
+      return seen;
+    },
+    /* the colours in SEEN that are the old look's, in words */
+    old: function (seen) {
+      const out = [];
+      seen.forEach(function (where, k) {
+        const c = k.split(', ').map(Number);
+        for (const o of intro1255.OLD) if (o[1](c[0], c[1], c[2])) { out.push(o[0] + ': rgb(' + k + '), ' + where); break; }
+      });
+      return out;
+    },
     /* every string a canvas is asked to print, and every label the take prints through its outlines, while FN runs, each as
        [text, font, letter spacing] (the spacing '' where the canvas has no letterSpacing, and for the outlines) */
     printed: async function (fn) {
@@ -217539,109 +217707,116 @@
         throw new Error('setup: ' + m[1] + ' declares ' + rules.length + ' Newsreader faces, not its four from fonts/, two of them italic (' + rules.join(' ').slice(0, 240) + ')');
       return rules.join('\n');
     },
-    /* run in a booted frame before the splash block: document.fonts.load (what splash-boot waits on before it paints the name again,
-       refont) answers only once release() is called, and every print of the name is recorded with what it was printed in */
+    /* run in a booted frame before the splash block: document.fonts.load (what splash-boot asks for the look's face with) answers
+       only once release() is called; what it was asked for is in asked */
     LATE: '(function () { var fs = document.fonts, real = fs.load.bind(fs), go = null, gate = new Promise(function (r) { go = r; });' +
-      'window.__late1255 = { real: real, asked: [], waits: [], calls: [], release: function () { go(); } };' +
-      'fs.load = function (font, text) { var L = window.__late1255; L.asked.push(String(font)); var p = gate.then(function () { return real(font, text); }); L.waits.push(p); return p; };' +
-      'var P = CanvasRenderingContext2D.prototype, ft = P.fillText;' +
-      'P.fillText = function (s, x, y) { var t = String(s); if (t === \'Free\' || t === \'Motion\' || t === \'FreeMotion\') { var m = this.getTransform(); window.__late1255.calls.push({ c: this.canvas, s: t, x: x, y: y, font: String(this.font), ls: \'letterSpacing\' in this ? String(this.letterSpacing) : \'\', align: this.textAlign, base: this.textBaseline, fill: String(this.fillStyle), m: [m.a, m.b, m.c, m.d, m.e, m.f], at: performance.now() }); } return ft.apply(this, arguments); }; })();',
-    /* CALLS (the name's prints on canvas CV) drawn again in document D on a canvas of CV's size on the matte's black, in FAMILY
-       instead of the family they were printed in: the same size, place, spacing, colour and transform */
-    redraw: function (d, calls, cv, family) {
-      const out = d.createElement('canvas'); out.width = cv.width; out.height = cv.height;
-      const x = out.getContext('2d', { alpha: false });   // opaque, as the take's own canvases are (a canvas may set text differently then)
-      x.fillStyle = '#0c0c0d'; x.fillRect(0, 0, out.width, out.height);
-      calls.forEach(function (k) {
-        x.setTransform(k.m[0], k.m[1], k.m[2], k.m[3], k.m[4], k.m[5]);
-        const f = k.font.replace(/^(.*?[\d.]+px)\s.*$/, '$1 ' + family);
-        x.font = f;
-        if (x.font.indexOf(family.split(',')[0].replace(/'/g, '')) < 0) throw new Error('setup: a canvas did not take the font ' + f + ' (it reads ' + x.font + ')');
-        if (k.ls && 'letterSpacing' in x) x.letterSpacing = k.ls;
-        x.textAlign = k.align; x.textBaseline = k.base; x.fillStyle = k.fill;
-        x.fillText(k.s, k.x, k.y);
-      });
-      return out;
-    },
-    /* the box (device pixels) round everything brighter than the matte's black on the canvases CVS, PAD more on each side */
-    inked: function (cvs, pad) {
-      let l = 1e9, r = -1, t = 1e9, b = -1;
-      const W = cvs[0].width, H = cvs[0].height;
-      cvs.forEach(function (c) {
-        const D = c.getContext('2d').getImageData(0, 0, W, H).data;
-        for (let i = 0; i < D.length; i += 4) if (D[i] + D[i + 1] + D[i + 2] > 180) { const p = i / 4, x = p % W, y = (p - x) / W; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
-      });
-      if (r < 0) return null;
-      const x0 = Math.max(0, l - pad), y0 = Math.max(0, t - pad);
-      return { x: x0, y: y0, w: Math.min(W, r + pad + 1) - x0, h: Math.min(H, b + pad + 1) - y0 };
-    },
-    /* the box (device pixels) of his tile's orange (#ff5a36) on canvas CV, or null: { w, h } */
-    orange: function (cv) {
-      const D = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, W = cv.width;
-      let l = 1e9, r = -1, t = 1e9, b = -1;
-      for (let i = 0; i < D.length; i += 4) if (Math.abs(D[i] - 255) + Math.abs(D[i + 1] - 90) + Math.abs(D[i + 2] - 54) < 24) { const p = i / 4, x = p % W, y = (p - x) / W; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
-      return r < 0 ? null : { w: r - l + 1, h: b - t + 1 };
-    },
-    /* canvas A against canvas B inside BOX: how many pixels differ by more than 40 in a channel (n), and how many are ink in either */
-    differ: function (a, b, box) {
-      const da = a.getContext('2d').getImageData(box.x, box.y, box.w, box.h).data, db = b.getContext('2d').getImageData(box.x, box.y, box.w, box.h).data;
-      let n = 0, ink = 0;
-      for (let i = 0; i < da.length; i += 4) {
-        if (Math.max(Math.abs(da[i] - db[i]), Math.abs(da[i + 1] - db[i + 1]), Math.abs(da[i + 2] - db[i + 2])) > 40) n++;
-        if (da[i] + da[i + 1] + da[i + 2] > 180 || db[i] + db[i + 1] + db[i + 2] > 180) ink++;
-      }
-      return { n: n, ink: ink };
-    },
+      'window.__late1255 = { real: real, asked: [], waits: [], release: function () { go(); } };' +
+      'fs.load = function (font, text) { var L = window.__late1255; L.asked.push(String(font)); var p = gate.then(function () { return real(font, text); }); L.waits.push(p); return p; }; })();',
     /* the strings with a letter in them that are not the name */
     words: function (seen) { return seen.map(function (r) { return r[0]; }).filter(function (s) { return /[A-Za-z]/.test(s) && ['FreeMotion', 'Free', 'Motion'].indexOf(s) < 0; }); },
     host: function () { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:-6000px;top:0;width:1400px;height:900px;overflow:hidden;pointer-events:none'; document.body.appendChild(h); return h; },
     stage: function (host, W, H) { const a = document.createElement('div'); a.style.cssText = 'position:relative;width:' + W + 'px;height:' + H + 'px;overflow:hidden'; host.appendChild(a); return a; },
   };
 
-  /* 1255 intro (1) UNDER THE NEW LOOK, TAKE 13 AGAIN. Proves, booted under the new dark look at 390 x 844 and at 1280 x 800: the splash
-   * plays window.FM_TAKE (layers-stack, 2.92 s) on a stage the size of the window (take 28 on the wide one), with none of the new
-   * look's own intro (its classes, its layers, its still); #splash is take 13's own ground; it reaches its end frame, holds it 0.7 s
-   * and hands over naturally. CONTROL: the frame is under the new look (data-ui on its root element).
-   * FAILS BEFORE THE FIX: v18.63 plays FM_TAKE_LOOK (I2, PC1) under the look; the mutation puts that line back in splash-boot. */
-  test('1255 intro · under the new look the intro is take 13 again, his own pick: a phone plays take 13 and a window wider than tall take 28, on their own grounds, none of I2 or PC1 on the stage, each to its end frame, held 0.7 s and handed over (CONTROL: the frame is under the new look)', { item: '1255', budgetMs: 60000 }, async function () {
-    const I = intro1255, bad = [];
-    for (const size of [[390, 844], [1280, 800]]) {
-      const say = size.join(' x ') + ' under the new look: ';
-      const run = await boot1180({ attrs: I.attrs('cutline'), size: size });
+  /* 1255 intro (1) UNDER THE NEW LOOK, I2 ON A PHONE AND PC1 ON A COMPUTER, IN DARK AND IN LIGHT, WITH HIS CHANGES. Proves, for each in
+   * a booted splash under the new dark and the new light look: the splash plays window.FM_TAKE_LOOK (2.7 s) and the stage holds that
+   * variant; from its first frame #splash is Home's dark ground in both its layers, so is the page canvas, and the one top-edge tab iOS
+   * reads is that colour; it plays on the compositor (FM_SPLASH.player() is layers); at its end frame, once the hold has begun, his LG5
+   * tile, its drawing, the gap and the playhead stand at the board's size and height, the three drawings are the master's seven shapes
+   * attribute for attribute painting its own colours, the tile rounded at 22.37%; the name is typed, FreeMotion at the board's size and
+   * height, Free upright and Motion italic in Newsreader 500 at -0.02em in the look's ink, no picture, its box the width the page
+   * lays it out at, and the stage holds no other word; THE TILE AND THE NAME ARE ONE BLOCK CENTRED WITHIN 1 PX (intro1255.centred),
+   * the name the board's gap beside the tile (PC1) or centred under it (I2); every layer of the take is hidden and nothing lies over
+   * the name; it is held 0.7 s and handed over naturally (not cut), and every class the splash put on the root element comes off.
+   * Sizes: I2 at 390 x 844 (the board) and 380 x 844, PC1 at 1280 x 800 and 1440 x 900. Each frame declares the look's own
+   * Newsreader faces from fonts/ (intro1255.faces) before the splash runs, as the look's stylesheet does in the app, so the name is
+   * judged in Newsreader (setup fails if the faces had not come by the end frame).
+   * CONTROL: with the look off the same boot at the same sizes plays take 13 (layers-stack, 2.92 s; on the wide window take 28) on the
+   * whole window and its own ground, with none of I2 or PC1, as before.
+   * FAILS BEFORE THE FIX: v18.64 plays take 13 under the look; the mutations set Motion upright, and put the traced wordmark's box
+   * back as PC1's name box (the name ran 49 px past it at 1440 x 900, and the block stood 25 px right of the middle). */
+  test('1255 intro · under the new look the intro is the look’s own again, his pick with his changes: a phone plays I2 Layers to lines and a computer PC1 Side by side, in Dark and in Light, on Home’s dark ground from the first frame, each to its end on his LG5 tile and FreeMotion typed in Newsreader with Motion italic at the board’s sizes, the two centred as one block on the width the name is laid out at, held 0.7 s and handed over (CONTROL: with the look off the same boot plays take 13 and take 28)', { item: '1255', budgetMs: 120000 }, async function () {
+    const I = intro1255, bad = [], M = await logo1255.master();
+    /* the look's own Newsreader faces from fonts/, declared in each frame before the splash runs, as the look's stylesheet declares
+       them in the app: the name is laid out in Newsreader, not in its fallback, by the time it shows */
+    const faces = { cutline: await I.faces('cutline'), light: await I.faces('light') };
+    for (const look of ['cutline', 'light']) {
+      for (const key of ['I2', 'I2 380', 'PC1', 'PC1 1440']) {
+        const B = I.BOARD[key], id = B.id, say = id + ' at ' + B.size.join(' x ') + ' under ' + I.who(look) + ': ';
+        const run = await boot1180({ attrs: I.attrs(look), size: B.size, pre: 'var s1255 = document.createElement(\'style\'); s1255.textContent = ' + JSON.stringify(faces[look]) + '; document.head.appendChild(s1255);' });
+        try {
+          const d = run.d, w = run.w, S = w.FM_SPLASH, sp = d.getElementById('splash'), st = d.getElementById('splash-stage');
+          if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here (the late-face test reads the still)');
+          if (!S || !sp || !st) throw new Error(say + 'setup: the booted splash block has no take');
+          if (d.documentElement.getAttribute('data-ui') !== look) throw new Error('CONTROL: ' + say + 'the frame is not under the look (data-ui ' + d.documentElement.getAttribute('data-ui') + ')');
+          if (!w.FM_TAKE_LOOK) throw new Error(say + 'index.html defines no FM_TAKE_LOOK: the new look has no intro of its own');
+          if (S.take !== w.FM_TAKE_LOOK) { bad.push(say + 'the splash plays ' + (S.take && S.take.id) + ' (' + (S.take && S.take.dur) + ' s), not the new look’s own intro'); continue; }
+          const root = st.querySelector('[data-take="root"]');
+          if (!root || root.dataset.variant !== id) throw new Error(say + 'the take on the stage is ' + (root ? root.dataset.variant : 'missing') + ', not ' + id);
+          if (S.take.dur !== I.END) bad.push(say + 'the take lasts ' + S.take.dur + ' s, not the drawn 2.7 s');
+          if (S.size[0] !== B.size[0] || S.size[1] !== B.size[1]) bad.push(say + 'the take’s stage is ' + S.size[0] + ' x ' + S.size[1] + ', not the window');
+          /* Home's dark ground from the first frame: #splash's colour and its seen layer, the page canvas, the one tab iOS reads */
+          const gs = w.getComputedStyle(sp);
+          if (gs.backgroundColor !== I.GROUND || !/linear-gradient\(rgb\(18, 17, 16\), rgb\(18, 17, 16\)\)/.test(gs.backgroundImage)) bad.push(say + '#splash is ' + gs.backgroundColor + ' under ' + gs.backgroundImage + ', not Home’s dark ground in both layers');
+          const canvas = w.getComputedStyle(d.documentElement).backgroundColor;
+          if (canvas !== I.GROUND) bad.push(say + 'while the splash is up the page canvas is ' + canvas + ', not Home’s dark ground');
+          const tabs = [].slice.call(d.querySelectorAll('.fm-edge')).filter(function (e) { return w.getComputedStyle(e).display !== 'none'; });
+          if (tabs.length !== 1 || tabs[0].dataset.edge !== 'coal' || w.getComputedStyle(tabs[0]).backgroundColor !== I.GROUND) bad.push(say + 'the top-edge tabs showing are ' + (tabs.map(function (e) { return e.dataset.edge + ' ' + w.getComputedStyle(e).backgroundColor; }).join(', ') || 'none') + ', not the one tab in Home’s dark ground');
+          for (let i = 0; i < 200 && !(S.shown() > 0.1); i++) await sleep(20);
+          if (!(S.shown() > 0.1)) throw new Error(say + 'setup: the take never started playing (it shows ' + S.shown() + ' s)');
+          if (S.player() !== 'layers') bad.push(say + 'the take plays on ' + (S.player() || 'nothing') + ', not on the compositor');
+          for (let i = 0; i < 250 && !S.ended(); i++) await sleep(20);
+          if (!S.ended()) throw new Error(say + 'the take never reached its end frame within 5 s');
+          if (!d.fonts.check("500 40px 'Newsreader'") || !d.fonts.check("italic 500 40px 'Newsreader'")) throw new Error(say + 'setup: the look’s Newsreader faces had not come in the frame by the end frame, so the name was judged in its fallback');
+          I.judgeEnd(w, st, B, M, say, bad);
+          for (let i = 0; i < 120 && !w.__rec.length; i++) await sleep(40);
+          const rec = w.__rec[0];
+          if (!rec) bad.push(say + 'the splash never handed over');
+          else {
+            if (rec.quick || rec.snap.cut) bad.push(say + 'the splash was cut at ' + Math.round(rec.t) + ' ms, not handed over on its end');
+            if (rec.snap.clock !== I.END) bad.push(say + 'at the hand-over the take shows ' + rec.snap.clock + ' s, not its end frame');
+            if (!(rec.snap.endedAt > 0) || rec.t - rec.snap.endedAt < I.HOLD * 1000 - 50) bad.push(say + 'the end frame was held ' + Math.round(rec.t - rec.snap.endedAt) + ' ms, not 0.7 s');
+          }
+          for (let i = 0; i < 40 && d.getElementById('splash'); i++) await sleep(50);
+          if (d.getElementById('splash')) bad.push(say + '#splash was still in the page 2 s after the hand-over');
+          const cls = d.documentElement.className;
+          if (/\bsplash-[\w-]+/.test(cls)) bad.push(say + 'a splash class outlived the splash on the root element: ' + cls);
+        } finally { run.restore(); }
+      }
+    }
+    /* CONTROL: with the look off, take 13 (take 28 on the wide window) as before */
+    for (const id of ['I2', 'PC1']) {
+      const size = I.BOARD[id].size, say = 'CONTROL: ' + size.join(' x ') + ' with the look off: ';
+      const run = await boot1180({ attrs: I.attrs(''), size: size });
       try {
         const d = run.d, w = run.w, S = w.FM_SPLASH, sp = d.getElementById('splash'), st = d.getElementById('splash-stage');
-        if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
         if (!S || !sp || !st) throw new Error(say + 'setup: the booted splash block has no take');
-        if (d.documentElement.getAttribute('data-ui') !== 'cutline') throw new Error('CONTROL: ' + say + 'the frame is not under the new look (data-ui ' + d.documentElement.getAttribute('data-ui') + ')');
-        if (S.take !== w.FM_TAKE || S.take.id !== 'layers-stack' || S.take.dur !== END_S1231) bad.push(say + 'the splash plays ' + (S.take && S.take.id) + ' (' + (S.take && S.take.dur) + ' s), not take 13 (layers-stack, 2.92 s)');
-        if (S.size[0] !== size[0] || S.size[1] !== size[1]) bad.push(say + 'the take’s stage is ' + S.size[0] + ' x ' + S.size[1] + ', not the window');
-        if (sp.classList.contains('splash-nl') || d.documentElement.classList.contains('splash-nl-on')) bad.push(say + 'the new look’s own intro classes are on');
-        if (st.querySelector('[data-variant]')) bad.push(say + 'I2 or PC1 is on the stage (' + st.querySelector('[data-variant]').dataset.variant + ')');
+        const off = [];
+        if (d.documentElement.hasAttribute('data-ui')) off.push('the frame carries data-ui');
+        if (S.take !== w.FM_TAKE || S.take.id !== 'layers-stack' || S.take.dur !== END_S1231) off.push('the splash plays ' + (S.take && S.take.id) + ' (' + (S.take && S.take.dur) + ' s), not take 13 (layers-stack, 2.92 s)');
+        if (S.size[0] !== size[0] || S.size[1] !== size[1]) off.push('the take’s stage is ' + S.size[0] + ' x ' + S.size[1] + ', not the window');
+        if (sp.classList.contains('splash-nl') || d.documentElement.classList.contains('splash-nl-on')) off.push('the new look’s intro classes are on');
+        if (st.querySelector('[data-variant]')) off.push('the new look’s ' + st.querySelector('[data-variant]').dataset.variant + ' is on the stage');
+        if (!st.querySelector('canvas')) off.push('take 13’s canvas is not on the stage');
         const want = sp.classList.contains('splash-dark') ? COAL1231 : BONE1231;
-        if (w.getComputedStyle(sp).backgroundColor !== want) bad.push(say + '#splash is ' + w.getComputedStyle(sp).backgroundColor + ', not take 13’s own ground ' + want);
-        for (let i = 0; i < 250 && !S.ended(); i++) await sleep(20);
-        if (!S.ended()) throw new Error(say + 'the take never reached its end frame within 5 s');
-        for (let i = 0; i < 120 && !w.__rec.length; i++) await sleep(40);
-        const rec = w.__rec[0];
-        if (!rec) bad.push(say + 'the splash never handed over');
-        else {
-          if (rec.quick || rec.snap.cut) bad.push(say + 'the splash was cut at ' + Math.round(rec.t) + ' ms, not handed over on its end');
-          if (rec.snap.clock !== END_S1231) bad.push(say + 'at the hand-over the take shows ' + rec.snap.clock + ' s, not its end frame');
-          if (!(rec.snap.endedAt > 0) || rec.t - rec.snap.endedAt < HOLD_S1231 * 1000 - 50) bad.push(say + 'the end frame was held ' + Math.round(rec.t - rec.snap.endedAt) + ' ms, not 0.7 s');
-        }
+        if (w.getComputedStyle(sp).backgroundColor !== want) off.push('#splash is ' + w.getComputedStyle(sp).backgroundColor + ', not take 13’s own ground ' + want);
+        if (off.length) throw new Error(say + off.join(', ') + (bad.length ? ' · ' + bad.join(' · ') : ''));
       } finally { run.restore(); }
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* 1255 intro (2) NO WORD ON A SAMPLE LAYER, IN ANY INTRO. Proves: take 13 at 390 x 844 and take 28 at 1280 x 720, with the look off
-   * and under the new dark and light looks, made, laid out as layers, seeked every quarter second to their end frame and painted as the still, ask a canvas to
-   * print nothing with a letter in it but the name (fillText, strokeText and the take's own outlines, mono.fill, all recorded); and the
-   * new look's I2 and PC1, kept in the file, made, posed and painted as their stills, hold no text but the name and print none.
+  /* 1255 intro (2) NO WORD ON A SAMPLE LAYER, IN ANY INTRO (his words, 30 Nov: "I don't like how it says golden hour because people are
+   * gonna see that and think that the app is called golden hour"). Proves: take 13 at 390 x 844 and take 28 at 1280 x 720, with the
+   * look off and as they would draw under the new dark and light looks, made, laid out as layers, seeked every quarter second to their
+   * end frame and painted as the still, ask a canvas to print nothing with a letter in it but the name (fillText, strokeText and the
+   * take's own outlines, mono.fill, all recorded); the new look's I2 and PC1, made, posed every quarter second and painted as their
+   * stills, hold no text but the name and print none; and booted under the new dark and light looks on a phone and on a computer, the
+   * splash plays that I2 or PC1 and its stage holds no text but the name.
    * CONTROLS: the name itself is seen being printed (the recorder works), and a tab printed the old way through the outlines is seen.
-   * FAILS BEFORE THE FIX: v18.63's tabs print COLOUR, CLIP 01, AUDIO 2, PLAYHEAD, MASK 1, SHAPE and MATTE, and I2 shows GOLDEN HOUR and
-   * its layer chips; the mutation puts the label back in take 13's tab. */
-  test('1255 intro · no intro prints a word on a sample layer: take 13, take 28 and the new look’s I2 and PC1 kept in the file show no letter but the name FreeMotion, from their first frame to their end frame and in their stills, with the look off and under it (CONTROLS: the name is seen being printed, and a tab printed the old way is seen)', { item: '1255', budgetMs: 60000 }, async function () {
+   * FAILS BEFORE THE FIX: v18.64 boots take 13 under the look, so I2 and PC1 never play; the mutation puts GOLDEN HOUR back on I2's
+   * title layer (v18.63 printed it there, and its layer chips said COLOUR, VIDEO, SHAPE and TEXT). */
+  test('1255 intro · no intro prints a word on a sample layer: take 13 and take 28, and the I2 and PC1 that play under the new look in Dark and in Light, show no letter but the name FreeMotion, from their first frame to their end frame and in their stills (CONTROLS: the name is seen being printed, and a tab printed the old way is seen)', { item: '1255', budgetMs: 60000 }, async function () {
     const I = intro1255, T = window.FM_TAKE, TL = window.FM_TAKE_LOOK, bad = [];
     if (!T || !T.mono || !T.makeKit) throw new Error('index.html defines no FM_TAKE with its outlines');
     const host = I.host();
@@ -217663,9 +217838,9 @@
           if (!seen.some(function (r) { return r[0] === 'FreeMotion' || r[0] === 'Free'; })) bad.push('CONTROL: ' + say + 'the recorder never saw the name printed, so it would not see a word either');
         }
       }
-      if (!TL) bad.push('index.html no longer holds the new look’s own intro (FM_TAKE_LOOK): it stays in the file, unused, for his pick');
+      if (!TL) bad.push('index.html holds no new look’s own intro (FM_TAKE_LOOK), his pick for the look');
       else for (const [W, H] of [[390, 844], [1280, 800]]) {
-        const say = (W > H ? 'PC1' : 'I2') + ' (kept, unused): ';
+        const say = (W > H ? 'PC1' : 'I2') + ': ';
         let text = '';
         const seen = await I.printed(async function () {
           const a = I.stage(host, W, H), seek = TL.make(a, TL.makeKit(a, W, H, 1));
@@ -217681,6 +217856,22 @@
         if (text.indexOf('FreeMotion') < 0) bad.push(say + 'its end frame has no name FreeMotion in it');
         const w2 = I.words(seen);
         if (w2.length) bad.push(say + 'prints ' + Array.from(new Set(w2)).slice(0, 9).join(', '));
+      }
+      /* booted under each look on a phone and on a computer: what plays is that I2 or PC1, and its stage holds no word but the name */
+      for (const look of ['cutline', 'light']) {
+        for (const id of ['I2', 'PC1']) {
+          const size = I.BOARD[id].size, say = id + ' booted under ' + I.who(look) + ' at ' + size.join(' x ') + ': ';
+          const run = await boot1180({ attrs: I.attrs(look), size: size });
+          try {
+            const S = run.w.FM_SPLASH, st = run.d.getElementById('splash-stage');
+            if (!S || !st) throw new Error(say + 'setup: the booted splash block has no take');
+            const root = st.querySelector('[data-take="root"], [data-take="still"]');
+            if (!run.w.FM_TAKE_LOOK || S.take !== run.w.FM_TAKE_LOOK || !root || root.dataset.variant !== id) { bad.push(say + 'the splash plays ' + (S.take && S.take.id) + (root ? ' ' + root.dataset.variant : '') + ', not the new look’s ' + id); continue; }
+            const text = st.textContent, left = text.replace(/FreeMotion/g, ' ');
+            if (/[A-Za-z]/.test(left)) bad.push(say + 'its stage shows the words ' + left.replace(/\s+/g, ' ').trim().slice(0, 80));
+            if (text.indexOf('FreeMotion') < 0) bad.push(say + 'its stage has no name FreeMotion on it');
+          } finally { run.restore(); }
+        }
       }
       /* CONTROL: a tab printed the old way, through the take's own outlines, and a word printed by a canvas, are both seen */
       const ctl = await I.printed(async function () {
@@ -217795,118 +217986,314 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* 1255 intro (4) THE NEW LIGHT LOOK. Take 13 plays on its own grounds under every look; booted with the shipped styles.css and
-   * theme-glass.css, a visible #home-screen under the splash and data-ui="light" data-home="light", as the cut begins one
-   * background-color transition at least runs and, at its end, #splash and the page canvas read the new light Home's paper #f3eee5
-   * (not today's light Home's #fafdff), the colour iOS takes for the status strip. CONTROL: under the new dark the cut runs no such
-   * transition and both keep the matte's black.
-   * FAILS BEFORE THE FIX: only through the mutation, which ties the paper's rules to the new look's own intro again (as v18.63 did),
-   * so take 13 hands the strip to #fafdff. */
-  test('1255 intro · in the new light look the intro is take 13 on its own grounds, and as the cut begins it hands the status strip to the light Home’s paper (CONTROL: under the new dark the cut keeps the matte’s black)', { item: '1255', budgetMs: 40000 }, async function () {
+  /* 1255 intro (4) THE NEW LIGHT LOOK. Under the new light look the intro is the look's own too (I2 on this phone), on Home's dark
+   * ground as every drawn take ends (no light intro was drawn). Booted with the shipped styles.css and theme-glass.css, a visible
+   * #home-screen under the splash and data-ui="light" data-home="light": while it is up #splash (both layers) and the page canvas are
+   * the dark ground #121110; as the cut begins one background-color transition at least runs and, at its end, #splash and the page
+   * canvas read the new light Home's paper #f3eee5 (not today's light Home's #fafdff), the colour iOS takes for the status strip.
+   * CONTROL: under the new dark the cut runs no such transition and both stay on the dark ground.
+   * FAILS BEFORE THE FIX: v18.64 plays take 13 on its bone and black under the light look; the mutation hands #splash to #fafdff. */
+  test('1255 intro · in the new light look the intro is I2 on Home’s dark ground, as in Dark, and as the cut begins it hands the status strip to the light Home’s paper (CONTROL: under the new dark the cut keeps Home’s dark ground)', { item: '1255', budgetMs: 40000 }, async function () {
     const I = intro1255, bad = [];
     for (const look of ['light', 'cutline']) {
       const say = (look === 'light' ? 'the new light look' : 'CONTROL: the new dark look') + ': ';
       const run = await boot1180({ css: true, attrs: I.attrs(look), home: true, ramp: true, size: [390, 844] });
       try {
-        const d = run.d, w = run.w, S = w.FM_SPLASH, sp = d.getElementById('splash');
+        const d = run.d, w = run.w, S = w.FM_SPLASH, sp = d.getElementById('splash'), st = d.getElementById('splash-stage');
         if (!S || !sp || sp.classList.contains('hidden')) throw new Error(say + 'setup: the splash never came up');
-        if (S.take !== w.FM_TAKE) throw new Error(say + 'the splash plays ' + (S.take && S.take.id) + ', not take 13');
-        const want = sp.classList.contains('splash-dark') ? COAL1231 : BONE1231;
-        if (w.getComputedStyle(sp).backgroundColor !== want) bad.push(say + 'while it is up #splash is ' + w.getComputedStyle(sp).backgroundColor + ', not take 13’s own ground ' + want);
+        const root = st && st.querySelector('[data-take="root"], [data-take="still"]');
+        if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK || !root || root.dataset.variant !== 'I2') throw new Error(say + 'the splash plays ' + (S.take && S.take.id) + (root ? ' ' + root.dataset.variant : '') + ', not the new look’s own I2' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        const gs = w.getComputedStyle(sp);
+        if (gs.backgroundColor !== I.GROUND || !/linear-gradient\(rgb\(18, 17, 16\), rgb\(18, 17, 16\)\)/.test(gs.backgroundImage)) bad.push(say + 'while it is up #splash is ' + gs.backgroundColor + ' under ' + gs.backgroundImage + ', not Home’s dark ground');
+        if (w.getComputedStyle(d.documentElement).backgroundColor !== I.GROUND) bad.push(say + 'while it is up the page canvas is ' + w.getComputedStyle(d.documentElement).backgroundColor + ', not Home’s dark ground');
         for (let i = 0; i < 240 && !w.__ramp; i++) await sleep(50);
         const end = w.__ramp;
         if (!end) throw new Error(say + 'the splash never handed over within 12 s');
         if (look === 'light') {
           if (!end.n) bad.push(say + 'no background-color transition ran on #splash or the root as the cut began');
           if (end.sp !== I.PAPER || end.root !== I.PAPER) bad.push(say + 'at the end of the cut #splash is ' + end.sp + ' and the page canvas ' + end.root + ', not the light Home’s paper ' + I.PAPER);
-        } else if (end.n || end.sp !== COAL1231 || end.root !== COAL1231) {
-          throw new Error(say + 'at the cut #splash is ' + end.sp + ' and the page canvas ' + end.root + ' (' + end.n + ' background-color transitions), not the matte’s black it keeps' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        } else if (end.n || end.sp !== I.GROUND || end.root !== I.GROUND) {
+          throw new Error(say + 'at the cut #splash is ' + end.sp + ' and the page canvas ' + end.root + ' (' + end.n + ' background-color transitions), not the dark ground it stays on' + (bad.length ? ' · ' + bad.join(' · ') : ''));
         }
       } finally { run.restore(); }
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* 1255 intro (5) THE NAME IS DRAWN IN NEWSREADER, EVEN WHEN THE FACE COMES LATE. The review of wm1: every test above reads which face
-   * the take ASKS a canvas for; none reads what the canvas DRAWS, and none boots a splash with the face there to draw. Booted (boot1180)
-   * under the new look WITH THE LOOK'S OWN FACES: the four @font-face rules for Newsreader cut from the shipped stylesheet the look
-   * writes into the head (theme-cutline.css; theme-light.css for the light look), their woff2s in fonts/. The face is made to come
-   * AFTER THE END FRAME IS FIRST PAINTED, deterministically: the frame's document.fonts.load, the answer splash-boot waits on before it
-   * paints the name again (refont), answers only when the test lets it, and the faces are declared only once the end frame is up, so
-   * until then the frame has no Newsreader to draw. Then they are declared and loaded, the held answer is let go, and the name on the
-   * canvas he reads for the hold (the take's own canvas, laid over the layers or drawn a frame at a time; the still's) is compared pixel
-   * for pixel with the same prints drawn again in Newsreader alone, at the same size, place, spacing and transform, with Georgia (the
-   * face the family names next) as the negative control; and his orange tile is beside it, square and as wide as the F. The app under
-   * the splash is held (window.FM with no FM_LANDED), so the finished logo waits for it while the face comes, and nothing hands over
-   * first.
-   * Six boots: take 13 on a phone and take 28 on a computer, as layers; take 13 drawn a frame at a time (a blur budget given, the
-   * canvas player); the still a page with no animation frame gets (toStill); the reduced-motion still (paintStill); take 13 in the new
-   * light look.
-   * CONTROLS: before the face came the same name matched the Georgia reference and not the Newsreader one (the delay was real); the
-   * Newsreader and Georgia references differ; the Georgia reference does not match the name drawn after the face came.
-   * FAILS BEFORE THE FIX: wm1's splash-boot paints the canvas's end frame once, so after the face comes the name on it stays in Georgia
-   * on every boot but the reduced-motion still; the mutations make refont() a no-op, and take the end frame's repaint out of refonts. */
-  test('1255 intro · under the new look the end frame’s name is drawn in Newsreader, not its fallback, even when the face comes after the end frame is painted: booted with the look’s own Newsreader faces from fonts/ held back until the end frame is up, the name on the canvas he reads for the hold matches the same name drawn in Newsreader at the same size and place, for take 13 on a phone and take 28 on a computer as layers, take 13 drawn a frame at a time, the still a page with no animation frame gets, the reduced-motion still and the new light look (CONTROLS: before the face came that name matched Georgia and not Newsreader, and Georgia does not match it after)', { item: '1255', budgetMs: 120000 }, async function () {
+  /* 1255 intro (5) THE NAME IS DRAWN IN NEWSREADER, EVEN WHEN THE FACE COMES LATE. Under the look the end frame's name is TEXT: the
+   * look's own intro sets FreeMotion as Free upright and Motion italic in an element of its own, so it is the page that must draw it
+   * again in Newsreader once the face has come (a canvas painted once would keep its fallback, which is what take 13's needed refont
+   * for). Booted (boot1180) under the new look WITH THE LOOK'S OWN FACES: the four @font-face rules for Newsreader cut from the shipped
+   * stylesheet the look writes into the head (theme-cutline.css; theme-light.css for the light look), their woff2s in fonts/. The face
+   * is made to come AFTER THE END FRAME IS UP, deterministically: the frame's document.fonts.load (what splash-boot asks for the face
+   * with) answers only when the test lets it, and the faces are declared only once the end frame shows, so until then the frame has no
+   * Newsreader to draw. Then they are declared and loaded and the held answer is let go, and the name is read as the page lays it out:
+   * the box of every letter (a Range round each: its advance and the face's own ascent and descent), against the same name cloned
+   * beside it with Newsreader alone and with Georgia alone (the face the family names next), at its own size, weight, style and
+   * spacing. And the tile and the name are one block centred within 1 px both before the face came (on its fallback's width) and after
+   * (placed again on Newsreader's: index.html's refit, which splash-boot's refont calls), the tile at the board's size and height. The
+   * app under the splash is held (window.FM with no FM_LANDED), so the finished logo waits for it while the face comes, and nothing
+   * hands over first.
+   * Six boots: I2 on a phone and PC1 on a computer, as layers; I2 posed a frame at a time (a blur budget given, the canvas player's
+   * path, which poses the same elements by hand); the end frame a page with no animation frame gets (toStill); the reduced-motion
+   * still (paintStill, the look's own still); I2 in the new light look.
+   * CONTROLS: before the face came the name was laid out exactly as Georgia and not as Newsreader (the delay was real); the Newsreader
+   * and Georgia layouts of it differ.
+   * FAILS BEFORE THE FIX: v18.64 boots take 13 under the look, whose name is a canvas; the mutations set the name in Georgia, and make
+   * refit (seek.refont) do nothing, so PC1 stays placed on Georgia's width. */
+  test('1255 intro · under the new look the end frame’s name is drawn in Newsreader, not its fallback, even when the face comes after the end frame is up: booted with the look’s own Newsreader faces from fonts/ held back until the end frame shows, every letter of the typed name is laid out as Newsreader lays it and not as Georgia, and the tile and the name stay centred as one block, for I2 on a phone and PC1 on a computer as layers, I2 posed a frame at a time, the end frame a page with no animation frame gets, the reduced-motion still and I2 in the new light look (CONTROLS: before the face came the name was laid out as Georgia and not Newsreader, and the two differ)', { item: '1255', budgetMs: 120000 }, async function () {
     const I = intro1255, bad = [], log = [], faces = {};
-    /* the same name, and two different ones, by how many of its pixels differ by more than 40 */
-    const same = function (o) { return o.n <= Math.max(6, o.ink * 0.01); }, apart = function (o) { return o.n >= Math.max(40, o.ink * 0.15); };
+    /* two layouts of the name are the same when no letter's box differs by more than 0.05 px, and apart when one differs by 0.5 px */
+    const SAME = 0.05, APART = 0.5;
     const cases = [
-      { what: 'take 13 on a phone, as layers', size: [390, 844], look: 'cutline', player: 'layers' },
-      { what: 'take 28 on a computer, as layers', size: [1280, 800], look: 'cutline', player: 'layers' },
-      { what: 'take 13 drawn a frame at a time', size: [390, 844], look: 'cutline', player: 'canvas', pre: 'window.__fmSplashBudgetMs = 22;' },
-      { what: 'the still a page with no animation frame gets', size: [390, 844], look: 'cutline', player: 'still', pre: 'window.requestAnimationFrame = function () { return 0; };' },
-      { what: 'the reduced-motion still', size: [390, 844], look: 'cutline', player: 'still', reduce: true },
-      { what: 'take 13 on a phone in the new light look', size: [390, 844], look: 'light', player: 'layers' },
+      { what: 'I2 on a phone, as layers', id: 'I2', look: 'cutline', player: 'layers' },
+      { what: 'PC1 on a computer, as layers', id: 'PC1', look: 'cutline', player: 'layers' },
+      { what: 'I2 posed a frame at a time', id: 'I2', look: 'cutline', player: 'canvas', pre: 'window.__fmSplashBudgetMs = 22;' },
+      { what: 'the end frame a page with no animation frame gets', id: 'I2', look: 'cutline', player: 'still', pre: 'window.requestAnimationFrame = function () { return 0; };' },
+      { what: 'the reduced-motion still', id: 'I2', look: 'cutline', player: 'still', reduce: true },
+      { what: 'I2 in the new light look', id: 'I2', look: 'light', player: 'layers' },
     ];
     for (const c of cases) {
-      const say = c.what + ': ';
+      const B = I.BOARD[c.id], say = c.what + ': ';
       if (!faces[c.look]) faces[c.look] = await I.faces(c.look);
-      const run = await boot1180({ attrs: I.attrs(c.look), size: c.size, reduce: !!c.reduce, pre: 'window.FM = {};' + I.LATE + (c.pre || '') });
+      const run = await boot1180({ attrs: I.attrs(c.look), size: B.size, reduce: !!c.reduce, pre: 'window.FM = {};' + I.LATE + (c.pre || '') });
       try {
-        const w = run.w, d = run.d, S = w.FM_SPLASH, L = w.__late1255;
-        if (!S || !L) throw new Error(say + 'setup: the booted splash block has no take, or its face was not held back');
+        const w = run.w, d = run.d, S = w.FM_SPLASH, L = w.__late1255, st = d.getElementById('splash-stage');
+        if (!S || !L || !st) throw new Error(say + 'setup: the booted splash block has no take, or its face was not held back');
         if (!c.reduce && w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
-        w.FM_TAKE.free = function () {};   // the canvases keep their pixels if the splash goes before they are read
-        for (let i = 0; i < 400 && !(S.shown() === END_S1231 && (S.still() || S.ended() > 0)); i++) await sleep(20);
-        if (S.shown() !== END_S1231) throw new Error(say + 'setup: the end frame was never painted (the take shows ' + S.shown() + ' s)');
+        if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) { bad.push(say + 'under the new look the splash plays ' + (S.take && S.take.id) + ', not the new look’s own intro'); continue; }
+        w.FM_TAKE_LOOK.free = function () {};   // its pictures keep their pixels if the splash goes before the end is read
+        for (let i = 0; i < 400 && !(S.shown() === I.END && (S.still() || S.ended() > 0)); i++) await sleep(20);
+        if (S.shown() !== I.END) throw new Error(say + 'setup: the end frame never showed (the take shows ' + S.shown() + ' s)');
         if ((S.player() || 'still') !== c.player) throw new Error(say + 'setup: the splash shows it as ' + (S.player() || 'the still') + ', not ' + c.player);
         if (L.asked.length !== 2 || !L.asked.every(function (f) { return /Newsreader/.test(f); }) || !L.asked.some(function (f) { return /^italic /.test(f); })) bad.push(say + 'splash-boot asked for ' + (L.asked.join(' and ') || 'no face') + ', not Newsreader upright and italic');
-        const cv = d.querySelector('#splash-stage canvas');
-        if (!cv) throw new Error(say + 'setup: the splash has no canvas');
-        const mine = function () { return L.calls.filter(function (k) { return k.c === cv; }); };
-        const before = mine().slice(-2);
-        if (before.length !== 2 || before[0].s !== 'Free' || before[1].s !== 'Motion') throw new Error(say + 'setup: the end frame’s canvas printed ' + (before.map(function (k) { return k.s; }).join(' + ') || 'no name') + ', not Free then Motion');
-        const shot = d.createElement('canvas'); shot.width = cv.width; shot.height = cv.height; shot.getContext('2d').drawImage(cv, 0, 0);
+        const name = st.querySelector('[data-take="wordmark"]');
+        if (!name) throw new Error(say + 'the end frame has no typed name on the stage (data-take wordmark)');
+        if (name.textContent !== 'FreeMotion') bad.push(say + 'the name reads «' + name.textContent + '», not FreeMotion');
         if (w.__rec.length) throw new Error(say + 'setup: the splash handed over before the face could come');
+        /* before: the frame has no Newsreader yet, so the page lays the name out in the face its family names next, and the tile and
+           the name stand centred on that width */
+        const before = I.adv(name), G0 = I.advIn(name, 'Georgia, serif');
+        I.centred(st, say + 'before the face came: ', bad);
         /* the face comes: the look's own faces declared, loaded from fonts/, and the answer splash-boot waits on let go */
-        const t1 = w.performance.now();
-        const st = d.createElement('style'); st.textContent = faces[c.look]; d.head.appendChild(st);
+        const sty = d.createElement('style'); sty.textContent = faces[c.look]; d.head.appendChild(sty);
         const got = await Promise.all([L.real("500 40px 'Newsreader'", 'Free'), L.real("italic 500 40px 'Newsreader'", 'Motion')]);
         if (!got[0].length || !got[1].length) throw new Error(say + 'setup: the look’s faces did not load from fonts/ (' + got[0].length + ' upright, ' + got[1].length + ' italic)');
         L.release();
         await Promise.all(L.waits);
-        await sleep(60);
-        const after = mine().slice(-2), again = mine().some(function (k) { return k.at > t1; });
-        const N0 = I.redraw(d, before, cv, "'Newsreader'"), G0 = I.redraw(d, before, cv, 'Georgia, serif');
-        const N1 = I.redraw(d, after, cv, "'Newsreader'"), G1 = I.redraw(d, after, cv, 'Georgia, serif');
-        const box0 = I.inked([N0, G0], 6), box1 = I.inked([N1, G1], 6);
-        if (!box0 || !box1) throw new Error(say + 'setup: the name drawn again left nothing on the black');
-        const r = { ng: I.differ(N1, G1, box1), bg: I.differ(shot, G0, box0), bn: I.differ(shot, N0, box0), an: I.differ(cv, N1, box1), ag: I.differ(cv, G1, box1) };
-        log.push(c.what + ' ' + JSON.stringify(r) + (again ? '' : ', not printed again'));
-        if (!apart(r.ng)) throw new Error('CONTROL: ' + say + 'the name drawn in Newsreader and in Georgia differ in ' + r.ng.n + ' of ' + r.ng.ink + ' pixels: this browser cannot tell them apart here' + (bad.length ? ' · ' + bad.join(' · ') : ''));
-        if (!same(r.bg) || !apart(r.bn)) throw new Error('CONTROL: ' + say + 'before the face came the name on the canvas differed from Georgia in ' + r.bg.n + ' and from Newsreader in ' + r.bn.n + ' of ' + r.bn.ink + ' pixels: it was not the fallback, so the face did not come late and this proves nothing' + (bad.length ? ' · ' + bad.join(' · ') : ''));
-        if (!same(r.an)) bad.push(say + 'after the face came, the name on the canvas he reads for the hold is not Newsreader: ' + r.an.n + ' of its ' + r.an.ink + ' pixels differ from it drawn in Newsreader (' + (again ? 'it was printed again' : 'nothing printed it again') + ')');
-        if (!apart(r.ag)) bad.push(say + 'after the face came the name on the canvas still matches Georgia (' + r.ag.n + ' of ' + r.ag.ink + ' pixels differ)');
-        /* and beside it his tile, square, as wide as the F (intro (3) reads its lines and playhead): the end frame is the tile and the name */
-        const o = I.orange(cv), want = S.size[0] > S.size[1] ? 92 * 0.3 * S.size[1] / 107 : Math.min(S.size[0] * 0.6, S.size[1] * 0.31);
-        if (!o || Math.abs(o.w - o.h) > 2 || Math.abs(o.w / S.size[2] - want) > 2) bad.push(say + 'the end frame on the canvas has no orange tile ' + want.toFixed(1) + ' px square beside the name (' + (o ? o.w + ' x ' + o.h + ' device px at dpr ' + S.size[2] : 'no orange at all') + ')');
+        let after = I.adv(name);
+        for (let i = 0; i < 20 && !(I.gap(after, before) > SAME); i++) { await sleep(50); after = I.adv(name); }
+        const N1 = I.advIn(name, "'Newsreader'"), G1 = I.advIn(name, 'Georgia, serif');
+        const r = { ng: I.gap(N1, G1), gb: I.gap(before, G0), nb: I.gap(before, N1), na: I.gap(after, N1), ga: I.gap(after, G1) };
+        log.push(c.what + ' ' + JSON.stringify(r));
+        if (!(r.ng >= APART)) throw new Error('CONTROL: ' + say + 'the name laid out in Newsreader and in Georgia differs by only ' + r.ng + ' px in its widest letter: this browser cannot tell the two faces apart here' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        if (!(r.gb <= SAME) || !(r.nb >= APART)) throw new Error('CONTROL: ' + say + 'before the face came the name was ' + r.gb + ' px from its Georgia layout and ' + r.nb + ' px from its Newsreader one: it was not the fallback, so the face did not come late and this proves nothing' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        if (!(r.na <= SAME)) bad.push(say + 'after the face came the name is not laid out in Newsreader: a letter is ' + r.na + ' px off it (and ' + r.ga + ' px off Georgia)');
+        if (!(r.ga >= APART)) bad.push(say + 'after the face came the name is still laid out as Georgia (' + r.ga + ' px off it)');
+        /* and the tile and the name placed again on the width the name is laid out at now: his tile at the board's size and height,
+           the two one block centred within 1 px (intro (1) reads the tile's shapes and colours) */
+        const tile = st.querySelector('[data-take="tile"]'), tb = tile ? I.box(tile, st) : null;
+        if (!tb || Math.abs(tb[1] - B.tileY) > 0.1 || Math.abs(tb[2] - B.side) > 0.1 || Math.abs(tb[3] - B.side) > 0.1) bad.push(say + 'the tile beside the name is ' + (tb ? tb.join(', ') : 'missing') + ', the board has it ' + B.side + ' px square at y ' + B.tileY);
+        I.centred(st, say + 'after the face came: ', bad);
       } finally { run.restore(); }
     }
-    /* MEASURED 30 Nov (laptop, WSL Chrome): after the face came the canvas's name differed from it drawn in Newsreader in 0 pixels
-       (of 2,854 inked on the phone, 23,672 on the computer), and from Georgia in 4,177 of 4,212 (28,857 of 34,523); before it came,
-       from Georgia in 0 and from Newsreader in 4,501 of 5,081. The bars: the same is at most 1% of the ink (or 6 pixels), apart at
-       least 15% of it (or 40). */
+    /* MEASURED 30 Nov (laptop, WSL Chrome 154): before the face came every boot's name was laid out exactly as Georgia (0 px off) and
+       4.031 px off Newsreader in its worst letter (12.75 px on the computer); after it came, exactly as Newsreader (0 px) and 4.031
+       (12.75) off Georgia. The bars: the same is within 0.05 px, apart at least 0.5. */
     console.log('1255 intro late face: ' + log.join(' · '));
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1255 intro (6) NO COLOUR OF THE OLD LOOK IN ANY FRAME (his words, 30 Nov: "the old logo still in there with the old text in the old
+   * font"; the look is warm charcoal and paper with one vermilion). Proves, booted under the new dark and the new light look on a phone
+   * (I2, 390 x 844) and on a computer (PC1, 1280 x 800): the splash plays the look's own intro, and with the take's own animations held
+   * at every 0.15 s from its first frame to its end frame, every colour anything shown on its stage paints (each layer's ground and
+   * gradient, its borders, its text, each drawing's fill and stroke, a shadow, and every opaque pixel of its painted footage and sun;
+   * intro1255.colours) is none of the old look's (intro1255.OLD): take 13's teal #29d9bb (the old accent), a cyan (hue 160 to 215),
+   * the old F's greys #f5f5f7 to #3a3a3f, take 13's bone #e7e2d5 or its matte's black #0c0c0d; and #splash in both its layers, the
+   * page canvas and the strip's tab are Home's dark ground #121110.
+   * CONTROL: the same reading of take 13's own frames (made in the runner, its canvas seeked every 0.15 s) finds its teal playhead
+   * sheet, so a frame with the old colour in it is seen.
+   * FAILS BEFORE THE FIX: v18.64 boots take 13 under the look; the mutation paints I2's footage layer's chip and ring in the teal. */
+  test('1255 intro · under the new look in Dark and in Light no frame of I2 or PC1 paints a colour of the old look: held every 0.15 s from the first frame to the end, no layer, chip, ring, footage, drawing or name is the teal #29d9bb, a cyan, the old F’s greys #f5f5f7 to #3a3a3f or take 13’s bone and black, and the ground stays Home’s #121110 (CONTROL: take 13’s own frames are read with its teal)', { item: '1255', budgetMs: 90000 }, async function () {
+    const I = intro1255, bad = [], log = [];
+    for (const look of ['cutline', 'light']) {
+      for (const id of ['I2', 'PC1']) {
+        const B = I.BOARD[id], say = id + ' under ' + I.who(look) + ': ';
+        const run = await boot1180({ attrs: I.attrs(look), size: B.size, pre: 'window.FM = {};' });
+        try {
+          const w = run.w, d = run.d, S = w.FM_SPLASH, sp = d.getElementById('splash'), st = d.getElementById('splash-stage');
+          if (!S || !sp || !st) throw new Error(say + 'setup: the booted splash block has no take');
+          if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
+          if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) { bad.push(say + 'the splash plays ' + (S.take && S.take.id) + ', not the new look’s own intro'); continue; }
+          /* the ground, as it stands while the take plays */
+          const gs = w.getComputedStyle(sp), tabs = [].slice.call(d.querySelectorAll('.fm-edge')).filter(function (e) { return w.getComputedStyle(e).display !== 'none'; });
+          if (gs.backgroundColor !== I.GROUND || !/linear-gradient\(rgb\(18, 17, 16\), rgb\(18, 17, 16\)\)/.test(gs.backgroundImage)) bad.push(say + '#splash is ' + gs.backgroundColor + ' under ' + gs.backgroundImage + ', not Home’s dark ground');
+          if (w.getComputedStyle(d.documentElement).backgroundColor !== I.GROUND) bad.push(say + 'the page canvas is ' + w.getComputedStyle(d.documentElement).backgroundColor + ', not Home’s dark ground');
+          if (tabs.length !== 1 || w.getComputedStyle(tabs[0]).backgroundColor !== I.GROUND) bad.push(say + 'the strip’s tabs showing are ' + (tabs.map(function (e) { return e.dataset.edge + ' ' + w.getComputedStyle(e).backgroundColor; }).join(', ') || 'none') + ', not one in Home’s dark ground');
+          /* the take's own animations, held at each moment: nothing the hand-over does may take the frame away while it is read */
+          const P = S.layers();
+          if (!P || !P.anims || !P.prepare) throw new Error(say + 'setup: the take has no layers to hold');
+          P.drop = function () {}; P.pause = function () {}; sp.remove = function () {}; w.FM_TAKE_LOOK.free = function () {};
+          P.prepare();
+          const an = P.anims();
+          if (an.length < 40) throw new Error(say + 'setup: the take runs ' + an.length + ' animations, not its layers');
+          const seen = new Map();
+          let frames = 0;
+          for (let k = 0; k <= Math.ceil(I.END / 0.15); k++) {
+            const t = Math.min(I.END, Math.round(k * 15) / 100);
+            an.forEach(function (a) { a.pause(); a.currentTime = t * 1000; });
+            I.colours(w, st, t, seen);
+            frames++;
+          }
+          const old = I.old(seen);
+          log.push(say + frames + ' frames, ' + seen.size + ' colours');
+          if (seen.size < 20) throw new Error(say + 'setup: ' + frames + ' frames gave only ' + seen.size + ' colours, so the reading saw too little to judge');
+          if (old.length) bad.push(say + old.length + ' colours of the old look: ' + old.slice(0, 6).join(' · '));
+        } finally { run.restore(); }
+      }
+    }
+    /* CONTROL: take 13's own frames, read the same way, show its teal */
+    const T = window.FM_TAKE, host = I.host();
+    try {
+      if (!T || !T.make) throw new Error('setup: index.html defines no FM_TAKE');
+      const a = I.stage(host, 390, 844), seek = T.make(a, T.makeKit(a, 390, 844, 1, ''));
+      const seen = new Map();
+      for (let k = 0; k <= Math.ceil(END_S1231 / 0.15); k++) { const t = Math.min(END_S1231, Math.round(k * 15) / 100); seek(t); I.colours(window, a, t, seen); }
+      const teal = I.old(seen).filter(function (s) { return /teal/.test(s); });
+      log.push('take 13: ' + seen.size + ' colours, the teal ' + (teal[0] || 'not seen'));
+      if (!teal.length) throw new Error('CONTROL: take 13’s own frames were read with ' + seen.size + ' colours and no teal, so the reading cannot see the old look' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+    } finally { host.remove(); try { T.free(); } catch (e) {} }
+    /* MEASURED 30 Nov (laptop, WSL Chrome 154): 20 frames each; I2 painted 749 colours and PC1 858 under Dark and the same under
+       Light, none of them the old look's; take 13's own frames 164,960, its teal first at 2.25 s. */
+    console.log('1255 intro old colours: ' + log.join(' · '));
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1255 intro (7) ON THE COMPOSITOR, AND TRUE TO THE TAKE BETWEEN ITS KEYFRAMES (v18.63's test, back with the intro it reads; the
+   * stutter he saw on his phone is why the take plays there). Proves, for I2 and PC1 once each plays under the new look: its stage
+   * runs the take's own animations (CONTROL: at least 40, every one running and 2.7 s long); every property any of them animates is
+   * transform or opacity; no canvas is painted while it plays (drawImage, fill, fillRect, stroke, strokeRect, fillText, clip, counted
+   * over 400 ms of it); and, with the animations paused at ten moments that fall between their keyframes, every layer's box is within
+   * 0.75 px of the same layer's box in a second copy of the take posed by its own seek(t) (CONTROL: posed 40 ms apart, the two are
+   * seen to differ by more than 2 px). The 0.75 px is take 13's bar (1255 compositor test); estimated from the curves before any run,
+   * 60 keyframes a second keep every layer under 0.2 px of its pose; each run prints the worst it found.
+   * FAILS BEFORE THE FIX: v18.64 plays take 13 under the look; the mutation samples the take's curves 6 times a second, not 60. */
+  test('1255 intro · the new intro moves on the compositor: once it plays every animation on its stage changes only transform or opacity, no canvas is painted, and between keyframes every layer stays within 0.75 px of where the take itself poses it (CONTROL: a pose 40 ms later is seen to differ)', { item: '1255', budgetMs: 60000 }, async function () {
+    const spy = '(function () { var P = CanvasRenderingContext2D.prototype; window.__paint1255 = 0; [\'drawImage\', \'fill\', \'fillRect\', \'stroke\', \'strokeRect\', \'fillText\', \'clip\'].forEach(function (k) { var f = P[k]; P[k] = function () { window.__paint1255++; return f.apply(this, arguments); }; }); })();';
+    const I = intro1255, bad = [];
+    for (const id of ['I2', 'PC1']) {
+      const B = I.BOARD[id], say = id + ': ', W = B.size[0], H = B.size[1];
+      const run = await boot1180({ pre: spy, attrs: I.attrs('cutline'), size: B.size });
+      let host = null;
+      try {
+        const d = run.d, w = run.w, S = w.FM_SPLASH, st = d.getElementById('splash-stage');
+        if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
+        if (!S || !st) throw new Error(say + 'setup: the booted splash block has no take');
+        if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) throw new Error(say + 'under the new look the splash plays ' + (S.take && S.take.id) + ', not the new look’s own intro' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        for (let i = 0; i < 200 && !(S.shown() > 0.15); i++) await sleep(20);
+        if (!(S.shown() > 0.15)) throw new Error(say + 'setup: the take never started playing (it shows ' + S.shown() + ' s)');
+        if (S.ended() || S.shown() > 1.6) throw new Error(say + 'setup: the take was already at ' + S.shown() + ' s, too late to watch it play');
+        const anims = I.anims(d, st);
+        if (anims.length < 40) throw new Error(say + 'CONTROL: the stage runs ' + anims.length + ' animations (player ' + S.player() + '): the take is not played by the compositor');
+        const idle = anims.filter(function (a) { return a.playState !== 'running'; });
+        if (idle.length) bad.push(say + idle.length + ' of the take’s ' + anims.length + ' animations are ' + idle[0].playState + ', not running');
+        const odd = anims.filter(function (a) { return Math.abs(a.effect.getComputedTiming().duration - I.END * 1000) > 1; });
+        if (odd.length) bad.push(say + odd.length + ' of the take’s animations do not last its 2.7 s (one lasts ' + odd[0].effect.getComputedTiming().duration + ' ms)');
+        const props = new Set();
+        anims.forEach(function (a) { a.effect.getKeyframes().forEach(function (k) { Object.keys(k).forEach(function (p) { props.add(p); }); }); });
+        const wrong = [...props].filter(function (p) { return ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].indexOf(p) < 0; });
+        if (wrong.length) bad.push(say + 'the take animates ' + wrong.join(', ') + ': only transform and opacity move on the compositor');
+        if (!props.has('transform') || !props.has('opacity')) throw new Error(say + 'CONTROL: the take’s keyframes name only ' + [...props].join(', ') + ', so the reading above saw no motion');
+        const p0 = w.__paint1255, t0 = S.shown();
+        await sleep(400);
+        const p1 = w.__paint1255, t1 = S.shown();
+        if (!(t1 - t0 > 0.2)) throw new Error(say + 'setup: over 400 ms the take only went from ' + t0 + ' to ' + t1 + ' s');
+        if (p1 !== p0) bad.push(say + (p1 - p0) + ' canvas paints while the take played from ' + t0.toFixed(2) + ' to ' + t1.toFixed(2) + ' s: it is painted on the main thread');
+        /* between keyframes: the stage's layers, paused, against a second copy posed by the take's own seek() */
+        anims.forEach(function (a) { a.pause(); });
+        host = d.createElement('div');
+        host.style.cssText = 'position:fixed;left:0;top:0;width:' + W + 'px;height:' + H + 'px;overflow:hidden;pointer-events:none;opacity:0';
+        d.body.appendChild(host);
+        const seek2 = w.FM_TAKE_LOOK.make(host, w.FM_TAKE_LOOK.makeKit(host, W, H, S.size[2]));
+        const names = [].slice.call(st.querySelectorAll('[data-take]')).map(function (e) { return e.dataset.take; }).filter(function (n) { return n !== 'root'; });
+        if (names.length < 40) throw new Error(say + 'setup: the stage names only ' + names.length + ' layers');
+        const rel = function (el, base) { const r = el.getBoundingClientRect(), b = base.getBoundingClientRect(); return [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top]; };
+        const apart = function (tA, tB) {
+          anims.forEach(function (a) { a.currentTime = tA * 1000; });
+          seek2(tB);
+          let worst = 0, who = '';
+          names.forEach(function (n) {
+            const a = st.querySelector('[data-take="' + n + '"]'), b = host.querySelector('[data-take="' + n + '"]');
+            if (!a || !b) return;
+            const ra = rel(a, st), rb = rel(b, host);
+            const dv = Math.max.apply(null, ra.map(function (v, j) { return Math.abs(v - rb[j]); }));
+            if (dv > worst) { worst = dv; who = n; }
+          });
+          return { worst: worst, who: who };
+        };
+        let worst = { worst: 0, who: '', t: 0 };
+        const off = [];
+        for (const t of [0.437, 0.913, 1.163, 1.371, 1.523, 1.647, 1.777, 1.991, 2.113, 2.257]) {
+          const r = apart(t, t);
+          if (r.worst > worst.worst) worst = { worst: r.worst, who: r.who, t: t };
+          if (!(r.worst <= 0.75)) off.push(r.who + ' at ' + t + ' s is ' + r.worst.toFixed(2) + ' px off');
+        }
+        console.log('1255 intro ' + id + ': the layers against the take’s own pose at ten moments between keyframes, worst ' + worst.worst.toFixed(3) + ' px (' + worst.who + ' at ' + worst.t + ' s)');
+        if (off.length) bad.push(say + 'between keyframes the layers are not where the take poses them: ' + off.join(' · '));
+        const c = apart(1.5, 1.54);
+        if (!(c.worst > 2)) throw new Error(say + 'CONTROL: posed 40 ms apart the two copies differ by only ' + c.worst.toFixed(2) + ' px, so the comparison above measures nothing');
+      } finally {
+        try { if (host) host.remove(); } catch (e) {}
+        run.restore();
+      }
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1255 intro (8) REDUCED MOTION IS A CALM FADE (v18.63's test, back with the intro it reads, now in Dark and in Light). Proves, for
+   * I2 and PC1 with prefers-reduced-motion under the new dark and the new light look: the splash shows the new look's still
+   * (FM_SPLASH.still(), its take FM_TAKE_LOOK, the stage holding that variant's still and no canvas, which is take 13's way, the
+   * CONTROL that this is the new intro's own still); exactly one animation runs on the stage, on the still itself, and it changes
+   * opacity alone, from 0 to 1 in 0.3 s; brought to its end, the frame is the board's (his tile, the master's shapes, the typed name in
+   * Newsreader, as test 1 reads them); and it hands over to the app.
+   * FAILS BEFORE THE FIX: v18.64 shows take 13's still on a canvas at once, with no fade; the mutation makes the fade 0 ms. */
+  test('1255 intro · with reduced motion the new intro is a calm fade: its end frame comes up from Home’s dark ground in 0.3 s by opacity alone, nothing moves, it stands at the board’s sizes and it hands over', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = intro1255, bad = [], M = await logo1255.master();
+    for (const look of ['cutline', 'light']) {
+      for (const id of ['I2', 'PC1']) {
+        const B = I.BOARD[id], say = id + ' with reduced motion under ' + I.who(look) + ': ';
+        const run = await boot1180({ reduce: true, attrs: I.attrs(look), size: B.size });
+        try {
+          const d = run.d, w = run.w, S = w.FM_SPLASH, st = d.getElementById('splash-stage');
+          if (!w.matchMedia('(prefers-reduced-motion: reduce)').matches) throw new Error('setup: the reduced-motion stub did not take in the probe frame');
+          if (!S || !st) throw new Error(say + 'setup: the booted splash block has no take');
+          if (!S.still()) bad.push(say + 'the splash played the take instead of its still');
+          if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) { bad.push(say + 'the still is ' + (S.take && S.take.id) + '’s, not the new look’s own intro'); continue; }
+          const still = st.querySelector('[data-take="still"]');
+          if (!still || still.dataset.variant !== id) throw new Error(say + 'the stage holds ' + (still ? still.dataset.variant : 'no still') + ', not ' + id + '’s still');
+          if (st.querySelector('canvas')) bad.push(say + 'the still is drawn on a canvas, take 13’s way, not as the new intro’s own frame');
+          const an = I.anims(d, st);
+          if (an.length !== 1 || an[0].effect.target !== still) bad.push(say + an.length + ' animations run on the stage, not the one fade of the still');
+          if (an.length) {
+            const fade = an.find(function (a) { return a.effect.target === still; }) || an[0];
+            const kf = fade.effect.getKeyframes(), dur = fade.effect.getComputedTiming().duration, props = new Set();
+            an.forEach(function (a) { a.effect.getKeyframes().forEach(function (k) { Object.keys(k).forEach(function (p) { props.add(p); }); }); });
+            const moving = [...props].filter(function (p) { return ['offset', 'computedOffset', 'easing', 'composite', 'opacity'].indexOf(p) < 0; });
+            if (moving.length) bad.push(say + 'the still animates ' + moving.join(', ') + ': with reduced motion nothing may move, it only fades');
+            if (kf.length !== 2 || +kf[0].opacity !== 0 || +kf[1].opacity !== 1) bad.push(say + 'the fade runs ' + kf.map(function (k) { return k.opacity; }).join(' to ') + ', not from the ground (0) to the frame (1)');
+            if (Math.abs(dur - 300) > 1) bad.push(say + 'the fade lasts ' + dur + ' ms, not 0.3 s');
+            an.forEach(function (a) { try { a.finish(); } catch (e) {} });
+          }
+          I.judgeEnd(w, st, B, M, say, bad);
+          if (w.getComputedStyle(still).opacity !== '1') bad.push(say + 'at the end of its fade the still is at opacity ' + w.getComputedStyle(still).opacity);
+          for (let i = 0; i < 70 && !(w.__rec && w.__rec.length); i++) await sleep(50);
+          if (!(w.__rec && w.__rec.length)) bad.push(say + 'the still never handed over within 3.5 s');
+          for (let i = 0; i < 40 && d.getElementById('splash'); i++) await sleep(50);
+          if (d.getElementById('splash')) bad.push(say + '#splash was still in the page 2 s after the hand-over');
+        } finally { run.restore(); }
+      }
+    }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
