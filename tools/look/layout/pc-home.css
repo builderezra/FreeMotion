@@ -170,7 +170,7 @@ html:root[data-ui="LOOK"][data-theme] #home-screen > #hm-side { display: none; }
 @media (min-width: 960px) and (max-width: 1099px) {
   /* the logo's tile alone in the middle of the bar; an open field takes what is left beside it */
   html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-top > .hm-brand { width: 34px; gap: 0; }
-  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > .hm-brand > .hm-brand-wm { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > .hm-brand > :is(.hm-brand-wm, .hm-brand-name) { display: none; }
   html:root[data-ui="LOOK"][data-theme] #home-screen #hm-searchbar > .hm-search-wrap { width: min(380px, calc(50vw - 270px)); }
 }
 @media (min-width: 1100px) {

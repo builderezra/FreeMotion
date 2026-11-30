@@ -102,15 +102,11 @@ html:root[data-ui="light"][data-theme] .addmenu-tab:not(.active) svg [fill^="url
 html:root[data-ui="light"][data-theme] .addmenu-tab.active :is(svg, svg *) { stroke: #c63c1b; color: #c63c1b; }
 html:root[data-ui="light"][data-theme] .addmenu-tab.active svg [fill^="url"] { fill: #c63c1b; }
 html:root[data-ui="light"][data-theme] .addmenu-ic svg [fill="url(#fm-ic-sky)"] { fill: none !important; stroke: currentColor !important; stroke-width: 1.7; }
-/* the inspector category cards: no ring, no shine, no per-card hue; one surface, one hairline, one ink */
+/* the inspector category cards: no ring, no shine; one surface, one hairline. His G1 (1255-PICKS.md 3.7) keeps each
+   icon's own colours, darkened for the paper, so the one ink is gone; the cards' paint is in tools/look/layout/inspector.css */
 html:root[data-ui="light"][data-theme] .cat-card { animation: none !important; box-shadow: none; background: #fffcf6; background-image: none; border-color: #ddd3c3; }
 html:root[data-ui="light"][data-theme] .cat-card::before { display: none !important; }
 html:root[data-ui="light"][data-theme] .cat-card:hover { background: #f8f3ea; border-color: #c3b6a2; }
-html:root[data-ui="light"][data-theme] .cat-card:not(.cat-card-disabled) > .cat-ico,
-html:root[data-ui="light"][data-theme] .cat-ico { color: #564d42 !important; }
-html:root[data-ui="light"][data-theme] .cat-ico svg *:not([stroke="none"]) { stroke: currentColor; }
-html:root[data-ui="light"][data-theme] .cat-ico svg [fill]:not([fill="none"]) { fill: currentColor; }
-html:root[data-ui="light"][data-theme] .cat-ico svg stop { stop-color: currentColor; }
 html:root[data-ui="light"][data-theme] .cat-label { color: #564d42; }
 /* tutorial tiles: one quiet tile with the number in ink ("Start here" keeps its vermilion cut) */
 html:root[data-ui="light"][data-theme] .hm-thumb.tut-thumb { background: #ebe3d6 !important; color: #1e1a15; box-shadow: inset 0 0 0 1px #ddd3c3; }

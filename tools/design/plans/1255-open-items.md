@@ -46,7 +46,7 @@ His process rule: before ANY switch-over, ONE simple decisions chat covering eve
      - SEX (Simple export, more options)
      - MAR (Audio react)
      - MXD/MXP (export)
-     - LG (the real logo retinted): PICKED 27 Nov 21:05, the orange one only at the medium size (PICKS 3.16; master tools/design/plans/1255-logo-final.svg). SHIPPED in v18.58 (28 Nov 08:10, 240a5e51) as the app icon, the Apple touch icon and the browser tab's icon; the Home wordmark and splash were not in v18.58
+     - LG (the real logo retinted): PICKED 27 Nov 21:05, the orange one only at the medium size (PICKS 3.16; master tools/design/plans/1255-logo-final.svg). SHIPPED in v18.58 (28 Nov 08:10, 240a5e51) as the app icon, the Apple touch icon and the browser tab's icon; the Home wordmark and splash were not in v18.58. 30 Nov (his words, PICKS 3.16): in the new look the name beside the tile is the typed FreeMotion in Newsreader, on Home's top bar and every intro's end frame; the intro goes back to his take 13 / take 28 until he picks (PICKS section 8). Both built in land/wm1, shipping in r64
      - E1D (E1 on PC)
      - and the other colours-only screens
    - **D1-D4: how every dropdown connects to its button.** Shown on the Home card •••, the copy/duplicate menu, the editor's top-right ••• and the parent picker. [D1 pointer recommended: his own "an arrow coming off of it"]

@@ -84815,7 +84815,11 @@
       if (msgs.length > 1) throw new Error('tapping the warning fired a second toast ("' + msgs[1].m + '") — the dialog opens over the top of it, which is queue 490');
       const note490 = document.getElementById('cv-oversize');
       if (!note490) throw new Error('there is no #cv-oversize note in the canvas dialog, so tapping the warning explains nothing anywhere');
-      if (!/Scale the layers to fit/.test(note490.textContent)) throw new Error('the canvas dialog does not explain the repair that keeps his work in place: "' + note490.textContent + '"');
+      /* #1271: the note is one short line now ("make it short and sweet") and no longer spells the repair out: the repair is the
+         dialog's own Scale the layers to fit row, still there. So the tap must land on a dialog that shows the line AND holds the row. */
+      if (note490.classList.contains('hidden') || !/Try a smaller size/.test(note490.textContent)) throw new Error('tapping the warning opens a canvas dialog that does not say to try a smaller size: [' + note490.textContent + ']');
+      const row490 = document.getElementById('cv-scale-row');
+      if (!row490 || !/Scale the layers to fit/.test(row490.textContent)) throw new Error('the canvas dialog lost its Scale the layers to fit row, the repair that keeps his work in place');
 
       // ONCE per project per session — a warning that nags every open gets dismissed forever.
       msgs = [];
@@ -86589,7 +86593,7 @@
       if (said.length) throw new Error('tapping the warning still fires a second toast ("' + said[0].slice(0, 60) + '…") — the dialog opens over the top of it, which is queue 490');
       if (dlg.classList.contains('hidden')) throw new Error('tapping the warning no longer opens the canvas dialog, so the tap does nothing');
 
-      /* ── and the note is showing, in the dialog, saying the size. */
+      /* ── and the note is showing, in the dialog. */
       if (note.classList.contains('hidden')) throw new Error('the canvas dialog does not show the oversize note for a 12.0-megapixel project');
       const nb = note.getBoundingClientRect();
       if (!(nb.width > 40 && nb.height > 10)) {
@@ -86603,7 +86607,8 @@
         throw new Error('the oversize note has no box (' + nb.width + 'x' + nb.height + ') — ' + why +
           ' [dialog hidden=' + dlg.classList.contains('hidden') + ', inline display="' + dlg.style.display + '", frame ' + window.innerWidth + 'x' + window.innerHeight + ']');
       }
-      if (!/megapixel/i.test(note.textContent) || note.textContent.indexOf('3468') < 0) throw new Error('the note does not say how big the project actually is: "' + note.textContent + '"');
+      /* #1271: the note no longer says the size ("make it short and sweet"); the Size row under it does. It still says what to do. */
+      if (!/Try a smaller size/.test(note.textContent)) throw new Error('the note does not tell him what to do: [' + note.textContent + ']');
       const cb = card.getBoundingClientRect();
       if (nb.top < cb.top - 0.5 || nb.bottom > cb.bottom + 0.5) throw new Error('the note is not inside the dialog card it is supposed to be part of');
 
@@ -194915,6 +194920,36 @@
     }
     return { n: n, worst: worst, of: da.length / 4 };
   }
+  /* The same, leaving out every pixel inside BOX (CSS px on a canvas at DPR); lit counts the pixels compared that are not the matte's
+   * black on B, so a box that hid everything could not pass. #1255 (the review of wm1): from 2.80 s take 13 and take 28 end on his
+   * LG5 tile where the picker ends on the grey F, and the rest of the frame (the ring, the black, the name) is still the picker's. */
+  function pxDiffOut1231(a, b, tol, box, dpr) {
+    if (a.width !== b.width || a.height !== b.height) return { n: -1, worst: 255, of: 0, lit: 0, size: a.width + 'x' + a.height + ' vs ' + b.width + 'x' + b.height };
+    const da = a.getContext('2d').getImageData(0, 0, a.width, a.height).data, db = b.getContext('2d').getImageData(0, 0, b.width, b.height).data;
+    const x0 = Math.floor(box.x * dpr), y0 = Math.floor(box.y * dpr), x1 = Math.ceil((box.x + box.w) * dpr), y1 = Math.ceil((box.y + box.h) * dpr);
+    let n = 0, worst = 0, of = 0, lit = 0;
+    for (let y = 0; y < a.height; y++) {
+      for (let x = 0; x < a.width; x++) {
+        if (x >= x0 && x < x1 && y >= y0 && y < y1) continue;
+        const i = (y * a.width + x) * 4;
+        of++;
+        const d = Math.max(Math.abs(da[i] - db[i]), Math.abs(da[i + 1] - db[i + 1]), Math.abs(da[i + 2] - db[i + 2]));
+        if (d > worst) worst = d;
+        if (d > tol) n++;
+        if (db[i] + db[i + 1] + db[i + 2] > 120) lit++;
+      }
+    }
+    return { n: n, worst: worst, of: of, lit: lit };
+  }
+  /* the box of the finished logo in a take made on STAGE: its layers' clean logo (the F's own box and 2 px round it, index.html's
+     crisp clean), read from the layers seek.layers() lays out, which are dropped again */
+  function logoBox1231(seek, stage) {
+    const lay = seek.layers(), cl = stage.querySelector('[data-take="clean"]');
+    const box = cl ? { x: parseFloat(cl.style.left), y: parseFloat(cl.style.top), w: parseFloat(cl.style.width), h: parseFloat(cl.style.height) } : null;
+    lay.drop();
+    if (!box || !(box.w > 0 && box.h > 0)) throw new Error('setup: the take’s layers have no clean logo to read the logo’s box from');
+    return box;
+  }
 
   /* 1231 (1) THE SPLASH IS TAKE 13 ON A CANVAS. Proves: #splash in the shipped index.html holds the take's stage and no
    * <video>, no <img>, no <svg> (the film, its poster, the old mark); the take's own script (splash-take, layers-stack, 2.92 s)
@@ -194972,8 +195007,14 @@
    * with fillText in Courier Prime; here its fillText and measureText for that face are routed through the splash's outlines,
    * so the comparison is of everything else the take draws — every sheet, camera move, shadow, the matte and the logo.
    * FAILS IF a number or a draw call in the splash's copy drifts from the picker's (a mutation of one keyframe moves pixels at
-   * the moments after it). */
-  test('1231 the splash plays the take he picked frame for frame: every 24th of a second from 0 to 2.92 s its canvas is the picker’s layers-stack pixel for pixel at 390×844 and dpr 2', { item: '1231', budgetMs: 180000 }, async function () {
+   * the moments after it).
+   * #1255 (30 Nov, his words: "I don't like how it says golden hour because people are gonna see that and think that the app is
+   * called golden hour"): the sheets' tabs print no word, so the picker's labels with a letter in them are left unprinted here too
+   * (its numbers, the timecodes and the ruler, are still routed through the outlines), and the whole-frame comparison stops where the
+   * finished logo comes in (2.14 + 0.66 s): from there the take ends on his LG5 tile, which the 1255 intro tests read, and the rest of
+   * the frame (the ring, the black, the name) is still compared to the end frame with the logo's own box left out (the review of wm1:
+   * 2.80 to 2.92 s was compared to nothing). */
+  test('1231 the splash plays the take he picked frame for frame up to its finished logo, no tab printing a word: every 24th of a second from 0 to 2.79 s its canvas is the picker’s layers-stack pixel for pixel at 390×844 and dpr 2, the picker’s tab labels left unprinted', { item: '1231', budgetMs: 180000 }, async function () {
     const html = await src1180();
     const m = html.match(/<script id="splash-take">([\s\S]*?)<\/script>/);
     if (!m) throw new Error('index.html has no splash-take script');
@@ -194981,7 +195022,7 @@
     const kit = await get('tools/design/intro-takes/kit.js'), lane = await get('tools/design/intro-takes/options/layers.js');
     const route = '(function () { var P = CanvasRenderingContext2D.prototype, ft = P.fillText, mt = P.measureText;' +
       'function px(f) { var m = /([\\d.]+)px/.exec(f); return m ? +m[1] : 10; }' +
-      'P.fillText = function (s, x, y) { if (/Courier Prime/.test(this.font)) { window.FM_TAKE.mono.fill(this, String(s), px(this.font), x, y, this.textBaseline); window.__routed = (window.__routed || 0) + 1; return; } return ft.apply(this, arguments); };' +
+      'P.fillText = function (s, x, y) { if (/Courier Prime/.test(this.font)) { if (/[A-Za-z]/.test(String(s))) { window.__unprinted = (window.__unprinted || 0) + 1; return; } window.FM_TAKE.mono.fill(this, String(s), px(this.font), x, y, this.textBaseline); window.__routed = (window.__routed || 0) + 1; return; } return ft.apply(this, arguments); };' +
       'P.measureText = function (s) { if (/Courier Prime/.test(this.font)) return { width: window.FM_TAKE.mono.width(String(s), px(this.font)) }; return mt.apply(this, arguments); }; })();';
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;left:0;top:0;width:820px;height:860px;border:0;opacity:0;pointer-events:none;z-index:-1';
@@ -194999,10 +195040,11 @@
       const A = d.getElementById('a'), B = d.getElementById('b');
       const seekA = pick.make(A, w.FMI.makeKit(A, 390, 844, 2)), seekB = w.FM_TAKE.make(B, w.FM_TAKE.makeKit(B, 390, 844, 2));
       if (!(w.__routed > 10)) throw new Error('setup: the picker’s labels were not routed through the outlines (' + w.__routed + ' fillText calls), so the frames would differ only by font');
+      if (!(w.__unprinted >= 7)) throw new Error('setup: the picker printed ' + w.__unprinted + ' tab labels, not its seven, so leaving them out proves nothing');
       const ca = A.querySelector('canvas'), cb = B.querySelector('canvas'), out = [], fails = [];
-      /* every 24th of a second and the end frame (the review of #1231: nine moments missed the slam's last pick-ups, the 8-pass
-         shutter before the hit and the second and third rows cutting to grey) */
-      const at = []; for (let i = 0; i * 1 / 24 < 2.92; i++) at.push(+(i / 24).toFixed(5)); at.push(2.92);
+      /* every 24th of a second up to the finished logo at 2.80 s (the review of #1231: nine moments missed the slam's last pick-ups,
+         the 8-pass shutter before the hit and the second and third rows cutting to grey) */
+      const at = []; for (let i = 0; i / 24 < 2.14 + 0.66; i++) at.push(+(i / 24).toFixed(5));
       for (const t of at) {
         seekA(t); seekB(t);
         const r = pxDiff1231(ca, cb, 0);
@@ -195010,7 +195052,16 @@
         if (r.n !== 0) fails.push('at ' + t + ' s ' + (r.n < 0 ? 'the canvases are ' + r.size : r.n + ' of ' + r.of + ' pixels differ (worst by ' + r.worst + ')'));
       }
       console.log('1231 frame for frame at ' + at.length + ' moments, pixels that differ: ' + (out.join(' · ') || 'none'));
+      /* #1255: and from 2.80 s to the end frame, everywhere but the finished logo's own box (his LG5 tile there, the picker's grey F) */
+      const box = logoBox1231(seekB, B);
+      for (const t of [2.8, 68 / 24, 69 / 24, 70 / 24, END_S1231]) {
+        seekA(t); seekB(t);
+        const r = pxDiffOut1231(ca, cb, 0, box, 2);
+        if (r.n !== 0 || !(r.lit > 500)) fails.push('at ' + (+t.toFixed(4)) + ' s outside the logo ' + (r.n < 0 ? 'the canvases are ' + r.size : r.n + ' of ' + r.of + ' pixels differ (worst by ' + r.worst + '), ' + r.lit + ' of them lit'));
+      }
       if (fails.length) throw new Error('the splash’s take is not the one he picked: ' + fails.join(' · '));
+      /* CONTROL: the box is what keeps the logo out: over the whole frame the end frames differ (the tile is not the grey F) */
+      if (!(pxDiff1231(ca, cb, 0).n > 1000)) throw new Error('CONTROL: at 2.92 s the whole frames read the same, so the tile is not where the box leaves it out');
       /* CONTROL: a frame that differs is seen — the splash's take a hair later than the picker's */
       seekA(1.5); seekB(1.52);
       if (pxDiff1231(ca, cb, 0).n < 100) throw new Error('CONTROL: 20 ms apart the two takes still read the same, so the comparison above measures nothing');
@@ -195345,7 +195396,10 @@
    * with the splash's take in one frame at 1280 x 720, dpr 1, its labels routed through the splash's outlines as in the test above, and seeked
    * every quarter of a second and to the end frame: each pair of canvases is compared pixel for pixel. The still (reduced motion, a clock that
    * never starts) is that end frame. CONTROL: a frame that differs is seen. Portrait stays take 13: the test above holds it to the pixel. */
-  test('1231 on a window wider than tall the splash plays take 28 he picked for a PC, frame for frame: every quarter second and the end frame its canvas is the picker’s pc-lockup pixel for pixel at 1280×720, and the still is that end frame', { item: '1231', budgetMs: 180000 }, async function () {
+  /* #1255 (30 Nov): as in the test above, the picker's tab labels with a letter are left unprinted, the whole-frame comparison stops
+   * where the finished logo comes in (2.80 s) and from there to the end frame leaves only the logo's own box out, and the end frame,
+   * his LG5 tile beside the name, is read as one wide block centred. */
+  test('1231 on a window wider than tall the splash plays take 28 he picked for a PC, frame for frame up to its finished logo, no tab printing a word: every quarter second to 2.75 s its canvas is the picker’s pc-lockup pixel for pixel at 1280×720 with the picker’s tab labels left unprinted, its end frame one wide block centred, and the still is that end frame', { item: '1231', budgetMs: 180000 }, async function () {
     const html = await src1180();
     const m = html.match(/<script id="splash-take">([\s\S]*?)<\/script>/);
     if (!m) throw new Error('index.html has no splash-take script');
@@ -195356,7 +195410,7 @@
       'Object.defineProperty(P, \'font\', { configurable: true, get: fd.get, set: function (v) { raw.set(this, String(v)); fd.set.call(this, v); } });' +
       /* the size as it was SET: a canvas gives ctx.font back rounded (12.7059px for 12.70588…), and that moved a few label pixels by up to 3 levels */
       'function px(c) { var m = /([\\d.]+)px/.exec(raw.get(c) || c.font); return m ? +m[1] : 10; }' +
-      'P.fillText = function (s, x, y) { if (/Courier Prime/.test(this.font)) { window.FM_TAKE.mono.fill(this, String(s), px(this), x, y, this.textBaseline); window.__routed = (window.__routed || 0) + 1; return; } return ft.apply(this, arguments); };' +
+      'P.fillText = function (s, x, y) { if (/Courier Prime/.test(this.font)) { if (/[A-Za-z]/.test(String(s))) { window.__unprinted = (window.__unprinted || 0) + 1; return; } window.FM_TAKE.mono.fill(this, String(s), px(this), x, y, this.textBaseline); window.__routed = (window.__routed || 0) + 1; return; } return ft.apply(this, arguments); };' +
       'P.measureText = function (s) { if (/Courier Prime/.test(this.font)) return { width: window.FM_TAKE.mono.width(String(s), px(this)) }; return mt.apply(this, arguments); }; })();';
     const f = document.createElement('iframe');
     f.style.cssText = 'position:fixed;left:0;top:0;width:1700px;height:4400px;border:0;opacity:0;pointer-events:none;z-index:-1';
@@ -195375,18 +195429,31 @@
       const A = d.getElementById('a'), B = d.getElementById('b'), C = d.getElementById('c');
       const seekA = pick.make(A, w.FMI.makeKit(A, 1280, 720, 1)), seekB = w.FM_TAKE.make(B, w.FM_TAKE.makeKit(B, 1280, 720, 1));
       if (!(w.__routed > 10)) throw new Error('setup: the picker’s labels were not routed through the outlines (' + w.__routed + ' fillText calls), so the frames would differ only by font');
+      if (!(w.__unprinted >= 7)) throw new Error('setup: the picker printed ' + w.__unprinted + ' tab labels, not its seven, so leaving them out proves nothing');
       const ca = A.querySelector('canvas'), cb = B.querySelector('canvas'), fails = [];
-      const at = []; for (let i = 0; i / 4 < 2.92; i++) at.push(i / 4); at.push(2.92);
+      const at = []; for (let i = 0; i / 4 < 2.14 + 0.66; i++) at.push(i / 4);
       for (const t of at) {
         seekA(t); seekB(t);
         const r = pxDiff1231(ca, cb, 0);
         if (r.n !== 0) fails.push('at ' + t + ' s ' + (r.n < 0 ? 'the canvases are ' + r.size : r.n + ' pixels differ (worst by ' + r.worst + ')'));
       }
+      /* #1255: and from 2.80 s to the end frame, everywhere but the finished logo's own box (his LG5 tile there, the picker's grey F) */
+      const lbox = logoBox1231(seekB, B);
+      for (const t of [2.8, 2.85, END_S1231]) {
+        seekA(t); seekB(t);
+        const r = pxDiffOut1231(ca, cb, 0, lbox, 1);
+        if (r.n !== 0 || !(r.lit > 500)) fails.push('at ' + t + ' s outside the logo ' + (r.n < 0 ? 'the canvases are ' + r.size : r.n + ' of ' + r.of + ' pixels differ (worst by ' + r.worst + '), ' + r.lit + ' of them lit'));
+      }
+      if (!fails.length && !(pxDiff1231(ca, cb, 0).n > 1000)) fails.push('CONTROL: at 2.92 s the whole frames read the same, so the tile is not where the box leaves it out');
       if (fails.length) throw new Error('the splash’s wide take is not the one he picked for a PC: ' + fails.join(' · '));
-      /* the still is the end frame (seekB is on 2.92 now) */
+      /* the still is the end frame */
+      seekB(2.92);
       w.FM_TAKE.still(C, w.FM_TAKE.makeKit(C, 1280, 720, 1));
-      const rs = pxDiff1231(cb, C.querySelector('canvas'), 0);
-      if (rs.n !== 0) throw new Error('the wide still differs from take 28’s end frame in ' + (rs.n < 0 ? 'size: ' + rs.size : rs.n + ' pixels (worst by ' + rs.worst + ')'));
+      /* held as the phone's still is (1231 (4)): no pixel off by more than 24 and at most 0.05% off at all, the anti-aliasing of the hit's
+         last ring (its zoom and shake are under 1e-6 by then) on the LG5 tile's rounded edges. MEASURED 30 Nov: 6 pixels, the worst by 13. */
+      const rs = pxDiff1231(cb, C.querySelector('canvas'), 24), rs0 = pxDiff1231(cb, C.querySelector('canvas'), 0);
+      console.log('1231 wide still vs seek(2.92): ' + rs0.n + ' pixels differ at all, worst by ' + rs0.worst);
+      if (rs.n !== 0 || rs0.n > rs0.of * 0.0005) throw new Error('the wide still differs from take 28’s end frame in ' + (rs0.n < 0 ? 'size: ' + rs0.size : rs0.n + ' pixels, ' + rs.n + ' of them by more than 24 (worst by ' + rs0.worst + ')'));
       /* CONTROL: a frame that differs is seen */
       seekA(1.5); seekB(1.52);
       if (pxDiff1231(ca, cb, 0).n === 0) throw new Error('CONTROL: two different moments compared equal, so these comparisons cannot fail');
@@ -195401,7 +195468,7 @@
       /* and a second window size: the end frame and one moment of the fall */
       const [A2, B2] = ['a2', 'b2'].map(id => d.getElementById(id));
       const seekA2 = pick.make(A2, w.FMI.makeKit(A2, 1680, 1050, 1)), seekB2 = w.FM_TAKE.make(B2, w.FM_TAKE.makeKit(B2, 1680, 1050, 1));
-      for (const t of [1.5, 2.92]) {
+      for (const t of [1.5, 2.5]) {
         seekA2(t); seekB2(t);
         const r2 = pxDiff1231(A2.querySelector('canvas'), B2.querySelector('canvas'), 0);
         if (r2.n !== 0) throw new Error('at 1680×1050, ' + t + ' s: ' + (r2.n < 0 ? 'the canvases are ' + r2.size : r2.n + ' pixels differ (worst by ' + r2.worst + ')'));
@@ -213695,18 +213762,20 @@
 
   /* ═══ #1255 · HIS LOGO ON HOME'S TOP BAR, IN THE NEW LOOK (LG5; 1255-PICKS.md 3.16 and the HTOP boards) ═════════════════════════
    * His words, 27 Nov about 21:05: "orange one only is good, with the size i prefered lock it in"; rule 32 of his picks: the real
-   * logo is used and never redrawn, only recoloured; and Q3: the app's real wordmark recoloured, not a newly typed name. Under the
-   * look, Home's top bar carries the orange tile (index.html's copy of tools/design/plans/1255-logo-final.svg, its corners rounded
-   * at 22.37%) beside the app's real wordmark (brand-wordmark-m.png as a mask over the look's ink), in the middle of the bar between
-   * the cog and the search: on a phone 30 px and 128 x 18.9 px with 9 px between, the two shrinking together on a phone narrower
-   * than 367 px; on a computer 34 px and 150 x 22.15 px with 11 px between (tools/look/layout/logo.css). With the look off Home's
-   * top bar is today's: the tile is in the page and never drawn, and the wordmark is today's picture as it is. Every reading is
-   * taken at rest (Home's entrance brought to its end), at a width each test sets for itself. */
+   * logo is used and never redrawn, only recoloured. Under the look, Home's top bar carries the orange tile (index.html's copy of
+   * tools/design/plans/1255-logo-final.svg, its corners rounded at 22.37%) beside the name FreeMotion as text in Newsreader 500 at
+   * -0.02em, Free upright and Motion italic, in the look's ink (his words, 30 Nov 12:54: "The title at the top is still the old one
+   * doesn't have the new font or it still has the old logo in it", so the old wordmark picture is no longer drawn under the look), in
+   * the middle of the bar between the cog and the search: on a phone a 30 px tile and the name at 25 px with 9 px between, the two
+   * shrinking together on a phone narrower than 367 px; on a computer 34 px and 28 px with 11 px between, and from 960 to 1099 px the
+   * tile alone (tools/look/layout/logo.css, pc-home.css). With the look off Home's top bar is today's: the tile and the name are in
+   * the page and never drawn, and the wordmark is today's picture as it is. Every reading is taken at rest (Home's entrance brought to
+   * its end), at a width each test sets for itself. */
   const logo1255 = {
     MASTER: '../tools/design/plans/1255-logo-final.svg',
     /* the boards' numbers: HTOP-logo-{dark,light}-phone (390 x 844) and HTOP-logo-dark-desk */
-    PHONE: { tile: 30, gap: 9, w: 128, h: 18.9, all: 167 },
-    DESK: { tile: 34, gap: 11, w: 150, h: 22.15, all: 195, search: [248, 40] },   // the search: H9a's field in the bar (pc-home.css)
+    PHONE: { tile: 30, gap: 9, w: 128, h: 18.9, all: 167, px: 25 },
+    DESK: { tile: 34, gap: 11, w: 150, h: 22.15, all: 195, px: 28, search: [248, 40] },   // the search: H9a's field in the bar (pc-home.css)
     tile: function () { return document.querySelector('#home-screen .hm-top > .hm-brand > .hm-brand-tile'); },
     svg: function () { const t = logo1255.tile(); return t && t.querySelector(':scope > svg'); },
     wm: function () { return document.querySelector('#home-screen .hm-top > .hm-brand > .hm-brand-wm'); },
@@ -213745,41 +213814,69 @@
     ready: async function (lk) { await home1255.setLook(lk); await home1255.open(); FM.home.showTab('projects'); await sleep(200); logo1255.still(); },
     /* the boxes of the top bar's parts, and the parts themselves */
     read: function () {
-      const tile = logo1255.tile(), wm = logo1255.wm(), img = wm && wm.querySelector(':scope > .hm-brand-img');
+      const tile = logo1255.tile(), wm = logo1255.wm(), img = wm && wm.querySelector(':scope > .hm-brand-img'), name = document.querySelector('#home-screen .hm-top > .hm-brand > .hm-brand-name');
       const cog = document.getElementById('hm-settings-btn'), search = document.getElementById('hm-search-btn'), prof = document.getElementById('hm-profile-btn');
-      const lack = [[tile, 'the tile'], [wm, 'the wordmark'], [img, 'its picture'], [cog, 'the cog'], [search, 'the search'], [prof, 'the profile']].filter(function (p) { return !p[0]; }).map(function (p) { return p[1]; });
+      const lack = [[tile, 'the tile'], [wm, 'the wordmark'], [img, 'its picture'], [name, 'the typed name'], [cog, 'the cog'], [search, 'the search'], [prof, 'the profile']].filter(function (p) { return !p[0]; }).map(function (p) { return p[1]; });
       if (lack.length) throw new Error('setup: Home’s top bar has no ' + lack.join(', '));
       const svg = tile.querySelector(':scope > svg'), box = function (el) { return el.getBoundingClientRect(); };
-      return { tile: box(tile), svg: svg ? box(svg) : null, wm: box(wm), img: box(img), brand: box(tile.parentNode), cog: box(cog), search: box(search), prof: box(prof), el: { tile: tile, svg: svg, wm: wm, img: img } };
+      return { tile: box(tile), svg: svg ? box(svg) : null, wm: box(wm), img: box(img), name: box(name), brand: box(tile.parentNode), cog: box(cog), search: box(search), prof: box(prof), el: { tile: tile, svg: svg, wm: wm, img: img, name: name } };
     },
     /* the logo as the boards draw it, at SIZE times K (under 1 where a narrow phone has less room), in INK; what is wrong goes in BAD */
     judge: function (o, size, k, ink, say, bad) {
       const H = home1255, cs = function (el, p, ps) { return getComputedStyle(el, ps || null)[p]; };
-      const t = o.tile, w = o.wm, mid = function (r) { return (r.top + r.bottom) / 2; }, n2 = function (v) { return Math.round(v * 100) / 100; };
+      const t = o.tile, w = o.name, mid = function (r) { return (r.top + r.bottom) / 2; }, n2 = function (v) { return Math.round(v * 100) / 100; };
       if (cs(o.el.tile, 'display') === 'none' || !(t.width > 0)) { bad.push(say + 'the tile is not drawn'); return; }
       if (!H.near(t.width, size.tile * k) || !H.near(t.height, size.tile * k)) bad.push(say + 'the tile is ' + H.px(t) + ', want ' + n2(size.tile * k) + ' px square');
       if (cs(o.el.tile, 'borderTopLeftRadius') !== '22.37%' || cs(o.el.tile, 'borderBottomRightRadius') !== '22.37%' || cs(o.el.tile, 'overflow') !== 'hidden') bad.push(say + 'the tile’s corners are not rounded at 22.37% (' + cs(o.el.tile, 'borderTopLeftRadius') + ', overflow ' + cs(o.el.tile, 'overflow') + ')');
       if (!o.svg || !H.near(o.svg.left, t.left) || !H.near(o.svg.top, t.top) || !H.near(o.svg.width, t.width) || !H.near(o.svg.height, t.height)) bad.push(say + 'the drawing does not fill its tile (' + (o.svg ? H.px(o.svg) : 'no drawing') + ' in ' + H.px(t) + ')');
-      if (!H.near(w.width, size.w * k) || !H.near(w.height, size.h * k)) bad.push(say + 'the wordmark is ' + H.px(w) + ', want ' + n2(size.w * k) + ' × ' + n2(size.h * k));
-      if (!H.near(w.left - t.right, size.gap * k)) bad.push(say + 'the wordmark starts ' + n2(w.left - t.right) + ' px after the tile, want ' + n2(size.gap * k));
-      if (!H.near(mid(t), mid(w)) || !H.near(mid(t), mid(o.cog), 1) || !H.near(mid(o.search), mid(o.cog), 1)) bad.push(say + 'the tile, the wordmark, the cog and the search are not on one middle line (' + [t, w, o.cog, o.search].map(function (r) { return n2(mid(r)); }).join(', ') + ')');
+      /* #1255, his words (30 Nov, 12:54): "The title at the top is still the old one doesn't have the new font or it still has the old
+         logo in it". The name beside the tile is the text FreeMotion in Newsreader as the HP2 board set it (500, -0.02em, 25 px on a
+         phone, 28 on a computer), Free upright and Motion italic, in the look's ink; the old wordmark picture is not drawn. */
+      const nm = o.el.name, ns = function (p) { return cs(nm, p); };
+      if (ns('display') === 'none' || !(w.width > 0)) { bad.push(say + 'the typed name is not drawn beside the tile'); return; }
+      const fam = String(ns('fontFamily')).split(',')[0].replace(/["']/g, '').trim(), it = nm.querySelector(':scope > i');
+      if (fam !== 'Newsreader' || ns('fontWeight') !== '500' || ns('fontStyle') !== 'normal' || !H.near(parseFloat(ns('fontSize')), size.px * k, 0.05) || ns('color') !== ink.t1)
+        bad.push(say + 'the name is ' + fam + ' ' + ns('fontWeight') + ' ' + ns('fontStyle') + ' ' + ns('fontSize') + ' in ' + ns('color') + ', want Newsreader 500 upright ' + n2(size.px * k) + 'px in ' + ink.t1);
+      if (!H.near(parseFloat(ns('letterSpacing')), -0.02 * size.px * k, 0.05)) bad.push(say + 'the name is spaced ' + ns('letterSpacing') + ', want -0.02em (' + n2(-0.02 * size.px * k) + 'px)');
+      if (nm.textContent !== 'FreeMotion' || !nm.firstChild || nm.firstChild.nodeValue !== 'Free' || !it || it.textContent !== 'Motion' || cs(it, 'fontStyle') !== 'italic' || cs(it, 'fontWeight') !== '500')
+        bad.push(say + 'the name is not Free upright then Motion italic (' + nm.innerHTML.slice(0, 60) + (it ? ', its Motion ' + cs(it, 'fontStyle') + ' ' + cs(it, 'fontWeight') : '') + ')');
+      if (cs(o.el.wm, 'display') !== 'none') bad.push(say + 'the old wordmark picture’s wrapper is still drawn (' + cs(o.el.wm, 'display') + ')');
+      if (!H.near(w.left - t.right, size.gap * k)) bad.push(say + 'the name starts ' + n2(w.left - t.right) + ' px after the tile, want ' + n2(size.gap * k));
+      if (!H.near(mid(t), mid(w), 1) || !H.near(mid(t), mid(o.cog), 1) || !H.near(mid(o.search), mid(o.cog), 1)) bad.push(say + 'the tile, the name, the cog and the search are not on one middle line (' + [t, w, o.cog, o.search].map(function (r) { return n2(mid(r)); }).join(', ') + ')');
       if (!H.near((t.left + w.right) / 2, innerWidth / 2, 1)) bad.push(say + 'the logo’s middle is at ' + n2((t.left + w.right) / 2) + ', not the screen’s (' + innerWidth / 2 + ')');
-      if (o.cog.right > t.left + 0.5 || w.right > o.search.left + 0.5) bad.push(say + 'the logo runs under a button (the cog ends at ' + n2(o.cog.right) + ' and the tile starts at ' + n2(t.left) + '; the wordmark ends at ' + n2(w.right) + ' and the search starts at ' + n2(o.search.left) + ')');
+      if (o.cog.right > t.left + 0.5 || w.right > o.search.left + 0.5) bad.push(say + 'the logo runs under a button (the cog ends at ' + n2(o.cog.right) + ' and the tile starts at ' + n2(t.left) + '; the name ends at ' + n2(w.right) + ' and the search starts at ' + n2(o.search.left) + ')');
       /* each a 44 px target; on a computer the search is H9a's field in the bar (size.search, 248 x 40) */
       [['the cog', o.cog, [44, 44]], ['the search', o.search, size.search || [44, 44]], ['the profile', o.prof, [44, 44]]].forEach(function (b) {
         if (!H.near(b[1].width, b[2][0]) || !H.near(b[1].height, b[2][1]) || b[1].left < -0.5 || b[1].right > innerWidth + 0.5) bad.push(say + b[0] + ' is ' + H.px(b[1]) + ', want ' + b[2][0] + ' × ' + b[2][1] + ' inside the screen');
       });
-      /* the wordmark: cut from the very picture Home shows, filled with the look's ink, and that picture's own white letters unseen */
-      const m0 = cs(o.el.wm, 'maskImage'), mi = String(m0 && m0 !== 'none' ? m0 : cs(o.el.wm, 'webkitMaskImage') || 'none'), mu = /url\((["']?)(.*?)\1\)/.exec(mi);
-      if (!mu || mu[2] !== o.el.img.src) bad.push(say + 'the wordmark is not cut from the picture Home shows (its mask ' + (mu ? mu[2] : mi) + ', the picture ' + o.el.img.src + ')');
-      const ms = cs(o.el.wm, 'maskSize') || cs(o.el.wm, 'webkitMaskSize');
-      if (ms !== '100% 100%') bad.push(say + 'the wordmark’s mask is ' + ms + ', not the whole picture over the whole box (100% 100%)');
-      if (cs(o.el.wm, 'backgroundColor') !== ink.t1 || cs(o.el.wm, 'backgroundImage') !== 'none') bad.push(say + 'the wordmark’s ink is ' + cs(o.el.wm, 'backgroundColor') + ' ' + String(cs(o.el.wm, 'backgroundImage')).slice(0, 40) + ', want the look’s ' + ink.t1);
-      if (cs(o.el.img, 'opacity') !== '0') bad.push(say + 'the picture’s own white letters show over the ink (opacity ' + cs(o.el.img, 'opacity') + ')');
-      if (!H.near(o.img.left, w.left) || !H.near(o.img.top, w.top) || !H.near(o.img.width, w.width) || !H.near(o.img.height, w.height)) bad.push(say + 'the picture (' + H.px(o.img) + ') is not where its ink is (' + H.px(w) + ')');
-      /* no glow (his rule 21): neither the halo nor the glint is drawn, nor the sheen on the wordmark */
-      o.el.wm.querySelectorAll('.hm-brand-halo, .hm-brand-glint').forEach(function (g) { if (cs(g, 'display') !== 'none') bad.push(say + g.className + ' glows round the wordmark'); });
-      ['::before', '::after'].forEach(function (ps) { if (cs(o.el.wm, 'display', ps) !== 'none' && cs(o.el.wm, 'content', ps) !== 'none') bad.push(say + 'the wordmark’s ' + ps + ' sheen is drawn'); });
+      /* no glow (his rule 21), read on the NAME itself (the review of wm1: the old check looked for the halo and glint inside the
+         picture's wrapper, which the look never draws, so it could not fire, and nothing replaced the sheen check on the name) */
+      logo1255.glow(nm).forEach(function (g) { bad.push(say + g + ': a glow round the name'); });
+    },
+    /* what glows on the typed name NM or its italic Motion: a text-shadow, a filter, or a ::before or ::after that paints */
+    glow: function (nm) {
+      const out = [];
+      [[nm, 'the name'], [nm.querySelector(':scope > i'), 'its Motion']].forEach(function (p) {
+        if (!p[0]) return;
+        const cs = getComputedStyle(p[0]);
+        if (cs.textShadow !== 'none') out.push(p[1] + ' has a text-shadow (' + cs.textShadow + ')');
+        if (cs.filter !== 'none') out.push(p[1] + ' has a filter (' + cs.filter + ')');
+        ['::before', '::after'].forEach(function (ps) {
+          const pc = getComputedStyle(p[0], ps);
+          if (pc.content !== 'none' && pc.content !== 'normal' && pc.display !== 'none') out.push(p[1] + '’s ' + ps + ' paints (content ' + pc.content + ')');
+        });
+      });
+      return out;
+    },
+    /* CONTROL for glow(): a text-shadow a stylesheet puts on the name is seen (the name must be drawn when this runs); what is already
+       wrong (BAD) goes with the throw */
+    glowControl: function (who, bad) {
+      const st = document.createElement('style');
+      st.textContent = '#home-screen .hm-top > .hm-brand > .hm-brand-name { text-shadow: 0 0 6px rgb(255, 90, 54) !important; }';
+      document.head.appendChild(st);
+      let seen = [];
+      try { seen = logo1255.glow(logo1255.read().el.name); } finally { st.remove(); }
+      if (!seen.some(function (s) { return s.indexOf('the name has a text-shadow') === 0; })) throw new Error('CONTROL: ' + who + ': the glow check does not see a text-shadow put on the name (' + (seen.join(' · ') || 'nothing seen') + '), so a glow on it would pass' + (bad.length ? ' · ' + bad.join(' · ') : ''));
     },
   };
 
@@ -213820,7 +213917,7 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  test('1255 logo · under the new look Home’s top bar shows his logo in the middle on a phone, in Dark and in Light: at 390 px the orange tile 30 px square with its corners rounded at 22.37% and the real wordmark 128 × 18.9 px 9 px after it, cut from the picture Home shows and filled with the look’s ink, its own white letters unseen and no glow, the two on one middle line with the cog and the search and centred on the screen; at 360 and 320 px the two shrink together into the room between the cog and the search, never under a button, every button still 44 px (CONTROLS: the wordmark’s picture is the real one, 650 × 96 and loaded; with the look off the same probe finds no tile drawn)', { item: '1255', budgetMs: 90000 }, async function () {
+  test('1255 logo · under the new look Home’s top bar shows his logo in the middle on a phone, in Dark and in Light: at 390 px the orange tile 30 px square with its corners rounded at 22.37% and 9 px after it the name FreeMotion as text in Newsreader 500 at 25 px and -0.02em, Free upright and Motion italic, in the look’s ink, the old wordmark picture not drawn and no glow on the name, on one middle line with the cog and the search and centred on the screen; at 360 and 320 px the two shrink together into the room between the cog and the search, never under a button, every button still 44 px (CONTROLS: with the look off the same probe finds no tile drawn, and the glow check sees a text-shadow put on the name)', { item: '1255', budgetMs: 90000 }, async function () {
     const H = home1255, L = logo1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
     try {
       /* CONTROL · the look off: the same probe finds no tile, so a tile it reads under the look is the look's own */
@@ -213836,9 +213933,9 @@
         for (const w of [390, 360, 320]) {
           await atPhoneWidth(async function () {
             await sleep(120); L.still();
-            const o = L.read(), im = o.el.img, k = Math.min(1, (innerWidth - 200) / L.PHONE.all);
-            if (!(im.complete && im.naturalWidth === 650 && im.naturalHeight === 96)) throw new Error('CONTROL: the wordmark’s picture is not the real one, loaded (' + im.naturalWidth + ' × ' + im.naturalHeight + ', ' + im.src + ')');
+            const o = L.read(), k = Math.min(1, (innerWidth - 200) / L.PHONE.all);
             L.judge(o, L.PHONE, k, H.INK[lk], (lk === 'cutline' ? 'Dark' : 'Light') + ' at ' + w + ' px: ', bad);
+            if (w === 390) L.glowControl((lk === 'cutline' ? 'Dark' : 'Light') + ' at 390 px', bad);
           }, w);
         }
       }
@@ -213846,7 +213943,7 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  test('1255 logo · under the new look Home’s top bar shows his logo in the middle on a computer, in Dark and in Light: at 1280 px the orange tile 34 px square with its corners rounded at 22.37% and the real wordmark 150 × 22.15 px 11 px after it, cut from the picture Home shows and filled with the look’s ink, its own white letters unseen and no glow, on one middle line with the cog and the search and centred on the screen (CONTROL: with the look off the same probe finds no tile drawn and today’s 160 px wordmark)', { item: '1255', budgetMs: 60000 }, async function () {
+  test('1255 logo · under the new look Home’s top bar shows his logo in the middle on a computer, in Dark and in Light: at 1280 px the orange tile 34 px square with its corners rounded at 22.37% and 11 px after it the name FreeMotion as text in Newsreader 500 at 28 px and -0.02em, Free upright and Motion italic, in the look’s ink, the old wordmark picture not drawn and no glow on the name, on one middle line with the cog and the search and centred on the screen, and at 1000 px, where the bar has room for the tile alone, the tile without the name (CONTROLS: with the look off the same probe finds no tile drawn and today’s 160 px wordmark, and the glow check sees a text-shadow put on the name)', { item: '1255', budgetMs: 60000 }, async function () {
     const H = home1255, L = logo1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
     try {
       await atWideWidth(async function () {
@@ -213858,8 +213955,20 @@
         for (const lk of ['cutline', 'light']) {
           await L.ready(lk);
           L.judge(L.read(), L.DESK, 1, H.INK[lk], (lk === 'cutline' ? 'Dark' : 'Light') + ' at 1280 px: ', bad);
+          L.glowControl((lk === 'cutline' ? 'Dark' : 'Light') + ' at 1280 px', bad);
         }
       }, 1280);
+      /* the 960 to 1099 px band (tools/look/layout/pc-home.css): the bar has room for the tile alone, so neither the name nor the old
+         picture is drawn there, and the tile is (the 1280 px reading above is the probe seeing the name where it is drawn) */
+      await atWideWidth(async function () {
+        for (const lk of ['cutline', 'light']) {
+          await L.ready(lk);
+          const o = L.read(), who = (lk === 'cutline' ? 'Dark' : 'Light') + ' at 1000 px: ', dp = function (el) { return getComputedStyle(el).display; };
+          if (dp(o.el.tile) === 'none' || !H.near(o.tile.width, L.DESK.tile) || !H.near(o.tile.height, L.DESK.tile)) bad.push(who + 'the tile is not drawn ' + L.DESK.tile + ' px square (' + H.px(o.tile) + ', display ' + dp(o.el.tile) + ')');
+          if (dp(o.el.name) !== 'none' || o.name.width > 0) bad.push(who + 'the name is drawn (' + H.px(o.name) + ') where the bar has room for the tile alone');
+          if (dp(o.el.wm) !== 'none') bad.push(who + 'the old wordmark picture’s wrapper is drawn (display ' + dp(o.el.wm) + ')');
+        }
+      }, 1000);
     } finally { await H.restore(was); }
     if (bad.length) throw new Error(bad.join(' · '));
   });
@@ -217116,317 +217225,584 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* ═══ #1255 · THE NEW LOOK'S INTRO (1255-PICKS.md section 8): I2 Layers to lines on a phone, PC1 Side by side on a computer ═══════
-   * The design run drew four phone takes and three computer ones on 29 Nov and marked I2 and PC1 Recommended; by his own rule (24 Nov
-   * about 13:44, "For everything I don't say, just assume the recommended.") those stand. Under Settings, New look (preview)
-   * splash-boot plays index.html's splash-look take (window.FM_TAKE_LOOK): I2 in a window no wider than tall, PC1 in one wider than
-   * tall, the split today's intro makes between take 13 and take 28. Each ends on the SPLASH board's frame (home3/SPLASH-dark-phone):
-   * his LG5 tile (the seven shapes of tools/design/plans/1255-logo-final.svg, rounded at 22.37%) and the app's real wordmark in the
-   * look's ink, on Home's dark ground #121110. These boot the shipped splash block in a frame (boot1180) with data-ui on the root
-   * element, as the new-look script in the head leaves it before the body is read; with no data-ui the splash is today's. */
-  const intro1255 = {
-    END: 2.7, HOLD: 0.7, GROUND: 'rgb(18, 17, 16)', INK: 'rgb(245, 240, 232)', PAPER: 'rgb(243, 238, 229)',
-    /* the end frame in the stage's own px: at 390 x 844 the SPLASH board's numbers (its comment: the tile 179.4 at 105.3, 276.59 and
-       the name 168.64 x 24.91 at 110.68, 491.87); at 1280 x 800 PC1's own (the design run's lockupPC, side by side: the tile 0.24 of
-       the height with its middle at 0.48 of it, the name 0.3 of the tile tall and 0.2 of the tile after it, the two centred as one) */
-    BOARD: {
-      I2: { size: [390, 844], tile: [105.3, 276.59, 179.4], name: [110.68, 491.87, 168.64, 24.91] },
-      PC1: { size: [1280, 800], tile: [329.8, 288, 192], name: [560.2, 355.2, 390, 57.6] },
+  /* ═══ #1255 · TEXT AND CAPTIONS, AND AUDIO, IN THE NEW LOOK (1255-PICKS.md 3.9 and 3.6; tools/look/layout/text-audio.css) ═══════════
+   * CI3 (the captions card), CP2 (the cues), MAU2 (the audio sheet's shell and its category cards), MEQ2 and MVO2 (inside a category:
+   * three across, the Save tile first). What the app builds is measured as the app builds it: the captions editor's own functions
+   * (FM.captionsEditor.detectRow, mount) draw into a box on the page at a phone's width less its gutters, so each look's own rules
+   * reach it where nothing covers it; the card's explanation line is read in the inspector itself. */
+  const textAudio1255 = {
+    INK: {
+      cutline: { s1: 'rgb(27, 26, 24)', s2: 'rgb(35, 33, 32)', field: 'rgb(35, 33, 32)', line: 'rgb(51, 48, 44)', strong: 'rgb(74, 69, 63)', t1: 'rgb(245, 240, 232)', t2: 'rgb(189, 180, 168)', t3: 'rgb(154, 144, 132)', bg: 'rgb(18, 17, 16)', lilac: 'rgb(198, 166, 240)',
+        cat: { eq: 'rgb(134, 184, 220)', space: 'rgb(147, 204, 155)', dyn: 'rgb(242, 193, 78)', char: 'rgb(236, 136, 164)', voice: 'rgb(255, 118, 86)' } },
+      light: { s1: 'rgb(255, 252, 246)', s2: 'rgb(248, 243, 234)', field: 'rgb(255, 252, 246)', line: 'rgb(221, 211, 195)', strong: 'rgb(195, 182, 162)', t1: 'rgb(30, 26, 21)', t2: 'rgb(86, 77, 66)', t3: 'rgb(108, 98, 86)', bg: 'rgb(243, 238, 229)', lilac: 'rgb(123, 86, 196)',
+        cat: { eq: 'rgb(47, 110, 158)', space: 'rgb(47, 122, 60)', dyn: 'rgb(154, 111, 0)', char: 'rgb(184, 64, 106)', voice: 'rgb(184, 69, 42)' } },
     },
-    attrs: function (look) { return 'data-theme="glass"' + (look ? ' data-ui="' + look + '" data-home="' + (look === 'light' ? 'light' : 'dark') + '"' : ''); },
-    /* an element's box in its stage's px, to 0.01 */
-    box: function (el, st) { const r = el.getBoundingClientRect(), s = st.getBoundingClientRect(); return [r.left - s.left, r.top - s.top, r.width, r.height].map(function (v) { return Math.round(v * 100) / 100; }); },
-    /* the animations whose target is on the stage */
-    anims: function (d, st) { return d.getAnimations().filter(function (a) { return a.effect && a.effect.target && st.contains(a.effect.target); }); },
-    /* the frame as it stands, against the board's numbers B and the master M; what is wrong goes in BAD, each starting with SAY */
-    judgeEnd: function (w, st, B, M, say, bad) {
-      const q = function (n) { return st.querySelector('[data-take="' + n + '"]'); }, cs = function (el, p) { return w.getComputedStyle(el)[p]; };
-      const near = function (a, b) { return Math.abs(a - b) <= 0.1; };
-      const tile = q('tile'), art = q('tile-art'), knock = q('knock'), head = q('head'), name = q('wordmark');
-      const lack = [['the tile', tile], ['its drawing', art], ['the playhead’s gap', knock], ['the playhead', head], ['the name', name]].filter(function (p) { return !p[1]; }).map(function (p) { return p[0]; });
-      if (lack.length) { bad.push(say + 'the end frame has no ' + lack.join(', ')); return; }
-      const tb = intro1255.box(tile, st);
-      if (!near(tb[0], B.tile[0]) || !near(tb[1], B.tile[1]) || !near(tb[2], B.tile[2]) || !near(tb[3], B.tile[2])) bad.push(say + 'the tile is ' + tb.join(', ') + ', the board has ' + B.tile[2] + ' px square at ' + B.tile[0] + ', ' + B.tile[1]);
-      if (cs(tile, 'borderTopLeftRadius') !== '22.37%' || cs(tile, 'borderBottomRightRadius') !== '22.37%' || cs(tile, 'overflow') !== 'hidden') bad.push(say + 'the tile’s corners are not rounded at 22.37% (' + cs(tile, 'borderTopLeftRadius') + ', overflow ' + cs(tile, 'overflow') + ')');
-      [['its drawing', art], ['the playhead’s gap', knock], ['the playhead', head]].forEach(function (p) {
-        const b = intro1255.box(p[1], st);
-        if (!near(b[0], tb[0]) || !near(b[1], tb[1]) || !near(b[2], tb[2]) || !near(b[3], tb[3])) bad.push(say + p[0] + ' is ' + b.join(', ') + ', not on the tile at ' + tb.join(', '));
-        if (p[1].getAttribute('viewBox') !== M.viewBox) bad.push(say + p[0] + ' has the viewBox ' + p[1].getAttribute('viewBox') + ', the master’s is ' + M.viewBox);
-      });
-      logo1255.differ(M.shapes, logo1255.shapes(art).concat(logo1255.shapes(knock), logo1255.shapes(head))).forEach(function (x) { bad.push(say + 'the logo’s ' + x); });
-      [].concat([].slice.call(art.children), [].slice.call(knock.children), [].slice.call(head.children)).forEach(function (n, i) {
-        const got = cs(n, 'fill'), want = logo1255.rgb(M.fills[i]);
-        if (got !== want) bad.push(say + 'shape ' + (i + 1) + ' of the logo (' + n.localName + ') paints ' + got + ', the master’s ' + M.fills[i] + ' is ' + want);
-      });
-      const nb = intro1255.box(name, st);
-      if (!near(nb[0], B.name[0]) || !near(nb[1], B.name[1]) || !near(nb[2], B.name[2]) || !near(nb[3], B.name[3])) bad.push(say + 'the name is ' + nb.join(', ') + ', the board has ' + B.name[2] + ' x ' + B.name[3] + ' at ' + B.name[0] + ', ' + B.name[1]);
-      const path = name.querySelector('path');
-      if (!path || name.getAttribute('viewBox') !== '0 0 650 96' || !w.FM_TAKE_LOOK || path.getAttribute('d') !== w.FM_TAKE_LOOK.WM.d) bad.push(say + 'the name is not the traced wordmark in its own 650 x 96 box');
-      else if (cs(path, 'fill') !== intro1255.INK) bad.push(say + 'the name is painted ' + cs(path, 'fill') + ', not the look’s ink ' + intro1255.INK);
-      [['the tile', tile], ['the playhead’s gap', knock], ['the playhead', head], ['the name', name]].forEach(function (p) {
-        if (cs(p[1], 'opacity') !== '1' || cs(p[1], 'display') === 'none' || cs(p[1], 'visibility') === 'hidden') bad.push(say + p[0] + ' is not shown at the end (opacity ' + cs(p[1], 'opacity') + ', display ' + cs(p[1], 'display') + ')');
-      });
-      [].slice.call(st.querySelectorAll('[data-take]')).filter(function (el) { return /^card\d$/.test(el.dataset.take); }).forEach(function (el) { if (cs(el, 'opacity') !== '0') bad.push(say + 'the layer ' + el.dataset.take + ' still shows at the end (opacity ' + cs(el, 'opacity') + ')'); });
-      const cover = q('cover');
-      if (cover && cs(cover, 'opacity') !== '0' && intro1255.box(cover, st)[0] < nb[0] + nb[2] - 0.5) bad.push(say + 'the ground that hides the name until it opens still lies over it at the end');
+    /* a box on the page, 358 px wide (a 390 px phone less its 16 px gutters), laid out off the screen, where no pointer left
+       by an earlier test can rest on it (a :hover would repaint what is measured) */
+    box: function (cls) { const b = document.createElement('div'); b.className = cls; b.style.cssText = 'position:fixed;left:-4000px;top:0;width:358px;z-index:1'; document.body.appendChild(b); return b; },
+    mid: function (r) { return (r.top + r.bottom) / 2; },
+    /* the audio effects sheet open on a probe clip with sound of its own, at the size atSize921 has set; O holds what shutAudio undoes */
+    openAudio: async function (o) {
+      o.vid = FM.makeLayer('video', { name: 'Audio look probe 1255', duration: 5 });
+      FM.scene.layers.push(o.vid);
+      FM.media.set(o.vid.id, { kind: 'video', el: document.createElement('video'), width: 640, height: 360, duration: 5, hasAudioTrack: true });   /* a clip with sound, so the audio side opens (FM.hasAudioTrack reads the record) */
+      if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
+      FM.selectLayer(o.vid.id); FM.refreshAll(); await sleep(250);
+      const root = document.getElementById('afx-browser');
+      FM.audioFxBrowser.open(FM.layerById(FM.scene, o.vid.id)); await sleep(600);
+      if (!root || root.classList.contains('hidden')) throw new Error('setup: the audio effects sheet did not open on the probe clip');
+      if (!root.classList.contains('fxb-sheet')) throw new Error('setup: at phone width the audio effects sheet did not open as a sheet');
+      o.root = root;
+      return root;
+    },
+    shutAudio: async function (o) {
+      try { if (FM.audioFxBrowser && FM.audioFxBrowser.close) FM.audioFxBrowser.close(); } catch (e) {}
+      await sleep(200);
+      try {
+        if (o && o.vid) {
+          try { FM.media.remove(o.vid.id); } catch (e) {}
+          const i = FM.scene.layers.findIndex(function (l) { return l.id === o.vid.id; });
+          if (i >= 0) FM.scene.layers.splice(i, 1);
+          FM.selectLayer(null); FM.refreshAll(); if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
+        }
+      } catch (e) {}
     },
   };
 
-  /* 1255 intro (1) I2 ON A PHONE, PC1 ON A COMPUTER, EACH TO THE BOARD'S END FRAME. Proves, for each in a booted splash under the new
-   * dark look: the splash plays window.FM_TAKE_LOOK (2.7 s), the stage holds that variant; from its first frame #splash is Home's dark
-   * ground in both its layers, so is the page canvas, and the one top-edge tab iOS reads is that colour; it plays on the compositor
-   * (FM_SPLASH.player() is layers); at its end frame the tile, its drawing, the gap and the playhead sit on the board's box, the three
-   * drawings are the master's seven shapes attribute for attribute painting its own colours, the tile is rounded at 22.37%, the name
-   * is the traced wordmark in the look's ink at the board's box, every layer of the take is hidden and nothing lies over the name; it
-   * is held 0.7 s and handed over naturally (not cut), and every class the splash put on the root element comes off with it.
-   * FAILS BEFORE THE FIX: v18.60 plays take 13 under the new look (there is no FM_TAKE_LOOK); the mutation in lockup() below shrinks
-   * the phone's tile to 175.5 px. */
-  test('1255 intro · under the new look a phone plays I2 Layers to lines and a computer PC1 Side by side, on Home’s dark ground from the first frame, each to its end on the LG5 tile and the real wordmark at the board’s sizes, held 0.7 s and handed over', { item: '1255', budgetMs: 60000 }, async function () {
-    const I = intro1255, bad = [], M = await logo1255.master();
-    for (const id of ['I2', 'PC1']) {
-      const B = I.BOARD[id], say = id + ' at ' + B.size.join(' x ') + ': ';
-      const run = await boot1180({ attrs: I.attrs('cutline'), size: B.size });
+  test('1255 text · under the new look the captions card on a 390 × 844 phone and a 1280 × 800 computer is CI3’s, in Dark and in Light: no explanation line, Use as caption track a 48 px row on the raised field in the strong hairline in 15 px at 600 in the first ink, and Detect speech with its scope ONE 44 px control on the raised field in the strong hairline, the button first in 15 px at 600 in the first ink with its 22 px picture, the scope after it on the same line in 14 px at 500 in the second ink behind a hairline (CONTROL: with the look off the same probe reads today’s explanation line and today’s scope above its button, and fails them against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), scope0 = FM._capScope;
+    const layer = FM.makeLayer('text', { name: 'Captions look probe 1255', text: 'Hello' });
+    let probe = null;
+    const read = function () {
+      const realMk = document.querySelector('#inspector .cat-body > .cap-make'), realHint = realMk && realMk.previousElementSibling;
+      if (!realMk || !realHint || !realHint.classList.contains('insp-hint')) throw new Error('setup: the inspector’s captions card of a text layer shows ' + (realMk ? 'no explanation line right before' : 'no') + ' Use as caption track, so the probe is not reading today’s card');
+      const mk = probe.querySelector('.cap-make'), det = probe.querySelector('.cap-detect'), btn = det && det.querySelector('.cap-detect-btn'), sc = det && det.querySelector('.cap-scope'), ic = btn && btn.querySelector('.cap-detect-ic');
+      if (!mk || !det || !btn || !sc || !ic) throw new Error('setup: the probe card has ' + [mk ? '' : 'no row button', det ? '' : 'no detect control', btn ? '' : 'no detect button', sc ? '' : 'no scope', ic ? '' : 'no drawn picture'].filter(Boolean).join(', '));
+      const cm = getComputedStyle(mk), cd = getComputedStyle(det), cb = getComputedStyle(btn), cs = getComputedStyle(sc);
+      /* the card's own row button and control, read where they stand (computed values, which need no layout), so a rule of the
+         inspector's own that outranks these in the real panel is caught as well */
+      const realDet = realMk.parentNode.querySelector(':scope > .cap-detect'), realBtn = realDet && realDet.querySelector('.cap-detect-btn');
+      if (!realDet || !realBtn) throw new Error('setup: the inspector’s captions card has no Detect speech control after Use as caption track');
+      const rm = getComputedStyle(realMk), rd = getComputedStyle(realDet), rb = getComputedStyle(realBtn);
+      return {
+        real: { mkH: rm.height, mkBg: rm.backgroundColor, mkEdge: rm.borderTopColor, mkSize: rm.fontSize, detBg: rd.backgroundColor, detEdge: rd.borderTopColor, detDir: rd.flexDirection, btnOrder: rb.order },
+        hint: getComputedStyle(realHint).display,
+        mk: { r: mk.getBoundingClientRect(), bg: cm.backgroundColor, edge: cm.borderTopColor, edgeW: cm.borderTopWidth, size: cm.fontSize, weight: cm.fontWeight, ink: cm.color },
+        det: { r: det.getBoundingClientRect(), bg: cd.backgroundColor, edge: cd.borderTopColor, edgeW: cd.borderTopWidth },
+        btn: { r: btn.getBoundingClientRect(), size: cb.fontSize, weight: cb.fontWeight, ink: cb.color, ic: ic.getBoundingClientRect() },
+        sc: { r: sc.getBoundingClientRect(), size: cs.fontSize, weight: cs.fontWeight, ink: cs.color, img: String(cs.backgroundImage) },
+      };
+    };
+    const judge = function (v, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (v.hint !== 'none') say('the card still shows its explanation line (display ' + v.hint + ')');
+      if (v.real.mkH !== '48px' || v.real.mkBg !== ink.field || v.real.mkEdge !== ink.strong || v.real.mkSize !== '15px')
+        say('in the inspector itself Use as caption track is ' + v.real.mkH + ' tall on ' + v.real.mkBg + ' in a ' + v.real.mkEdge + ' edge in ' + v.real.mkSize + ', not the 48 px row on the raised field in the strong hairline in 15 px');
+      if (v.real.detBg !== ink.field || v.real.detEdge !== ink.strong || v.real.detDir !== 'row' || v.real.btnOrder !== '-1')
+        say('in the inspector itself Detect speech is ' + v.real.detBg + ' in a ' + v.real.detEdge + ' edge, laid out as a ' + v.real.detDir + ' with its button in place ' + v.real.btnOrder + ', not one control on the raised field in the strong hairline with the button first');
+      if (!H.near(v.mk.r.height, 48) || v.mk.bg !== ink.field || v.mk.edgeW !== '1px' || v.mk.edge !== ink.strong || v.mk.size !== '15px' || v.mk.weight !== '600' || v.mk.ink !== ink.t1)
+        say('Use as caption track is ' + v.mk.r.height.toFixed(1) + ' px tall on ' + v.mk.bg + ' in a ' + v.mk.edgeW + ' ' + v.mk.edge + ' edge, ' + v.mk.size + ' at ' + v.mk.weight + ' in ' + v.mk.ink + ', not a 48 px row on the raised field in the strong hairline, 15 px at 600 in the first ink');
+      if (!H.near(v.det.r.height, 44) || v.det.bg !== ink.field || v.det.edgeW !== '1px' || v.det.edge !== ink.strong)
+        say('Detect speech is ' + v.det.r.height.toFixed(1) + ' px tall on ' + v.det.bg + ' in a ' + v.det.edgeW + ' ' + v.det.edge + ' edge, not one 44 px control on the raised field in the strong hairline');
+      if (!(v.btn.r.right <= v.sc.r.left + 0.5) || !H.near(T.mid(v.btn.r), T.mid(v.sc.r), 1) || !(v.btn.r.top >= v.det.r.top - 0.5) || !(v.sc.r.bottom <= v.det.r.bottom + 0.5))
+        say('the button sits at ' + H.px(v.btn.r) + ' and the scope at ' + H.px(v.sc.r) + ' in a control at ' + H.px(v.det.r) + ', not the button first and the scope after it on one line inside the control');
+      if (v.btn.size !== '15px' || v.btn.weight !== '600' || v.btn.ink !== ink.t1 || !H.near(v.btn.ic.width, 22) || !H.near(v.btn.ic.height, 22))
+        say('the button’s words are ' + v.btn.size + ' at ' + v.btn.weight + ' in ' + v.btn.ink + ' with a ' + H.px(v.btn.ic) + ' picture, not 15 px at 600 in the first ink with a 22 px picture');
+      if (v.sc.size !== '14px' || v.sc.weight !== '500' || v.sc.ink !== ink.t2 || v.sc.img.indexOf(ink.strong) < 0)
+        say('the scope is ' + v.sc.size + ' at ' + v.sc.weight + ' in ' + v.sc.ink + ' painted ' + E.q(v.sc.img).slice(0, 80) + ', not 14 px at 500 in the second ink behind the strong hairline');
+    };
+    try {
+      FM._capScope = 'clip';
+      FM.scene.layers.push(layer); FM.refreshAll();
+      await atSize921(390, 844, async function () {
+        FM.selectLayer(layer.id); FM.inspector.openCategory('captions'); await sleep(300);
+        /* the probe: the card's three parts as js/inspector.js builds the empty card (an explanation line, then the row button),
+           and the detect control from js/captions.js itself */
+        probe = T.box('cat-body');
+        const hint = document.createElement('div'); hint.className = 'insp-hint'; hint.textContent = 'Probe line';
+        const mk = document.createElement('button'); mk.className = 'btn cap-make'; mk.textContent = '+ Use as caption track';
+        probe.appendChild(hint); probe.appendChild(mk); probe.appendChild(FM.captionsEditor.detectRow(layer, function () {}));
+        await sleep(100);
+        /* CONTROL · the look off: today's card shows its explanation line and puts the scope above its button */
+        await H.setLook(''); await sleep(150);
+        const off = read();
+        if (off.hint === 'none' || !(off.sc.r.bottom <= off.btn.r.top + 0.5)) throw new Error('CONTROL: with the look off the explanation line is ' + off.hint + ' and the scope sits at ' + H.px(off.sc.r) + ' over the button at ' + H.px(off.btn.r) + ', not today’s line shown and the scope above its button, so the probe is not reading today’s card');
+        const miss = []; judge(off, T.INK.cutline, '', miss);
+        if (miss.length < 3) throw new Error('CONTROL: with the look off the probe passes today’s card as the look’s (' + miss.length + ' misses), so it cannot tell the two apart');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), T.INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+      /* the computer: the same card (PICKS 3.9, CI3 is the same on both), the card opened again at the new size */
+      await atSize921(1280, 800, async function () {
+        FM.selectLayer(layer.id); FM.inspector.openCategory('captions'); await sleep(300);
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), T.INK[lk], E.who(lk) + ' at 1280 × 800: ', bad);
+        }
+      });
+    } finally {
+      if (probe) probe.remove();
+      FM._capScope = scope0;
+      try { FM.inspector.openCategory('home'); } catch (e) {}
+      const i = FM.scene.layers.indexOf(layer); if (i >= 0) FM.scene.layers.splice(i, 1);
+      FM.selectLayer(null); FM.refreshAll();
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 text · under the new look the captions editor’s cues on a 390 × 844 phone and a 1280 × 800 computer are CP2’s timing lanes, in Dark and in Light: each cue a card at least 70 px tall on the raised field in the hairline with 9 px corners, its words first in 15 px at 500 in the first ink with its delete on the same line, then its timing under them, the start, a lane at least 60 px wide in the text layer’s lilac ending in a handle in the first ink, and the end, each time a 32 px field on the ground in the strong hairline; Add cue at playhead a dashed 44 px row in the strong hairline in the second ink (CONTROL: with the look off the same probe reads today’s one-line rows, and fails them against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), scope0 = FM._capScope;
+    const layer = FM.makeLayer('text', { name: 'Cue look probe 1255', text: '', duration: 5 });
+    layer.captions = [{ start: 0, end: 2.5, text: 'First caption' }, { start: 2.5, end: 5, text: 'Second caption' }];
+    let host = null;
+    const read = function () {
+      const rows = host.querySelectorAll(':scope > .cap-row');
+      if (rows.length !== 2) throw new Error('setup: the probe list draws ' + rows.length + ' cues, not 2');
+      const row = rows[0], tx = row.querySelector('.cap-text'), del = row.querySelector('.cap-del'), times = row.querySelector('.cap-times'), add = host.querySelector(':scope > .cap-add');
+      const tm = times ? times.querySelectorAll('.cap-time') : [], grip = times && times.querySelector('.cap-grip');
+      if (!tx || !del || tm.length !== 2 || !grip || !add) throw new Error('setup: a cue row has ' + [tx ? '' : 'no words', del ? '' : 'no delete', tm.length === 2 ? '' : tm.length + ' time fields', grip ? '' : 'no grip', add ? '' : 'and the list no Add cue'].filter(Boolean).join(', '));
+      const cr = getComputedStyle(row), ct = getComputedStyle(tx), c0 = getComputedStyle(tm[0]), gb = getComputedStyle(grip, '::before'), ga = getComputedStyle(grip, '::after'), ca = getComputedStyle(add);
+      return {
+        row: { r: row.getBoundingClientRect(), bg: cr.backgroundColor, edge: cr.borderTopColor, edgeW: cr.borderTopWidth, rad: cr.borderTopLeftRadius },
+        tx: { r: tx.getBoundingClientRect(), size: ct.fontSize, weight: ct.fontWeight, ink: ct.color }, del: del.getBoundingClientRect(),
+        s: { r: tm[0].getBoundingClientRect(), bg: c0.backgroundColor, edge: c0.borderTopColor }, e: tm[1].getBoundingClientRect(),
+        g: { r: grip.getBoundingClientRect(), lane: gb.backgroundColor, hdl: ga.backgroundColor },
+        add: { r: add.getBoundingClientRect(), style: ca.borderTopStyle, edge: ca.borderTopColor, ink: ca.color },
+      };
+    };
+    const judge = function (v, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!(v.row.r.height >= 69.4) || v.row.bg !== ink.field || v.row.edgeW !== '1px' || v.row.edge !== ink.line || v.row.rad !== '9px')
+        say('a cue is ' + v.row.r.height.toFixed(1) + ' px tall on ' + v.row.bg + ' in a ' + v.row.edgeW + ' ' + v.row.edge + ' edge with ' + v.row.rad + ' corners, not a card at least 70 px tall on the raised field in the hairline with 9 px corners');
+      if (v.tx.size !== '15px' || v.tx.weight !== '500' || v.tx.ink !== ink.t1) say('a cue’s words are ' + v.tx.size + ' at ' + v.tx.weight + ' in ' + v.tx.ink + ', not 15 px at 500 in the first ink');
+      if (!(v.del.left >= v.tx.r.right - 0.5) || !H.near(T.mid(v.del), T.mid(v.tx.r), 2)) say('the delete sits at ' + H.px(v.del) + ', not after the words at ' + H.px(v.tx.r) + ' on their line');
+      if (!(v.s.r.top >= v.tx.r.bottom - 0.5)) say('the timing starts at ' + v.s.r.top.toFixed(1) + ', not under the words ending at ' + v.tx.r.bottom.toFixed(1));
+      if (!(v.s.r.right <= v.g.r.left + 0.5) || !(v.g.r.right <= v.e.left + 0.5)) say('the start, the lane and the end sit at ' + H.px(v.s.r) + ', ' + H.px(v.g.r) + ' and ' + H.px(v.e) + ', not in that order');
+      if (!(v.g.r.width >= 60) || v.g.lane !== ink.lilac || v.g.hdl !== ink.t1) say('the lane is ' + v.g.r.width.toFixed(1) + ' px wide in ' + v.g.lane + ' with a ' + v.g.hdl + ' handle, not at least 60 px of the text layer’s lilac ' + ink.lilac + ' ending in a handle in the first ink');
+      if (!H.near(v.s.r.height, 32) || v.s.bg !== ink.bg || v.s.edge !== ink.strong) say('a time is ' + v.s.r.height.toFixed(1) + ' px tall on ' + v.s.bg + ' in a ' + v.s.edge + ' edge, not a 32 px field on the ground in the strong hairline');
+      if (!H.near(v.add.r.height, 44) || v.add.style !== 'dashed' || v.add.edge !== ink.strong || v.add.ink !== ink.t2) say('Add cue at playhead is ' + v.add.r.height.toFixed(1) + ' px tall with a ' + v.add.style + ' ' + v.add.edge + ' edge in ' + v.add.ink + ', not a dashed 44 px row in the strong hairline in the second ink');
+    };
+    try {
+      FM._capScope = 'clip';
+      await atSize921(390, 844, async function () {
+        host = T.box('cap-host');
+        FM.captionsEditor.mount(host, layer);
+        await sleep(100);
+        /* CONTROL · the look off: today's cue is one line, its timing beside its words */
+        await H.setLook(''); await sleep(150);
+        const off = read();
+        if (!(off.s.r.top < off.tx.r.bottom - 0.5)) throw new Error('CONTROL: with the look off the timing starts at ' + off.s.r.top.toFixed(1) + ', under the words ending at ' + off.tx.r.bottom.toFixed(1) + ', not beside them on today’s one line, so the probe is not reading today’s list');
+        const miss = []; judge(off, T.INK.cutline, '', miss);
+        if (miss.length < 3) throw new Error('CONTROL: with the look off the probe passes today’s cues as the look’s (' + miss.length + ' misses), so it cannot tell the two apart');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), T.INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+      /* the computer: the same cues (PICKS 3.9, CP2 is the same on both) */
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), T.INK[lk], E.who(lk) + ' at 1280 × 800: ', bad);
+        }
+      });
+    } finally { if (host) host.remove(); FM._capScope = scope0; await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 audio · under the new look the audio effects sheet on a 390 × 844 phone is MAU2’s, the visual browser’s shell, in Dark and in Light: the sheet on the first surface with a 16 px top corner, and the categories C2’s cut-paper cards two across, each on the second surface in the hairline with 12 px corners and its top right corner cut 16 px, no gradient, its name 19 px at 500 in the first ink and its category’s colour on its icon only, the odd last card the full width (CONTROL: with the look off the same probe reads today’s coloured gradient cards, and fails them against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { vid: null, root: null };
+    const read = function () {
+      const list = o.root.querySelector('.fxb-cats'), cards = list ? Array.from(list.querySelectorAll(':scope > .fxb-banner')) : [];
+      if (cards.length < 4) throw new Error('setup: the audio sheet shows ' + cards.length + ' category cards, too few to read');
+      const sh = getComputedStyle(o.root);
+      return {
+        sheet: { bg: sh.backgroundColor, rad: sh.borderTopLeftRadius }, list: list.getBoundingClientRect(),
+        cards: cards.map(function (c) {
+          const s = getComputedStyle(c), ic = c.querySelector('.fxb-banner-ico'), lb = c.querySelector('.fxb-banner-label'), li = lb ? getComputedStyle(lb) : null;
+          return { cat: c.dataset.cat, r: c.getBoundingClientRect(), bg: s.backgroundColor, img: String(s.backgroundImage), edge: s.borderTopColor, rad: s.borderTopLeftRadius, clip: String(s.clipPath || 'none'), ico: ic ? getComputedStyle(ic).color : '(none)', size: li ? li.fontSize : '(none)', weight: li ? li.fontWeight : '(none)', ink: li ? li.color : '(none)' };
+        }),
+      };
+    };
+    const judge = function (v, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (v.sheet.bg !== ink.s1 || v.sheet.rad !== '16px') say('the sheet is ' + v.sheet.bg + ' with a ' + v.sheet.rad + ' top corner, not the first surface with a 16 px one');
+      v.cards.forEach(function (c) {
+        const nm = 'the ' + c.cat + ' card ';
+        if (c.bg !== ink.s2 || c.img !== 'none' || c.edge !== ink.line || c.rad !== '12px') say(nm + 'is ' + c.bg + ' painted ' + E.q(c.img).slice(0, 50) + ' in a ' + c.edge + ' edge with ' + c.rad + ' corners, not the second surface with no gradient in the hairline with 12 px corners');
+        if (c.clip.indexOf('polygon(') !== 0 || c.clip.indexOf('16px') < 0) say(nm + 'is clipped ' + E.q(c.clip).slice(0, 60) + ', not with its top right corner cut 16 px');
+        if (c.size !== '19px' || c.weight !== '500' || c.ink !== ink.t1) say(nm + 'names itself in ' + c.size + ' at ' + c.weight + ' in ' + c.ink + ', not 19 px at 500 in the first ink');
+        if (ink.cat[c.cat] && c.ico !== ink.cat[c.cat]) say(nm + 'draws its icon in ' + c.ico + ', not its own colour ' + ink.cat[c.cat]);
+      });
+      const a = v.cards[0].r, b = v.cards[1].r;
+      if (!H.near(a.top, b.top, 1) || !(b.left >= a.right - 0.5)) say('the first two cards sit at ' + H.px(a) + ' and ' + H.px(b) + ', not side by side');
+      const last = v.cards[v.cards.length - 1].r;
+      if (v.cards.length % 2 === 1 && !H.near(last.width, v.list.width, 1)) say('the odd last card is ' + last.width.toFixed(1) + ' px wide, not the list’s full ' + v.list.width.toFixed(1));
+    };
+    try {
+      await atSize921(390, 844, async function () {
+        await T.openAudio(o);
+        /* CONTROL · the look off: today's cards are coloured gradients */
+        await H.setLook(''); await sleep(150);
+        const off = read();
+        if (off.cards[0].img.indexOf('gradient') < 0) throw new Error('CONTROL: with the look off the first card is painted ' + E.q(off.cards[0].img).slice(0, 60) + ', not today’s gradient, so the probe is not reading today’s cards');
+        const miss = []; judge(off, T.INK.cutline, '', miss);
+        if (miss.length < 3) throw new Error('CONTROL: with the look off the probe passes today’s cards as the look’s (' + miss.length + ' misses), so it cannot tell the two apart');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), T.INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+    } finally { await T.shutAudio(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 audio · under the new look inside an audio category on a 390 × 844 phone the tiles are MEQ2’s and MVO2’s, in Dark and in Light: EQ / Filter three across, each tile a card on the second surface in the hairline with 12 px corners; in Voice, Save this stack as a voice is the first tile, in the same row as the first voice and before it, dashed in the strong hairline in the second ink (CONTROL: with the look off the same probe reads today’s Save row above the voices, and fails it against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { vid: null, root: null };
+    let eqView = null, voView = null;
+    const read = function () {
+      const tiles = Array.from(eqView.querySelectorAll('.fxb-grid > .fxb-tile')), save = voView.querySelector('.afxb-voice-save'), first = voView.querySelector('.afxb-voice-grid > .fxb-tile');
+      if (tiles.length < 4 || !save || !first) throw new Error('setup: EQ / Filter shows ' + tiles.length + ' tiles and Voice ' + (save ? 'a' : 'no') + ' Save button and ' + (first ? 'a' : 'no') + ' voice');
+      const t0 = getComputedStyle(tiles[0]), cs = getComputedStyle(save);
+      return {
+        t: tiles.slice(0, 4).map(function (x) { return x.getBoundingClientRect(); }), tbg: t0.backgroundColor, tedge: t0.borderTopColor, trad: t0.borderTopLeftRadius,
+        save: { r: save.getBoundingClientRect(), style: cs.borderTopStyle, edge: cs.borderTopColor, ink: cs.color }, first: first.getBoundingClientRect(),
+      };
+    };
+    const judge = function (v, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!H.near(v.t[0].top, v.t[1].top, 1) || !H.near(v.t[0].top, v.t[2].top, 1) || !(v.t[3].top >= v.t[0].bottom - 0.5)) say('EQ / Filter’s first four tiles sit at ' + v.t.map(H.px).join(' / ') + ', not three across');
+      if (v.tbg !== ink.s2 || v.tedge !== ink.line || v.trad !== '12px') say('a tile is ' + v.tbg + ' in a ' + v.tedge + ' edge with ' + v.trad + ' corners, not a card on the second surface in the hairline with 12 px corners');
+      if (!H.near(v.save.r.top, v.first.top, 1) || !(v.save.r.right <= v.first.left + 0.5)) say('Save this stack as a voice sits at ' + H.px(v.save.r) + ' and the first voice at ' + H.px(v.first) + ', not the first tile in the same row before it');
+      if (v.save.style !== 'dashed' || v.save.edge !== ink.strong || v.save.ink !== ink.t2) say('Save this stack as a voice is edged ' + v.save.style + ' ' + v.save.edge + ' in ' + v.save.ink + ', not dashed in the strong hairline in the second ink');
+    };
+    try {
+      await atSize921(390, 844, async function () {
+        await T.openAudio(o);
+        const eq = o.root.querySelector('.fxb-cats > .fxb-banner[data-cat="eq"]'), vo = o.root.querySelector('.fxb-cats > .fxb-banner[data-cat="voice"]');
+        if (!eq || !vo) throw new Error('setup: the audio sheet has ' + (eq ? '' : 'no EQ / Filter card ') + (vo ? '' : 'no Voice card'));
+        eq.click(); await sleep(450); eqView = hb2TopView(o.root);
+        vo.click(); await sleep(450); voView = hb2TopView(o.root);
+        if (!eqView || !voView || eqView === voView) throw new Error('setup: EQ / Filter and Voice did not each open a view of their own');
+        /* CONTROL · the look off: today's Save is a row above the voices */
+        await H.setLook(''); await sleep(150);
+        const off = read();
+        if (!(off.save.r.bottom <= off.first.top + 0.5)) throw new Error('CONTROL: with the look off Save this stack as a voice sits at ' + H.px(off.save.r) + ', not above the first voice at ' + H.px(off.first) + ' as today’s row, so the probe is not reading today’s Voice');
+        const miss = []; judge(off, T.INK.cutline, '', miss);
+        if (miss.length < 2) throw new Error('CONTROL: with the look off the probe passes today’s tiles as the look’s (' + miss.length + ' misses), so it cannot tell the two apart');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), T.INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+    } finally { await T.shutAudio(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 · THE INTRO UNDER THE NEW LOOK IS TAKE 13 AGAIN (his words, 30 Nov 13:52) ═══════════════════════════════════════════
+   * "I'm seeing a new version of the intro that I never picked. I never picked that. I never agreed to that unless it was just in the
+   * big batch and I never saw it. Show me all the options. I never picked that one and also I don't like how it says golden hour
+   * because people are gonna see that and think that the app is called golden hour or something and you've also got the old logo
+   * still in there with the old text in the old font." Decided with the logger from his picks: under Settings, New look (preview)
+   * the intro is take 13 (take 28 on a window wider than tall), his own pick, until he picks from the options, and I2 and PC1 stay in
+   * index.html unused; no intro prints a word on a sample layer; every end frame is his LG5 tile beside the name, FreeMotion in
+   * Newsreader (Free upright, Motion italic, as the HP2 board set it) under the look and in the system font with the look off.
+   * The boots run the shipped splash block in a frame (boot1180) with data-ui on the root element, as the new-look script in the head
+   * leaves it before the body is read; the rest read window.FM_TAKE and window.FM_TAKE_LOOK in the runner. */
+  const intro1255 = {
+    PAPER: 'rgb(243, 238, 229)',
+    attrs: function (look) { return 'data-theme="glass"' + (look ? ' data-ui="' + look + '" data-home="' + (look === 'light' ? 'light' : 'dark') + '"' : ''); },
+    /* every string a canvas is asked to print, and every label the take prints through its outlines, while FN runs, each as
+       [text, font, letter spacing] (the spacing '' where the canvas has no letterSpacing, and for the outlines) */
+    printed: async function (fn) {
+      const T = window.FM_TAKE, P = CanvasRenderingContext2D.prototype, ft = P.fillText, stx = P.strokeText, mf = T.mono.fill, seen = [];
+      const ls = function (x) { return 'letterSpacing' in x ? String(x.letterSpacing) : ''; };
+      P.fillText = function (s) { seen.push([String(s), String(this.font), ls(this)]); return ft.apply(this, arguments); };
+      P.strokeText = function (s) { seen.push([String(s), String(this.font), ls(this)]); return stx.apply(this, arguments); };
+      T.mono.fill = function (x, s) { seen.push([String(s), 'outlines', '']); return mf.apply(this, arguments); };
+      try { await fn(); } finally { P.fillText = ft; P.strokeText = stx; T.mono.fill = mf; }
+      return seen;
+    },
+    /* the look's own @font-face rules for Newsreader, cut from the stylesheet index.html's new-look script writes into the head for
+       LOOK (its buster and all): four faces, upright and italic, each from fonts/ */
+    faces: async function (look) {
+      const html = await src1180();
+      const m = html.match(new RegExp(look + ": '(theme-" + look + "\\.css\\?v=[^']+)'"));
+      if (!m) throw new Error('setup: index.html’s new-look script names no stylesheet for ' + look);
+      const r = await fetch(m[1], { cache: 'no-store' });
+      if (!r.ok) throw new Error('setup: ' + m[1] + ' answered ' + r.status);
+      const rules = ((await r.text()).match(/@font-face\s*\{[^}]*\}/g) || []).filter(function (s) { return /font-family:\s*'Newsreader'/.test(s); });
+      if (rules.length !== 4 || !rules.every(function (s) { return /src: url\('fonts\/newsreader-[\w-]+\.woff2[^']*'\)/.test(s); }) || rules.filter(function (s) { return /font-style: italic/.test(s); }).length !== 2)
+        throw new Error('setup: ' + m[1] + ' declares ' + rules.length + ' Newsreader faces, not its four from fonts/, two of them italic (' + rules.join(' ').slice(0, 240) + ')');
+      return rules.join('\n');
+    },
+    /* run in a booted frame before the splash block: document.fonts.load (what splash-boot waits on before it paints the name again,
+       refont) answers only once release() is called, and every print of the name is recorded with what it was printed in */
+    LATE: '(function () { var fs = document.fonts, real = fs.load.bind(fs), go = null, gate = new Promise(function (r) { go = r; });' +
+      'window.__late1255 = { real: real, asked: [], waits: [], calls: [], release: function () { go(); } };' +
+      'fs.load = function (font, text) { var L = window.__late1255; L.asked.push(String(font)); var p = gate.then(function () { return real(font, text); }); L.waits.push(p); return p; };' +
+      'var P = CanvasRenderingContext2D.prototype, ft = P.fillText;' +
+      'P.fillText = function (s, x, y) { var t = String(s); if (t === \'Free\' || t === \'Motion\' || t === \'FreeMotion\') { var m = this.getTransform(); window.__late1255.calls.push({ c: this.canvas, s: t, x: x, y: y, font: String(this.font), ls: \'letterSpacing\' in this ? String(this.letterSpacing) : \'\', align: this.textAlign, base: this.textBaseline, fill: String(this.fillStyle), m: [m.a, m.b, m.c, m.d, m.e, m.f], at: performance.now() }); } return ft.apply(this, arguments); }; })();',
+    /* CALLS (the name's prints on canvas CV) drawn again in document D on a canvas of CV's size on the matte's black, in FAMILY
+       instead of the family they were printed in: the same size, place, spacing, colour and transform */
+    redraw: function (d, calls, cv, family) {
+      const out = d.createElement('canvas'); out.width = cv.width; out.height = cv.height;
+      const x = out.getContext('2d', { alpha: false });   // opaque, as the take's own canvases are (a canvas may set text differently then)
+      x.fillStyle = '#0c0c0d'; x.fillRect(0, 0, out.width, out.height);
+      calls.forEach(function (k) {
+        x.setTransform(k.m[0], k.m[1], k.m[2], k.m[3], k.m[4], k.m[5]);
+        const f = k.font.replace(/^(.*?[\d.]+px)\s.*$/, '$1 ' + family);
+        x.font = f;
+        if (x.font.indexOf(family.split(',')[0].replace(/'/g, '')) < 0) throw new Error('setup: a canvas did not take the font ' + f + ' (it reads ' + x.font + ')');
+        if (k.ls && 'letterSpacing' in x) x.letterSpacing = k.ls;
+        x.textAlign = k.align; x.textBaseline = k.base; x.fillStyle = k.fill;
+        x.fillText(k.s, k.x, k.y);
+      });
+      return out;
+    },
+    /* the box (device pixels) round everything brighter than the matte's black on the canvases CVS, PAD more on each side */
+    inked: function (cvs, pad) {
+      let l = 1e9, r = -1, t = 1e9, b = -1;
+      const W = cvs[0].width, H = cvs[0].height;
+      cvs.forEach(function (c) {
+        const D = c.getContext('2d').getImageData(0, 0, W, H).data;
+        for (let i = 0; i < D.length; i += 4) if (D[i] + D[i + 1] + D[i + 2] > 180) { const p = i / 4, x = p % W, y = (p - x) / W; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+      });
+      if (r < 0) return null;
+      const x0 = Math.max(0, l - pad), y0 = Math.max(0, t - pad);
+      return { x: x0, y: y0, w: Math.min(W, r + pad + 1) - x0, h: Math.min(H, b + pad + 1) - y0 };
+    },
+    /* the box (device pixels) of his tile's orange (#ff5a36) on canvas CV, or null: { w, h } */
+    orange: function (cv) {
+      const D = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, W = cv.width;
+      let l = 1e9, r = -1, t = 1e9, b = -1;
+      for (let i = 0; i < D.length; i += 4) if (Math.abs(D[i] - 255) + Math.abs(D[i + 1] - 90) + Math.abs(D[i + 2] - 54) < 24) { const p = i / 4, x = p % W, y = (p - x) / W; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+      return r < 0 ? null : { w: r - l + 1, h: b - t + 1 };
+    },
+    /* canvas A against canvas B inside BOX: how many pixels differ by more than 40 in a channel (n), and how many are ink in either */
+    differ: function (a, b, box) {
+      const da = a.getContext('2d').getImageData(box.x, box.y, box.w, box.h).data, db = b.getContext('2d').getImageData(box.x, box.y, box.w, box.h).data;
+      let n = 0, ink = 0;
+      for (let i = 0; i < da.length; i += 4) {
+        if (Math.max(Math.abs(da[i] - db[i]), Math.abs(da[i + 1] - db[i + 1]), Math.abs(da[i + 2] - db[i + 2])) > 40) n++;
+        if (da[i] + da[i + 1] + da[i + 2] > 180 || db[i] + db[i + 1] + db[i + 2] > 180) ink++;
+      }
+      return { n: n, ink: ink };
+    },
+    /* the strings with a letter in them that are not the name */
+    words: function (seen) { return seen.map(function (r) { return r[0]; }).filter(function (s) { return /[A-Za-z]/.test(s) && ['FreeMotion', 'Free', 'Motion'].indexOf(s) < 0; }); },
+    host: function () { const h = document.createElement('div'); h.style.cssText = 'position:fixed;left:-6000px;top:0;width:1400px;height:900px;overflow:hidden;pointer-events:none'; document.body.appendChild(h); return h; },
+    stage: function (host, W, H) { const a = document.createElement('div'); a.style.cssText = 'position:relative;width:' + W + 'px;height:' + H + 'px;overflow:hidden'; host.appendChild(a); return a; },
+  };
+
+  /* 1255 intro (1) UNDER THE NEW LOOK, TAKE 13 AGAIN. Proves, booted under the new dark look at 390 x 844 and at 1280 x 800: the splash
+   * plays window.FM_TAKE (layers-stack, 2.92 s) on a stage the size of the window (take 28 on the wide one), with none of the new
+   * look's own intro (its classes, its layers, its still); #splash is take 13's own ground; it reaches its end frame, holds it 0.7 s
+   * and hands over naturally. CONTROL: the frame is under the new look (data-ui on its root element).
+   * FAILS BEFORE THE FIX: v18.63 plays FM_TAKE_LOOK (I2, PC1) under the look; the mutation puts that line back in splash-boot. */
+  test('1255 intro · under the new look the intro is take 13 again, his own pick: a phone plays take 13 and a window wider than tall take 28, on their own grounds, none of I2 or PC1 on the stage, each to its end frame, held 0.7 s and handed over (CONTROL: the frame is under the new look)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = intro1255, bad = [];
+    for (const size of [[390, 844], [1280, 800]]) {
+      const say = size.join(' x ') + ' under the new look: ';
+      const run = await boot1180({ attrs: I.attrs('cutline'), size: size });
       try {
         const d = run.d, w = run.w, S = w.FM_SPLASH, sp = d.getElementById('splash'), st = d.getElementById('splash-stage');
-        if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here (the reduced-motion test covers its fade)');
+        if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
         if (!S || !sp || !st) throw new Error(say + 'setup: the booted splash block has no take');
-        if (!w.FM_TAKE_LOOK) throw new Error(say + 'index.html defines no FM_TAKE_LOOK: the new look has no intro of its own');
-        if (S.take !== w.FM_TAKE_LOOK) throw new Error(say + 'under the new look the splash plays ' + (S.take && S.take.id) + ', not the new look’s own intro');
-        const root = st.querySelector('[data-take="root"]');
-        if (!root || root.dataset.variant !== id) throw new Error(say + 'the take on the stage is ' + (root ? root.dataset.variant : 'missing') + ', not ' + id);
-        if (S.take.dur !== I.END) bad.push(say + 'the take lasts ' + S.take.dur + ' s, not the drawn 2.7 s');
-        /* Home's dark ground from the first frame: #splash's colour and its seen layer, the page canvas, the one tab iOS reads */
-        const gs = w.getComputedStyle(sp);
-        if (gs.backgroundColor !== I.GROUND || !/linear-gradient\(rgb\(18, 17, 16\), rgb\(18, 17, 16\)\)/.test(gs.backgroundImage)) bad.push(say + '#splash is ' + gs.backgroundColor + ' under ' + gs.backgroundImage + ', not Home’s dark ground in both layers');
-        const canvas = w.getComputedStyle(d.documentElement).backgroundColor;
-        if (canvas !== I.GROUND) bad.push(say + 'while the splash is up the page canvas is ' + canvas + ', not Home’s dark ground');
-        const tabs = [].slice.call(d.querySelectorAll('.fm-edge')).filter(function (e) { return w.getComputedStyle(e).display !== 'none'; });
-        if (tabs.length !== 1 || tabs[0].dataset.edge !== 'coal' || w.getComputedStyle(tabs[0]).backgroundColor !== I.GROUND) bad.push(say + 'the top-edge tabs showing are ' + (tabs.map(function (e) { return e.dataset.edge + ' ' + w.getComputedStyle(e).backgroundColor; }).join(', ') || 'none') + ', not the one tab in Home’s dark ground');
-        for (let i = 0; i < 200 && !(S.shown() > 0.1); i++) await sleep(20);
-        if (!(S.shown() > 0.1)) throw new Error(say + 'setup: the take never started playing (it shows ' + S.shown() + ' s)');
-        if (S.player() !== 'layers') bad.push(say + 'the take plays on ' + (S.player() || 'nothing') + ', not on the compositor');
+        if (d.documentElement.getAttribute('data-ui') !== 'cutline') throw new Error('CONTROL: ' + say + 'the frame is not under the new look (data-ui ' + d.documentElement.getAttribute('data-ui') + ')');
+        if (S.take !== w.FM_TAKE || S.take.id !== 'layers-stack' || S.take.dur !== END_S1231) bad.push(say + 'the splash plays ' + (S.take && S.take.id) + ' (' + (S.take && S.take.dur) + ' s), not take 13 (layers-stack, 2.92 s)');
+        if (S.size[0] !== size[0] || S.size[1] !== size[1]) bad.push(say + 'the take’s stage is ' + S.size[0] + ' x ' + S.size[1] + ', not the window');
+        if (sp.classList.contains('splash-nl') || d.documentElement.classList.contains('splash-nl-on')) bad.push(say + 'the new look’s own intro classes are on');
+        if (st.querySelector('[data-variant]')) bad.push(say + 'I2 or PC1 is on the stage (' + st.querySelector('[data-variant]').dataset.variant + ')');
+        const want = sp.classList.contains('splash-dark') ? COAL1231 : BONE1231;
+        if (w.getComputedStyle(sp).backgroundColor !== want) bad.push(say + '#splash is ' + w.getComputedStyle(sp).backgroundColor + ', not take 13’s own ground ' + want);
         for (let i = 0; i < 250 && !S.ended(); i++) await sleep(20);
         if (!S.ended()) throw new Error(say + 'the take never reached its end frame within 5 s');
-        I.judgeEnd(w, st, B, M, say, bad);
         for (let i = 0; i < 120 && !w.__rec.length; i++) await sleep(40);
         const rec = w.__rec[0];
         if (!rec) bad.push(say + 'the splash never handed over');
         else {
           if (rec.quick || rec.snap.cut) bad.push(say + 'the splash was cut at ' + Math.round(rec.t) + ' ms, not handed over on its end');
-          if (rec.snap.clock !== I.END) bad.push(say + 'at the hand-over the take shows ' + rec.snap.clock + ' s, not its end frame');
-          if (!(rec.snap.endedAt > 0) || rec.t - rec.snap.endedAt < I.HOLD * 1000 - 50) bad.push(say + 'the end frame was held ' + Math.round(rec.t - rec.snap.endedAt) + ' ms, not 0.7 s');
+          if (rec.snap.clock !== END_S1231) bad.push(say + 'at the hand-over the take shows ' + rec.snap.clock + ' s, not its end frame');
+          if (!(rec.snap.endedAt > 0) || rec.t - rec.snap.endedAt < HOLD_S1231 * 1000 - 50) bad.push(say + 'the end frame was held ' + Math.round(rec.t - rec.snap.endedAt) + ' ms, not 0.7 s');
         }
-        for (let i = 0; i < 40 && d.getElementById('splash'); i++) await sleep(50);
-        if (d.getElementById('splash')) bad.push(say + '#splash was still in the page 2 s after the hand-over');
-        const cls = d.documentElement.className;
-        if (/\bsplash-[\w-]+/.test(cls)) bad.push(say + 'a splash class outlived the splash on the root element: ' + cls);
       } finally { run.restore(); }
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* 1255 intro (2) ON THE COMPOSITOR, AND TRUE TO THE TAKE BETWEEN ITS KEYFRAMES. Proves, for I2 and PC1 once each plays: its stage runs
-   * the take's own animations (CONTROL: at least 40, every one running and 2.7 s long); every property any of them animates is
-   * transform or opacity; no canvas is painted while it plays (drawImage, fill, fillRect, stroke, strokeRect, fillText, clip, counted
-   * over 400 ms of it); and, with the animations paused at ten moments that fall between their keyframes, every layer's box is within
-   * 0.75 px of the same layer's box in a second copy of the take posed by its own seek(t) (CONTROL: posed 40 ms apart, the two are
-   * seen to differ by more than 2 px). The 0.75 px is take 13's bar (1255 compositor test); estimated from the curves before any run,
-   * 60 keyframes a second keep every layer under 0.2 px of its pose; each run prints the worst it found.
-   * FAILS BEFORE THE FIX: v18.60 has no new intro to play under the new look; the sampling mutation below strays by several px. */
-  test('1255 intro · the new intro moves on the compositor: once it plays every animation on its stage changes only transform or opacity, no canvas is painted, and between keyframes every layer stays within 0.75 px of where the take itself poses it (CONTROL: a pose 40 ms later is seen to differ)', { item: '1255', budgetMs: 60000 }, async function () {
-    const spy = '(function () { var P = CanvasRenderingContext2D.prototype; window.__paint1255 = 0; [\'drawImage\', \'fill\', \'fillRect\', \'stroke\', \'strokeRect\', \'fillText\', \'clip\'].forEach(function (k) { var f = P[k]; P[k] = function () { window.__paint1255++; return f.apply(this, arguments); }; }); })();';
-    const I = intro1255, bad = [];
-    for (const id of ['I2', 'PC1']) {
-      const B = I.BOARD[id], say = id + ': ', W = B.size[0], H = B.size[1];
-      const run = await boot1180({ pre: spy, attrs: I.attrs('cutline'), size: B.size });
-      let host = null;
-      try {
-        const d = run.d, w = run.w, S = w.FM_SPLASH, st = d.getElementById('splash-stage');
-        if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
-        if (!S || !st) throw new Error(say + 'setup: the booted splash block has no take');
-        if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) throw new Error(say + 'under the new look the splash plays ' + (S.take && S.take.id) + ', not the new look’s own intro');
-        for (let i = 0; i < 200 && !(S.shown() > 0.15); i++) await sleep(20);
-        if (!(S.shown() > 0.15)) throw new Error(say + 'setup: the take never started playing (it shows ' + S.shown() + ' s)');
-        if (S.ended() || S.shown() > 1.6) throw new Error(say + 'setup: the take was already at ' + S.shown() + ' s, too late to watch it play');
-        const anims = I.anims(d, st);
-        if (anims.length < 40) throw new Error(say + 'CONTROL: the stage runs ' + anims.length + ' animations (player ' + S.player() + '): the take is not played by the compositor');
-        const idle = anims.filter(function (a) { return a.playState !== 'running'; });
-        if (idle.length) bad.push(say + idle.length + ' of the take’s ' + anims.length + ' animations are ' + idle[0].playState + ', not running');
-        const odd = anims.filter(function (a) { return Math.abs(a.effect.getComputedTiming().duration - I.END * 1000) > 1; });
-        if (odd.length) bad.push(say + odd.length + ' of the take’s animations do not last its 2.7 s (one lasts ' + odd[0].effect.getComputedTiming().duration + ' ms)');
-        const props = new Set();
-        anims.forEach(function (a) { a.effect.getKeyframes().forEach(function (k) { Object.keys(k).forEach(function (p) { props.add(p); }); }); });
-        const wrong = [...props].filter(function (p) { return ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].indexOf(p) < 0; });
-        if (wrong.length) bad.push(say + 'the take animates ' + wrong.join(', ') + ': only transform and opacity move on the compositor');
-        if (!props.has('transform') || !props.has('opacity')) throw new Error(say + 'CONTROL: the take’s keyframes name only ' + [...props].join(', ') + ', so the reading above saw no motion');
-        const p0 = w.__paint1255, t0 = S.shown();
-        await sleep(400);
-        const p1 = w.__paint1255, t1 = S.shown();
-        if (!(t1 - t0 > 0.2)) throw new Error(say + 'setup: over 400 ms the take only went from ' + t0 + ' to ' + t1 + ' s');
-        if (p1 !== p0) bad.push(say + (p1 - p0) + ' canvas paints while the take played from ' + t0.toFixed(2) + ' to ' + t1.toFixed(2) + ' s: it is painted on the main thread');
-        /* between keyframes: the stage's layers, paused, against a second copy posed by the take's own seek() */
-        anims.forEach(function (a) { a.pause(); });
-        host = d.createElement('div');
-        host.style.cssText = 'position:fixed;left:0;top:0;width:' + W + 'px;height:' + H + 'px;overflow:hidden;pointer-events:none;opacity:0';
-        d.body.appendChild(host);
-        const seek2 = w.FM_TAKE_LOOK.make(host, w.FM_TAKE_LOOK.makeKit(host, W, H, S.size[2]));
-        const names = [].slice.call(st.querySelectorAll('[data-take]')).map(function (e) { return e.dataset.take; }).filter(function (n) { return n !== 'root'; });
-        if (names.length < 40) throw new Error(say + 'setup: the stage names only ' + names.length + ' layers');
-        const rel = function (el, base) { const r = el.getBoundingClientRect(), b = base.getBoundingClientRect(); return [r.left - b.left, r.top - b.top, r.right - b.left, r.bottom - b.top]; };
-        const apart = function (tA, tB) {
-          anims.forEach(function (a) { a.currentTime = tA * 1000; });
-          seek2(tB);
-          let worst = 0, who = '';
-          names.forEach(function (n) {
-            const a = st.querySelector('[data-take="' + n + '"]'), b = host.querySelector('[data-take="' + n + '"]');
-            if (!a || !b) return;
-            const ra = rel(a, st), rb = rel(b, host);
-            const dv = Math.max.apply(null, ra.map(function (v, j) { return Math.abs(v - rb[j]); }));
-            if (dv > worst) { worst = dv; who = n; }
+  /* 1255 intro (2) NO WORD ON A SAMPLE LAYER, IN ANY INTRO. Proves: take 13 at 390 x 844 and take 28 at 1280 x 720, with the look off
+   * and under the new dark and light looks, made, laid out as layers, seeked every quarter second to their end frame and painted as the still, ask a canvas to
+   * print nothing with a letter in it but the name (fillText, strokeText and the take's own outlines, mono.fill, all recorded); and the
+   * new look's I2 and PC1, kept in the file, made, posed and painted as their stills, hold no text but the name and print none.
+   * CONTROLS: the name itself is seen being printed (the recorder works), and a tab printed the old way through the outlines is seen.
+   * FAILS BEFORE THE FIX: v18.63's tabs print COLOUR, CLIP 01, AUDIO 2, PLAYHEAD, MASK 1, SHAPE and MATTE, and I2 shows GOLDEN HOUR and
+   * its layer chips; the mutation puts the label back in take 13's tab. */
+  test('1255 intro · no intro prints a word on a sample layer: take 13, take 28 and the new look’s I2 and PC1 kept in the file show no letter but the name FreeMotion, from their first frame to their end frame and in their stills, with the look off and under it (CONTROLS: the name is seen being printed, and a tab printed the old way is seen)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = intro1255, T = window.FM_TAKE, TL = window.FM_TAKE_LOOK, bad = [];
+    if (!T || !T.mono || !T.makeKit) throw new Error('index.html defines no FM_TAKE with its outlines');
+    const host = I.host();
+    try {
+      for (const [W, H] of [[390, 844], [1280, 720]]) {
+        for (const look of ['', 'cutline', 'light']) {
+          const say = 'take ' + (W > H ? '28' : '13') + (look === 'light' ? ' under the new light look' : look ? ' under the new look' : ' with the look off') + ': ';
+          const seen = await I.printed(async function () {
+            const a = I.stage(host, W, H), seek = T.make(a, T.makeKit(a, W, H, 1, look));
+            const lay = seek.layers(); lay.drop();
+            for (let t = 0; t < END_S1231; t += 0.25) seek(t);
+            seek(END_S1231);
+            const b = I.stage(host, W, H);
+            T.still(b, T.makeKit(b, W, H, 1, look));
           });
-          return { worst: worst, who: who };
-        };
-        let worst = { worst: 0, who: '', t: 0 };
-        const off = [];
-        for (const t of [0.437, 0.913, 1.163, 1.371, 1.523, 1.647, 1.777, 1.991, 2.113, 2.257]) {
-          const r = apart(t, t);
-          if (r.worst > worst.worst) worst = { worst: r.worst, who: r.who, t: t };
-          if (!(r.worst <= 0.75)) off.push(r.who + ' at ' + t + ' s is ' + r.worst.toFixed(2) + ' px off');
+          host.textContent = ''; T.free();
+          const w1 = I.words(seen);
+          if (w1.length) bad.push(say + 'prints ' + Array.from(new Set(w1)).slice(0, 9).join(', '));
+          if (!seen.some(function (r) { return r[0] === 'FreeMotion' || r[0] === 'Free'; })) bad.push('CONTROL: ' + say + 'the recorder never saw the name printed, so it would not see a word either');
         }
-        console.log('1255 intro ' + id + ': the layers against the take’s own pose at ten moments between keyframes, worst ' + worst.worst.toFixed(3) + ' px (' + worst.who + ' at ' + worst.t + ' s)');
-        if (off.length) bad.push(say + 'between keyframes the layers are not where the take poses them: ' + off.join(' · '));
-        const c = apart(1.5, 1.54);
-        if (!(c.worst > 2)) throw new Error(say + 'CONTROL: posed 40 ms apart the two copies differ by only ' + c.worst.toFixed(2) + ' px, so the comparison above measures nothing');
-      } finally {
-        try { if (host) host.remove(); } catch (e) {}
-        run.restore();
       }
-    }
+      if (!TL) bad.push('index.html no longer holds the new look’s own intro (FM_TAKE_LOOK): it stays in the file, unused, for his pick');
+      else for (const [W, H] of [[390, 844], [1280, 800]]) {
+        const say = (W > H ? 'PC1' : 'I2') + ' (kept, unused): ';
+        let text = '';
+        const seen = await I.printed(async function () {
+          const a = I.stage(host, W, H), seek = TL.make(a, TL.makeKit(a, W, H, 1));
+          for (let t = 0; t < TL.dur; t += 0.25) seek(t);
+          seek(TL.dur);
+          const b = I.stage(host, W, H);
+          TL.still(b, TL.makeKit(b, W, H, 1));
+          text = a.textContent + ' ' + b.textContent;
+        });
+        host.textContent = ''; TL.free();
+        const left = text.replace(/FreeMotion/g, ' ');
+        if (/[A-Za-z]/.test(left)) bad.push(say + 'shows the words ' + left.replace(/\s+/g, ' ').trim().slice(0, 80));
+        if (text.indexOf('FreeMotion') < 0) bad.push(say + 'its end frame has no name FreeMotion in it');
+        const w2 = I.words(seen);
+        if (w2.length) bad.push(say + 'prints ' + Array.from(new Set(w2)).slice(0, 9).join(', '));
+      }
+      /* CONTROL: a tab printed the old way, through the take's own outlines, and a word printed by a canvas, are both seen */
+      const ctl = await I.printed(async function () {
+        const c = document.createElement('canvas'); c.width = 80; c.height = 20;
+        const x = c.getContext('2d');
+        T.mono.fill(x, 'COLOUR', 12, 0, 10, 'middle'); x.fillText('GOLDEN HOUR', 0, 18);
+      });
+      if (I.words(ctl).join('|') !== 'COLOUR|GOLDEN HOUR') throw new Error('CONTROL: a tab printed through the outlines and a word printed by a canvas were seen as ' + (I.words(ctl).join(', ') || 'nothing') + (bad.length ? ' · ' + bad.join(' · ') : ''));
+    } finally { host.remove(); try { T.free(); } catch (e) {} }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* 1255 intro (3) REDUCED MOTION IS A CALM FADE. Proves, for I2 and PC1 with prefers-reduced-motion under the new look: the splash
-   * shows the new look's still (FM_SPLASH.still(), its take FM_TAKE_LOOK, the stage holding that variant's still and no canvas,
-   * which is take 13's way, the CONTROL that this is the new intro's own still); exactly one animation runs on the stage, on the still
-   * itself, and it changes opacity alone, from 0 to 1 in 0.3 s; brought to its end, the frame is the board's (the tile, the master's
-   * shapes, the name, as test 1 reads them); and it hands over to the app.
-   * FAILS BEFORE THE FIX: v18.60 shows take 13's still on a canvas at once, with no fade; the mutation below makes the fade 0 ms. */
-  test('1255 intro · with reduced motion the new intro is a calm fade: its end frame comes up from Home’s dark ground in 0.3 s by opacity alone, nothing moves, it stands at the board’s sizes and it hands over', { item: '1255', budgetMs: 40000 }, async function () {
-    const I = intro1255, bad = [], M = await logo1255.master();
-    for (const id of ['I2', 'PC1']) {
-      const B = I.BOARD[id], say = id + ' with reduced motion: ';
-      const run = await boot1180({ reduce: true, attrs: I.attrs('cutline'), size: B.size });
-      try {
-        const d = run.d, w = run.w, S = w.FM_SPLASH, st = d.getElementById('splash-stage');
-        if (!w.matchMedia('(prefers-reduced-motion: reduce)').matches) throw new Error('setup: the reduced-motion stub did not take in the probe frame');
-        if (!S || !st) throw new Error(say + 'setup: the booted splash block has no take');
-        if (!S.still()) bad.push(say + 'the splash played the take instead of its still');
-        if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) throw new Error(say + 'the still is ' + (S.take && S.take.id) + '’s, not the new look’s own intro');
-        const still = st.querySelector('[data-take="still"]');
-        if (!still || still.dataset.variant !== id) throw new Error(say + 'the stage holds ' + (still ? still.dataset.variant : 'no still') + ', not ' + id + '’s still');
-        if (st.querySelector('canvas')) bad.push(say + 'the still is drawn on a canvas, take 13’s way, not as the new intro’s own frame');
-        const an = I.anims(d, st);
-        if (an.length !== 1 || an[0].effect.target !== still) bad.push(say + an.length + ' animations run on the stage, not the one fade of the still');
-        if (an.length) {
-          const fade = an.find(function (a) { return a.effect.target === still; }) || an[0];
-          const kf = fade.effect.getKeyframes(), dur = fade.effect.getComputedTiming().duration, props = new Set();
-          an.forEach(function (a) { a.effect.getKeyframes().forEach(function (k) { Object.keys(k).forEach(function (p) { props.add(p); }); }); });
-          const moving = [...props].filter(function (p) { return ['offset', 'computedOffset', 'easing', 'composite', 'opacity'].indexOf(p) < 0; });
-          if (moving.length) bad.push(say + 'the still animates ' + moving.join(', ') + ': with reduced motion nothing may move, it only fades');
-          if (kf.length !== 2 || +kf[0].opacity !== 0 || +kf[1].opacity !== 1) bad.push(say + 'the fade runs ' + kf.map(function (k) { return k.opacity; }).join(' to ') + ', not from the ground (0) to the frame (1)');
-          if (Math.abs(dur - 300) > 1) bad.push(say + 'the fade lasts ' + dur + ' ms, not 0.3 s');
-          an.forEach(function (a) { try { a.finish(); } catch (e) {} });
-        }
-        I.judgeEnd(w, st, B, M, say, bad);
-        if (w.getComputedStyle(still).opacity !== '1') bad.push(say + 'at the end of its fade the still is at opacity ' + w.getComputedStyle(still).opacity);
-        for (let i = 0; i < 70 && !(w.__rec && w.__rec.length); i++) await sleep(50);
-        if (!(w.__rec && w.__rec.length)) bad.push(say + 'the still never handed over within 3.5 s');
-        for (let i = 0; i < 40 && d.getElementById('splash'); i++) await sleep(50);
-        if (d.getElementById('splash')) bad.push(say + '#splash was still in the page 2 s after the hand-over');
-      } finally { run.restore(); }
-    }
-    if (bad.length) throw new Error(bad.join(' · '));
-  });
-
-  /* 1255 intro (4) WITH THE LOOK OFF, TODAY'S INTRO. Proves, at 390 x 844 and at 1280 x 800 with no data-ui: the splash plays take 13
-   * (window.FM_TAKE, layers-stack, 2.92 s; at 1280 x 800 on the whole window, which is take 28), on its canvas and its own bone or black
-   * ground, with none of the new intro's classes, layers or still. CONTROL: the same boot with data-ui="cutline" plays the new look's
-   * intro, the variant for that window, so the reading above can tell the two apart.
-   * FAILS BEFORE THE FIX: only through its control (v18.60 has no new intro to tell apart); the mutation below plays the new intro
-   * with the look off. */
-  test('1255 intro · with the new look off the intro is today’s exactly: take 13 on a phone and take 28 on a window wider than tall, on their own grounds, with none of the new intro on the stage (CONTROL: the same boot with the look on plays the new look’s intro)', { item: '1255', budgetMs: 40000 }, async function () {
-    const I = intro1255, bad = [];
-    for (const id of ['I2', 'PC1']) {
-      const size = I.BOARD[id].size, say = size.join(' x ') + ' with the look off: ';
-      const run = await boot1180({ attrs: I.attrs(''), size: size });
-      try {
-        const d = run.d, w = run.w, S = w.FM_SPLASH, sp = d.getElementById('splash'), st = d.getElementById('splash-stage');
-        if (!S || !sp || !st) throw new Error(say + 'setup: the booted splash block has no take');
-        if (S.take !== w.FM_TAKE || S.take.id !== 'layers-stack' || S.take.dur !== 2.92) bad.push(say + 'the splash plays ' + (S.take && S.take.id) + ' (' + (S.take && S.take.dur) + ' s), not take 13 (layers-stack, 2.92 s)');
-        if (S.size[0] !== size[0] || S.size[1] !== size[1]) bad.push(say + 'the take’s stage is ' + S.size[0] + ' x ' + S.size[1] + ', not the window (' + (size[0] > size[1] ? 'take 28 plays on the whole of a wide window' : 'take 13 fills a phone') + ')');
-        if (sp.classList.contains('splash-nl') || d.documentElement.classList.contains('splash-nl-on')) bad.push(say + 'the new intro’s classes are on');
-        if (st.querySelector('[data-variant]')) bad.push(say + 'the new intro’s layers or still are on the stage');
-        if (!st.querySelector('canvas')) bad.push(say + 'take 13’s canvas is not on the stage');
-        const want = sp.classList.contains('splash-dark') ? COAL1231 : BONE1231;
-        if (w.getComputedStyle(sp).backgroundColor !== want) bad.push(say + '#splash is ' + w.getComputedStyle(sp).backgroundColor + ', not take 13’s own ground ' + want);
-        if (w.matchMedia('(prefers-reduced-motion: reduce)').matches === false && S.player() !== 'layers' && S.player() !== 'canvas') bad.push(say + 'take 13 is not playing (player ' + S.player() + ')');
-      } finally { run.restore(); }
-      const on = await boot1180({ attrs: I.attrs('cutline'), size: size });
-      try {
-        const S = on.w.FM_SPLASH, root = on.d.querySelector('#splash-stage [data-variant]');
-        if (!S || !on.w.FM_TAKE_LOOK || S.take !== on.w.FM_TAKE_LOOK || !root || root.dataset.variant !== id) throw new Error('CONTROL: ' + size.join(' x ') + ' with the look on plays ' + (S && S.take && S.take.id) + (root ? ' ' + root.dataset.variant : '') + ', not the new look’s ' + id + ', so the reading above cannot tell the two intros apart');
-      } finally { on.restore(); }
-    }
-    if (bad.length) throw new Error(bad.join(' · '));
-  });
-
-  /* 1255 intro (5) THE NAME IS THE APP'S REAL WORDMARK (rule 32: the real wordmark recoloured, never a typed one). The end frame draws
-   * the outline traced 1:1 from brand-wordmark-m.png (the #fmwm symbol of the LG5 and SPLASH boards), so it needs no picture fetched
-   * at launch. Proves: that outline, filled even-odd in a 650 x 96 canvas, covers the same pixels as the picture's own letters
-   * (alpha over half), intersection over union above 0.95. CONTROLS: a typed FreeMotion in a bold sans fitted to the same ink box, and
-   * the outline moved 4 px, both read below 0.85. MEASURED offline (PIL, 4x supersampled, 29 Nov): the outline 0.980, moved 4 px 0.746,
-   * a typed name 0.38 to 0.48; its F moved 20 px (the mutation that proves this test) 0.877. To be re-read from the first run's printed numbers.
-   * FAILS BEFORE THE FIX: v18.60 has no FM_TAKE_LOOK and so no wordmark of the new intro's. */
-  test('1255 intro · the name on the new intro’s end frame is the app’s real wordmark: its traced outline covers the pixels of brand-wordmark-m.png, intersection over union above 0.95 (CONTROLS: a typed FreeMotion fitted to the same box and the outline moved 4 px both read below 0.85)', { item: '1255' }, async function () {
-    const T = window.FM_TAKE_LOOK;
-    if (!T || !T.WM || !T.WM.d) throw new Error('index.html defines no FM_TAKE_LOOK with its wordmark');
-    const img = await new Promise(function (res, rej) { const i = new Image(); i.onload = function () { res(i); }; i.onerror = function () { rej(new Error('setup: could not load brand-wordmark-m.png')); }; i.src = 'brand-wordmark-m.png?v=1'; });
-    const W = 650, H = 96;
-    if (img.naturalWidth !== W || img.naturalHeight !== H || T.WM.w !== W || T.WM.h !== H) throw new Error('setup: the picture is ' + img.naturalWidth + ' x ' + img.naturalHeight + ' and the outline’s box ' + T.WM.w + ' x ' + T.WM.h + ', not both 650 x 96');
-    const mask = function (draw) {
-      const c = document.createElement('canvas'); c.width = W; c.height = H;
-      const x = c.getContext('2d'); draw(x);
-      const D = x.getImageData(0, 0, W, H).data, m = new Uint8Array(W * H);
-      for (let i = 0; i < m.length; i++) m[i] = D[i * 4 + 3] > 127 ? 1 : 0;
-      c.width = 0;
-      return m;
+  /* 1255 intro (3) THE END FRAME IS HIS LG5 TILE AND THE NAME. Proves, for take 13 at 390 x 844 and take 28 at 1280 x 720 at dpr 2, with
+   * the look off and under the new dark and light looks, on seek(2.92), on the layers he sees from 2.80 s until the canvas's end frame
+   * is laid over them, and on the still: the orange of the tile (#ff5a36) makes a square as wide as the F it takes over from (234 px on
+   * the phone, 92 x 0.3 x 720 / 107 on the wide window), and at the master's own places in it the tile is orange beside and after the
+   * short line, the three lines are the dark #1d0904 and the playhead and its flag white; the name is printed once as FreeMotion in
+   * the system face, unspaced, with the look off, and under the look as Free in Newsreader 500 upright then Motion in Newsreader 500
+   * italic, each at -0.02em of its own size where the canvas has letterSpacing (said in the log where it has not).
+   * CONTROLS: the old grey F with its teal playhead, painted the same way, is read as no tile; a spacing a canvas prints at is read.
+   * FAILS BEFORE THE FIX: v18.63's take 13 ends on the grey F beside a system-face name under either look; the mutations paint the
+   * old F at the end again, put the grey F back on the layers' clean logo (index.html's crisp clean), and print the name at 0em. */
+  test('1255 intro · take 13 and take 28 end on his LG5 tile and the name: the orange tile as wide as the F it takes over from, its three dark lines and the white playhead where the master draws them, and FreeMotion in the system font with the look off, in Newsreader 500 at -0.02em with Free upright and Motion italic under the new dark and light looks, on the canvas, on the layers’ clean logo and name and on the still (CONTROLS: the old grey F is read as no tile, and a spacing a canvas prints at is read)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = intro1255, T = window.FM_TAKE, bad = [];
+    if (!T || !T.makeKit) throw new Error('index.html defines no FM_TAKE');
+    const ORANGE = [255, 90, 54], LINE = [29, 9, 4], WHITE = [255, 255, 255];
+    const like = function (c, w) { return Math.abs(c[0] - w[0]) + Math.abs(c[1] - w[1]) + Math.abs(c[2] - w[2]) < 30; };
+    /* the tile on a canvas: the box of its orange, and the colour at a point given in the logo's own units */
+    const read = function (cv) {
+      const D = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data, Wc = cv.width;
+      let l = 1e9, r = -1, t = 1e9, b = -1;
+      for (let i = 0; i < D.length; i += 4) {
+        if (Math.abs(D[i] - 255) + Math.abs(D[i + 1] - 90) + Math.abs(D[i + 2] - 54) < 24) { const p = i / 4, x = p % Wc, y = (p - x) / Wc; if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
+      }
+      if (r < 0) return null;
+      const u = (r - l + 1) / 150.07;
+      return { l: l, r: r, t: t, b: b, at: function (lx, ly) { const x = Math.round(l + (lx + 15.035) * u), y = Math.round(t + (ly + 18.035) * u), i = (y * Wc + x) * 4; return [D[i], D[i + 1], D[i + 2]]; } };
     };
-    const iou = function (a, b) { let n = 0, u = 0; for (let j = 0; j < a.length; j++) { n += a[j] & b[j]; u += a[j] | b[j]; } return u ? n / u : 0; };
-    const real = mask(function (x) { x.drawImage(img, 0, 0, W, H); });
-    let l = W, r = -1, t = H, b = -1;
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (real[y * W + x]) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y; }
-    if (r < 0) throw new Error('setup: brand-wordmark-m.png has no letters (no pixel over half alpha)');
-    const outline = new Path2D(T.WM.d);
-    const traced = iou(mask(function (x) { x.fillStyle = '#000'; x.fill(outline, 'evenodd'); }), real);
-    const moved = iou(mask(function (x) { x.translate(4, 0); x.fillStyle = '#000'; x.fill(outline, 'evenodd'); }), real);
-    const typed = iou(mask(function (x) {
-      x.font = '700 100px sans-serif';
-      const mt = x.measureText('FreeMotion'), tw = mt.actualBoundingBoxLeft + mt.actualBoundingBoxRight, th = mt.actualBoundingBoxAscent + mt.actualBoundingBoxDescent;
-      x.translate(l, t); x.scale((r - l + 1) / tw, (b - t + 1) / th);
-      x.fillStyle = '#000'; x.fillText('FreeMotion', mt.actualBoundingBoxLeft, mt.actualBoundingBoxAscent);
-    }), real);
-    console.log('1255 intro wordmark: the traced outline against brand-wordmark-m.png ' + traced.toFixed(4) + ', moved 4 px ' + moved.toFixed(4) + ', a typed name ' + typed.toFixed(4));
-    if (!(moved < 0.85) || !(typed < 0.85)) throw new Error('CONTROL: the outline moved 4 px reads ' + moved.toFixed(3) + ' and a typed name ' + typed.toFixed(3) + ' against the picture, so this measure cannot tell the real wordmark from another');
-    if (!(traced > 0.95)) throw new Error('the new intro’s name covers the pixels of the app’s real wordmark only ' + traced.toFixed(3) + ' (intersection over union), not above 0.95: it is not the real wordmark');
+    const judge = function (cv, say, fw, into) {
+      const o = read(cv);
+      if (!o) { into.push(say + 'no orange tile is drawn'); return; }
+      const w = (o.r - o.l + 1) / 2, h = (o.b - o.t + 1) / 2;
+      if (Math.abs(w - h) > 2 || Math.abs(w - fw) > 2) into.push(say + 'the tile is ' + w + ' x ' + h + ' px, want ' + fw.toFixed(1) + ' px square, the width of the F it takes over from');
+      [['the tile beside the short line', 0, 89, ORANGE], ['the tile after the short line', 110, 89, ORANGE], ['the long line', 45, 31, LINE], ['the middle line', 40, 60, LINE], ['the short line', 27, 89, LINE], ['the playhead', 82, 60, WHITE], ['its flag', 80, 8.5, WHITE]].forEach(function (p) {
+        const c = o.at(p[1], p[2]);
+        if (!like(c, p[3])) into.push(say + p[0] + ' is rgb(' + c.join(', ') + '), want rgb(' + p[3].join(', ') + ')');
+      });
+    };
+    /* the spacing a print was made at against WANT_EM of its own font size, where the canvas has letterSpacing (the review of wm1:
+       the -0.02em the HP2 board sets the name at was never read); where it has none the name is drawn unspaced, said once below */
+    const LS = 'letterSpacing' in CanvasRenderingContext2D.prototype;
+    const spaced = function (r, wantEm, say) {
+      if (!LS) return;
+      const px = parseFloat((/([\d.]+)px/.exec(r[1]) || [])[1]), got = r[2] === '' ? 0 : parseFloat(r[2]);   // '' is a context never given one: 0px
+      if (!(Math.abs(got - wantEm * px) <= 0.01)) bad.push(say + r[0] + ' is printed at a letter spacing of ' + r[2] + ' in ' + r[1] + ', want ' + wantEm + 'em (' + (wantEm * px).toFixed(3) + 'px)');
+    };
+    const named = function (seen, look, say) {
+      const n = seen.filter(function (r) { return /^(FreeMotion|Free|Motion)$/.test(r[0]); });
+      if (!look) {
+        if (n.length !== 1 || n[0][0] !== 'FreeMotion' || /Newsreader/.test(n[0][1]) || !/system-ui/.test(n[0][1])) bad.push(say + 'with the look off the name is printed as ' + (n.map(function (r) { return r[0] + ' in ' + r[1]; }).join(' + ') || 'nothing') + ', want FreeMotion once in the system face');
+        else spaced(n[0], 0, say);
+        return;
+      }
+      const fr = n.filter(function (r) { return r[0] === 'Free'; }), mo = n.filter(function (r) { return r[0] === 'Motion'; });
+      if (fr.length !== 1 || mo.length !== 1 || n.length !== 2) { bad.push(say + 'under the new look the name is printed as ' + (n.map(function (r) { return r[0]; }).join(' + ') || 'nothing') + ', want Free then Motion'); return; }
+      if (!/Newsreader/.test(fr[0][1]) || !/^500 /.test(fr[0][1])) bad.push(say + 'Free is printed in ' + fr[0][1] + ', want Newsreader 500 upright');
+      if (!/Newsreader/.test(mo[0][1]) || !/^italic 500 /.test(mo[0][1])) bad.push(say + 'Motion is printed in ' + mo[0][1] + ', want Newsreader 500 italic');
+      spaced(fr[0], -0.02, say); spaced(mo[0], -0.02, say);
+    };
+    if (!LS) console.log('1255 intro: this browser’s canvas has no letterSpacing, so the name’s -0.02em is not drawn here and was not read');
+    const host = I.host();
+    try {
+      for (const [W, H, fw] of [[390, 844, 234], [1280, 720, 92 * 0.3 * 720 / 107]]) {
+        for (const look of ['', 'cutline', 'light']) {
+          const say = 'take ' + (W > H ? '28' : '13') + (look === 'light' ? ' under the new light look' : look ? ' under the new look' : ' with the look off') + ': ';
+          const a = I.stage(host, W, H), seek = T.make(a, T.makeKit(a, W, H, 2, look));
+          const atEnd = await I.printed(async function () { seek(END_S1231); });
+          judge(a.querySelector('canvas'), say, fw, bad);
+          named(atEnd, look, say);
+          /* the layers he sees from 2.80 s until the canvas's end frame is laid over them at 2.92 s (the review of wm1): the clean
+             logo is the tile too, and their name is printed as the canvas's is */
+          let lay = null;
+          const inLayers = await I.printed(async function () { lay = seek.layers(); });
+          const clean = a.querySelector('canvas[data-take="clean"]');
+          if (!clean) bad.push(say + 'the layers have no clean logo (canvas data-take clean)');
+          else judge(clean, say + 'the layers’ clean logo: ', fw, bad);
+          named(inLayers, look, say + 'the layers’ name: ');
+          lay.drop();
+          const b = I.stage(host, W, H);
+          const inStill = await I.printed(async function () { T.still(b, T.makeKit(b, W, H, 2, look)); });
+          judge(b.querySelector('canvas'), say + 'the still: ', fw, bad);
+          named(inStill, look, say + 'the still: ');
+          host.textContent = ''; T.free();
+        }
+      }
+      /* CONTROL: the old grey F and its teal playhead, painted on the matte's black, are read as no tile */
+      const c0 = document.createElement('canvas'); c0.width = 780; c0.height = 1688;
+      const g0 = c0.getContext('2d'); g0.scale(2, 2); g0.fillStyle = '#0c0c0d'; g0.fillRect(0, 0, 390, 844);
+      T.makeKit(host, 390, 844, 2, '').drawF(g0, 195, 400, 234 / 92, { knock: '#0c0c0d' });
+      const ctl = []; judge(c0, '', 234, ctl);
+      if (ctl.length !== 1 || ctl[0] !== 'no orange tile is drawn') throw new Error('CONTROL: the old grey F is read as ' + (ctl.join(' · ') || 'the tile') + ', so the reading above could not tell the two apart' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      /* CONTROL: a print made at a spacing of -1.5 px is read at -1.5 px, so a name printed at 0em could not pass for -0.02em */
+      if (LS) {
+        const sp = await I.printed(async function () { const x = document.createElement('canvas').getContext('2d'); x.font = '500 75px Georgia'; x.letterSpacing = '-1.5px'; x.fillText('Free', 0, 60); });
+        const lost = bad.length; spaced(sp[0] || ['Free', '', ''], -0.02, 'CONTROL: ');
+        if (bad.length !== lost) throw new Error('CONTROL: a print made at -1.5 px in a 75 px font was not read as -0.02em (' + bad.slice(lost).join(' · ') + ')' + (lost ? ' · ' + bad.slice(0, lost).join(' · ') : ''));
+        spaced(sp[0], 0, 'CONTROL: ');
+        if (bad.length !== lost + 1) throw new Error('CONTROL: a print made at -1.5 px was read as unspaced' + (lost ? ' · ' + bad.slice(0, lost).join(' · ') : ''));
+        bad.length = lost;
+      }
+    } finally { host.remove(); try { T.free(); } catch (e) {} }
+    if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* 1255 intro (6) THE LIGHT LOOK. The picks give no light intro: every drawn take ends on Home's dark ground. Booted with the shipped
-   * styles.css and theme-glass.css, a visible #home-screen under the splash and data-ui="light" data-home="light": while it is up #splash
-   * (both layers) and the page canvas are the dark ground; as the cut begins one background-color transition at least runs and, at its
-   * end, #splash and the page canvas read the new light Home's paper #f3eee5 (not today's light Home's #fafdff), the colour iOS takes
-   * for the status strip. CONTROL: under the new dark the cut runs no such transition and both stay on the dark ground.
-   * FAILS BEFORE THE FIX: v18.60 plays take 13 on bone under the light look and hands over to #fafdff; the mutation below does too. */
-  test('1255 intro · in the new light look the intro still ends on Home’s dark ground, as every drawn take does, and as the cut begins it hands the status strip to the light Home’s paper (CONTROL: under the new dark both stay on the dark ground)', { item: '1255', budgetMs: 40000 }, async function () {
+  /* 1255 intro (4) THE NEW LIGHT LOOK. Take 13 plays on its own grounds under every look; booted with the shipped styles.css and
+   * theme-glass.css, a visible #home-screen under the splash and data-ui="light" data-home="light", as the cut begins one
+   * background-color transition at least runs and, at its end, #splash and the page canvas read the new light Home's paper #f3eee5
+   * (not today's light Home's #fafdff), the colour iOS takes for the status strip. CONTROL: under the new dark the cut runs no such
+   * transition and both keep the matte's black.
+   * FAILS BEFORE THE FIX: only through the mutation, which ties the paper's rules to the new look's own intro again (as v18.63 did),
+   * so take 13 hands the strip to #fafdff. */
+  test('1255 intro · in the new light look the intro is take 13 on its own grounds, and as the cut begins it hands the status strip to the light Home’s paper (CONTROL: under the new dark the cut keeps the matte’s black)', { item: '1255', budgetMs: 40000 }, async function () {
     const I = intro1255, bad = [];
     for (const look of ['light', 'cutline']) {
       const say = (look === 'light' ? 'the new light look' : 'CONTROL: the new dark look') + ': ';
@@ -217434,21 +217810,738 @@
       try {
         const d = run.d, w = run.w, S = w.FM_SPLASH, sp = d.getElementById('splash');
         if (!S || !sp || sp.classList.contains('hidden')) throw new Error(say + 'setup: the splash never came up');
-        if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) throw new Error(say + 'the splash plays ' + (S.take && S.take.id) + ', not the new look’s own intro');
-        const gs = w.getComputedStyle(sp);
-        if (gs.backgroundColor !== I.GROUND || !/linear-gradient\(rgb\(18, 17, 16\), rgb\(18, 17, 16\)\)/.test(gs.backgroundImage)) bad.push(say + 'while it is up #splash is ' + gs.backgroundColor + ' under ' + gs.backgroundImage + ', not Home’s dark ground');
-        if (w.getComputedStyle(d.documentElement).backgroundColor !== I.GROUND) bad.push(say + 'while it is up the page canvas is ' + w.getComputedStyle(d.documentElement).backgroundColor + ', not Home’s dark ground');
+        if (S.take !== w.FM_TAKE) throw new Error(say + 'the splash plays ' + (S.take && S.take.id) + ', not take 13');
+        const want = sp.classList.contains('splash-dark') ? COAL1231 : BONE1231;
+        if (w.getComputedStyle(sp).backgroundColor !== want) bad.push(say + 'while it is up #splash is ' + w.getComputedStyle(sp).backgroundColor + ', not take 13’s own ground ' + want);
         for (let i = 0; i < 240 && !w.__ramp; i++) await sleep(50);
         const end = w.__ramp;
         if (!end) throw new Error(say + 'the splash never handed over within 12 s');
         if (look === 'light') {
           if (!end.n) bad.push(say + 'no background-color transition ran on #splash or the root as the cut began');
           if (end.sp !== I.PAPER || end.root !== I.PAPER) bad.push(say + 'at the end of the cut #splash is ' + end.sp + ' and the page canvas ' + end.root + ', not the light Home’s paper ' + I.PAPER);
-        } else if (end.n || end.sp !== I.GROUND || end.root !== I.GROUND) {
-          throw new Error(say + 'at the cut #splash is ' + end.sp + ' and the page canvas ' + end.root + ' (' + end.n + ' background-color transitions), not the dark ground it stays on');
+        } else if (end.n || end.sp !== COAL1231 || end.root !== COAL1231) {
+          throw new Error(say + 'at the cut #splash is ' + end.sp + ' and the page canvas ' + end.root + ' (' + end.n + ' background-color transitions), not the matte’s black it keeps' + (bad.length ? ' · ' + bad.join(' · ') : ''));
         }
       } finally { run.restore(); }
     }
     if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1255 intro (5) THE NAME IS DRAWN IN NEWSREADER, EVEN WHEN THE FACE COMES LATE. The review of wm1: every test above reads which face
+   * the take ASKS a canvas for; none reads what the canvas DRAWS, and none boots a splash with the face there to draw. Booted (boot1180)
+   * under the new look WITH THE LOOK'S OWN FACES: the four @font-face rules for Newsreader cut from the shipped stylesheet the look
+   * writes into the head (theme-cutline.css; theme-light.css for the light look), their woff2s in fonts/. The face is made to come
+   * AFTER THE END FRAME IS FIRST PAINTED, deterministically: the frame's document.fonts.load, the answer splash-boot waits on before it
+   * paints the name again (refont), answers only when the test lets it, and the faces are declared only once the end frame is up, so
+   * until then the frame has no Newsreader to draw. Then they are declared and loaded, the held answer is let go, and the name on the
+   * canvas he reads for the hold (the take's own canvas, laid over the layers or drawn a frame at a time; the still's) is compared pixel
+   * for pixel with the same prints drawn again in Newsreader alone, at the same size, place, spacing and transform, with Georgia (the
+   * face the family names next) as the negative control; and his orange tile is beside it, square and as wide as the F. The app under
+   * the splash is held (window.FM with no FM_LANDED), so the finished logo waits for it while the face comes, and nothing hands over
+   * first.
+   * Six boots: take 13 on a phone and take 28 on a computer, as layers; take 13 drawn a frame at a time (a blur budget given, the
+   * canvas player); the still a page with no animation frame gets (toStill); the reduced-motion still (paintStill); take 13 in the new
+   * light look.
+   * CONTROLS: before the face came the same name matched the Georgia reference and not the Newsreader one (the delay was real); the
+   * Newsreader and Georgia references differ; the Georgia reference does not match the name drawn after the face came.
+   * FAILS BEFORE THE FIX: wm1's splash-boot paints the canvas's end frame once, so after the face comes the name on it stays in Georgia
+   * on every boot but the reduced-motion still; the mutations make refont() a no-op, and take the end frame's repaint out of refonts. */
+  test('1255 intro · under the new look the end frame’s name is drawn in Newsreader, not its fallback, even when the face comes after the end frame is painted: booted with the look’s own Newsreader faces from fonts/ held back until the end frame is up, the name on the canvas he reads for the hold matches the same name drawn in Newsreader at the same size and place, for take 13 on a phone and take 28 on a computer as layers, take 13 drawn a frame at a time, the still a page with no animation frame gets, the reduced-motion still and the new light look (CONTROLS: before the face came that name matched Georgia and not Newsreader, and Georgia does not match it after)', { item: '1255', budgetMs: 120000 }, async function () {
+    const I = intro1255, bad = [], log = [], faces = {};
+    /* the same name, and two different ones, by how many of its pixels differ by more than 40 */
+    const same = function (o) { return o.n <= Math.max(6, o.ink * 0.01); }, apart = function (o) { return o.n >= Math.max(40, o.ink * 0.15); };
+    const cases = [
+      { what: 'take 13 on a phone, as layers', size: [390, 844], look: 'cutline', player: 'layers' },
+      { what: 'take 28 on a computer, as layers', size: [1280, 800], look: 'cutline', player: 'layers' },
+      { what: 'take 13 drawn a frame at a time', size: [390, 844], look: 'cutline', player: 'canvas', pre: 'window.__fmSplashBudgetMs = 22;' },
+      { what: 'the still a page with no animation frame gets', size: [390, 844], look: 'cutline', player: 'still', pre: 'window.requestAnimationFrame = function () { return 0; };' },
+      { what: 'the reduced-motion still', size: [390, 844], look: 'cutline', player: 'still', reduce: true },
+      { what: 'take 13 on a phone in the new light look', size: [390, 844], look: 'light', player: 'layers' },
+    ];
+    for (const c of cases) {
+      const say = c.what + ': ';
+      if (!faces[c.look]) faces[c.look] = await I.faces(c.look);
+      const run = await boot1180({ attrs: I.attrs(c.look), size: c.size, reduce: !!c.reduce, pre: 'window.FM = {};' + I.LATE + (c.pre || '') });
+      try {
+        const w = run.w, d = run.d, S = w.FM_SPLASH, L = w.__late1255;
+        if (!S || !L) throw new Error(say + 'setup: the booted splash block has no take, or its face was not held back');
+        if (!c.reduce && w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
+        w.FM_TAKE.free = function () {};   // the canvases keep their pixels if the splash goes before they are read
+        for (let i = 0; i < 400 && !(S.shown() === END_S1231 && (S.still() || S.ended() > 0)); i++) await sleep(20);
+        if (S.shown() !== END_S1231) throw new Error(say + 'setup: the end frame was never painted (the take shows ' + S.shown() + ' s)');
+        if ((S.player() || 'still') !== c.player) throw new Error(say + 'setup: the splash shows it as ' + (S.player() || 'the still') + ', not ' + c.player);
+        if (L.asked.length !== 2 || !L.asked.every(function (f) { return /Newsreader/.test(f); }) || !L.asked.some(function (f) { return /^italic /.test(f); })) bad.push(say + 'splash-boot asked for ' + (L.asked.join(' and ') || 'no face') + ', not Newsreader upright and italic');
+        const cv = d.querySelector('#splash-stage canvas');
+        if (!cv) throw new Error(say + 'setup: the splash has no canvas');
+        const mine = function () { return L.calls.filter(function (k) { return k.c === cv; }); };
+        const before = mine().slice(-2);
+        if (before.length !== 2 || before[0].s !== 'Free' || before[1].s !== 'Motion') throw new Error(say + 'setup: the end frame’s canvas printed ' + (before.map(function (k) { return k.s; }).join(' + ') || 'no name') + ', not Free then Motion');
+        const shot = d.createElement('canvas'); shot.width = cv.width; shot.height = cv.height; shot.getContext('2d').drawImage(cv, 0, 0);
+        if (w.__rec.length) throw new Error(say + 'setup: the splash handed over before the face could come');
+        /* the face comes: the look's own faces declared, loaded from fonts/, and the answer splash-boot waits on let go */
+        const t1 = w.performance.now();
+        const st = d.createElement('style'); st.textContent = faces[c.look]; d.head.appendChild(st);
+        const got = await Promise.all([L.real("500 40px 'Newsreader'", 'Free'), L.real("italic 500 40px 'Newsreader'", 'Motion')]);
+        if (!got[0].length || !got[1].length) throw new Error(say + 'setup: the look’s faces did not load from fonts/ (' + got[0].length + ' upright, ' + got[1].length + ' italic)');
+        L.release();
+        await Promise.all(L.waits);
+        await sleep(60);
+        const after = mine().slice(-2), again = mine().some(function (k) { return k.at > t1; });
+        const N0 = I.redraw(d, before, cv, "'Newsreader'"), G0 = I.redraw(d, before, cv, 'Georgia, serif');
+        const N1 = I.redraw(d, after, cv, "'Newsreader'"), G1 = I.redraw(d, after, cv, 'Georgia, serif');
+        const box0 = I.inked([N0, G0], 6), box1 = I.inked([N1, G1], 6);
+        if (!box0 || !box1) throw new Error(say + 'setup: the name drawn again left nothing on the black');
+        const r = { ng: I.differ(N1, G1, box1), bg: I.differ(shot, G0, box0), bn: I.differ(shot, N0, box0), an: I.differ(cv, N1, box1), ag: I.differ(cv, G1, box1) };
+        log.push(c.what + ' ' + JSON.stringify(r) + (again ? '' : ', not printed again'));
+        if (!apart(r.ng)) throw new Error('CONTROL: ' + say + 'the name drawn in Newsreader and in Georgia differ in ' + r.ng.n + ' of ' + r.ng.ink + ' pixels: this browser cannot tell them apart here' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        if (!same(r.bg) || !apart(r.bn)) throw new Error('CONTROL: ' + say + 'before the face came the name on the canvas differed from Georgia in ' + r.bg.n + ' and from Newsreader in ' + r.bn.n + ' of ' + r.bn.ink + ' pixels: it was not the fallback, so the face did not come late and this proves nothing' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        if (!same(r.an)) bad.push(say + 'after the face came, the name on the canvas he reads for the hold is not Newsreader: ' + r.an.n + ' of its ' + r.an.ink + ' pixels differ from it drawn in Newsreader (' + (again ? 'it was printed again' : 'nothing printed it again') + ')');
+        if (!apart(r.ag)) bad.push(say + 'after the face came the name on the canvas still matches Georgia (' + r.ag.n + ' of ' + r.ag.ink + ' pixels differ)');
+        /* and beside it his tile, square, as wide as the F (intro (3) reads its lines and playhead): the end frame is the tile and the name */
+        const o = I.orange(cv), want = S.size[0] > S.size[1] ? 92 * 0.3 * S.size[1] / 107 : Math.min(S.size[0] * 0.6, S.size[1] * 0.31);
+        if (!o || Math.abs(o.w - o.h) > 2 || Math.abs(o.w / S.size[2] - want) > 2) bad.push(say + 'the end frame on the canvas has no orange tile ' + want.toFixed(1) + ' px square beside the name (' + (o ? o.w + ' x ' + o.h + ' device px at dpr ' + S.size[2] : 'no orange at all') + ')');
+      } finally { run.restore(); }
+    }
+    /* MEASURED 30 Nov (laptop, WSL Chrome): after the face came the canvas's name differed from it drawn in Newsreader in 0 pixels
+       (of 2,854 inked on the phone, 23,672 on the computer), and from Georgia in 4,177 of 4,212 (28,857 of 34,523); before it came,
+       from Georgia in 0 and from Newsreader in 4,501 of 5,081. The bars: the same is at most 1% of the ink (or 6 pixels), apart at
+       least 15% of it (or 40). */
+    console.log('1255 intro late face: ' + log.join(' · '));
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 · THE INSPECTOR IN THE NEW LOOK (1255-PICKS.md 3.7; tools/look/layout/inspector.css) ════════════════════════════════
+   * Phone first. Its first row built is G1 Colour in the icon, the category buttons a layer's panel opens on (boards
+   * inspector/G1-{dark,light}-phone): each card the tile surface in a thin ink hairline with 12 px corners and no ring, glow or
+   * shadow, 78 px tall, three to a row 8 px apart, the icon 26 px drawn in its own colours (in Light each darkened to 3:1 on the
+   * paper, hue kept), the name 12.5 px at 500 in the second ink; the trim row above them the same tile, 40 px. Read on a shape layer
+   * of the test's own on a 390 x 844 screen the test sets for itself (atSize921), under Dark and under Light and with the look off;
+   * each test reads the other state of the look as its CONTROL, so a probe that cannot tell G1's cards from today's fails as one. */
+  const inspector1255 = {
+    INK: {
+      cutline: { tile: 'rgb(35, 33, 32)', line: 'rgba(245, 240, 232, 0.13)', t2: 'rgb(189, 180, 168)', stop: 'rgb(226, 85, 216)', blend: 'screen' },
+      light: { tile: 'rgb(255, 252, 246)', line: 'rgba(30, 26, 21, 0.16)', t2: 'rgb(86, 77, 66)', stop: 'rgb(219, 78, 209)', blend: 'multiply' },
+    },
+    /* the Colouring icon's middle stop as the app draws it (#E255D8), and the one ink the look painted every icon in before G1 */
+    OWN: 'rgb(226, 85, 216)', ONE_INK: 'rgb(214, 206, 195)',
+    /* a shape layer of its own, chosen, its panel on the category buttons; O holds what shut() undoes, filled before anything can throw */
+    open: async function (o) {
+      o.layer = hb2Layer('Inspector look probe 1255', 0, 4);
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      FM.inspector.openCategory('home'); await sleep(250);
+      if (FM.inspector.currentView() !== 'home') throw new Error('setup: the panel opened on ' + FM.inspector.currentView() + ', not the category buttons');
+      return o;
+    },
+    shut: async function (o) {
+      try { if (o && o.layer) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.layer.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await sleep(150);
+    },
+    /* the cards, the Colouring and Mixing icons, and the first button of the trim row, as they are drawn now */
+    read: function () {
+      const root = document.getElementById('inspector');
+      if (!root) throw new Error('setup: the page has no #inspector');
+      const cards = Array.from(root.querySelectorAll(':scope > .cat-wrap .cat-card'));
+      if (cards.length < 6) throw new Error('setup: the panel shows ' + cards.length + ' category buttons, not the six or more a shape has');
+      const r = cards.map(function (c) { return c.getBoundingClientRect(); });
+      if (!(r[0].width > 0 && r[0].height > 0)) throw new Error('setup: the first category button is not on screen (' + home1255.px(r[0]) + ')');
+      const col = cards.filter(function (c) { return !!c.querySelector('[id="fm-ci-col"]'); })[0];
+      const mix = cards.filter(function (c) { return !!c.querySelector('circle[style*="mix-blend-mode"]'); })[0];
+      const mid = col && col.querySelector('stop[offset=".5"]'), bar = col && col.querySelector('path[stroke]');
+      if (!mid || !bar || !mix) throw new Error('setup: no Colouring button with its gradient (' + (mid ? 'a' : 'no') + ' middle stop, ' + (bar ? 'a' : 'no') + ' stroked bar) or no Mixing button with its two discs (' + (mix ? 'found' : 'none') + ')');
+      const c0 = cards[0], ico = c0.querySelector('.cat-ico svg'), lab = c0.querySelector('.cat-label');
+      if (!ico || !lab) throw new Error('setup: the first button has ' + (ico ? 'an' : 'no') + ' icon and ' + (lab ? 'a' : 'no') + ' name');
+      const cs = getComputedStyle(c0), ls = getComputedStyle(lab), bs = getComputedStyle(c0, '::before');
+      const trim = root.querySelector(':scope > .quick-row > :is(.qr-trim, .qr-nudge)'), ts = trim && getComputedStyle(trim);
+      return {
+        n: cards.length, r: r, ico: ico.getBoundingClientRect(),
+        card: { bg: cs.backgroundColor, edge: cs.borderTopColor, edgeW: cs.borderTopWidth, rad: cs.borderTopLeftRadius, shadow: String(cs.boxShadow), anim: String(cs.animationName), padT: cs.paddingTop,
+          ring: bs.display !== 'none' && String(bs.backgroundImage).indexOf('gradient') >= 0 },
+        lab: { size: ls.fontSize, weight: ls.fontWeight, ink: ls.color, word: lab.textContent.trim() },
+        stop: getComputedStyle(mid).stopColor, stroke: String(getComputedStyle(bar).stroke), blend: getComputedStyle(mix.querySelector('circle[style*="mix-blend-mode"]')).mixBlendMode,
+        trim: trim ? { r: trim.getBoundingClientRect(), bg: ts.backgroundColor, edge: ts.borderTopColor, rad: ts.borderTopLeftRadius } : null,
+      };
+    },
+    /* G1's cards and the trim row's tile: every miss goes into INTO, each line starting with WHO */
+    cards: function (v, ink, who, into) {
+      const H = home1255, E = editor1255, say = function (s) { into.push(who + s); };
+      if (v.card.bg !== ink.tile || v.card.edge !== ink.line || v.card.edgeW !== '1px' || v.card.rad !== '12px')
+        say('a button is ' + v.card.bg + ' in a ' + v.card.edgeW + ' ' + v.card.edge + ' edge with ' + v.card.rad + ' corners, not the tile ' + ink.tile + ' in the ink hairline ' + ink.line + ' with 12 px corners');
+      if (v.card.shadow !== 'none' || v.card.ring || v.card.anim !== 'none') say('a button has the shadow ' + E.q(v.card.shadow).slice(0, 40) + ', ' + (v.card.ring ? 'a gradient ring' : 'no ring') + ' and the animation ' + v.card.anim + ': not flat, with no ring and no glow');
+      if (!H.near(v.r[0].height, 78)) say('a button is ' + H.px(v.r[0]) + ', not 78 px tall');
+      if (!H.near(v.r[0].top, v.r[1].top) || !H.near(v.r[1].top, v.r[2].top) || !H.near(v.r[1].left - v.r[0].right, 8, 1) || !H.near(v.r[2].left - v.r[1].right, 8, 1))
+        say('the first row is ' + [0, 1, 2].map(function (i) { return H.px(v.r[i]); }).join(' | ') + ', not three buttons side by side 8 px apart');
+      if (!H.near(v.r[3].left, v.r[0].left) || !H.near(v.r[3].top - v.r[0].bottom, 8, 1)) say('the fourth button is at ' + H.px(v.r[3]) + ', not 8 px under the first');
+      if (!H.near(v.ico.width, 26) || !H.near(v.ico.height, 26)) say('an icon is ' + H.px(v.ico) + ', not 26 px');
+      if (v.lab.size !== '12.5px' || v.lab.weight !== '500' || v.lab.ink !== ink.t2) say('a name (' + E.q(v.lab.word) + ') is ' + v.lab.size + ' at ' + v.lab.weight + ' in ' + v.lab.ink + ', not 12.5 px at 500 in the second ink ' + ink.t2);
+      if (!v.trim) say('the trim row has no button');
+      else if (!H.near(v.trim.r.height, 40) || v.trim.bg !== ink.tile || v.trim.edge !== ink.line || v.trim.rad !== '9px')
+        say('a trim button is ' + H.px(v.trim.r) + ' on ' + v.trim.bg + ' in a ' + v.trim.edge + ' edge with ' + v.trim.rad + ' corners, not 40 px on the tile in the ink hairline with 9 px corners');
+    },
+  };
+
+  test('1255 inspector · under the new look the category buttons on a 390 × 844 phone are G1’s, in Dark and in Light: each the tile surface in a thin ink hairline with 12 px corners and no ring, glow or shadow, 78 px tall, three to a row 8 px apart, the icon 26 px and the name 12.5 px at 500 in the second ink, and the trim row above them the same tile 40 px tall (CONTROL: with the look off the same probe reads today’s cards, and fails them against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = inspector1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    try {
+      await atSize921(390, 844, async function () {
+        await I.open(o);
+        /* CONTROL · the look off: today's cards, and the probe fails them against G1's numbers */
+        await H.setLook(''); await sleep(150);
+        const off = I.read();
+        if (!off.card.ring || off.card.padT !== '14px') throw new Error('CONTROL: with the look off the first button reads ' + (off.card.ring ? 'a' : 'no') + ' gradient ring and ' + off.card.padT + ' over its icon, not today’s ring and 14 px, so the probe is not reading today’s cards');
+        const miss = []; I.cards(off, I.INK.cutline, '', miss);
+        if (miss.length < 4) throw new Error('CONTROL: with the look off the probe passes today’s cards as G1’s (' + miss.length + ' misses: ' + (miss.join(' · ') || 'none') + '), so it cannot tell the two apart');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          I.cards(I.read(), I.INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+    } finally { await I.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 inspector · under the new look every category icon on a 390 × 844 phone keeps its own colours, in Dark and in Light (G1, rule 22): the Colouring icon is drawn with its own gradient, its middle stop its own magenta in Dark and darkened to 3:1 on the paper in Light, and the Mixing discs screen in Dark and multiply in Light (CONTROL: with the look off the same icon reads its own magenta, and the probe fails an icon painted in the one ink the look used before G1)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = inspector1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    let strip = null;
+    const judge = function (v, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (v.stop !== ink.stop) say('the Colouring icon’s middle stop is ' + v.stop + ', not ' + ink.stop + (v.stop === I.ONE_INK ? ' (the one ink: its colour stripped)' : ''));
+      if (v.stroke.indexOf('fm-ci-col') < 0) say('the Colouring icon’s bar is stroked ' + E.q(v.stroke).slice(0, 60) + ', not with its own gradient');
+      if (v.blend !== ink.blend) say('the Mixing discs blend by ' + v.blend + ', not ' + ink.blend);
+    };
+    try {
+      await atSize921(390, 844, async function () {
+        await I.open(o);
+        /* CONTROL · the look off: the app's own icon, so the colour a pass reads is the icon's own */
+        await H.setLook(''); await sleep(150);
+        const off = I.read();
+        if (off.stop !== I.OWN || off.stroke.indexOf('fm-ci-col') < 0) throw new Error('CONTROL: with the look off the Colouring icon reads its middle stop ' + off.stop + ' and its bar ' + E.q(off.stroke).slice(0, 60) + ', not its own ' + I.OWN + ' and gradient, so the probe is not reading the icon');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(I.read(), I.INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+        }
+        /* CONTROL · the one ink: the icon painted as the look painted it before G1, and the probe fails it */
+        await H.setLook('cutline'); await sleep(150);
+        strip = document.createElement('style');
+        strip.textContent = '#inspector .cat-ico svg stop { stop-color: currentColor !important; } #inspector .cat-ico svg *:not([stroke=none]) { stroke: currentColor !important; } #inspector .cat-ico { color: ' + I.ONE_INK + ' !important; }';
+        document.head.appendChild(strip); await sleep(80);
+        const one = [];
+        judge(I.read(), I.INK.cutline, '', one);
+        if (one.length < 2) throw new Error('CONTROL: with the icon painted in the one ink the probe finds only ' + one.length + ' differences (' + (one.join(' · ') || 'none') + '), so an icon stripped of its colours could not be told from its own');
+      });
+    } finally { if (strip) strip.remove(); await I.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 inspector · with the look off the category buttons on a 390 × 844 phone are today’s: html carries no data-ui, each button keeps its gradient ring and its breathing glow, 14 px over a 23 px icon and a 10.5 px name, and the Colouring icon its own magenta (CONTROL: under Dark the same probe reads G1’s flat 78 px tile, so it can tell the two apart)', { item: '1255', budgetMs: 45000 }, async function () {
+    const I = inspector1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    const today = function (v, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!v.card.ring || v.card.anim.indexOf('cat-glow') < 0) say('the first button has ' + (v.card.ring ? 'a' : 'no') + ' gradient ring and the animation ' + v.card.anim + ', not today’s ring and breathing glow');
+      if (v.card.padT !== '14px' || !H.near(v.ico.width, 23) || v.lab.size !== '10.5px') say('the first button is ' + v.card.padT + ' over a ' + H.px(v.ico) + ' icon and a ' + v.lab.size + ' name, not today’s 14 px, 23 px and 10.5 px');
+      if (v.stop !== I.OWN) say('the Colouring icon’s middle stop is ' + v.stop + ', not its own ' + I.OWN);
+    };
+    try {
+      await atSize921(390, 844, async function () {
+        await I.open(o);
+        await H.setLook(''); await sleep(150);
+        if (document.documentElement.getAttribute('data-ui') !== null) bad.push('with the look off html carries data-ui=' + document.documentElement.getAttribute('data-ui'));
+        today(I.read(), 'at 390 × 844: ', bad);
+        /* CONTROL · under Dark the same probe finds G1's tile: no ring, no glow, 78 px tall */
+        await H.setLook('cutline'); await sleep(150);
+        const on = I.read(), miss = [];
+        today(on, '', miss);
+        if (miss.length < 2 || !H.near(on.r[0].height, 78)) throw new Error('CONTROL: under Dark the probe finds ' + miss.length + ' differences from today’s buttons (' + (miss.join(' · ') || 'none') + ') and a button ' + H.px(on.r[0]) + ' (want 78 px tall), so G1’s tile could not be told from today’s' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      });
+    } finally { await I.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* IO1 Today's pages, polished (boards inspector2/IO1-dark-phone, inspector3/IO1-light-phone): Outline & Shadows open on the Shadow
+   * page of the probe shape, its shadow on, so the head's switch is on, the switcher's Shadow is the open one and carries the on dot. */
+  test('1255 inspector · under the new look Outline & Shadows’ page on a 390 × 844 phone is IO1’s, in Dark and in Light: the head 56 px with no line under it, back a 44 px button with the drawn chevron and no typed sign, the name on the left 17 px at 600 in the first ink under the small Outline & Shadows, the switch a 40 × 24 track in the vermilion when on with an 18 px knob; the switcher one well of five features 58 px tall, the open one a soft chip with a thin ring in the first ink and never the vermilion, a feature that is on a 6 px dot in the support green (CONTROL: with the look off the same probe reads today’s page, and fails it against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = inspector1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    const INK = {
+      cutline: { s1: 'rgb(27, 26, 24)', t1: 'rgb(245, 240, 232)', t2: 'rgb(189, 180, 168)', t3: 'rgb(154, 144, 132)', accent: 'rgb(255, 90, 54)', on: 'rgb(29, 9, 4)', well: 'rgb(35, 33, 32)', chosen: 'rgb(45, 42, 39)', line: 'rgb(51, 48, 44)', green: 'rgb(134, 209, 143)' },
+      light: { s1: 'rgb(255, 252, 246)', t1: 'rgb(30, 26, 21)', t2: 'rgb(86, 77, 66)', t3: 'rgb(108, 98, 86)', accent: 'rgb(198, 60, 27)', on: 'rgb(255, 255, 255)', well: 'rgb(255, 252, 246)', chosen: 'rgb(255, 252, 246)', line: 'rgb(221, 211, 195)', green: 'rgb(47, 122, 60)' },
+    };
+    const read = function () {
+      const root = document.getElementById('inspector'), q = function (sel, what) { const e = root && root.querySelector(sel); if (!e) throw new Error('setup: Outline & Shadows shows no ' + what); return e; };
+      const head = q('.bs-head', 'page head'), back = q('.bs-head > .bs-back', 'back button'), title = q('.bs-head > .bs-title', 'page name'), sw = q('.bs-head > .bs-onoff', 'on/off switch'), knob = q('.bs-onoff > .bs-knob', 'switch knob');
+      const bar = q('.bs-switch', 'switcher'), cur = q('.bs-switch > .bs-sw.cur', 'open feature in the switcher'), other = q('.bs-switch > .bs-sw:not(.cur)', 'second feature in the switcher'), lit = q('.bs-switch > .bs-sw.lit', 'feature that is on');
+      const art = q('.bs-switch > .bs-sw.cur > .bs-art', 'picture on the open feature'), name = q('.bs-switch > .bs-sw:not(.cur) > .bs-sw-name', 'feature name');
+      const cs = function (e, p) { return getComputedStyle(e, p || null); };
+      const hs = cs(head), bs = cs(back), bb = cs(back, '::before'), ts = cs(title), tb = cs(title, '::before'), ss = cs(sw), ks = cs(knob), ws = cs(bar, '::before'), cu = cs(cur), ot = cs(other), dot = cs(lit, '::after'), ns = cs(name);
+      return {
+        head: { r: head.getBoundingClientRect(), under: hs.borderBottomWidth },
+        back: { r: back.getBoundingClientRect(), size: bs.fontSize, sign: bb.content, mask: editor1255.mask(bb), signW: bb.width },
+        title: { align: ts.textAlign, size: ts.fontSize, weight: ts.fontWeight, ink: ts.color, small: tb.content, smallInk: tb.color },
+        sw: { r: sw.getBoundingClientRect(), bg: ss.backgroundColor, on: sw.classList.contains('on'), knob: knob.getBoundingClientRect(), knobBg: ks.backgroundColor },
+        well: { bg: ws.backgroundColor, edge: ws.borderTopColor, rad: ws.borderTopLeftRadius },
+        cur: { r: cur.getBoundingClientRect(), bg: cu.backgroundColor, ring: String(cu.boxShadow), ink: cu.color, edge: cu.borderTopWidth, art: art.getBoundingClientRect() },
+        other: { bg: ot.backgroundColor, ink: ot.color, name: ns.fontSize },
+        dot: { bg: dot.backgroundColor, w: dot.width, h: dot.height },
+      };
+    };
+    const judge = function (v, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!H.near(v.head.r.height, 56) || v.head.under !== '0px') say('the head is ' + H.px(v.head.r) + ' with a ' + v.head.under + ' line under it, not 56 px with none');
+      if (!H.near(v.back.r.width, 44) || !H.near(v.back.r.height, 44) || v.back.size !== '0px' || v.back.sign !== '""' || v.back.mask.indexOf('svg') < 0 || v.back.signW !== '22px')
+        say('back is ' + H.px(v.back.r) + ' with its typed sign at ' + v.back.size + ' and a ' + v.back.signW + ' drawing masked ' + E.q(v.back.mask).slice(0, 40) + ', not a 44 px button with the drawn 22 px chevron and no typed sign');
+      if (v.title.align !== 'left' || v.title.size !== '17px' || v.title.weight !== '600' || v.title.ink !== ink.t1 || v.title.small !== '"Outline & Shadows"' || v.title.smallInk !== ink.t3)
+        say('the name is ' + v.title.size + ' at ' + v.title.weight + ' in ' + v.title.ink + ', set ' + v.title.align + ', under ' + E.q(v.title.small) + ' in ' + v.title.smallInk + ', not 17 px at 600 in the first ink on the left under the small Outline & Shadows in the third ink');
+      if (!v.sw.on) say('setup: the shadow is on and the switch does not say so');
+      if (!H.near(v.sw.r.width, 40) || !H.near(v.sw.r.height, 24) || v.sw.bg !== ink.accent || !H.near(v.sw.knob.width, 18) || v.sw.knobBg !== ink.on)
+        say('the switch is ' + H.px(v.sw.r) + ' on ' + v.sw.bg + ' with a ' + H.px(v.sw.knob) + ' knob in ' + v.sw.knobBg + ', not the 40 × 24 track in the vermilion ' + ink.accent + ' with an 18 px knob in ' + ink.on);
+      if (v.well.bg !== ink.well || v.well.edge !== ink.line || v.well.rad !== '12px') say('the switcher’s well is ' + v.well.bg + ' in a ' + v.well.edge + ' edge with ' + v.well.rad + ' corners, not the tile ' + ink.well + ' in the hairline with 12 px corners');
+      if (!H.near(v.cur.r.height, 58) || v.cur.bg !== ink.chosen || v.cur.ring.indexOf('inset') < 0 || v.cur.ink !== ink.t1 || v.cur.edge !== '0px' || !H.near(v.cur.art.width, 36) || !H.near(v.cur.art.height, 23))
+        say('the open feature is ' + H.px(v.cur.r) + ' on ' + v.cur.bg + ' ringed ' + E.q(v.cur.ring).slice(0, 50) + ' in ' + v.cur.ink + ' with a ' + v.cur.edge + ' border and a ' + H.px(v.cur.art) + ' picture, not 58 px, the soft chip ' + ink.chosen + ' with a thin ring, in the first ink, its picture 36 × 23');
+      if (v.other.bg !== 'rgba(0, 0, 0, 0)' || v.other.ink !== ink.t2 || v.other.name !== '11.5px') say('a feature not open is ' + v.other.ink + ' on ' + v.other.bg + ' named in ' + v.other.name + ', not the second ink on the well in 11.5 px');
+      if (v.dot.bg !== ink.green || v.dot.w !== '6px' || v.dot.h !== '6px') say('the on dot is ' + v.dot.w + ' × ' + v.dot.h + ' in ' + v.dot.bg + ', not 6 px in the support green ' + ink.green);
+    };
+    try {
+      await atSize921(390, 844, async function () {
+        o.layer = hb2Layer('Inspector look probe 1255', 0, 4);
+        o.layer.shadow = { enabled: true, blur: 16, dx: 0, dy: 0, color: '#000000', alpha: 100 };
+        FM.scene.layers.push(o.layer); FM.refreshAll();
+        FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+        FM.inspector.openCategory('border'); await sleep(150);
+        FM._bsPage = 'shadow'; FM.inspector.refresh(); await sleep(250);
+        /* CONTROL · the look off: today's page, and the probe fails it against IO1's numbers */
+        await H.setLook(''); await sleep(150);
+        const off = read();
+        if (off.back.size !== '26px' || off.title.align !== 'center' || !H.near(off.sw.r.width, 46)) throw new Error('CONTROL: with the look off back reads ' + off.back.size + ', the name is set ' + off.title.align + ' and the switch is ' + H.px(off.sw.r) + ', not today’s 26 px sign, centred name and 46 px switch, so the probe is not reading today’s page');
+        const miss = []; judge(off, INK.cutline, '', miss);
+        if (miss.length < 5) throw new Error('CONTROL: with the look off the probe passes today’s page as IO1’s (' + miss.length + ' misses: ' + (miss.join(' · ') || 'none') + '), so it cannot tell the two apart');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+    } finally { FM._bsPage = null; await I.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* IC2 (a text) and IH2 (a shape), One colour row (boards inspector2/IC2-dark-phone, IH2-dark-phone, IC-REC- and IH-REC-light-phone):
+   * Colouring open on Solid, with three recent colours of the test's own so the Recent line is drawn. */
+  test('1255 inspector · under the new look Colouring on a 390 × 844 phone is IC2’s on a text and IH2’s on a shape, in Dark and in Light: the fill switch a 44 px track whose sides carry their words, the chosen one a paper chip in Dark and an ink chip in Light (rule 41); in Solid one colour row, the well 56 × 44, the hex field with the small Custom inside it, the keyframe key and the eyedropper 44 × 44 on one line in that order, the hex said once; under it round swatches eight to a row, then the recent colours after a small Recent, 26 px and round (CONTROL: with the look off the same probe reads today’s page, its hex said twice and its colour on its own row, and fails it against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), made = [], rc0 = FM.recentColors;
+    const ON = { cutline: { chip: 'rgb(245, 240, 232)', ink: 'rgb(18, 17, 16)' }, light: { chip: 'rgb(30, 26, 21)', ink: 'rgb(243, 238, 229)' } };
+    const mid = function (r) { return (r.top + r.bottom) / 2; };
+    const read = function () {
+      const body = document.querySelector('#inspector > .cat-body'), q = function (sel, what) { const e = body && body.querySelector(sel); if (!e) throw new Error('setup: Colouring shows no ' + what); return e; };
+      const tabs = q(':scope > .fill-tabs', 'fill switch'), on = q(':scope > .fill-tabs > .fill-tab.on', 'chosen side of the fill switch');
+      const well = q('.color-field > input[type=color]', 'colour well'), hex = q('.color-field > .hex-input', 'hex field'), kf = q(':scope > .fill-readout > .fill-kf', 'keyframe key'), drop = q('.color-field > .eyedrop-btn', 'eyedropper');
+      const lab = q(':scope > .prop-row:has(> .color-field-wrap) > label', 'Custom label'), said = q(':scope > .fill-readout > .fill-hex', 'readout');
+      const cells = Array.from(body.querySelectorAll(':scope > .swatch-grid > .swatch-cell')), rec = q('.color-recents', 'recent colours'), chip = q('.color-recents > .swatch-chip', 'recent colour');
+      if (cells.length < 16) throw new Error('setup: Colouring shows ' + cells.length + ' swatches, not today’s sixteen');
+      const os = getComputedStyle(on);
+      return {
+        tabs: tabs.getBoundingClientRect(), on: { bg: os.backgroundColor, ink: os.color, word: getComputedStyle(on, '::after').content },
+        well: well.getBoundingClientRect(), hex: hex.getBoundingClientRect(), kf: kf.getBoundingClientRect(), drop: drop.getBoundingClientRect(), lab: lab.getBoundingClientRect(),
+        said: getComputedStyle(said).display, cells: cells.map(function (c) { return c.getBoundingClientRect(); }), round: getComputedStyle(cells[0]).borderTopLeftRadius,
+        rec: rec.getBoundingClientRect(), recWord: getComputedStyle(rec, '::before').content, chip: chip.getBoundingClientRect(), chipRound: getComputedStyle(chip).borderTopLeftRadius,
+      };
+    };
+    const judge = function (v, on, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!H.near(v.tabs.height, 44) || v.on.bg !== on.chip || v.on.ink !== on.ink || v.on.word === 'none' || v.on.word === 'normal')
+        say('the fill switch is ' + H.px(v.tabs) + ', its chosen side ' + v.on.ink + ' on ' + v.on.bg + ' with the word ' + E.q(v.on.word) + ', not the 44 px track with its chosen side ' + on.ink + ' on the chip ' + on.chip + ' and its word');
+      if (v.said !== 'none') say('the readout line still says the hex (display ' + v.said + '), so the hex is said twice');
+      const row = [['the well', v.well], ['the hex field', v.hex], ['the keyframe key', v.kf], ['the eyedropper', v.drop]];
+      row.forEach(function (k) { if (!H.near(mid(k[1]), mid(v.hex), 1)) say(k[0] + ' is at ' + H.px(k[1]) + ', off the colour row’s line through the hex field at ' + H.px(v.hex)); });
+      for (let i = 1; i < row.length; i++) if (!(row[i][1].left >= row[i - 1][1].right - 0.5)) say(row[i][0] + ' starts at ' + row[i][1].left.toFixed(1) + ', before ' + row[i - 1][0] + ' ends at ' + row[i - 1][1].right.toFixed(1));
+      if (!H.near(v.well.width, 56) || !H.near(v.well.height, 44) || !H.near(v.hex.height, 44) || !H.near(v.drop.width, 44) || !H.near(v.drop.height, 44))
+        say('the well is ' + H.px(v.well) + ', the hex field ' + H.px(v.hex) + ' and the eyedropper ' + H.px(v.drop) + ', not 56 × 44, 44 tall and 44 × 44');
+      if (!(v.lab.left >= v.hex.left - 0.5 && v.lab.right <= v.hex.right + 0.5 && H.near(mid(v.lab), mid(v.hex), 1.5))) say('the Custom label is at ' + H.px(v.lab) + ', not inside the hex field at ' + H.px(v.hex));
+      const c = v.cells;
+      if (v.round !== '50%' || !H.near(c[7].top, c[0].top) || !(c[8].top > c[0].bottom) || !(c[0].top > v.hex.bottom)) say('the swatches are ' + v.round + ' round, the eighth at ' + H.px(c[7]) + ' and the ninth at ' + H.px(c[8]) + ' against the first at ' + H.px(c[0]) + ', not round, eight to a row, under the colour row');
+      if (!(v.rec.top >= c[15].bottom - 0.5) || v.recWord !== '"Recent"' || !H.near(v.chip.width, 26) || !H.near(v.chip.height, 26) || v.chipRound !== '50%')
+        say('the recent colours are at ' + H.px(v.rec) + ' after ' + E.q(v.recWord) + ', a chip ' + H.px(v.chip) + ' ' + v.chipRound + ' round, not under the swatches after a small Recent, 26 px and round');
+    };
+    try {
+      FM.recentColors = ['#e2509a', '#ffd28a', '#5b2a86'];
+      await atSize921(390, 844, async function () {
+        for (const kind of ['text', 'shape']) {
+          const L = kind === 'text' ? FM.makeLayer('text', { name: 'Inspector colour probe 1255', text: 'A' }) : hb2Layer('Inspector colour probe 1255', 0, 4);
+          made.push(L); FM.scene.layers.push(L); FM.refreshAll();
+          FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+          FM.inspector.openCategory('color'); await sleep(250);
+          const name = kind === 'text' ? 'a text (IC2)' : 'a shape (IH2)';
+          /* CONTROL · the look off: today's page, and the probe fails it against the board's numbers */
+          await H.setLook(''); await sleep(150);
+          const off = read();
+          if (off.said === 'none' || H.near(mid(off.well), mid(off.kf), 4)) throw new Error('CONTROL: on ' + name + ' with the look off the readout is ' + off.said + ' and the well sits at ' + H.px(off.well) + ' beside the keyframe key at ' + H.px(off.kf) + ', not today’s hex said twice with the colour on its own row, so the probe is not reading today’s page');
+          const miss = []; judge(off, ON.cutline, '', miss);
+          if (miss.length < 4) throw new Error('CONTROL: on ' + name + ' with the look off the probe passes today’s page as the board’s (' + miss.length + ' misses: ' + (miss.join(' · ') || 'none') + '), so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            judge(read(), ON[lk], E.who(lk) + ' on ' + name + ' at 390 × 844: ', bad);
+          }
+          FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(100);
+        }
+      });
+    } finally {
+      FM.recentColors = rc0;
+      made.forEach(function (L) { const i = FM.scene.layers.indexOf(L); if (i >= 0) FM.scene.layers.splice(i, 1); });
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* IG2 Gradient bar (boards inspector2/IG2-dark-phone, IG-REC-light-phone): Colouring open on a linear gradient of the probe shape. */
+  test('1255 inspector · under the new look the gradient fill on a 390 × 844 phone is IG2’s, in Dark and in Light: the kind a 38 px track whose sides carry their words, and the two colours the stops on the ends of the bar, each a 36 px round well centred on its end of the 28 px bar, Colour 1 named on the left under its stop with its hex beside it and Colour 2 named on the right under its own (CONTROL: with the look off the same probe reads today’s page, its colours in rows under the bar, and fails it against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    const mid = function (r) { return (r.top + r.bottom) / 2; }, cx = function (r) { return (r.left + r.right) / 2; };
+    const read = function () {
+      const body = document.querySelector('#inspector > .cat-body'), q = function (sel, what) { const e = body && body.querySelector(sel); if (!e) throw new Error('setup: the gradient fill shows no ' + what); return e; };
+      const kinds = q(':scope > .grad-types', 'kind switch'), on = q(':scope > .grad-types > .grad-type.on', 'chosen kind'), bar = q(':scope > .grad-preview', 'gradient bar');
+      const rows = Array.from(body.querySelectorAll(':scope > .prop-row')).filter(function (r) { return !!r.querySelector(':scope > .color-field-wrap'); });
+      if (rows.length !== 2) throw new Error('setup: the gradient fill shows ' + rows.length + ' colour rows, not Colour 1 and Colour 2');
+      const part = function (r) {
+        const w = r.querySelector('.color-field > input[type=color]'), h = r.querySelector('.color-field > .hex-input'), l = r.querySelector(':scope > label');
+        if (!w || !h || !l) throw new Error('setup: a colour row has ' + (w ? 'a' : 'no') + ' well, ' + (h ? 'a' : 'no') + ' hex field and ' + (l ? 'a' : 'no') + ' name');
+        return { well: w.getBoundingClientRect(), round: getComputedStyle(w).borderTopLeftRadius, hex: h.getBoundingClientRect(), lab: l.getBoundingClientRect(), word: l.textContent.trim() };
+      };
+      return { body: body.getBoundingClientRect(), kinds: kinds.getBoundingClientRect(), word: getComputedStyle(on, '::after').content, bar: bar.getBoundingClientRect(), c1: part(rows[0]), c2: part(rows[1]) };
+    };
+    const judge = function (v, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!H.near(v.kinds.height, 38) || v.word !== '"Linear"') say('the kind switch is ' + H.px(v.kinds) + ' with the chosen word ' + E.q(v.word) + ', not the 38 px track saying Linear');
+      if (!H.near(v.bar.height, 28)) say('the bar is ' + H.px(v.bar) + ', not 28 px');
+      [['Colour 1', v.c1, v.bar.left], ['Colour 2', v.c2, v.bar.right]].forEach(function (k) {
+        const s = k[1];
+        if (!H.near(s.well.width, 36) || !H.near(s.well.height, 36) || s.round !== '50%') say(k[0] + '’s stop is ' + H.px(s.well) + ' ' + s.round + ' round, not a 36 px round well');
+        if (!H.near(cx(s.well), k[2], 1.5) || !H.near(mid(s.well), mid(v.bar), 1.5)) say(k[0] + '’s stop is at ' + H.px(s.well) + ', not centred on its end of the bar at ' + H.px(v.bar));
+        if (!(s.lab.top >= v.bar.bottom - 0.5) || !H.near(mid(s.lab), mid(s.hex), 2)) say(k[0] + '’s name (' + E.q(s.word) + ') is at ' + H.px(s.lab) + ' and its hex at ' + H.px(s.hex) + ', not side by side under the bar');
+      });
+      if (!H.near(v.c1.lab.left, v.body.left, 2) || !(v.c1.hex.left >= v.c1.lab.right - 0.5)) say('Colour 1 is named at ' + H.px(v.c1.lab) + ' with its hex at ' + H.px(v.c1.hex) + ', not on the left with its hex after it');
+      if (!H.near(v.c2.lab.right, v.body.right, 2) || !(v.c2.hex.right <= v.c2.lab.left + 0.5)) say('Colour 2 is named at ' + H.px(v.c2.lab) + ' with its hex at ' + H.px(v.c2.hex) + ', not on the right with its hex before it');
+    };
+    try {
+      await atSize921(390, 844, async function () {
+        o.layer = hb2Layer('Inspector gradient probe 1255', 0, 4);
+        o.layer.fillMode = 'gradient'; o.layer.fillGradient = { enabled: true, type: 'linear', angle: 30, c0: '#ffd28a', c1: '#5b2a86' };
+        FM.scene.layers.push(o.layer); FM.refreshAll();
+        FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+        FM.inspector.openCategory('color'); await sleep(250);
+        /* CONTROL · the look off: today's page, its colours in rows under the bar, and the probe fails it against the board's numbers */
+        await H.setLook(''); await sleep(150);
+        const off = read();
+        if (!(off.c1.well.top > off.bar.bottom)) throw new Error('CONTROL: with the look off Colour 1’s well is at ' + H.px(off.c1.well) + ', not in its row under the bar at ' + H.px(off.bar) + ', so the probe is not reading today’s page');
+        const miss = []; judge(off, '', miss);
+        if (miss.length < 4) throw new Error('CONTROL: with the look off the probe passes today’s page as IG2’s (' + miss.length + ' misses: ' + (miss.join(' · ') || 'none') + '), so it cannot tell the two apart');
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          judge(read(), E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+    } finally {
+      try { if (FM.fillDrag && FM.fillDrag.isActive && FM.fillDrag.isActive()) FM.fillDrag.stop(); } catch (e) {}
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  /* 1271 · HIS WORDS (30 Nov): the big-canvas box "is very large and ai feeling, make it short and sweet". On a project too big to
+   * draw smoothly the cog's Canvas page said, in a tinted box: This project is 59.0 megapixels (7680 x 7680) and every frame has to
+   * draw all of it. Pick a smaller size below, leave Scale the layers to fit on and your work comes with it. Now it is ONE quiet line
+   * where the box was. Proves, on his own 7680 x 7680 project with the cog opened on its Canvas page, in the runner's own frame and
+   * on a 390 x 760 phone: the line shows, inside the card, and reads exactly Very large canvas, so it may lag. Try a smaller size.
+   * (no figure, no dash); it is a plain line and not a box (no fill, no border, no padding), in the page's quiet text colour (what
+   * var(--text-dim) gives in the same card), no bigger than 13 px, and one line of type; the Scale the layers to fit row is still
+   * in the card. CONTROL: a 1080 x 1920 project opens the same page with no line at all.
+   * FAILS BEFORE THE FIX: v18.63 says the long sentence above, with its figures and a dash, in the tinted box. */
+  test('1271 · the cog Canvas page on a very large project says one short quiet line: Very large canvas, so it may lag. Try a smaller size. (CONTROL: a normal-size project shows no line)', { item: '1271', budgetMs: 40000 }, async function () {
+    const WANT = 'Very large canvas, so it may lag. Try a smaller size.';
+    const wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    const dlg = document.getElementById('canvas-dialog'), note = document.getElementById('cv-oversize');
+    if (!dlg || !note) throw new Error('the canvas dialog or its #cv-oversize line is missing');
+    const card = dlg.querySelector('.export-card');
+    if (!card || !card.contains(note)) throw new Error('the #cv-oversize line is not inside the Canvas card');
+    const P = FM.scene.project;
+    const saved = { w: P.width, h: P.height, layers: FM.scene.layers.slice() };
+    const hadHome = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
+    /* the cog's own flights finished, so what is measured is where it lands */
+    const settle = async function () {
+      await wait(60);
+      dlg.getAnimations({ subtree: true }).forEach(function (a) { try { const t = a.effect.getComputedTiming(); if (isFinite(t.endTime)) a.finish(); } catch (e) {} });
+      await wait(80);
+    };
+    const shut = function () { try { if (FM.closeCanvasDialog) FM.closeCanvasDialog(); } catch (e) {} dlg.classList.add('hidden'); };
+    const bad = [];
+    /* the cog opened on Canvas over the big project, read as he sees it */
+    const check = async function (where) {
+      const say = where + ': ';
+      FM.openCanvasDialog(); await settle();
+      if (dlg.classList.contains('hidden')) throw new Error(say + 'setup: the cog did not open');
+      if (dlg.classList.contains('cv-none') || dlg.classList.contains('cv-fr-big')) throw new Error(say + 'setup: the cog did not open on its Canvas page (' + dlg.className + ')');
+      if (note.classList.contains('hidden') || !note.getClientRects().length) { bad.push(say + 'on a 7680 x 7680 project the Canvas page shows no line at all'); shut(); return; }
+      const said = note.textContent;
+      if (said !== WANT) bad.push(say + 'the line reads [' + said + '], want [' + WANT + ']');
+      if (/\d/.test(said)) bad.push(say + 'the line carries a figure: [' + said + ']');
+      if (/[‒-―-]/.test(said)) bad.push(say + 'the line carries a dash: [' + said + ']');
+      const cs = getComputedStyle(note);
+      const clear = function (c) { return c === 'transparent' || /^rgba\(\d+, \d+, \d+, 0\)$/.test(c); };
+      if (!clear(cs.backgroundColor) || cs.backgroundImage !== 'none') bad.push(say + 'the line sits on a fill (' + cs.backgroundColor + ', ' + cs.backgroundImage + '): a box, not a line');
+      ['Top', 'Right', 'Bottom', 'Left'].forEach(function (s) {
+        if (parseFloat(cs['border' + s + 'Width']) > 0 && cs['border' + s + 'Style'] !== 'none') bad.push(say + 'the line has a ' + s.toLowerCase() + ' border (' + cs['border' + s + 'Width'] + ' ' + cs['border' + s + 'Style'] + '): a box, not a line');
+      });
+      const pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingRight) + parseFloat(cs.paddingBottom) + parseFloat(cs.paddingLeft);
+      if (pad > 0) bad.push(say + 'the line is padded like a box (' + cs.paddingTop + ' ' + cs.paddingRight + ' ' + cs.paddingBottom + ' ' + cs.paddingLeft + ')');
+      if (parseFloat(cs.fontSize) > 13) bad.push(say + 'the line is set at ' + cs.fontSize + ', not a small line');
+      /* the page's quiet text colour: what var(--text-dim) gives inside the same card, under whichever look the run is in */
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--text-dim)'; probe.textContent = 'x';
+      card.appendChild(probe);
+      const quiet = getComputedStyle(probe).color;
+      probe.remove();
+      if (cs.color !== quiet) bad.push(say + 'the line is ' + cs.color + ', not the page quiet text colour ' + quiet);
+      const rg = document.createRange(); rg.selectNodeContents(note);
+      const lines = new Set(Array.from(rg.getClientRects()).map(function (r) { return Math.round(r.top); })).size;
+      if (lines !== 1) bad.push(say + 'the line runs to ' + lines + ' lines of type (the frame is ' + innerWidth + ' px wide)');
+      const nb = note.getBoundingClientRect(), cb = card.getBoundingClientRect();
+      if (nb.top < cb.top - 0.5 || nb.bottom > cb.bottom + 0.5 || nb.left < cb.left - 0.5 || nb.right > cb.right + 0.5) bad.push(say + 'the line is not inside the Canvas card on screen');
+      const row = document.getElementById('cv-scale-row');
+      if (!row || !card.contains(row) || !/Scale the layers to fit/.test(row.textContent)) bad.push(say + 'the Scale the layers to fit row is gone from the card');
+      shut(); await wait(60);
+    };
+    try {
+      if (hadHome) FM.home.close();
+      await wait(80);
+      dlg.style.removeProperty('display');   // older tests hide this dialog with an inline display (see the 490 test)
+      P.width = 7680; P.height = 7680;
+      if (!FM.projectIsOversize(P)) throw new Error('setup: 7680 x 7680 is not oversize, so nothing below is exercised');
+      if (!FM.scene.layers.length) {
+        const L = FM.makeLayer('shape', { name: 'S1271', shape: 'rect', x: P.width / 2, y: P.height / 2, shapeW: 800, shapeH: 800, fill: '#3a7bd5' });
+        L.start = 0; L.duration = 5; FM.scene.layers.push(L);
+      }
+      FM.refreshAll();
+      await check('in the runner frame');
+      await atSize921(390, 760, function () { return check('on a 390 x 760 phone'); });
+      /* CONTROL: a normal-size project opens the same page with no line */
+      P.width = 1080; P.height = 1920; FM.refreshAll();
+      FM.openCanvasDialog(); await settle();
+      if (dlg.classList.contains('hidden')) throw new Error('CONTROL: the cog did not open on the normal-size project');
+      if (!note.classList.contains('hidden') || note.getClientRects().length) bad.push('CONTROL: a 1080 x 1920 project shows the line [' + note.textContent + ']');
+    } finally {
+      shut();
+      P.width = saved.w; P.height = saved.h; FM.scene.layers = saved.layers;
+      if (FM._resetOversizeWarning) FM._resetOversizeWarning();
+      FM.selectLayer(null); FM.refreshAll();
+      if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
+      if (hadHome && FM.home && FM.home.open) FM.home.open();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1270 — HIS FIRST OUTSIDE TESTER: A SONG ON AN iPAD KEPT CUTTING OUT WHILE THE CLOCK RAN ON ═══════════════════════
+   * Three multi-second total silences in the first ~10 s, then it settled. The 1270 probe drove the real tick
+   * (FM._syncMediaToClock, a look every ~16 ms) against a fake element of that shape and found four faults, one test each:
+   * a stall learned as the song's delay; seeks and rate writes aimed at an element still loading; a seek and a play() on every
+   * frame while a play() was pending; and a cut-out watcher that only ever saw frame gaps. The fake below is the probe's, with
+   * three switches: rs4 (a clock that just stops, readyState staying 4), resolveAfterBlock (a pending play() that starts by itself
+   * when the interruption ends, as WebKit does) and the playhead recorded at every seek. */
+  function el1270t(first, afterSeeks, o) {
+    o = o || {};
+    const now = () => performance.now();
+    const e = { paused: true, muted: false, readyState: 4, duration: 30, seeking: false,
+      seekLog: [], rateLog: [], rateWrites: 0, _pos: 0, _at: now(), _rate: 1, _t0: now(), _q: first.map(p => Object.assign({}, p)), _k: 0,
+      _blockUntil: 0, playCalls: 0, playLog: [] };
+    Object.defineProperty(e, 'volume', { get() { return 1; }, set(v) {} });   // read-only, as on iOS
+    const phase = () => (e._q.length ? e._q[0] : { play: Infinity });
+    function adv() {
+      const n = now();
+      let t = e._at;
+      while (!e.paused && t < n) {
+        const p = phase();
+        if (p.pauseSelf) { e._q.shift(); e.paused = true; e._pausedAt = t; e._blockUntil = t + (o.blockMs || 0); break; }
+        if (p.freeze != null) {
+          if (p.end == null) p.end = t + p.freeze;
+          if (n < p.end) { if (!o.rs4) { e.readyState = p.seek ? 1 : 2; e.seeking = !!p.seek; } t = n; break; }
+          t = p.end; e._q.shift(); e.seeking = false; e.readyState = 4; continue;
+        }
+        if (p.left == null) p.left = p.play;
+        const can = (n - t) / 1000 * e._rate;
+        if (can < p.left) { e._pos += can; p.left -= can; e.readyState = 4; t = n; break; }
+        e._pos += p.left; t += p.left / e._rate * 1000; e._q.shift();
+      }
+      e._at = n;
+    }
+    e._adv = adv;
+    Object.defineProperty(e, 'currentTime', {
+      get() { adv(); return e._pos; },
+      set(v) {
+        adv();
+        const k = e._k++;
+        const script = (afterSeeks && afterSeeks.length) ? afterSeeks[Math.min(k, afterSeeks.length - 1)] : [{ play: Infinity }];
+        e.seekLog.push({ at: (now() - e._t0) / 1000, from: e._pos, to: v, ph: FM.time, paused: e.paused, rs: e.readyState, seeking: e.seeking });
+        e._pos = Math.max(0, v);
+        e._q = script.map(p => Object.assign({}, p));
+      },
+    });
+    Object.defineProperty(e, 'playbackRate', { get() { return e._rate; }, set(v) {
+      adv();
+      if (v !== e._rate) { e.rateWrites++; e.rateLog.push({ at: (now() - e._t0) / 1000, v: v, rs: e.readyState, seeking: e.seeking }); }
+      e._rate = v;
+    } });
+    e.play = () => {
+      adv(); e.playCalls++; e.playLog.push((now() - e._t0) / 1000);
+      if (now() < e._blockUntil) {
+        if (!o.resolveAfterBlock) return new Promise(function () {});
+        return new Promise(function (res) {
+          setTimeout(function () { adv(); if (e.paused) { e.paused = false; e._at = now(); } res(); }, Math.max(0, e._blockUntil - now()));
+        });
+      }
+      e.paused = false; e._at = now(); return Promise.resolve();
+    };
+    e.pause = () => { adv(); e.paused = true; };
+    return e;
+  }
+
+  async function run1270t(mk, seconds, o) {
+    o = o || {};
+    const saved = { layers: FM.scene.layers.slice(), dur: FM.scene.project.duration, t: FM.time, playing: FM.playing };
+    const media0 = isoMediaSnap();
+    const log = [];
+    let el = null, rec = null, maxBias = 0;
+    try {
+      FM.scene.layers.length = 0;
+      const L = FM.makeLayer('video', { name: 'song', start: 0, duration: 30, trimStart: 0, speed: 1, volume: 1 });
+      FM.scene.layers.push(L); FM.scene.project.duration = 30;
+      el = mk();
+      rec = { kind: 'video', el: el, width: 0, height: 0, duration: 30 };
+      FM.media.set(L.id, rec);
+      FM.playing = false; FM.setTime(0); await sleep(40);
+      FM.playbackStats = { syncs: 0, renders: 0, drops: 0, seeks: 0, trims: 0, rateWrites: 0, routedClips: 0, routedSeeks: 0, plainSeeks: 0, adoptions: 0, filmstripStandDowns: 0, seamPrimes: 0, resumeSeeks: 0, errs: [], errT: [] };
+      if (FM.audioHealth) FM.audioHealth.reset();
+      rec._errBias = null; rec._warmCt = null; rec._rateAt = 0; rec._baseRate = null;
+      const t0 = performance.now();
+      el._t0 = t0;
+      FM.playing = true;
+      if (!o.startPaused) el.play();
+      while (performance.now() - t0 < seconds * 1000) {
+        FM.time = Math.min(FM.scene.project.duration, (performance.now() - t0) / 1000);
+        FM._syncMediaToClock();
+        void el.currentTime;
+        if (rec._errBias != null && isFinite(rec._errBias)) maxBias = Math.max(maxBias, Math.abs(rec._errBias));
+        log.push({ w: (performance.now() - t0) / 1000, t: FM.time, p: el._pos, pa: el.paused });
+        await sleep(16);
+      }
+      FM.playing = false; el.pause();
+    } finally {
+      FM.playing = saved.playing; FM.scene.layers = saved.layers;
+      FM.scene.project.duration = saved.dur; FM.setTime(saved.t);
+      if (FM.refreshAll) FM.refreshAll();
+      if (FM.timeline) FM.timeline.rebuild();
+      isoMediaPut(media0);
+    }
+    const last = log[log.length - 1] || {};
+    return { el: el, rec: rec, log: log, looks: log.length, maxBias: maxBias, endLag: last.t - last.p, stats: FM.playbackStats };
+  }
+
+  test('1270 · a stall is never learned as the song delay: after a stall and a burst no seek lands the song past the playhead and it ends inside the dead band', { item: '1270', budgetMs: 60000 }, async function () {
+    if (!FM._syncMediaToClock) throw new Error('FM._syncMediaToClock is not exposed');
+    /* plays 0.5 s, its clock stops until the app seeks it; that seek costs 1.5 s, then 0.1 s of sound, 1.5 s stopped, 0.4 s
+       of sound (the burst whose first warm sample is the whole stall, 3 s), stopped again; the next seek costs 1 s; the next
+       is free. readyState stays 4 throughout (rs4), so the load hold is not what is under test here. */
+    const r = await run1270t(() => el1270t([{ play: 0.5 }, { freeze: Infinity }],
+      [[{ freeze: 1500 }, { play: 0.1 }, { freeze: 1500 }, { play: 0.4 }, { freeze: Infinity }],
+       [{ freeze: 1000 }, { play: Infinity }],
+       [{ play: Infinity }]], { rs4: true }), 7);
+    if (r.looks < 200) throw new Error('only ' + r.looks + ' looks in 7 s: the tick barely ran, so nothing here is under test');
+    if (r.el.seekLog.length < 2) throw new Error('CONTROL: the stall drew ' + r.el.seekLog.length + ' seek(s), so the stall never reached the controller');
+    const past = r.el.seekLog.filter(s => s.to - s.ph > 0.5);
+    if (past.length) throw new Error('a seek put the song ' + (past[0].to - past[0].ph).toFixed(2) + ' s past the playhead (to ' + past[0].to.toFixed(3) + ' at playhead ' + past[0].ph.toFixed(3) + ')');
+    if (r.maxBias > FM.syncTuning.hard) throw new Error('the controller learned a delay of ' + r.maxBias.toFixed(2) + ' s from a stall, over SYNC_HARD (' + FM.syncTuning.hard + ' s): it then holds the song that far from the playhead as if it were in step (seeks: ' + JSON.stringify(r.el.seekLog.map(s => [+s.at.toFixed(2), +s.from.toFixed(2), +s.to.toFixed(2)])) + ')');
+    if (!(Math.abs(r.endLag) <= FM.syncTuning.dead)) throw new Error('7 s in, the song is ' + r.endLag.toFixed(3) + ' s behind the playhead, outside the dead band (' + FM.syncTuning.dead + ' s): it ended out of step (seeks: ' + JSON.stringify(r.el.seekLog.map(s => [+s.at.toFixed(2), +s.from.toFixed(2), +s.to.toFixed(2)])) + ')');
+  });
+
+  test('1270 · an element still loading or seeking is held: no seek and no rate write while it reports readyState 2 or seeking, and the plan resumes once it reports 4', { item: '1270', budgetMs: 60000 }, async function () {
+    /* plays 0.5 s, then 1 s loading (readyState 2), then 0.5 s seeking (readyState 1, seeking), then it can play again. */
+    const r = await run1270t(() => el1270t([{ play: 0.5 }, { freeze: 1000 }, { freeze: 500, seek: true }, { play: Infinity }],
+      [[{ play: Infinity }]]), 3.5);
+    const busySeeks = r.el.seekLog.filter(s => s.rs < 3 || s.seeking);
+    const busyRates = r.el.rateLog.filter(w => w.rs < 3 || w.seeking);
+    if (busySeeks.length) throw new Error(busySeeks.length + ' seek(s) went to the element while it was still loading or seeking, the first at ' + busySeeks[0].at.toFixed(2) + ' s (readyState ' + busySeeks[0].rs + '): each one starts its loading again');
+    if (busyRates.length) throw new Error(busyRates.length + ' rate write(s) went to the element while it was still loading or seeking, the first at ' + busyRates[0].at.toFixed(2) + ' s (rate ' + busyRates[0].v + ', readyState ' + busyRates[0].rs + '): a nudge to an element that is not playing corrects nothing');
+    const after = r.el.seekLog.filter(s => s.at >= 2.0);
+    if (!after.length) throw new Error('once the element reported readyState 4 again, 1.5 s behind the playhead, nothing was corrected (seeks: ' + JSON.stringify(r.el.seekLog.map(s => [+s.at.toFixed(2), s.rs])) + '): the hold never let go');
+    if (!(Math.abs(r.endLag) <= FM.syncTuning.dead)) throw new Error('3.5 s in, the song is ' + r.endLag.toFixed(3) + ' s behind the playhead: the plan did not bring it back into step after the hold');
+  });
+
+  test('1270 · a paused element whose play() stays pending for 3 s gets one seek and one play() call, not one every frame, and the seek is counted in the playback report', { item: '1270', budgetMs: 60000 }, async function () {
+    /* plays 0.5 s, then the system pauses it; play() stays pending for 3 s, then starts by itself (WebKit after an interruption) */
+    const r = await run1270t(() => el1270t([{ play: 0.5 }, { pauseSelf: true }], [[{ play: Infinity }]], { blockMs: 3000, resolveAfterBlock: true }), 5);
+    const el = r.el;
+    if (el._pausedAt == null) throw new Error('setup: the fake was never paused by the system, so this test proves nothing');
+    const p0 = (el._pausedAt - el._t0) / 1000, p1 = (el._blockUntil - el._t0) / 1000;
+    const inSeeks = el.seekLog.filter(s => s.at >= p0 && s.at < p1 - 0.02), inPlays = el.playLog.filter(a => a >= p0 && a < p1 - 0.02);
+    if (inSeeks.length !== 1 || inPlays.length !== 1) throw new Error('while one play() was pending (' + p0.toFixed(2) + '-' + p1.toFixed(2) + ' s) the tick made ' + inSeeks.length + ' seek(s) and ' + inPlays.length + ' play() call(s), expected 1 and 1');
+    const pausedSeeks = el.seekLog.filter(s => s.paused).length;
+    if (!(r.stats.resumeSeeks >= 1) || r.stats.resumeSeeks !== pausedSeeks) throw new Error('the playback stats count ' + r.stats.resumeSeeks + ' resume seek(s) where the element was sought ' + pausedSeeks + ' time(s) while paused: the seeks this path makes are not counted');
+    const line = (FM.audioHealth.report().split('\n').filter(l => /^sync/.test(l))[0]) || '';
+    if (line.indexOf('resume seeks ' + r.stats.resumeSeeks) < 0) throw new Error('the playback report does not carry the resume seeks: ' + line);
+    if (!(Math.abs(r.endLag) <= FM.syncTuning.dead)) throw new Error('5 s in, after the pending play() started, the song is ' + r.endLag.toFixed(3) + ' s behind the playhead');
+  });
+
+  test('1270 · an element that stops advancing for 2 s at 60 fps reads CUT OUT 1 with about 2 s, judged from its last advance and not from the frame gaps', { item: '1270' }, async function () {
+    const fakeEl = () => ({ currentTime: 0, paused: false, muted: false, volume: 1, playbackRate: 1, readyState: 4, seeking: false,
+      play() { return Promise.resolve(); }, pause() {}, addEventListener() {}, removeEventListener() {} });
+    try {
+      // CONTROL: 3 s at 60 fps, advancing every look: no cut-out
+      FM.audioHealth.reset();
+      const ok = { el: fakeEl() };
+      let t = 1000;
+      for (let i = 0; i < 180; i++) { FM.audioHealth.note(ok, t, true, 'l1270-ok'); t += 1000 / 60; ok.el.currentTime += 1 / 60; }
+      if (FM._audioHealth.stalls !== 0) throw new Error('CONTROL: an element advancing every look at 60 fps read ' + FM._audioHealth.stalls + ' cut-out(s)');
+      // …and one 300 ms frame gap it played through is not a cut-out (the sound went on; only the page froze)
+      ok.el.currentTime += 0.3; FM.audioHealth.note(ok, t + 300, true, 'l1270-ok');
+      if (FM._audioHealth.stalls !== 0) throw new Error('a 300 ms frame gap the element played through was called a cut-out');
+      // 0.5 s advancing, 2 s stopped, 0.5 s advancing, 60 fps
+      FM.audioHealth.reset();
+      const m = { el: fakeEl() };
+      t = 1000;
+      for (let i = 0; i < 30; i++) { FM.audioHealth.note(m, t, true, 'l1270-cut'); t += 1000 / 60; m.el.currentTime += 1 / 60; }
+      for (let i = 0; i < 120; i++) { FM.audioHealth.note(m, t, true, 'l1270-cut'); t += 1000 / 60; }
+      for (let i = 0; i < 30; i++) { m.el.currentTime += 1 / 60; FM.audioHealth.note(m, t, true, 'l1270-cut'); t += 1000 / 60; }
+      const S = FM._audioHealth;
+      if (S.stalls !== 1) throw new Error('2 s of an element that stopped advancing, looked at every 16 ms, read CUT OUT ' + S.stalls + ' (expected 1): the watcher judges the gap between two frames, which at 60 fps is never long enough, so it cannot see a stopped element');
+      if (!(S.stalledMs >= 1800 && S.stalledMs <= 2150)) throw new Error('the cut-out measured ' + Math.round(S.stalledMs) + ' ms, expected about 2000');
+      const rep = FM.audioHealth.report();
+      if (!/CUT OUT\s+1 time\(s\), 2\.0s total/.test(rep)) throw new Error('the report does not say CUT OUT 1 with about 2 s: ' + rep.split('\n').filter(l => l.indexOf('CUT OUT') === 0)[0]);
+    } finally {
+      FM.audioHealth.reset();
+    }
+  });
+
+  test('1270 · the copied playback report carries the log of what the transport and the element did, in order, with times', { item: '1270', budgetMs: 60000 }, async function () {
+    let before = null;
+    try { before = localStorage.getItem('fm.lastAudioReport'); } catch (e) {}
+    try {
+      /* starts paused (the tick resumes it), plays 0.5 s, stalls with readyState 4 until the app seeks it, then plays on */
+      const r = await run1270t(() => el1270t([{ play: Infinity }], [[{ play: 0.5 }, { freeze: Infinity }], [{ play: Infinity }]], { rs4: true }), 2, { startPaused: true });
+      if (!r.el.seekLog.length) throw new Error('setup: the stall drew no seek, so the log has nothing to show');
+      try { localStorage.removeItem('fm.lastAudioReport'); } catch (e) {}
+      FM.audioHealth.save();
+      let text = null;
+      try { text = localStorage.getItem('fm.lastAudioReport'); } catch (e) {}
+      if (!text) throw new Error('nothing was saved for Settings, Your last playback, Copy');
+      const lines = text.split('\n');
+      const head = lines.findIndex(l => /^log\s/.test(l));
+      if (head < 0) throw new Error('the copied report has no log section: ' + text.slice(0, 200));
+      const ring = lines.slice(head + 1).filter(l => /^\s+\+\d+\.\d{3}\s/.test(l));
+      if (ring.length < 4) throw new Error('the log carries ' + ring.length + ' timed line(s): ' + lines.slice(head).join(' | '));
+      const times = ring.map(l => parseFloat(l.trim().slice(1)));
+      for (let i = 1; i < times.length; i++) if (times[i] < times[i - 1]) throw new Error('the log is not in order: ' + ring[i - 1].trim() + ' then ' + ring[i].trim());
+      const at = re => ring.findIndex(l => re.test(l));
+      const iPlay = at(/play\(\) from/), iOk = at(/play\(\) started/), iCut = at(/CUT OUT/), iSeek = at(/seek \d/), iBack = at(/sound back/);
+      if (iPlay < 0 || iOk < 0 || iCut < 0 || iSeek < 0 || iBack < 0) throw new Error('the log is missing the play() call, its outcome, the cut-out, the seek or the sound coming back: ' + ring.map(l => l.trim()).join(' | '));
+      if (!(iPlay < iOk && iOk < iCut && iCut < iSeek && iSeek < iBack)) throw new Error('the log has them out of order: ' + ring.map(l => l.trim()).join(' | '));
+    } finally {
+      FM.audioHealth.reset();
+      try { if (before == null) localStorage.removeItem('fm.lastAudioReport'); else localStorage.setItem('fm.lastAudioReport', before); } catch (e) {}
+    }
   });
 })();

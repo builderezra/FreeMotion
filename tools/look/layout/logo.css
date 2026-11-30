@@ -27,10 +27,20 @@ html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-wm { di
   -webkit-mask-position: 0 0; mask-position: 0 0;
   -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat; }
 html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand-wm > .hm-brand-img { display: block; width: 100%; height: 100%; max-width: none; min-width: 0; opacity: 0; filter: none; }
+/* #1255, HIS WORDS (30 Nov, 12:54): "The title at the top is still the old one doesn't have the new font or it still has the old logo
+   in it". So beside the tile the name is the text FreeMotion in the look's face, as the HP2 board set it (home2/HP2-dark-phone: its
+   .wm, Newsreader 500 at -0.02em, 25 px on a phone, Free upright and Motion italic), in the look's ink, where the masked wordmark
+   picture was; the picture's wrapper is not drawn under the look. The name's span carries the hidden attribute, so with the look off
+   it is never drawn and today's top bar is what it was. On a computer it is 28 px, the board's 25 grown as the tile grows (30 to 34). */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-wm { display: none; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-name { display: block; flex: none; min-width: 0; margin: 0; padding: 0; white-space: nowrap;
+  color: var(--n-t1); font-family: var(--font-display); font-style: normal; font-weight: 500; font-size: 28px; line-height: 1; letter-spacing: -0.02em; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-name > i { font-style: italic; font-weight: 500; }
 
 @media (max-width: 700px) {
   /* --hm-lk is the width of the two together; every size below is the board's own share of it */
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-top > .hm-brand { --hm-lk: min(167px, calc(100vw - 200px)); width: var(--hm-lk); gap: calc(var(--hm-lk) * 9 / 167); }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-tile { width: calc(var(--hm-lk) * 30 / 167); height: calc(var(--hm-lk) * 30 / 167); }
   html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-wm { width: calc(var(--hm-lk) * 128 / 167); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-brand > .hm-brand-name { font-size: calc(var(--hm-lk) * 25 / 167); }
 }

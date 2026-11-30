@@ -1,0 +1,144 @@
+/* tools/look/layout/text-audio.css: TEXT AND CAPTIONS, AND AUDIO, IN THE NEW LOOK (#1255; 1255-PICKS.md 3.9 and 3.6).
+   Phone first, in Dark and Light. Every control is today's, built by today's code (js/captions.js, js/inspector.js,
+   js/audio-fx-browser.js): only the shape and the paint move, and with the preview Off nothing here is even fetched.
+
+   TEXT AND CAPTIONS (3.9)
+     - CAPTIONS IN THE INSPECTOR (CI3, text/CI3-dark-phone and CI-REC-*; the same on a computer): Use as caption track is a
+       48 px row on the raised field with the strong hairline, its words 15 px at 600 in the first ink. Detect speech and its
+       scope are ONE 44 px control: the button on the left (the drawn DS3 picture at 22 px, the words 15 px at 600), a short
+       hairline between, and the scope on the right in 14 px at 500 in the second ink with a small drawn caret. The clip
+       picker that only the third scope asks for (One audio clip) drops under them inside the same control. The card's
+       explanation line goes (rule 14: "no explanation text"); a line that reports state stays.
+     - THE CAPTIONS EDITOR (CP2, text/CP2-dark-phone and CP-REC-*; the same on a computer): each cue is a card, 70 px, on the
+       raised field with a hairline and 9 px corners: its words first, 15 px at 500 in the first ink (an empty cue in the third
+       ink), its delete a quiet line cross (rose when a mouse is on it, rule 42); then its timing: the start, the lane and the
+       end. The start and end keep today's typed fields (32 px, on the ground with the strong hairline, the number 13.5 px).
+       The lane is today's drag-to-extend grip made wide: the text layer's lilac (the timeline's own colour for a text layer,
+       which a caption track is), with the handle at its END, which is what the grip has always moved (queue 575). Add cue at
+       playhead is a dashed 44 px row in the second ink.
+       NOT HERE: the lane cannot show each cue's place inside the clip from CSS (that needs two numbers per row from the
+       code), and the live row (the cue under the playhead) has no mark in today's list.
+     NOT HERE (code, not paint): TX2's composer row on the keyboard (Aa, the words, Done) and its style drawer, TF2's four
+     tabs, TFX2's text-first effects tabs and CQ2's two-row dock with Cue 1 / 2 inside the field. Each moves controls
+     between today's top bar, the dock and the Aa sheet, which a stylesheet cannot do properly (rule 20: "Don't take a
+     shortcut to making it look like that. Do it the proper way.").
+
+   AUDIO (3.6), on a phone (the audio effects sheet, #afx-browser.fxb-sheet, at 700 px and under):
+     - THE AUDIO TAB (MAU2: "Same as Visual"): the sheet, its close and search, its section titles, its category cards and
+       its tiles are the visual browser's (tools/look/layout/effects.css), written again for the audio sheet: B1r's sheet,
+       C2's cut-paper cards with each category's colour on its icon only (rule 22), the Voice card the full width when it is
+       the odd one out (MAU2 draws it wide).
+     - INSIDE A CATEGORY (MEQ2 and MVO2: "Three across"): M1's tiles, three across, 8 px apart, a card on the second surface
+       with a hairline and 12 px corners, the picture 4:3 with 6 px corners, the name 12.5 px at 600 under it.
+     - VOICE (MVO2): "Save this stack as a voice" (the same words) is the FIRST tile, dashed, in the second ink. Today's
+       Save button stands above the grid; the scroller becomes the grid and the voice grids give it their tiles
+       (display: contents), so the Save tile is the first cell without moving a node (with voices of his own, their
+       heading goes first, so the Save tile opens the row of his voices). While the name field is open it takes the full
+       width. The category colours are the visual browser's tokens: EQ blue, Space sage, Dynamics yellow, Character rose,
+       Voice the warm orange.
+     NOT HERE (code or art): Featured, Recents and Faves as strips (today's pager stays), hold to hear, the 52 animated audio
+     pictures, the sound pads (MSX2), recording on the timeline (MRV2), the audio react sheet (MAR2) and the computer's
+     category rail.
+   NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock), and none touches tools/look/layout/inspector.css's
+   general inspector look: every selector here starts at a captions or audio part. */
+
+/* ═══ CI3: captions in the inspector (every width) ═══ */
+html:root[data-ui="LOOK"][data-theme] .cat-body > .insp-hint:has(+ .cap-make) { display: none; }
+html:root[data-ui="LOOK"][data-theme] .cap-make { box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; height: 48px; min-height: 48px; margin-top: 8px; padding: 0 14px 0 13px; background: var(--n-field); border: 1px solid var(--n-line-strong); border-radius: 9px; box-shadow: none; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0; color: var(--n-t1); text-align: left; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .cap-detect { box-sizing: border-box; display: flex; flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 0; min-height: 44px; margin-top: 8px; padding: 0; background: var(--n-field); border: 1px solid var(--n-line-strong); border-radius: 9px; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] .cap-detect > .cap-detect-btn { order: -1; flex: 0 0 auto; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: auto; height: 42px; min-height: 0; margin: 0; padding: 0 14px 0 12px; background: transparent; border: 0; border-radius: 0; box-shadow: none; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0; color: var(--n-t1); white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .cap-detect > .cap-detect-btn .cap-detect-ic { width: 22px; height: 22px; }
+html:root[data-ui="LOOK"][data-theme] .cap-detect > :is(.cap-scope, .cap-src) { -webkit-appearance: none; appearance: none; box-sizing: border-box; min-width: 0; margin: 0; padding: 0 30px 0 13px; background-color: transparent; background-repeat: no-repeat; border: 0; border-radius: 0; box-shadow: none; font-size: 14px; font-weight: 500; line-height: 1; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+/* the scope: the right half, a 24 px hairline at its left edge (the split), and a small caret drawn in its own ink */
+html:root[data-ui="LOOK"][data-theme] .cap-detect > .cap-scope { order: 0; flex: 1 1 0; height: 42px; color: var(--n-t2);
+  background-image: linear-gradient(var(--n-line-strong), var(--n-line-strong)), linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-size: 1px 24px, 5px 5px, 5px 5px; background-position: left center, right 17px center, right 12px center; }
+/* the clip picker (only for One audio clip): the control's second line, under a hairline */
+html:root[data-ui="LOOK"][data-theme] .cap-detect > .cap-src { order: 1; flex: 1 0 100%; height: 43px; padding-left: 12px; border-top: 1px solid var(--n-line-strong); color: var(--n-t1);
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-size: 5px 5px, 5px 5px; background-position: right 17px center, right 12px center; }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] :is(.cap-make, .cap-detect > .cap-detect-btn, .cap-detect > .cap-scope, .cap-detect > .cap-src):hover { background-color: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] .cap-detect > .cap-detect-btn[disabled]:hover { background-color: transparent; }
+}
+
+/* ═══ CP2: the captions editor's cues (every width) ═══ */
+/* the Captions heading over the list in the Aa sheet: the look's small capitals (as the effects browser's section titles) */
+html:root[data-ui="LOOK"][data-theme] .cap-title { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] :is(.cap-host, .cap-list) { display: flex; flex-direction: column; gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] :is(.cap-host, .cap-list) > .cap-detect { margin: 0 0 2px; }
+html:root[data-ui="LOOK"][data-theme] :is(.cap-host, .cap-list) > .cap-row { box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; align-content: center; row-gap: 5px; column-gap: 0; min-height: 70px; padding: 0 4px 0 12px; background: var(--n-field); border: 1px solid var(--n-line); border-radius: 9px; }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-text { order: 0; flex: 1 1 0; box-sizing: border-box; display: block; min-width: 0; height: 30px; min-height: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; font-size: 15px; font-weight: 500; font-style: normal; line-height: 30px; color: var(--n-t1); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-text.cap-empty { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del { order: 1; flex: 0 0 auto; box-sizing: border-box; display: grid; place-items: center; width: 36px; height: 36px; margin: -3px 0; padding: 0; background: transparent; border: 0; border-radius: 6px; box-shadow: none; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del .fm-x-disc { fill: transparent; }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del .fm-x-cross { stroke: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del:hover .fm-x-disc { fill: transparent; }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del:hover .fm-x-cross { stroke: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-times { order: 2; flex: 1 0 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; }
+html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-time { order: 0; flex: 0 0 auto; box-sizing: border-box; width: 58px; height: 32px; padding: 0 4px; background: var(--n-bg); border: 1px solid var(--n-line-strong); border-radius: 6px; box-shadow: none; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--n-t1); text-align: center; }
+html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-time ~ .cap-time { order: 2; }
+/* the lane: the grip made wide, the text layer's lilac from its start to the handle at its end */
+html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-grip { order: 1; flex: 1 1 auto; position: relative; box-sizing: border-box; width: auto; min-width: 60px; height: 28px; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-grip > * { display: none; }
+html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-grip::before { content: ''; position: absolute; left: 0; right: 4px; top: 9px; height: 10px; border-radius: 5px; background: var(--n-cat-proc); }
+html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-grip::after { content: ''; position: absolute; right: 0; top: 3px; width: 10px; height: 22px; border-radius: 4px; background: var(--n-t1); box-shadow: 0 0 0 2px var(--n-field); }
+html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-grip:active { background: transparent; }
+html:root[data-ui="LOOK"][data-theme] .cap-add { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 44px; min-height: 44px; margin-top: 2px; padding: 0 12px; background: transparent; border: 1px dashed var(--n-line-strong); border-radius: 9px; box-shadow: none; font-size: 15px; font-weight: 500; line-height: 1; color: var(--n-t2); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] .cap-add:hover { border-color: var(--n-t3); color: var(--n-t1); background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-text:hover { color: var(--n-t1); background: transparent; }
+}
+
+/* ═══ AUDIO: the audio effects sheet on a phone (MAU2, MEQ2, MVO2) ═══ */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet { background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet > .fxb-top { gap: 8px; padding: 6px 10px 8px; background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet :is(.fxb-close, .fxb-search-btn) { box-sizing: border-box; width: 40px; height: 40px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-disc { fill: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-cross { stroke: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-sec-title { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview { background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-search-input { background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
+
+  /* C2 Cut Paper: the category cards, the Voice card the full width when it is the odd one out */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner { position: relative; box-sizing: border-box; aspect-ratio: auto; min-height: 116px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; padding: 12px 14px; text-align: left; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; color: var(--n-t1); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner::after { content: ''; position: absolute; right: 0; top: 0; width: 22.6px; height: 1px; background: var(--n-line); transform-origin: right top; transform: translateX(-16px) rotate(45deg) translateX(16px); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner:active { background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner-ico { position: absolute; right: 14px; top: 14px; width: 34px; height: 34px; margin: 0; opacity: 1; filter: none; color: var(--fxb-cc, var(--n-t2)); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner-ico > svg { width: 100%; height: 100%; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner-label { max-width: 100%; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 1.05; letter-spacing: -.015em; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner-count { font-size: 12px; font-weight: 500; color: var(--n-t2); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-cat="eq"] { --fxb-cc: var(--n-cat-blur); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-cat="space"] { --fxb-cc: var(--n-cat-matte); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-cat="dyn"] { --fxb-cc: var(--n-cat-drawing); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-cat="char"] { --fxb-cc: var(--n-cat-stylize); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-cat="voice"] { --fxb-cc: var(--n-cat-color); }
+
+  /* M1 inside a category: the header every sub-view shares, and the tiles three across */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-top { box-sizing: border-box; min-height: 50px; gap: 0; padding: 3px 4px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-title { text-align: center; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 21px; font-weight: 500; letter-spacing: -.01em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-top .fxb-back { min-width: 76px; min-height: 44px; padding: 0 4px 0 8px; text-align: left; font-size: 14px; font-weight: 600; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile { box-sizing: border-box; padding: 5px 5px 0; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile-name { padding: 7px 2px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star { top: 9px; right: 9px; box-sizing: border-box; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 15px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star.on { color: #f2c14e; }
+
+  /* MVO2: the Voice category, the Save tile first and dashed */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll:has(> .afxb-voice-savewrap) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-grid { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-title { grid-column: 1 / -1; margin: 8px 0 0; }
+  /* with voices of his own, their heading leads, so the Save tile opens the row of his voices */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-savewrap + .afxb-voice-title { order: -1; margin-top: 0; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-savewrap { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-savewrap:has(> .afxb-voice-saverow:not(.hidden)) { grid-column: 1 / -1; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save { flex: 1 1 auto; box-sizing: border-box; width: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; padding: 10px 8px; background: transparent; border: 1px dashed var(--n-line-strong); border-radius: 12px; box-shadow: none; font-size: 12.5px; font-weight: 600; line-height: 1.25; color: var(--n-t2); text-align: center; white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save:active { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-name { background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-ok { background: var(--n-accent); border: 0; border-radius: 9px; color: var(--n-on-accent); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-cancel { background: transparent; border: 1px solid var(--n-line-strong); border-radius: 9px; color: var(--n-t2); }
+}

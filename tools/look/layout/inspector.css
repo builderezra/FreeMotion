@@ -1,0 +1,197 @@
+/* tools/look/layout/inspector.css: THE INSPECTOR (a layer's settings panel) IN THE NEW LOOK (#1255; 1255-PICKS.md 3.7).
+   Phone first, Dark and Light. Every control, every card and every drawn icon is today's (rule 1): only the shape and the
+   paint move. js/inspector.js is shared with the Simple editor, so what is drawn here is drawn wherever that panel opens.
+     - THE CATEGORY BUTTONS (G1 Colour in the icon, boards inspector/G1-{dark,light}-phone, -desk; rule 22): each card the
+       tile surface (the second surface in Dark, the first in Light) in a thin ink hairline (the first ink at 13 in 100 in
+       Dark, 16 in Light), 12 px corners (9 on a computer, the desk board's), no ring, no shine, no glow, no shadow; the name
+       in the second ink. Each icon keeps
+       ITS OWN colours ("they should keep their colors, but only for the logo ... the outline around it should stay black
+       and white"): the gradients and fills it is drawn with, where today's look strips them to one ink (the tails' one-ink
+       rules for .cat-ico are gone for this reason). In Light each colour is darkened just to 3:1 on the paper, hue kept,
+       as G1's light board draws it (the values are tokens, --n-ci-*, in tokens-light.css; in Dark no token is set and each
+       colour is its own); the two discs of Mixing multiply instead of screen there, and Outline's slab is lighter. An icon
+       drawn in one ink (Captions and the rest) is today's accent from before the look, the board's cyan. On a phone the
+       card is 78 px tall, three to a row 8 px apart, the icon 26 px and the name 12.5 px at 500; a hover (a mouse only)
+       lifts the card to the tile's hover surface with a stronger hairline and the name to the first ink, the number stays
+       in the third ink (never vermilion, rule 41), and the keyboard's focus is the identity's ring.
+       The trim row above the cards (trim start, split, trim end, or move and extend off the clip) is the same tile: 40 px.
+       Not here: the PC's tile planner (js/tilefit.js) keeps sizing the cards on a computer; only their paint is G1's there.
+     - OUTLINE & SHADOWS ON A PHONE (IO1 Today's pages, polished, boards inspector2/IO1-dark-phone, inspector3/IO1-light-phone):
+       today's pages (#1243 F7: one feature's page at a time, its head on top, the switcher of the same pictures at the bottom)
+       in the board's shape. The head 56 px with no line under it: back a 44 px button with the drawn chevron (rule 17: today's
+       typed sign is hidden), the name on the left, 17 px at 600 in the first ink, under the small Outline & Shadows in the
+       third ink, and the on/off switch the board's 40 x 24 track with an 18 px knob (on, the vermilion of rule 41: "switches
+       that are on"; the board's ink is overruled by it). The switcher is one well (the tile's surface in the hairline, 12 px
+       corners, 4 px in) holding the five features 58 px tall, 4 px apart, their pictures 36 x 23 and their names 11.5 px; the
+       open one a soft chip with a thin ring (rule 11, never vermilion), a feature that is on a 6 px dot in the support green.
+       The rows of a page are today's, painted by the ruler's paint (tools/look/layout/effects.css, M6r). The PC's pick is IO2,
+       not built here.
+     - COLOURING ON A PHONE (IC2 for a text, IH2 for a shape: One colour row, boards inspector2/IC2-dark-phone, IH2-dark-phone,
+       IC-REC- and IH-REC-light-phone). The fill switch (None, Solid, Gradient, Media; Solid and Gradient on a text) is the
+       board's 44 px track, each side its drawing and its word (the word is the button's own title), the chosen one a paper
+       chip in Dark and an ink chip in Light (rule 41 and Q21's recommended answer, as the effects browser's switch is, and as
+       the tails already ink its drawing; the board's softer chip is overruled). In Solid the colour is ONE row, as the board
+       draws it: the colour well 56 x 44, the hex field with the
+       small Custom inside it on the left, the keyframe key, and the eyedropper 44 x 44 (today's readout line, which said the
+       hex a second time, is not drawn; its keyframe key moves into the row). Under it the swatches are round, eight to a row,
+       each in a hairline of its own tone, the chosen one ringed in the first ink with a gap (never vermilion); then the recent
+       colours on one line after a small Recent, 26 px and round, as many as fit; then Opacity, today's. Only today's elements
+       are moved, by a grid on the page (display: contents on the rows that held them); a clip or a picture, whose page starts
+       with Replace media, keeps today's order. The PC's IC-REC and IH-REC desk boards are not built here.
+     - THE GRADIENT FILL ON A PHONE (IG2 Gradient bar, board inspector2/IG2-dark-phone and IG-REC-light-phone): the kind
+       (Linear, Radial, Angular) the small 38 px track with words, its chosen side the same paper or ink chip; the two colours are the two stops ON THE ENDS OF THE BAR, as
+       the board draws them: the bar 28 px between them, each stop a 36 px round well with its colour in a white ring, and
+       under each end its name and its hex (Colour 1 on the left, Colour 2 on the right, the hex in the first ink), with the
+       eyedropper beside it (rule 1 keeps it, the board does not draw it) and that colour's recent colours under it, 22 px and
+       round, as many as fit. Angle, Position and Opacity are today's rows. The same grid as Colouring's, on today's elements.
+   NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock); with the preview Off nothing here is even fetched. */
+
+/* G1, every width: the paint */
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card { background: var(--n-tile); border: 1px solid var(--n-cat-line); box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card::before { display: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card::after { display: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-label { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-num { color: var(--n-t3); font-weight: 600; opacity: 1; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico { color: var(--n-ci-mono); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg circle[style*="mix-blend-mode"] { mix-blend-mode: var(--n-ci-blend, screen) !important; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg [fill="#3a6b8f"] { fill-opacity: var(--n-ci-slab, .55); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg [fill="#3FA9FF"] { fill: var(--n-ci-3fa9ff, #3FA9FF); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg [fill="#FF4FA3"] { fill: var(--n-ci-ff4fa3, #FF4FA3); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg [stroke="#cfe6f2"] { stroke: var(--n-ci-cfe6f2, #cfe6f2); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#3FD8B0"] { stop-color: var(--n-ci-3fd8b0, #3FD8B0); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#3FD8D8"] { stop-color: var(--n-ci-3fd8d8, #3FD8D8); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#3FE0C8"] { stop-color: var(--n-ci-3fe0c8, #3FE0C8); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#49E39B"] { stop-color: var(--n-ci-49e39b, #49E39B); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#4F9DFF"] { stop-color: var(--n-ci-4f9dff, #4F9DFF); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#4FA8FF"] { stop-color: var(--n-ci-4fa8ff, #4FA8FF); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#4FC3FF"] { stop-color: var(--n-ci-4fc3ff, #4FC3FF); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#5BE7B8"] { stop-color: var(--n-ci-5be7b8, #5BE7B8); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#6FE3FF"] { stop-color: var(--n-ci-6fe3ff, #6FE3FF); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#8CE86B"] { stop-color: var(--n-ci-8ce86b, #8CE86B); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#A96BFF"] { stop-color: var(--n-ci-a96bff, #A96BFF); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#E255D8"] { stop-color: var(--n-ci-e255d8, #E255D8); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FF4FA3"] { stop-color: var(--n-ci-ff4fa3, #FF4FA3); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FF6FB5"] { stop-color: var(--n-ci-ff6fb5, #FF6FB5); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FF8A3D"] { stop-color: var(--n-ci-ff8a3d, #FF8A3D); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FFB03A"] { stop-color: var(--n-ci-ffb03a, #FFB03A); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FFD166"] { stop-color: var(--n-ci-ffd166, #FFD166); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FFD84D"] { stop-color: var(--n-ci-ffd84d, #FFD84D); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FFE14D"] { stop-color: var(--n-ci-ffe14d, #FFE14D); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg stop[stop-color="#FFF0A6"] { stop-color: var(--n-ci-fff0a6, #FFF0A6); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card:not(.cat-card-disabled):hover { background: var(--n-tile-hover); border-color: var(--n-cat-line-hover); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card:not(.cat-card-disabled):hover > .cat-label { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card:hover > .cat-num { color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card.cat-card-disabled:hover { background: var(--n-tile); border-color: var(--n-cat-line); }
+}
+
+/* G1 on a computer: the planner sizes the cards; the desk board's corners are 9 px */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card { border-radius: 9px; }
+}
+
+/* G1 on a phone: the shape (the card 78 px with 12 px corners, three to a row 8 px apart, the icon 26 px, the name 12.5 px
+   at 500), and the trim row above it in the same tile, 40 px */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-wrap { gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card { box-sizing: border-box; height: 78px; min-height: 78px; gap: 8px; padding: 0 4px; border-radius: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg { width: 26px; height: 26px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-label { font-size: 12.5px; font-weight: 500; line-height: 1.2; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-num { top: 6px; left: 7px; font-size: 11px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .quick-row > :is(.qr-trim, .qr-nudge) { box-sizing: border-box; height: 40px; background: var(--n-tile); border: 1px solid var(--n-cat-line); border-radius: 9px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .quick-row > :is(.qr-trim, .qr-nudge) > svg { width: 20px; height: 20px; }
+}
+
+/* IO1 on a phone: Outline & Shadows' page head and its switcher */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-head { box-sizing: border-box; grid-template-columns: 44px 1fr 52px; gap: 4px; min-height: 56px; padding: 6px 10px 0 2px; margin: 0 0 6px; background: var(--n-s1); border-bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-back { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 9px; font-size: 0; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-back::before { content: ''; display: block; width: 22px; height: 22px; background: currentColor;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5 7.5 12l7 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5 7.5 12l7 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-title { min-width: 0; text-align: left; font-size: 17px; font-weight: 600; line-height: 1.1; letter-spacing: -.005em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-title::before { content: 'Outline & Shadows'; display: block; margin-bottom: 3px; font-size: 11.5px; font-weight: 500; line-height: 1; letter-spacing: 0; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-onoff { justify-self: center; box-sizing: border-box; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 12px; background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-onoff > .bs-knob { top: 3px; left: 3px; width: 18px; height: 18px; background: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-onoff.on { background: var(--n-accent); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-onoff.on > .bs-knob { transform: translateX(16px); background: var(--n-on-accent); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-switch { gap: 4px; margin: 12px 0 0; padding: 12px 4px calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--n-s1); border-top: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-switch::before { content: ''; position: absolute; left: 0; right: 0; top: 8px; bottom: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: -1; background: var(--n-well); border: 1px solid var(--n-line); border-radius: 12px; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-sw { box-sizing: border-box; height: 58px; min-height: 58px; gap: 4px; padding: 0 2px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 11.5px; font-weight: 500; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-sw > .bs-art { width: 36px; height: 23px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-sw.cur { background: var(--n-chosen); border: 0; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-sw.cur > .bs-sw-name { color: var(--n-t1); font-weight: 500; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .bs-sw.lit::after { top: 6px; right: 7px; width: 6px; height: 6px; background: var(--n-success); }
+}
+
+/* IC2 / IH2 on a phone: the fill switch, and in Solid the one colour row, the round swatches and the recent colours */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tabs { box-sizing: border-box; height: 44px; gap: 2px; padding: 3px; margin: 0 0 8px; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab { height: 100%; min-width: 0; gap: 6px; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab::after { content: attr(title); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab > svg { width: 18px; height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) { display: grid; grid-template-columns: 56px minmax(0, 1fr) 36px 44px; column-gap: 8px; row-gap: 8px; align-items: center; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > * { grid-column: 1 / -1; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .fill-tabs { grid-row: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .fill-readout { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .fill-readout > .fill-hex { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .fill-readout > .fill-kf { grid-row: 2; grid-column: 3; box-sizing: border-box; width: 36px; height: 40px; padding: 0; justify-self: center; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .fill-readout > .fill-kf:is(.on, .here) { color: var(--n-key); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) > label { grid-row: 2; grid-column: 2; z-index: 1; justify-self: start; min-width: 0; margin: 0; padding: 0 0 0 13px; font-size: 12.5px; font-weight: 500; letter-spacing: .01em; color: var(--n-t3); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .prop-row > .color-field-wrap { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .prop-row > .color-field-wrap > .color-field { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > input[type=color] { grid-row: 2; grid-column: 1; box-sizing: border-box; width: 56px; height: 44px; margin: 0; padding: 3px; border: 1px solid var(--n-line-strong); border-radius: 6px; background: var(--n-colour-field); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .hex-input { grid-row: 2; grid-column: 2; box-sizing: border-box; width: 100%; min-width: 0; height: 44px; margin: 0; padding: 0 12px 0 70px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-colour-field); color: var(--n-t1); font-size: 15px; font-weight: 500; letter-spacing: .04em; text-align: right; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .eyedrop-btn { grid-row: 2; grid-column: 4; box-sizing: border-box; width: 44px; height: 44px; margin: 0; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-s2); color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .eyedrop-btn > svg { width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .swatch-grid { gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .swatch-grid > .swatch-cell { border: 0; border-radius: 50%; outline: 0; box-shadow: inset 0 0 0 1px var(--n-sw-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .swatch-grid > .swatch-cell.on { box-shadow: inset 0 0 0 1px var(--n-sw-line), 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-recents { grid-column: 1 / -1; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; min-height: 28px; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-recents::before { content: 'Recent'; flex: 0 0 46px; font-size: 12.5px; font-weight: 500; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-recents > .swatch-chip { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--n-sw-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-recents > .swatch-chip:nth-of-type(n+10) { display: none; }
+}
+
+/* IG2 on a phone: the gradient's kind, and its two colours as the stops on the ends of the bar */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-types { box-sizing: border-box; height: 38px; gap: 2px; padding: 3px; margin: 0 0 8px; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-type { height: 100%; min-width: 0; gap: 5px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13px; font-weight: 600; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-type::after { content: attr(title); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-type > svg { width: 17px; height: 17px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-type.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) { display: grid; grid-template-columns: 56px 64px 32px minmax(0, 1fr) 32px 64px 56px; column-gap: 4px; row-gap: 8px; align-items: center; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > * { grid-column: 1 / -1; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .fill-tabs { grid-row: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .grad-types { grid-row: 2; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .grad-preview { grid-row: 3; align-self: center; box-sizing: border-box; height: 28px; margin: 0 18px; border: 1px solid var(--n-line-strong); border-radius: 9px; box-shadow: inset 0 0 0 1px var(--n-sw-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row > .color-field-wrap { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row > .color-field-wrap > .color-field { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) > label { width: auto; min-width: 0; margin: 0; padding: 0; font-size: 12.5px; font-weight: 500; line-height: 1.2; color: var(--n-t2); white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-field > input[type=color] { z-index: 1; box-sizing: border-box; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-field > input[type=color]::-webkit-color-swatch-wrapper { padding: 5px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-field > input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--n-stop-edge); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-field > input[type=color]::-moz-color-swatch { border: 0; border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 3px var(--n-stop-edge); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-field > .hex-input { box-sizing: border-box; width: 100%; min-width: 0; height: 28px; margin: 0; padding: 0 2px; border: 0; border-radius: 6px; background: transparent; color: var(--n-t1); font-size: 12.5px; font-weight: 500; letter-spacing: .02em; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-field > .eyedrop-btn { box-sizing: border-box; width: 32px; height: 32px; margin: 0; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-s2); color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-field > .eyedrop-btn > svg { width: 17px; height: 17px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-recents { display: flex; flex-wrap: nowrap; gap: 6px; min-height: 22px; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-recents > .swatch-chip { flex: none; width: 22px; height: 22px; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--n-sw-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) .color-recents > .swatch-chip:nth-of-type(n+6) { display: none; }
+  /* Colour 1, the first colour row (the one the second follows): its stop on the bar's left end, its name, hex and eyedropper under it */
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-field > input[type=color] { grid-row: 3; grid-column: 1 / 3; justify-self: start; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) > label { grid-row: 4; grid-column: 1; justify-self: start; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-field > .hex-input { grid-row: 4; grid-column: 2; text-align: left; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 4; grid-column: 3; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-recents { grid-row: 5; grid-column: 1 / 4; justify-content: flex-start; }
+  /* Colour 2, the second: its stop on the bar's right end, and under it its eyedropper, hex and name, read toward the right edge */
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > input[type=color] { grid-row: 3; grid-column: 6 / -1; justify-self: end; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) > label { grid-row: 4; grid-column: 7; justify-self: end; text-align: right; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .hex-input { grid-row: 4; grid-column: 6; text-align: right; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 4; grid-column: 5; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-recents { grid-row: 5; grid-column: 5 / -1; justify-content: flex-end; }
+}

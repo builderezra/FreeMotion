@@ -203,14 +203,12 @@ html:root[data-ui="cutline"][data-theme] .addmenu-tab:not(.active) .addmenu-ic s
 html:root[data-ui="cutline"][data-theme] .addmenu-tab.active .addmenu-ic svg [fill="url(#fm-ic-sky)"] { stroke: #ff7656 !important; }
 
 /* The inspector's category cards: no gradient ring, no shine, no breathing glow (his #339 look, retired for
-   minimalism and listed as a decision for him). One surface, one hairline, one ink. */
+   minimalism and listed as a decision for him). One surface, one hairline. His decision came as G1 (1255-PICKS.md 3.7):
+   each icon keeps its own colours, so the one ink that stripped them is gone; the cards' paint is in
+   tools/look/layout/inspector.css. */
 html:root[data-ui="cutline"][data-theme] .cat-card { animation: none !important; box-shadow: none; background: #1b1a18; border-color: #2d2a27; }
 html:root[data-ui="cutline"][data-theme] .cat-card::before { display: none !important; }
 html:root[data-ui="cutline"][data-theme] .cat-card:hover { background: #232120; border-color: #4a453f; }
-html:root[data-ui="cutline"][data-theme] .cat-ico { color: #d6cec3 !important; }
-html:root[data-ui="cutline"][data-theme] .cat-ico svg *:not([stroke="none"]) { stroke: currentColor; }
-html:root[data-ui="cutline"][data-theme] .cat-ico svg [fill]:not([fill="none"]) { fill: currentColor; }
-html:root[data-ui="cutline"][data-theme] .cat-ico svg stop { stop-color: currentColor; }
 html:root[data-ui="cutline"][data-theme] .cat-label { color: #bdb4a8; }
 
 /* 7. SETTINGS: group titles are quiet labels, not vermilion headlines */

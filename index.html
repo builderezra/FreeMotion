@@ -30,7 +30,7 @@
      holds this value, so a new release plays it once even in a session that already saw the last one (a resumed app, the
      update chip), and a reload of the same build stays silent. It sits in <head> because the splash script runs before the
      version label (.ver) is parsed. A test pins it equal to that label: a release bumps BOTH. -->
-<meta name="fm-build" content="v18.63">
+<meta name="fm-build" content="v18.64">
 <!-- The FIRST thing in the document that paints. An external stylesheet is render-blocking, but on an
      iOS home-screen launch the WebView can still show one white frame before it resolves; declaring
      the ground colour inline means the earliest possible paint is already black. -->
@@ -47,7 +47,7 @@
      Kept inline and FIRST so the earliest possible paint is already the right colour; the themed rule
      in styles.css takes over immediately after and lets classic/glass each set their own. -->
 <style>html,body{background:#060c0f}html[data-ui="light"],html[data-ui="light"] body{background:#f3eee5}html[data-ui="cutline"],html[data-ui="cutline"] body{background:#121110}</style>
-<link rel="stylesheet" href="styles.css?v=805">
+<link rel="stylesheet" href="styles.css?v=806">
 <link rel="stylesheet" href="theme-glass.css?v=70">   <!-- additive; only applies under html[data-theme="glass"] (Settings → Appearance) -->
 <!-- SHARP TOP (#1255 clause 4, REOPENED 21 Nov). His words: "some fade overlapping the buttons is still there", and on v18.48
      with nothing open, "Fade still there". It is iOS 26's own blur at the top of the screen (UIKit's scroll pocket), which a page
@@ -130,7 +130,7 @@
     'use strict';
     var FM = window.FM = window.FM || {};
     var de = document.documentElement;
-    var FILES = { cutline: 'theme-cutline.css?v=ca875f94ca', light: 'theme-light.css?v=0fce61a982' };   /* each stamped with its own bytes by tools/look/build.py */
+    var FILES = { cutline: 'theme-cutline.css?v=60aaecb012', light: 'theme-light.css?v=80ccbed289' };   /* each stamped with its own bytes by tools/look/build.py */
     var BAR = { cutline: '#121110', light: '#fffcf6' };                              /* the browser's own bar (theme-color) under each look */
     function wanted() {
       var q = /[?&]ui=(cutline|light|now)(?![\w-])/.exec(window.location.search || '');
@@ -419,8 +419,10 @@
        Skips: a reload of the same build in the same session (sessionStorage holds the build, meta fm-build), tap/click,
        Esc-Enter-Space, a cap measured from when the take's clock starts, and a ceiling. Reduced motion, a take that cannot be
        drawn, or a clock that has not started 1 s after the load: the END FRAME as a still, no animation, then the hand-over.
-       The name is set in the font the app really shows (no download, no webfont): SF on an iPhone, Segoe on Windows; the
-       labels on the sheets are drawn outlines (splash-take). -->
+       With the look off the name is set in the font the app really shows (no download, no webfont): SF on an iPhone, Segoe on
+       Windows; under the new look (#1255) in the look's own face, Newsreader from fonts/, which its stylesheet declares, painted
+       again wherever it shows once the face has come (splash-boot's refont). The sheets print no word, and their numbers (the
+       timecodes and the ruler) are drawn outlines (splash-take). -->
   <!-- THE GROUND IS THE TAKE'S OWN: bone (#e7e2d5) until the matte lands at 2.14 s, then the matte's black (#0c0c0d), on
        #splash, on the canvas round it (a wide window's surround) and on the document canvas, so nothing round the take is a
        different colour from the frame. The iPhone launch images and the manifest stay black (his answer, 6 Nov ~12:10:
@@ -451,8 +453,9 @@
     #splash.splash-kf.splash-nl, #splash.splash-kf.splash-nl.splash-dark { background-color: #121110; background-image: linear-gradient(#121110, #121110); }
     html.splash-on.splash-kf-on.splash-nl-on, html.splash-on.splash-kf-on.splash-nl-on body { background: #121110; }
     html.splash-on.splash-kf-on.splash-nl-on:has(#splash), html.splash-on.splash-kf-on.splash-nl-on body { background: #121110; }
-    html[data-ui="light"][data-home="light"].splash-nl-on.splash-kf-out:has(#home-screen:not(.hidden)) #splash.splash-kf.splash-nl.splash-out { background-color: #f3eee5; }
-    html[data-ui="light"][data-home="light"].splash-on.splash-kf-on.splash-nl-on.splash-kf-out:has(#splash):has(#home-screen:not(.hidden)), html[data-ui="light"][data-home="light"].splash-on.splash-kf-on.splash-nl-on.splash-kf-out:has(#home-screen:not(.hidden)) body { background-color: #f3eee5; transition: background-color .28s ease; }
+    /* the new light look hands the strip to its paper whichever intro plays (#1255, 30 Nov: take 13 plays under the look again) */
+    html[data-ui="light"][data-home="light"].splash-kf-out:has(#home-screen:not(.hidden)) #splash.splash-kf.splash-out { background-color: #f3eee5; }
+    html[data-ui="light"][data-home="light"].splash-on.splash-kf-on.splash-kf-out:has(#splash):has(#home-screen:not(.hidden)), html[data-ui="light"][data-home="light"].splash-on.splash-kf-on.splash-kf-out:has(#home-screen:not(.hidden)) body { background-color: #f3eee5; transition: background-color .28s ease; }
     #splash-stage { position: relative; flex: none; overflow: hidden; pointer-events: none; }
   </style>
   <div id="splash" class="hidden" aria-hidden="true"><div id="splash-stage"></div></div>
@@ -463,7 +466,8 @@
        what this take uses (footage kinds 0 and 1 of the eight, the camera without unproject): KEPT EXACTLY AS DRAWN, every
        number and every draw call as he played it. A take is a pure function of t: seek(t) paints the frame at t seconds, and
        the end frame is seek(dur). The two changes, neither of which moves a pixel he saw:
-       - THE LABELS' LETTERS (COLOUR, CLIP 01, the timecodes, the ruler's numbers) are Courier Prime Bold as OUTLINES (MONO),
+       - THE LABELS' LETTERS (the timecodes and the ruler's numbers; since #1255, 30 Nov, the sheets' tabs print no word) are
+         Courier Prime Bold as OUTLINES (MONO),
          drawn where fillText drew them: the app loads no web font at launch and works offline, and a web font asked for in a
          canvas that has not loaded it draws in a fallback.
        - roundRect is added to a context that has none (iOS before 16), on the take's own contexts only, never the prototype.
@@ -524,6 +528,13 @@
         top: '#f5f5f7', bottom: '#3a3a3f', teal: '#29d9bb',
       };
       const SYS = "-apple-system, 'SF Pro Display', system-ui, 'Segoe UI', sans-serif";
+      /* #1255 (30 Nov): under the new look the name is set in the look's face, Newsreader (fonts/, declared by its stylesheet only) */
+      const NEWS = "'Newsreader', Georgia, serif";
+      /* #1255 (30 Nov): THE FINISHED LOGO IS HIS LG5 TILE (tools/design/plans/1255-logo-final.svg, locked 27 Nov), the master's seven
+         shapes in its order: the orange tile, the three lines (F's own clips, in the same units), the playhead's orange gap, the white
+         playhead and its flag. Rounded at 22.37%, as wherever the app draws the tile itself. */
+      const LG5 = { x: -15.035, y: -18.035, s: 150.070, round: 0.2237, orange: '#ff5a36', line: '#1d0904', white: '#ffffff',
+        gap: { x: 79.5, y: 14, w: 5, h: 96, r: 2.5 }, head: { x: 80.5, y: 14, w: 3, h: 96, r: 1.5 }, flag: [[77, 3], [89, 8.5], [77, 14]] };
 
       /* roundRect on a context that has none (iOS before 16): the take's own contexts only, so nothing in the app that
          feature-detects it ever sees a change. */
@@ -593,9 +604,11 @@
         },
       };
 
-      function makeKit(stage, w, h, dpr) {
+      function makeKit(stage, w, h, dpr, look) {
+        /* look: the new look that is on ('' when off), read from html data-ui unless it is given (the tests give it) */
+        if (look === undefined) { try { look = document.documentElement.getAttribute('data-ui') || ''; } catch (e) { look = ''; } }
         return {
-          w, h, dpr, stage, F, SYS, clamp, lerp, map, ease, k, frame, hash, rng,
+          w, h, dpr, stage, F, SYS, clamp, lerp, map, ease, k, frame, hash, rng, look,
           // A full-stage canvas, already scaled so you draw in CSS pixels.
           canvas(opts) {
             const c = newCanvas();
@@ -636,14 +649,39 @@
             }
             g.restore();
           },
-          // The name in the font the app really shows.
+          /* The name, in the font the app really shows. #1255 (30 Nov): under the new look in the look's face as the HP2 board set
+             it, Newsreader 500 at -0.02em, Free upright and Motion italic, fitted to the width the system face gives the name at px,
+             so it stands exactly where the take puts its name. Until the face has come a canvas draws a fallback: splash-boot asks
+             for it and draws the name again (refont). */
           wordmark(g, x, y, px, fill, align) {
             g.save();
             g.font = '600 ' + px + 'px ' + SYS;
             g.fillStyle = fill || F.top;
             g.textAlign = align || 'left';
             g.textBaseline = 'alphabetic';
-            g.fillText('FreeMotion', x, y);
+            if (!look) { g.fillText('FreeMotion', x, y); g.restore(); return; }
+            const want = g.measureText('FreeMotion').width, ls = 'letterSpacing' in g;
+            const runs = (q) => [['Free', '500 ' + q + 'px ' + NEWS], ['Motion', 'italic 500 ' + q + 'px ' + NEWS]];
+            const widths = (q) => runs(q).map((r) => { g.font = r[1]; if (ls) g.letterSpacing = (-0.02 * q).toFixed(3) + 'px'; return g.measureText(r[0]).width; });
+            const w100 = widths(100), q = (100 * want) / (w100[0] + w100[1] || 1), wq = widths(q);
+            let at = g.textAlign === 'center' ? x - want / 2 : x;
+            g.textAlign = 'left';
+            runs(q).forEach((r, i) => { g.font = r[1]; if (ls) g.letterSpacing = (-0.02 * q).toFixed(3) + 'px'; g.fillText(r[0], at, y); at += wq[i]; });
+            if (ls) g.letterSpacing = '0px';
+            g.restore();
+          },
+          /* #1255 (30 Nov): his LG5 tile, side CSS px square, centred on (cx, cy): the master's seven shapes, in its order */
+          tile(g, cx, cy, side) {
+            const s = side / LG5.s, a = LG5.gap, b = LG5.head;
+            g.save();
+            g.translate(cx - (LG5.x + LG5.s / 2) * s, cy - (LG5.y + LG5.s / 2) * s);
+            g.scale(s, s);
+            g.fillStyle = LG5.orange; g.beginPath(); g.roundRect(LG5.x, LG5.y, LG5.s, LG5.s, LG5.s * LG5.round); g.fill();
+            g.fillStyle = LG5.line;
+            for (const c of F.clips) { g.beginPath(); g.roundRect(c.x, c.y, c.w, c.h, c.r); g.fill(); }
+            g.fillStyle = LG5.orange; g.beginPath(); g.roundRect(a.x, a.y, a.w, a.h, a.r); g.fill();
+            g.fillStyle = LG5.white; g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, b.r); g.fill();
+            g.beginPath(); LG5.flag.forEach((p, i) => (i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]))); g.closePath(); g.fill();
             g.restore();
           },
         };
@@ -870,13 +908,16 @@
             const x = ctx(c);
             x.scale(texS, texS);
             paint(x);
-            return { img: c, mask: cellMask(c, NU, NV) };
+            /* redo: painted again in place (#1255: the matte, once the look's face for the name has come) */
+            const redo = () => { x.setTransform(1, 0, 0, 1, 0, 0); x.globalCompositeOperation = 'source-over'; x.clearRect(0, 0, c.width, c.height); x.setTransform(texS, 0, 0, texS, 0, 0); paint(x); };
+            return { img: c, mask: cellMask(c, NU, NV), redo };
           };
-          const tab = (x, text, on, ink) => {
+          /* a sheet's tab. #1255, his words (30 Nov): "I don't like how it says golden hour because people are gonna see that and
+             think that the app is called golden hour". So no sample layer shows a word: each tab keeps the size its label gave it,
+             and the label is not printed (the timecodes and the ruler's numbers stay: they are numbers, not words). */
+          const tab = (x, text, on) => {
             const tw = mono.width(text, 12 * fs) + 12 * fs;
             x.fillStyle = on; x.fillRect(0, 0, tw, 18 * fs);
-            x.fillStyle = ink;
-            mono.fill(x, text, 12 * fs, 6 * fs, 9.5 * fs, 'middle');
           };
           const row = (c) => ({ x: L.X(c.x), y: L.Y(c.y), w: c.w * L.s, h: c.h * L.s, r: c.r * L.s });
           const R = F.clips.map(row);
@@ -963,6 +1004,8 @@
             kit.wordmark(x, L.wordX, L.wordY, L.wordPx, F.top);
             x.save(); x.translate(10 * fs, 10 * fs); tab(x, 'MATTE', BONE, INK); x.restore();
           });
+          /* #1255: what prints the name, painted again once the look's face for it has come (splash-boot calls seek.refont) */
+          const refonts = [card.redo];
           // The whole pile, flat, seen only through the holes.
           const flat = kit.layer();
           {
@@ -1127,7 +1170,7 @@
             g.translate(W / 2 + jx, H / 2 + jy); g.scale(zoom, zoom); g.translate(-W / 2, -H / 2);
             const allClean = q >= cleanAt;
             if (allClean) {
-              kit.drawF(g, L.cx, L.cy, L.s, { knock: COAL });
+              kit.tile(g, L.cx, L.cy, L.fw);   // #1255: his LG5 tile, as wide as the F it takes over from
             } else {
               g.drawImage(flat.canvas, 0, 0, W, H);
               // Each row cuts to the clean grey on its own beat.
@@ -1237,6 +1280,7 @@
               const x = ctx(c);
               x.setTransform(dpr, 0, 0, dpr, -X0 * dpr, -Y0 * dpr);
               paint(x);
+              if (name === 'name') refonts.push(() => { x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); x.setTransform(dpr, 0, 0, dpr, -X0 * dpr, -Y0 * dpr); paint(x); });   // #1255: the name again, in the look's face
               return put(frame, c, 'left:' + X0 + 'px;top:' + Y0 + 'px;width:' + (X1 - X0) + 'px;height:' + (Y1 - Y0) + 'px', name);
             };
             fade(put(frame, flat.canvas, 'width:' + W + 'px;height:' + H + 'px', 'flat'), shows(0, [tImp, 1], [tImp + cleanAt, 0]));
@@ -1249,7 +1293,7 @@
                 x.fillStyle = gr; x.beginPath(); x.roundRect(c.x, c.y, c.w, c.h, c.r); x.fill();
               }), shows(0, [tImp + cut[i], 1], [tImp + cleanAt, 0]));
             });
-            fade(crisp('clean', L.X(F.box.x) - 2, L.Y(F.box.y) - 2, L.X(F.box.x + F.box.w) + 2, L.Y(F.box.y + F.box.h) + 2, (x) => kit.drawF(x, L.cx, L.cy, L.s, { knock: COAL })), shows(0, [tImp + cleanAt, 1]));
+            fade(crisp('clean', L.X(F.box.x) - 2, L.Y(F.box.y) - 2, L.X(F.box.x + F.box.w) + 2, L.Y(F.box.y + F.box.h) + 2, (x) => kit.tile(x, L.cx, L.cy, L.fw)), shows(0, [tImp + cleanAt, 1]));
             fade(crisp('name', 0, L.wordY - L.wordPx * 1.25, W, L.wordY + L.wordPx * 0.5, (x) => kit.wordmark(x, L.wordX, L.wordY, L.wordPx, F.top)), shows(0, [tImp, 1]));
 
             // ---- the keyframes: where scenery() puts everything at each moment ----
@@ -1369,6 +1413,8 @@
               drop() { anims.forEach((a) => { try { a.cancel(); } catch (e) {} }); anims = []; root.remove(); base.style.zIndex = ''; },
             };
           };
+          /* #1255: every surface that prints the name, painted again in the look's face once it has come (splash-boot) */
+          seek.refont = () => { for (const f of refonts) f(); };
           return seek;
         },
         /* THE END FRAME ALONE, for reduced motion and a clock that never starts: what seek(dur) paints once the ring from the
@@ -1377,9 +1423,13 @@
         still(stage, kit) {
           const g = kit.canvas({ alpha: false });
           const L = logoLayout(kit), COAL = '#0c0c0d';
-          g.fillStyle = COAL; g.fillRect(0, 0, kit.w, kit.h);
-          kit.drawF(g, L.cx, L.cy, L.s, { knock: COAL });
-          kit.wordmark(g, L.wordX, L.wordY, L.wordPx, kit.F.top);
+          const paint = () => {
+            g.fillStyle = COAL; g.fillRect(0, 0, kit.w, kit.h);
+            kit.tile(g, L.cx, L.cy, L.fw);
+            kit.wordmark(g, L.wordX, L.wordY, L.wordPx, kit.F.top);
+          };
+          paint();
+          return paint;   // #1255: splash-boot paints it again once the look's face for the name has come
         },
         makeKit,
         /* empty every canvas the take made (the splash calls this as it removes itself) */
@@ -1391,10 +1441,11 @@
   </script>
   <script id="splash-look">
     /* #1255 THE NEW LOOK'S INTRO: I2 "LAYERS TO LINES" ON A PHONE, PC1 "SIDE BY SIDE" ON A COMPUTER (1255-PICKS.md section 8: the
-       design run drew I1 to I4 for the phone and PC1 to PC3 for a computer on 29 Nov, and the recommended ones stand by his own
-       rule, "For everything I don't say, just assume the recommended."). It plays ONLY under Settings, New look (preview):
-       splash-boot picks it when <html> carries data-ui, which the new-look script in the head sets before the body is read. With
-       the preview off it is defined and never made, and the intro is take 13 (take 28 on a window wider than tall) as before.
+       design run drew I1 to I4 for the phone and PC1 to PC3 for a computer on 29 Nov, and the recommended ones stood by his own
+       rule, "For everything I don't say, just assume the recommended."). IT DOES NOT PLAY (#1255, his words 30 Nov: "I'm seeing a
+       new version of the intro that I never picked. I never picked that."): it is defined and never made, under the look and with
+       it off, and the intro is take 13 (take 28 on a window wider than tall) everywhere, until he picks from the options;
+       splash-boot's own comment holds the one line that would switch it back on.
        THE TAKE: the project's frame splits into its layers (a colour layer, the footage, a sun shape and a title), they fan out
        into a stack as the camera tips round them, each with its layer-colour label and a thin ring; then the camera comes back
        to face them and each layer flattens into its place in the logo: the colour layer becomes the orange tile, the footage,
@@ -1465,10 +1516,9 @@
         ['rect', { x: '80.5', y: '14', width: '3', height: '96', rx: '1.5', fill: '#ffffff' }],
         ['path', { d: 'M77 3 89 8.5 77 14z', fill: '#ffffff' }],
       ];
-      /* THE WORDMARK: the app's real one, brand-wordmark-m.png traced 1:1 (650 x 96, the #fmwm symbol of the LG5 and SPLASH
-         boards, copied from the design run's file by a script, never typed), filled with the look's ink. A test holds it to the
-         picture's own pixels. */
-      const WM = { w: 650, h: 96, d: 'M2.5 93.39l-0.87-0.89-0.01-89 0.44-1 0.44-0.42 7-0.03 1-0.08 2.5-0.45 1.48-0.07 0.74 0.04 2.29 0.44 1.99 0.13 39 0.03 1-0.06 0.94 0.47 0.46 1-0.08 10.98-0.08 1.02-0.24 0.66-0.3 0.34-0.7 0.27-40 0.03-1 0.02-0.84 0.68-0.07 1 0.04 20 0.47 1 0.4 0.55 36 0.04 1.92 0.12 0.74 0.2 1.33 0.69 0.31 0.4 0.06 9-0.16 3-0.21 0.61-0.37 0.39-0.63 0.23-2 0.14-37 0.03-0.68 0.6-0.24 1 0.04 36-0.11 0.18-1 0.59-2 0.12zM244.95 9.45l1.16-1.78 0.48-0.57 1.1-0.94 1.78-1.23 0.54-0.53 0.55-0.9 0.93-0.49 1.75-0.43 1.38-0.13 6.76 0.01 1.38 0.13 1.73 0.42 0.87 0.49 0.13 0.36 0.44 0.62 0.56 0.51 2.35 1.64 1 1.05 0.76 1.18 0.92 2.18 0.94 1.95 0.34 1.55 0.52 3.89 0.52 3.08 0.42 6 0.23 0.62 1 0.56 0.81-1.18 1.75-1.92 2.69-2.32 2.53-2.45 1.7-1.34 1.26-0.76 0.61-0.27 1.66-0.36 0.99-0.06 1.96 0.14 0.83 0.17 1.35 0.48 3.4 1.69 2.33 1.57 2.89 2.16 2.44 1.61 5.71 5.25 3.96 4.05 1.58 1.43 1.43 1.55 3.55 3.44 4.4 4.6 1.59 1.45 2.49 2.49 0.96 1.06 1.54 1.44 2.43 2.54 1.4 1.63 1.49 1.49 1.35 1.67 3.71 4.27 4.19 5.75 0.72-0.43 0.28-0.44 0.08-0.56-0.12-3.04-0.08-8.96-0.02-14 0.11-12.94 0.18-4.06 0.32-5 0.96-6 0.39-1.78 0.25-0.67 1.27-2.65 0.75-1.29 0.43-0.56 1.02-1.02 2.34-1.62 0.55-0.56 0.48-0.85 1.08-0.56 2.29-0.45 6.66-0.03 1.4 0.1 1.65 0.3 1 0.48 0.25 0.17 0.43 0.79 0.51 0.52 2.39 1.62 1.03 0.97 1.24 1.78 0.98 2.03 0.5 1.38 0.24 0.92 1.23 5.87 1.36 5.28 0.29 1.84 0.18 2 0.06 3 0 34-0.12 3-0.5 3.72-1.35 5.33-1.46 6.83-0.21 0.72-0.57 1.35-1.04 1.92-0.86 1.19-0.5 0.52-1.64 1.32-2.04 1.03-1.44 0.55-0.95 0.22-2 0.19-5 0.02-2-0.09-1.94-0.39-2.08-0.87-1.33-0.72-1.59-1.36-0.94-1.1-0.74-1.3-1.26-2.71-0.42-1.41-0.41-1.94-0.3-0.55-1.26 0.74-0.56 0.42-1.41 1.68-2.43 2.53-1.56 1.45-1.47 1.53-2.64 2.32-1.14 0.88-0.69 0.4-0.86 0.29-0.97 0.15-2-0.03-0.96-0.2-0.81-0.31-2.68-1.39-2.46-1.46-1.85-1.24-1.61-1.31-1.2-0.86-2.72-2.24-2-1.98-1.11-0.92-2.55-2.44-4.01-4.06-1.52-1.44-1.93-2.04-3.57-3.47-1.43-1.55-2.51-2.52-1.54-1.46-3.41-3.62-2.06-1.93-0.94-1.08-1.49-1.48-0.92-1.08-1.52-1.43-5.5-6.52-3.22-4.8-0.5-1.3-0.51 0.3-0.49 0.7-0.12 1.34-0.07 24.96-0.39 8-1.33 8.73-0.19 0.65-1.81 4.25-0.77 1.18-0.49 0.55-1.54 1.38-0.58 0.39-2.81 1.23-1.89 0.42-3 0.12-4 0-2-0.1-0.99-0.16-0.92-0.25-1.38-0.55-1.4-0.69-0.57-0.37-1.07-0.89-1.02-1.06-1.51-2.42-0.3-0.64-1.08-3.89-0.44-1.86-1.58-10.02-0.31-2.98-0.05-35 0.07-4 0.33-2.95 0.58-3.06 1.08-6.99 0.44-1.72 0.95-3.05zM501.71 4.22l1.87-1.21 0.64-0.33 0.61-0.2 1.67-0.24 2-0.06 1.85 0.2 0.71 0.13 0.63 0.22 0.65 0.35 1.88 1.23 0.47 0.5 1.46 2.58 0.28 0.64 0.25 1.52 0.06 1.97-0.14 1.84-0.14 0.7-0.27 0.62-1.13 1.87-0.41 0.64-0.46 0.51-2.34 1.64-0.62 0.3-0.78 0.19-0.95 0.12-2 0.06-1.96-0.14-0.81-0.18-0.65-0.29-1.81-1.14-0.55-0.43-0.5-0.53-1.59-2.36-0.28-0.64-0.26-1.77-0.05-2 0.16-1.95 0.17-0.79 0.26-0.63 1.14-1.79 0.4-0.61zM480.5 93.4l-11 0-2-0.14-1.03-0.76 0.02-44-0.02-1-0.37-2-0.6-0.97-1-0.3-9 0.02-3-0.16-0.93-0.58-0.18-1 0.03-8.97 0.09-1.52 0.2-0.52 0.8-0.56 0.67-0.29 0.62-0.19 0.77-0.08 7.94-0.03 1-0.02 0.96-0.14 0.82-0.33 0.61-0.5 0.4-0.54 0.19-0.49 0.03-0.48 0.01-21.04 0.3-1.31 0.69-0.91 1-0.26 12-0.01 0.4 0.19 0.6 0.82 0.19 1.24 0.05 0.95-0.01 21 0.26 1 0.5 0.69 1 0.11 9.99 0.05 1.79 0.15 0.23 0.05 0.8 0.95 0.18 1-0.04 10-0.22 1-0.72 0.61-1 0.15-9-0.01-3 0.07-0.24 0.19-0.37 1-0.13 3-0.01 43-0.04 1-0.2 0.32zM67.5 93.27l-0.75-0.77-0.1-1-0.05-2-0.02-57 0.18-1 0.74-0.92 1.13-0.19 11.87-0.08 0.25 0.19 0.75 0.89 0.23 1.11-0.02 1 0.79 0.99 1-0.99 1.63-0.92 1.65-1.22 3.75-1.43 1.79-0.36 3.18-0.28 2-0.08 4.32 0.33 1.66 0.31 0.87 0.28 2.9 1.17 0.62 0.35 1.69 1.26 1.67 1.38 1.98 2.22-0.3 1-4.37 4.58-2.95 3.02-1.04 0.95-1.06 0.71-1-0.11-2.69-1.95-0.6-0.32-0.77-0.22-0.94-0.15-3-0.14-2 0.12-1.83 0.27-0.7 0.27-0.61 0.37-2.4 1.54-1.17 0.85-0.46 0.5-0.76 1.32-1.14 1.68-0.23 0.76-0.17 0.94-0.5 3.58-0.55 2.42-0.23 2-0.01 32-0.22 0.3-1 0.62-1-0.05-11 0.05zM108.79 60.5l0.35-2.99 0.87-5.01 0.42-1.69 0.98-1.84 0.8-2.25 1.03-2.01 2.49-3.48 1.29-1.63 1-1.1 2.13-1.82 4.06-2.98 1.31-0.7 1.45-0.58 1.83-1 3.77-1.28 0.93-0.22 6.02-0.61 1.98-0.09 7 0.61 0.95 0.2 3.81 1.3 0.65 0.28 1.21 0.73 2.12 0.9 0.61 0.41 4.39 3.63 1.43 1.53 1.76 2.21 2 3 1.23 2.75 0.75 2.42 1.19 2.58 0.89 3.73 0.8-3.86 0.23-0.7 0.99-1.85 0.81-2.34 1.07-1.93 2.02-2.95 2.18-2.77 1.05-1.04 2.11-1.78 1.25-0.81 1.67-1.29 1.21-0.78 0.7-0.37 1.47-0.57 1.82-1 3.73-1.3 1.88-0.37 6-0.54 1-0.03 7 0.58 1.79 0.42 3.68 1.35 1.2 0.73 2.1 0.88 0.64 0.41 2.73 2.28 1.13 0.84 1.05 0.99 1.8 2.1 2.53 3.5 0.38 0.58 1.25 2.85 0.78 2.22 0.91 2.01 0.21 0.7 0.23 1.84 0.45 7-0.05 2-0.35 4-0.28 1-0.18 0.18-1 0.2-41 0.02-2 0.1-1 0.33-0.18 0.17 1.04 2.72 0.32 0.6 2.19 2.86 0.96 0.93 1.75 1.4 2.34 1.49 0.71 0.28 3.92 1.09 1.95 0.33 2 0.12 1-0.05 1.98-0.27 4.82-1.27 0.67-0.3 3.06-1.89 1.16-0.88 1.3-1.18 1-0.47 1 0.17 1.07 0.72 5.91 6.09 1.02 1.17 0.5 0.35 0.28 1-0.64 1-1.78 1.86-1.11 0.91-1.5 1.41-1.91 1.19-1.33 0.67-1.14 0.78-0.62 0.33-3.8 1.33-4.93 1.21-3.06 0.46-2.96 0.14-2-0.07-1.71-0.18-5.87-1.02-1.44-0.38-2.17-0.92-2.37-0.76-3.17-1.76-4.51-3.51-1.48-1.47-2.72-3.31-1.25-1.74-1.13-1.88-0.57-1.35-0.52-1.65-1.02-1.82-0.24-0.67-0.84-4.48-5 0.09-38 0-2 0.06-1 0.28-0.33 0.26 1.06 2.82 0.34 0.66 2.19 2.76 0.98 0.95 1.78 1.35 1.74 1.16 0.6 0.34 0.73 0.27 3.94 1.09 1.96 0.3 2 0.1 1-0.06 1.97-0.29 2.21-0.64 1.77-0.41 0.8-0.24 0.64-0.31 3.08-1.88 1.15-0.88 1.38-1.29 1-0.3 1 0.21 0.53 0.29 2.45 2.58 3.95 3.95 1.08 1.23 0.33 0.24 0.26 1-0.59 0.91-1.19 1.39-3.13 2.81-1.89 1.2-1.37 0.67-1.7 1.12-4.67 1.6-4.03 0.95-1.64 0.3-2.38 0.26-2 0.08-2-0.05-1.76-0.17-5.88-1.02-1.39-0.36-2.19-0.91-2.41-0.75-3.14-1.73-0.6-0.42-2.17-1.79-1.75-1.28-1.04-0.97-1.41-1.57-3.08-3.94-1.39-2.58-0.8-2.3-0.99-1.84-0.24-0.72-1.08-5.9-0.27-1.98-0.15-2zM392.29 44.73l3.4-4.5 1.42-1.64 2.16-1.79 1.81-1.26 1.62-1.32 1.2-0.79 0.71-0.36 1.5-0.56 1.82-1 3.75-1.3 0.85-0.23 1.97-0.26 6-0.49 1.98 0.1 6.02 0.58 0.94 0.21 3.8 1.25 1.85 1.01 2.17 0.85 0.65 0.37 1.18 0.83 1.62 1.32 1.23 0.83 2.18 1.79 3.2 3.81 2.09 2.89 1.5 3.52 0.55 1.54 0.95 1.89 0.25 0.68 0.15 0.84 0.31 3.97 0.47 4.03-0.01 0.8-0.4 3.18-0.31 4-0.31 1.69-0.95 1.89-0.81 2.22-0.63 1.38-0.57 1.55-0.36 0.59-4.29 5.66-0.49 0.56-1.54 1.39-4.63 3.46-2.51 1.44-0.61 0.28-2.38 0.81-1.36 0.61-1.52 0.46-5.81 1.05-1.63 0.21-1.99 0.05-2.82-0.18-5.84-1.04-1.37-0.35-2.19-0.93-2.35-0.79-3.16-1.76-4.48-3.56-1.01-0.93-1.87-2.09-2.63-3.41-0.39-0.57-1.02-2-0.84-2.29-0.98-1.84-0.47-1.57-0.9-5-0.38-2.97-0.08-2 0.25-3 1.04-6 0.43-1.68 0.99-1.84 0.83-2.23zM581.59 44.82l0.91 2.26 0.97 1.9 1.37 3.62 0.19 0.91 0.41 4.73 0.37 2.27 0.09 0.99-0.02 1-0.47 3.15-0.45 4.82-0.21 0.84-1.38 3.55-0.99 1.92-0.55 1.54-0.39 0.68-2.14 2.78-0.81 1.24-1.87 2.14-1 0.96-5.21 3.9-2.46 1.4-2.3 0.8-2.15 0.91-1.45 0.4-6.6 1.15-1.95 0.11-2.95-0.12-7.26-1.31-0.79-0.24-2.15-0.92-2.28-0.8-2.51-1.4-1.26-0.83-1.58-1.36-1.75-1.29-1.56-1.39-0.96-1.07-1.28-1.71-0.94-1.04-1.64-2.42-1.05-1.86-0.79-2.34-0.97-2.04-0.24-0.66-0.36-1.52-0.78-4.17-0.25-1.79-0.17-3 0.12-2 0.25-1.89 1.11-5.75 0.22-0.63 0.97-2.01 0.81-2.36 0.32-0.61 1.12-1.83 1.68-2.38 0.9-1.07 1.28-1.76 1.01-0.97 1.65-1.34 1.83-1.24 1.57-1.3 1.21-0.83 0.68-0.39 2.15-0.83 1.21-0.73 0.66-0.28 3.84-1.26 0.95-0.19 6-0.57 2-0.05 6 0.5 1.96 0.29 4.54 1.54 1.24 0.71 2.12 0.85 0.7 0.36 1.19 0.81 4.49 3.48 1.03 0.96 1.8 2.14zM648.5 93.03l-1 0.3-2 0.07-9 0-2-0.12-1-0.4-0.26-0.38 0.01-33-0.21-4-0.21-1.95-0.18-0.8-0.28-0.65-1.08-1.83-1.64-2.46-0.45-0.46-1.84-1.28-2.4-1.47-0.67-0.28-1.79-0.29-3-0.18-2 0.09-1.88 0.3-0.72 0.25-0.62 0.32-2.48 1.51-1.12 0.86-1.02 0.96-1.63 2.48-0.51 1.43-1.11 4.68-0.27 2.76 0 33-0.64 0.78-1 0.14-12-0.01-1-0.54-0.35-0.38-0.11-1-0.05-2-0.02-57 0.21-1 0.32-0.42 0.63-0.43 0.62-0.23 0.8-0.07 10.95-0.05 0.67 0.19 0.33 0.1 0.52 0.9 0.16 3 0.31 1.03 1.59-0.94 1.73-1.23 3.06-1.88 4.64-1.63 0.98-0.16 5-0.44 1.99 0.05 4.01 0.4 0.99 0.16 0.9 0.25 3.62 1.45 3 1.93 3.25 2.78 0.99 0.98 3.36 4.55 0.57 1.57 0.93 2.14 0.45 1.42 0.82 3.34 0.35 2.26 0.14 2.98 0.01 37zM514.5 93.35l-1 0.06-12-0.02-1.17-0.9 0.02-58.97 0.04-0.85 0.22-1.17 0.88-0.98 3-0.18 9-0.01 1 0.13 0.72 1.03 0.13 3 0.01 58zM125.18 54.5l0.27-1 0.79-1.81 0.36-0.65 0.41-0.54 2.28-2.72 2.36-1.74 2.52-1.36 0.62-0.29 0.77-0.22 2.94-0.42 3-0.16 2 0.15 2 0.25 1.69 0.42 2.47 1.43 1.71 1.25 1.07 0.97 2.05 2.86 0.29 0.7 0.92 2.87-0.21 0.16-1 0.31-5 0.07-21 0-2-0.06-1-0.25zM217.83 54.5l-0.33 0.22-1 0.27-5 0.05-21 0-2-0.09-1-0.3-0.17-0.15 0.17-0.64 0.87-2.07 0.33-0.59 1.28-1.71 1.41-1.6 2.29-1.8 2.55-1.35 0.61-0.29 0.74-0.23 0.92-0.19 1.99-0.25 3-0.18 2 0.14 2 0.24 1.73 0.4 0.64 0.29 1.86 1.1 1.74 1.27 1.05 0.97 2.05 2.83 1 2.67zM416.7 44.36l1.8-0.24 2-0.08 2 0.06 1.89 0.21 0.73 0.18 4.04 1.85 1.87 1.15 2.15 1.86 0.44 0.49 1.63 2.46 1.08 1.87 0.29 0.62 0.23 0.77 0.42 1.9 0.53 3.06 0.06 1.98-0.23 1.77-0.42 2.25-0.62 2.66-0.28 0.6-1.88 3.1-0.91 1.16-0.94 0.99-1.67 1.39-1.19 0.82-1.86 1.08-0.62 0.3-0.77 0.24-1.92 0.38-2.25 0.33-2.72-0.02-1.38-0.1-2.66-0.45-0.88-0.23-1.33-0.6-1.86-1.1-1.76-1.26-1.06-0.92-0.95-1.06-2.02-2.92-0.33-0.64-0.5-1.65-0.79-2.17-0.33-1.95-0.12-2 0.02-2 0.17-2 0.18-0.97 0.26-0.84 1.32-3.75 2.05-2.83 0.49-0.55 2.63-2.33 1.93-1.16 2.07-0.83 1.33-0.65zM557.23 44.42l1.99 0.92 1.32 0.52 1.38 0.72 1.25 0.81 2.14 1.77 0.5 0.54 1.66 2.31 1.04 1.99 0.57 1.52 0.56 2.25 0.35 1.73 0.24 2-0.02 1-0.27 1.99-0.89 3.98-0.57 1.5-1.04 1.97-2.22 2.78-1 0.9-1.81 1.37-2.41 1.42-0.68 0.3-1.8 0.43-2.44 0.38-1.58 0.1-3.17-0.2-1.81-0.29-1.78-0.44-0.67-0.3-1.87-1.06-2.42-1.66-0.51-0.45-1.84-2.1-1.86-3.15-1.3-3.58-0.27-1.89-0.1-3 0.07-2 0.24-1.94 0.2-0.76 1.34-3.51 2-3.09 2.52-2.44 1.8-1.22 0.67-0.4 2.08-0.83 1.36-0.66 0.63-0.23 0.76-0.16 1.94-0.19 2-0.03 2 0.11z' };
+      /* THE NAME'S BOX: the traced wordmark's (650 x 96). #1255, his words (30 Nov): "you've also got the old logo still in there
+         with the old text in the old font". The name is now FreeMotion in the look's face (wordmark() below), in that box. */
+      const WM = { w: 650, h: 96 };   // #1255 (30 Nov): the box the traced wordmark had, which the boards' lockups are measured in
       // the take's clock: its length, the swap to the finished logo, the playhead's drop and landing, the name's wipe, the flattening
       const T = { dur: 2.7, flat: 1.9, drop: 1.72, land: 1.98, name0: 2.04, name1: 2.42, M0: [1.1, 1.12, 1.17, 1.22], M1: [1.7, 1.72, 1.79, 1.86] };
 
@@ -1590,9 +1640,13 @@
         parent.appendChild(s);
         return s;
       }
-      /* the name, at rest where the end frame has it */
+      /* the name, at rest where the end frame has it: FreeMotion as the HP2 board set it, Newsreader 500 at -0.02em, Free upright
+         and Motion italic, in the look's ink, in the traced wordmark's box (centred under the tile, or from the box's start beside it) */
       function wordmark(root, L) {
-        return picture(root, '0 0 650 96', L.wmW, L.wmH, 'left:' + px(L.wmX) + ';top:' + px(L.wmY), 'wordmark', [['path', { d: WM.d, fill: C.text, 'fill-rule': 'evenodd' }]]);
+        const el = node(root, 'left:' + px(L.wmX) + ';top:' + px(L.wmY) + ';width:' + px(L.wmW) + ';height:' + px(L.wmH) + ';display:flex;align-items:center;justify-content:' + (L.wmX > L.x0 + L.side ? 'flex-start' : 'center') + ';white-space:nowrap;font-family:' + UI + ';font-weight:500;font-style:normal;letter-spacing:-0.02em;line-height:1;font-size:' + px(L.wmH * 1.5) + ';color:' + C.text, 'wordmark');
+        el.appendChild(document.createTextNode('Free'));
+        const it = document.createElement('i'); it.style.fontStyle = 'italic'; it.textContent = 'Motion'; el.appendChild(it);
+        return el;
       }
       /* the finished logo, at rest: the tile with its lines (rounded at 22.37%), the playhead's gap, the playhead and its flag */
       function logo(root, L) {
@@ -1643,10 +1697,10 @@
         const cw = P.cw, ch = P.ch, fs = P.fs, lf = P.lf, D0 = 2 * P.S0.r;   // the discs at the frame's own corner: crisp while it fans out
         const th = (P.wide ? 18 : 21) * lf, tpx = (P.wide ? 11 : 13) * lf;
         const LAYERS = [
-          { label: 'COLOUR', chip: C.orange },
-          { label: 'VIDEO', chip: C.video, ring: C.video, tex: 'video' },
-          { label: 'SHAPE', chip: C.shape, ring: C.shape, tex: 'sun', gel: 'rgba(242, 193, 78, .10)' },
-          { label: 'TEXT', chip: C.ltext, ring: C.ltext, tex: 'title', gel: 'rgba(198, 166, 240, .10)' },
+          { chip: C.orange },
+          { chip: C.video, ring: C.video, tex: 'video' },
+          { chip: C.shape, ring: C.shape, tex: 'sun', gel: 'rgba(242, 193, 78, .10)' },
+          { chip: C.ltext, ring: C.ltext, tex: 'title', gel: 'rgba(198, 166, 240, .10)' },
         ];
         const parts6 = (parent, colour, name0) => {
           const a = [node(parent, 'width:' + U + 'px;height:' + U + 'px;background:' + colour, name0 + '-v'), node(parent, 'width:' + U + 'px;height:' + U + 'px;background:' + colour, name0 + '-h')];
@@ -1664,8 +1718,9 @@
             let pic;
             if (ly.tex === 'title') {
               pic = node(plane, 'width:' + cw + 'px;height:' + ch + 'px;border-radius:' + r0 + ';overflow:hidden', 'tex' + i);
-              const tp = Math.round(ch * 0.14), word = node(pic, 'left:' + px(cw * 0.07) + ';top:' + px(ch * 0.86 - tp * 0.8) + ';font-family:' + UI + ';font-weight:700;font-size:' + tp + 'px;line-height:1;white-space:nowrap;color:' + C.white);
-              word.textContent = 'GOLDEN HOUR';
+              /* a title layer, drawn as two lines of type with no word in them (#1255, 30 Nov: no sample layer shows a word) */
+              const tp = Math.round(ch * 0.14), bar = (top, w) => node(pic, 'left:' + px(cw * 0.07) + ';top:' + px(top) + ';width:' + px(w) + ';height:' + px(tp * 0.62) + ';border-radius:' + px(tp * 0.31) + ';background:' + C.white);
+              bar(ch * 0.86 - tp * 1.9, cw * 0.5); bar(ch * 0.86 - tp * 0.8, cw * 0.34);
             } else {
               const c = ly.tex === 'video'
                 ? texture(cw, ch, texS, (x, w, h) => forest(x, w, h))
@@ -1683,8 +1738,8 @@
             track(node(plane, 'width:' + px(cw + 1.5) + ';height:' + px(ch + 1.5) + ';box-sizing:border-box;border:1.5px solid ' + ly.ring + ';border-radius:' + px(P.S0.r + 0.75), 'ring' + i),
               (F) => ({ tf: stretch(F.st[i], cw, ch) + ' translate(-0.75px,-0.75px)', op: n5((1 - F.st[i].pm) * map(F.t, 0.3, 0.6)) }));
           }
-          const chip = node(plane, 'display:flex;align-items:center;height:' + px(th) + ';padding:0 ' + px(7 * lf) + ';border-radius:' + px(4 * lf) + ';background:' + ly.chip + ';color:' + C.onLayer + ';font-family:' + UI + ';font-weight:600;font-size:' + px(tpx) + ';line-height:1;white-space:nowrap', 'tab' + i);
-          chip.textContent = ly.label;
+          /* #1255 (30 Nov): no sample layer shows a word, so each layer's chip is its colour alone */
+          const chip = node(plane, 'width:' + px(3.4 * tpx) + ';height:' + px(th) + ';border-radius:' + px(4 * lf) + ';background:' + ly.chip, 'tab' + i);
           track(chip, (F) => ({ tf: 'translate(' + px(-F.st[i].hw + 8 * lf) + ',' + px(-F.st[i].hh + 8 * lf) + ')', op: n5(map(F.t, 0.5, 0.8) * (1 - map(F.st[i].pm, 0, 0.3))) }));
           [0.12, 0.3, 0.5, 0.62].forEach((v) => fadeKinks.push(whenPm(P, i, v)));
         });
@@ -1803,12 +1858,14 @@
         sessionStorage.setItem('fm.splashed', BUILD);
       } catch (e) { return; }
       var sp = document.getElementById('splash'), stage = document.getElementById('splash-stage'), TAKE = window.FM_TAKE;
-      /* #1255: under Settings, New look (preview) the intro is the new look's own (splash-look above: I2 on a phone, PC1 on a
-         computer, split as take 13 and take 28 are). The look is known before this runs: the new-look script in the head puts
-         data-ui on the root element while the head is read. With the preview off nothing here changes. */
+      /* #1255, HIS WORDS (30 Nov): "I'm seeing a new version of the intro that I never picked. I never picked that." So under
+         Settings, New look (preview) the intro is take 13 again (take 28 on a window wider than tall), his own pick, as with the
+         look off, until he picks from the options. The new look's own intro (splash-look above) stays in the file, unused: his pick
+         switches it back on with one line here, if (LOOK && window.FM_TAKE_LOOK) TAKE = window.FM_TAKE_LOOK;
+         The look is known before this runs (the new-look script in the head puts data-ui on the root element while the head is
+         read); under it the end frame's name is in the look's face (splash-take's wordmark). */
       var LOOK = '';
       try { LOOK = document.documentElement.getAttribute('data-ui') || ''; } catch (e) {}
-      if (LOOK && window.FM_TAKE_LOOK) TAKE = window.FM_TAKE_LOOK;
       if (!sp || !stage || !TAKE) return;
       /* #1231: the take's own clock. END_S is its dur, the last frame (the finished logo on black); HOLD_S is how long that
          is held before the hand-over, the 0.7 s the picker held it for him; STILL_MS is how long the still is shown when
@@ -1838,6 +1895,15 @@
       /* #1255: lay is the take as layers on the compositor (seek.layers, the take's own comment says why), built before the
          load as frame 0, over the canvas; player is the same once it plays. */
       var lay = null, player = null;
+      /* #1255: under the new look the end frame's name is in the look's face (Newsreader, Free upright and Motion italic), and a
+         canvas draws a fallback until the face has come. So its two faces are asked for here, and every surface that prints the
+         name (the matte, the layers' name, the still, and the canvas's end frame once it is up) is painted again once they have.
+         With the look off nothing is asked for. */
+      var refonts = [];
+      function refont() { refonts.forEach(function (f) { try { f(); } catch (e) {} }); }
+      if (LOOK && document.fonts && typeof document.fonts.load === 'function') {
+        try { Promise.all([document.fonts.load("500 40px 'Newsreader'", 'Free'), document.fonts.load("italic 500 40px 'Newsreader'", 'Motion')]).then(refont, function () {}); } catch (e) {}
+      }
       function ground(t) {
         var d = t >= TAKE.tDark;
         if (d === dark) return;
@@ -1849,7 +1915,7 @@
          that broke). A still that cannot be drawn either hands over at once: nothing may leave him on a blank ground. */
       function paintStill() {
         stage.textContent = '';
-        try { TAKE.still(stage, TAKE.makeKit(stage, W, H, DPR)); shown = END_S; ground(END_S); return true; } catch (e) { return false; }
+        try { var again = TAKE.still(stage, TAKE.makeKit(stage, W, H, DPR)); if (typeof again === 'function') refonts.push(again); shown = END_S; ground(END_S); return true; } catch (e) { return false; }
       }
       /* #1232 — THE INTRO IS STILL LAGGY (his words, 7 and 8 Nov). Measured on the laptop (390x844 at 2x, tests/probe-1180-
          firstpaint.html and long-animation-frame attribution): the longest stall while the take played was 183 ms at full speed
@@ -1897,6 +1963,11 @@
            matte once (cost measured: #1231's entry). The clock does not start until the load (below). */
         var m0 = performance.now();
         try { seek = TAKE.make(stage, TAKE.makeKit(stage, W, H, DPR)); makeMs = performance.now() - m0; } catch (e) { seek = null; }
+        if (seek && seek.refont) refonts.push(seek.refont);
+        /* #1255: and the end frame on the canvas itself. endFrame() and toStill() paint it ONCE, and on the layers' path it is laid
+           over them for the 0.7 s he reads it, so a face that comes after that paint left the name in its fallback: it is painted
+           again here (before the end the next frame draws the face anyway). */
+        refonts.push(function () { if (shown === END_S && seek) draw(END_S); });
         /* #1255: THE COMPOSITOR PLAYS IT wherever the browser has Web Animations: its layers are built now, as frame 0, over
            the canvas, and play from the take's first frame. The canvas plays it a frame at a time where there are none, and
            where a test stands in a clock or a blur budget: both are the canvas player's own (the compositor plays on the
@@ -2033,7 +2104,7 @@
            where every app puts back, at the size of a real control rather than an icon, and the
            accessible name lives on aria-label so nothing is lost by dropping the text node. -->
       <button id="btn-back" class="icon-btn tb-back" title="Back to projects" aria-label="Back to projects"><svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-7.5 7.5 7.5 7.5"/></svg></button>
-      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" title="Tap to force-update to the very latest build">v18.63</span></div>
+      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" title="Tap to force-update to the very latest build">v18.64</span></div>
       <div class="top-actions">
         <!-- Undo/Redo moved to the centred transport row ([the reference app] keeps them by the play button, not the top bar). -->
         <!-- Generate + Import (and Text/Captions/etc.) live in the inspector's ADD menu (shown when nothing
@@ -2471,9 +2542,10 @@
            would show in the gaps between the letters instead of travelling through them. -->
       <!-- #1255, HIS LOGO IN THE NEW LOOK (LG5, 1255-PICKS.md 3.16): the orange tile, copied shape for shape from
            tools/design/plans/1255-logo-final.svg, never redrawn (a test holds every shape and colour to that file). The hidden
-           attribute keeps it out of today's Home; only the look's stylesheets show it (tools/look/layout/logo.css), beside this
-           same wordmark in the look's ink. -->
-      <div class="hm-brand"><span class="hm-brand-tile" hidden><svg viewBox="-15.035 -18.035 150.070 150.070" aria-hidden="true" focusable="false"><rect x="-15.035" y="-18.035" width="150.070" height="150.070" fill="#ff5a36"/><rect x="14" y="20" width="92" height="22" rx="5" fill="#1d0904"/><rect x="14" y="49" width="62" height="22" rx="5" fill="#1d0904"/><rect x="14" y="78" width="26" height="22" rx="5" fill="#1d0904"/><rect x="79.5" y="14" width="5" height="96" rx="2.5" fill="#ff5a36"/><rect x="80.5" y="14" width="3" height="96" rx="1.5" fill="#ffffff"/><path d="M77 3 89 8.5 77 14z" fill="#ffffff"/></svg></span><span class="hm-brand-wm"><span class="hm-brand-halo" aria-hidden="true"></span><img class="hm-brand-img" src="brand-wordmark-m.png?v=1" alt="FreeMotion" decoding="async"><span class="hm-brand-glint" aria-hidden="true"></span></span></div>
+           attribute keeps it out of today's Home; only the look's stylesheets show it (tools/look/layout/logo.css), beside the
+           name typed in Newsreader (hm-brand-name, Free upright and Motion italic, as hidden as the tile with the look off), and
+           under the look the wordmark picture is not drawn (his words, 30 Nov: "it still has the old logo in it"). -->
+      <div class="hm-brand"><span class="hm-brand-tile" hidden><svg viewBox="-15.035 -18.035 150.070 150.070" aria-hidden="true" focusable="false"><rect x="-15.035" y="-18.035" width="150.070" height="150.070" fill="#ff5a36"/><rect x="14" y="20" width="92" height="22" rx="5" fill="#1d0904"/><rect x="14" y="49" width="62" height="22" rx="5" fill="#1d0904"/><rect x="14" y="78" width="26" height="22" rx="5" fill="#1d0904"/><rect x="79.5" y="14" width="5" height="96" rx="2.5" fill="#ff5a36"/><rect x="80.5" y="14" width="3" height="96" rx="1.5" fill="#ffffff"/><path d="M77 3 89 8.5 77 14z" fill="#ffffff"/></svg></span><span class="hm-brand-name" hidden>Free<i>Motion</i></span><span class="hm-brand-wm"><span class="hm-brand-halo" aria-hidden="true"></span><img class="hm-brand-img" src="brand-wordmark-m.png?v=1" alt="FreeMotion" decoding="async"><span class="hm-brand-glint" aria-hidden="true"></span></span></div>
       <div class="hm-top-actions">
         <button class="hm-search-btn" id="hm-search-btn" aria-label="Search projects" aria-controls="hm-searchbar" aria-expanded="false" title="Search by name or date">
           <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="11" cy="11" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="16.4" y1="16.4" x2="21.2" y2="21.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -2846,8 +2918,10 @@
       </div>
       <div class="export-title" id="canvas-dialog-title">Settings</div>
       <!-- Queue 490: the oversize instruction lives HERE, where the work is done. It used to be an
-           11-second toast that this dialog opened on top of 400ms later and covered completely. -->
-      <div class="cv-oversize hidden" id="cv-oversize" role="note"></div>
+           11-second toast that this dialog opened on top of 400ms later and covered completely.
+           #1271: it is one short quiet line, the page's own .export-note (his words: the box "is very large and ai feeling, make it
+           short and sweet"). The tinted .cv-oversize box is left to the viewer's line (#cv-ro, js/app.js). -->
+      <div class="export-note hidden" id="cv-oversize" role="note"></div>
       <div class="aspect-row" id="aspect-row">
         <button class="aspect-chip" data-aspect="16:9"><span class="ac-frame ac-169"></span>16:9</button>
         <button class="aspect-chip" data-aspect="9:16"><span class="ac-frame ac-916"></span>9:16</button>
@@ -3014,10 +3088,10 @@
   <script src="js/shortcuts.js?v=86"></script>
   <script src="js/captions-vad.js?v=1"></script>
   <script src="js/captions.js?v=65"></script>
-  <script src="js/audio-health.js?v=7"></script>
+  <script src="js/audio-health.js?v=8"></script>
   <script src="js/editor-mode.js?v=12"></script>   <!-- Simple mode P1: FM.editor — the one door the cog uses, the guard, per-device memory; before app.js -->
   <script src="js/editor-morph.js?v=2"></script>   <!-- Simple mode P3: FM.editorMorph — the switch morph (D11 B), played as the cog closes -->
-  <script src="js/app.js?v=532"></script>
+  <script src="js/app.js?v=533"></script>
   <script src="js/audio-tools.js?v=12"></script>
   <script src="js/noise-reduction.js?v=3"></script>   <!-- #966 B24 Reduce noise: after audio-tools.js (FM.layerAudioBuffer, FM.audioBufferToWav) -->
   <script src="js/auto-duck.js?v=1"></script>   <!-- #966 B25 Auto-duck: the music's volume keyframes under speech; the Volume card (inspector.js) reads FM.autoDuck when it draws -->

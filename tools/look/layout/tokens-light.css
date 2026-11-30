@@ -30,3 +30,25 @@ html:root[data-ui="light"][data-theme] {
   --n-cat-stylize: #b8406a; --n-cat-drawing: #9a6f00; --n-cat-move: #23805a; --n-cat-repeat: #8a46a8; --n-cat-opacity: #4a5aa8;
   --n-cat-text: #5f574c; --n-cat-threed: #2a7894; --n-cat-other: #6c6256;
 }
+/* the inspector's category buttons (G1, tools/look/layout/inspector.css): the tile on the paper, its ink hairline and their
+   hover; then each icon colour darkened just to 3:1 on the paper with its hue kept, as G1's light board draws them (keyed by
+   the colour the icon is drawn with; #3FD8D8, Volume's, is not on the board and is darkened the same way here). Mixing's two
+   discs multiply on paper (screen would wash them out), and Outline's slab is lighter. */
+html:root[data-ui="light"][data-theme] {
+  --n-tile: #fffcf6; --n-tile-hover: #f3eee5;
+  --n-cat-line: rgba(30, 26, 21, .16); --n-cat-line-hover: rgba(30, 26, 21, .34);
+  --n-ci-mono: #1895ba; --n-ci-blend: multiply; --n-ci-slab: .3;
+  --n-ci-3fa9ff: #1a8ee2; --n-ci-ff4fa3: #f34299; --n-ci-cfe6f2: #778c97;
+  --n-ci-3fd8b0: #099b7b; --n-ci-3fd8d8: #0a9a9a; --n-ci-3fe0c8: #089a88; --n-ci-49e39b: #059d64; --n-ci-4f9dff: #3c8aea;
+  --n-ci-4fa8ff: #328de2; --n-ci-4fc3ff: #0493cc; --n-ci-5be7b8: #009c75; --n-ci-6fe3ff: #0496b0; --n-ci-8ce86b: #429c11;
+  --n-ci-a96bff: #a768fc; --n-ci-e255d8: #db4ed1; --n-ci-ff6fb5: #e2559c; --n-ci-ff8a3d: #db690a; --n-ci-ffb03a: #bd7c05;
+  --n-ci-ffd166: #ad8305; --n-ci-ffd84d: #a48600; --n-ci-ffe14d: #9f8907; --n-ci-fff0a6: #988a42;
+}
+/* Outline & Shadows' pages on a phone (IO1, tools/look/layout/inspector.css): the switcher's well, the open feature's soft chip
+   (the card on the paper, told apart by its ring), and the support green of the dot on a feature that is on */
+html:root[data-ui="light"][data-theme] { --n-well: #fffcf6; --n-chosen: #fffcf6; --n-success: #2f7a3c; }
+/* Colouring's one colour row on a phone (IC2 / IH2, tools/look/layout/inspector.css): the fill switch's track, the colour
+   well's and hex field's ground, a swatch's own hairline, and the keyframe yellow */
+html:root[data-ui="light"][data-theme] { --n-seg: #f3eee5; --n-colour-field: #f8f3ea; --n-sw-line: rgba(30, 26, 21, .16); --n-key: #b07d00; }
+/* the gradient's stops on a phone (IG2, tools/look/layout/inspector.css): the dark edge round a stop's white ring */
+html:root[data-ui="light"][data-theme] { --n-stop-edge: rgba(20, 17, 13, .35); }

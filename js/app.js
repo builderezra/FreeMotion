@@ -2430,7 +2430,7 @@ window.FM = window.FM || {};
    * all. Both are read by js/perf-probe.js, so his own device can answer the question this entry
    * has been asking his ears. */
   const routedRecords = new Set();
-  FM.playbackStats = { syncs: 0, renders: 0, drops: 0, seeks: 0, trims: 0, rateWrites: 0, routedClips: 0, routedSeeks: 0, plainSeeks: 0, adoptions: 0, filmstripStandDowns: 0, seamPrimes: 0, errs: [], errT: [] };
+  FM.playbackStats = { syncs: 0, renders: 0, drops: 0, seeks: 0, trims: 0, rateWrites: 0, routedClips: 0, routedSeeks: 0, plainSeeks: 0, adoptions: 0, filmstripStandDowns: 0, seamPrimes: 0, resumeSeeks: 0, errs: [], errT: [] };
   let routedStats = FM.playbackStats;
   /* THE COLLECTOR ITSELF, as a function rather than three lines inside the sync tick (queue 491) — so
      the suite can drive the real thing. A test that pushes into the array with its own copy of this
@@ -2506,6 +2506,44 @@ window.FM = window.FM || {};
     if (!m || m._errBias == null || !isFinite(m._errBias)) return true;   // seeding: the step takes it whole anyway
     return Math.abs(rawErr - m._errBias) <= SYNC_DEAD;
   };
+  /* ═══ #1270: A FIRST SAMPLE BIGGER THAN SYNC_HARD IS A STALL, NOT A DELAY — never seed the bias from it ═══════════════
+   * His first outside tester, on an iPad in Safari: a song kept cutting out while the clock ran on, three silences of several
+   * seconds in the first ~10 s, then it settled. Driven through this tick with a fake element of that shape (the 1270 probe):
+   * the bias is seeded WHOLE from the first warm sample after a play or a seek (FM._syncBiasStep), and after a stall that sample
+   * was the stall itself. A 0.4 s burst between two stalls taught it a 6.8 s "delay", the controller then held the song as if
+   * it were in step, the next stall's seek jumped it 7.2 s, and the 1.15 s that seek cost was learned the same way: the song
+   * played 1.15 s late for the rest of the clip, with nothing in any counter saying so.
+   * An output latency is tens of milliseconds (#148 measured ~87 ms). Anything over SYNC_HARD — the size at which this
+   * controller stops trimming and seeks — is not a latency, so it is not learned: that sample is acted on with no bias at
+   * all (a seek to the playhead, at most every SEEK_MIN_GAP), and the bias is seeded from the first warm sample after it that
+   * IS a plausible latency. FM._syncBiasStep and FM._syncMayLearn are untouched (queues 493, 690 and 916 pin them). */
+  FM._syncMaySeed = function (rawErr) { return Math.abs(rawErr) <= SYNC_HARD; };
+  /* ═══ #1270: DO NOT NUDGE OR SEEK AN ELEMENT THAT IS STILL LOADING OR SEEKING — hold, as the start wait does ═══════════
+   * The same probe: an error over SYNC_HARD seeks the element to the playhead with SEEK_MIN_GAP since the last seek, and the
+   * 45-350 ms band rewrites its playbackRate every RATE_WRITE_GAP, both while the element is still loading (readyState below
+   * HAVE_FUTURE_DATA) or still answering the last seek. Each seek of a loading element starts its loading again — on the iPad
+   * one cost 3.15 s and the next 1.15 s — and a rate write to it corrects nothing (it is not playing). So while it cannot play,
+   * the controller holds: no seek, no rate write, no sample learned or recorded. When it can play again the normal plan
+   * resumes from whatever the error is then. Like the start wait (START_WAIT_COLD_MS), the hold has a deadline: an element
+   * that has not become playable in LOAD_HOLD_MS is corrected again, so a stuck one is still pushed. A clip already judged
+   * undecodable is never held (it never becomes playable). */
+  const LOAD_HOLD_MS = 2000;   // = START_WAIT_COLD_MS, the start wait's deadline for a cold element
+  /* #1270: how long a play() that has neither started nor been refused is left alone before the tick asks once more (the paused
+     branch of syncMediaToClock). Twice the cold start wait: WebKit holds a play() through an interruption and starts it by itself
+     when the interruption ends, so asking again sooner only adds a seek; asking never would leave an element whose play() the
+     engine dropped without an answer silent for good. */
+  const PLAY_PENDING_RETRY_MS = 4000;
+  FM._syncLoadHold = function (m, now) {
+    const el = m && m.el;
+    if (!el) return false;
+    const loading = !m.undecodable && (el.readyState < 3 || el.seeking === true);
+    if (!loading) {
+      if (m._loadHoldAt) { m._loadHoldAt = 0; if (FM.audioHealth && FM.audioHealth.log) FM.audioHealth.log(m, now, 'can play (readyState ' + el.readyState + '): the sync plan resumes'); }
+      return false;
+    }
+    if (!m._loadHoldAt) { m._loadHoldAt = now; if (FM.audioHealth && FM.audioHealth.log) FM.audioHealth.log(m, now, 'loading (readyState ' + el.readyState + (el.seeking === true ? ', seeking' : '') + '): sync holds'); }
+    return now - m._loadHoldAt <= LOAD_HOLD_MS;
+  };
   /* ═══ A ROUTED SEEK THAT DID NOT FIX IT IS NOT REPEATED (#663, finding 2 of the 23 Oct hunt, as its refuter corrected it) ═══
    * His words: "audio still cuts in and out on mobile".
    * A routed clip (m._mes) is never rate-trimmed, so since v17.93 an error over 0.1 s, or one out of the dead band for a second,
@@ -2580,6 +2618,7 @@ window.FM = window.FM || {};
   function wrapTo(t) {
     FM.time = t;
     const now = performance.now();
+    if (FM.audioHealth && FM.audioHealth.log) FM.audioHealth.log(null, now, 'transport: loop wrap to ' + (+t || 0).toFixed(3));   // #1270
     FM.scene.layers.forEach(layer => {
       if (layer.type !== 'video') return;
       const m = FM.media.get(layer.id); if (!m) return;
@@ -2693,6 +2732,14 @@ window.FM = window.FM || {};
                this the branch re-fired ~60x a second — re-seeking and re-rejecting — which is what made
                one refusal into a storm of diagnostic writes. Half a second of quiet, then try again. */
             if (m._playRefusedAt && now - m._playRefusedAt < 500) return;
+            /* ═══ #1270: …AND A play() STILL PENDING IS NOT ASKED AGAIN EITHER ═══════════════════════════════════════════
+               The refusal above waits; a play() that has neither started nor been refused did not. WebKit leaves the element
+               paused while a play() waits out an interruption (the 1270 probe, his tester's iPad), so this branch re-ran every
+               frame: a seek to the playhead and another play() 60 times a second — 182 pending plays in 3 s — and none of those
+               seeks was counted anywhere. Now one seek and one play() per pending play(); the next waits until that one settles
+               (started: the tick finds it playing; refused: the 500 ms wait above), or PLAY_PENDING_RETRY_MS has passed with no
+               answer at all. Every seek this branch makes is counted (playbackStats.resumeSeeks) and logged. */
+            if (m._playPendingAt && now - m._playPendingAt < PLAY_PENDING_RETRY_MS) return;
             /* PAST THE END OF THE ACTUAL MEDIA = HOLD SILENT, NEVER RESUME.
              * DEFENSIVE, NOT A VERIFIED FIX FOR A SEEN BUG — stated plainly so nobody inherits a false
              * claim. The reasoning that stands on its own: if the transport is asking for a time at or
@@ -2746,8 +2793,24 @@ window.FM = window.FM || {};
                which is what turned one refusal into sixty diagnostic writes a second. Half a second of
                quiet between attempts; a play that succeeds clears the mark by leaving this branch. */
             if (FM.refreshHold) FM.refreshHold(m);   // #202 H5: a clip that stopped by itself holds the frame it stopped on through this seek's dip
+            const fromCt = m.el.currentTime || 0;
             m.el.currentTime = local; m._syncAt = now;
-            m.el.play().then(() => { m._playRefusedAt = 0; }, e => { m._playRefusedAt = now; try { if (FM.audioHealth) FM.audioHealth.refused(m, e); } catch (_) {} });   // re-entered the window → resume; a refusal is recorded, not swallowed (queue 786)
+            FM.playbackStats.resumeSeeks = (FM.playbackStats.resumeSeeks || 0) + 1;   // #1270: counted, so the report can say
+            const pend = now; m._playPendingAt = pend;   // #1270: one play() at a time (above)
+            const aLog = FM.audioHealth && FM.audioHealth.log;
+            if (aLog) FM.audioHealth.log(m, now, 'play() from ' + local.toFixed(3) + ' (seek from ' + fromCt.toFixed(3) + ', readyState ' + m.el.readyState + ')');
+            m.el.play().then(() => {
+              if (m._playPendingAt === pend) m._playPendingAt = 0;
+              m._playRefusedAt = 0;
+              const waited = performance.now() - pend;
+              if (aLog) FM.audioHealth.log(m, null, 'play() started after ' + Math.round(waited) + 'ms');
+              if (waited > 100 && m._resumedAt) m._resumedAt = performance.now();   // #1270: a late start opens silent again, from when it really starts
+            }, e => {
+              if (m._playPendingAt === pend) m._playPendingAt = 0;
+              m._playRefusedAt = now;
+              if (aLog) FM.audioHealth.log(m, null, 'play() refused: ' + ((e && e.name) || 'error'));
+              try { if (FM.audioHealth) FM.audioHealth.refused(m, e); } catch (_) {}
+            });   // re-entered the window → resume; a refusal is recorded, not swallowed (queue 786)
           }
           else {
             // speed RAMP: follow the keyframed curve live; the trim rides on top of it.
@@ -2798,8 +2861,12 @@ window.FM = window.FM || {};
                for a quarter-second of the element's own playback costs nothing — real drift needs far
                longer than that to become audible — and removes a pitch ramp on every single play. */
             const ct = m.el.currentTime || 0;
-            if (m._warmCt == null) m._warmCt = ct;
-            if (!FM._syncShouldLearn(m, ct)) {
+            /* #1270: still loading or seeking: hold (FM._syncLoadHold). The warm-up starts when it can play, not before. */
+            const loadHeld = FM._syncLoadHold(m, now);
+            if (!loadHeld && m._warmCt == null) m._warmCt = ct;
+            if (loadHeld) {
+              /* correct nothing and learn nothing; the volume/fade reconcile below still runs */
+            } else if (!FM._syncShouldLearn(m, ct)) {
               /* Note the base but correct NOTHING. Deliberately not a `return`: the volume/fade
                  reconcile below runs every tick, and skipping it here would freeze a fade for the
                  first quarter-second of every clip — trading an audible pitch ramp for an audible
@@ -2813,7 +2880,10 @@ window.FM = window.FM || {};
                all. That is the very constant v11.70 identified and removed, put straight back into the
                "worst" figure the report prints. Computed once, here, from the bias the controller is
                actually acting on. */
-            const step = FM._syncBiasStep(m, rawErr, FM._syncMayLearn(m, rawErr));   // a stall is corrected, not learned (queue 690)
+            /* #1270: a first sample over SYNC_HARD is a stall, not a latency: it is acted on with no bias, never seeded (FM._syncMaySeed) */
+            const seedRefused = (m._errBias == null || !isFinite(m._errBias)) && !FM._syncMaySeed(rawErr);
+            const step = seedRefused ? { deBiased: rawErr, fresh: false }
+              : FM._syncBiasStep(m, rawErr, FM._syncMayLearn(m, rawErr));   // a stall is corrected, not learned (queue 690)
             if (m._mes) FM._mesRampNote(m, rawErr, local, step.fresh);   // #663: since the re-seed, did the error ramp in or step?
             let plan = FM.mediaSyncPlan(step.deBiased, base, m._syncAt == null ? Infinity : now - m._syncAt);
             /* #845 (the pre-ship review's B2 and its refuter, 22 Oct): a routed clip is never rate-trimmed (below), so the trim band
@@ -2835,6 +2905,7 @@ window.FM = window.FM || {};
             if (plan.action === 'seek') {
               if (FM.refreshHold) FM.refreshHold(m);   // #202 H5: the dip this seek makes holds the frame from just before it
               FM._noteSyncSeek(m);
+              if (FM.audioHealth && FM.audioHealth.log) FM.audioHealth.log(m, now, 'seek ' + (m.el.currentTime || 0).toFixed(3) + ' -> ' + local.toFixed(3) + ' (error ' + Math.round(step.deBiased * 1000) + 'ms' + (seedRefused ? ', not a latency' : '') + ')');   // #1270
               m.el.currentTime = local; m._syncAt = now; FM.playbackStats.seeks++;
               if (m._mes) FM.playbackStats.routedSeeks++; else FM.playbackStats.plainSeeks++;
               /* #663: remember what a routed seek was meant to fix, for FM._mesRepeatIsLatency; any other seek closes that window */
@@ -2857,6 +2928,7 @@ window.FM = window.FM || {};
             if (Math.abs((m.el.playbackRate || 1) - want) > 1e-4 &&
                 (baseMoved || plan.action === 'seek' || now - (m._rateAt || 0) >= RATE_WRITE_GAP)) {
               m.el.playbackRate = want; m._rateAt = now; FM.playbackStats.rateWrites++;
+              if (FM.audioHealth && FM.audioHealth.log) FM.audioHealth.log(m, now, 'rate ' + want.toFixed(3) + ' (error ' + Math.round(step.deBiased * 1000) + 'ms)');   // #1270
             }
             /* The error the controller actually acted on, bias removed. Rolling window, not a
                first-600 cap (queue 491) — see FM._noteSyncError.
@@ -3046,12 +3118,13 @@ window.FM = window.FM || {};
    * all. Both are read by js/perf-probe.js, so his own device can answer the question this entry
    * has been asking his ears. */
   routedRecords.clear();
-  FM.playbackStats = { syncs: 0, renders: 0, drops: 0, seeks: 0, trims: 0, rateWrites: 0, routedClips: 0, routedSeeks: 0, plainSeeks: 0, adoptions: 0, filmstripStandDowns: 0, seamPrimes: 0, errs: [], errT: [] };
+  FM.playbackStats = { syncs: 0, renders: 0, drops: 0, seeks: 0, trims: 0, rateWrites: 0, routedClips: 0, routedSeeks: 0, plainSeeks: 0, adoptions: 0, filmstripStandDowns: 0, seamPrimes: 0, resumeSeeks: 0, errs: [], errT: [] };
     /* The health watcher resets HERE with the sync counters (queue 849). It never did: reset() had no
        caller outside the suite, so played / with sound / CUT OUT / RESTARTED / events accumulated for the
        whole session while the sync and frame numbers beside them described only the last play. One report,
        two different windows, nothing saying so — and his 10 Sep paste is exactly that report. */
     if (FM.audioHealth && FM.audioHealth.reset) FM.audioHealth.reset();
+    if (FM.audioHealth && FM.audioHealth.log) FM.audioHealth.log(null, performance.now(), 'transport: play at ' + (+FM.time || 0).toFixed(3));   // #1270
     _renderAvg = 0; _tierCooldown = 8; _dropFrom = 0; _climbFrom = 0; _bandHits = 0;   // let the first few frames settle before judging the machine, with no verdict pending from before
     /* …ended early the same way a step's settle is (Editing lags (a)): measured on his phone's shape (dpr 3, a 4x throttle,
        five warps on a video) eight frames of 350 ms were three seconds of stutter before the first judgement. */
@@ -3067,6 +3140,7 @@ window.FM = window.FM || {};
       const m = FM.media.get(layer.id);
       if (!m) return;
       if (m.el) { m.el._fmSeamWarm = false; m.el._fmSeamPriming = false; }   // #663: warm or primed is per play pass
+      m._playPendingAt = 0; m._loadHoldAt = 0;   // #1270: a pending play() or a load hold from an earlier pass does not hold this one
       const local = FM.layerLocalTime(layer, FM.time);
       if (local == null) { try { m.el.pause(); } catch (e) {} return; }
       // Forward clips play natively; reversed clips are drawn from the frame cache by tick.
@@ -3212,6 +3286,7 @@ window.FM = window.FM || {};
     });
     // Written on STOP, never per frame: a localStorage write inside the tick would be the very
     // main-thread stall this is here to detect.
+    if (wasPlaying && FM.audioHealth && FM.audioHealth.log) FM.audioHealth.log(null, performance.now(), 'transport: stop at ' + (+FM.time || 0).toFixed(3));   // #1270
     if (FM.audioHealth) FM.audioHealth.save();
     document.getElementById('btn-play').innerHTML = '<svg viewBox="0 0 24 24" class="tco" fill="currentColor"><path d="M7 4.5v15l12-7.5z"/></svg>';   // play icon
     document.body.classList.remove('fm-playing');
@@ -9682,11 +9757,10 @@ window.FM = window.FM || {};
         const P0 = FM.scene && FM.scene.project;
         const tooBig = !!(P0 && FM.projectIsOversize && FM.projectIsOversize(P0));
         ovr.classList.toggle('hidden', !tooBig);
-        if (tooBig) {
-          ovr.textContent = 'This project is ' + (P0.width * P0.height / 1e6).toFixed(1) + ' megapixels ('
-            + P0.width + ' × ' + P0.height + ') and every frame has to draw all of it. Pick a smaller size below — '
-            + 'leave “Scale the layers to fit” on and your work comes with it.';
-        }
+        /* #1271, his words (30 Nov): the big-canvas box "is very large and ai feeling, make it short and sweet". So it is one quiet
+           line where the box was (index.html gives it the page's own quiet note, .export-note), with no figures: the Size row under
+           it says the size. It shows on the same condition as before. */
+        if (tooBig) ovr.textContent = 'Very large canvas, so it may lag. Try a smaller size.';
       }
       // Only offer to move the work when there IS work — on a new project the row is just a question
       // about nothing, and the dialog is already long on a phone.

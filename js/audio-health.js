@@ -40,7 +40,19 @@
      deliberately forgiving: the point is to catch a sound that STOPPED, not to grade its timing,
      which `FM.playbackStats.errs` already does far more precisely. */
   const STALL_WINDOW_MS = 150;   // shorter than this and ordinary frame jitter reads as a stall
-  const STALL_FRACTION = 0.25;   // advanced less than a quarter of what the rate promised
+  /* ═══ #1270: A CUT-OUT IS JUDGED FROM THE LAST TIME THE ELEMENT ADVANCED, NOT FROM THE GAP BETWEEN TWO FRAMES ═══
+     His first outside tester, on an iPad: a song kept cutting out while the clock ran on, three total silences of several
+     seconds each in the first ~10 s. This watcher read CUT OUT 0 in every probe of that shape (3-8 s of silence). It judged a
+     stall over the gap since the previous FRAME and ignored gaps under STALL_WINDOW_MS, so at 60 fps, where every gap is 16 ms,
+     it only ever counted a frozen main thread, never a frozen element. Its tests fed 250-300 ms gaps, which is why they passed.
+     Now each element keeps the wall time it last ADVANCED (its own currentTime moving forward the way playback moves it: not a
+     seek, not while seeking) while it was meant to be heard; more than STALL_WINDOW_MS since then is one cut-out, and it is
+     measured until the element advances again, through any number of frames. A frame gap the element played through is not a
+     cut-out (it advanced), and one it did not play through still is.
+     A restart (noteRestart: entering a clip, or the app starting a stopped element) is judged only once the element has advanced:
+     a start-up is not a cut-out (its own line, RESTARTED, already says when a restart was a fault). */
+  const ADVANCE_MIN_S = 1e-4;    // a move smaller than this is not progress (currentTime is a float, not a stepped clock)
+  const RING_KEEP = 60;          // #1270: the last things the transport and the elements did, for the copied report
 
   /* The events a media element fires when it is unambiguously in trouble.
      ⚠️ `pause` AND `ended` ARE DELIBERATELY NOT IN THIS LIST, and the reason is the whole design of
@@ -66,6 +78,8 @@
     firstAt: null, lastAt: null,
     clips: Object.create(null),
     clockSrc: null,        // what the transport was running on WHILE it played — see the report
+    ring: [],              // #1270: { t, id, text }, oldest first, at most RING_KEEP
+    gen: 0,                // #1270: bumped by reset(), so an element's tracking from an earlier play is started afresh
   };
   FM._audioHealth = S;                      // suite hook — see tests
 
@@ -73,7 +87,21 @@
     S.playMs = 0; S.soundingMs = 0; S.stalls = 0; S.stalledMs = 0; S.worstStallMs = 0; S.restarts = 0;
     S.events = Object.create(null); S.firstAt = null; S.lastAt = null; S.refused = 0;
     S.clips = Object.create(null); S.clockSrc = null;
+    S.ring = []; S.gen++;
   }
+
+  /* #1270: ONE LINE PER THING THE TRANSPORT OR AN ELEMENT DID — play() calls and how they ended, seeks with where from and where
+     to, rate writes, holds, waiting / stalled / playing / pause and the other element events, readyState changes, and where a
+     cut-out began and ended. The counters say how often; this says in what order, which is what a report from a device that is
+     not here has to carry. Never more than RING_KEEP entries, so it costs nothing to keep. */
+  function ring(t, id, text) {
+    try {
+      S.ring.push({ t: +t || 0, id: id ? String(id).slice(-6) : '', text: String(text) });
+      if (S.ring.length > RING_KEEP) S.ring.shift();
+    } catch (e) {}
+  }
+  const RING_EVENTS = ['waiting', 'stalled', 'playing', 'pause', 'emptied', 'abort', 'error', 'ended'];
+  function f3(v) { return (isFinite(v) ? +v : 0).toFixed(3); }
 
   function bump(name, id) {
     S.events[name] = (S.events[name] || 0) + 1;
@@ -99,6 +127,16 @@
     TROUBLE.forEach(function (name) {
       try {
         m.el.addEventListener(name, function () { if (FM.playing) bump(name, id); }, false);
+      } catch (e) {}
+    });
+    /* #1270: the same element's events, in order, for the log (pause and playing included: the log judges nothing) */
+    RING_EVENTS.forEach(function (name) {
+      try {
+        m.el.addEventListener(name, function () {
+          if (!FM.playing) return;
+          const el = m.el;
+          ring(performance.now(), id, name + ' (readyState ' + el.readyState + ', at ' + f3(el.currentTime) + ')');
+        }, false);
       } catch (e) {}
     });
   }
@@ -145,14 +183,22 @@
         const el = m.el;
         if (S.firstAt == null) S.firstAt = now;
         S.lastAt = now;
+        if (m._ahGen !== S.gen) {   // #1270: first look since reset() (a new play): nothing carried over from the last one
+          m._ahGen = S.gen; m._ahCt = null; m._ahAt = null; m._ahAdvAt = null; m._ahCut = null; m._ahRs = undefined;
+        }
         const ct = el.currentTime || 0;
+        const rs = el.readyState;
+        if (rs !== m._ahRs) {   // #1270: readyState changes go in the log (there is no event for every one of them)
+          if (m._ahRs !== undefined) ring(now, idOf(m), 'readyState ' + m._ahRs + ' -> ' + rs + ' (at ' + f3(ct) + ')');
+          m._ahRs = rs;
+        }
         const was = m._ahCt, at = m._ahAt;
         m._ahCt = ct; m._ahAt = now;
         // when this element was last BOTH tracked and meant to be audible — noteRestart reads it
         if (sounding && !el.muted && el.volume > 0 && !el.paused) m._ahSoundAt = now;
         if (was == null || at == null) return;
         const dt = now - at;
-        if (dt > 2000) return;                           // the tab was away; that gap is not playback
+        if (dt > 2000) { m._ahAdvAt = null; m._ahCut = null; return; }   // the tab was away; that gap is not playback
         /* ⚠️ "played" USED TO MEAN "TIME SPENT IN SLOW FRAMES" (queue 849). The 150ms floor below is
            the anti-jitter rule for judging a STALL, and it used to sit above these two lines as well —
            so on a healthy phone, where frames are 16ms apart, playMs and soundingMs never counted
@@ -162,21 +208,45 @@
            two ticks. Every sample counts toward played/sounding now; only the stall judgement keeps
            the floor, so "cut out 1.2s of the 40s you played" finally means what it says. */
         S.playMs += dt;
-        if (!sounding || el.muted || !(el.volume > 0) || el.paused) return;
-        S.soundingMs += dt;
-        if (dt < STALL_WINDOW_MS) return;                // too soon to judge a stall (frame jitter)
-        const rate = (el.playbackRate > 0 ? el.playbackRate : 1);
-        const expected = (dt / 1000) * rate;
-        const moved = ct - was;
-        if (expected > 0 && moved < expected * STALL_FRACTION) {
-          S.stalls++;
-          S.stalledMs += dt;
-          if (dt > S.worstStallMs) S.worstStallMs = dt;
-          const id = idOf(m);
-          const c = S.clips[id] || (S.clips[id] = { stalls: 0, stalledMs: 0, ev: Object.create(null) });
-          c.stalls++; c.stalledMs += dt;
+        if (!sounding || el.muted || !(el.volume > 0) || el.paused) {
+          /* not meant to be heard right now: nothing to judge. An open cut-out stays open (a one-tick de-click dip at a seek is
+             not the sound coming back) but adds no time; with none open, the clock starts again when it is meant to sound. */
+          if (!m._ahCut) m._ahAdvAt = null;
+          return;
         }
+        S.soundingMs += dt;
+        const rate = (el.playbackRate > 0 ? el.playbackRate : 1);
+        const moved = ct - was;
+        /* #1270: ADVANCED = moved forward the way playback moves it. A seek moves currentTime too, and is not sound: not while
+           el.seeking, and never a jump of more than four times what the rate allows plus a quarter-second. */
+        const advanced = el.seeking !== true && moved > ADVANCE_MIN_S && moved <= (dt / 1000) * rate * 4 + 0.25;
+        const id = idOf(m);
+        if (advanced) {
+          if (m._ahCut) ring(now, id, 'sound back: advancing again after ' + Math.round(m._ahCut.ms) + 'ms (at ' + f3(ct) + ')');
+          m._ahCut = null; m._ahStarting = false; m._ahAdvAt = now;
+          return;
+        }
+        if (m._ahStarting) return;                       // started and not yet advanced: a start-up, not a cut-out (noteRestart)
+        if (m._ahAdvAt == null) m._ahAdvAt = at;          // meant to sound since the previous look, and has not moved since
+        const bucket = () => S.clips[id] || (S.clips[id] = { stalls: 0, stalledMs: 0, ev: Object.create(null) });
+        if (m._ahCut) {                                   // still cut out: measured on, look by look, until it advances
+          m._ahCut.ms += dt; S.stalledMs += dt; bucket().stalledMs += dt;
+        } else {
+          const silent = now - m._ahAdvAt;
+          if (silent <= STALL_WINDOW_MS) return;          // too soon to call it (frame jitter, a block boundary)
+          const c = bucket();
+          m._ahCut = { ms: silent };
+          S.stalls++; S.stalledMs += silent;
+          c.stalls++; c.stalledMs += silent;
+          ring(now, id, 'CUT OUT: no progress for ' + Math.round(silent) + 'ms (at ' + f3(ct) + ', readyState ' + el.readyState + (el.seeking ? ', seeking' : '') + ')');
+        }
+        if (m._ahCut.ms > S.worstStallMs) S.worstStallMs = m._ahCut.ms;
       } catch (e) {}
+    },
+
+    /* #1270: one line in the log, from the transport (js/app.js) — m may be null for a transport action */
+    log: function (m, now, text) {
+      try { ring(now == null ? performance.now() : now, m ? idOf(m) : '', text); } catch (e) {}
     },
 
     /* THE SOUND STOPPED AND THE APP HAD TO START IT AGAIN — the honest version of the signal the
@@ -194,6 +264,7 @@
     noteRestart: function (m, now, local) {
       try {
         if (!m || !m.el) return;
+        m._ahStarting = true; m._ahCut = null; m._ahAdvAt = null;   // #1270: judged for cut-outs again once it has advanced
         const seen = m._ahSoundAt;
         if (seen == null || now - seen > 400) return;                       // was not audible just now
         if (!(Math.abs((m.el.currentTime || 0) - local) < 0.25)) return;     // moved — a seek, not a stop
@@ -233,7 +304,8 @@
       /* `syncs` is the DENOMINATOR and was counted but never printed (queue 849): "trims 94" says
          nothing without it — 94 of 96 ticks is a controller pinned against the stops, 94 of 3000 is
          housekeeping. It was the first number I wanted when he pasted his report. */
-      lines.push('sync       ' + (p.syncs | 0) + ' ticks: seeks ' + (p.seeks | 0) + ', trims ' + (p.trims | 0) + ', rate writes ' + (p.rateWrites | 0));
+      /* #1270: and the seeks the resume path makes (a paused element sought to the playhead and started), counted since #1270 */
+      lines.push('sync       ' + (p.syncs | 0) + ' ticks: seeks ' + (p.seeks | 0) + ', trims ' + (p.trims | 0) + ', rate writes ' + (p.rateWrites | 0) + ', resume seeks ' + (p.resumeSeeks | 0));
       /* #663: which clips went through Web Audio (iOS routes a clip's sound there for its effects), and how its sync behaved: a
          routed clip's seeks apart from a plain clip's, the latency the routed seek loop adopted, how often the filmstrip stood
          down for playback, and how many seams were primed early. One line, so a pasted report says it without a second sample. */
@@ -250,6 +322,14 @@
       lines.push('drawing    ' + (FM.glWarp && FM.glWarp.available && FM.glWarp.available() ? 'GPU' : 'CPU (no WebGL)') +
                  ', ' + (FM.fxHealth ? FM.fxHealth().line : 'canvas fx ?'));   // v14.33 — one writer, see FM.fxHealth
       lines.push('device     ' + (navigator.userAgent || '').slice(0, 120));
+      /* #1270: what happened, in order — seconds from the first line, then the clip, then what. */
+      if (S.ring.length) {
+        const t0 = S.ring[0].t;
+        lines.push('log        the last ' + S.ring.length + ' things the transport and the clips did (seconds from the first):');
+        S.ring.forEach(function (r) {
+          lines.push('  ' + ('+' + ((r.t - t0) / 1000).toFixed(3)).padStart(8) + '  ' + (r.id || 'play').padEnd(6) + '  ' + r.text);
+        });
+      } else lines.push('log        nothing recorded');
       return lines.join('\n');
     },
 

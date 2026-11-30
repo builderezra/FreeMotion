@@ -29,3 +29,19 @@ html:root[data-ui="cutline"][data-theme] {
   --n-cat-stylize: #ec88a4; --n-cat-drawing: #f2c14e; --n-cat-move: #9ad8b4; --n-cat-repeat: #d59ae8; --n-cat-opacity: #a9b4e8;
   --n-cat-text: #c9c0b4; --n-cat-threed: #8fc8f0; --n-cat-other: #aaa298;
 }
+/* the inspector's category buttons (G1, tools/look/layout/inspector.css): the tile, its ink hairline and their hover; an icon
+   drawn in one ink takes today's accent from before the look (the board's cyan). Every other icon colour is the icon's own:
+   no --n-ci- colour is set in Dark, so each rule falls back to the colour it names. */
+html:root[data-ui="cutline"][data-theme] {
+  --n-tile: #232120; --n-tile-hover: #2d2a27;
+  --n-cat-line: rgba(245, 240, 232, .13); --n-cat-line-hover: rgba(245, 240, 232, .3);
+  --n-ci-mono: #5ac7ed;
+}
+/* Outline & Shadows' pages on a phone (IO1, tools/look/layout/inspector.css): the switcher's well, the open feature's soft chip,
+   and the support green of the dot on a feature that is on */
+html:root[data-ui="cutline"][data-theme] { --n-well: #232120; --n-chosen: #2d2a27; --n-success: #86d18f; }
+/* Colouring's one colour row on a phone (IC2 / IH2, tools/look/layout/inspector.css): the fill switch's track, the colour
+   well's and hex field's ground, a swatch's own hairline, and the keyframe yellow */
+html:root[data-ui="cutline"][data-theme] { --n-seg: #232120; --n-colour-field: #121110; --n-sw-line: rgba(255, 255, 255, .12); --n-key: #f2c14e; }
+/* the gradient's stops on a phone (IG2, tools/look/layout/inspector.css): the dark edge round a stop's white ring */
+html:root[data-ui="cutline"][data-theme] { --n-stop-edge: rgba(20, 17, 13, .45); }

@@ -2525,42 +2525,8 @@ html:not([data-home="light"]):not(.splash-on):has(#home-screen:not(.hidden)) { b
    cut; this curve holds the black up front and lets it thin out slowly. */
 #splash.splash-out { opacity: 0; transition: opacity .9s cubic-bezier(.45, 0, .55, 1); }
 #splash.splash-out.splash-cut { transition: opacity .28s ease; }   /* asked to skip → don't make them wait for the dissolve */
-#splash video, #splash-poster { position: absolute; }
-#splash-vid, #splash-poster {
-  left: 50%; top: 50%; transform: translate(-50%, -50%);
-  width: min(100vw, 100vh); height: min(100vw, 100vh);   /* as large as the screen's short side; the rest of the screen is the same black the video ends in */
-  width: min(100vw, 100dvh); height: min(100vw, 100dvh); /* dynamic viewport where supported: mobile-landscape 100vh overshoots by the URL bar and cropped the video's edges */
-  object-fit: contain;
-}
-/* The still stands in until the video is genuinely PLAYING. iOS draws its own big play control over
-   any <video> that has a poster and isn't running, and a 2.8MB file on a phone leaves a long window
-   where that is exactly the state — which is the play button appearing on the splash. So the video
-   carries no poster attribute at all and stays invisible until its `playing` event fires; if it
-   never plays (Low Power Mode, slow connection) you simply see the still and the splash times out. */
-/* ⚠️ THE SQUARE BOX ABOVE ASSUMED THE FILM ENDS IN BLACK — and his new one ends in WHITE (queue 642).
-   Ezra: *"there's like two white bars at the top and bottom when the screen fully zooms in"*.
-   The rule above sizes the video to the screen's SHORT side and explains itself honestly: "the rest of
-   the screen is the same black the video ends in". That was true of `splash.mp4`. On a 9:19.5 phone the
-   square covers about half the height, so roughly a quarter of the screen above and below it is
-   surround — invisible while the film is dark, and a hard-edged band the moment it is not.
-   📐 MEASURED from his own screen recording, sampled through PLAYBACK (a seek-based probe returned the
-   same frame eight times and was thrown away): at t=3.48 the middle is 255 and the bands are 124 and
-   162. The film goes white; the surround cannot follow it, because the ground animation ramps on its
-   own clock and no ramp tracks a film frame by frame.
-   So the light film fills the viewport and there is no surround left to mismatch. It crops the sides of
-   a centred animation, which is the right trade against a hard white-on-grey seam.
-   The DARK film keeps the square: its own edges are black, the surround is black, and nothing there was
-   ever wrong — this is not a shared bug with one correct answer. */
-#splash.splash-light #splash-vid {
-  width: 100vw; height: 100vh;
-  width: 100vw; height: 100dvh;   /* dynamic viewport where supported, same reason as the rule above */
-  object-fit: cover;
-}
-#splash-vid { opacity: 0; transition: opacity .2s linear; pointer-events: none; }
-#splash-vid.playing { opacity: 1; }
-/* (The dark look's dim-to-black ending was removed in queue 776 — it hid the film before the splash dissolved. See index.html.) */
-#splash-vid.playing + #splash-poster { opacity: 0; }
-#splash-poster { opacity: 1; transition: opacity .2s linear; pointer-events: none; }
+/* (#1255, 30 Nov: the old intro film's and its still's rules went, with splash-poster.png, the old cyan logo. Since take 13 (#1231)
+   #splash holds no film and no picture, so #splash video, #splash-vid and #splash-poster matched nothing in the app.) */
 /* View-bar second group (v5.03): rate, loop, export marks, timeline zoom. Reuses .vb-btn / .vb-z so
    the new controls are the same object as the ones already there — a separate look would have made
    the bar read as two toolbars that happen to touch. */
