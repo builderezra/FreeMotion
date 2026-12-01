@@ -224,6 +224,11 @@ window.FM = window.FM || {};
       templateAdded: (name, n) => (name ? '“' + name + '”' : 'The template') + ' added' + (n ? ' · ' + n + (n === 1 ? ' clip' : ' clips') + ' in the row' : ''),
       packCamera: 'its camera move was left out (Open in Full to use it)',
       packMissing: 'That one’s data is missing · save it again from a project', packEmpty: 'There’s nothing in that one to add',
+      /* #1243 S21 step 3: Use my clips (the board UMC-3's line, "5 clips placed · Undo") and its refusals; tplFade is said with the choice
+         still up, Use template beside it */
+      clipsPlaced: n => n + (n === 1 ? ' clip' : ' clips') + ' placed',
+      tplNoPlaces: 'That template has no clip places', tplNoClips: 'Add your clips first',
+      tplFade: (a, b) => 'Clips ' + a + ' and ' + b + ' fade into each other, so they can’t go into its places',
       shapeGone: 'That shape isn’t available',
       /* a layer of an element or template that moves with the rest of it (§8.5 Block row: "Moves with ‘Hello’") */
       movesWith: name => 'Moves with ' + name
@@ -352,6 +357,11 @@ window.FM = window.FM || {};
       /* #1243 S21: templates have their own tool on the project row (his words, 8 Nov: "a template section… integrate that as well into
          the simple mode"); with none saved, one short line says where they come from; after one goes in, Swap media opens Insert your Media */
       templates: 'Templates', templatesTitle: 'Templates you saved', tplNone: 'Save a project as a template from Home', tplSwap: 'Swap media',
+      /* #1243 S21 step 3, the board UMC-1: a template with clip places, tapped, shows its places and two buttons */
+      tplUse: 'Use template', tplMine: 'Use my clips', tplBack: 'Back to templates',
+      tplNeeds: n => 'Needs ' + n + (n === 1 ? ' clip' : ' clips'),
+      tplPlaces: n => 'The template’s ' + n + (n === 1 ? ' clip place' : ' clip places'),
+      tplPlace: (i, s) => 'Place ' + i + ', ' + s + ' seconds',
       extrasNoElements: 'No elements yet', extrasElement: 'Element',
       extrasElementsHow: 'An element is a piece you build once and drop into any video — a title, a logo, a lower third. To make one, open Full, select its layers and choose ⋯ › Save selection as element.'
     },

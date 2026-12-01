@@ -164,6 +164,13 @@ window.FM = window.FM || {};
        first switch after opening the app turned Simple on and straight back off, with no refusal and no question (cog T10b). */
     lastPid = openPid();
     body().classList.toggle('ed-simple', mode === 'simple');
+    /* #970'S BAND IS DECIDED AT THE SWITCH (#980, 1 Dec). Above 1226 px js/app.js pcTransportRoom MEASURES whether the transport's far
+       run hangs in its band (.t-band, 40 px of the panel), and the editor is one of its inputs: Simple hides the layer group it measures
+       (#t-sel). Left to its ResizeObserver it landed a frame or two after the switch, after the morph had measured where the panel
+       ends (FM.editorMorph.play), so at 1280 the panel got no glide and then moved 40 px with nothing animating it, both ways. So it
+       is decided here, as the class flips, before the listeners, the rebuild and the morph measure anything; and once more after the
+       listeners (bandNow below). The observer still decides every later change. */
+    bandNow();
     /* §6.2: a switch leaves Edit Group (review 6 Oct). There was a call to FM.exitEditGroup, which does not exist, so the group
        context rode into Simple and the + filed new clips INSIDE the group. FM.exitGroup(true) is the app's own exit; it runs
        after lastPid is set, so the rebuild inside it cannot re-enter apply through syncProject. */
@@ -175,6 +182,7 @@ window.FM = window.FM || {};
        grid. The timeline reads that once, at build time (FM.kfFocusProps), so it is built after it — the order refreshAll keeps
        (inspector, then timeline). Built first, the diamonds stayed solid and draggable under an editor that had closed. */
     listeners.forEach(f => { try { f(mode); } catch (e) {} });
+    bandNow();   // …again: a listener writes the pill's words for this editor (FM.updateReadout), and the pill's width is an input too
     if (!opts.noRebuild && FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();   // syncProject runs INSIDE a rebuild: no second one
     if (FM._dockSheet) requestAnimationFrame(FM._dockSheet);
     /* focus never falls to <body> (§8.10 item 2): if what held it is gone from view, the cog it came from takes it */
@@ -189,6 +197,10 @@ window.FM = window.FM || {};
     return true;
   }
   const playMorph = () => { try { return !!(FM.editorMorph && FM.editorMorph.play()); } catch (e) { return false; } };
+  /* #970's band for the editor now on screen (js/app.js pcTransportRoom; apply() above says why). The second call only changes anything
+     where the pill's new words move the decision (Simple's "0:03 / 0:12" is wider than Full's mm:ss:ff), and then it lands before
+     anything is painted rather than a frame later. No seam (app.js not loaded, a test page): nothing. */
+  const bandNow = () => { if (typeof FM.pcTransportRoom === 'function') { try { FM.pcTransportRoom(); } catch (e) {} } };
   /* THE CROSSFADE (Phase 1's 150 ms placeholder, §6.3) is now only the fallback: the morph (D11 B, his pick; js/editor-morph.js)
      plays instead whenever it can, and this runs when it cannot — reduced motion (where the stylesheet turns this off too), a
      playing project, nothing on screen to fly, or a cog that stayed open past the morph's freshness (D23 A). */
@@ -212,7 +224,8 @@ window.FM = window.FM || {};
      --tl-h (exactly the short-band case) the panel does not grow for it, so the list loses 40 px and a row shown at its bottom edge
      slid back out. So for one second, until his own hand takes over (a press, a wheel, a key) or the editor switches again (apply
      ends it), a change in the list's size shows the row again the same way (for a row shown at the bottom edge, that puts it back
-     where the morph landed it).
+     where the morph landed it). (Since 1 Dec apply() decides that band before the rebuild, bandNow, so the reveal already measures
+     with it; the watch stays for anything else that changes the list's size in that second.)
      The cog's switch and every quiet apply never reach here, so Full reached any other way is exactly today's. */
   const REVEAL_ENDS = ['pointerdown', 'wheel', 'keydown'];
   function revealRow(id) {

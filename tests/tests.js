@@ -202323,17 +202323,21 @@
     return out;
   }
   /* The ⚙ on screen, the Editor block's switch — and the morph caught the moment it starts (null when none came), then the cog put
-     away (#1243 ST3: it no longer closes itself). The cog is opened on Canvas (fm.cvPair cleared). */
-  async function sm3CogTo(want) {
+     away (#1243 ST3: it no longer closes itself). The cog is opened on Canvas (fm.cvPair cleared). `hk` (optional, the Full → Simple
+     morph test's readings): hk.opened() runs the moment the cog's opening animations are done, hk.tap() just before the switch is tapped;
+     neither may throw into the switch. */
+  async function sm3CogTo(want, hk) {
     const dlg = document.getElementById('canvas-dialog');
     const cog = ['m-settings', 'btn-settings'].map(id => document.getElementById(id)).find(b => b && b.getClientRects().length);
     if (!cog) throw new Error('setup: no cog on screen on the way to ' + want + ' (body ' + document.body.className + ')');
     sm3Pair.put(null);
     cog.click(); await sm3Sleep(320);
     dlg.getAnimations({ subtree: true }).forEach(a => { try { a.finish(); } catch (e) {} });
+    if (hk && hk.opened) { try { hk.opened(); } catch (e) {} }
     await sm3Sleep(40);
     const sw = document.querySelector('#cv-ed-bar .ed-sw');
     if (!sw || !sw.getClientRects().length) throw new Error('setup: the cog shows no Editor switch (#cv-ed-bar .ed-sw)');
+    if (hk && hk.tap) { try { hk.tap(); } catch (e) {} }
     sw.click();
     const t0 = performance.now();
     let m = null;
@@ -202397,16 +202401,102 @@
   /* Full → Simple, as he does it. The start of each flight is the box he saw in Full before he opened the cog, its end is the box Simple
      draws (read with every effect at its end), and halfway it is between the two rows; on a phone, where Simple's stage is taller, the
      timeline panel starts where it was rather than jumping. Then it runs to its own end and must leave nothing, and what is left is
-     exactly what Simple draws for itself, fresh. */
+     exactly what Simple draws for itself, fresh.
+     THE 1 DEC REDS (s66's full pass, v18.66's first ship's phone pass; green alone every time): at 1280 the panel's top read 488 with Full
+     on screen and 528 at the morph's first frame, its end. Above 1226 px #970's band is decided by MEASURING (js/app.js pcTransportRoom),
+     a frame or two after the switch (a ResizeObserver on the layer group Simple hides, then requestAnimationFrame), so it lands after the
+     morph has measured its end (FM.editorMorph.play) and the panel moves 40 px with no glide. Alone, the reads below came before it and
+     compared 488 with 488 (an empty check); under a full pass's load they came after it. So now: Full is read at three moments (before the
+     cog, the cog open, the morph's start; the last two must agree), the morph is held at its start while the page settles before it is read,
+     and two CONTROLS: the reads are Simple's settled layout, and at 1280 the panel really moves between the editors. Where each width moved
+     is in the failure text and in window.__fm1255morph. */
   test('simple P3 · the switch morph Full → Simple through the cog at 380 and 1280: as the cog closes each clip box flies from its Full row to its place in Simple (measured at the start, the middle and the end), the panel’s top glides with it, and it lands exactly on Simple’s own layout with no layer, class or animation left', { item: '980', budgetMs: 90000 }, async function () {
     smNeedP2();
-    const pair0 = sm3Pair.get(), fails = [];
+    const pair0 = sm3Pair.get(), fails = [], diag = {};
+    window.__fm1255morph = diag;
+    const band = () => { const t = document.getElementById('transport'); return !!(t && t.classList.contains('t-band')); };
+    const onOff = b => b == null ? '?' : (b ? 'on' : 'off');
+    const n1 = x => (x == null || !isFinite(x)) ? 'none' : String(Math.round(x * 10) / 10);
+    /* One reading of Full: every clip box by layer id, the timeline panel's top, and whether #970's band is on */
+    const reading = () => {
+      const B = sm3Boxes('full'), boxes = {}, p = document.getElementById('timeline-panel');
+      Object.keys(B).forEach(id => { boxes[id] = B[id].r; });
+      return { boxes: boxes, panel: p ? p.getBoundingClientRect().top : null, band: band() };
+    };
+    /* What moved between two readings, named: [] when nothing did (every box and the panel's top within 0.75 px, the band the same) */
+    const movedBetween = (a, b) => {
+      const out = [];
+      if (!a || !b) return ['no reading'];
+      if (a.band !== b.band) out.push('the transport band (#970) ' + onOff(a.band) + ' then ' + onOff(b.band));
+      if (a.panel == null || b.panel == null || Math.abs(a.panel - b.panel) > 0.75) out.push('the panel’s top ' + n1(a.panel) + ' then ' + n1(b.panel));
+      Object.keys(a.boxes).concat(Object.keys(b.boxes).filter(id => !a.boxes[id])).forEach(id => {
+        const x = a.boxes[id], y = b.boxes[id];
+        if (!x || !y) out.push(sm3Name(id) + (x ? ' gone' : ' new'));
+        else if (!sm3Near(x, y, 0.75)) out.push(sm3Name(id) + ' ' + sm3S(x) + ' then ' + sm3S(y));
+      });
+      return out;
+    };
+    /* one frame, or 100 ms when none comes (then the band cannot land either, and CONTROL 1 says so) */
+    const frame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 100); });
+    /* where a width moved, for the failure text */
+    const said = w => {
+      const d = diag[w];
+      if (!d || !d.read) return w + ' [not read that far]';
+      return w + ' [before the cog → the cog open: ' + (d.cogOpen.length ? d.cogOpen.slice(0, 3).join('; ') : 'nothing moved') + ' (panel ' + n1(d.cogOpenPanel) + ' px)' +
+        ' · the cog open → the morph’s start: ' + (d.toStart.length ? d.toStart.slice(0, 3).join('; ') : 'nothing moved') +
+        ' · tap → capture ' + n1(d.tapMs) + ' ms · the morph’s end read with the panel at ' + n1(d.play && d.play.panel) + ' (band ' + onOff(d.play && d.play.band) + ')' +
+        ' · settled at ' + n1(d.settle.panel) + ' (band ' + onOff(d.settle.band) + ') after ' + d.settle.frames + ' frames, ' + d.settle.ms + ' ms' +
+        ' · the panel at the morph’s start ' + n1(d.p0) + ', its first frame ' + n1(d.pAt0) + ', its end ' + n1(d.pEnd) + ', at rest ' + n1(d.pRest) + ']';
+    };
     const run = async function (where) {
+      const d = diag[where] = {};
       await smP2(sm3Proj, async function (v) {
         FM.selectLayer(null); FM.refreshAll(); await v.sleep(150);
-        const F = sm3Boxes('full'), panel = document.getElementById('timeline-panel'), p0 = panel.getBoundingClientRect().top;
-        const m = await sm3CogTo('simple');
+        const panel = document.getElementById('timeline-panel');
+        const R0 = reading();   // 1. before the cog opens
+        let R1 = null, Rc = null, tTap = null, tCap = null, P = null;
+        let F = null, p0 = null, inFull = null;
+        /* 3. the morph's start. Full's timeline is still the one on show there (after the flip it stays laid out under the other editor, hidden) */
+        const atStart = () => { if (F) return; tCap = performance.now(); F = sm3Boxes('full'); Rc = reading(); p0 = Rc.panel; const tl = document.getElementById('timeline'); inFull = !!tl && getComputedStyle(tl).visibility === 'visible'; };
+        /* the morph's two entry points, wrapped for this switch only: the sample first (never allowed to throw into the switch), then the
+           real one with its own arguments, and the real ones back in place whatever happens. play() is where the morph measures its end. */
+        const EM = FM.editorMorph, cap0 = EM && typeof EM.capture === 'function' ? EM.capture : null, play0 = EM && typeof EM.play === 'function' ? EM.play : null;
+        if (cap0) EM.capture = function () { try { atStart(); } catch (e) {} return cap0.apply(this, arguments); };
+        if (play0) EM.play = function () { try { if (!P) P = { panel: panel.getBoundingClientRect().top, band: band(), t: performance.now() }; } catch (e) {} return play0.apply(this, arguments); };
+        let m = null;
+        try {
+          /* 2. the cog open, its animations done; and the moment of the tap */
+          m = await sm3CogTo('simple', { opened: () => { R1 = reading(); }, tap: () => { tTap = performance.now(); } });
+        } finally { if (cap0) EM.capture = cap0; if (play0) EM.play = play0; }
         if (!m) throw new Error(where + ': no morph played — the switch to Simple through the cog put nothing in flight (no #ed-morph as the cog closed; the tree before plays its 150 ms crossfade)');
+        if (!F) throw new Error(where + ': setup: the morph played but its start (FM.editorMorph.capture) was never called through, so Full’s boxes and the panel’s top were not read at it');
+        if (!inFull) throw new Error(where + ': setup: the morph started with Full’s timeline already hidden, after the switch, so its start is not Full’s layout');
+        if (!R1) throw new Error(where + ': setup: Full was not read with the cog open (sm3CogTo never called its opened hook)');
+        /* THE CONDITION OF THE REDS, EVERY TIME: the morph held at its start (sm3Seek pauses every edm- effect) while the page settles, so
+           whatever lands a frame or two after the switch (#970's band above 1226 px) has landed before anything is read: at least two
+           frames, until the panel has kept one top for two, at most 360 ms (the morph's own guard lands it 720 ms after it starts).
+           NOT FOUR (1 Dec, the band fix's slices): at 1280 js/timeline.js's panel ResizeObserver rebuilds 60 ms after the switch resized
+           the panel, and a rebuild lands the morph, 74-78 ms after it starts with the band fix and 86-90 ms without it (measured alone,
+           the stack ending at timeline.js's moved-geometry rebuild); a four-frame hold raced that and went red in a long slice (2 of 3
+           'simple P3' runs). A band that lands after two frames is still red: it moves the panel during the hold (the glide check), or
+           after the reads (CONTROL 1 below). */
+        sm3Seek(0);
+        const tW = performance.now();
+        let nF = 0, same = 0, top = panel.getBoundingClientRect().top;
+        while (performance.now() - tW < 360 && (nF < 2 || same < 2)) {
+          await frame(); nF++;
+          const t = panel.getBoundingClientRect().top;
+          same = Math.abs(t - top) < 0.5 ? same + 1 : 0; top = t;
+        }
+        sm3Seek(0);
+        d.settle = { frames: nF, ms: Math.round(performance.now() - tW), panel: top, band: band() };
+        d.cogOpen = movedBetween(R0, R1); d.cogOpenPanel = R1.panel - R0.panel; d.toStart = movedBetween(R1, Rc);
+        d.tapMs = (tTap != null && tCap != null) ? tCap - tTap : null;
+        d.play = P ? { panel: P.panel, band: P.band, msAfterStart: tCap != null ? P.t - tCap : null } : null;
+        d.p0 = p0;
+        if (!FM.editorMorph.live() || !document.getElementById('ed-morph')) { d.read = true; throw new Error(where + ': the morph landed while the page settled (its guard, a timeline rebuild or a resize lands it), before it could be read (' + nF + ' frames, ' + d.settle.ms + ' ms; the band ' + onOff(P && P.band) + ' at its end, ' + onOff(d.settle.band) + ' after)'); }
+        /* Full must not move between the cog having opened and the morph's start: the morph flies from what he saw */
+        if (d.toStart.length) fails.push(where + ': Full moved between the cog having opened and the morph’s start (FM.editorMorph.capture, ' + n1(d.tapMs) + ' ms after the tap): ' + d.toStart.slice(0, 6).join('; '));
         const ids = Object.keys(F).filter(id => F[id].seen);
         const at0 = {}, atMid = {}, atEnd = {};
         sm3Seek(0);
@@ -202430,25 +202520,40 @@
           const lo = Math.min(F[id].r.y, S[id].r.y), hi = Math.max(F[id].r.y, S[id].r.y), mid = atMid[id];
           if (hi - lo > 30 && !(mid && Math.abs(mid.y - F[id].r.y) > 1 && Math.abs(mid.y - S[id].r.y) > 0.5 && mid.y >= lo - 1 && mid.y <= hi + 1)) fails.push(where + ': halfway ' + n + ' is at y ' + (mid ? Math.round(mid.y) : 'none') + ', not on its way between its rows (' + Math.round(F[id].r.y) + ' and ' + Math.round(S[id].r.y) + '), so it does not fly');
         });
-        if (Math.abs(pEnd - p0) >= 1 && Math.abs(pAt0 - p0) > 1) fails.push(where + ': the timeline panel jumps to its new top (' + Math.round(pEnd) + ') instead of starting where it was (' + Math.round(p0) + '; it starts at ' + Math.round(pAt0) + ')');
+        d.pAt0 = pAt0; d.pEnd = pEnd; d.read = true;
+        if (Math.abs(pEnd - p0) >= 1 && Math.abs(pAt0 - p0) > 1) fails.push(where + ': the timeline panel jumps to its new top (' + Math.round(pEnd) + ') instead of starting where it was (' + Math.round(p0) + '; it starts at ' + Math.round(pAt0) + '); the morph measured its end with the panel at ' + n1(P && P.panel) + ' (#970’s band ' + onOff(P && P.band) + '), and the page settled at ' + n1(d.settle.panel) + ' (band ' + onOff(d.settle.band) + ') ' + d.settle.frames + ' frames later');
         const left = await sm3Landed(where);
         if (left) fails.push(left);
         const S1 = sm3Boxes('simple');
         FM.refreshAll(); await v.sleep(120);
-        const S2 = sm3Boxes('simple');
+        const S2 = sm3Boxes('simple'), pRest = panel.getBoundingClientRect().top;
+        d.pRest = pRest;
         both.forEach(id => { if (!S1[id] || !S2[id] || !sm3Near(S1[id].r, S2[id].r, 0.75)) fails.push(where + ': after the morph ' + sm3Name(id) + ' sits at ' + sm3S(S1[id] && S1[id].r) + ', where Simple draws it at ' + sm3S(S2[id] && S2[id].r)); });
+        /* CONTROL 1: what was read is Simple's settled layout, so the reads above saw anything that lands late. Without it a page that drew
+           no frames (or a band that took longer) would compare the panel before it moved, as the reads did alone before 1 Dec. */
+        if (Math.abs(pEnd - pRest) > 0.75) fails.push(where + ': CONTROL: the panel’s top at the reads (' + n1(pEnd) + ', band ' + onOff(d.settle.band) + ') is not Simple’s own at rest (' + n1(pRest) + ', band ' + onOff(band()) + '), so the reads came before the page settled and the glide check proves nothing');
+        /* CONTROL 2: at 1280 the panel really moves between the editors (Full wears #970's band, Simple does not), so the glide check is not
+           an empty comparison there and the late band is exercised */
+        if (where === '1280' && Math.abs(pRest - p0) < 1) fails.push(where + ': CONTROL: the panel’s top is ' + n1(p0) + ' in Full (band ' + onOff(Rc.band) + ') and ' + n1(pRest) + ' in Simple, so nothing moves at 1280 and the late band (#970) this test waits for is not exercised');
       }, { full: true, time: 1.5 });
     };
     try {
       await atPhoneWidth(() => run('380'), 380);
       await atWideWidth(() => run('1280'), 1280);
+    } catch (e) {
+      if (e && typeof e.message === 'string') e.message += ' ¦ WHERE IT MOVED: ' + said('380') + ' ' + said('1280');
+      throw e;
     } finally { sm3Pair.put(pair0); }
-    if (fails.length) throw new Error(fails.join(' ¦ '));
+    if (fails.length) throw new Error(fails.join(' ¦ ') + ' ¦ WHERE IT MOVED: ' + said('380') + ' ' + said('1280'));
   });
 
   /* Simple → Full, as he does it, and FULL UNCHANGED (§0.4, FU7): the boxes fly back from Simple to their Full rows, Simple's own
      timeline is shown fading out on the way, and Full's layout record after the trip equals the one before it. CONTROL: the record
-     sees a clip moved by 0.1 s, so “equal” is a finding. */
+     sees a clip moved by 0.1 s, so “equal” is a finding.
+     …AND THE PANEL GLIDES BACK (1 Dec): the same late band as on the way to Simple (#970, js/app.js pcTransportRoom, decided a frame or
+     two after the switch by a ResizeObserver), the other way: at 1280 Simple has no band and Full has one, so the panel's top must start
+     where Simple had it (read at FM.editorMorph.capture) and glide to Full's, never jump; the morph is held at its start while the page
+     settles before it is read, and the same two CONTROLS: the reads are Full's top at rest, and at 1280 the panel really moves. */
   test('simple P3 · the switch morph Simple → Full through the cog at 380 and 1280: each box flies from its Simple place back to its Full row and lands on it, Simple’s timeline fades out on the way, and Full after the trip is Full before it, every row, clip box, class, inline style and the scroll (CONTROL: the record sees a clip moved by 0.1 s)', { item: '980', budgetMs: 120000 }, async function () {
     smNeedP2();
     const pair0 = sm3Pair.get(), fails = [];
@@ -202462,20 +202567,47 @@
         if (l1) fails.push(l1);
         await v.sleep(80);
         const S = sm3Boxes('simple');
-        const m2 = await sm3CogTo('full');
+        /* THE PANEL ON THE WAY BACK (1 Dec, #970's late band): its top is read at the morph's own start (FM.editorMorph.capture), which is
+           where the morph flies it from, and at play(), where the morph measures its end; both wrapped for this switch only, the sample
+           never allowed to throw into the switch, the real ones back in place whatever happens */
+        const panel = document.getElementById('timeline-panel');
+        const bandOn = () => { const t = document.getElementById('transport'); return t && t.classList.contains('t-band') ? 'on' : 'off'; };
+        const EM = FM.editorMorph, cap0 = EM && typeof EM.capture === 'function' ? EM.capture : null, play0 = EM && typeof EM.play === 'function' ? EM.play : null;
+        let p0 = null, pPlay = null;
+        if (cap0) EM.capture = function () { try { if (p0 == null) p0 = panel.getBoundingClientRect().top; } catch (e) {} return cap0.apply(this, arguments); };
+        if (play0) EM.play = function () { try { if (pPlay == null) pPlay = { top: panel.getBoundingClientRect().top, band: bandOn() }; } catch (e) {} return play0.apply(this, arguments); };
+        let m2 = null;
+        try { m2 = await sm3CogTo('full'); } finally { if (cap0) EM.capture = cap0; if (play0) EM.play = play0; }
         if (!m2) throw new Error(where + ': no morph played on the way back to Full (no #ed-morph as the cog closed)');
+        if (p0 == null) throw new Error(where + ': setup: the morph back to Full played but its start (FM.editorMorph.capture) was never called through, so the panel’s top was not read at it');
         const ghost = document.getElementById('sm-timeline');
         const ghosted = ghost.classList.contains('edm-out') && getComputedStyle(ghost).display !== 'none';
+        /* held at its start while the page settles, as on the way to Simple, so whatever lands a frame or two after the switch (#970's
+           band above 1226 px) has landed before anything is read: at least four frames, until the panel has kept one top for two, at
+           most 360 ms (the morph's own guard lands it 720 ms after it starts) */
+        sm3Seek(0);
+        const tW = performance.now();
+        let nF = 0, same = 0, top = panel.getBoundingClientRect().top;
+        while (performance.now() - tW < 360 && (nF < 4 || same < 2)) {
+          await new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 100); });
+          nF++;
+          const t = panel.getBoundingClientRect().top;
+          same = Math.abs(t - top) < 0.5 ? same + 1 : 0; top = t;
+        }
+        const settled = nF + ' frames, ' + Math.round(performance.now() - tW) + ' ms';
+        if (!FM.editorMorph.live() || !document.getElementById('ed-morph')) throw new Error(where + ': the morph back to Full landed while the page settled (' + settled + '), before it could be read');
         const ids = Object.keys(S).filter(id => S[id].seen);
         const at0 = {}, atEnd = {};
         sm3Seek(0);
         ids.forEach(id => { const f = sm3Fly(id); at0[id] = f ? sm3R(f) : null; });
-        const ghostOp0 = parseFloat(getComputedStyle(ghost).opacity);
+        const ghostOp0 = parseFloat(getComputedStyle(ghost).opacity), pAt0 = panel.getBoundingClientRect().top;
         sm3Seek(SM3_MS);
-        const F1 = sm3Boxes('full');
+        const F1 = sm3Boxes('full'), pEnd = panel.getBoundingClientRect().top;
         ids.forEach(id => { const f = sm3Fly(id); atEnd[id] = f ? sm3R(f) : null; });
         sm3Anims().forEach(a => { try { a.finish(); } catch (e) {} });
         if (!ghosted || !(ghostOp0 > 0.9)) fails.push(where + ': Simple’s timeline is not shown fading out as the morph starts (edm-out ' + ghost.classList.contains('edm-out') + ', opacity ' + ghostOp0 + ')');
+        /* the panel starts where Simple had it and glides to Full's top: no jump at the start and no drop under the flight */
+        if (Math.abs(pEnd - p0) >= 1 && Math.abs(pAt0 - p0) > 1) fails.push(where + ': on the way back to Full the timeline panel jumps to its new top (' + Math.round(pEnd) + ') instead of starting where Simple had it (' + Math.round(p0) + '; it starts at ' + Math.round(pAt0) + '); the morph measured its end with the panel at ' + (pPlay ? Math.round(pPlay.top) + ' (#970’s band ' + pPlay.band + ')' : 'none') + ', and the page settled with the band ' + bandOn() + ' after ' + settled);
         const both = ids.filter(id => F1[id] && F1[id].seen);
         if (both.length < 2) throw new Error(where + ': setup: only ' + both.length + ' box(es) can be seen in both editors (Simple ' + ids.map(sm3Name).join(', ') + '; Full ' + Object.keys(F1).filter(id => F1[id].seen).map(sm3Name).join(', ') + ')');
         both.forEach(id => {
@@ -202487,6 +202619,11 @@
         const l2 = await sm3Landed(where + ', back in Full');
         if (l2) fails.push(l2);
         await v.sleep(80);
+        /* CONTROL 1: the reads above are Full's own panel top at rest, so they saw anything that lands late. CONTROL 2: at 1280 the panel
+           really moves between the editors (Simple has no band, Full wears #970's), so the glide check is not an empty comparison there */
+        const pRest = panel.getBoundingClientRect().top;
+        if (Math.abs(pEnd - pRest) > 0.75) fails.push(where + ': CONTROL: the panel’s top at the reads (' + Math.round(pEnd) + ') is not Full’s own at rest (' + Math.round(pRest) + ', band ' + bandOn() + '), so the reads came before the page settled and the glide check proves nothing');
+        if (where === '1280' && Math.abs(pRest - p0) < 1) fails.push(where + ': CONTROL: the panel’s top is ' + Math.round(p0) + ' in Simple and ' + Math.round(pRest) + ' in Full (band ' + bandOn() + '), so nothing moves at 1280 and the late band (#970) is not exercised');
         const d = sm3Same(F0, sm3FullRecord());
         if (d.length) fails.push(where + ': Full after the trip is not Full before it: ' + d.slice(0, 6).join(' · '));
         v.L('C').start += 0.1; FM.refreshAll(); await v.sleep(100);
@@ -203152,6 +203289,45 @@
   };
   const smXMem = () => { try { return localStorage.getItem('fm.addmenu'); } catch (e) { return null; } };
   const smXMemPut = s => { try { if (s === null) localStorage.removeItem('fm.addmenu'); else localStorage.setItem('fm.addmenu', s); } catch (e) {} };
+  /* #1243 S21 step 3: a template's choice in the Templates panel (its places and its two buttons), or the part `sel` of it, once it is up */
+  async function smTch(v, sel) {
+    for (let i = 0; i < 60; i++) {
+      const am = smXMenu(), c = am && am.querySelector(':scope > .sm-tch'), x = c && (sel ? c.querySelector(sel) : c);
+      if (x) return x;
+      await v.sleep(40);
+    }
+    return null;
+  }
+  /* a three-place template: pictures of 2, 2.5 and 1.5 s, each its own file (blue, yellow, magenta), and a title on its first place */
+  async function smTpl3(W, H) {
+    const files = [await smXPng('#0000ff', W, H), await smXPng('#ffff00', W, H), await smXPng('#ff00ff', W, H)];
+    const t1 = smPic('T1', 0, 2, W, H), t2 = smPic('T2', 2, 2.5, W, H), t3 = smPic('T3', 4.5, 1.5, W, H), media = {};
+    [t1, t2, t3].forEach((l, i) => { media[l.id] = { file: files[i], kind: 'image' }; });
+    return { files: files, ids: [t1.id, t2.id, t3.id], pack: { layers: [smT('Promo title', 0.2, 1.5, W, H), t3, t2, t1], media: media, project: { name: 'Promo', width: W, height: H, fps: 30, duration: 6 } } };
+  }
+  /* a runtime value in an Error message: the suite forbids a double quote in one (JSON.stringify puts them in) */
+  const smQ = x => String(typeof x === 'string' ? x : JSON.stringify(x)).replace(/"/g, "'");
+  /* a stand-in video FILE: while smFakeVids runs, FM.loadVideoFile reads a file marked _smDur as a record of that length, with no decode */
+  const smVidFile = (name, dur) => { const f = new File([new Uint8Array(16)], name, { type: 'video/mp4' }); f._smDur = dur; return f; };
+  const smVidRec = f => ({ kind: 'video', file: f, duration: f._smDur, width: 320, height: 240 });
+  async function smFakeVids(fn) {
+    const keep = FM.loadVideoFile;
+    FM.loadVideoFile = async f => (f && f._smDur > 0) ? smVidRec(f) : keep(f);
+    try { return await fn(); } finally { FM.loadVideoFile = keep; }
+  }
+  /* Templates › a tile › its choice: the choice element (or throws, saying where it stopped) */
+  async function smTplOpen(v, name) {
+    FM.simpleTools._reset(); FM.selectLayer(null); await v.sleep(60);
+    const t = smTool('templates'); if (!t) throw new Error('no Templates tool on the project row');
+    t.click(); await v.sleep(220);
+    const c = smXCard(smXMenu(), name); if (!c) throw new Error('no ' + name + ' tile');
+    c.click(); await smXIdle(v);
+    const ch = await smTch(v); if (!ch) throw new Error('the ' + name + ' tile showed no choice (the line says ' + smQ(v.say()) + ')');
+    return ch;
+  }
+  /* the clip row's layers, in order */
+  const smRow = () => FM.spine.classify(FM.scene).main.filter(e => !e.slot).map(e => FM.layerById(FM.scene, e.id));
+  const smR6 = x => +(+x).toFixed(6);
 
   test('simple P3 · Extras at 380 Clips opens its row — Add clips and Extras — and Extras raises the Add sheet over it with only Elements and Shape, a saved template not among them (#1243 S21 gave templates their own tool): his saved elements as tiles with their names as text and the Shape tab’s own tiles in its order; nothing is written until a tile is tapped, Full’s remembered tab is left alone, closing it gives the Clips row back, and Add clips still offers At the end and After Clip 1', { item: '980', budgetMs: 90000 }, async function () {
     smNeedP2();
@@ -203554,6 +203730,298 @@
         if (fails.length) throw new Error('380: ' + fails.join(' · '));
       });
     }, 380);
+  });
+
+  /* ── #1243 S21 step 3: USE MY CLIPS. 1243-C §S21 3: "fills the template's clip slots with the project's clips in order, as one step …
+     Clips left over stay after it"; the boards UMC-1…3: a template's own view with Use template beside Use my clips (a dock at the foot
+     on a phone; a computer keeps its actions at the top right), then his clips in the template's places and "5 clips placed · Undo".
+     His clips carry pictures of their own here (smP2's media), so the project has footage to use; the library is stubbed by smXLib. ── */
+  test('1243 S21 · Use my clips with a three-place template and two clips: the Promo tile shows Needs 3 clips, its three places by length and Use template beside Use my clips, writing nothing; Use my clips puts clip 1’s footage in place 1 and clip 2’s in place 2 while place 3 keeps the template’s own, each place keeping its length and the title riding place 1, his two clips leaving the row for the places, in ONE step labelled Use my clips whose line says 2 clips placed with Undo; ONE undo puts the project back exactly (CONTROL: the template alone reads as three clips)', { item: '980', budgetMs: 120000 }, async function () {
+    smNeedP2();
+    const fa = await smXPng('#ff0000', 320, 240), fb = await smXPng('#00ff00', 320, 240);
+    const ra = await FM.loadImageFile(fa), rb = await FM.loadImageFile(fb);
+    if (!ra || !rb || ra.file !== fa || rb.file !== fb) throw new Error('CONTROL: the two clips’ pictures did not load as their own files');
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smPic('B', 3, 3, W, H), smPic('A', 0, 3, W, H)], async function (v) {
+        const T = await smTpl3(v.W, v.H);
+        const PR = FM.spine.classify({ project: T.pack.project, layers: JSON.parse(JSON.stringify(T.pack.layers, FM.jsonReplacer)) });
+        if (PR.main.filter(e => !e.slot).map(e => e.id).join() !== T.ids.join()) throw new Error('CONTROL: the template alone does not read as its three clips: ' + smQ(PR.main.map(e => e.id)));
+        await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: T.pack }] }, async function () {
+          const fails = [], A0 = v.L('A'), B0 = v.L('B');
+          FM.simpleTools._reset(); FM.selectLayer(null); await v.sleep(60);
+          const doc0 = v.doc(), n0 = v.steps();
+          const tt = smTool('templates');
+          if (!tt) throw new Error('380: no Templates tool on the project row');
+          tt.click(); await v.sleep(220);
+          const tile = smXCard(smXMenu(), 'Promo');
+          if (!tile) throw new Error('380: no Promo tile');
+          tile.click(); await smXIdle(v);
+          const ch = await smTch(v);
+          if (!ch) throw new Error('380: the Promo tile showed no choice (the line says ' + smQ(v.say()) + ', ' + (v.steps() - n0) + ' steps written)');
+          const need = ch.querySelector('.sm-tch-need'), places = Array.from(ch.querySelectorAll('.sm-tch-place'));
+          if (!need || need.textContent !== 'Needs 3 clips') fails.push('the choice says ' + smQ(need ? need.textContent : 'nothing') + ', want Needs 3 clips');
+          const lens = places.map(p => (p.querySelector('.sm-tch-d') || {}).textContent).join(' ');
+          if (lens !== '2.0s 2.5s 1.5s') fails.push('the places read ' + smQ(lens) + ', want 2.0s 2.5s 1.5s');
+          const use = ch.querySelector('.sm-tch-use'), mine = ch.querySelector('.sm-tch-mine');
+          if (!use || use.textContent !== 'Use template') fails.push('no Use template button');
+          if (!mine || mine.textContent !== 'Use my clips') throw new Error('380: ' + fails.concat('no Use my clips button').join(' · '));
+          if (v.doc() !== doc0 || v.steps() !== n0) fails.push('the choice wrote to the project');
+          mine.click(); await smXIdle(v);
+          const R = FM.spine.classify(FM.scene), row = R.main.filter(e => !e.slot).map(e => FM.layerById(FM.scene, e.id));
+          const fname = f => f ? f.name : 'nothing';
+          if (row.length !== 3 || row.some(l => !l)) fails.push('the clip row holds ' + row.length + ' clips (' + row.map(l => l && l.name).join(', ') + '), want the template’s three');
+          else {
+            const f = row.map(l => (FM.media.get(l.id) || {}).file);
+            if (f[0] !== fa) fails.push('place 1 plays ' + fname(f[0]) + ', want clip 1’s footage (ff0000.png)');
+            if (f[1] !== fb) fails.push('place 2 plays ' + fname(f[1]) + ', want clip 2’s footage (00ff00.png)');
+            if (f[2] !== T.files[2]) fails.push('place 3 plays ' + fname(f[2]) + ', want the template’s own (ff00ff.png)');
+            const tim = row.map(l => +(+l.start).toFixed(6) + '+' + +(+l.duration).toFixed(6)).join(' ');
+            if (tim !== '0+2 2+2.5 4.5+1.5') fails.push('the places are ' + tim + ', want 0+2 2+2.5 4.5+1.5 (each keeps its own length)');
+            if (row.map(l => l.name).join() !== 'A,B,T3') fails.push('the places are named ' + row.map(l => l.name).join(', ') + ', want A and B (his clips) and the template’s T3');
+            const ttl = v.L('Promo title');
+            if (!ttl || Math.abs(ttl.start - 0.2) > 1e-9 || !R.units[ttl.id] || R.units[ttl.id].host !== row[0].id) fails.push('the title is at ' + (ttl && ttl.start) + ', want 0.2 riding place 1');
+          }
+          if (FM.layerById(FM.scene, A0.id) || FM.layerById(FM.scene, B0.id)) fails.push('his clips stayed in the project beside the places');
+          const meta = FM.history._metaHere() || {};
+          if (v.steps() !== n0 + 1) fails.push('Use my clips made ' + (v.steps() - n0) + ' undo steps, want 1');
+          if (meta.label !== 'Use my clips' || meta.ed !== 's') fails.push('the step is ' + smQ({ label: meta.label, ed: meta.ed }) + ', want Use my clips from Simple');
+          if (document.getElementById('add-sheet').classList.contains('open')) fails.push('the sheet stayed up after Use my clips');
+          let un = null;
+          for (let i = 0; i < 40 && !un; i++) { await v.sleep(60); un = Array.from(document.querySelectorAll('#sm-say .sm-say-b')).filter(b => b.textContent === 'Undo')[0] || null; }
+          if (v.say().indexOf('2 clips placed') < 0 || !un) fails.push('the line says ' + smQ(v.say()) + ', want 2 clips placed with Undo');
+          FM.history.undo(); await v.sleep(120);
+          if (v.doc() !== doc0) fails.push('one undo did not put the project back exactly');
+          if (fails.length) throw new Error('380: ' + fails.join(' · '));
+        });
+      }, { media: [{ name: 'A', rec: ra }, { name: 'B', rec: rb }] });
+    }, 380);
+  });
+
+  test('1243 S21 · the choice is only for a template with clip places: a template of a title and a shape goes straight in on its tap, ONE step labelled Add template and no choice shown, the sheet down (CONTROL: in the same project a template with three clip places shows its choice first, writing nothing, and closing the panel takes the choice with it)', { item: '980', budgetMs: 120000 }, async function () {
+    smNeedP2();
+    const fa = await smXPng('#ff0000', 320, 240), ra = await FM.loadImageFile(fa);
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smPic('A', 0, 3, W, H)], async function (v) {
+        const T = await smTpl3(v.W, v.H);
+        const flat = smXPack([smT('Hi', 0.2, 1, v.W, v.H), FM.makeLayer('shape', { name: 'Bar', shape: 'rect', x: v.W / 2, y: v.H * 0.8, shapeW: 120, shapeH: 20, fill: '#222', start: 0, duration: 2 })]);
+        await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: T.pack }, { id: 'tF', name: 'Flat', pack: flat }] }, async function () {
+          const fails = [];
+          const open = async () => { FM.simpleTools._reset(); FM.selectLayer(null); await v.sleep(60); const t = smTool('templates'); if (!t) throw new Error('380: no Templates tool on the project row'); t.click(); await v.sleep(220); return smXMenu(); };
+          const n0 = v.steps();
+          /* CONTROL: a template with clip places shows its choice, and writes nothing */
+          let am = await open();
+          const p = smXCard(am, 'Promo');
+          if (!p) throw new Error('CONTROL: no Promo tile');
+          p.click(); await smXIdle(v);
+          if (!(await smTch(v, '.sm-tch-mine'))) throw new Error('CONTROL: the three-place Promo showed no choice (the line says ' + smQ(v.say()) + ')');
+          if (v.steps() !== n0) throw new Error('CONTROL: the choice wrote ' + (v.steps() - n0) + ' undo steps');
+          await smXClose(v);
+          if (document.querySelector('.addmenu .sm-tch')) fails.push('closing the panel left the choice up');
+          /* a template with no clip places: no choice, today's add */
+          am = await open();
+          const f = smXCard(am, 'Flat');
+          if (!f) throw new Error('380: ' + fails.concat('no Flat tile').join(' · '));
+          f.click(); await smXIdle(v); await v.sleep(120);
+          if (document.querySelector('.addmenu .sm-tch')) fails.push('a template with no clip places showed the choice');
+          const meta = FM.history._metaHere() || {};
+          if (v.steps() !== n0 + 1 || meta.label !== 'Add template') fails.push('the Flat tap made ' + (v.steps() - n0) + ' steps, the last labelled ' + smQ(String(meta.label)) + ', want one Add template');
+          if (!v.L('Bar') || !v.L('Hi')) fails.push('the Flat template did not go in');
+          if (document.getElementById('add-sheet').classList.contains('open')) fails.push('the sheet stayed up after the Flat tap');
+          if (fails.length) throw new Error('380: ' + fails.join(' · '));
+        });
+      }, { media: [{ name: 'A', rec: ra }] });
+    }, 380);
+  });
+
+  test('1243 S21 · Use my clips where the boards put it: at 380 the template’s choice keeps Use template beside Use my clips at its foot, under the places as the phone board’s dock, each on screen, pressable and finger-sized (44 px or more each way); at 1280×800 it is in the left band titled Templates with the two buttons right under its title row and above the places, Use my clips the right-hand one, as the computer board keeps its actions at the top right', { item: '980', budgetMs: 150000 }, async function () {
+    smNeedP2();
+    const fa = await smXPng('#ff0000', 320, 240), ra = await FM.loadImageFile(fa);
+    const T = await smTpl3(320, 240);
+    const chOpen = async v => {
+      FM.simpleTools._reset(); FM.selectLayer(null); await v.sleep(60);
+      const t = smTool('templates'); if (!t) throw new Error('no Templates tool on the project row');
+      t.click(); await v.sleep(220);
+      const c = smXCard(smXMenu(), 'Promo'); if (!c) throw new Error('no Promo tile');
+      c.click(); await smXIdle(v);
+      const m = await smTch(v, '.sm-tch-mine'); if (!m) throw new Error('the Promo tile showed no Use my clips (the line says ' + smQ(v.say()) + ')');
+      await v.sleep(150);
+      return m.closest('.sm-tch');
+    };
+    const finger = (b, what, fails, box) => {
+      if (!b) { fails.push('no ' + what); return; }
+      const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (!(r.width >= 44 && r.height >= 44)) fails.push(what + ' is ' + Math.round(r.width) + '×' + Math.round(r.height) + ' px, under a finger’s 44');
+      if (r.left < -0.5 || r.top < -0.5 || r.right > window.innerWidth + 0.5 || r.bottom > window.innerHeight + 0.5) fails.push(what + ' runs off the screen');
+      if (!hit || !b.contains(hit)) fails.push(what + ' is not pressable at its centre (it hits ' + (hit ? hit.getAttribute('class') || hit.tagName : 'nothing') + ')');
+      if (box && (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5)) fails.push(what + ' lies outside the band');
+    };
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smPic('A', 0, 3, W, H)], async function (v) {
+        await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: T.pack }] }, async function () {
+          const fails = [], ch = await chOpen(v);
+          const mine = ch.querySelector('.sm-tch-mine'), use = ch.querySelector('.sm-tch-use'), pl = ch.querySelector('.sm-tch-places');
+          finger(mine, 'Use my clips', fails); finger(use, 'Use template', fails);
+          if (mine && use && pl) {
+            const rm = mine.getBoundingClientRect(), ru = use.getBoundingClientRect(), rp = pl.getBoundingClientRect();
+            if (rm.top < rp.bottom - 0.5) fails.push('Use my clips sits at ' + Math.round(rm.top) + ', not under the places (their foot is at ' + Math.round(rp.bottom) + ')');
+            if (ru.right > rm.left + 0.5 || Math.abs(ru.top - rm.top) > 1) fails.push('Use template is not beside Use my clips, on its left');
+          }
+          await smXClose(v);
+          if (fails.length) throw new Error('380: ' + fails.join(' · '));
+        });
+      }, { media: [{ name: 'A', rec: ra }] });
+    }, 380);
+    await smTrayBAt(1280, 800, async function () {
+      await smP2((W, H) => [smPic('A', 0, 3, W, H)], async function (v) {
+        await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: T.pack }] }, async function () {
+          const fails = [], band = document.getElementById('inspector-panel'), ch = await chOpen(v);
+          if (!band.contains(ch)) throw new Error('1280×800: the template’s choice is not in the left band');
+          const br = band.getBoundingClientRect(), box = { left: br.left, right: br.right, top: br.top, bottom: br.bottom };
+          const lbl = document.querySelector('#inspector-panel .panel-title-label');
+          if (!lbl || lbl.textContent !== 'Templates') fails.push('the band’s title says “' + (lbl && lbl.textContent) + '”, want Templates');
+          const mine = ch.querySelector('.sm-tch-mine'), use = ch.querySelector('.sm-tch-use'), pl = ch.querySelector('.sm-tch-places'), top = ch.querySelector('.sm-tch-top');
+          finger(mine, 'Use my clips', fails, box); finger(use, 'Use template', fails, box);
+          if (mine && use && pl && top) {
+            const rm = mine.getBoundingClientRect(), ru = use.getBoundingClientRect(), rp = pl.getBoundingClientRect(), rt = top.getBoundingClientRect();
+            if (rm.bottom > rp.top + 0.5) fails.push('Use my clips sits under the places (its foot at ' + Math.round(rm.bottom) + ', theirs start at ' + Math.round(rp.top) + '): the computer board keeps it at the top');
+            if (rm.top < rt.bottom - 0.5 || rm.top - rt.bottom > 24) fails.push('Use my clips is ' + Math.round(rm.top - rt.bottom) + ' px under the choice’s title row, want right under it');
+            if (rm.left < ru.right - 0.5) fails.push('Use my clips is not the right-hand button');
+          }
+          await smXClose(v);
+          if (fails.length) throw new Error('1280×800: ' + fails.join(' · '));
+        });
+      }, { media: [{ name: 'A', rec: ra }] });
+    });
+  });
+
+  /* ── #1243 S21 step 3, the review's fixes: a video shorter than its place, riders' sides, clips left over, the riders' map, the pack held
+     while its choice is up, and his clip's sound. ── */
+  test('1243 S21 · Use my clips with his 1 s video in a 2 s place that crossfades into the next: the place takes his 1 s and the next place moves back by the second it lost, so the half-second crossfade is kept with its keys and nothing plays over black, the template’s music is cut back with it to the template’s new end, and his clip’s sound comes with its footage, unmuted at his volume 0.4 in a place the template had muted (CONTROL: alone the template reads as two clips, the second starting inside the first)', { item: '980', budgetMs: 90000 }, async function () {
+    smNeedP2();
+    const fa = smVidFile('mine.mp4', 1), ft1 = smVidFile('t1.mp4', 10), ft2 = smVidFile('t2.mp4', 10);
+    await smFakeVids(async function () {
+      await atPhoneWidth(async function () {
+        await smP2((W, H) => [smV('A', 0, 1, W, H, { muted: false, volume: 0.4 })], async function (v) {
+          const W = v.W, H = v.H, t1 = smV('T1', 0, 2, W, H), t2 = smV('T2', 1.5, 2.5, W, H), tune = smSong('Tune', 0, 4, W, H);
+          t2.transform.opacity = smKf([[1.5, 0], [2, 1]]);
+          const media = {}; media[t1.id] = { file: ft1, kind: 'video' }; media[t2.id] = { file: ft2, kind: 'video' };
+          const pack = { layers: [t2, t1, tune], media: media, project: { name: 'Fade', width: W, height: H, fps: 30, duration: 4 } };
+          const PR = FM.spine.classify({ project: pack.project, layers: JSON.parse(JSON.stringify(pack.layers, FM.jsonReplacer)) }, { media: id => (id === t1.id || id === t2.id) ? smVidRec(ft1) : null, linked: true });
+          if (PR.main.filter(e => !e.slot).map(e => e.id).join() !== [t1.id, t2.id].join()) throw new Error('CONTROL: the template alone does not read as T1 then T2: ' + smQ(PR.main.map(e => e.id)));
+          await smXLib({ templates: [{ id: 'tF', name: 'Fade', pack: pack }] }, async function () {
+            const fails = [], ch = await smTplOpen(v, 'Fade'), mine = ch.querySelector('.sm-tch-mine');
+            if (!mine) throw new Error('380: the choice has no Use my clips');
+            mine.click(); await smXIdle(v);
+            const row = smRow();
+            if (row.length !== 2 || row.some(l => !l)) throw new Error('380: the clip row holds ' + row.length + ' clips (' + row.map(l => l && l.name).join(', ') + '), want the template’s two (the line says ' + smQ(v.say()) + ')');
+            const p1 = row[0], p2 = row[1];
+            if ((FM.media.get(p1.id) || {}).file !== fa) fails.push('place 1 does not play his clip');
+            if (smR6(p1.start) !== 0 || smR6(p1.duration) !== 1) fails.push('place 1 is ' + smR6(p1.start) + '+' + smR6(p1.duration) + ', want 0+1 (his 1 s)');
+            if (smR6(p2.start) !== 0.5 || smR6(p2.duration) !== 2.5) fails.push('place 2 is ' + smR6(p2.start) + '+' + smR6(p2.duration) + ', want 0.5+2.5 (back by the second place 1 lost, the 0.5 s crossfade kept)');
+            if (p2.start > p1.start + p1.duration + 1e-9) fails.push('the places leave a gap from ' + smR6(p1.start + p1.duration) + ' to ' + smR6(p2.start));
+            const ks = p2.transform && p2.transform.opacity && Array.isArray(p2.transform.opacity.kf) ? p2.transform.opacity.kf.map(k => smR6(k.t)).join() : 'none';
+            if (ks !== '0.5,1') fails.push('the crossfade’s keys are at ' + ks + ', want 0.5,1 (moved with its place)');
+            const tn = v.L('Tune');
+            if (!tn || smR6(tn.start) !== 0 || smR6(tn.duration) !== 3) fails.push('the template’s music is ' + (tn ? smR6(tn.start) + '+' + smR6(tn.duration) : 'gone') + ', want 0+3 (cut back to the template’s new end)');
+            if (p1.muted !== false || p1.volume !== 0.4) fails.push('place 1 is muted ' + p1.muted + ' at volume ' + smQ(p1.volume) + ', want his clip’s sound: unmuted at 0.4');
+            if (fails.length) throw new Error('380: ' + fails.join(' · '));
+          });
+        }, { media: [{ name: 'A', rec: smVidRec(fa) }] });
+      }, 380);
+    });
+  });
+
+  test('1243 S21 · Use my clips keeps each rider on its side of its clip: a light leak that sat under clip 2 ends up under place 2 and still rides it, not over the places, while a title over clip 1 stays over place 1 (CONTROL: before the step the leak lay above clip 1 in the stack, riding clip 2)', { item: '980', budgetMs: 90000 }, async function () {
+    smNeedP2();
+    const fa = await smXPng('#ff0000', 320, 240), fb = await smXPng('#00ff00', 320, 240), ra = await FM.loadImageFile(fa), rb = await FM.loadImageFile(fb);
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smT('On A', 0.5, 1, W, H), smPic('B', 3, 3, W, H), FM.makeLayer('shape', { name: 'Leak', shape: 'rect', x: W / 2, y: H / 2, shapeW: 100, shapeH: 40, fill: '#ffaa00', start: 3.2, duration: 1 }), smPic('A', 0, 3, W, H)], async function (v) {
+        const T = await smTpl3(v.W, v.H), idx = n => FM.scene.layers.indexOf(v.L(n));
+        const R0 = FM.spine.classify(FM.scene), lk0 = v.L('Leak');
+        if (!(idx('Leak') < idx('A') && idx('Leak') > idx('B')) || !R0.units[lk0.id] || R0.units[lk0.id].host !== v.L('B').id) throw new Error('CONTROL: the leak is not under clip 2 and over clip 1, riding clip 2');
+        await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: T.pack }] }, async function () {
+          const fails = [], ch = await smTplOpen(v, 'Promo'), mine = ch.querySelector('.sm-tch-mine');
+          if (!mine) throw new Error('380: the choice has no Use my clips');
+          mine.click(); await smXIdle(v);
+          const row = smRow(), L = FM.scene.layers, lk = v.L('Leak'), on = v.L('On A');
+          if (row.length !== 3 || !lk || !on) throw new Error('380: after Use my clips the row holds ' + row.length + ' clips, the leak ' + (lk ? 'is there' : 'is gone') + ', the title ' + (on ? 'is there' : 'is gone'));
+          if (!(L.indexOf(lk) > L.indexOf(row[1]))) fails.push('the leak lies over place 2 (stack ' + L.indexOf(lk) + ' over ' + L.indexOf(row[1]) + '), want it under, as it was under clip 2');
+          if (!(L.indexOf(lk) > L.indexOf(row[0]))) fails.push('the leak lies over place 1');
+          if (!(L.indexOf(on) < L.indexOf(row[0]))) fails.push('the title over clip 1 went under place 1');
+          const R = FM.spine.classify(FM.scene);
+          if (!R.units[lk.id] || R.units[lk.id].host !== row[1].id || smR6(lk.start) !== 2.2) fails.push('the leak is at ' + smR6(lk.start) + ' riding ' + smQ(R.units[lk.id] ? (FM.layerById(FM.scene, R.units[lk.id].host) || {}).name : 'nothing') + ', want 2.2 on place 2');
+          if (fails.length) throw new Error('380: ' + fails.join(' · '));
+        });
+      }, { media: [{ name: 'A', rec: ra }, { name: 'B', rec: rb }] });
+    }, 380);
+  });
+
+  test('1243 S21 · Use my clips with three clips and a two-place template: clip 3 is left over and closes up right behind the template, landing on its end exactly, and a caption track, the camera and the loop go through the same map: a cue on clip 1 stays on place 1 while a cue, the camera and its keys and the loop on clip 3 move back with it', { item: '980', budgetMs: 90000 }, async function () {
+    smNeedP2();
+    const fs = [await smXPng('#ff0000', 320, 240), await smXPng('#00ff00', 320, 240), await smXPng('#0000ff', 320, 240)], rs = [];
+    for (const f of fs) rs.push(await FM.loadImageFile(f));
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smCap('Caps', 0, 9, [[0.5, 1.5, 'one'], [6.5, 7, 'three']], W, H), smCam([[7, 1.5], [8, 1]], { start: 6.5, duration: 2 }), smPic('C', 6, 3, W, H), smPic('B', 3, 3, W, H), smPic('A', 0, 3, W, H)], async function (v) {
+        const W = v.W, H = v.H, t1 = smPic('T1', 0, 2, W, H), t2 = smPic('T2', 2, 2.5, W, H), media = {};
+        media[t1.id] = { file: await smXPng('#ffff00', W, H), kind: 'image' }; media[t2.id] = { file: await smXPng('#ff00ff', W, H), kind: 'image' };
+        await smXLib({ templates: [{ id: 'tT', name: 'Two', pack: { layers: [t2, t1], media: media, project: { name: 'Two', width: W, height: H, fps: 30, duration: 4.5 } } }] }, async function () {
+          const fails = [], C0 = v.L('C'), ch = await smTplOpen(v, 'Two'), mine = ch.querySelector('.sm-tch-mine');
+          if (!mine) throw new Error('380: the choice has no Use my clips');
+          mine.click(); await smXIdle(v);
+          const row = smRow();
+          if (row.length !== 3 || row[2] !== C0) throw new Error('380: the clip row is ' + row.map(l => l && l.name).join(', ') + ', want the two places and then clip C (the line says ' + smQ(v.say()) + ')');
+          if (C0.start !== row[1].start + row[1].duration || smR6(C0.start) !== 4.5) fails.push('clip C starts at ' + C0.start + ', want exactly the template’s end, 4.5');
+          if ((FM.media.get(C0.id) || {}).file !== fs[2]) fails.push('clip C lost its own picture');
+          const cues = smAbs(v.L('Caps')).map(c => c.join('-')).join(' ');
+          if (cues !== '0.5-1.5 5-5.5') fails.push('the cues are at ' + cues + ', want 0.5-1.5 (still on place 1) and 5-5.5 (moved back with clip C)');
+          const cam = v.L('Cam'), ck = cam && cam.transform.scale && Array.isArray(cam.transform.scale.kf) ? cam.transform.scale.kf.map(k => smR6(k.t)).join() : 'none';
+          if (!cam || smR6(cam.start) !== 5 || smR6(cam.duration) !== 2 || ck !== '5.5,6.5') fails.push('the camera is ' + (cam ? smR6(cam.start) + '+' + smR6(cam.duration) : 'gone') + ' with keys at ' + ck + ', want 5+2 with keys at 5.5,6.5 (moved back with clip C)');
+          const P = FM.scene.project;
+          if (smR6(P.loopIn) !== 4.7 || smR6(P.loopOut) !== 6.5) fails.push('the loop is ' + smQ(P.loopIn) + ' to ' + smQ(P.loopOut) + ', want 4.7 to 6.5 (moved back with clip C)');
+          if (fails.length) throw new Error('380: ' + fails.join(' · '));
+        });
+      }, { media: [{ name: 'A', rec: rs[0] }, { name: 'B', rec: rs[1] }, { name: 'C', rec: rs[2] }], project: { loopIn: 6.2, loopOut: 8 } });
+    }, 380);
+  });
+
+  test('1243 S21 · a template’s choice holds its files: with the let-go time cut to 0.2 s, nothing is let go while the choice is up past that time, and a choice looked at past it still puts the template’s own picture in its third place, live, from the ONE read of the template (CONTROL: put away without a pick, its three files go after that time)', { item: '980', budgetMs: 90000 }, async function () {
+    smNeedP2();
+    const fa = await smXPng('#ff0000', 320, 240), fb = await smXPng('#00ff00', 320, 240), ra = await FM.loadImageFile(fa), rb = await FM.loadImageFile(fb);
+    const S = FM.spine, ms0 = S._packLetGoMs, lg0 = FM.letGoMedia;
+    let gone = 0;
+    try {
+      S._packLetGoMs = 200;
+      FM.letGoMedia = r => { gone++; return lg0(r); };
+      await atPhoneWidth(async function () {
+        await smP2((W, H) => [smPic('B', 3, 3, W, H), smPic('A', 0, 3, W, H)], async function (v) {
+          const T = await smTpl3(v.W, v.H);
+          await smXLib({ templates: [{ id: 'tP', name: 'Promo', pack: T.pack }] }, async function () {
+            const fails = [], g0 = FM.templates.getPack;
+            let reads = 0;
+            FM.templates.getPack = async id => { reads++; return g0(id); };
+            try {
+              /* held while it shows, past the time; put away without a pick, let go once the time is up (the CONTROL: the timer is live) */
+              await smTplOpen(v, 'Promo');
+              await v.sleep(400);
+              if (gone) fails.push(gone + ' of the template’s files were let go while its choice was up past the time');
+              await smXClose(v);
+              await v.sleep(500);
+              if (gone < 3) throw new Error('CONTROL: a choice put away without a pick let ' + gone + ' of its three files go after the time, want all three');
+              /* looked at past the time, then used: the one read's files are live in the place he did not fill */
+              reads = 0; gone = 0;
+              const ch = await smTplOpen(v, 'Promo'), mine = ch.querySelector('.sm-tch-mine');
+              await v.sleep(500);
+              if (!mine) throw new Error('380: ' + fails.concat('the choice has no Use my clips').join(' · '));
+              mine.click(); await smXIdle(v);
+              const row = smRow(), r3 = row.length === 3 && row[2] ? FM.media.get(row[2].id) : null;
+              if (reads !== 1) fails.push('the template was read ' + reads + ' times, want once (the choice’s own read, held)');
+              if (!r3 || r3.file !== T.files[2] || r3._released) fails.push('place 3 plays ' + (r3 ? (r3._released ? 'a let-go copy of ' : '') + (r3.file ? r3.file.name : 'nothing') : 'nothing') + ', want the template’s own picture, live');
+            } finally { FM.templates.getPack = g0; }
+            if (fails.length) throw new Error('380: ' + fails.join(' · '));
+          });
+        }, { media: [{ name: 'A', rec: ra }, { name: 'B', rec: rb }] });
+      }, 380);
+    } finally { S._packLetGoMs = ms0; FM.letGoMedia = lg0; }
   });
 
   test('simple P3 · Extras an sm.unit group moves as one: its later members ride the clip of its earliest one even past a cut, Stay put on one takes only that one out, and the next one leads when the first is gone (CONTROL: the same layers in a plain group ride their own start clips); the pack route strips main, tail, mute mode, author, pick and a transition, keeping a template’s Stay put, and the duplicate route is as it was', { item: '980', budgetMs: 60000 }, async function () {

@@ -149,6 +149,7 @@ window.FM = window.FM || {};
     /* sync places it, or sends it home. The PC band's Extras has no home on a phone (a phone's Extras is the Add sheet): crossing to a
        phone width with it up gives the Clips row back, or the bar sat in panel mode with no panel and no way back (the 9 Nov review, MODE-2) */
     if (phone.addEventListener) phone.addEventListener('change', () => {
+      choiceOff();   // #1243 S21: a template's choice is drawn for one layout (its buttons' place); across the line it is put away
       if (phone.matches && extrasOpen) { extrasOpen = false; extrasMark(); if (FM.inspector && FM.inspector.refresh) FM.inspector.refresh(); }
       aiDock();   // #1243 S14: across the phone / PC line the assistant is the phone's sheet or lies over the PC band
       lastSig = ''; FM.simpleTools.sync();
@@ -156,7 +157,7 @@ window.FM = window.FM || {};
     if (FM.editor && FM.editor.onChange) FM.editor.onChange(m => {
       /* nothing else runs sync() in Full (Phase 3 · Effect segments: a Strength preview is taken back; · Clips › Extras: it closes; #1243 S9:
          the sub-row closes, and the bar's mode, the band title's ‹ and the floating hint go, so Full's band and #sm-bar are exactly today's) */
-      if (m !== 'simple') { home(); subFor = null; pbackSync(null); segUndrag(); extrasOpen = false; extrasSheetOff(); hintSync('off'); bar.removeAttribute('data-mode'); bar.removeAttribute('data-sub'); bar.style.removeProperty('--sm-sheet-b'); }
+      if (m !== 'simple') { home(); subFor = null; pbackSync(null); segUndrag(); choiceOff(); tplHold = 0; extrasOpen = false; extrasSheetOff(); hintSync('off'); bar.removeAttribute('data-mode'); bar.removeAttribute('data-sub'); bar.style.removeProperty('--sm-sheet-b'); }
       /* #1243 S12: the project's Look panel belongs to no selection, so it closes on the way out, as Extras does (a trip back to Simple
          never finds it raised over nothing) */
       if (m !== 'simple' && panelFor === PROJECT) { lookUndrag(); panelFor = null; panelKind = null; }
@@ -217,6 +218,7 @@ window.FM = window.FM || {};
       if (s && !wasSimple) requestAnimationFrame(() => { if (FM.refreshPreviewScale) FM.refreshPreviewScale(); if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); });
       /* …and Extras as closeExtras closes it, its band drawn again and Clips no longer pressed: the band kept Extras' menu and title under
          the project row after Home (the 9 Nov review, HW2) */
+      if (s && hm && !wasHome) choiceOff();   // #1243 S21: Home puts a template's choice away (on a phone too, where Extras is the sheet)
       if (s && hm && !wasHome && (subFor || extrasOpen)) {
         subFor = null; segUndrag();
         if (extrasOpen) { extrasOpen = false; extrasMark(); if (FM.inspector && FM.inspector.refresh) FM.inspector.refresh(); }
@@ -2055,7 +2057,7 @@ window.FM = window.FM || {};
       { key: 'template', options: () => {
         const list = listOf('template').filter(o => o && !o.emptyPanel && o.templateId != null);
         if (!list.length) return [{ emptyPanel: { icon: 'template', title: w.tplNone || 'Save a project as a template from Home' } }];
-        return list.map(o => ({ label: o.label, thumb: o.thumb || null, icon: o.icon, add: () => tplAdd(o) }));
+        return list.map(o => ({ label: o.label, thumb: o.thumb || null, icon: o.icon, add: () => tplPick(o) }));
       } }
     ];
     return [
@@ -2073,16 +2075,134 @@ window.FM = window.FM || {};
      row at the cut nearest the playhead, the rest to their bands), and then ONE line with Swap media, which opens Insert your Media on the
      first thing it brought (his #343: "when you press on them you can quickly swap out the media for ur own clips"). The line is the
      step's own words with his template's name, as text; a step that refused has already said why, so nothing more is said then. */
-  function tplAdd(o) {
+  function tplAdd(o, pre) {
     const S = FM.spine;
     if (!S || !S.cmd || !S.cmd.addTemplate) return;
-    Promise.resolve(S.cmd.addTemplate(o.templateId)).then(ok => {
+    Promise.resolve(S.cmd.addTemplate(o.templateId, pre)).then(ok => {
       if (ok !== true || !isSimple()) return;
       const w = W(), lines = FM.spineWords && FM.spineWords.lines, first = FM.scene.selectedId;
       const text = lines && lines.templateAdded ? lines.templateAdded(o.label, 0) : '';
       if (!text || !FM.templateFill || !FM.templateFill.open) return;
       S.say(text, { buttons: [{ label: w.tplSwap || 'Swap media', fn: () => { FM.templateFill.open(first); } }] });
     }).catch(() => {});
+  }
+  /* #1243 S21 step 3 (the board UMC-1, his template's own view: "Use template" beside "Use my clips"). A tile's tap reads the template
+     first (S.readPack, as its add always did); one with clip places, in a project with a clip to put in them, then shows them in the same
+     panel — its name with a ‹ back to the tiles, Needs N clips, the places by number and length, and the two buttons — and any other goes
+     straight in, as before (only today's add). The panel stays up while it reads (tplHold: addmenu closes it after a tap otherwise). Use
+     template is today's add at the cut by the playhead when IT is pressed (on a PC he can scrub while the choice is up); Use my clips is
+     FM.spine.cmd.useMyClips, its own line ("2 clips placed · Undo"); when his first clips fade into each other it is not offered, and a
+     refusal keeps the choice up with Use template beside the line. Both use the pack read here, held while the choice shows (its let-go
+     timer off: S.holdPack) and handed to the step. On a phone the buttons sit at the bottom, as the board's dock; on a PC right under the
+     title, where the computer board keeps its actions (top right). Words are his own (the name) or js/spine-words.js, all as text. */
+  let tplHold = 0, tplSeq = 0, tplCh = null;   // tplCh: the choice on show, { o, pk, places, mine (Use my clips offered), busy }
+  function tplPick(o) {
+    const S = FM.spine;
+    if (!S || !S.readPack || !S.cmd || !S.cmd.addTemplate) return;
+    const t = FM.time || 0, seq = ++tplSeq;
+    tplHold = seq;
+    (async () => {
+      let pk = null;
+      S.reading++;
+      try { pk = await S.readPack('template', o.templateId); } catch (e) { pk = null; } finally { S.reading--; }
+      if (tplHold === seq) tplHold = 0;
+      if (seq !== tplSeq || !isSimple() || !extrasUp() || extrasKind !== 'templates') { if (pk && S.letGoPack) S.letGoPack(pk); return; }
+      const R = (pk && !pk.missing) ? S.classify(FM.scene) : null;
+      const places = (R && S.packSlots) ? S.packSlots(pk) : [];
+      const mine = (places.length && S.myClips) ? S.myClips(R, places.length) : [];
+      if (!places.length || !mine.length) { FM.simpleTools.closeExtras(); tplAdd(o, { pk: pk, t: t }); return; }
+      choiceOff();
+      if (S.holdPack) S.holdPack(pk);
+      tplCh = { o: o, pk: pk, places: places, mine: !(S.mineFades && S.mineFades(R, mine.length)), busy: false };
+      choiceDraw(null, true);
+    })();
+  }
+  /* the choice is drawn INTO the panel's own menu (its tabs and pages hidden under it), so every opening and closing rule of the panel
+     holds as it is; a PC band redraw draws it again (drawExtras) */
+  const tplMenu = () => document.querySelector('.addmenu[data-sm="extras"][data-sm-kind="templates"]');
+  function choiceDraw(am, focus) {
+    am = am || tplMenu();
+    const ch = tplCh;
+    if (!am || !ch) return false;
+    const was = am.querySelector(':scope > .sm-tch'); if (was) was.remove();
+    Array.from(am.children).forEach(c => { if (c.dataset.smWas == null) c.dataset.smWas = c.style.display || ''; c.style.display = 'none'; });
+    const w = W(), n = ch.places.length, pc = !phone.matches;
+    const box = el('div', 'sm-tch');
+    box.setAttribute('role', 'group'); box.setAttribute('aria-label', String(ch.o.label || ''));
+    box.style.cssText = 'display:flex;flex-direction:column;gap:12px;box-sizing:border-box;width:100%;min-width:0;flex:1 1 auto;min-height:0;overflow-y:auto;padding:2px 12px 12px;color:var(--text)';
+    const top = el('div', 'sm-tch-top');
+    top.style.cssText = 'display:flex;align-items:center;gap:2px;min-height:44px;margin-left:-8px';
+    const back = el('button', 'sm-tch-back'); back.type = 'button'; back.setAttribute('aria-label', w.tplBack || 'Back to templates');
+    back.style.cssText = 'flex:0 0 44px;width:44px;height:44px;padding:0;border:0;background:transparent;color:inherit;display:flex;align-items:center;justify-content:center;cursor:pointer';
+    back.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+    const name = el('div', 'sm-tch-name', String(ch.o.label || ''));
+    name.style.cssText = 'flex:1;min-width:0;font-weight:700;font-size:17px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis';
+    top.appendChild(back); top.appendChild(name);
+    const need = el('div', 'sm-tch-need');
+    need.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px';
+    need.innerHTML = svg('clips');
+    const nic = need.firstElementChild; if (nic) { nic.setAttribute('width', '19'); nic.setAttribute('height', '19'); nic.style.cssText = 'width:19px;height:19px;flex:none;color:var(--accent)'; }
+    need.appendChild(el('span', 'sm-tch-need-t', w.tplNeeds ? w.tplNeeds(n) : 'Needs ' + n + ' clips'));
+    const row = el('div', 'sm-tch-places');
+    row.setAttribute('role', 'list'); if (w.tplPlaces) row.setAttribute('aria-label', w.tplPlaces(n));
+    row.style.cssText = 'display:flex;flex-wrap:wrap;gap:10px 8px';
+    ch.places.forEach((p, i) => {
+      const secs = (Math.round((+p.dur || 0) * 10) / 10).toFixed(1);
+      const it = el('div', 'sm-tch-place'); it.setAttribute('role', 'listitem'); if (w.tplPlace) it.setAttribute('aria-label', w.tplPlace(i + 1, secs));
+      it.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:6px';
+      const fr = el('span', 'sm-tch-fr', String(i + 1)); fr.setAttribute('aria-hidden', 'true');
+      fr.style.cssText = 'width:40px;height:64px;box-sizing:border-box;border-radius:7px;border:1.5px dashed var(--text-faint);display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;color:var(--text-dim)';
+      const d = el('span', 'sm-tch-d', secs + 's'); d.setAttribute('aria-hidden', 'true');
+      d.style.cssText = 'font-size:12px;font-weight:600;color:var(--text-dim)';
+      it.appendChild(fr); it.appendChild(d); row.appendChild(it);
+    });
+    const acts = el('div', 'sm-tch-acts');
+    /* the phone's dock stays in view at the sheet's foot however short the sheet is; with Use my clips not offered, Use template alone */
+    acts.style.cssText = 'display:grid;grid-template-columns:' + (ch.mine ? '1fr 1fr' : '1fr') + ';gap:10px' + (pc ? '' : ';position:sticky;bottom:0;margin-top:auto;padding-top:8px;background:var(--panel)');
+    const btn = (cls, text, main) => {
+      const b = el('button', cls, text); b.type = 'button';
+      b.style.cssText = 'min-height:48px;min-width:0;padding:0 10px;border-radius:9px;font:700 15px/1.15 system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;'
+        + (main ? 'border:0;background:var(--accent);color:#06231d' : 'border:1px solid var(--line);background:transparent;color:inherit');
+      return b;
+    };
+    const use = btn('sm-tch-use', w.tplUse || 'Use template', !ch.mine), mine = ch.mine ? btn('sm-tch-mine', w.tplMine || 'Use my clips', true) : null;
+    acts.appendChild(use); if (mine) acts.appendChild(mine);
+    back.addEventListener('click', () => { const b = choiceOff(); const t = b && tplMenu(); if (t) { const f = t.querySelector('.addmenu-card'); if (f) f.focus({ preventScroll: true }); } });
+    /* (fix 7) at the playhead when Use template is pressed; the step holds the pack itself, so the choice's hold goes after it is handed over */
+    use.addEventListener('click', () => {
+      const c = tplCh; if (!c || c.busy) return;
+      tplCh = null; FM.simpleTools.closeExtras();
+      tplAdd(c.o, { pk: c.pk, t: FM.time || 0 });
+      if (FM.spine && FM.spine.unholdPack) FM.spine.unholdPack(c.pk);
+    });
+    /* (fix 6) the choice stays up while the step runs; a refusal keeps it up, Use template one tap away (and Use my clips gone when the
+       refusal is his fading clips); anything else, the step landed or waiting in the runner's queue, puts it away */
+    if (mine) mine.addEventListener('click', async () => {
+      const c = tplCh, S = FM.spine; if (!c || c.busy || !S || !S.cmd || !S.cmd.useMyClips) return;
+      c.busy = true; S.lastRefusal = null;
+      let ok = false;
+      try { ok = await S.cmd.useMyClips(c.o.templateId, { pk: c.pk, t: FM.time || 0 }); } catch (e) { ok = false; }
+      c.busy = false;
+      if (tplCh !== c) return;   // put away meanwhile (its hold went with it)
+      if (ok !== true && S.lastRefusal) { if (S.lastRefusal === 'tplFade') c.mine = false; choiceDraw(null, false); return; }
+      tplCh = null; FM.simpleTools.closeExtras();
+      if (S.unholdPack) S.unholdPack(c.pk);
+    });
+    [top].concat(pc ? [acts, need, row] : [need, row, acts]).forEach(x => box.appendChild(x));
+    am.appendChild(box);
+    if (focus) { try { (mine || use).focus({ preventScroll: true }); } catch (e) {} }
+    return true;
+  }
+  /* the choice put away (fix 5: on every way out of the panel): its pack's hold ends, so its let-go timer starts again (a button that took
+     the pack has already cleared tplCh), and the panel's tiles come back */
+  function choiceOff() {
+    const c = tplCh; tplCh = null;
+    if (c && c.pk && FM.spine && FM.spine.unholdPack) FM.spine.unholdPack(c.pk);
+    const am = tplMenu(), box = am && am.querySelector(':scope > .sm-tch');
+    if (!am || !box) return false;
+    box.remove();
+    Array.from(am.children).forEach(x => { if (x.dataset.smWas != null) { x.style.display = x.dataset.smWas; delete x.dataset.smWas; } });
+    return true;
   }
   /* "Moves with the shape" (DESIGN §8.5 Block row "its members show their own trays … with 'Moves with ‘Hello’'", §4.1): for a layer of an
      element or template that follows the anchor of its sm.unit group (js/spine.js 6c); '' for anything else. The anchor is named the
@@ -2114,9 +2234,10 @@ window.FM = window.FM || {};
     const w = W(), name = extrasKind === 'templates' ? (w.templates || 'Templates') : (w.extras || 'Extras');   // #1243 S21: the band says which
     if (title) title.textContent = name;
     if (!FM.addMenu || !FM.addMenu.render) return false;
-    FM.addMenu.render(root, { variant: 'panel', tabs: extrasTabs(extrasKind), host: root, onAfterAdd: () => FM.simpleTools.closeExtras() });
+    FM.addMenu.render(root, { variant: 'panel', tabs: extrasTabs(extrasKind), host: root, onAfterAdd: () => { if (!tplHold) FM.simpleTools.closeExtras(); } });
     const am = root.querySelector(':scope > .addmenu');
     if (am) { am.dataset.sm = 'extras'; am.dataset.smKind = extrasKind; am.setAttribute('aria-label', name); }
+    if (am && tplCh && extrasKind === 'templates') choiceDraw(am);   // #1243 S21: a template's choice survives the band's redraw
     return true;
   }
 
@@ -2291,7 +2412,7 @@ window.FM = window.FM || {};
       if (!mount()) return;
       const ae = document.activeElement;   // read before anything below takes a ‹ out of the page (pbackSync), for the focus rule
       if (!isSimple()) {
-        home(); if (lookDrag) lookUndrag(); if (subFor || segDrag) { subFor = null; segUndrag(); } extrasOpen = false;
+        home(); if (lookDrag) lookUndrag(); if (subFor || segDrag) { subFor = null; segUndrag(); } if (tplCh) choiceOff(); extrasOpen = false;
         pbackSync(null); bar.removeAttribute('data-mode'); bar.removeAttribute('data-sub'); bar.style.removeProperty('--sm-sheet-b'); hintSync('off');
         return;
       }
@@ -2300,6 +2421,7 @@ window.FM = window.FM || {};
       const S = FM.spine, R = (FM.simpleTimeline && FM.simpleTimeline.read && FM.simpleTimeline.read()) || S.read(FM.scene);
       const ids = FM.selectionIds ? FM.selectionIds() : [];
       /* Phase 3 · Clips › Extras: a selection (a pick's own, or a tap) closes it, and so does any sub-row but the Clips row it opened from (one menu at a time) */
+      if (tplCh && ids.length) choiceOff();   // #1243 S21: a selection puts a template's choice away too (the phone's sheet with it)
       if (extrasOpen && (ids.length || (subFor && subFor.key !== 'clips'))) { extrasOpen = false; extrasMark(); if (!ids.length && FM.inspector && FM.inspector.refresh) FM.inspector.refresh(); }
       /* §3.12 rule 1b: a line dismisses on a selection change, so the new selection's tools are never hidden behind it */
       const selKey = ids.join(',');
@@ -2403,6 +2525,7 @@ window.FM = window.FM || {};
       if (!isSimple() || !mount()) return;
       lookUndrag();
       if (subFor) { subFor = null; segUndrag(); }
+      choiceOff();   // #1243 S21: one menu at a time
       if (extrasOpen) { extrasOpen = false; extrasMark(); }
       extrasSheetOff();
       if (FM.selectionIds && FM.selectionIds().length && FM.selectLayer) FM.selectLayer(null);
@@ -2421,6 +2544,7 @@ window.FM = window.FM || {};
       if (!(FM.scene.layers || []).length || !(exportEnd() > 0)) { const w = W(); if (FM.spine && FM.spine.say) FM.spine.say(w.exportEmpty || 'Add a clip first, then export it'); return false; }
       lookUndrag();
       if (subFor) { subFor = null; segUndrag(); }
+      choiceOff();   // #1243 S21: one menu at a time
       if (extrasOpen) { extrasOpen = false; extrasMark(); }
       extrasSheetOff();
       aiOff();   // the 24 Nov review, AI-SM1: Export takes the assistant's place
@@ -2587,13 +2711,14 @@ window.FM = window.FM || {};
          row stays under it and closing it gives the project row back */
       if (subFor && (k === 'templates' || subFor.key !== 'clips')) { subFor = null; segUndrag(); }
       if (FM.selectionIds && FM.selectionIds().length && FM.selectLayer) FM.selectLayer(null);
+      choiceOff(); tplHold = 0; tplSeq++;   // #1243 S21: a choice or a read from an earlier opening is over
       extrasKind = k;
       if (phone.matches) {
         if (!FM.mobile || !FM.mobile.openAdd || !FM.addMenu || !FM.addMenu.render) return false;
         FM.mobile.openAdd();
         const sheet = document.getElementById('add-sheet'), grid = document.getElementById('add-grid');
         if (!sheet || !grid || !sheet.classList.contains('open')) return false;   // a Viewer adds nothing: the sheet stays down
-        FM.addMenu.render(grid, { variant: 'sheet', tabs: extrasTabs(k), onAfterAdd: () => { if (FM.mobile && FM.mobile.closeAdd) FM.mobile.closeAdd(); } });
+        FM.addMenu.render(grid, { variant: 'sheet', tabs: extrasTabs(k), onAfterAdd: () => { if (tplHold) return; if (FM.mobile && FM.mobile.closeAdd) FM.mobile.closeAdd(); } });
         const am = grid.querySelector(':scope > .addmenu'); if (am) { am.dataset.sm = 'extras'; am.dataset.smKind = k; }
         lastSig = ''; this.sync();
         armSheet();
@@ -2608,6 +2733,7 @@ window.FM = window.FM || {};
     /* #1243 S21: the project row's Templates: the same panel as Extras, showing his saved templates alone */
     openTemplates() { return this.openExtras('templates'); },
     closeExtras() {
+      choiceOff(); tplHold = 0;   // #1243 S21: a template's choice goes with the panel (its pack let go, unless a button took it)
       extrasSheetOff();   // the phone's Add sheet (its own observer brings the Clips row back)
       if (!extrasOpen) return;
       extrasOpen = false; extrasMark();
@@ -2626,7 +2752,7 @@ window.FM = window.FM || {};
     bandWords: bandWords,
     /* suite seam (sm3 review, lens 6: Look's remembered focus and scroll and the #1171 arm time are state too, so one test's
        Look panel can no longer hand focus, or a held press, to the next) */
-    _reset() { lookUndrag(); segUndrag(); panelFor = null; panelKind = null; lookTab = 'filters'; lookSeen = ''; lookLeft = 0; lookTop = 0; lookFocus = ''; sheetArmAt = -1e9; shutArmAt = -1e9; sheetPressAt = -1e9; lastPress = null; clearTimeout(sheetOff); sheetListen(false); linesSeen = ''; linesTop = 0; subFor = null; backTo = ''; extrasOpen = false; extrasKind = 'extras'; extrasSheetOff(); pbackSync(null); hintSync('off'); tfClear(); lastSig = ''; stripKey = ''; posterCv = null; posterAt = NaN; },
+    _reset() { lookUndrag(); segUndrag(); panelFor = null; panelKind = null; lookTab = 'filters'; lookSeen = ''; lookLeft = 0; lookTop = 0; lookFocus = ''; sheetArmAt = -1e9; shutArmAt = -1e9; sheetPressAt = -1e9; lastPress = null; clearTimeout(sheetOff); sheetListen(false); linesSeen = ''; linesTop = 0; subFor = null; backTo = ''; choiceOff(); tplHold = 0; tplSeq++; extrasOpen = false; extrasKind = 'extras'; extrasSheetOff(); pbackSync(null); hintSync('off'); tfClear(); lastSig = ''; stripKey = ''; posterCv = null; posterAt = NaN; },
     ICON: ICON
   };
 })(window.FM);

@@ -9304,6 +9304,10 @@ window.FM = window.FM || {};
   FM.pcTransportTeardown = pcTransportTeardown;
   FM.pcTransportLayout = pcTransportLayout;
   FM.pcTransportSync = pcTransportSync;
+  /* #980 (1 Dec): the band decided NOW, for a caller that has just changed one of its inputs and measures next. js/editor-mode.js
+     apply() calls it as the editor flips, so the morph measures the panel where the band leaves it (the observer above decided it a
+     frame or two later, after the morph had measured). */
+  FM.pcTransportRoom = pcTransportRoom;
   /* Build it at STARTUP, not on the first refresh. The row is part of the app's chrome, so anything
    * that reads the layout before a render — the suite's layout test does exactly this — must find it
    * already assembled rather than in whatever state the markup shipped in. Idempotent, so the calls

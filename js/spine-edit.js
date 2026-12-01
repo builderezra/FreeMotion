@@ -1361,6 +1361,7 @@ window.FM = window.FM || {};
       case 'fadeOwned': text = line('fadeOwned', o.a, o.b); buttons = [full]; break;
       case 'cutShort': text = line('cutShort', o.name); buttons = [full]; break;
       case 'insertFade': text = line('insertFade', o.a, o.b); break;   // 2.2: the two clip numbers (DESIGN §3.11)
+      case 'tplFade': text = line('tplFade', o.a, o.b); break;   // #1243 S21: Use my clips over clips that fade into each other
       default: text = line(kind) || line('failed');
         if (kind === 'splitBlock' || kind === 'trimBlock' || kind === 'liftBlock' || kind === 'slotIntoRow' || kind === 'speedBlock' || kind === 'replaceBlock' || kind === 'replaceInGroup' || kind === 'cameraRest' || kind === 'quieterBlocked' || kind === 'soundFxFull') buttons = [full];   /* 8b: Remove vocals and the 16th effect are Full's to take off */
     }
@@ -4512,7 +4513,7 @@ window.FM = window.FM || {};
     if (why === 'ask') setTimeout(drop, 30000); else drop();
   }
   function xRelease(pk) {
-    if (!pk || pk.used || pk.released) return;
+    if (!pk || pk.used || pk.released || !pk.recs) return;   // (#1243 S21: a { missing } pack holds no files)
     pk.released = true;
     pk.recs.forEach(rec => { if (FM.letGoMedia && !rec._released) FM.letGoMedia(rec); });
   }
@@ -4545,7 +4546,7 @@ window.FM = window.FM || {};
     } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
     const pk = { kind: kind, id: id, key: (kind === 'template' ? 'tpl:' : 'elem:') + id, name: name, project: pack.project || null,
                  layers: re.layers, recs: recs, lost: lost, used: false, released: false, camera: false,
-                 mains: [], mainLayerIds: [], flagIds: [], stayIds: [], p0: 0 };
+                 mains: [], mainLayerIds: [], flagIds: [], stayIds: [], p0: 0, hold: 0, relT: 0 };
     if (FM.stillIn && !FM.stillIn(pickedIn)) { xRelease(pk); return null; }
     /* §12.2: a pack's camera is always left out in Simple (a Full-only item that moves the whole picture), and a link to it with it */
     const cams = new Set(pk.layers.filter(l => l && l.type === 'camera').map(l => l.id));
@@ -4589,9 +4590,17 @@ window.FM = window.FM || {};
     if (kind !== 'template') pk.layers.forEach(l => { if (l.type === 'group' && l.sm && l.sm.unit) S.setFlag(l, 'unit', false); });
     pk.json = JSON.stringify(pk.layers, FM.jsonReplacer);
     pk.layers = null;   // every run of the step builds from pk.json: a re-run (Do it anyway, Keep on the music) starts from the same pack
-    setTimeout(() => { if (!pk.used) xRelease(pk); }, 30000);   // a pick nothing ever used lets its files go (a line's retry lives 10 s)
+    packArm(pk);   // a pick nothing ever used lets its files go (a line's retry lives 10 s)
     return pk;
   };
+  /* #1243 S21 step 3: A PACK IS HELD while Templates' choice shows it and while a step runs with it (S.holdPack / S.unholdPack, counted):
+     the let-go timer is off then, and starts again, whole, when the last hold ends. Before, the timer ran from the tile's tap, so a
+     choice looked at for half a minute — or a step still opening his footage — had its template's files let go under it, and its music
+     and pictures went in blank. S._packLetGoMs is a suite seam (the wait, 30 s). */
+  const packMs = () => (S._packLetGoMs > 0 ? S._packLetGoMs : 30000);
+  function packArm(pk) { clearTimeout(pk.relT); pk.relT = setTimeout(() => { pk.relT = 0; if (!pk.used && !pk.hold) xRelease(pk); }, packMs()); }
+  S.holdPack = function (pk) { if (!pk || pk.missing || !pk.recs || pk.released) return; pk.hold = (pk.hold || 0) + 1; clearTimeout(pk.relT); pk.relT = 0; };
+  S.unholdPack = function (pk) { if (!pk || pk.missing || !pk.recs || !(pk.hold > 0)) return; pk.hold--; if (!pk.hold && !pk.used && !pk.released) packArm(pk); };
   /* ADD SHAPE (Clips › Extras › Shape): `kind` and `o` ({ name, aspect, extra }) are the tile's own (js/addmenu.js shp()) */
   S.planAddShape = function (R, kind, o, t) {
     if (!kind || typeof kind !== 'string') return refusePlan('shapeGone');
@@ -4698,21 +4707,233 @@ window.FM = window.FM || {};
     if (pk.camera) plan.say = plan.live + ' · ' + line('packCamera');
     return plan;
   };
-  /* read first (S.reading holds the editor switch shut, as a pick does), then ONE step; the playhead is the one at the tap (§3.7) */
-  function xRun(kind, id, label, mk) {
-    const t = FM.time || 0;
+  /* ═══ #1243 S21 step 3: USE MY CLIPS (1243-C §S21 3: "fills the template's clip slots with the project's clips in order, as one step:
+     insert the template, then fillReplace each slot with the next clip's media, trimmed to the slot's length. Clips left over stay after
+     it"; the boards UMC-1…3: Use my clips beside Use template, then the editor with his clips in the template's places, "5 clips placed ·
+     Undo"). ═══
+     THE PLACES are the template's own clips that are one picture each (a video or a photo; never a block, a text card or a sound), in
+     its clip order. HIS CLIPS are the clip row from its first clip, in order, while each is one picture with its footage on this device,
+     and as many as there are places. The template goes in where his first clip was (its row takes his clips' place in the stack), and
+     his clips go INTO it: place k plays clip k's footage from his own in-point for the place's length (Swap media's clamp, S.fillLength:
+     footage shorter than the place shortens it, and the template's later pieces close up behind it); a place with no clip of his keeps
+     the template's own. His clips leave the row (their footage lives on in the places, nothing is in the video twice); the clips after
+     them close up behind the template; what rode a clip he used rides the place that took its footage, at the same offset; a sound taken
+     out of a used clip goes with it (the place plays the file's own sound). A caption track, the camera and the loop go through one map
+     that sends each used clip's time to its place. ONE step, labelled Use my clips: one Undo puts the project back exactly. */
+  const xPic = l => !!l && (l.type === 'video' || l.type === 'image') && l.audioOnly !== true && !(l.sm && l.sm.snd === true);
+  S.packSlots = function (pk) {
+    if (!pk || pk.missing || !pk.json || !(pk.mains && pk.mains.length)) return [];
+    const byP = new Map(JSON.parse(pk.json).map(l => [l.id, l]));
+    return pk.mains.map(id => byP.get(id)).filter(xPic).map(l => ({ id: l.id, start: +l.start || 0, dur: +l.duration || 0 }));
+  };
+  S.myClips = function (R, max) {
+    const out = [], map = byIdMap();
+    for (let i = 0; R && i < R.main.length && out.length < max; i++) {
+      const e = R.main[i], l = e.slot ? null : map.get(e.id), m = l && FM.media && FM.media.get ? FM.media.get(l.id) : null;
+      if (!xPic(l) || !m || !m.file || !(m.width > 0 && m.height > 0)) break;
+      out.push(l);
+    }
+    return out;
+  };
+  S.planUseMyClips = function (R, pk) {
+    if (!pk || pk.missing) return refusePlan('packMissing');
+    const slots = S.packSlots(pk);
+    if (!slots.length) return refusePlan('tplNoPlaces');
+    const mine = S.myClips(R, slots.length), n = mine.length;
+    if (!n) return refusePlan('tplNoClips');
+    const fade = S.mineFades(R, n); if (fade) return refusePlan('tplFade', fade);
+    const map = byIdMap(), mainSet = new Set(pk.mainLayerIds);
+    const byP = new Map(JSON.parse(pk.json).map(l => [l.id, l]));
+    const fills = mine.map((L, k) => {
+      const s = slots[k], P0 = byP.get(s.id), m = FM.media.get(L.id), video = m.kind === 'video';
+      let tr = 0, nd = s.dur;
+      if (video && m.duration > 0) {
+        tr = Math.max(0, Math.min(+L.trimStart || 0, m.duration - 0.05));
+        const avail = FM.maxDurForSource ? FM.maxDurForSource(P0, m.duration - tr) : (m.duration - tr) / (FM.speedAt(P0, +P0.start || 0) || 1);
+        nd = Math.max(0.1, Math.min(s.dur, avail));
+      }
+      /* what he hears from this clip: its own sound, or the sound taken out of it (its twin) when there is one */
+      const twins = twinsOf(R, R.main[k], map);
+      return { L: L, rec: m, id: s.id, start0: s.start, d0: s.dur, nd: nd, tr: tr, video: video, twins: twins, ear: twins[0] || L };
+    });
+    /* THE TEMPLATE'S OWN TIMING (the review's fix 2): per place his footage shortens, in time order and cumulatively, every piece of the
+       template that starts at or after the place's NEW end moves back by the shortening (an overlap into the next place, a crossfade, keeps
+       its length: nothing opens over black), and a piece that starts before that end and runs past it is cut back by the part of the
+       shortening it spans, so nothing runs past the template's new end over his next clip (its music included). A place an earlier one
+       cut back keeps that length at most (his footage never stretches it again). */
+    const adj = new Map();
+    byP.forEach(l => adj.set(l.id, { s: +l.start || 0, d: +l.duration || 0 }));
+    fills.slice().sort((a, b) => a.start0 - b.start0).forEach(f => {
+      const me = adj.get(f.id), nd = Math.min(f.nd, me.d), cut = me.d - nd, ne = me.s + nd, oe = me.s + me.d;
+      if (cut > 1e-9) adj.forEach((x, id) => {
+        if (id === f.id) return;
+        if (x.s >= ne - 1e-6) x.s -= cut;
+        else if (x.s + x.d > ne + 1e-6) x.d = Math.max(MINLEN(), (x.s + x.d > oe + 1e-6 ? x.s + x.d - cut : ne) - x.s);
+      });
+      me.d = nd; f.nd = nd;
+    });
+    if (fills.some(f => f.nd < MINLEN() - SLACK)) return refusePlan('shortSource');
+    const at = R.main[0].start;
+    const toRow = l => at + (adj.get(l.id) ? adj.get(l.id).s : (+l.start || 0)) - pk.p0;
+    let newEnd = at;
+    byP.forEach(l => { if (mainSet.has(l.id) && l.type !== 'group') newEnd = Math.max(newEnd, toRow(l) + adj.get(l.id).d); });
+    if (!(newEnd > at)) return refusePlan('packEmpty');
+    const u1 = R.main[n] ? R.main[n].start : R.main[n - 1].end;   // his clips' span (with the gap after the last): the clips after close up
+    const plan = newPlan('Use my clips');
+    const twinIds = new Set(), skip = new Set(mine.map(L => L.id));
+    mine.forEach((L, k) => {
+      plan.touched.add(L.id);
+      unitLayers(L.id, map).forEach(x => plan.removes.add(x.id));
+      twinsOf(R, R.main[k], map).forEach(t => { twinIds.add(t.id); plan.touched.add(t.id); unitLayers(t.id, map).forEach(x => plan.removes.add(x.id)); });
+    });
+    /* (fix 3) each rider's side of its clip in the stack, so it keeps that side of the template's row: a backdrop or a light leak under clip 2
+       must not end up over the places because clip 1 sat lower */
+    const zi = new Map(FM.scene.layers.map((l, i) => [l.id, i])), sides = [];
+    fills.forEach(f => {
+      const s0 = toRow(byP.get(f.id));
+      (R.followers[f.L.id] || []).forEach(fid => {
+        const x = map.get(fid);
+        if (!x || twinIds.has(fid) || plan.removes.has(fid)) return;
+        const off = Math.max(0, (+x.start || 0) - (+f.L.start || 0)), xd = +x.duration || 0;
+        addLand(plan, fid, off < f.nd - R.eps ? s0 + off : Math.max(s0, s0 + f.nd - xd));   // past the place's end: slides back onto it (D6)
+        sides.push({ id: fid, z: zi.get(fid), below: zi.get(fid) > zi.get(f.L.id) });
+      });
+    });
+    const rp = ripple(plan, R, n, newEnd - u1, skip, newEnd, true);
+    tailMove(plan, R, rp.end != null ? rp.end : newEnd, map);
+    const pieces = [{ lo: 0, hi: at, i0: 0, k: 1 }];
+    fills.forEach((f, k) => {
+      const a = R.main[k].start, b = k + 1 < n ? R.main[k + 1].start : u1, keep = Math.max(0, Math.min(f.nd, b - a)), s0 = toRow(byP.get(f.id));
+      pieces.push({ lo: a, hi: a + keep, i0: s0, k: 1 });
+      if (a + keep < b) pieces.push({ lo: a + keep, hi: b, i0: s0 + keep, k: 0 });
+    });
+    pieces.push({ lo: u1, hi: BIG, i0: newEnd, k: 1 });
+    riderPlan(R, map, tmMake(pieces, false)).attach(plan);
+    const cb = couplingBlock(plan, R, map); if (cb) return refusePlan(cb.kind, cb);
+    const anchor = mine[0].id;
+    plan.pre.push(async () => {
+      if (pk.released) throw new Error('the template’s files were let go before it was used');
+      /* each place gets a record of its own of his file (as Duplicate's copy does: where it is stored is carried with it) */
+      const recs = [];
+      (plan.unmount = plan.unmount || []).push(() => recs.forEach(r => { if (FM.media.get(r.id) === r.rec && !FM.layerById(FM.scene, r.id)) FM.media.remove(r.id); if (FM.letGoMedia) FM.letGoMedia(r.rec); }));
+      FM._importing = (FM._importing || 0) + 1;
+      try {
+        for (const f of fills) {
+          let r = null;
+          try { r = f.video ? await FM.loadVideoFile(f.rec.file) : await FM.loadImageFile(f.rec.file); } catch (e) { r = null; }
+          if (!r) throw new Error('a clip’s footage would not open');
+          if (FM._carryStoredFile) FM._carryStoredFile(f.rec, r);
+          recs.push({ id: f.id, rec: r, f: f });
+        }
+      } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
+      /* (fix 1) the files were held through those loads; if they went anyway, nothing is mounted blank: the step fails whole */
+      if (pk.released) throw new Error('the template’s files were let go while his footage opened');
+      const layers = JSON.parse(pk.json), byNew = new Map(layers.map(l => [l.id, l]));
+      const box = new Map(fills.map(f => { const r0 = pk.recs.get(f.id), L0 = byNew.get(f.id); return [f.id, r0 && r0.width > 0 ? { width: r0.width, height: r0.height } : (L0 && L0.srcW > 0 ? { width: L0.srcW, height: L0.srcH } : null)]; }));
+      layers.forEach(l => {
+        const s0 = +l.start || 0, ns = toRow(l), a = adj.get(l.id);
+        l.start = ns; if (ns !== s0) S.shiftKeys(l, ns - s0);
+        if (a && Math.abs(a.d - (+l.duration || 0)) > 1e-12) l.duration = a.d;   // cut back by the shortenings it spans (fix 2)
+      });
+      recs.forEach(r => {
+        const P = byNew.get(r.id), f = r.f;
+        if (!P) return;
+        P.duration = f.nd;
+        if (f.video) P.trimStart = f.tr;
+        P.type = r.rec.kind;
+        if (f.L.name) P.name = f.L.name;
+        if (FM._fitReplacedMedia) FM._fitReplacedMedia(P, box.get(r.id), r.rec);   // his file in the box the template's drew (queue 690)
+        if (r.rec.width > 0 && r.rec.height > 0) { P.srcW = r.rec.width; P.srcH = r.rec.height; P.srcRev = Number.isInteger(P.mediaRev) && P.mediaRev >= 0 ? P.mediaRev : 0; }
+        /* (fix 8) his clip's sound comes with its footage: muted stays muted, and unmuted plays at his volume (a curve moved with it) even
+           in a place the template muted; with its sound taken out, the sound's own mute and volume, since that is what he heard */
+        if (f.video && r.rec.kind === 'video') {
+          const e = f.ear, v = e.volume, dv = (+P.start || 0) - (+f.L.start || 0);
+          P.muted = !!e.muted;
+          if (v && typeof v === 'object' && Array.isArray(v.kf)) { const c = JSON.parse(JSON.stringify(v)); c.kf.forEach(k => { k.t += dv; }); P.volume = c; }
+          else P.volume = typeof v === 'number' ? v : 1;
+          S.setFlag(P, 'muteByMode', !!(e === f.L && e.muted && e.sm && e.sm.muteByMode));
+        }
+      });
+      pk.flagIds.forEach(id => { const l = byNew.get(id); if (l && S.setFlag(l, 'main', true)) muteIfMode(l); });
+      pk.stayIds.forEach(id => { const l = byNew.get(id); if (l) S.setFlag(l, 'stay', true); });
+      const block = xWrapRuns(layers, mainSet, pk.name), parts = xTemplateParts(block, mainSet);
+      const keepRow = addRowMark();
+      const ai = FM.scene.layers.findIndex(l => l.id === anchor);
+      FM.scene.layers.splice.apply(FM.scene.layers, [ai >= 0 ? xSnap(ai) : 0, 0].concat(parts.row));
+      plan.post.push(() => {
+        try {
+          /* (fix 3) each rider keeps its side of its clip: one that was under its clip goes directly under the template's row, one that
+             was over it goes over the row; one already on its side stays where it is. Over the row top-most first and under it bottom-most
+             first, so several keep their own order. */
+          const row = parts.row, first = row[0], last = row[row.length - 1];
+          if (first && last) {
+            sides.slice().sort((p, q) => p.z - q.z).filter(sd => !sd.below).concat(sides.slice().sort((p, q) => q.z - p.z).filter(sd => sd.below)).forEach(sd => {
+              const L = FM.scene.layers, x = FM.layerById(FM.scene, sd.id), xi = x ? L.indexOf(x) : -1, fi = L.indexOf(first), li = L.indexOf(last);
+              if (xi < 0 || fi < 0 || li < 0 || !FM.moveLayers) return;
+              const unit = unitLayers(sd.id, byIdMap()).map(l => l.id);
+              if (sd.below && xi < fi) { const nx = L.slice(li + 1).find(l => unit.indexOf(l.id) < 0); FM.moveLayers(unit, nx ? nx.id : null); }
+              else if (!sd.below && xi > li) FM.moveLayers(unit, first.id);
+            });
+          }
+          xPlaceBands(S.classify(FM.scene), parts.loose, mainSet);
+        } finally { keepRow(); }
+      });
+      /* the places he filled never show the template's own files: those are not mounted, and let go once the step is in */
+      const filled = new Set(fills.map(f => f.id)), recs0 = pk.recs, lost0 = pk.lost;
+      pk.recs = new Map(Array.from(recs0).filter(e => !filled.has(e[0])));
+      pk.lost = lost0.filter(x => !filled.has(x.id));
+      try { xMount(pk, block, plan); } finally { pk.recs = recs0; pk.lost = lost0; }
+      plan.after = () => filled.forEach(id => { const r0 = recs0.get(id); if (r0 && FM.letGoMedia) FM.letGoMedia(r0); });
+      recs.forEach(r => {
+        FM.media.set(r.id, r.rec);
+        if (r.rec.kind === 'video' && r.rec.el && !r.rec._smSeek) { r.rec._smSeek = true; r.rec.el.addEventListener('seeked', () => { if (!FM.playing && FM.requestRender) FM.requestRender(); }); }
+        if (FM.wireVideoRepaint) FM.wireVideoRepaint(r.rec);
+      });
+      plan.mints = true;
+    });
+    plan.selectNone = true;   // the board UMC-3: the project row and the line, nothing picked
+    plan.time = at;
+    plan.say = line('clipsPlaced', n) + (pk.camera ? ' · ' + line('packCamera') : '');
+    plan.sayUndo = true;
+    return plan;
+  };
+  /* read first (S.reading holds the editor switch shut, as a pick does), then ONE step; the playhead is the one at the tap (§3.7).
+     #1243 S21: `pre` ({ pk, t }) is a pack Templates already read for its choice (and the playhead at that tap), used once */
+  function xRun(kind, id, label, mk, pre) {
+    const t = pre && pre.t != null ? pre.t : (FM.time || 0);
+    /* (fix 1) the pack is held while its step runs (its own loads included), and its timer starts again when the step is over, which is the
+       window a line's retry has always had. A step that waited in the runner's queue past the timer finds the pack let go: it reads it
+       again, as this does, instead of failing */
+    const go = pk => {
+      S.holdPack(pk);
+      const p = S.edit(label, R => {
+        if (pk.released) { setTimeout(() => { xRun(kind, id, label, mk, { t: t }); }, 0); return null; }
+        return mk(R, pk, t);
+      });
+      Promise.resolve(p).then(() => S.unholdPack(pk), () => S.unholdPack(pk));
+      return p;
+    };
+    if (pre && pre.pk && !pre.pk.missing && !pre.pk.released && !pre.pk.used) return go(pre.pk);
     return (async () => {
       S.reading++;
       let pk = null;
       try { pk = await S.readPack(kind, id); } finally { S.reading--; }
       if (!pk) return false;
-      return S.edit(label, R => mk(R, pk, t));
+      if (pk.missing) return S.edit(label, R => mk(R, pk, t));   // refuses in its own words
+      return go(pk);
     })();
   }
+  S.letGoPack = function (pk) { if (pk && !pk.missing && pk.recs && !(pk.hold > 0)) xRelease(pk); };   // a pack read for Templates' choice that nothing used (fix 4: a { missing } one holds nothing)
+  /* (fix 6) his first clips fade into each other ({ a, b }, the two clip numbers), or null: Use my clips is not offered then */
+  S.mineFades = function (R, n) {
+    for (let k = 1; R && k <= n && k < R.main.length; k++) { const sm = R.main[k].seam; if (sm && sm.kind === 'blend') return { a: k, b: k + 1 }; }
+    return null;
+  };
   Object.assign(S.cmd, {
     addShape(kind, o, t) { t = t == null ? FM.time : t; return S.edit('Add shape', R => S.planAddShape(R, kind, o, t)); },
     addElement(eid) { return xRun('element', eid, 'Add element', S.planAddElement); },
-    addTemplate(tid) { return xRun('template', tid, 'Add template', S.planAddTemplate); }
+    addTemplate(tid, pre) { return xRun('template', tid, 'Add template', S.planAddTemplate, pre); },
+    useMyClips(tid, pre) { return xRun('template', tid, 'Use my clips', S.planUseMyClips, pre); }
   });
   /* ═══ review #4: THE LAST PIECE OF AN INSERTED ELEMENT TAKES ITS GROUP WITH IT (DESIGN §2.5 "When a Simple delete removes the last
      member it removes the empty group in the same step"). The tray's 🗑 on anything that is not a clip runs Full's own delete
