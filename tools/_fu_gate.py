@@ -370,7 +370,15 @@ _SIMPLE_SHA = {}
 # test pins it to the label, so every release bumps it with the label. Unmasked, no index.html was version-only any more (the next
 # instrument-only release refused as 'the instrument as well as the app') and the first Simple release to bump it would have owned
 # the line (rule 5). Masked like the label: only the number is hidden, never the meta's name.
-_BUMP = [(re.compile(r'>v\d+(?:\.\d+)*<'), '>v#<'), (re.compile(r'\?v=[0-9][0-9.]*'), '?v=#'),
+# …and the new look's stylesheet stamps (#1255; 29 Nov, v18.61): tools/look/build.py stamps theme-cutline.css and theme-light.css with
+# the first ten hex of their own bytes, in ONE line of index.html (`var FILES = { cutline: 'theme-cutline.css?v=…', … }`). That is a
+# buster like the numbered ones, and the ship's look gate (build.py --check) refuses a stamp that is not exactly its stylesheet's
+# bytes, but it is hex, so the number mask missed it: v18.60, a Simple release whose styles.css change re-made the look, owned the
+# line, and v18.61, an ordinary release that changes only the look, fired the gate on its own stamps. Masked like a buster: only the
+# hex after theme-<name>.css?v=, never the stylesheet's name, and only for a theme stylesheet (it runs first, so the number mask
+# cannot take a stamp that starts with a digit half-way).
+_BUMP = [(re.compile(r'(theme-[a-z]+\.css)\?v=[0-9a-f]+'), r'\1?v=#'),
+         (re.compile(r'>v\d+(?:\.\d+)*<'), '>v#<'), (re.compile(r'\?v=[0-9][0-9.]*'), '?v=#'),
          (re.compile(r'(name="fm-build" content=")v\d+(?:\.\d+)*(")'), r'\1v#\2')]
 # ⚠️ THE SCHEMA STAMP IS NOBODY'S EITHER (13 Oct, hunt HIGH #24). `C.SCHEMA_REV = N;` and `C.SCHEMA_FP = N;` in js/collab-core.js are
 # re-stamped by every release that changes what the sanitiser keeps — every #482 polish batch, every #966 fx batch — and this
@@ -1155,6 +1163,17 @@ def selftest():
         fails.append('bump_mask does not hide the fm-build stamp (#1180): no index.html would be version-only again')
     if bump_mask('<meta name="fm-build" content="v17.98">') == bump_mask('<meta name="fm-other" content="v17.98">'):
         fails.append('bump_mask hides more than the fm-build number (another meta reads as a bump)')
+    # the look's stamps (29 Nov, v18.61): hex, hidden only after a theme stylesheet's own name
+    L1 = "    var FILES = { cutline: 'theme-cutline.css?v=d32716def5', light: 'theme-light.css?v=ca7c760166' };"
+    L2 = "    var FILES = { cutline: 'theme-cutline.css?v=b51066fd17', light: 'theme-light.css?v=7bba9f762f' };"
+    if bump_mask(L1) != bump_mask(L2):
+        fails.append('bump_mask does not hide the look stamps: an ordinary look release after a Simple one fires the gate on its own stamps')
+    if bump_mask(L1) == bump_mask(L1.replace("light: 'theme-light.css", "light: 'theme-dark.css")):
+        fails.append('bump_mask hides more than the look stamp (a renamed stylesheet reads as a bump)')
+    if bump_mask(L1) == bump_mask(L1.replace('var FILES', 'var FILEZ')):
+        fails.append('bump_mask hides more than the look stamp (the rest of the stamp line reads as a bump)')
+    if bump_mask('  <script src="js/app.js?v=ab12cd34"></script>') == bump_mask('  <script src="js/app.js?v=ef56ab78"></script>'):
+        fails.append('bump_mask hides a hex ?v= on a file that is not a theme stylesheet')
     # the shared files: the review found theme-glass.css loaded by index.html and outside SHARED
     for f in ['js/app.js', 'styles.css', 'theme-glass.css', 'index.html', 'sw.js']:
         if not SHARED.match(f):
