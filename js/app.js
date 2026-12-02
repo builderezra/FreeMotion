@@ -8443,7 +8443,7 @@ window.FM = window.FM || {};
       }
       if (sel.type === 'video') items.push({ label: 'Extract Audio', action: () => FM.extractAudio(sel) });
       items.push({ label: 'Media Info', action: () => FM.mediaInfoToast(sel) });
-      items.push({ swatchLabel: 'Layer colour tag', swatches: ['#ff2d1e', '#e0245e', '#ff8b3d', '#ffd93d', '#2bd9c7', '#3d7bff', '#9b5cff'], onPick: (hex) => FM.setLayerLabel(sel, hex) });
+      items.push({ swatchLabel: 'Layer colour tag', swatches: ['#ff2d1e', '#e0245e', '#ff8b3d', '#ffd93d', '#2bd9c7', '#3d7bff', '#9b5cff'], current: sel.labelColor || null, onPick: (hex) => FM.setLayerLabel(sel, hex) });   // current: #1255 S3's loupe starts on it
       return items;
     };
     // FM.projectMoreItems lived here — the list behind the phone's project ⋯. Both the button and

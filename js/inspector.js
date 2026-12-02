@@ -20,6 +20,76 @@ window.FM = window.FM || {};
   function padMark(pad, name) { pad.insertAdjacentHTML('beforeend', FM.PAD_MARK || ''); pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', name); return pad; }
   function round(v, dp) { const m = Math.pow(10, dp); return Math.round(v * m) / m; }
   function commitH() { if (FM.history) FM.history.commit(); }
+  /* #1255 IM3 FILMSTRIP (1255-PICKS.md 3.7, "do im3"; boards inspector2/IM3-dark-phone, inspector3/IM3-light-phone): under the new
+     look Mixing shows EVERY mode at once, one strip of pictures that scrolls sideways, each family a group with its name over it,
+     and under the strip one row of the families' names that brings a family into view. Built only while the look is on (the
+     caller asks FM.newLook.on()), next to today's family rows, and the look's own stylesheet shows one or the other: the strip
+     on a phone, the rows on a computer (IM2 there is not built yet). Each picture is one drawing, the same for every mode: a sky,
+     a sun and hills, with a disc laid over them in that mode, or the nearest way a browser can draw it (the app's own compositor
+     draws the real one); Stencil and Punch Out cut the disc in or out instead. A tap picks the mode exactly as a family row's
+     does. Nothing here is the project's: the pictures are fixed drawings, never re-themed. */
+  const BLEND_CSS = { 'lighter-color': 'lighten', 'linear-dodge': 'plus-lighter', add: 'plus-lighter', 'darker-color': 'darken', 'linear-burn': 'color-burn',
+    'soft-overlay': 'soft-light', 'vivid-light': 'color-dodge', 'linear-light': 'hard-light', 'pin-light': 'hard-light', subtract: 'difference', divide: 'color-dodge' };
+  function blendStrip(layer, cats, cur, activeCat) {
+    const wrap = el('div', 'blend-film'), strip = el('div', 'blend-strip'), jump = el('div', 'blend-jump');
+    strip.setAttribute('role', 'listbox'); strip.setAttribute('aria-label', 'Mixing modes');
+    jump.setAttribute('role', 'group'); jump.setAttribute('aria-label', 'Jump to a family');
+    let curBtn = null;
+    /* where the strip must be scrolled to so this family starts at its left edge, whatever is scrolled now */
+    const leftOf = fg => Math.max(0, strip.scrollLeft + fg.getBoundingClientRect().left - strip.getBoundingClientRect().left - 4);
+    cats.forEach(([name, modes]) => {
+      const single = modes.length === 1;
+      const fg = el('div', 'blend-fg'); fg.dataset.fam = name;
+      fg.appendChild(el('span', 'blend-gl', single ? '' : name));
+      const row = el('div', 'blend-fgr');
+      modes.forEach(([mode, label]) => {
+        const b = el('button', 'blend-ff' + (cur === mode ? ' on' : ''));
+        b.type = 'button'; b.title = label; b.dataset.mode = mode;
+        b.setAttribute('role', 'option'); b.setAttribute('aria-selected', cur === mode ? 'true' : 'false');
+        const fp = el('span', 'blend-fp'); fp.dataset.m = mode; fp.setAttribute('aria-hidden', 'true');
+        ['b-sky', 'b-sun', 'b-hills', 'b-disc'].forEach(c => fp.appendChild(el('i', c)));
+        fp.lastChild.style.mixBlendMode = BLEND_CSS[mode] || (/^mask-/.test(mode) ? 'normal' : mode);
+        b.appendChild(fp);
+        b.appendChild(el('span', 'blend-fn', label));
+        b.addEventListener('click', () => { layer.blendMode = mode; FM.requestRender(); FM.inspector.refresh(); commitH(); });
+        if (cur === mode) curBtn = b;
+        row.appendChild(b);
+      });
+      fg.appendChild(row);
+      strip.appendChild(fg);
+      const j = el('button', activeCat === name ? 'on' : '', single ? modes[0][1] : name);
+      j.type = 'button';
+      j.addEventListener('click', () => {
+        [].forEach.call(jump.children, x => x.classList.toggle('on', x === j));
+        strip.scrollTo({ left: leftOf(fg), behavior: 'smooth' });
+      });
+      jump.appendChild(j);
+    });
+    wrap.append(strip, jump);
+    /* the chosen mode in view when the page opens (and after every pick, since a pick rebuilds the page) */
+    requestAnimationFrame(() => {
+      if (!curBtn || !strip.isConnected || !strip.clientWidth) return;
+      strip.scrollLeft = leftOf(curBtn.closest('.blend-fg') || curBtn);
+    });
+    return wrap;
+  }
+  /* #1255 IF2 / IU2 RECENTS IN REACH: the row of recent effects under Add Effect (visual) or Add Audio Effect, drawn by
+     effectsSection and audioFxSection under the new look while the layer has none of that kind. Each tile is its picture
+     (the browser's own), its name, and a tap that adds it through the browser's one add path. */
+  function fxRecents(ids, labelOf, picOf, addOne) {
+    const rec = el('div', 'fx-recents');
+    rec.appendChild(el('div', 'fx-recents-head', 'Recents'));
+    const row = el('div', 'fx-recents-row');
+    ids.forEach(id => {
+      const b = el('button', 'fx-recent'); b.type = 'button'; b.title = 'Add ' + labelOf(id); b.dataset.fx = id;
+      const pic = picOf(id); if (pic) b.appendChild(pic);
+      b.appendChild(el('span', 'fx-recent-name', labelOf(id)));
+      b.addEventListener('click', () => addOne(id));
+      row.appendChild(b);
+    });
+    rec.appendChild(row);
+    return rec;
+  }
   function keyframeName(button, label, read) {
     button._fmKeyframeName = () => {
       const props = [].concat(read()), animated = props.some(p => FM.isAnimated(p)), here = props.some(p => FM.hasKeyframeAt(p, FM.time));
@@ -2774,6 +2844,14 @@ window.FM = window.FM || {};
     const add = el('button', 'fx-add-btn', '+ Add Effect');
     add.addEventListener('click', () => { if (FM.fxBrowser) FM.fxBrowser.open(layer); });
     s.appendChild(add);
+    /* #1255 IF2 RECENTS IN REACH (boards inspector2/IF2-dark-phone, IF-REC-light-phone): under the new look, while this layer has
+       no effects yet, Add Effect leads and the recent effects sit one tap away under it, four to a row, each its picture and its
+       name; a tap adds that one exactly as the browser would (FM.fxBrowser.addTo, the browser's own add path). Only the ones this
+       layer can take are offered. With the look off, or once the layer has an effect, nothing here is drawn. */
+    if (FM.newLook && FM.newLook.on && FM.newLook.on() && !(layer.effects && layer.effects.length) && FM.fxBrowser && FM.fxBrowser.recents) {
+      const ids = FM.fxBrowser.recents().filter(id => FM.fxRegistry.get(id) && (!FM.fxRegistry.supportsLayer || FM.fxRegistry.supportsLayer(id, layer))).slice(0, 4);
+      if (ids.length) s.appendChild(fxRecents(ids, id => FM.fxRegistry.get(id).label, id => FM.fxBrowser.thumbFor(id), id => FM.fxBrowser.addTo(layer, id)));
+    }
     /* NO "+ Add Filter" here (queue 220). It used to sit under Add Effect and open a picker, and he
        ruled that out: "there should[n't] be an add filter button in the effect tab, you should have to
        go over to filters tab." One door, and the door is the Filters subsection — which now carries the
@@ -3147,6 +3225,13 @@ window.FM = window.FM || {};
     const add = el('button', 'fx-add-btn', '+ Add Audio Effect');
     add.addEventListener('click', () => { if (FM.audioFxBrowser) FM.audioFxBrowser.open(layer); });
     s.appendChild(add);
+    /* #1255 IU2 RECENTS IN REACH (boards inspector2/IU2-dark-phone, IU-REC-light-phone): the audio side of IF2, from the audio
+       browser's own recents (js/audio-fx-browser.js keeps its own list). Under the new look, while this clip has no audio
+       effect yet. The board's hold-to-hear on a tile is not built. */
+    if (FM.newLook && FM.newLook.on && FM.newLook.on() && !(layer.audioFx && layer.audioFx.length) && FM.audioFxBrowser && FM.audioFxBrowser.recents) {
+      const ids = FM.audioFxBrowser.recents().filter(id => FM.audioFxRegistry.get(id) && FM.audioFxRegistry.supportsLayer(id, layer)).slice(0, 4);
+      if (ids.length) s.appendChild(fxRecents(ids, id => FM.audioFxRegistry.get(id).label, id => FM.audioFxBrowser.thumbFor(id), id => FM.audioFxBrowser.addTo(layer, id)));
+    }
     const tools = el('div', 'fx-stack-tools');
     const cp = el('button', 'fx-act', 'Copy'); cp.disabled = !(layer.audioFx && layer.audioFx.length);
     cp.addEventListener('click', () => { FM.audioFxClipboard = JSON.parse(JSON.stringify(layer.audioFx || [], FM.jsonReplacer)); if (FM.toast) FM.toast('Copied ' + FM.audioFxClipboard.length + ' audio effect(s)'); FM.inspector.refresh(); });
@@ -3996,6 +4081,88 @@ window.FM = window.FM || {};
   }
   FM._styleBlockedReason = styleBlockedReason;   // the suite drives this directly
 
+  /* #1255 P2 (1255-PICKS.md 3.2, the Paste look row: "P2 List with reasons: says why a category cannot be pasted; no thick
+     white outlines; good in dark and light"; his words about 12:59: "The new paste look option is good ... The P2 one."; boards
+     inspector/P2-{dark,light}-phone and P-REC-{dark,light}-desk). UNDER THE NEW LOOK ONLY: the same choice as the grid below,
+     as a list. A sheet from the bottom on a phone (a dialog on a computer): Paste look, from what onto what, and All; a row for
+     each look that can be pasted, its drawing, its name and a tickbox, all ticked to start; then, under "Can't paste onto" the
+     layer, a greyed row for each one that cannot, with the reason under its name (the same reason the grid only kept in its
+     tooltip); Cancel, and Paste with how many are ticked. Pasting is the grid's own: applyStyle with the ticked looks, one undo.
+     Every name and reason is set as text, never markup (a layer's name is his). */
+  function pasteLookList(target, src) {
+    const overlay = el('div', 'ps-overlay ps2-overlay');
+    const card = el('div', 'ps2');
+    card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'Paste look');
+    card.appendChild(el('div', 'ps2-grab'));
+    const head = el('div', 'ps2-head'), words = el('div', 'ps2-words'), sub = el('div', 'ps2-sub');
+    words.appendChild(el('div', 'ps2-title', 'Paste look'));
+    sub.append('From ', el('b', null, src.name || 'the copied layer'), ' onto ', el('b', null, target.name || 'this layer'));
+    words.appendChild(sub);
+    const all = el('button', 'ps2-all', 'All'); all.type = 'button';
+    head.append(words, all);
+    card.appendChild(head);
+    const list = el('div', 'ps2-list'), nope = el('div', 'ps2-list ps2-nope');
+    const sel = {}, rows = [];
+    STYLE_CATS.forEach(c => {
+      const reason = styleBlockedReason(c, src, target);
+      const ico = '<span class="ps2-ico">' + icoMulti(catIco(c.key, target) || '<circle cx="12" cy="12" r="7" stroke="currentColor" stroke-width="2"/>') + '</span>';
+      sel[c.key] = !reason;
+      if (reason) {
+        const r = el('div', 'ps2-row dis');
+        r.setAttribute('role', 'checkbox'); r.setAttribute('aria-checked', 'false'); r.setAttribute('aria-disabled', 'true');
+        r.innerHTML = ico;
+        const lb = el('span', 'ps2-lb', c.label);
+        lb.appendChild(el('span', 'ps2-why', reason));
+        r.append(lb, el('span', 'ps2-dash'));
+        nope.appendChild(r);
+        return;
+      }
+      const r = el('button', 'ps2-row on'); r.type = 'button';
+      r.setAttribute('role', 'checkbox'); r.setAttribute('aria-checked', 'true');
+      r.innerHTML = ico;
+      r.append(el('span', 'ps2-lb', c.label), el('span', 'ps2-cb'));
+      r.addEventListener('click', () => { sel[c.key] = !sel[c.key]; tick(r, sel[c.key]); counted(); });
+      rows.push({ key: c.key, row: r });
+      list.appendChild(r);
+    });
+    function tick(r, on) { r.classList.toggle('on', on); r.setAttribute('aria-checked', String(on)); }
+    if (rows.length) card.appendChild(list);
+    else card.appendChild(el('div', 'ps2-none', 'Nothing on this layer can take anything from the one you copied.'));
+    if (nope.children.length) {
+      const sec = el('div', 'ps2-sec');
+      sec.textContent = 'Can’t paste onto ' + (target.name || 'this layer');
+      card.append(sec, nope);
+    }
+    const foot = el('div', 'ps2-foot');
+    const cancel = el('button', 'ps2-cancel', 'Cancel'), paste = el('button', 'ps2-paste'), n = el('span', 'ps2-n');
+    cancel.type = 'button'; paste.type = 'button';
+    paste.append('Paste ', n);
+    function counted() {
+      const k = rows.filter(x => sel[x.key]).length;
+      n.textContent = String(k);
+      all.textContent = rows.length && k === rows.length ? 'None' : 'All';
+    }
+    all.addEventListener('click', () => { const on = !rows.every(x => sel[x.key]); rows.forEach(x => { sel[x.key] = on; tick(x.row, on); }); counted(); });
+    if (!rows.length) all.disabled = true;
+    counted();
+    const close = () => overlay.remove();
+    cancel.addEventListener('click', close);
+    paste.addEventListener('click', () => {
+      const lay = FM.layerById(FM.scene, target.id) || target;   // re-fetched: the sheet can outlive the layer it opened on
+      const chosen = Object.keys(sel).filter(k => sel[k]);
+      if (!chosen.length) { close(); if (FM.toast) FM.toast('Nothing was ticked, so nothing was pasted'); return; }
+      applyStyle(lay, src, sel);
+      close();
+      FM.requestRender(); FM.inspector.refresh(); if (FM.timeline) FM.timeline.rebuild(); if (FM.canvasEdit) FM.canvasEdit.update(); if (FM.history) FM.history.commit();
+      if (FM.toast) FM.toast(chosen.length === 1 ? ('Pasted ' + (STYLE_CATS.find(c => c.key === chosen[0]) || {}).label) : ('Pasted ' + chosen.length + ' style settings'));
+    });
+    foot.append(cancel, paste);
+    card.appendChild(foot);
+    overlay.appendChild(card);
+    overlay.addEventListener('pointerdown', e => { if (e.target === overlay) close(); });
+    document.body.appendChild(overlay);
+  }
+
   // The picker popup: toggle which style aspects to paste, then Paste.
   FM.openPasteStyle = function (target) {
     document.querySelectorAll('.ps-overlay').forEach(o => o.remove());   // never stack overlays (#10)
@@ -4003,6 +4170,7 @@ window.FM = window.FM || {};
     const src = (FM.clipboard && FM.clipboard[0] && FM.clipboard[0].snapshot) || null;
     if (!target) { if (FM.toast) FM.toast('Select a layer to paste onto'); return; }
     if (!src) { if (FM.toast) FM.toast('Copy a layer first, then Paste look'); return; }
+    if (FM.newLook && FM.newLook.on && FM.newLook.on()) { pasteLookList(target, src); return; }   // #1255 P2, the new look only
     const overlay = el('div', 'ps-overlay');
     const card = el('div', 'ps-card');
     /* "Paste look" (queue 437) — the overlay's own title has to agree with the menu entry that opens
@@ -4286,6 +4454,9 @@ window.FM = window.FM || {};
       b.innerHTML = opts.html
         ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' + opts.html + '</svg>'
         : svgIcon(icon);
+      /* #1255 FS1 ("Today's sheet with named buttons"): each one carries its NAME as the align row's buttons do, in a .qr-cap,
+         which today's styles.css hides (.qr-cap is display: none, and this whole row is on the phone only); the new look shows it. */
+      if (opts.cap) b.appendChild(el('span', 'qr-cap', opts.cap));
       if (opts.disabled) b.disabled = true;
       b.addEventListener('click', fn);
       bar.appendChild(b);
@@ -4315,22 +4486,22 @@ window.FM = window.FM || {};
            js/timeline.js's queue-235 comment names that very pair and measures the difference at "about
            four pixels at 15px", which is his *"couple of pixels of ink"* verbatim. Two fixes for one
            complaint, one of them never applied — found by re-auditing closed requests. */
-        '', { html: right
+        '', { cap: 'Move all', html: right
           ? '<path d="M3.5 8.5h8.5v7H3.5z" fill="currentColor" stroke="none"/><path d="M14 10l2 2-2 2M17 10l2 2-2 2"/><path d="M21 4.5v15"/>'
           : '<path d="M20.5 8.5H12v7h8.5z" fill="currentColor" stroke="none"/><path d="M10 10l-2 2 2 2M7 10l-2 2 2 2"/><path d="M3 4.5v15"/>' },
         () => { FM.timeline.clipOp('move'); });   // queue 914.1: the D/A key's body — the block shift, minus any LOCKED clip
       // EXTEND is per-clip: each one's nearest edge reaches the playhead, so clips on either side of it
       // grow toward it from their own direction and they all end up meeting there.
-      ab('Extend all ' + n + ' clips to the playhead', '', { html:
+      ab('Extend all ' + n + ' clips to the playhead', '', { cap: 'Extend all', html:
         '<path d="M12 8.5H3.5v7H12"/><path d="M12.5 12h6" stroke-dasharray="2 2"/><path d="M17 10l2 2-2 2"/><path d="M21 4.5v15"/>' },
         () => { FM.timeline.clipOp('extend'); });
     } else {
     /* queue 914.1: the same three bodies as the single-clip row and the A / S / D keys (js/timeline.js
        clipOpAction) — each already acts on every selected clip the playhead is inside, skips a LOCKED one, and
        splits the lot as one undo step (queue 823). The private copies here had none of that. */
-    ab('Trim starts to playhead', 'M6 4v16M6 4h4M6 20h4M14 4v16', { disabled: !onAny }, () => { FM.timeline.clipOp('trimStart'); });
-    ab('Split all at playhead', 'M12 3v18M16 8l4 4-4 4M8 8l-4 4 4 4', { disabled: !onAny }, () => { FM.timeline.clipOp('split'); });
-    ab('Trim ends to playhead', 'M18 4v16M18 4h-4M18 20h-4M10 4v16', { disabled: !onAny }, () => { FM.timeline.clipOp('trimEnd'); });
+    ab('Trim starts to playhead', 'M6 4v16M6 4h4M6 20h4M14 4v16', { disabled: !onAny, cap: 'Trim starts' }, () => { FM.timeline.clipOp('trimStart'); });
+    ab('Split all at playhead', 'M12 3v18M16 8l4 4-4 4M8 8l-4 4 4 4', { disabled: !onAny, cap: 'Split all' }, () => { FM.timeline.clipOp('split'); });
+    ab('Trim ends to playhead', 'M18 4v16M18 4h-4M18 20h-4M10 4v16', { disabled: !onAny, cap: 'Trim ends' }, () => { FM.timeline.clipOp('trimEnd'); });
     }
     acts.appendChild(bar);
     wrap.appendChild(acts);
@@ -4574,14 +4745,67 @@ window.FM = window.FM || {};
     if (v === 'editgroup') return false;   // it's an action (enterGroup), not a panel
     return CATEGORIES.some(c => c.key === v);   // color/border/blend/transform/presets/effects apply broadly
   }
+  /* #1255 FG2 (1255-PICKS.md 3.2, the New group row: "FG2 Group first"; his words about 12:59: "FG2 is good."; boards
+     editor2/FG2-dark-phone and FG-REC-light-phone, "Opens on what went in, with Edit Group as one wide row"). UNDER THE NEW LOOK
+     ONLY (FM.newLook.on()), a group's page opens on what went in, a chip for each layer directly inside it and how many there
+     are, then Edit Group as one wide row, over the cards. tools/look/layout/editor.css shows the two on a phone and hides the
+     grid's own Edit Group card there (.cat-card--egr), and hides the two on a computer, where the grid keeps its card (the
+     desk board is not built yet). With the look off none of this is built, so the page is today's. */
+  const MEM_MAX = 6;
+  const MEM_ICO = {
+    image: 'M3 5h18v14H3zM3 16l5-4 4 3 3-2 6 4', video: 'M3 7h13v10H3zM16 10.5l5-3v9l-5-3z',
+    audio: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M19 16a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
+    group: 'M4 4h7v7H4zM13 13h7v7h-7z', other: 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8',
+  };
+  function fg2On(layer) { return !!(layer && layer.type === 'group' && FM.newLook && FM.newLook.on && FM.newLook.on()); }
+  function groupMembers(layer) {
+    const kids = FM.scene.layers.filter(l => l.parent === layer.id);
+    const row = el('div', 'cat-mem');
+    kids.slice(0, MEM_MAX).forEach(k => {
+      const chip = el('span', 'cat-mem-chip');
+      if (k.type === 'text' || k.type === 'caption') chip.textContent = 'T';
+      else if (k.type === 'shape') {
+        const dot = el('i', 'cat-mem-dot');
+        /* the shape's own colour, and only a plain colour: a project's string never becomes a url() the page would fetch */
+        if (typeof k.fill === 'string' && /^(#[0-9a-f]{3,8}|rgba?\([\d\s.,%]+\))$/i.test(k.fill.trim())) dot.style.backgroundColor = k.fill.trim();
+        chip.appendChild(dot);
+      } else chip.innerHTML = svgIcon(MEM_ICO[k.type] || MEM_ICO.other);
+      chip.title = k.name || '';
+      row.appendChild(chip);
+    });
+    row.appendChild(el('span', 'cat-mem-n', kids.length === 1 ? '1 layer inside' : kids.length + ' layers inside'));
+    return row;
+  }
+  function groupEditRow(layer) {
+    const cat = CATEGORIES.filter(c => c.key === 'editgroup')[0];
+    const b = el('button', 'cat-egr'); b.type = 'button';
+    const hue = CAT_HUES.editgroup || ['#8CE86B', '#3FD8B0', '#4FC3FF'];
+    const stop = (o, c) => '<stop offset="' + o + '" style="stop-color: var(--n-ci-' + c.slice(1).toLowerCase() + ', ' + c + ')"/>';
+    b.innerHTML = '<svg class="cat-egr-ico" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<defs><linearGradient id="cat-egr-g" x1="4" y1="20" x2="20" y2="4" gradientUnits="userSpaceOnUse">' + stop(0, hue[0]) + stop(0.55, hue[1]) + stop(1, hue[2]) + '</linearGradient></defs>' +
+      '<path d="' + cat.icon + '" stroke="url(#cat-egr-g)"/></svg><span class="cat-egr-lb"></span>' +
+      '<svg class="cat-egr-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg>';
+    b.querySelector('.cat-egr-lb').textContent = cat.label;
+    b.setAttribute('aria-label', cat.label);
+    b.addEventListener('click', () => { if (FM.enterGroup) FM.enterGroup(layer.id); });   // the card's own action: the group's timeline
+    return b;
+  }
+  /* the page is built for the look that is on, so a change of look while a group is chosen builds it again */
+  window.addEventListener('fm-look', () => {
+    const l = FM.selectedLayer && FM.scene ? FM.selectedLayer(FM.scene) : null;
+    if (l && l.type === 'group' && FM.inspector && FM.inspector.refresh) FM.inspector.refresh();
+  });
   function categoryGrid(layer) {
     // [the reference app] lays the cards out 3-then-rest: Color/Border/Blending on top, the rest in a tighter row below.
     const cats = catsFor(layer);
     const wrap = el('div', 'cat-wrap');
+    const fg2 = fg2On(layer);
+    if (fg2) { wrap.appendChild(groupMembers(layer)); wrap.appendChild(groupEditRow(layer)); }
     const top = el('div', 'cat-grid cat-grid-top');
     const bot = el('div', 'cat-grid cat-grid-bot');
     cats.forEach((cat, i) => {
       const card = el('button', 'cat-card');
+      if (fg2 && cat.key === 'editgroup') card.classList.add('cat-card--egr');   // #1255 FG2: the wide row above stands for it on a phone
       const label = cat.key === 'element' ? elementLabel(layer) : cat.label;
       const volDisabled = cat.key === 'volume' && !layerHasAudio(layer);   // Volume card shows on shapes/text but can't do anything with no audio
       // Speed is live on EVERY type since v6.39 — it re-times the clip AND stretches its keyframes,
@@ -5351,7 +5575,7 @@ window.FM = window.FM || {};
   // place them at the far top-right. Toggling re-renders the panel + canvas.
   function cropToggles(layer) {
     const top = el('div', 'es-toprow');
-    const aspectBtn = el('button', 'es-toggle' + (_szLock ? ' on' : ''));
+    const aspectBtn = el('button', 'es-toggle es-aspect' + (_szLock ? ' on' : ''));
     aspectBtn.innerHTML = MT_ICONS.link;
     aspectBtn.title = _szLock ? 'Aspect Ratio Locked — the crop keeps its ratio' : 'Resize Freely — crop each side on its own';
     aspectBtn.addEventListener('click', () => { _szLock = !_szLock; if (FM.toast) FM.toast(_szLock ? 'Aspect Ratio Locked' : 'Resize Freely'); FM.inspector.refresh(); });
@@ -5373,6 +5597,14 @@ window.FM = window.FM || {};
 
     const panel = el('div', 'mt-panel es-media');
     const row = el('div', 'es-body');
+    /* #1255 IK2 ACTIONS FIRST, ONE SIZE PAIR (1255-PICKS.md 3.7, "Do IK2"; boards inspector2/IK2-dark-phone, inspector3/IK2r-dark-phone,
+       IK2r-light-phone): under the new look the aspect lock is the LINK between Width and Height (rule 23), in place of the header's
+       toggle, and on a phone the keyframe and easing buttons go up into the header beside the size origin, as the board draws them.
+       The link is the same _szLock the header toggle flips, so linked still means one strip that scales both and keeps the ratio.
+       Only while the look is on (FM.newLook.on()); with it off this page is today's to the element. The layout is
+       tools/look/layout/inspector.css; on a computer the link is not drawn and the header keeps its toggle (IK-REC there is not built). */
+    const lookOn = !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+    const lookPhone = lookOn && !!(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
 
     // left rail — keyframe the crop + easing curve
     const left = el('div', 'mt-rail mt-rail-left');
@@ -5409,6 +5641,8 @@ window.FM = window.FM || {};
     });
     left.appendChild(easeBtn);
     row.appendChild(left);
+    const headTools = lookPhone && root ? root.querySelector(':scope > .cat-head-row > .es-toprow') : null;
+    if (headTools) headTools.prepend(kfBtn, easeBtn);   // IK2: up into the header; the rail left empty is not drawn
 
     // center — Width / Height crop boxes (source px)
     const cur = () => FM.cropOf(layer, FM.time);
@@ -5446,7 +5680,16 @@ window.FM = window.FM || {};
     boxW = mtVBox('Width', getW, v => resizeCrop('w', v), { dp: 0, min: 1, max: MW, onScrub: syncAll });
     boxH = mtVBox('Height', getH, v => resizeCrop('h', v), { dp: 0, min: 1, max: MH, onScrub: syncAll });
     const center = el('div', 'mt-center');
-    const boxes = el('div', 'es-boxes'); boxes.appendChild(boxW); boxes.appendChild(boxH);
+    const boxes = el('div', 'es-boxes'); boxes.appendChild(boxW);
+    if (lookOn) {
+      const lk = el('button', 'es-link' + (_szLock ? ' on' : ''));
+      lk.type = 'button'; lk.innerHTML = MT_ICONS.link;
+      lk.title = _szLock ? 'Width and height linked: the crop keeps its ratio' : 'Width and height apart: crop each side on its own';
+      lk.setAttribute('aria-pressed', _szLock ? 'true' : 'false');
+      lk.addEventListener('click', () => { _szLock = !_szLock; if (FM.toast) FM.toast(_szLock ? 'Aspect Ratio Locked' : 'Resize Freely'); FM.inspector.refresh(); });
+      boxes.appendChild(lk);
+    }
+    boxes.appendChild(boxH);
     center.appendChild(boxes);
 
     /* Width and Height get their own scrub strips, exactly like Move & Transform's Size — the two
@@ -6137,6 +6380,7 @@ window.FM = window.FM || {};
       const b = el('button', 'mt-mode' + (on ? ' on' : '') + (m === 'move' && mode === 'anchor' ? ' mt-mode-alt' : ''));
       b.innerHTML = MT_ICONS[m];
       b.title = m === 'move' ? 'Move — press again for the anchor point' : MT_TITLES[m];
+      b.dataset.name = MT_TITLES[m];   // #1255 IP2: the new look writes each mode's name under its drawing on a phone (its title says more for Move)
       b.addEventListener('click', () => {
         // Press Move while already on Move → the anchor placer. Press it again → back to Move.
         FM._mtMode = (m === 'move' && (mode === 'move' || mode === 'anchor')) ? (mode === 'move' ? 'anchor' : 'move') : m;
@@ -7021,6 +7265,7 @@ window.FM = window.FM || {};
       CATS.forEach(c => { const fam = FAMILY[cur]; if (fam === c[0] && !c[1].some(m => m[0] === cur)) c[1].push([cur, cur.charAt(0).toUpperCase() + cur.slice(1)]); });
       const catOf = m => { const hit = CATS.find(c => c[1].some(x => x[0] === m)); return hit ? hit[0] : 'Normal'; };
       const activeCat = catOf(cur);
+      if (FM.newLook && FM.newLook.on && FM.newLook.on()) body.appendChild(blendStrip(layer, CATS, cur, activeCat));
       if (!FM._blendOpen) FM._blendOpen = {};
       CATS.forEach(([name, modes]) => {
         /* A GROUP WITH ONE MEMBER IS A ROW, NOT A DROPDOWN (queue 388). Ezra: "make it so that the basic
@@ -7233,10 +7478,19 @@ window.FM = window.FM || {};
          would undo it to satisfy the word "top" too literally. The heading is unconditional now, so an
          empty section reads as a heading and a button rather than a button floating with nothing above
          it — which is what an empty "Look + animations" used to give you. */
+      /* #1255 IR3 SHELVES (1255-PICKS.md 3.7, "ir3 is gud"; board inspector2/IR3-dark-phone): under the new look each kind is
+         ONE SHELF, its save tile leading it and its presets beside it as tiles, so both kinds are on one screen. The shelf is
+         a wrapper only the new look makes (FM.newLook.on(): the look really on), so with the look off this card is today's to
+         the element. styles.css makes the wrapper no box at all (display: contents), so where no layout is drawn for it (a
+         computer) the rows sit where they always did; tools/look/layout/inspector.css lays the shelf out on a phone. The
+         Update button stays a full-width button above its shelf: the board does not draw it, and it is not a preset. */
+      const shelves = !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+      const shelfOf = () => shelves ? el('div', 'preset-shelf') : pwrap;
       pwrap.appendChild(el('div', 'preset-sec', 'Look + animations'));
+      const shL = shelfOf();
       const svL = el('button', 'fx-act', 'Save look + animations…');
       svL.addEventListener('click', () => FM.savePresetPrompt && FM.savePresetPrompt(layer));
-      pwrap.appendChild(svL);
+      shL.appendChild(svL);
       /* UPDATE THE PRESET THIS LAYER CAME FROM (queue 407 clause 2). It appears only when the layer was
          applied from one that still exists, so it is never a dead control — and it closes his round trip:
          open a preset, edit the layer, press this, and that preset now holds what you can see. */
@@ -7250,8 +7504,9 @@ window.FM = window.FM || {};
         });
         pwrap.appendChild(up);
       }
+      if (shL !== pwrap) pwrap.appendChild(shL);
       lps.forEach(p => {
-        pwrap.appendChild(presetRow({
+        shL.appendChild(presetRow({
           name: p.name,
           key: 'lp:' + p.name + ':' + stamp(p.data),
           title: 'Apply “' + p.name + '” — look + animations',
@@ -7276,6 +7531,8 @@ window.FM = window.FM || {};
       // "Effect looks" said no more than "My presets" did — the two headings were as interchangeable as
       // the two buttons under them, which is half of why the question got asked (queue 329).
       pwrap.appendChild(el('div', 'preset-sec', 'Effects only'));
+      const shF = shelfOf();
+      if (shF !== pwrap) pwrap.appendChild(shF);
       /* ⚠️ "Save as preset", not "Save effects only…" — queue 583, his words: *"Make this button say save
        as preset."* He circled this button.
        ⚠️ **The ⋯ menu's "Save this effect as preset…" is DELIBERATELY still different, and must stay so.**
@@ -7299,7 +7556,7 @@ window.FM = window.FM || {};
     sv.title = 'Save every effect on this layer as one preset — without its animation';
       // No refresh() here: the store fires presetsChanged on write (queue 330).
       sv.addEventListener('click', () => { const name = prompt('Preset name:', 'My look'); if (!name || !name.trim()) return; if (FM.fxPresets.save(name.trim(), layer.effects) && FM.toast) FM.toast('Saved preset “' + name.trim() + '”'); });
-      pwrap.appendChild(sv);
+      shF.appendChild(sv);
       // A row is only APPLICABLE if it carries at least one effect this build can actually build.
       // 'fm.fxpresets' is written by more than one code path and nothing validates another's shape,
       // so rows turn up with .effects missing, empty, a string, or full of types the registry no
@@ -7324,7 +7581,7 @@ window.FM = window.FM || {};
             ? ('its ' + raw.length + ' effect' + (raw.length === 1 ? ' is' : 's are') + ' not in this build')
             : 'it was saved empty, or in a format this panel doesn’t read';
           const t0 = '“' + p.name + '” can’t be applied — ' + why + '. Applying it would wipe this layer’s effects, so it does nothing. Remove it with ✕.';
-          pwrap.appendChild(presetRow({
+          shF.appendChild(presetRow({
             name: p.name, cls: ' broken', title: t0, sub: why,
             onTap: () => { if (FM.toast) FM.toast('“' + p.name + '” has no effects to apply — ' + why + '. Your effect stack is untouched.', 3600); },
             onDelete: p.builtin ? null : (() => { FM.fxPresets.remove(p.name); })
@@ -7333,7 +7590,7 @@ window.FM = window.FM || {};
         }
         const t1 = (p.builtin ? 'Built-in — apply “' : 'Apply “') + p.name + '” (' + fx.length + ' effect' + (fx.length === 1 ? '' : 's') +
           (skipped ? ', ' + skipped + ' skipped — not in this build' : '') + ')';
-        pwrap.appendChild(presetRow({
+        shF.appendChild(presetRow({
           name: p.name,
           key: 'fp:' + p.name + ':' + stamp(fx),
           cls: p.builtin ? ' builtin' : '',

@@ -34,7 +34,88 @@
    This OVERRIDES the re-skin's tail on purpose: cutline-tail.css "10." and "M7" (and the Light tail's M7) keep this + a quiet
    hairline box so the playhead stays the region's one accent; his standing answer (rule 41, the board) settles the two the
    board's way, here only, so the tails stay as they are for every other + they reach. Only the phone's full row: the big
-   empty-project orb and the PC's thin line keep their own +. */
+   empty-project orb and the PC's thin line keep their own +.
+   THE ADD-ROW SWITCH CARRIES NO GLOW (the same row of his picks: "Drop the coloured glow the boards draw on the switch (rule
+   21)"; rule 21: "No glow anywhere ... This includes the coloured glow the T1r and T4r boards draw on the editor switch"). The
+   generated part already clears the glow at rest; what was left is the vermilion glow round the track when a press flashes it
+   (queue 501) and the layer's colour glowing round it while a layer is held (queue 416). Each keeps its colour and its
+   behaviour, and only loses the glow: the track keeps the board's small inset shade and the knob the board's 2 px drop shadow
+   (a shadow, not a glow). What sets the switch's colour at rest is still his to answer (Q12), so nothing here colours it.
+   On every width, since rule 21 is the whole app's.
+   THE TIMELINE OPTIONS, OPENING UPWARDS (1255-PICKS.md 3.2, the Timeline options row: "FT3 Card under the button, but opening
+   UPWARDS (not down over the timeline) so it can stay open while editing; same controls, same order"; his words, 24 Nov about
+   12:40: "maybe just make it FT3, but it opens upwards instead of downwards"; board editor2/FT3-up-{dark,light}-phone, drawn
+   29 Nov). Today's #opt-bar is a 40 px rail glued to the left edge and centred on the canvas by FM.fitBarsTogether (queue 854,
+   which writes its bottom and its max-height inline). Under the look it is FT3's card, hanging from its own button (#btn-opts,
+   the left end of the transport row):
+     - a card 144 px wide on the menu's surface (D1's), in the strong hairline with 12 px corners, opaque (no blur), its shadow
+       cast UPWARD so the row under it is never greyed; its bottom 10 px above the row, and D1's 12 x 9 pointer under it,
+       centred on the button and pointing down at it (two triangles: the hairline, then the card's fill 1 px inside it, so the
+       join with the card's edge is seamless);
+     - three rows 4 px apart, today's controls in today's order: the playback speed (slower, the rate, faster) across the top,
+       loop and snapping side by side in one well, the three export marks in one well. A well is 40 px, the ink at 5 in 100 (4 in
+       Light) in the soft hairline with 9 px corners; a control that is on (loop, snapping) a soft vermilion chip inside its half
+       (rule 41: "switches that are on"), never a line under it (rule 11); the rate 13 px at 600 in tabular figures, the first
+       ink; the drawings 19 px;
+     - the button keeps a soft chip while it is open, in the first ink (D1's rule for a button a menu hangs from), where today's
+       turns vermilion;
+     - it grows out of the pointer's tip (O2's family: 200 ms in, its rows rising 3 px after it; 140 ms back into the tip); with
+       less motion asked for, today's rule stands (nothing moves).
+   The inline bottom and max-height are overruled (!important): they place today's rail beside the view rail, not this card.
+   NO RULE HERE SETS display ON THE CARD WHILE IT IS SHUT: #opt-bar.hidden hides it at a lower weight, so the grid is only for
+   #opt-bar:not(.hidden). Only the phone (700 px and under): on a computer FT3 opens upwards inside the combined PC editor,
+   which waits for his look at the picture (Q1). Below 361 px today's row narrows its buttons (queue 405), so the card and its
+   pointer follow the button there. The pointer is D1's own drawing (12 x 9, the rounded tip of js/contextmenu.js's pointer):
+   the card's fill under its hairline, each a drawn mask, turned over here because the card is above its button.
+   VIEW OPTIONS, A CARD UNDER ITS BUTTON (1255-PICKS.md 3.2, the View options row: "FV2 Card under the button, kept as drawn:
+   it does not open up over the canvas"; his words about 12:48: "FV2 is good"; boards editor2/FV2-dark-phone and
+   FV-REC-light-phone). Today's #view-bar is a 40 px rail glued to the canvas's right edge and centred on it. Under the look it
+   is FV2's card hanging under its own button (#btn-amfit, the right end of the transport row), the twin of FT3's:
+     - a card 226 px wide on the menu's surface in the strong hairline with 12 px corners, opaque, D1's shadow under it; 13 px
+       under the button with its right edge on the button's, and D1's pointer over it on the button's middle;
+     - today's controls: fit, layers, camera, onion skin and guides as 44 px squares across the top (their drawings 21 px; one
+       that is on a soft vermilion chip, rule 41), then the canvas zoom (out, the size 13 px at 600 in tabular figures, in) and
+       the timeline zoom (out, the board's drawn timeline sign, in) as 40 px wells, 4 px apart. Today's arrows stay (queue 362:
+       "make it up and down arrows instead of plus and minus"); the board's magnifiers are new art and are not drawn;
+     - the button a soft chip while it is open (not while it is the review play's Stop, which keeps today's colour); the same
+       opening as FT3's, out of the pointer's tip.
+   THE CARD IS PLACED BY CSS ANCHORING: the rail lives inside the canvas (#stage, which clips what leaves it) and the button in the
+   transport row under it, so the card is fixed to the screen and anchored to the button (anchor-name on #btn-amfit), which
+   keeps it under the button whatever moves the row. Where a browser has no anchoring (@supports), today's rail stands.
+   SEVERAL LAYERS CHOSEN (1255-PICKS.md 3.2, the Several layers selected row: "FS1 Today, polished on the phone"; his words about
+   12:52: "I honestly prefer FS1 today polished."; boards editor2/FS1-dark-phone and FS1-light-phone, captioned "Today's sheet
+   with named buttons and quieter selected rows"). Today's Select, every control where it is:
+     - the bar's count (#m-selcount) 17 px at 600 in the first ink, 4 px in (today 14 px in the dim ink);
+     - a chosen row's head keeps the look's soft fill and loses Select's 2 px outline (quieter; rule 11's spirit: a soft fill,
+       never a line);
+     - the sheet (the inspector's several-clips page, body.sel-multi: the Full editor only): Edit N clips and Align on
+       timeline are small titles, 12.5 px at 600 in the second ink, no capitals, 26 px; their buttons are rows of NAMED tiles
+       (three, or two when the playhead is past them all, then four), each 56 px tall on the tile surface in the ink hairline
+       with 9 px corners, its drawing 20 px in the second ink over its name, 12 px at 500 in the first ink. The align buttons
+       always carried their names (.qr-cap, hidden on a phone); js/inspector.js now gives the clip buttons theirs the same way
+       (Trim starts, Split all, Trim ends; Move all, Extend all), hidden by today's .qr-cap rule, so with the look off nothing
+       shows. The bin keeps the colour it has (the board draws it in the ink; rule 42 keeps a destructive action rose, so the
+       board is not followed there). The PC's pick is FS2, not built here.
+   A GROUP'S PAGE (1255-PICKS.md 3.2, the New group row: "FG2 Group first"; his words about 12:59: "FG2 is good."; boards
+   editor2/FG2-dark-phone and FG-REC-light-phone, "Opens on what went in, with Edit Group as one wide row"). Under the look
+   js/inspector.js builds two things over a group's cards (FM.newLook.on(); with the look off it builds nothing new):
+     - what went in: a chip for each layer directly inside the group (26 x 22, the second surface in the strong hairline, 6 px
+       corners; a text a T at 700, a shape a dot in its own colour, anything else its drawing in the second ink), then "N layers
+       inside" in 13 px at 500 in the second ink;
+     - Edit Group as one wide row, 50 px, across the page on the tile in the ink hairline with 9 px corners: its coloured
+       drawing 24 px (G1's colours, darkened in Light by the same tokens), the name 14.5 px at 500 in the first ink, and a
+       chevron in the third ink; a tap opens the group's own timeline, as the card does.
+   On a phone the grid's own Edit Group card is then not drawn (.cat-card--egr), and every other card keeps its place and its
+   number. On a computer the two are not drawn and the grid keeps its card: FG2's desk board is not built yet.
+   PASTE LOOK (1255-PICKS.md 3.2, the Paste look row: "P2 List with reasons: says why a category cannot be pasted; no thick
+   white outlines; good in dark and light"; his words about 12:59: "The P2 one."; boards inspector/P2-{dark,light}-phone and
+   P-REC-{dark,light}-desk). Under the look js/inspector.js (pasteLookList) opens a list instead of today's grid of tiles: on a
+   phone a sheet across the foot of the screen (the first surface under the strong hairline, 18 px top corners, a grab line),
+   on a computer a 440 px dialog. Paste look 18 px at 600 with "From <copied> onto <this>" under it and All; a 52 px row for
+   each look that can be pasted (its drawing 24 px, its name 15 px at 500, a 22 px tickbox, ticked in the first ink); then,
+   under "Can't paste onto <this>" in small capitals, a greyed row for each that cannot, the reason under its name in 12 px in
+   the third ink and a dash where the box would be; Cancel in the hairline, and Paste on the vermilion with how many are
+   ticked (rule 41: the primary key). No thick outlines anywhere (rule 21). */
 
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #topbar-m { gap: 0; padding-left: 2px; padding-right: 6px; }
@@ -63,3 +144,230 @@
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M19.2 4.2V8h-3.8'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
     mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M19.2 4.2V8h-3.8'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 }
+
+/* T1r's picture edge on a phone: the canvas loses today's heavy black shadow (0 12px 48px at 60 in 100), which on the paper stage
+   of Light reads as a smudge; Dark gets the board's faint hairline, Light its soft warm shadow. Only the edge: the picture itself
+   is the project's and is never re-themed (rule 44). */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #preview { box-shadow: var(--n-frame-shadow); }
+}
+
+/* the add-row switch: no glow, at rest, flashed (queue 501) or wearing a held layer's colour (queue 416) */
+html:root[data-ui="LOOK"][data-theme] #btn-addside .sw-track,
+html:root[data-ui="LOOK"][data-theme] #btn-addside.sw-moved .sw-track,
+html:root[data-ui="LOOK"][data-theme] #btn-addside.sw-dragging .sw-track { box-shadow: inset 0 1px 2px rgba(20, 17, 13, .3); }
+html:root[data-ui="LOOK"][data-theme] #btn-addside .sw-knob,
+html:root[data-ui="LOOK"][data-theme] #btn-addside.sw-moved .sw-knob,
+html:root[data-ui="LOOK"][data-theme] #btn-addside.sw-dragging .sw-knob { box-shadow: 0 1px 2px rgba(20, 17, 13, .4); }
+
+/* the timecode pill while it plays (queue 503: his clear pill, its outline and digits lit) in the look's own vermilion. Unstyled
+   here, it kept today's rule, var(--accent), which Light's palette maps to its older, darker vermilion (--l-accent): the one
+   vermilion on the screen that was not the look's. Dark's two are the same colour. */
+html:root[data-ui="LOOK"][data-theme] body.white-chrome.fm-playing #time-readout { border-color: var(--n-accent); color: var(--n-accent); }
+
+/* FT3: the Timeline options card, opening upwards from its button on a phone. 3 px before the button, which starts 12 px in
+   (2 Dec, r67: measured; 11 px had assumed 14), so the pointer's 13 px puts its middle on the button's middle */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #opt-bar:not(.hidden) { display: grid; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar { grid-template-columns: 1fr 1fr; column-gap: 0; row-gap: 4px; align-items: stretch; justify-items: stretch;
+    box-sizing: border-box; width: 144px; left: 9px; bottom: calc(100% + 10px) !important; max-height: none !important; padding: 6px;
+    overflow: visible; border: 1px solid var(--n-line-strong); border-radius: 12px; background: var(--n-menu);
+    -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--n-menu-shadow-up); -webkit-mask-image: none; mask-image: none;
+    transform-origin: 20px calc(100% + 8px); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::before,
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::after { content: ''; position: absolute; left: 13px; bottom: -9px; width: 12px; height: 9px; pointer-events: none; transform: scaleY(-1); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::before { background: var(--n-menu);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 9V7.5L4.6 2.1Q6 .4 7.4 2.1L12 7.5V9z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 9V7.5L4.6 2.1Q6 .4 7.4 2.1L12 7.5V9z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::after { background: var(--n-line-strong);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 7.5 4.6 2.1Q6 .4 7.4 2.1L12 7.5' fill='none' stroke='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 7.5 4.6 2.1Q6 .4 7.4 2.1L12 7.5' fill='none' stroke='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > #vb-rate,
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > #vb-marks { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 0;
+    box-sizing: border-box; width: auto; height: 40px; padding: 0; border-radius: 9px; background: var(--n-menu-well); box-shadow: inset 0 0 0 1px var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > #vb-rate > .vb-z { flex: none; width: 44px; height: 40px; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar #vb-ratelabel { flex: 1 1 auto; min-width: 0; padding: 0; color: var(--n-t1); font-family: var(--font-ui); font-size: 13px; font-weight: 600;
+    letter-spacing: .01em; font-variant-numeric: tabular-nums; text-align: center; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > #vb-marks > .vb-btn { flex: 0 1 44px; width: 44px; min-width: 0; height: 40px; border-radius: 9px; color: var(--n-t1); background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > #vb-loop,
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > #vb-snap { position: relative; isolation: isolate; box-sizing: border-box; width: auto; height: 40px; padding: 0;
+    border-radius: 9px 0 0 9px; color: var(--n-t1); background: var(--n-menu-well);
+    box-shadow: inset 1px 0 0 var(--n-line), inset 0 1px 0 var(--n-line), inset 0 -1px 0 var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > #vb-snap { border-radius: 0 9px 9px 0; box-shadow: inset -1px 0 0 var(--n-line), inset 0 1px 0 var(--n-line), inset 0 -1px 0 var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > :is(#vb-loop, #vb-snap).on { color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar > :is(#vb-loop, #vb-snap).on::before { content: ''; position: absolute; inset: 3px 2px; z-index: -1; border-radius: 9px;
+    background: var(--n-accent-soft); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar .vb-btn svg { width: 19px; height: 19px; }
+  html:root[data-ui="LOOK"][data-theme] #transport #btn-opts.active { background: var(--n-s3); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar.sb-in { animation: opt-n-open 200ms cubic-bezier(.2, .8, .2, 1) backwards; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar.sb-out { animation: opt-n-close 140ms cubic-bezier(.4, 0, 1, 1) both; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar.sb-in > * { animation-name: opt-n-row; animation-duration: 120ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+}
+@media (max-width: 360px) {
+  html:root[data-ui="LOOK"][data-theme] #opt-bar { left: 3px; }
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::before,
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::after { left: 11.5px; }
+}
+@media (max-width: 340px) {
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::before,
+  html:root[data-ui="LOOK"][data-theme] #opt-bar::after { left: 10px; }
+}
+
+/* FV2: View options, a card hanging under its own button on a phone (where anchoring exists; elsewhere today's rail stands) */
+@media (max-width: 700px) {
+  @supports (anchor-name: --a) {
+    html:root[data-ui="LOOK"][data-theme] #btn-amfit { anchor-name: --fm-view-options; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar:not(.hidden) { display: grid; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar { position: fixed; position-anchor: --fm-view-options; top: calc(anchor(--fm-view-options bottom, 50%) + 13px);
+      right: anchor(--fm-view-options right, 14px); bottom: auto; left: auto; transform: none;
+      grid-template-columns: repeat(5, 44px); column-gap: 0; row-gap: 4px; align-items: stretch; justify-items: stretch;
+      box-sizing: border-box; width: 226px; max-height: none; padding: 6px 2px; overflow: visible;
+      border: 1px solid var(--n-line-strong); border-radius: 12px; background: var(--n-menu); -webkit-backdrop-filter: none; backdrop-filter: none;
+      box-shadow: var(--n-menu-shadow); -webkit-mask-image: none; mask-image: none; transform-origin: calc(100% - 17px) -8px; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar::before,
+    html:root[data-ui="LOOK"][data-theme] #view-bar::after { content: ''; position: absolute; right: 10px; top: -9px; width: 12px; height: 9px; pointer-events: none; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar::before { background: var(--n-menu);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 9V7.5L4.6 2.1Q6 .4 7.4 2.1L12 7.5V9z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 9V7.5L4.6 2.1Q6 .4 7.4 2.1L12 7.5V9z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar::after { background: var(--n-line-strong);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 7.5 4.6 2.1Q6 .4 7.4 2.1L12 7.5' fill='none' stroke='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 9'%3E%3Cpath d='M0 7.5 4.6 2.1Q6 .4 7.4 2.1L12 7.5' fill='none' stroke='%23000'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > .vb-btn { box-sizing: border-box; width: 44px; height: 44px; padding: 0; border-radius: 9px; color: var(--n-t1); background: transparent; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > .vb-btn.on { color: var(--n-accent-ink); background: var(--n-accent-soft); }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > .vb-btn svg { width: 21px; height: 21px; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-fit { grid-area: 1 / 1; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-layers { grid-area: 1 / 2; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-camera { grid-area: 1 / 3; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-onion { grid-area: 1 / 4; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-guides { grid-area: 1 / 5; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-zoom,
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-tlzoom { grid-column: 1 / -1; flex-direction: row; align-items: center; justify-content: space-between; gap: 0;
+      box-sizing: border-box; width: auto; height: 40px; margin: 0 4px; padding: 0; border: 0; border-radius: 9px; background: var(--n-menu-well); box-shadow: inset 0 0 0 1px var(--n-line); }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-zoom { grid-row: 2; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-tlzoom { grid-row: 3; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar .vb-z { flex: none; width: 44px; height: 40px; color: var(--n-t1); }
+    html:root[data-ui="LOOK"][data-theme] #view-bar .vb-z svg { width: 19px; height: 19px; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar :is(#vb-zoomout, #vb-tlout) { order: 1; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar :is(#vb-zoomin, #vb-tlin) { order: 3; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar #vb-zlabel { order: 2; flex: 1 1 auto; min-width: 0; padding: 0; text-align: center; color: var(--n-t1); font-family: var(--font-ui);
+      font-size: 13px; font-weight: 600; letter-spacing: .01em; font-variant-numeric: tabular-nums; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar > #vb-tlzoom::before { content: ''; order: 2; flex: 1 1 auto; align-self: stretch; background: var(--n-t2);
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 7h8.5M7 12h11M5 17h7.5'/%3E%3C/svg%3E") center / 17px 17px no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M4 7h8.5M7 12h11M5 17h7.5'/%3E%3C/svg%3E") center / 17px 17px no-repeat; }
+    html:root[data-ui="LOOK"][data-theme] #transport #btn-amfit.active:not(.reviewing) { background: var(--n-s3); color: var(--n-t1); }
+    html:root[data-ui="LOOK"][data-theme] #view-bar.sb-in { animation: opt-n-open 200ms cubic-bezier(.2, .8, .2, 1) backwards; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar.sb-out { animation: opt-n-close 140ms cubic-bezier(.4, 0, 1, 1) both; }
+    html:root[data-ui="LOOK"][data-theme] #view-bar.sb-in > * { animation-name: opt-n-row; animation-duration: 120ms; animation-timing-function: cubic-bezier(.2, .8, .2, 1); }
+  }
+}
+@media (max-width: 360px) {
+  @supports (anchor-name: --a) {
+    html:root[data-ui="LOOK"][data-theme] #view-bar::before,
+    html:root[data-ui="LOOK"][data-theme] #view-bar::after { right: 8.5px; }
+  }
+}
+
+/* FS1: several layers chosen on a phone (Select): the count, quieter chosen rows, and the sheet's named buttons */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > #m-selcount { padding: 0 8px 0 4px; color: var(--n-t1); font-family: var(--font-ui); font-size: 17px; font-weight: 600; letter-spacing: -.005em; }
+  html:root[data-ui="LOOK"][data-theme] body.sel-mode .track-head.sel { outline: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.sel-multi #inspector :is(.align-clipacts, .align-big) > .align-label { display: flex; align-items: center; height: 26px; margin: 0; padding: 0 2px;
+    color: var(--n-t2); font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; line-height: 1; letter-spacing: .005em; text-transform: none; }
+  html:root[data-ui="LOOK"][data-theme] body.sel-multi #inspector :is(.align-clipacts, .align-big) > .quick-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+    gap: 8px; padding: 0 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] body.sel-multi #inspector :is(.align-clipacts, .align-big) .qr-btn { flex-direction: column; gap: 6px; box-sizing: border-box; height: 56px; min-width: 0;
+    padding: 0 4px; border: 1px solid var(--n-cat-line); border-radius: 9px; background: var(--n-tile); color: var(--n-t2); box-shadow: none; text-align: center; }
+  html:root[data-ui="LOOK"][data-theme] body.sel-multi #inspector :is(.align-clipacts, .align-big) .qr-btn svg { flex: none; width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] body.sel-multi #inspector :is(.align-clipacts, .align-big) .qr-cap { display: block; max-width: 100%; color: var(--n-t1); font-family: var(--font-ui);
+    font-size: 12px; font-weight: 500; line-height: 1.1; }
+}
+
+/* FG2: a group's page on a phone opens on what went in, then Edit Group as one wide row (js/inspector.js builds both, look on only) */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-card--egr { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-mem { display: flex; align-items: center; gap: 5px; height: 26px; margin: 0 0 2px; padding: 0 2px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-mem-chip { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 26px; height: 22px; overflow: hidden;
+    border: 1px solid var(--n-line-strong); border-radius: 6px; background: var(--n-s2); color: var(--n-t1); font-family: var(--font-ui); font-size: 12px; font-weight: 700; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-mem-chip > svg { display: block; width: 15px; height: 15px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-mem-dot { display: block; width: 11px; height: 11px; border-radius: 50%; background-color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-mem-n { margin-left: 6px; white-space: nowrap; color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-egr { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; height: 50px; margin: 0 0 2px; padding: 0 10px 0 14px;
+    border: 1px solid var(--n-cat-line); border-radius: 9px; background: var(--n-tile); color: var(--n-t1); box-shadow: none; font-family: var(--font-ui); font-size: 14.5px; font-weight: 500;
+    line-height: 1; text-align: left; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-egr:active { background: var(--n-tile-hover); border-color: var(--n-cat-line-hover); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-egr-ico { flex: none; display: block; width: 24px; height: 24px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-egr-lb { flex: 1 1 auto; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-egr-chev { flex: none; display: block; width: 18px; height: 18px; color: var(--n-t3); }
+}
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector :is(.cat-mem, .cat-egr) { display: none; }
+}
+
+/* P2: Paste look as a list with reasons (js/inspector.js pasteLookList builds it, look on only): a sheet on a phone, a dialog on a computer */
+html:root[data-ui="LOOK"][data-theme] .ps2-overlay { background: var(--n-scrim); }
+html:root[data-ui="LOOK"][data-theme] .ps2 { box-sizing: border-box; width: 100%; max-height: calc(100% - 24px); overflow-y: auto; padding: 8px 0 26px; border-top: 1px solid var(--n-line-strong);
+  border-radius: 18px 18px 0 0; background: var(--n-s1); box-shadow: var(--n-sheet-shadow); color: var(--n-t1); font-family: var(--font-ui); text-align: left; }
+html:root[data-ui="LOOK"][data-theme] .ps2-grab { width: 36px; height: 4px; margin: 0 auto 10px; border-radius: 2px; background: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .ps2-head { display: flex; align-items: flex-start; gap: 12px; padding: 0 16px 10px; }
+html:root[data-ui="LOOK"][data-theme] .ps2-words { flex: 1 1 auto; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] .ps2-title { color: var(--n-t1); font-size: 18px; font-weight: 600; line-height: 1.15; letter-spacing: -.005em; }
+html:root[data-ui="LOOK"][data-theme] .ps2-sub { margin-top: 3px; color: var(--n-t3); font-size: 12.5px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] .ps2-sub b { color: var(--n-t2); font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] .ps2-all { flex: none; height: 32px; margin: 0; padding: 0 14px; border: 1px solid var(--n-line-strong); border-radius: 999px; background: transparent;
+  color: var(--n-t1); font-family: var(--font-ui); font-size: 13px; font-weight: 600; line-height: 1; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] .ps2-all:disabled { opacity: .45; cursor: default; }
+html:root[data-ui="LOOK"][data-theme] .ps2-list { display: flex; flex-direction: column; }
+html:root[data-ui="LOOK"][data-theme] .ps2-row { position: relative; display: flex; align-items: center; gap: 14px; box-sizing: border-box; width: 100%; min-height: 52px; margin: 0; padding: 0 16px;
+  border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t1); font-family: var(--font-ui); text-align: left; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] .ps2-row + .ps2-row::before { content: ''; position: absolute; left: 54px; right: 16px; top: 0; height: 1px; background: var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .ps2-ico { flex: none; display: block; width: 24px; height: 24px; isolation: isolate; }
+html:root[data-ui="LOOK"][data-theme] .ps2-ico > svg { display: block; width: 24px; height: 24px; }
+html:root[data-ui="LOOK"][data-theme] .ps2-lb { flex: 1 1 auto; min-width: 0; color: var(--n-t1); font-size: 15px; font-weight: 500; line-height: 1.25; }
+html:root[data-ui="LOOK"][data-theme] .ps2-row:not(.on):not(.dis) .ps2-lb { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .ps2-why { display: block; margin-top: 2px; color: var(--n-t3); font-size: 12px; font-weight: 500; line-height: 1.3; }
+html:root[data-ui="LOOK"][data-theme] .ps2-row.dis { min-height: 56px; cursor: default; }
+html:root[data-ui="LOOK"][data-theme] .ps2-row.dis .ps2-lb { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .ps2-row.dis .ps2-ico { filter: grayscale(1) opacity(.45); }
+html:root[data-ui="LOOK"][data-theme] .ps2-cb { flex: none; display: grid; place-items: center; box-sizing: border-box; width: 22px; height: 22px; border-radius: 6px; box-shadow: inset 0 0 0 1.5px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .ps2-row.on .ps2-cb { background: var(--n-t1); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .ps2-row.on .ps2-cb::after { content: ''; display: block; width: 15px; height: 15px; background: var(--n-bg);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.2 4.2L19 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] .ps2-dash { flex: none; display: grid; place-items: center; width: 22px; height: 22px; }
+html:root[data-ui="LOOK"][data-theme] .ps2-dash::after { content: ''; display: block; width: 10px; height: 2px; border-radius: 1px; background: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .ps2-sec { display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 34px; padding: 8px 16px 0; color: var(--n-t3); font-family: var(--font-ui);
+  font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .1em; text-transform: uppercase; }
+html:root[data-ui="LOOK"][data-theme] .ps2-sec::after { content: ''; flex: 1 1 auto; height: 1px; background: var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .ps2-none { padding: 6px 16px 4px; color: var(--n-t2); font-size: 13px; line-height: 1.35; }
+html:root[data-ui="LOOK"][data-theme] .ps2-foot { display: flex; gap: 10px; margin-top: 8px; padding: 14px 16px 0; border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] :is(.ps2-cancel, .ps2-paste) { box-sizing: border-box; height: 48px; margin: 0; padding: 0 16px; border-radius: 12px; font-family: var(--font-ui); font-size: 15px;
+  font-weight: 600; line-height: 1; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] .ps2-cancel { flex: 1 1 0; border: 1px solid var(--n-line-strong); background: transparent; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .ps2-paste { flex: 1.5 1 0; border: 0; background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .ps2-n { font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] .ps2-overlay { align-items: flex-end; padding: 0; }
+}
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] .ps2 { width: 440px; max-width: calc(100vw - 36px); padding: 18px 0 16px; border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-menu-shadow); }
+  html:root[data-ui="LOOK"][data-theme] .ps2-grab { display: none; }
+  html:root[data-ui="LOOK"][data-theme] .ps2-head { padding: 0 20px 10px; }
+  html:root[data-ui="LOOK"][data-theme] .ps2-row { min-height: 44px; padding: 0 20px; }
+  html:root[data-ui="LOOK"][data-theme] .ps2-row + .ps2-row::before { left: 58px; right: 20px; }
+  html:root[data-ui="LOOK"][data-theme] .ps2-lb { font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] .ps2-sec, html:root[data-ui="LOOK"][data-theme] .ps2-none { padding-left: 20px; padding-right: 20px; }
+  html:root[data-ui="LOOK"][data-theme] .ps2-foot { padding: 14px 20px 0; }
+  html:root[data-ui="LOOK"][data-theme] :is(.ps2-cancel, .ps2-paste) { height: 40px; }
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] .ps2-row:not(.dis):hover { background: var(--n-chip); }
+}
+@media (max-width: 340px) {
+  @supports (anchor-name: --a) {
+    html:root[data-ui="LOOK"][data-theme] #view-bar::before,
+    html:root[data-ui="LOOK"][data-theme] #view-bar::after { right: 7px; }
+  }
+}
+@keyframes opt-n-open { from { opacity: 0; transform: scale(.94); } }
+@keyframes opt-n-close { to { opacity: 0; transform: scale(.96); } }
+@keyframes opt-n-row { from { opacity: 0; transform: translateY(3px); } }

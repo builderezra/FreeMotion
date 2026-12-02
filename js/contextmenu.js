@@ -24,6 +24,61 @@ window.FM = window.FM || {};
   let returnFocus = null;
   let insidePointerUntil = 0;
   let opener = null;              // #1255 D1: the button an open pointer menu hangs from (it keeps a chip while the menu is up)
+  /* #1255 S3 (1255-PICKS.md 3.2, the Layer menu row: "D1 Pointer with the S3 Scrub row for the layer colour (all colours in one
+     slider groove; slide, and the one under grows); haptic ticks when FreeMotion runs as an app"; his words, 24 Nov about 12:47:
+     "I actually do like the idea of the scrub row for changing the colors of a layer ... it could also add vibrations when it's
+     an app, and it will be very satisfying."; boards menus/S3-layer-{dark,light}-phone). In a menu that hangs from its button
+     under the new look (D1), the quick-colour strip becomes one groove: No colour, then every colour, a cell each. A finger
+     slides along it and a loupe over the groove shows the colour under it, large (a tick from the phone's motor on each new
+     colour where the browser has one); letting go picks it, a tap picks the one tapped, and the arrow keys move along it with
+     Enter to pick. It calls the item's own onPick, as today's dots do, so the two can never set different things. With the
+     look off, or in a menu that does not hang from a button, today's strip is drawn. */
+  function scrubRow(it) {
+    const cells = [null].concat(it.swatches);
+    const wrap = document.createElement('div'); wrap.className = 'ctx-scrub-wrap';
+    if (it.swatchLabel) { const lb = document.createElement('div'); lb.className = 'ctx-swatch-label'; lb.textContent = it.swatchLabel; wrap.appendChild(lb); }
+    const row = document.createElement('div'); row.className = 'ctx-scrub'; row.tabIndex = 0;
+    row.setAttribute('role', 'slider'); row.setAttribute('aria-label', it.swatchLabel || 'Colours');
+    row.setAttribute('aria-valuemin', '0'); row.setAttribute('aria-valuemax', String(cells.length - 1));
+    const groove = document.createElement('i'); groove.className = 'ctx-scrub-groove'; row.appendChild(groove);
+    const dots = document.createElement('div'); dots.className = 'ctx-scrub-dots'; dots.setAttribute('aria-hidden', 'true');
+    cells.forEach(hex => {
+      const cell = document.createElement('span'); cell.className = 'ctx-scrub-cell';
+      const dot = document.createElement('i'); dot.className = 'ctx-scrub-dot' + (hex ? '' : ' none');
+      if (hex) dot.style.background = hex;
+      cell.appendChild(dot); dots.appendChild(cell);
+    });
+    row.appendChild(dots);
+    const loupe = document.createElement('span'); loupe.className = 'ctx-scrub-loupe'; loupe.setAttribute('aria-hidden', 'true');
+    const big = document.createElement('span'); big.className = 'ctx-scrub-big'; loupe.appendChild(big);
+    row.appendChild(loupe);
+    wrap.appendChild(row);
+    const lower = it.swatches.map(s => String(s).toLowerCase());
+    const cur = it.current ? lower.indexOf(String(it.current).toLowerCase()) : -1;
+    let at = it.current ? (cur >= 0 ? cur + 1 : -1) : 0;   // -1: a colour of its own that is not in the row, so no cell is its
+    function place(i, buzz) {
+      const was = at; at = i;
+      row.setAttribute('aria-valuenow', String(i)); row.setAttribute('aria-valuetext', cells[i] || 'No colour');
+      loupe.style.left = 'calc(6px + (100% - 12px) * ' + ((i + 0.5) / cells.length).toFixed(5) + ')';
+      big.className = 'ctx-scrub-big' + (cells[i] ? '' : ' none');
+      big.style.background = cells[i] || '';
+      loupe.classList.add('on');
+      if (buzz && was !== i && navigator.vibrate) { try { navigator.vibrate(4); } catch (e) {} }
+    }
+    function pick(i) { FM.contextMenu.hide(true); it.onPick(cells[i]); }
+    const cellAt = ev => { const r = dots.getBoundingClientRect(); return Math.max(0, Math.min(cells.length - 1, Math.floor((ev.clientX - r.left) / (r.width / cells.length)))); };
+    let down = false;
+    row.addEventListener('pointerdown', ev => { down = true; ev.preventDefault(); try { row.setPointerCapture(ev.pointerId); } catch (e) {} place(cellAt(ev), true); });
+    row.addEventListener('pointermove', ev => { if (down) { const i = cellAt(ev); if (i !== at) place(i, true); } });
+    row.addEventListener('pointerup', ev => { if (!down) return; down = false; const i = cellAt(ev); place(i, false); pick(i); });
+    row.addEventListener('pointercancel', () => { down = false; });
+    row.addEventListener('keydown', ev => {
+      if (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft') { ev.preventDefault(); ev.stopPropagation(); place(Math.max(0, Math.min(cells.length - 1, Math.max(at, 0) + (ev.key === 'ArrowRight' ? 1 : -1))), true); }
+      else if ((ev.key === 'Enter' || ev.key === ' ') && at >= 0) { ev.preventDefault(); ev.stopPropagation(); pick(at); }
+    });
+    if (at >= 0) place(at, false);
+    return wrap;
+  }
   function focusTrigger(node) {
     if (!(node instanceof Element)) return null;
     const target = node.closest('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
@@ -116,6 +171,7 @@ window.FM = window.FM || {};
         // #1255 HP2: a head that says who the menu is for (built by its caller from text nodes); not an item, so never focused
         if (it.headEl) { it.headEl.setAttribute('role', 'none'); menu.appendChild(it.headEl); return; }
         if (it.swatches) {   // quick-colour strip (⋯ menu): ✕ clears, dots set a layer colour tag
+          if (tipFrom) { menu.appendChild(scrubRow(it)); return; }   // #1255 S3: one groove to slide along, in a menu that hangs from its button
           if (it.swatchLabel) { const lb = document.createElement('div'); lb.className = 'ctx-swatch-label'; lb.textContent = it.swatchLabel; menu.appendChild(lb); }
           const row = document.createElement('div'); row.className = 'ctx-swatches'; row.setAttribute('role', 'group');
           row.setAttribute('aria-label', it.swatchLabel || 'Colours');

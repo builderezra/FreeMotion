@@ -110,11 +110,11 @@ window.FM = window.FM || {};
   }
   // Mini preview for a PARAMETERISED preset's button — the same fn the graph uses, at its defaults,
   // so a preset's icon is always a true miniature of what picking it will give you.
-  function drawEzGlyph(cv, P) {
+  function drawEzGlyph(cv, P, ink) {   // `ink`: a colour to draw in instead of the glyph's own (#1255 IE2, the kinds of curve)
     const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, pd = 4;
     ctx.clearRect(0, 0, W, H);
     const gx = x => pd + x * (W - 2 * pd), gy = y => (H - pd) - y * (H - 2 * pd);
-    ctx.strokeStyle = __glC('#c2cee0'); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.strokeStyle = ink || __glC('#c2cee0'); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.beginPath();
     for (let i = 0; i <= 48; i++) {
       const x = i / 48, y = Math.max(-0.25, Math.min(1.25, P.fn(x, P.defaults)));
@@ -125,11 +125,11 @@ window.FM = window.FM || {};
   }
 
   // Mini preview for a preset glyph button.
-  function drawGlyph(cv, key) {
+  function drawGlyph(cv, key, ink) {   // `ink`: as drawEzGlyph's
     const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, p = 4;
     ctx.clearRect(0, 0, W, H);
     const gx = x => p + x * (W - 2 * p), gy = y => (H - p) - y * (H - 2 * p);
-    ctx.strokeStyle = __glC('#c2cee0'); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.strokeStyle = ink || __glC('#c2cee0'); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
     if (key === 'hold') { ctx.moveTo(gx(0), gy(0)); ctx.lineTo(gx(1), gy(0)); ctx.lineTo(gx(1), gy(1)); }
     else if (CURVE_EASES.indexOf(key) >= 0 && FM.EASES && FM.EASES[key]) { const fn = FM.EASES[key]; for (let i = 0; i <= 32; i++) { const x = i / 32, y = Math.max(-0.2, Math.min(1.2, fn(x))); const px = gx(x), py = gy(y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } }
     else { const b = FM.EASE_PRESETS[key]; for (let i = 0; i <= 24; i++) { const x = i / 24, y = FM.bezierAt(b[0], b[1], b[2], b[3], x); const px = gx(x), py = gy(Math.max(-0.2, Math.min(1.2, y))); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } }
@@ -381,6 +381,25 @@ window.FM = window.FM || {};
   function curIsHold() { return cur.kfs.length && cur.kfs[0].e === 'hold'; }
   function curIsCurve() { return cur.kfs.length && !cur.kfs[0].bez && CURVE_EASES.indexOf(cur.kfs[0].e) >= 0; }
 
+  /* #1255 IE2: under the new look the kinds of curve are chips, and the chosen one is a paper chip in Dark and an ink chip in
+     Light, so a drawing in its own fixed light ink would vanish on it. Each kind's curve is drawn in its chip's own word
+     colour instead, read from the page, and drawn again whenever that colour changes (the chosen kind moves, the look
+     changes). The colour exists only once the editor is in the page; built and drawn before the inspector mounts it, the
+     first pass waits a frame. With the look off nothing here runs, and the drawings are today's. */
+  let _inkWait = 0;
+  function inkFams() {
+    if (!famWrap || !(FM.newLook && FM.newLook.on && FM.newLook.on())) return;
+    if (!famWrap.isConnected) {
+      if (!_inkWait) _inkWait = requestAnimationFrame(() => { _inkWait = 0; if (famWrap && famWrap.isConnected) inkFams(); });
+      return;
+    }
+    [].forEach.call(famWrap.children, b => {
+      if (!b._glyph) return;
+      const ink = getComputedStyle(b.querySelector('.es-fam-lbl') || b).color;
+      if (ink && ink !== b._ink) { b._ink = ink; b._glyph(ink); }
+    });
+  }
+
   function redraw() {
     if (!canvas) return;
     if (!cur.kfs.length) { hint.style.display = ''; canvas.style.display = 'none'; presetWrap.style.opacity = '.4'; if (carLabel) carLabel.textContent = '—'; return; }
@@ -394,6 +413,7 @@ window.FM = window.FM || {};
     // the two rails: which FAMILY is on, and which of its presets
     const famKey = curFamKey();
     if (famWrap) [].forEach.call(famWrap.children, b => b.classList.toggle('on', b._key === famKey));
+    inkFams();
     buildPresetRail(famKey);
     const activeKey = Pdef ? Pdef.key : (curIsHold() ? 'hold' : (cur.kfs[0].bez ? null : cur.kfs[0].e));
     [].forEach.call(presetWrap.children, b => b.classList.toggle('on', b._key === activeKey));
@@ -488,7 +508,8 @@ window.FM = window.FM || {};
     (FM.EASE_FAMILIES || []).forEach(F => {
       const b = document.createElement('button'); b.className = 'es-fam'; b._key = F.key; b.title = F.label;
       const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; b.appendChild(cv);
-      if (F.bez) drawGlyph(cv, 'easeInOut'); else drawEzGlyph(cv, F.presets[0]);
+      b._glyph = ink => { if (F.bez) drawGlyph(cv, 'easeInOut', ink); else drawEzGlyph(cv, F.presets[0], ink); };
+      b._glyph();
       b.appendChild(Object.assign(document.createElement('span'), { className: 'es-fam-lbl', textContent: F.label }));
       b.addEventListener('click', () => { if (curFamKey() !== F.key) applyFamily(F.key); });
       famWrap.appendChild(b);

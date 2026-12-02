@@ -27,14 +27,42 @@
      - FAVES: the Faves button keeps its place and words, flat (rule 21: no glow), its star and words in the support yellow.
        The sort chips of the Faves view are 30 px pills, the chosen one a paper chip in Dark and an ink chip in Light.
      - AN EFFECT'S PRESETS (B1r -presets): rows with a hairline between them instead of cards (the note at its rules).
+   ON A COMPUTER (B4r, his pick, boards browser/B4r-{dark,light}-desk and browser/B4r-C2-{dark,light}-desk; rule 28): the
+   browser is a full-height LEFT panel, 460 px of a 1440 x 900 screen (a third of the width, at least 380 px), opened fully,
+   no drag; Esc and its close button leave it. js/fx-browser.js (b4r) puts body.fxb-b4r-open on while it is up; the rules
+   below move #app right by the panel's width and fold the inspector's column to nothing (--insp-w, the variable every
+   rule that places that column derives from, so the timeline divider's reach folds with it), so the stage and the band
+   shrink beside it in the one step the script re-fits them in, and come back when the class goes. The panel is the first
+   surface with the strong hairline on its right edge, square, opaque, no shadow (rule 21); inside it the same paint as the
+   phone's sheet (B1r): the discs, the switch, the section titles, C2's cards (three across: the board's four do not fit the
+   names at 1280), the tiles, the add bar (68 px, as the board draws it) and the flat Faves button. The audio browser
+   (#afx-browser, MAU2: "Same as Visual") takes the same panel.
+   M3's tiles on a computer (row 157) are here too; MO1's slide on a computer (row 156) is js/fx-browser.js b4rSlide, two
+   transforms over the finished step; the elements browser (#el-browser, MCE2, row 145) takes the same panel.
    NOT HERE (code, not paint, in files the Simple editor shares): Faves and Recents moved up front as strips (rule 25), the
-   opening motion (MO1r), press and hold (M5), search grouped by category (MES2), the Filters tab (MFL2), the PC panel (B4r,
-   M3), C2's paper drawings and its wider cards for bigger groups.
+   opening motion on a phone (MO1r), press and hold (M5), search grouped by category (MES2), the Filters tab (MFL2), M3's
+   grouped shelves, chips and category bar, C2's paper drawings and its wider cards for bigger groups. (B4r's header rows,
+   the title and the full-width search field, are here; the board's Esc key cap is a hint, which rule 14 takes out.)
    THE EFFECT SETTINGS (M6r, the Ruler): today's drag control is already a ruler; its paint is made visible in both looks
    (rule 12: today's white ticks vanish on paper): the track the second surface with a hairline, the ticks in the third
    ink (the fine ones lighter), the marks in the inks, the number a field. This part is the same at every width. The feel
    (a hard swipe going further, the glide, 0.1 steps) is code, and waits for his try of the prototype (Q10).
    NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock); with the preview Off nothing here is even fetched. */
+
+/* each category's own colour, for its icon only (rule 22): read by the phone's sheet and by B4r's panel, so it is every width */
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="color"] { --fxb-cc: var(--n-cat-color); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="blur"] { --fxb-cc: var(--n-cat-blur); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="distort"] { --fxb-cc: var(--n-cat-distort); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="proc"] { --fxb-cc: var(--n-cat-proc); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="matte"] { --fxb-cc: var(--n-cat-matte); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="stylize"] { --fxb-cc: var(--n-cat-stylize); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="drawing"] { --fxb-cc: var(--n-cat-drawing); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="move"] { --fxb-cc: var(--n-cat-move); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="repeat"] { --fxb-cc: var(--n-cat-repeat); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="opacity"] { --fxb-cc: var(--n-cat-opacity); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="text"] { --fxb-cc: var(--n-cat-text); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="threed"] { --fxb-cc: var(--n-cat-threed); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="other"] { --fxb-cc: var(--n-cat-other); }
 
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet { background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
@@ -57,19 +85,6 @@
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner-ico { position: absolute; right: 14px; top: 14px; width: 34px; height: 34px; margin: 0; opacity: 1; filter: none; color: var(--fxb-cc, var(--n-t2)); }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner-label { max-width: 100%; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 1.05; letter-spacing: -.015em; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner-count { font-size: 12px; font-weight: 500; color: var(--n-t2); font-variant-numeric: tabular-nums; }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="color"] { --fxb-cc: var(--n-cat-color); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="blur"] { --fxb-cc: var(--n-cat-blur); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="distort"] { --fxb-cc: var(--n-cat-distort); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="proc"] { --fxb-cc: var(--n-cat-proc); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="matte"] { --fxb-cc: var(--n-cat-matte); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="stylize"] { --fxb-cc: var(--n-cat-stylize); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="drawing"] { --fxb-cc: var(--n-cat-drawing); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="move"] { --fxb-cc: var(--n-cat-move); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="repeat"] { --fxb-cc: var(--n-cat-repeat); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="opacity"] { --fxb-cc: var(--n-cat-opacity); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="text"] { --fxb-cc: var(--n-cat-text); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="threed"] { --fxb-cc: var(--n-cat-threed); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="other"] { --fxb-cc: var(--n-cat-other); }
 
   /* M1: inside a category, and the sub-view header every sub-view shares */
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-catview-top { box-sizing: border-box; min-height: 50px; gap: 0; padding: 3px 4px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
@@ -117,6 +132,107 @@
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-dur { padding: 0; background: transparent; font-size: 12px; font-weight: 500; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-desc { margin-top: 3px; font-size: 12px; line-height: 1.2; color: var(--n-t3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxp-del { width: 44px; height: 44px; margin-right: -6px; background: transparent; color: var(--n-t3); }
+}
+
+/* B4r: the panel on a computer (the note at the top). body.fxb-b4r-open is js/fx-browser.js's, on only while a browser is up
+   as this panel; the shrink is two lines and a fold, so closing (the class gone) is today's layout to the pixel. */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open { --fxb-w: clamp(380px, 32vw, 460px); --insp-w: 0px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #app { margin-left: var(--fxb-w); width: calc(100% - var(--fxb-w)); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #inspector-panel { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-sheet.fxb-b4r { top: 0; bottom: 0; left: 0; right: auto; width: var(--fxb-w); box-sizing: border-box; background: var(--n-s1); border: 0; border-right: 1px solid var(--n-line-strong); border-radius: 0; box-shadow: none; animation: none; transform: none; }
+  /* B4r's header rows (the board's .ph, .shead and .srch): the title at the top left in the display face with the close disc on its
+     right; the Visual / Filters / Audio switch on a row of its own, the panel's width; the search field always shown under it, the
+     full width (the search button that reveals it on the phone goes: the field is there). The board's Esc key cap and the field's
+     key cap are hints, which rule 14 takes out. The title and the field are today's own elements, so every exit and every search
+     behaves as it does. */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r > .fxb-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'title close' 'mode mode'; align-items: center; column-gap: 8px; row-gap: 12px; padding: 14px 16px 0; background: var(--n-s1); border-bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r > .fxb-top > .fxb-title { grid-area: title; display: block; min-width: 0; margin: 0; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 26px; font-weight: 500; line-height: 1; letter-spacing: -.02em; color: var(--n-t1); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r > .fxb-top > .fxb-close { grid-area: close; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r > .fxb-top > .fxmode { grid-area: mode; width: 100%; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r > .fxb-top > .fxb-search-btn { display: none; }
+  /* the field always shown (2 Dec, r67): fx-browser.js's open() puts .hidden on it, and styles.css's .hidden is !important */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r > :is(.fxb-search-input, .fxb-search-input.hidden) { display: block !important; box-sizing: border-box; width: auto; height: 44px; margin: 12px 16px; padding: 0 14px; font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r :is(.fxb-close, .fxb-search-btn) { box-sizing: border-box; width: 40px; height: 40px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r :is(.fxb-close, .fxb-search-btn):hover { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxb-close .fm-x-disc { fill: transparent; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxb-close .fm-x-cross { stroke: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxmode { box-sizing: border-box; height: 40px; gap: 2px; padding: 3px; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxmode-btn { min-height: 0; height: 100%; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; text-decoration: none; font-size: 14px; font-weight: 600; letter-spacing: .005em; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxmode-btn:hover { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxmode-btn.on { background: var(--n-t1); color: var(--n-bg); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxmode-btn.off { background: transparent; color: var(--n-t3); opacity: .55; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-sec-title { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r :is(.fxb-catview, .fxb-favview) { background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-search-input { background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
+
+  /* C2 Cut Paper on the computer: three across */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner { position: relative; box-sizing: border-box; aspect-ratio: auto; min-height: 104px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; padding: 12px 12px; text-align: left; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; color: var(--n-t1); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner::after { content: ''; position: absolute; right: 0; top: 0; width: 22.6px; height: 1px; background: var(--n-line); transform-origin: right top; transform: translateX(-16px) rotate(45deg) translateX(16px); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner:hover { background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner-ico { position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; margin: 0; opacity: 1; filter: none; color: var(--fxb-cc, var(--n-t2)); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner-label { max-width: 100%; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 17px; font-weight: 500; line-height: 1.05; letter-spacing: -.015em; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner-count { display: block; font-size: 12px; font-weight: 500; color: var(--n-t2); font-variant-numeric: tabular-nums; }
+
+  /* the sub-view header, and the tiles: M3 on a computer (row 157, below) */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-catview-top { box-sizing: border-box; min-height: 50px; gap: 0; padding: 3px 8px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-catview-title { text-align: center; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 21px; font-weight: 500; letter-spacing: -.01em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-catview-top .fxb-back { min-width: 76px; min-height: 44px; padding: 0 4px 0 8px; text-align: left; font-size: 14px; font-weight: 600; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-catview-top .fxb-subdone { min-width: 76px; min-height: 44px; margin-left: 0; padding: 0 12px 0 4px; text-align: right; font-size: 14px; font-weight: 700; color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-pick { left: 5px; top: 5px; box-sizing: border-box; min-width: 26px; height: 22px; padding: 0 9px 0 7px; border-radius: 6px 0 0 0; background: var(--n-accent); color: var(--n-on-accent); font-size: 12px; font-weight: 700; line-height: 22px; box-shadow: none; clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-card > .fxb-pick { left: 0; top: 0; border-radius: 0; }
+
+  /* M3 on a computer (row 157, his pick for inside a category: "m3 is good", boards menu/M3-{dark,light}-desk), and the same tile in
+     every grid of the panel (one tile, as on the phone): no card, the picture in a frame on the third surface, 5:4 with 9 px
+     corners, the name under it 12.5 px at 500, two lines at most; four across inside a category, 12 px apart, 14 px between rows.
+     A picked tile has a 2 px ring in the vermilion ink round its picture and its name in that ink at 600 (rule 11: a ring, never a
+     line); hover a 2 px ring in the first ink (rule 9). The board's grouped shelves, its chips and its category bar are code. */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-catview .fxb-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 12px; row-gap: 14px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile { display: flex; flex-direction: column; gap: 6px; padding: 0; background: transparent; border: 0; border-radius: 9px; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 5 / 4; border-radius: 9px; overflow: hidden; background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile:hover > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile-name { box-sizing: border-box; min-height: 30px; padding: 0 2px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.25; text-align: left; color: var(--n-t1); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile.is-picked > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile.is-picked .fxb-tile-name { color: var(--n-accent-ink); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-star { top: 3px; right: 3px; box-sizing: border-box; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 13px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-star.on { color: #f2c14e; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-pick { left: 0; top: 0; min-width: 22px; height: 20px; padding: 0 8px 0 6px; border-radius: 9px 0 0 0; font-size: 11.5px; line-height: 20px; }
+
+  /* the multi-pick add bar at the panel's foot: 68 px, as the board draws it */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit { box-sizing: border-box; min-height: 68px; gap: 6px; padding: 0 16px 0 10px; background: var(--n-s1); border-top: 1px solid var(--n-line-strong); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit-clear { height: 44px; padding: 0 10px; background: transparent; border: 0; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit-clear:hover { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit-keep { height: 32px; padding: 0 11px; background: transparent; border: 1px solid var(--n-line); border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit-keep.on { background: var(--n-chip); border-color: var(--n-line-strong); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit-go { flex: 0 0 auto; margin-left: auto; height: 40px; padding: 0 18px 0 16px; background: var(--n-accent); border: 0; border-radius: 9px; box-shadow: none; font-size: 13.5px; font-weight: 700; color: var(--n-on-accent); clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+
+  /* Faves inside the panel (row 159): the button flat, the sort chips */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-favmore-bar { background: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-favmore-face { border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-support); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-favmore-star { filter: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-favmore-txt { font-size: 12px; font-weight: 600; letter-spacing: .09em; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-favsort { gap: 6px; padding: 10px 16px 2px; border-bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-sortbtn { flex: 0 0 auto; min-height: 30px; height: 30px; padding: 0 12px; background: transparent; border: 1px solid var(--n-line-strong); border-radius: 999px; font-size: 12.5px; font-weight: 600; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-sortbtn.on { background: var(--n-t1); border-color: var(--n-t1); color: var(--n-bg); }
+
+  /* MCE2 (row 145, menus2/MCE-REC-{dark,light}-desk, "The effects-browser sheet, on a computer"): the elements browser is the same
+     panel. Today's dialog parts lose their 680 px card (the root is the panel now): the header the first surface with the name in
+     the display face, the close a 40 px disc, the search field the full width of the panel, the grid three across on the panel. */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r { top: 0; bottom: 0; left: 0; right: auto; width: var(--fxb-w); box-sizing: border-box; align-items: stretch; justify-content: flex-start; background: var(--n-s1); border: 0; border-right: 1px solid var(--n-line-strong); border-radius: 0; box-shadow: none; animation: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r :is(.fxb-top, .fxb-search-input, .fxb-catview-top, .fxb-catview-scroll) { width: auto; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r > .fxb-top { gap: 8px; padding: 10px 12px 10px 16px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-title { flex: 1; min-width: 0; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 26px; font-weight: 500; line-height: 1; letter-spacing: -.02em; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-close { box-sizing: border-box; width: 40px; height: 40px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-close:hover { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-close .fm-x-disc { fill: transparent; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-close .fm-x-cross { stroke: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r > .fxb-search-input { box-sizing: border-box; height: 44px; margin: 12px 16px; padding: 0 14px; background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r > .fxb-catview-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; padding: 4px 16px 16px; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-tile { padding: 6px 6px 9px; background: transparent; border: 0; border-radius: 12px; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-tile:hover { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #el-browser.fxb-b4r .fxb-tile-name { font-size: 12.5px; font-weight: 600; color: var(--n-t1); }
 }
 
 /* M6r: the effect settings' drag ruler, painted to be seen in Dark and in Light (every width) */

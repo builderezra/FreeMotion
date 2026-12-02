@@ -45,3 +45,25 @@ html:root[data-ui="cutline"][data-theme] { --n-well: #232120; --n-chosen: #2d2a2
 html:root[data-ui="cutline"][data-theme] { --n-seg: #232120; --n-colour-field: #121110; --n-sw-line: rgba(255, 255, 255, .12); --n-key: #f2c14e; }
 /* the gradient's stops on a phone (IG2, tools/look/layout/inspector.css): the dark edge round a stop's white ring */
 html:root[data-ui="cutline"][data-theme] { --n-stop-edge: rgba(20, 17, 13, .45); }
+/* the Timeline options card opening upwards on a phone (FT3, tools/look/layout/editor.css): its shadow cast up, a well inside it
+   (the ink at 5 in 100), and the soft vermilion chip of a control that is on */
+html:root[data-ui="cutline"][data-theme] {
+  --n-menu-shadow-up: 0 -16px 36px -12px rgba(0, 0, 0, .55), 0 -1px 4px rgba(0, 0, 0, .3);
+  --n-menu-well: rgba(245, 240, 232, .05); --n-accent-soft: rgba(255, 90, 54, .16);
+}
+/* the layer colour's scrub row in a menu (S3, tools/look/layout/menus.css): its groove (the ink at 6 in 100) and the loupe's shadow */
+html:root[data-ui="cutline"][data-theme] { --n-groove: rgba(245, 240, 232, .06); --n-loupe-shadow: 0 6px 14px rgba(0, 0, 0, .35); }
+/* the picture's edge on the canvas on a phone (T1r, tools/look/layout/editor.css): a faint hairline on the charcoal stage */
+html:root[data-ui="cutline"][data-theme] { --n-frame-shadow: 0 0 0 1px rgba(255, 255, 255, .04); }
+/* the ADD sheet's tiles on a phone (A2r, tools/look/layout/add.css): the tile ground the board draws them on */
+html:root[data-ui="cutline"][data-theme] { --n-add-tile: #232120; }
+/* …and its five tabs' drawings, each in the colour the board gives it (rule 22): Elements, Shape's square and circle, Media's frame,
+   sun and hills, Audio, Template */
+html:root[data-ui="cutline"][data-theme] {
+  --n-tab-el: #a48cff; --n-tab-sq: #7fb3ff; --n-tab-ci: #4fe0c8; --n-tab-frame: #6cb6ff; --n-tab-sun: #f5d04a; --n-tab-hill: #5ee0a0;
+  --n-tab-au: #ef86da; --n-tab-tpl: #ffb04a;
+}
+/* Presets' save tiles on a phone (IR3, tools/look/layout/inspector.css): the dashed edge, the first ink at 34 in 100 as the board draws it */
+html:root[data-ui="cutline"][data-theme] { --n-dash: rgba(245, 240, 232, .34); }
+/* Position & scale's move pad on a phone (IP2, tools/look/layout/inspector.css): the dots of its grid */
+html:root[data-ui="cutline"][data-theme] { --n-tick: rgba(245, 240, 232, .16); }

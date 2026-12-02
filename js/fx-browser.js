@@ -50,6 +50,19 @@ window.FM = window.FM || {};
      browser, the audio browser and #el-browser all get it and cannot drift apart. */
   function placeSheet(root) {
     if (!root) return;
+      /* #1255 B4r: under the new look on a computer the browser is the full-height LEFT panel (see b4r below). Its place is
+         the stylesheet's (tools/look/layout/effects.css), so nothing is measured here. The docked class stays on, so every
+         internal sized for a panel on a computer (queue 397 and 481: the toggle in the header, the cards) stays as it is.
+         A window narrowed to a phone, or the look turned off, gives the panel up here and falls through to today's places. */
+      if (root.classList.contains('fxb-b4r')) {
+        if (b4rWanted()) {
+          root.classList.add('fxb-in-inspector');
+          root.style.setProperty('--fxb-top', '0px'); root.style.setProperty('--fxb-bottom', '0px');
+          ['--fxb-left', '--fxb-right'].forEach(k => root.style.removeProperty(k));
+          return;
+        }
+        b4r(root, false);
+      }
       /* ON A DESKTOP IT LIVES IN THE INSPECTOR (queue 397). Ezra: "Make the effects browser on pc only show
          in the inspector." The phone keeps its full-bleed sheet — that is queue 277's design and his.
          The overlay is NOT reparented into the panel: it is `position: fixed`, so publishing the panel's
@@ -91,6 +104,125 @@ window.FM = window.FM || {};
         root.style.setProperty('--fxb-top', Math.max(0, top) + 'px');
       }
   }
+
+  /* ═══ #1255 B4r: THE EFFECTS BROWSER ON A COMPUTER UNDER THE NEW LOOK (1255-PICKS.md 3.5, his final pick; rule 28) ═══════
+   * His words: "b4 for pc is good" (21 Nov), then "I think I'm fine with it being forced to open up fully, and then it just
+   * like pushing the canvas to be smaller. As long as that doesn't cause any bugs, just fix it." (23 Nov). The boards
+   * (browser/B4r-{dark,light}-desk) draw a full-height LEFT panel, 460 px of a 1440 x 900 screen, opened fully with no drag,
+   * left by Esc and by its close button, with the stage and the band beside it.
+   * HOW. The look on and a computer's width (701 px and up): FM.fxSheet puts `fxb-b4r` on the browser and `fxb-b4r-open` on
+   * the body, and tools/look/layout/effects.css moves #app right by the panel's width and folds the inspector's column to
+   * nothing, the way drawing mode folds it (the browser covered that column anyway: queue 397 docked it there). Then, IN THE
+   * SAME TASK, before a frame is painted: the canvas is re-fit for its new box (FM.resizeCanvas: the backing store and the
+   * crop), the selection box and the knob re-placed (FM.canvasEdit.stageResized) and the timeline rebuilt for its new lane.
+   * That is the "one step": the window's own path is debounced (120 ms for the canvas, 150 ms for the timeline), and a frame
+   * of the old canvas in the new box is exactly where a tap lands somewhere else. Closing is the same step backwards, and
+   * what a re-fit can move but must not (the timeline's zoom and vertical scroll, the viewport's zoom and pan) is taken
+   * when the panel opens and put back after the close has put the playhead back (a microtask: close() parks the playhead
+   * after this runs). Only what the PANEL moved: a value he changed himself while it was up (a wheel over the timeline or
+   * the canvas reaches them, and is no tap-away) is read off the difference between the panel's own re-fit and the moment
+   * it closes, and is his to keep. With the look off, or on a phone, none of this runs and the browser is exactly today's. */
+  const b4rRoots = new Set();
+  let _b4rSnap = null;
+  const B4R_SAME = {
+    zoom: function (a, b) { return a == null || b == null || Math.abs(a - b) <= 1e-6; },
+    top: function (a, b) { return Math.abs(a - b) <= 0.5; },
+    vp: function (a, b) { return !a || !b || (a.x === b.x && a.y === b.y && a.scale === b.scale); },
+  };
+  // what he changed while the panel was up becomes the value to come back to
+  function b4rAdoptHis(s) {
+    if (!s || !s.open || !s.close) return;
+    Object.keys(B4R_SAME).forEach(k => { if (!B4R_SAME[k](s.open[k], s.close[k])) s[k] = s.close[k]; });
+    s.open = s.close = null;
+  }
+  function b4rWanted() {
+    const look = (FM.newLook && FM.newLook.on) ? FM.newLook.on() : (document.documentElement.getAttribute('data-ui') || '');
+    if (look !== 'cutline' && look !== 'light') return false;
+    if (window.matchMedia && !window.matchMedia('(min-width: 701px)').matches) return false;
+    return !!(document.getElementById('app') && document.getElementById('preview'));
+  }
+  function b4rTake() {
+    const tl = document.getElementById('timeline'), vp = FM.viewport;
+    return {
+      zoom: (FM.timeline && FM.timeline.getZoom) ? FM.timeline.getZoom() : null,
+      top: tl ? tl.scrollTop : 0,
+      vp: vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null,
+    };
+  }
+  function b4rRefit() {
+    try { if (FM.pcTransportRoom) FM.pcTransportRoom(); } catch (e) {}   // first: the row's band (#801/#970) moves the stage's foot
+    try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
+    try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
+    try { if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild(); } catch (e) {}
+    try { if (FM.fitBarsTogether) FM.fitBarsTogether(); } catch (e) {}
+    try { if (FM.refreshPreviewScale) FM.refreshPreviewScale(); } catch (e) {}   // its fm-viewport event moves the overlays that listen for it
+  }
+  function b4rPutBack() {
+    if (document.body.classList.contains('fxb-b4r-open')) return;   // opened again in between (Visual to Audio): its own close puts it back
+    const s = _b4rSnap; _b4rSnap = null;
+    if (!s) return;
+    b4rAdoptHis(s);
+    const now = b4rTake(), tl = document.getElementById('timeline'), vp = FM.viewport;
+    try { if (!B4R_SAME.zoom(now.zoom, s.zoom) && FM.timeline && FM.timeline.setZoom) FM.timeline.setZoom(s.zoom); } catch (e) {}
+    if (tl && !B4R_SAME.top(now.top, s.top)) tl.scrollTop = s.top;
+    if (vp && s.vp && !B4R_SAME.vp(now.vp, s.vp)) { vp.x = s.vp.x; vp.y = s.vp.y; vp.scale = s.vp.scale; try { vp.apply(); } catch (e) {} }
+  }
+  /* #1255 MO1 ON A COMPUTER (row 156; menus simple4/menus/MO-REC-{dark,light}-desk): "PC: the panel slides in on the left and
+     the picture slides right to stay centred", one 320 ms ease-out, replacing the cut. PLAYED OVER THE ONE STEP, never instead
+     of it: the layout, the canvas's backing store and the timeline are final before the first frame of the slide, and the slide
+     is two transforms (Web Animations, gone at their end), so nothing is laid out or re-fit frame by frame and a reading at any
+     moment of it finds the re-fit exact. The panel and #main (the stage, half the panel's width: the picture's centre moves by
+     half of what the stage lost on its left) only. The timeline band is never moved by a transform: it measures its own left
+     for the centre line (timeline.js recomputePad), so it re-lays in the step. A tab switch (Visual to Audio closes one browser
+     and opens the other in the same task) does not slide again; reduced motion or a hidden page get the step alone. */
+  const B4R_SLIDE_MS = 320, B4R_EASE = 'cubic-bezier(.2,.8,.2,1)';
+  let _b4rSlides = [], _b4rShutAt = -1e9;
+  const b4rNow = () => (window.performance && performance.now) ? performance.now() : Date.now();
+  function b4rSlideStop() { const s = _b4rSlides; _b4rSlides = []; s.forEach(a => { try { a.cancel(); } catch (e) {} }); }
+  function b4rSlide(root) {
+    b4rSlideStop();
+    if (!root || !root.animate || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (b4rNow() - _b4rShutAt < 60) return;   // the other tab of the same panel, opened as this one closed
+    const app = document.getElementById('app'), main = document.getElementById('main');
+    const w = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) : 0;
+    if (!(w > 0)) return;
+    const o = { duration: B4R_SLIDE_MS, easing: B4R_EASE };
+    const a = root.animate([{ transform: 'translateX(-100%)' }, { transform: 'none' }], o);
+    a.id = 'fxb-mo1-panel'; _b4rSlides.push(a);
+    if (main && main.animate) { const b = main.animate([{ transform: 'translateX(' + (-w / 2) + 'px)' }, { transform: 'none' }], o); b.id = 'fxb-mo1-stage'; _b4rSlides.push(b); }
+    _b4rSlides.forEach(x => { x.finished.then(() => { _b4rSlides = _b4rSlides.filter(y => y !== x); }, () => {}); });
+  }
+  function b4r(root, on) {
+    const had = b4rRoots.size > 0;
+    if (on) { b4rRoots.add(root); root.classList.add('fxb-b4r'); }
+    else { b4rRoots.delete(root); root.classList.remove('fxb-b4r'); }
+    const now = b4rRoots.size > 0;
+    if (now === had) return;
+    if (now) {
+      if (!_b4rSnap) _b4rSnap = b4rTake();   // one still waiting to be put back is the true one: keep it…
+      else b4rAdoptHis(_b4rSnap);            // …with whatever he changed under the browser that just closed
+      document.body.classList.add('fxb-b4r-open');
+      b4rRefit();
+      _b4rSnap.open = b4rTake();             // what the panel itself made of them; anything else by the close is his
+      b4rSlide(root);                        // MO1, over the finished step
+    } else {
+      b4rSlideStop();
+      _b4rShutAt = b4rNow();
+      if (_b4rSnap) _b4rSnap.close = b4rTake();
+      document.body.classList.remove('fxb-b4r-open');
+      b4rRefit();
+      Promise.resolve().then(b4rPutBack);
+    }
+  }
+  FM.fxB4r = {
+    wanted: b4rWanted,
+    isOpen: function () { return b4rRoots.size > 0; },
+    /* #1255 MCE2 (row 145): a panel that is not one of the effects sheets (#el-browser) takes the same place and the same step */
+    on: function (root) { if (root && b4rWanted()) { b4r(root, true); return true; } return false; },
+    off: function (root) { if (root && b4rRoots.has(root)) b4r(root, false); },
+    settle: function () { _b4rSlides.slice().forEach(a => { try { a.finish(); } catch (e) {} }); },   // suite seam: MO1's slide at its end
+    _snap: function () { return _b4rSnap; },   // suite seam
+  };
 
   // one watcher per root, torn down with the sheet — see the note above placeSheet
   function watchSheet(root) {
@@ -153,12 +285,13 @@ window.FM = window.FM || {};
     if (!root) return false;
     const sheet = on !== false;
     root.classList.toggle('fxb-sheet', sheet);
-    if (sheet) { sheetRoots.add(root); placeSheet(root); watchSheet(root); }
+    if (sheet) { sheetRoots.add(root); if (b4rWanted()) b4r(root, true); placeSheet(root); watchSheet(root); }
     else {
       sheetRoots.delete(root);
       unwatchSheet(root);
       root.classList.remove('fxb-in-inspector');
       ['--fxb-top', '--fxb-left', '--fxb-right', '--fxb-bottom'].forEach(k => root.style.removeProperty(k));
+      if (b4rRoots.has(root)) b4r(root, false);   // #1255 B4r: the canvas and the timeline back in the same step
     }
     return sheet;
   };
@@ -1958,6 +2091,14 @@ window.FM = window.FM || {};
        passes every assertion it makes about the tiles it reached. Resolving the key here means the
        wrong call is impossible rather than merely documented. */
     _addEffect: function (id, preset) { return addEffect(id, preset); },   // suite seam (queue 722)
+    /* #1255 IF2 RECENTS IN REACH (1255-PICKS.md 3.7, "IF2 is good."): under the new look the inspector's Effects page shows the
+       recent effects under Add Effect while the layer has none. It asks THIS file for them (the list as drawn here, newest
+       first), for each one's picture (the same live tile picture the browser draws), and to add one straight onto a layer by
+       the one add path (addEffect: the same push, the same recents, the same landing on its controls), so nothing about an
+       effect being added is written twice. */
+    recents: function () { return readList(RECENTS_KEY); },
+    thumbFor: function (id) { const reg = FM.fxRegistry.get(id); return reg ? thumb(reg) : null; },
+    addTo: function (layer, id) { if (!layer || !id) return false; _layer = layer; _into = null; return addEffect(id); },
     _deadShortLabel: deadShortLabel,   // suite seam (queue 744)
     _cannotMove: cannotMove,   // suite seam (queue 746)
     _openCategory: function (cat) {

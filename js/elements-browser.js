@@ -156,16 +156,37 @@ window.FM = window.FM || {};
 
     // tap the backdrop to dismiss — same as the effect browser's tap-out
     root.addEventListener('pointerdown', (ev) => { if (ev.target === root) close(); });
+    /* #1255 MCE2 (row 145): as B4r's left panel (under the new look on a computer) there is no backdrop, so the effects panel's
+       two other exits come with it: Esc, and a press anywhere outside it, which closes it and reaches nothing underneath (queue
+       401's rule for the effects panel), except on the timeline divider, which stays a drag (queue 805). Only in that mode: the
+       dialog is today's. */
+    const asPanel = () => !!(root && !root.classList.contains('hidden') && root.classList.contains('fxb-b4r'));
+    document.addEventListener('keydown', (ev) => {
+      if (!asPanel() || (ev.key !== 'Escape' && ev.code !== 'Escape')) return;
+      ev.preventDefault(); ev.stopPropagation(); close();
+    }, true);
+    document.addEventListener('pointerdown', (ev) => {
+      if (!asPanel() || (ev.target && root.contains(ev.target))) return;
+      if (ev.target && ev.target.closest && ev.target.closest('#am-resizer, #tl-resizer')) return;
+      ev.stopPropagation(); close();
+    }, true);
     document.body.appendChild(root);
   }
 
-  function close() { if (root) root.classList.add('hidden'); }
+  function close() {
+    if (!root) return;
+    root.classList.add('hidden');
+    if (FM.fxB4r && FM.fxB4r.off) FM.fxB4r.off(root);   // #1255 MCE2: the canvas and the timeline back in the same step
+  }
 
   FM.elementsBrowser = {
     open() {
       if (!root) build();
       needle = ''; if (searchInput) searchInput.value = '';
       draw();
+      /* #1255 MCE2 (row 145): under the new look on a computer it is B4r's left panel, with the same one-step shrink of the canvas
+         and the timeline beside it (js/fx-browser.js b4r); the look off, or a phone, keeps today's dialog. */
+      if (FM.fxB4r && FM.fxB4r.on) FM.fxB4r.on(root);
       root.classList.remove('hidden');
       // don't autofocus on a phone: the keyboard would cover the grid you came to look at
       const fine = !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches;

@@ -1,0 +1,137 @@
+/* tools/look/layout/add.css: the ADD sheet on a phone under the new look, A2r (1255-PICKS.md 3.4, FINAL: "Phone A2r on every
+   tab"). His words: "the whole a2r row is good" (21 Nov about 01:07); "My pick A2R dark. Yeah, that looks good as heck." (24 Nov
+   about 14:10); and the note the board answers, "remove that whole row with the x and the ADD and just have the line there to
+   swipe down" (21 Nov about 00:05). Boards add/A2r-{dark,light}-phone (Elements), A2ra (Audio), A2rm (Media), A2rt (Template),
+   A2r2 (Templates icon 1).
+   js/addmenu.js puts .addmenu--a2r on the menu only on Full's own phone sheet while a look is on, and there draws a tab as
+   labelled groups (.am-groups in .addmenu-body--groups) where today's sheet pages its tiles sideways. With the look off neither
+   the class nor these rules exist, so today's sheet is untouched.
+   - No header row: the sheet's Add title goes, and only the grab line stays, 38 x 4 in the strong hairline.
+   - The sheet: the first surface under the strong hairline, its top corners 18 px.
+   - The five tabs sit at the foot of the sheet over a hairline, each its drawing over its word, 11.5 px at 600.
+   - The open tab is a SOFT CHIP (--n-chip, the identity's token for a chosen tab) in the first ink, never a line under it: rule 11
+     overrules the board's slanted vermilion underline. Its drawing keeps the look's vermilion (rule 41: the active tab).
+   - A group: its label 12 px at 600 in the third ink, the library's count at its end; under it the tiles three across, 8 px
+     apart, each 80 px tall with 12 px corners on the tile ground in the hairline, its drawing at the top and its word at the foot
+     in 13.5 px at 600 in the first ink. Groups are 14 px apart and scroll inside the sheet when they are taller than it. */
+html:root[data-ui="LOOK"][data-theme] #add-sheet:has(.addmenu--a2r) { background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 18px 18px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #add-sheet:has(.addmenu--a2r) > .sheet-title { display: none; }
+html:root[data-ui="LOOK"][data-theme] #add-sheet:has(.addmenu--a2r) > .sheet-grab { padding: 7px 0 13px; }
+html:root[data-ui="LOOK"][data-theme] #add-sheet:has(.addmenu--a2r) > .sheet-grab .grab-bar { width: 38px; height: 4px; border-radius: 999px; background: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #add-sheet:has(.addmenu--a2r) > #add-grid { padding: 0 16px; }
+
+/* the tabs at the foot, five across over a hairline; the open one a soft chip */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-main { gap: 0; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tabs { order: 3; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; margin: 10px -16px 0; padding: 6px 8px 0; border-top: 1px solid var(--n-line); overflow: visible; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab { flex: none; box-sizing: border-box; min-width: 0; height: 50px; padding: 0 2px; gap: 5px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab .addmenu-lbl { max-width: 100%; font: 600 11.5px/1 var(--font-ui); letter-spacing: .01em; color: inherit; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab.active { background: var(--n-chip); border: 0; box-shadow: none; color: var(--n-t1); }
+
+/* the groups, one under another, and no pages */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-body--groups { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 12px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups { display: flex; flex-direction: column; gap: 14px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp { display: flex; flex-direction: column; gap: 7px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-label { display: flex; justify-content: space-between; padding: 0 2px; font: 600 12px/1 var(--font-ui); letter-spacing: .02em; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card:not(.addmenu-media) { box-sizing: border-box; height: 80px; min-height: 0; padding: 10px 10px 10px 11px; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 0; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-add-tile); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card:not(.addmenu-media) > .addmenu-lbl { max-width: 100%; font: 600 13.5px/1.08 var(--font-ui); letter-spacing: -.005em; color: var(--n-t1); text-align: left; white-space: normal; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card.addmenu-media { box-sizing: border-box; height: 80px; border-radius: 12px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp .am-lib-empty { padding: 4px 2px 0; text-align: left; }
+
+/* each tile's drawing on its swatch, as the boards draw it: a 36 x 24 plate with 6 px corners in the colour the board gives that
+   tile (the same in Dark and Light), the drawing 16 px in the plate's dark ink. Keyed by the tile's own name (its title); a tile
+   no board drew keeps a plate on the third surface. Ask & edit wears the yellow it took from AI Scene when the two became one (the
+   boards still draw them apart). Import media's plate is the vermilion key in the key's ink (A2rm). */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card:not(.addmenu-media) > .addmenu-ic { box-sizing: border-box; width: 36px; height: 24px; border-radius: 6px; align-items: center; justify-content: center; color: #14110d; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .08); background: var(--a2r-sw, var(--n-s3)); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card:not(.addmenu-media) > .addmenu-ic svg { width: 16px; height: 16px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Text"] { --a2r-sw: #6fb2ff; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Captions"] { --a2r-sw: #f08fdc; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Sketching"] { --a2r-sw: #f3ec52; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Custom shape"] { --a2r-sw: #ffc266; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="New group"] { --a2r-sw: #86d98f; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Custom elements"] { --a2r-sw: conic-gradient(from 200deg, #7fd4ff, #b29bff, #f08fdc, #ffc266, #9be88a, #7fd4ff); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Camera"] { --a2r-sw: #b29bff; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Controller"] { --a2r-sw: #ff8a9c; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Adjustment"] { --a2r-sw: #62e0c2; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Sample clip"] { --a2r-sw: linear-gradient(120deg, #ff8fb0, #8fb8ff); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Ask & edit"] { --a2r-sw: #f5d04a; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Import audio"] { --a2r-sw: #b9b1a6; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Record voice…"] { --a2r-sw: #ff7f7f; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Sound effects"] { --a2r-sw: linear-gradient(90deg, #7fd4ff, #b29bff, #f08fdc, #ffc266); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card[title="Import media"]:not(.addmenu-media) > .addmenu-ic { background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; }
+
+/* Media, A2rm ("Media improved" in the pick): Import media a row across the sheet, 54 px, in the strong hairline with its word in
+   15 px; the tab's other buttons quieter tiles 64 px with no ground, their words 13 px in the second ink */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:first-child { grid-column: 1 / -1; height: 54px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 12px 0 11px; border-color: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:first-child > .addmenu-lbl { flex: 1 1 auto; font-size: 15px; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child) { height: 64px; padding: 9px 10px 10px 11px; background: transparent; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child) > .addmenu-lbl { font-size: 13px; color: var(--n-t2); }
+/* his imports (A2rm's Your media): each a picture 106 px tall with 9 px corners in the hairline and its name under it, 12.5 px in
+   the second ink, three across; a picture still on its way (or hidden by Demo mode) holds the same box, so nothing jumps */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media { position: relative; height: auto; padding: 0; gap: 7px; justify-content: flex-start; align-items: stretch; border: 0; border-radius: 0; background: transparent; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media > .addmenu-thumb { position: relative; inset: auto; height: 106px; border-radius: 9px; box-shadow: 0 0 0 1px var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media:not(.has-thumb) > .addmenu-ic { box-sizing: border-box; height: 106px; align-items: center; justify-content: center; border-radius: 9px; background: var(--n-add-tile); box-shadow: inset 0 0 0 1px var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-ic { display: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media > .addmenu-lbl { position: static; width: auto; margin: 0; padding: 0 2px; background: none; text-align: left; font: 500 12.5px/1 var(--font-ui); color: var(--n-t2); }
+
+/* Audio, A2ra: From you two across, each tile 88 px tall; Library's Sound effects one wide card across the sheet, 84 px tall, its
+   word in 15 px (the board's coloured wave inside that card is not drawn here) */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:first-child .am-grp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:first-child .am-grp-grid > .addmenu-card { height: 88px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:nth-child(2) .am-grp-grid > .addmenu-card { grid-column: 1 / -1; height: 84px; padding: 12px 14px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:nth-child(2) .am-grp-grid > .addmenu-card > .addmenu-lbl { font-size: 15px; line-height: 1; }
+
+/* Template, A2rt ("smaller template cards"): three across, 10 px apart, each template's picture 4:3 with 9 px corners in the
+   hairline and its name under it, 12.5 px at 600 in the first ink; a template with no picture keeps its tile and drawing */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics { gap: 10px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb { position: relative; height: auto; padding: 0; gap: 7px; justify-content: flex-start; align-items: stretch; border: 0; border-radius: 0; background: transparent; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-thumb { position: relative; inset: auto; height: auto; aspect-ratio: 4 / 3; border-radius: 9px; box-shadow: 0 0 0 1px var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-ic { display: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-lbl { position: static; width: auto; margin: 0; padding: 0 2px; background: none; text-align: left; font: 600 12.5px/1 var(--font-ui); color: var(--n-t1); }
+
+/* HIS ANSWERS OF 1 DEC (from the logging chat), each below in the order he gave them. */
+/* 2. Each tab's drawing in its own colour, open or not, as the boards draw them (rule 22; tokens --n-tab-*): the look's tails paint
+   every tab grey and the open one vermilion; here the soft chip alone says which tab is open (rule 11). !important, because the
+   tails' marks on the Media picture's sky are. Today's drawings keep their shapes: Shape's square and circle, Media's frame (its
+   sky drawn as an outline, as the tails already do), its sun and its hills each take the board's colour for that part. */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="object"] .addmenu-ic :is(svg, svg *) { stroke: var(--n-tab-el) !important; color: var(--n-tab-el) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="shape"] .addmenu-ic svg rect { stroke: var(--n-tab-sq) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="shape"] .addmenu-ic svg circle { stroke: var(--n-tab-ci) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg :is([fill="url(#fm-ic-sky)"], path:not([fill])) { fill: none !important; stroke: var(--n-tab-frame) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg circle { fill: none !important; stroke: var(--n-tab-sun) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg [fill="url(#fm-ic-hill)"] { fill: none !important; stroke: var(--n-tab-hill) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="audio"] .addmenu-ic :is(svg, svg *) { stroke: var(--n-tab-au) !important; color: var(--n-tab-au) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="template"] .addmenu-ic :is(svg, svg *) { stroke: var(--n-tab-tpl) !important; color: var(--n-tab-tpl) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab:not(.active) .addmenu-ic { opacity: .92; }
+
+/* 3. Shape, A2rs: Basic shapes and the page it is on over the tiles (12 px at 600 in the third ink, the page in tabular figures);
+   the tiles five across, 7 px apart, each 72 px tall with 9 px corners on the tile ground in the hairline, its drawing 26 px in
+   the first ink over its name, 11 px at 500 in the second ink; under them the page dots, each 6 px and round in the strong
+   hairline, the page it is on a round dot in the vermilion: never the board's slanted bar (rule 11). */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-shape-head { margin: 0 0 7px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-page-count { font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 72px; gap: 7px; min-height: 0; align-content: start; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card { box-sizing: border-box; height: 72px; min-height: 0; padding: 0 2px; gap: 7px; flex-direction: column; justify-content: center; align-items: center; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-add-tile); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-ic { width: 26px; height: 26px; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-ic svg { width: 26px; height: 26px; stroke-width: 1.5; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-lbl { max-width: 100%; font: 500 11px/1 var(--font-ui); letter-spacing: .005em; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-dots { align-items: center; gap: 6px; height: 44px; margin: 0; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--n-line-strong); box-shadow: none; transform: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-dot.on { background: var(--n-accent); }
+
+/* 4. A group's "?" (the empty Template tab's): a 24 px ring in the strong hairline at the end of its label, its reach 44 px, and the
+   lesson it opens in the sheet under a back row (the camera's and the Friends block's pattern) */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-label { align-items: center; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-label > .am-grp-name { margin-right: auto; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-q { position: relative; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; margin: -6px 0; padding: 0; border: 1px solid var(--n-line-strong); border-radius: 50%; background: transparent; color: var(--n-t2); font: 600 12px/1 var(--font-ui); cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-q::before { content: ''; position: absolute; inset: -10px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-row { margin: 0 0 8px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-title { font: 600 15px/1.2 var(--font-ui); color: var(--n-t1); }
+
+/* 5. Audio's empty Your audio: the board's dashed box (A2ra) IS the Import audio button, 58 px across the sheet in a 1.5 px dashed
+   strong hairline with 12 px corners, its drawing in a 34 px ring on the second surface, its words the action's own in 12.5 px in
+   the second ink; no hint line (rule 14) */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp > .addmenu-card.am-lib-import { box-sizing: border-box; width: 100%; height: 58px; min-height: 0; flex-direction: row; justify-content: flex-start; align-items: center; gap: 12px; padding: 0 14px; border: 1.5px dashed var(--n-line-strong); border-radius: 12px; background: transparent; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp > .addmenu-card.am-lib-import > .addmenu-ic { box-sizing: border-box; flex: none; width: 34px; height: 34px; border-radius: 50%; align-items: center; justify-content: center; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp > .addmenu-card.am-lib-import > .addmenu-ic svg { width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp > .addmenu-card.am-lib-import > .addmenu-lbl { max-width: none; font: 500 12.5px/1.35 var(--font-ui); color: var(--n-t2); text-align: left; }

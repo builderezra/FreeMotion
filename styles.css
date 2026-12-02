@@ -1810,7 +1810,10 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
    on its own line, they came out as thin strips 5px further in than the search field and headings above
    them, and on a phone a 20px-tall target. Same shape as "+ Add Effect", the other lone action in the
    inspector, and flush with the column. Scoped to this card, so Copy / Paste keep their chips. */
-.preset-wrap.rows > .fx-act { margin-left: 0; padding: 11px 12px; border-radius: 10px; background: var(--panel-2); border-color: var(--line); color: var(--text); font-size: 13px; font-weight: 600; }
+.preset-wrap.rows > .fx-act, .preset-wrap.rows > .preset-shelf > .fx-act { margin-left: 0; padding: 11px 12px; border-radius: 10px; background: var(--panel-2); border-color: var(--line); color: var(--text); font-size: 13px; font-weight: 600; }
+/* #1255 IR3: the new look wraps each kind's save button and presets in a shelf (js/inspector.js). Where no layout is drawn for
+   it, the wrapper is no box at all, so the rows sit in the column exactly as they do without it. */
+.preset-shelf { display: contents; }
 .insp-preset-row .fxp-name { background: none; border: 0; padding: 0; color: var(--text); text-align: left; cursor: pointer; }
 .insp-preset-row.builtin { border-color: rgba(106,160,255,.38); }
 .insp-preset-row.broken { border-color: rgba(255,170,60,.42); background: rgba(255,170,60,.09); }

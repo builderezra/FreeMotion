@@ -547,6 +547,12 @@ window.FM = window.FM || {};
     // the same functions the sheet draws with, so a test of these is a test of what is on screen
     _voicesMatching: function (q) { return voicesMatching(String(q == null ? '' : q).trim()).map(v => v.id); },
     _voiceTiles: function () { return voiceOrder().map(v => ({ id: v.id, name: v.name, mine: v.mine })); },
+    /* #1255 IU2 RECENTS IN REACH: under the new look the inspector's audio Effects page shows this browser's recent effects
+       under Add Audio Effect while the clip has none. It asks THIS file for them (as drawn here, newest first), for each one's
+       picture (the browser's own tile drawing) and to add one by the one add path (addEffect), so nothing is written twice. */
+    recents: function () { return readList(RECENTS_KEY); },
+    thumbFor: function (id) { const reg = FM.audioFxRegistry.get(id); return reg ? thumb(reg) : null; },
+    addTo: function (layer, id) { if (!layer || !id) return false; _layer = layer; return addEffect(id); },
     init: function () {
       root = document.getElementById('afx-browser'); if (!root) return;
       scrollEl = root.querySelector('.fxb-scroll');

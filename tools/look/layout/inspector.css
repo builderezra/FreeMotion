@@ -44,6 +44,57 @@
        under each end its name and its hex (Colour 1 on the left, Colour 2 on the right, the hex in the first ink), with the
        eyedropper beside it (rule 1 keeps it, the board does not draw it) and that colour's recent colours under it, 22 px and
        round, as many as fit. Angle, Position and Opacity are today's rows. The same grid as Colouring's, on today's elements.
+     - PRESETS ON A PHONE (IR3 Shelves, boards inspector2/IR3-dark-phone and IR-REC-light-phone): both kinds on one screen,
+       each ONE SHELF that scrolls sideways (js/inspector.js wraps each kind in .preset-shelf only while the look is on; styles.css
+       makes that wrapper no box wherever no layout is drawn for it). The save tile leads its shelf: a dashed 92 px box, 5:4,
+       with the drawn plus and its words under it (12 px at 600; the Effects only one dims, edge and words, while the layer has
+       no effects). Each preset a 92 px tile 8 px apart: its picture 5:4 with 9 px corners (a soft blank box where there is no
+       picture), the name 13 px at 600 in the first ink, the line under it 11.5 px in the third, and the delete cross a 44 px
+       target on the picture's corner, a dark disc as the board draws it; the whole tile applies it, as the name does (hold to
+       rename or tag, as today). Above: the search a 40 px field with the drawn magnifier, the tags 30 px pills, the chosen one
+       a paper chip in Dark and an ink chip in Light (rule 41), and each kind's name 13 px at 600 in the second ink.
+       The PC's IR-REC desk boards are not built here.
+     - THE EASING GRAPH ON A PHONE (IE2 Graph and named list, boards inspector2/IE2-dark-phone and IE-REC-light-phone), for every
+       curve the inspector opens (Position / Scale, Opacity, Volume, Speed, an effect's): the kind of curve (Bezier, Bounce, Steps)
+       one 40 px track over the graph, each kind its little curve (27 x 20) and its word, the chosen kind the paper chip in Dark
+       and the ink chip in Light (rule 41). The curves are canvases, so js/graph-editor.js draws each in its chip's own word
+       colour (read from the page, again whenever it changes), which keeps the chosen one's curve in ink on the paper. The
+       graph a 196 px square on the left; beside it the named list: each preset its drawing and its name (the button's own
+       title) on a 31 px row, the chosen one a soft chip with a thin ring, as the board draws it (its drawing is a canvas too).
+       Loop, copy and paste are 40 px buttons on a row of their own over the track, at the right as the board puts them (the
+       back row above is the inspector's own); the curve's name line under them is not drawn, as on the board (the list and the
+       track say it). The page scrolls if a short phone has less room than the graph. Only today's elements are moved. The
+       PC's IE-REC desk boards are not built here.
+     - MIXING ON A PHONE (IM3 Filmstrip, boards inspector2/IM3-dark-phone, inspector3/IM3-light-phone): Opacity is today's row
+       (the ruler's paint); under it EVERY mode at once, one strip that scrolls sideways (js/inspector.js builds it only while
+       the look is on, beside today's family rows, which are not drawn on a phone): each family side by side under its name
+       (11 px at 600, in capitals, the third ink; Normal stands alone with none), each mode 80 px wide, its picture 100 px tall
+       with 8 px corners and its name 12 px under it in the second ink; the chosen mode's picture ringed in the first ink with
+       a gap, its name in the first ink at 600, and the strip opened on its family. Under the strip the families' names as
+       32 px pills, the chosen family a soft chip with a thin ring; a tap brings that family to the strip's left edge. A tap on
+       a picture picks the mode as a family row does. On a computer the strip is not drawn and the rows stay (IM2 is the PC's
+       pick, not built here).
+     - POSITION & SCALE ON A PHONE (IP2 Big pad, tools at the thumb, boards inspector2/IP2-dark-phone, inspector3/IP2-light-phone):
+       today's panel, re-laid by a grid on its own elements. The numbers on top, each a 46 px box on the well (17 px at 600 in
+       the first ink), its axis a 24 px pill under it (lit: a soft chip with a thin ring); the move pad under them 164 px tall
+       across the page, on the well with a dot grid and its centre lines; and at the bottom, at the thumb, ONE well holding
+       the modes (Move, Rotate, Scale, Skew: each its drawing and its name, 52 px, the chosen one the paper chip in Dark and
+       the ink chip in Light, rule 41) and, past a hairline, the keyframe, easing and motion path tools 40 x 52. The names come
+       from js/inspector.js (data-name, the modes' own titles). The board's Parent chip in the head is not built: Parent stays
+       today's row under the panel. Rotate, Scale and Skew keep their own controls in the pad's place. PC: IP1, not built here.
+     - A CLIP'S CUSTOMISE SHAPE ON A PHONE (IK2 Actions first, one size pair, boards inspector2/IK2-dark-phone, inspector3/IK2r-
+       dark-phone and IK2r-light-phone): the header holds the keyframe and easing buttons beside the size origin (js/inspector.js
+       moves today's two up while the look is on, on a phone), each 40 px, the origin a soft chip when on; the aspect toggle is
+       not drawn there because it is now the LINK between Width and Height (rule 23; js/inspector.js builds it in the pair, the
+       same lock, so linked is still one strip that scales both and keeps the ratio). The body: the actions first (Free crop,
+       Crop to canvas, Reset when cropped) as 44 px buttons sharing the row, then the pair, each number a 46 px box with its
+       name under it and the 44 px link between them (linked: a soft chip with a thin ring), then today's strip or strips. On
+       a computer the link is not drawn and the header keeps its toggle (IK-REC there is not built here).
+     - EFFECTS WITH NONE ADDED YET (IF2 Recents in reach, boards inspector2/IF2-dark-phone, IF-REC-light-phone), every width: Add
+       Effect leads, and under it, after a small Recents, the layer's recent effects four to a row, each its picture (4:3,
+       9 px corners, the browser's own live tile) and its name 12 px in the second ink; a tap adds it by the browser's one add
+       path (js/inspector.js asks js/fx-browser.js: recents, thumbFor, addTo). Only while the layer has no effect; on a
+       computer a hover rings the picture. The audio side (IU2) is not built yet.
    NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock); with the preview Off nothing here is even fetched. */
 
 /* G1, every width: the paint */
@@ -194,4 +245,173 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .hex-input { grid-row: 4; grid-column: 6; text-align: right; }
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 4; grid-column: 5; }
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-recents { grid-row: 5; grid-column: 5 / -1; justify-content: flex-end; }
+}
+
+/* IR3 on a phone: Presets as two shelves, each led by its save tile */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows { gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-tools { position: relative; gap: 8px; margin: 0 0 4px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-tools::before { content: ''; position: absolute; left: 12px; top: 11px; width: 18px; height: 18px; background: var(--n-t2); pointer-events: none;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15 15l5 5'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='10.5' cy='10.5' r='6'/%3E%3Cpath d='M15 15l5 5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows .preset-search { box-sizing: border-box; height: 40px; padding: 0 12px 0 38px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-field); color: var(--n-t1); font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows .preset-search::placeholder { color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows .preset-search:focus { border-color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows .preset-chips > .preset-chip { box-sizing: border-box; display: inline-flex; align-items: center; height: 30px; padding: 0 13px; border: 1px solid var(--n-line-strong); border-radius: 999px; background: transparent; color: var(--n-t2); font-size: 13px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows .preset-chips > .preset-chip.on { background: var(--n-t1); border-color: transparent; color: var(--n-bg); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-sec { display: flex; align-items: center; height: 34px; margin: 8px 0 0; padding: 0; font-size: 13px; font-weight: 600; line-height: 1; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-sec ~ .preset-sec { margin-top: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .insp-preset-update { margin: 0 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: flex-start; gap: 8px; padding: 0 0 2px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf::-webkit-scrollbar { display: none; }
+  /* the save tile: the dashed box with the drawn plus, its words under it */
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fx-act { position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; width: 92px; height: auto; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; opacity: 1; color: var(--n-t1); font-size: 12px; font-weight: 600; line-height: 1.2; letter-spacing: 0; text-align: left; white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fx-act::before { content: ''; display: block; box-sizing: border-box; width: 100%; aspect-ratio: 5 / 4; border: 1px dashed var(--n-dash); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fx-act::after { content: ''; position: absolute; left: 35px; top: 25.8px; width: 22px; height: 22px; background: currentColor; pointer-events: none;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M12 5v14M5 12h14'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fx-act:disabled { color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fx-act:disabled::before { border-color: var(--n-line); }
+  /* a preset: its picture, its name and the line under it, the delete cross on the picture's corner */
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row { position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 92px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row:active { background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-thumb { flex: none; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 5 / 4; border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row:not(:has(> .fxp-thumb))::before { content: ''; display: block; width: 100%; aspect-ratio: 5 / 4; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row .fxp-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 1.15; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row .fxp-name::after { content: ''; position: absolute; inset: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row .fxp-desc { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 400; line-height: 1.1; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-del { position: absolute; top: -4px; right: -4px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-del::before { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: rgba(0, 0, 0, .6); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-del > svg { position: relative; width: 16px; height: 16px; }
+}
+
+/* IE2 on a phone: the easing graph beside its named list, the kind of curve one track over them */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .es-inline) { overflow-y: auto; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-body > .es-inline { flex: none; display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 8px 10px; align-items: start; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-main { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side { grid-row: 1; grid-column: 1 / -1; flex: none; display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 0; width: auto; min-width: 0; margin: -4px -6px -4px 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-car-label { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 0; width: auto; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-loop { box-sizing: border-box; width: 40px; height: 40px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-loop.on { background: var(--n-chip); color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-clip.is-armed { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams { grid-row: 2; grid-column: 1 / -1; box-sizing: border-box; display: flex; width: 100%; max-width: none; height: 40px; gap: 2px; padding: 3px; margin: 0; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam { flex: 1 1 0; min-width: 0; height: 100%; flex-direction: row; gap: 6px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam > canvas { display: block; flex: none; width: 27px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam > .es-fam-lbl { font-size: 13.5px; font-weight: 600; line-height: 1; letter-spacing: 0; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam.on > .es-fam-lbl { color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-graph { grid-row: 3; grid-column: 1; box-sizing: border-box; flex: none; width: 196px; height: 196px; min-height: 0; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-graph > .es-canvas { box-sizing: border-box; width: 196px; height: 196px; max-width: none; max-height: none; border: 1px solid var(--n-line); border-radius: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets { grid-row: 3; grid-column: 2; display: flex; flex-direction: column; gap: 2px; width: auto; max-width: none; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset { box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; height: 31px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13.5px; font-weight: 500; line-height: 1; text-align: left; white-space: nowrap; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset::after { content: attr(title); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset > canvas { flex: none; width: 27px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset.on { background: var(--n-s3); border-color: var(--n-line-strong); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+}
+
+/* IM3 on a phone: Mixing as one filmstrip of every mode, the families' names under it; on a computer today's family rows */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-film { display: none; }
+}
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .blend-film) > .blend-cat { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-film { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 10px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-strip { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 14px; margin: 0 -4px; padding: 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-strip::-webkit-scrollbar { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fg { flex: none; display: flex; flex-direction: column; gap: 7px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gl { display: block; height: 12px; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--n-t3); white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fgr { display: flex; gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff { flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 80px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t2); text-align: left; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp { position: relative; display: block; height: 100px; border-radius: 8px; overflow: hidden; isolation: isolate; background: #000; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > i { position: absolute; display: block; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-sky { inset: 0; background: linear-gradient(180deg, #2c3c64 0%, #7a587a 42%, #e08a5f 72%, #f2b06a 100%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-sun { left: 30%; top: 46%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: #fcd99c; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-hills { left: 0; right: 0; bottom: 0; height: 44%; background: #1b1522; clip-path: polygon(0 40%, 30% 6%, 58% 44%, 82% 12%, 100% 34%, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-disc { left: 58%; top: 18%; width: 26%; aspect-ratio: 1; border-radius: 50%; background: #e2509a; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-include"] > :is(.b-sun, .b-hills, .b-disc) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-include"] > .b-sky { -webkit-mask: radial-gradient(circle at 71% 31%, #000 0 13%, transparent 13.5%); mask: radial-gradient(circle at 71% 31%, #000 0 13%, transparent 13.5%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-exclude"] > .b-disc { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-exclude"] > .b-sky { -webkit-mask: radial-gradient(circle at 71% 31%, transparent 0 13%, #000 13.5%); mask: radial-gradient(circle at 71% 31%, transparent 0 13%, #000 13.5%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fn { display: block; min-height: 29px; font-size: 12px; font-weight: 500; line-height: 1.2; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fp { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fn { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump::-webkit-scrollbar { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button { flex: none; box-sizing: border-box; height: 32px; padding: 0 11px; border: 0; border-radius: 999px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+}
+
+/* IP2 on a phone: Position & scale with the numbers on top, the big pad, and the tools at the thumb in one well */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 12px 0; align-items: stretch; padding: 2px 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode)::before { content: ''; grid-row: 2; grid-column: 1 / -1; box-sizing: border-box; background: var(--n-well); border: 1px solid var(--n-line); border-radius: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-center { grid-row: 1; grid-column: 1 / -1; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right { grid-row: 2; grid-column: 1; display: flex; flex-direction: row; align-items: center; justify-content: stretch; gap: 2px; min-width: 0; padding: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left { position: relative; grid-row: 2; grid-column: 2; display: flex; flex-direction: row; align-items: center; justify-content: flex-end; gap: 0; padding: 4px 4px 4px 9px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left::before { content: ''; position: absolute; left: 4px; top: 50%; width: 1px; height: 30px; margin-top: -15px; background: var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode { box-sizing: border-box; flex: 1 1 0; min-width: 0; width: auto; height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode::after { content: attr(data-name); font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode > svg { width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode.on :is(svg, svg *) { color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > button { box-sizing: border-box; flex: none; width: 40px; height: 52px; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > button > svg { width: 19px; height: 19px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > .mt-kf:is(.active, .here) { color: var(--n-key); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > button.on { background: var(--n-chip); color: var(--n-t1); }
+  /* the numbers: each a 46 px box on the well, its axis a 24 px pill under it (lit: a soft chip with a thin ring) */
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-values { gap: 6px; align-items: flex-start; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox { gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-val { order: 0; box-sizing: border-box; height: 46px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-well); color: var(--n-t1); font-size: 17px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-lab { order: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-axis { box-sizing: border-box; display: grid; place-items: center; height: 24px; min-width: 30px; margin: 0; padding: 0 10px; border-radius: 999px; background: transparent; color: var(--n-t3); font-size: 12px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-axis.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  /* the big pad: 164 px on the well, a dot grid with its centre lines, the drawn mark in the middle */
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-control > .mt-trackpad { box-sizing: border-box; flex: none; height: 164px; min-height: 164px; border: 1px solid var(--n-line); border-radius: 12px;
+    background-color: var(--n-well);
+    background-image: linear-gradient(var(--n-line-strong), var(--n-line-strong)), linear-gradient(var(--n-line-strong), var(--n-line-strong)), radial-gradient(circle, var(--n-tick) 1px, transparent 1.4px);
+    background-size: 1px calc(100% - 28px), calc(100% - 28px) 1px, 20px 20px; background-position: center, center, center; background-repeat: no-repeat, no-repeat, repeat; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-control > .mt-trackpad::before,
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-control > .mt-trackpad::after { border-color: var(--n-t3); }
+}
+
+/* IK2 on a phone: a clip's Customise Shape, its actions first, then one size pair with the link between Width and Height */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-boxes > .es-link { display: none; }
+}
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow { gap: 0; align-items: center; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > .es-aspect { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > button { box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; opacity: 1; color: var(--n-t2); font-size: 15px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > button > svg { width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > button.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > .mt-kf:is(.active, .here) { color: var(--n-key); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > .mt-dim { color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media > .es-body { display: flex; flex-direction: column; gap: 14px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media > .es-body > .mt-rail-left:empty { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center > .es-crop-tools { order: -1; display: flex; gap: 8px; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-crop-tools > .btn { box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 6px; margin: 0; padding: 0 8px; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-s2); box-shadow: none; color: var(--n-t1); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-crop-tools > .btn > svg { flex: none; width: 18px; height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); align-items: start; gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link { box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 46px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link > svg { width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox { min-width: 0; gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox > .mt-vbox-val { order: 0; box-sizing: border-box; height: 46px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-well); color: var(--n-t1); font-size: 17px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox > .mt-vbox-lab { order: 1; font-size: 12px; color: var(--n-t3); }
+}
+
+/* IF2, every width: Effects with none added yet, Add Effect leading and the recent effects one tap away under it */
+html:root[data-ui="LOOK"][data-theme] #inspector .fx-recents { display: flex; flex-direction: column; gap: 8px; margin: 12px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector .fx-recents-head { display: flex; align-items: center; height: 26px; font-size: 13px; font-weight: 600; line-height: 1; color: var(--n-t2); white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #inspector .fx-recents-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent { box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t2); text-align: left; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent > .fxb-thumb { flex: none; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 9px; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent > .fx-recent-name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 500; line-height: 1.15; color: var(--n-t2); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent:hover > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3px var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent:hover > .fx-recent-name { color: var(--n-t1); }
 }

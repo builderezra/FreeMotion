@@ -1038,7 +1038,10 @@ window.FM = window.FM || {};
     FM._addSheetClose = closeAdd;   // suite seam (queue 773)
     if (addFab) addFab.addEventListener('click', function () { addSheet.classList.contains('open') ? closeAdd() : openAdd(); });
     if (addGrab) addGrab.addEventListener('click', function () { if (addSheet._swiped) { addSheet._swiped = false; return; } closeAdd(); });
-    if (addSheet) makeSwipeDown(addSheet, addGrab, closeAdd, null);
+    /* #1255 A2r: under the new look the sheet's groups scroll up and down (js/addmenu.js, .addmenu-body--groups), so a finger that
+       pulls down while they are scrolled scrolls them back first, and only once they are at their top does a pull close the sheet
+       (the grab line always does). With today's pages there are no groups, so the pull closes it from anywhere, as before. */
+    if (addSheet) makeSwipeDown(addSheet, addGrab, closeAdd, function () { return addSheet.querySelector('.addmenu-body--groups'); });
 
     // The Add sheet now hosts the shared Add menu (same component the PC inspector uses when
     // nothing is selected). Tabs open a sub-section; the quick-add rail adds instantly; X closes.

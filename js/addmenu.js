@@ -576,6 +576,95 @@ window.FM = window.FM || {};
   var _startTab = null;   // set by openTab() so a keyboard shortcut can jump straight to a tab
   var _ownTab = null, _ownPage = {};   // a menu drawn with opts.tabs (Simple's Clips › Extras): its own open tab and pages, never Full's
 
+  /* ---- #1255 A2r: THE PHONE SHEET UNDER THE NEW LOOK SHOWS LABELLED GROUPS, NOT PAGES ------------------------------------------
+   * 1255-PICKS.md 3.4, FINAL: "Phone A2r on every tab"; his words "the whole a2r row is good" (21 Nov) and "My pick A2R dark. Yeah,
+   * that looks good as heck." (24 Nov). The boards (add/A2r, A2ra, A2rm, A2rt; A2r2 with Templates icon 1) lay a tab out as groups
+   * one under another, each with a small label over a row of tiles, where today's sheet pages its tiles sideways with dots.
+   * Each group is [its label, the labels of the tab's own buttons it holds], or A2R_LIB for the tab's library (his imports, his
+   * templates), which is counted beside its label. A button this table does not name still shows, in the last group of buttons,
+   * so a tile added later can never drop out of the menu (rule 1, keep every function). Shape is not here: its board (A2rs) keeps
+   * its tiles paged under one label (Basic shapes, and the page it is on), which drawBody adds over today's pages. Only Full's own
+   * sheet (never a menu drawn with its own opts.tabs), only under the look, and only on the phone sheet; with the look off nothing
+   * below is reached.
+   * A library group may say what it holds when it is EMPTY (rule 14: a state, never a how-to; his answers of 1 Dec):
+   *   importWith  the tab's own import button, drawn as the board's dashed box (A2ra): the same option, through the same makeCard,
+   *               so a tap runs the very same import as the tile above it, and its words stay the action's own;
+   *   otherwise   the one state line None yet.
+   * help names the feature's lesson (tutorials/): a "?" at the end of the group's label shows that lesson HERE, in the sheet, with
+   * a back button, as the camera's "?" shows its lesson in the panel (js/inspector.js camHelp); own is the line it opens on at once
+   * (and keeps if the lesson cannot load), the board's own sentence. */
+  var A2R_LIB = '*';
+  var A2R = {
+    object: [['Write & draw', ['Text', 'Captions', 'Sketching']], ['Shape & group', ['Custom shape', 'New group', 'Custom elements']], ['Scene', ['Camera', 'Controller', 'Adjustment']]],
+    media: [['', ['Import media', 'Sample clip', 'Ask & edit']], ['Your media', A2R_LIB]],
+    audio: [['From you', ['Import audio', 'Record voice…']], ['Library', ['Sound effects']], ['Your audio', A2R_LIB, { importWith: 'Import audio' }]],
+    template: [['Your templates', A2R_LIB, { help: '18-templates.md', title: 'How templates work', own: 'Templates are ready-made projects. Tap one to add it, then swap in your own clips and text.' }]],
+  };
+  function a2rLib(o) { return !!(o && (o.mid || o.templateId)); }
+  /* the lesson page a group's "?" opens, in place of the groups: back, its title, then the lesson (FM.tutorials, createElement and
+     textContent only); it opens on its own line at once, and the lesson replaces that line when it arrives */
+  function a2rHelpPage(help, back) {
+    var page = document.createElement('div'); page.className = 'am-help';
+    var row = document.createElement('div'); row.className = 'cs-backrow am-help-row';
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'cs-backbtn am-help-back'; b.textContent = '‹';
+    b.setAttribute('aria-label', 'Back');
+    b.addEventListener('click', back);
+    var t = document.createElement('div'); t.className = 'am-help-title'; t.textContent = help.title || '';
+    row.appendChild(b); row.appendChild(t); page.appendChild(row);
+    var body = document.createElement('div'); body.className = 'cs-helpbody am-help-body';
+    var art = document.createElement('div'); art.className = 'cs-lesson am-help-lesson';
+    var p = document.createElement('p'); p.className = 'tut-intro am-help-own'; p.textContent = help.own || '';
+    art.appendChild(p); body.appendChild(art); page.appendChild(body);
+    if (FM.tutorials && FM.tutorials.load && FM.tutorials.render) FM.tutorials.load(help.help).then(function (src) { if (art.isConnected) FM.tutorials.render(src, art); }, function () {});
+    return page;
+  }
+  /* The groups for one tab, each tile made by the menu's own makeCard(o, i) with i its place in the whole tab (its tint follows
+     that place, as on a page). Built with textContent: a label is the app's words, a count a number. onHelp(group) opens a "?". */
+  function a2rGroups(spec, opts, makeCard, key, onHelp) {
+    var groups = spec.map(function (g) { return { label: g[0], lib: g[1] === A2R_LIB, names: g[1] === A2R_LIB ? [] : g[1], extra: g[2] || {}, items: [] }; });
+    opts.forEach(function (o, i) {
+      var at = -1, k;
+      for (k = 0; k < groups.length && at < 0; k++) if (groups[k].lib ? a2rLib(o) : groups[k].names.indexOf(o.label) >= 0) at = k;
+      for (k = groups.length - 1; k >= 0 && at < 0; k--) if (!groups[k].lib && !a2rLib(o)) at = k;
+      if (at < 0) at = groups.length - 1;
+      groups[at].items.push({ o: o, i: i });
+    });
+    var list = document.createElement('div'); list.className = 'am-groups';
+    list.dataset.tab = key || '';   // the tab's own layout, where its board draws one (Media's Import row, add.css)
+    groups.forEach(function (g) {
+      var sec = document.createElement('section'); sec.className = 'am-grp' + (g.lib ? ' am-grp--lib' : '');
+      if (g.label) {
+        var head = document.createElement('div'); head.className = 'am-grp-label';
+        var nm = document.createElement('span'); nm.className = 'am-grp-name'; nm.textContent = g.label; head.appendChild(nm);
+        if (g.lib) { var n = document.createElement('span'); n.className = 'am-grp-count'; n.textContent = String(g.items.length); head.appendChild(n); }
+        if (g.extra.help && onHelp && !g.items.length) {   // only while it holds nothing: the board with templates draws no "?"
+          var q = document.createElement('button'); q.type = 'button'; q.className = 'am-help-q'; q.textContent = '?';
+          q.setAttribute('aria-label', g.extra.title || 'Help');
+          q.addEventListener('click', function (ev) { ev.stopPropagation(); onHelp(g.extra); });
+          head.appendChild(q);
+        }
+        sec.appendChild(head);
+      }
+      var imp = g.lib && !g.items.length && g.extra.importWith ? opts.filter(function (o) { return o.label === g.extra.importWith; })[0] : null;
+      if (imp) {
+        /* the board's dashed box IS the tab's own import button: the same option through the same makeCard, so one code path */
+        var box = makeCard(imp, opts.indexOf(imp));
+        box.classList.add('am-lib-import');
+        sec.appendChild(box);
+      } else if (g.lib && !g.items.length) {
+        /* a state, never a how-to (rule 14): the hint that stood here ("Your imports show up here") went on his answer of 1 Dec */
+        var le = document.createElement('div'); le.className = 'am-lib-empty'; le.textContent = 'None yet';
+        sec.appendChild(le);
+      } else {
+        var grid = document.createElement('div'); grid.className = 'am-grp-grid' + (g.lib ? ' am-grp-grid--pics' : '');
+        g.items.forEach(function (it) { grid.appendChild(makeCard(it.o, it.i)); });
+        sec.appendChild(grid);
+      }
+      list.appendChild(sec);
+    });
+    return list;
+  }
+
   /* ---- QUEUE 51: the menu reopens on the tab you left it on --------------------------------------
    * Ezra: "whatever i had open last in the add section should re open, like if i add a shape then
    * exit out of editing the shape it should still have the shape section open."
@@ -678,6 +767,18 @@ window.FM = window.FM || {};
       if (r._amRedraw && r._amDemo !== on) r._amRedraw();
     });
   });
+  /* #1255 A2r: the look that is ON ('' = today's), as index.html's FM.newLook.on() says it (never a look only chosen whose stylesheet
+     has not arrived). A change of look ('fm-look', from index.html) redraws a phone sheet drawn under the other one, exactly as Demo
+     mode reaches a menu already on screen above: one listener, subscribed once, and only a menu drawn under the other value moves. */
+  function lookOn() { return (FM.newLook && FM.newLook.on && FM.newLook.on()) || ''; }
+  try {
+    window.addEventListener('fm-look', function () {
+      var on = lookOn();
+      [].forEach.call(document.querySelectorAll('.addmenu--sheet'), function (r) {
+        if (r._amRedraw && r._amLook !== on) r._amRedraw();
+      });
+    });
+  } catch (e) {}
 
   /* Queue 145 — Ezra: "you can add colour to all the sub section buttons".
    * A CURATED ring rather than a colour per item, and rather than a hash of the label. Per-item
@@ -1048,6 +1149,13 @@ window.FM = window.FM || {};
         bodyEl.innerHTML = '';
         pinnedEl.innerHTML = '';
         pinnedEl.classList.remove('is-on');
+        /* #1255 A2r: Full's phone sheet under the new look (see A2R above), asked at every draw because the look can change under
+           a menu on screen; what was on is kept for the 'fm-look' listener */
+        var a2rOn = variant === 'sheet' && !own && !!lookOn();
+        if (!a2rOn) root._a2rHelp = null;   // a lesson opened by a group's "?" is A2r's own; it never outlives the look
+        root.classList.toggle('addmenu--a2r', a2rOn);
+        root._amLook = lookOn();
+        bodyEl.classList.remove('addmenu-body--groups');
         // queue 963: measured with the words ON (so the answer cannot depend on the last answer), then set for this size
         var tabsIco0 = root.classList.contains('addmenu--tabs-ico');
         root.classList.remove('addmenu--tabs-ico');
@@ -1055,6 +1163,7 @@ window.FM = window.FM || {};
         if (tabsIco0 !== root.classList.contains('addmenu--tabs-ico')) placeGlint();   // the open tab's ring is fitted to its size
         var tab = tabs.filter(function (t) { return t.key === active; })[0] || tabs[0];
         var opts = typeof tab.options === 'function' ? tab.options() : (tab.options || []);   // Elements/Templates lists are live
+        var tabOpts = opts;   // #1255 A2r: the whole list, before Media and Audio split their own buttons off below
         /* WHICH ONES ARE PINNED: the tab's own actions, i.e. everything that is NOT a library tile.
            `mid` is the discriminator and it is the real one — it is the media-library id, so a card
            either came from his library or it is one of the buttons the tab ships with. No name list to
@@ -1072,7 +1181,7 @@ window.FM = window.FM || {};
            are measured against. Breaking the invariant for one case would have left it true for four
            tabs and false for the fifth, which is how a layout rule quietly stops being a rule. One
            page, no dots, same boxes as everything else. */
-        if (opts.length === 1 && opts[0].emptyPanel) {
+        if (opts.length === 1 && opts[0].emptyPanel && !(a2rOn && A2R[tab.key])) {   // #1255 A2r: its group says None yet, with a "?"
           var epPager = document.createElement('div'); epPager.className = 'addmenu-pager';
           var epPage = document.createElement('div'); epPage.className = 'addmenu-page';
           epPage.appendChild(emptyPanel(opts[0].emptyPanel));
@@ -1125,7 +1234,8 @@ window.FM = window.FM || {};
           // Elements gets the quieter plate (queue 210) — his "backdrop more subtle", applied per
           // TAB rather than per card so the whole tab reads as one family.
           var soft = tab.key === 'object' ? ' addmenu-card--soft' : '';
-          var c = card(o, 'addmenu-card' + (iconOnly ? ' addmenu-card--ico' : '') + soft, iconOnly, tint);
+          /* #1255 A2rs: under the look the phone sheet's shapes carry their names under their drawings (the board's named tiles) */
+          var c = card(o, 'addmenu-card' + (iconOnly ? ' addmenu-card--ico' : '') + soft, iconOnly && !a2rOn, tint);
           c.addEventListener('click', function () { if (!c._longPressed) { o.add(); after(); } c._longPressed = false; });
           if (o.elementId) c.addEventListener('contextmenu', function (ev) {   // desktop: right-click removes a saved element
             ev.preventDefault();
@@ -1145,6 +1255,20 @@ window.FM = window.FM || {};
             ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { c.addEventListener(ev, cancel); });
           }
           return c;
+        }
+        /* #1255 A2r: under the new look Full's phone sheet draws this tab as labelled groups, one under another, and no pages (no
+           pager, no dots, no pinned strip: Media's and Audio's own buttons are the first groups). The tiles are makeCard's, so a
+           tap adds and closes exactly as on a page, and a library tile still forgets itself on a long press. */
+        if (a2rOn && A2R[tab.key]) {
+          pinnedOpts = [];
+          bodyEl.classList.remove('addmenu-body--lib');
+          bodyEl.classList.add('addmenu-body--groups');
+          /* a group's "?" shows its lesson here until its back button (or another tab) puts the groups back */
+          var a2rHelp = root._a2rHelp && root._a2rHelp.tab === tab.key ? root._a2rHelp.help : null;
+          if (a2rHelp) { bodyEl.appendChild(a2rHelpPage(a2rHelp, function () { root._a2rHelp = null; drawBody(); })); return; }
+          bodyEl.appendChild(a2rGroups(A2R[tab.key], tabOpts.filter(function (o) { return !o.emptyPanel; }), makeCard, tab.key,
+            function (help) { root._a2rHelp = { tab: tab.key, help: help }; drawBody(); }));
+          return;
         }
         // The grid PAGES HORIZONTALLY (swipe sideways) with page dots — not a vertical scroll.
         /* The Elements tab used to get its own search field and scrolling list, because every saved
@@ -1326,10 +1450,21 @@ window.FM = window.FM || {};
           else if (pageOpts.length >= 1) grid.classList.add('addmenu-grid--fill', 'addmenu-grid--cols2');
           page.appendChild(grid); pager.appendChild(page);
         }
+        /* #1255 A2rs: under the look the phone sheet's Shape tab has its label over the pages, Basic shapes and the page it is on
+           (Page 2 of 5), kept up to date as the pages turn (markDots below) */
+        var a2rPage = null;
+        if (a2rOn && tab.key === 'shape') {
+          var shHead = document.createElement('div'); shHead.className = 'am-grp-label am-shape-head';
+          var shName = document.createElement('span'); shName.className = 'am-grp-name'; shName.textContent = 'Basic shapes';
+          a2rPage = document.createElement('span'); a2rPage.className = 'am-grp-count am-page-count';
+          shHead.appendChild(shName); shHead.appendChild(a2rPage);
+          bodyEl.appendChild(shHead);
+        }
         bodyEl.appendChild(pager);
         var pageCount = Math.max(1, Math.ceil(opts.length / perPage));
         // QUEUE 51: come back to the page of this tab you were last on, not always page 1.
         var startPage = Math.min(remdPage(active), pageCount - 1);
+        if (a2rPage) a2rPage.textContent = 'Page ' + (startPage + 1) + ' of ' + pageCount;
         /* A fresh pager starts at scrollLeft 0, and the browser fires a scroll event of its own while
          * scroll-snap settles the new content. That event used to reach the listener below and write
          * "page 1" over the page we were about to restore — measured: the memory read back
@@ -1381,6 +1516,7 @@ window.FM = window.FM || {};
           var markDots = function (idx) {
             var ds = dots.querySelectorAll('.addmenu-dot');
             for (var k = 0; k < ds.length; k++) ds[k].classList.toggle('on', k === idx);
+            if (a2rPage) a2rPage.textContent = 'Page ' + (idx + 1) + ' of ' + pageCount;   // #1255 A2rs
           };
           var curPage = function () { return Math.round(pager.scrollLeft / Math.max(1, pager.clientWidth)); };
           /* A direct scrollLeft, not scrollTo({behavior:'smooth'}): the strip carries
@@ -1459,6 +1595,7 @@ window.FM = window.FM || {};
         tb.className = 'addmenu-tab' + (t.key === active ? ' active' : ''); tb.dataset.key = t.key;
         tb.innerHTML = '<span class="addmenu-ic">' + t.icon + '</span><span class="addmenu-lbl">' + t.label + '</span>';
         tb.addEventListener('click', function () {
+          root._a2rHelp = null;   // #1255 A2r: a lesson opened by a group's "?" belongs to its tab
           active = t.key;
           remTab(active);   // QUEUE 51 — this is the only place a tab is chosen by hand
           var all = tabsEl.querySelectorAll('.addmenu-tab');
