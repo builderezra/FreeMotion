@@ -74,3 +74,5 @@ html:root[data-ui="light"][data-theme] {
 html:root[data-ui="light"][data-theme] { --n-dash: rgba(30, 26, 21, .38); }
 /* Position & scale's move pad on a phone (IP2, tools/look/layout/inspector.css): the dots of its grid */
 html:root[data-ui="light"][data-theme] { --n-tick: rgba(30, 26, 21, .18); }
+/* Speed's dial (IS3, tools/look/layout/inspector.css): its arc track, 3:1 on the paper (rule 12) */
+html:root[data-ui="light"][data-theme] { --n-dial-track: #9b8f80; }

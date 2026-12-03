@@ -67,3 +67,5 @@ html:root[data-ui="cutline"][data-theme] {
 html:root[data-ui="cutline"][data-theme] { --n-dash: rgba(245, 240, 232, .34); }
 /* Position & scale's move pad on a phone (IP2, tools/look/layout/inspector.css): the dots of its grid */
 html:root[data-ui="cutline"][data-theme] { --n-tick: rgba(245, 240, 232, .16); }
+/* Speed's dial (IS3, tools/look/layout/inspector.css): its arc track, 3:1 on the panel (rule 12) */
+html:root[data-ui="cutline"][data-theme] { --n-dial-track: #6e665d; }

@@ -202547,6 +202547,73 @@
     if (fails.length) throw new Error(fails.join(' ¦ ') + ' ¦ WHERE IT MOVED: ' + said('380') + ' ' + said('1280'));
   });
 
+  /* #1272 (1 Dec): the Full → Simple glide flies its whole 320 ms at 1280. js/timeline.js's panel ResizeObserver rebuilt Simple 60 ms
+     after the switch resized the panel (Full wears #970's band, Simple does not), and any rebuild lands the morph (js/editor-morph.js
+     hook(): FM.timeline.onRebuilt), so it landed 75 to 90 ms into its flight. The flight is timed from play() to the first frame with
+     no morph live, and every rebuild in between is named by its caller. CONTROL 1: the panel's height really changes between the
+     editors here, so the observer has a resize to see. CONTROL 2: a rebuild in mid-flight does land it, and this reading sees that (a
+     reading that never sees an early landing would pass a broken tree). */
+  test('simple P3 · the Full → Simple glide at 1280 flies its whole 320 ms through the cog: no timeline rebuild lands it early (#1272: the panel’s resize rebuilt Simple 60 ms after the switch and landed it 75 to 90 ms in); CONTROL: the panel’s height changes between the editors, and a rebuild in mid-flight is seen to land it', async function () {
+    smNeedP2();
+    const pair0 = sm3Pair.get(), EM = FM.editorMorph;
+    if (!EM || typeof EM.play !== 'function' || typeof EM.live !== 'function') throw new Error('setup: FM.editorMorph has no play or live');
+    const frame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 100); });
+    const n1 = x => (x == null || !isFinite(x)) ? 'none' : String(Math.round(x));
+    /* one switch to Simple through the cog, timed from play() (the boxes start to fly) to the first frame with no morph live; every
+       FM.timeline.rebuild in flight with its time and the line that called it. midAt: a rebuild of the test's own that many ms in. */
+    const flight = async function (midAt) {
+      const out = { tPlay: null, ms: null, rebuilds: [] };
+      const play0 = EM.play, rb0 = FM.timeline.rebuild;
+      EM.play = function () { const ok = play0.apply(this, arguments); try { if (ok && out.tPlay == null) out.tPlay = performance.now(); } catch (e) {} return ok; };
+      FM.timeline.rebuild = function () {
+        try {
+          if (out.tPlay != null && EM.live()) {
+            const s = String(new Error().stack || '').split('\n');
+            out.rebuilds.push(n1(performance.now() - out.tPlay) + ' ms (' + String(s[2] || '?').trim().replace(/^at /, '').slice(0, 90) + ')');
+          }
+        } catch (e) {}
+        return rb0.apply(this, arguments);
+      };
+      try {
+        const m = await sm3CogTo('simple');
+        if (!m || out.tPlay == null) throw new Error('setup: no morph played on the switch to Simple through the cog (#ed-morph ' + (m ? 'shown' : 'never shown') + ', play() ' + (out.tPlay == null ? 'never said yes' : 'ran') + ')');
+        let mid = false;
+        while (EM.live() && performance.now() - out.tPlay < 1500) {
+          if (midAt != null && !mid && performance.now() - out.tPlay >= midAt) { mid = true; FM.timeline.rebuild(); continue; }
+          await frame();
+        }
+        out.ms = performance.now() - out.tPlay;
+      } finally { EM.play = play0; FM.timeline.rebuild = rb0; }
+      return out;
+    };
+    try {
+      await atWideWidth(async function () {
+        await smP2(sm3Proj, async function (v) {
+          FM.selectLayer(null); FM.refreshAll(); await v.sleep(150);
+          const panel = document.getElementById('timeline-panel');
+          const hFull = panel.getBoundingClientRect().height;
+          const a = await flight(null);
+          const left = await sm3Landed('1280');
+          const hSimple = panel.getBoundingClientRect().height;
+          const fails = [];
+          if (!(a.ms >= SM3_MS - 40)) fails.push('the morph landed ' + n1(a.ms) + ' ms into its ' + SM3_MS + ' ms flight' + (a.rebuilds.length ? ', after a timeline rebuild at ' + a.rebuilds.join('; ') : ' (no timeline rebuild in flight)'));
+          if (left) fails.push(left);
+          /* CONTROL 1 */
+          if (!(Math.abs(hSimple - hFull) >= 1)) fails.push('CONTROL: the timeline panel is ' + n1(hFull) + ' px tall in Full and ' + n1(hSimple) + ' px in Simple, so its observer had no resize to see at this width');
+          /* CONTROL 2: back to Full, then the same switch with a rebuild 100 ms into the flight */
+          await sm3CogTo('full');
+          const back = await sm3Landed('1280, back to Full');
+          if (back) throw new Error('setup: ' + back);
+          FM.selectLayer(null); FM.refreshAll(); await v.sleep(150);
+          const b = await flight(100);
+          await sm3Landed('1280, the control');
+          if (!(b.ms < SM3_MS - 100)) fails.push('CONTROL: a rebuild 100 ms into the flight did not land the morph (it flew ' + n1(b.ms) + ' ms), so this reading cannot see an early landing');
+          if (fails.length) throw new Error(fails.join(' ¦ '));
+        }, { full: true, time: 1.5 });
+      }, 1280);
+    } finally { sm3Pair.put(pair0); }
+  });
+
   /* Simple → Full, as he does it, and FULL UNCHANGED (§0.4, FU7): the boxes fly back from Simple to their Full rows, Simple's own
      timeline is shown fading out on the way, and Full's layout record after the trip equals the one before it. CONTROL: the record
      sees a clip moved by 0.1 s, so “equal” is a finding.
@@ -219780,6 +219847,60 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
+  /* #1255 MVO2's Voice list (2 Dec, his "Look at this mess", an iPhone in the new dark look): every row after the first was a sliver,
+     the picture a strip and the names cut in half. The list itself is the grid, it has a height of its own, and a tile's overflow:
+     hidden lets it shrink to nothing, so auto rows shared the list's own height out between them; the dashed Save tile (96 px at
+     least) propped the first row up. Read on the sheet (390 × 844) and on B4r's panel (1280 × 800), Dark and Light: no voice tile is
+     cut short of what it holds. CONTROL: a tile squashed by hand is flagged, so the reading can see the squash. */
+  test('1255 effects · under the new look the Voice list in the audio browser keeps every voice tile whole on a 390 × 844 phone and a 1280 × 800 computer, in Dark and in Light: no tile is cut short of its picture and its name, the rows run on into the list’s own scroll instead of sharing its height out (every row after the first was a sliver); CONTROL: a tile squashed by hand is flagged', async function () {
+    const _isoK = isoKeep(); try {
+    const H = home1255, E = editor1255, bad = [], root = document.getElementById('afx-browser');
+    if (!root || !FM.audioFxBrowser) throw new Error('setup: there is no #afx-browser or FM.audioFxBrowser in the page');
+    const was = await E.enter(), saved = FM.scene;
+    /* a tile is cut short when what it holds is taller than it (its overflow is hidden), or its name ends below it */
+    const whole = function (view, who) {
+      const tiles = [].slice.call(view.querySelectorAll('.afxb-voice-tile')).filter(function (t) { return t.getClientRects().length; });
+      if (tiles.length < 9) throw new Error('setup: ' + who + 'the Voice list shows ' + tiles.length + ' tiles, too few to run past its height');
+      const cut = tiles.filter(function (t) {
+        const name = t.querySelector('.fxb-tile-name'), r = t.getBoundingClientRect();
+        return t.scrollHeight > t.clientHeight + 1 || !name || name.getBoundingClientRect().bottom > r.bottom + 0.5 || r.height < 40;
+      });
+      return { n: tiles.length, cut: cut.map(function (t) { return ((t.querySelector('.fxb-tile-name') || {}).textContent || '?').trim() + ' ' + Math.round(t.getBoundingClientRect().height) + ' px tall'; }) };
+    };
+    try {
+      const song = await hbAudScene([], 4);
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            FM.audioFxBrowser.open(FM.layerById(FM.scene, song.id)); await sleep(450);
+            if (root.classList.contains('hidden')) throw new Error('setup: ' + who + 'the audio effects browser did not open on a song');
+            const banner = root.querySelector('.afxb-banner[data-cat="voice"]');
+            if (!banner) throw new Error('setup: ' + who + 'the audio browser has no Voice card');
+            attached(banner, 'the Voice card').click(); await sleep(350);
+            const view = root.querySelector('.fxb-catview');
+            if (!view) throw new Error('setup: ' + who + 'the Voice card opened nothing');
+            const v = whole(view, who);
+            if (v.cut.length) bad.push(who + v.cut.length + ' of ' + v.n + ' voice tiles are cut short (' + v.cut.slice(0, 4).join(', ') + ')');
+            /* CONTROL: a tile squashed by hand is flagged */
+            const t0 = view.querySelector('.afxb-voice-tile'), h0 = t0.style.height;
+            t0.style.height = '20px';
+            try { if (!whole(view, who).cut.length) throw new Error('CONTROL: ' + who + 'a voice tile squashed to 20 px is not flagged, so this reading cannot see the squash'); }
+            finally { t0.style.height = h0; }
+            FM.audioFxBrowser.close(); await sleep(250);
+          }
+        });
+      }
+    } finally {
+      try { FM.audioFxBrowser.close(); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
   test('1255 audio · under the new look inside an audio category on a 390 × 844 phone the tiles are MEQ2’s and MVO2’s, in Dark and in Light: EQ / Filter three across, each tile a card on the second surface in the hairline with 12 px corners; in Voice, Save this stack as a voice is the first tile, in the same row as the first voice and before it, dashed in the strong hairline in the second ink (CONTROL: with the look off the same probe reads today’s Save row above the voices, and fails it against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
     const T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { vid: null, root: null };
     let eqView = null, voView = null;
@@ -221494,6 +221615,405 @@
     } finally {
       try { if (stored) { if (kept == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept); } } catch (e) {}
       try { if (o.layer) o.layer.audioFx = []; if (FM.reconcileAudio) FM.reconcileAudio(); } catch (e) {}
+      await I.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* IS3 Speedometer (boards inspector2/IS3-dark-phone, inspector3/IS3-{light-phone,dark-desk,light-desk}): Speed open on a shape at 1x,
+   * on a 390 x 844 phone and on a 1280 x 800 computer ("the speedometer on both"). Then, in Light on the phone, a typed 200 and a
+   * drag to the 10x mark. The needle's angle is read from its own drawing, in the dial's units, counted from the right end.
+   * s69 (the reviewer's list, 2 Dec): the keyframe and easing buttons sit at the right end of the title row, as all four boards draw
+   * them, not alone on a near-blank row over the dial; the two solve buttons keep both names whole in the computer's narrow panel
+   * (they drop their drawings there); and on a VIDEO clip the Smooth slow-motion (frame blend) and Reverse (video + audio) switches
+   * are still there under the look, under the two playhead buttons, as IS3-dark-desk draws them. */
+  test('1255 inspector · under the new look Speed is IS3’s speedometer on a 390 × 844 phone and a 1280 × 800 computer, in Dark and in Light: a half-dial slider from 1 to 100000 % on a log scale, its arc track 6 px in the dial’s track colour and filled to the value in the first ink, the tenfold marks named 0.01× to 1000× with the one nearest the value in the first ink, the needle in the vermilion at the value’s angle on that scale (1× at 108 degrees), the typed value inside the dial in a 38 px box, the keyframe and easing buttons 44 px tall at the right end of the title row with the dial straight under it (no row holds only them), and Start at playhead and End at playhead named whole on 44 px buttons; on a video clip its Smooth slow-motion (frame blend) and Reverse (video + audio) switches are still there under the two playhead buttons; a typed 200 makes the clip 2× and turns the needle, and a drag to the 10× mark makes it 10× (CONTROL: with the look off the same probe reads today’s Speed ruler and no dial)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = inspector1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null }, ov = { layer: null };
+    const INK = {
+      cutline: { t1: 'rgb(245, 240, 232)', track: 'rgb(110, 102, 93)', accent: 'rgb(255, 90, 54)' },
+      light: { t1: 'rgb(30, 26, 21)', track: 'rgb(155, 143, 128)', accent: 'rgb(198, 60, 27)' },
+    };
+    const SWITCHES = ['Smooth slow-motion (frame blend)', 'Reverse (video + audio)'];
+    const angOf = function (pct) { return 180 * (1 - Math.log10(pct) / 5); };   // 1 % at the left end (180), 100000 % at the right (0)
+    /* a solve button's name, whole: the width its name takes in the button's own type, against the room the button gives it */
+    const whole = function (b) {
+      const s = document.createElement('span'), cs = getComputedStyle(b), ic = b.querySelector('svg');
+      s.textContent = b.getAttribute('data-name') || ''; s.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:nowrap';
+      b.appendChild(s); const tw = s.getBoundingClientRect().width; s.remove();
+      const icw = ic && getComputedStyle(ic).display !== 'none' ? ic.getBoundingClientRect().width + (parseFloat(cs.columnGap) || 0) : 0;
+      return tw <= b.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) - icw + 0.5;
+    };
+    const read = function () {
+      const root = document.getElementById('inspector'), panel = root && root.querySelector('.spd-panel');
+      if (!panel) throw new Error('setup: Speed shows no panel');
+      const dial = panel.querySelector('.spd-dial');
+      if (!dial) return { dial: false, ruler: Array.from(panel.querySelectorAll('.prop-row label')).some(function (l) { return l.textContent.trim() === 'Speed %'; }) };
+      const cs = function (e) { return getComputedStyle(e); };
+      const svg = dial.querySelector('svg'), trk = dial.querySelector('.spd-dial-track'), fill = dial.querySelector('.spd-dial-fill'), nd = dial.querySelector('.spd-dial-needle'), box = dial.querySelector('.spd-dial-box'), val = dial.querySelector('.spd-dial-val');
+      const labels = Array.from(dial.querySelectorAll('.spd-dial-label')), on = dial.querySelector('.spd-dial-label.on'), solves = Array.from(panel.querySelectorAll('.spd-solve'));
+      if (!svg || !trk || !fill || !nd || !box || !val || labels.length !== 6 || solves.length !== 2) throw new Error('setup: the dial shows ' + labels.length + ' marks and ' + solves.length + ' solve buttons, or misses its arc, needle or value');
+      /* the title (its words, not its button, which runs the row's width), the keyframe and easing buttons, and the row that holds them */
+      const back = root.querySelector('.cat-back'), kf = root.querySelector('.mt-kf'), ease = root.querySelector('.mt-ease');
+      if (!back || !kf || !ease) throw new Error('setup: Speed shows ' + (back ? 'a' : 'no') + ' title, ' + (kf ? 'a' : 'no') + ' keyframe button and ' + (ease ? 'an' : 'no') + ' easing button');
+      const row = kf.closest('.cat-head-row'), tr = document.createRange(); tr.selectNodeContents(back);
+      const bt = tr.getBoundingClientRect(), kr = kf.getBoundingClientRect(), er = ease.getBoundingClientRect();
+      const m = (String(nd.getAttribute('d')).match(/-?\d+(\.\d+)?/g) || []).map(Number);   // M x0 y0 L x1 y1
+      const said = function (e) { const c = String(getComputedStyle(e, '::after').content); return /attr\(\s*data-name\s*\)/.test(c) ? '"' + (e.getAttribute('data-name') || '') + '"' : c; };
+      const dr = dial.getBoundingClientRect(), br = box.getBoundingClientRect();
+      return {
+        dial: true, svg: svg, role: dial.getAttribute('role'), vmin: dial.getAttribute('aria-valuemin'), vmax: dial.getAttribute('aria-valuemax'), now: dial.getAttribute('aria-valuenow'),
+        trk: { w: cs(trk).strokeWidth, ink: cs(trk).stroke }, fill: { ink: cs(fill).stroke, d: fill.getAttribute('d') || '' },
+        words: labels.map(function (t) { return t.textContent; }), on: on ? { word: on.textContent, ink: cs(on).fill } : null,
+        needle: { ang: m.length >= 4 ? Math.atan2(m[1] - m[3], m[2] - m[0]) * 180 / Math.PI : NaN, ink: cs(nd).stroke },
+        box: { r: br, inside: br.left >= dr.left - 1 && br.right <= dr.right + 1 && br.top >= dr.top && br.bottom <= dr.bottom + 1 && Math.abs((br.left + br.right) / 2 - (dr.left + dr.right) / 2) <= 2 },
+        val: val.value, solves: solves.map(function (b) { return { h: b.getBoundingClientRect().height, word: said(b), whole: whole(b) }; }),
+        head: { inRow: !!row && row.contains(back) && row.contains(ease), lone: !!(kf.closest('.spd-panel') || ease.closest('.spd-panel')), kf: kr, ease: er,
+          textR: bt.right, textCy: (bt.top + bt.bottom) / 2, rowR: row ? row.getBoundingClientRect().right : NaN, gap: dr.top - Math.max(bt.bottom, kr.bottom, er.bottom) },
+      };
+    };
+    const judge = function (v, ink, pct, near, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!v.dial) { say('no dial is drawn' + (v.ruler ? '; today’s Speed ruler is' : '')); return; }
+      if (v.role !== 'slider' || v.vmin !== '1' || v.vmax !== '100000' || v.now !== String(pct)) say('the dial is a ' + v.role + ' from ' + v.vmin + ' to ' + v.vmax + ' at ' + v.now + ', not a slider from 1 to 100000 % at ' + pct);
+      if (v.trk.w !== '6px' || v.trk.ink !== ink.track || v.fill.ink !== ink.t1 || !v.fill.d) say('the arc track is ' + v.trk.w + ' in ' + v.trk.ink + ', filled in ' + v.fill.ink + ', not 6 px in ' + ink.track + ' filled in ' + ink.t1);
+      if (v.words.join(' ') !== '0.01× 0.1× 1× 10× 100× 1000×' || !v.on || v.on.word !== near || v.on.ink !== ink.t1) say('the marks read ' + v.words.join(' ') + ' with ' + (v.on ? v.on.word + ' in ' + v.on.ink : 'none') + ' lit, not 0.01× to 1000× with ' + near + ' in ' + ink.t1);
+      if (!(Math.abs(v.needle.ang - angOf(pct)) <= 1) || v.needle.ink !== ink.accent) say('the needle stands at ' + (+v.needle.ang).toFixed(1) + ' degrees in ' + v.needle.ink + ', not at ' + angOf(pct).toFixed(1) + ' in the vermilion ' + ink.accent);
+      if (!H.near(v.box.r.height, 38) || !v.box.inside || v.val !== String(pct)) say('the typed value reads ' + E.q(v.val) + ' in a ' + H.px(v.box.r) + ' box ' + (v.box.inside ? 'inside' : 'outside') + ' the dial, not ' + pct + ' in a 38 px box at the dial’s middle');
+      if (v.solves.some(function (b) { return !H.near(b.h, 44); }) || v.solves.map(function (b) { return b.word; }).join('|') !== '"Start at playhead"|"End at playhead"')
+        say('the solve buttons are ' + v.solves.map(function (b) { return Math.round(b.h) + ' px ' + E.q(b.word); }).join(' and ') + ', not Start at playhead and End at playhead on 44 px buttons');
+      if (v.solves.some(function (b) { return !b.whole; })) say('the solve buttons cut their names short (' + v.solves.map(function (b) { return E.q(b.word) + (b.whole ? ' whole' : ' cut'); }).join(', ') + '), not both names whole');
+      /* the keyframe and easing buttons: in the title row, at its right end, the title's height centred on theirs; the dial straight under the row */
+      const hd = v.head, mid = (hd.kf.top + hd.kf.bottom) / 2;
+      if (!hd.inRow || hd.lone || !H.near(hd.kf.height, 44) || !H.near(hd.ease.height, 44) || Math.abs(mid - hd.textCy) > 3 || !(hd.kf.left >= hd.textR + 8) || !(hd.ease.left >= hd.kf.right - 1) || !(hd.ease.right >= hd.rowR - 1))
+        say('the keyframe and easing buttons are ' + H.px(hd.kf) + ' and ' + H.px(hd.ease) + (hd.inRow ? ' in the title row' : ' off the title row') + (hd.lone ? ', on a row of their own over the dial' : '') + ', not 44 px tall at the right end of the title row beside its words');
+      if (!(hd.gap >= 0 && hd.gap <= 16)) say('the dial starts ' + Math.round(hd.gap) + ' px under the title row and its buttons, not straight under them (no row between)');
+    };
+    /* a video clip's two switches: there, shown, and under the two playhead buttons */
+    const switches = function (who, into) {
+      const body = document.querySelector('#inspector > .cat-body'), solve = body && body.querySelector('.spd-solve');
+      if (!body || !solve) { into.push(who + 'the video clip’s Speed shows no playhead buttons'); return; }
+      const sb = solve.getBoundingClientRect().bottom;
+      const rows = Array.from(body.querySelectorAll('.chk-row')).map(function (r) { const b = r.getBoundingClientRect(), c = getComputedStyle(r); return { word: r.textContent.trim(), ok: b.height > 0 && c.visibility !== 'hidden' && +c.opacity > 0 && b.top >= sb - 1 && !!r.querySelector('input[type=checkbox]') }; });
+      const seen = rows.map(function (r) { return r.word; });
+      if (seen.join('|') !== SWITCHES.join('|') || rows.some(function (r) { return !r.ok; }))
+        into.push(who + 'the video clip’s Speed shows ' + (seen.length ? seen.map(function (w, i) { return w + (rows[i].ok ? '' : ' (hidden or above the playhead buttons)'); }).join(', ') : 'no switches') + ', not ' + SWITCHES.join(' and ') + ' under the two playhead buttons');
+    };
+    const speedNow = function () { return FM.evalProp(o.layer.speed, FM.time) || 1; };
+    const rebuild = async function () { FM.inspector.refresh(); await sleep(250); };
+    const pickOn = async function (layer) { FM.selectMode = false; FM.selectLayer(layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250); FM.inspector.openCategory('speed'); await sleep(250); };
+    try {
+      o.layer = hb2Layer('Inspector speed probe 1255', 0, 4);
+      o.layer.speed = 1;
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      ov.layer = FM.makeLayer('video', { name: 'Inspector speed video probe 1255', start: 0, duration: 4 });
+      ov.layer.speed = 1;
+      FM.scene.layers.push(ov.layer); FM.refreshAll();
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      /* the computer first: the phone pass ends with a typed speed and a drag, which change the clip */
+      for (const size of [[1280, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          /* the video clip first: its two switches under the look, in Dark and in Light */
+          await pickOn(ov.layer);
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150); await rebuild();
+            switches(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', a video clip: ', bad);
+          }
+          await pickOn(o.layer);
+          if (size[0] === 390) {
+            /* CONTROL · the look off: today's Speed ruler and no dial */
+            await H.setLook(''); await sleep(150); await rebuild();
+            const off = read();
+            if (off.dial || !off.ruler) throw new Error('CONTROL: with the look off Speed shows ' + (off.dial ? 'a' : 'no') + ' dial and ' + (off.ruler ? 'its' : 'no') + ' Speed % ruler, not today’s ruler and no dial, so the probe is not reading today’s page');
+            const miss = []; judge(off, INK.cutline, 100, '1×', '', miss);
+            if (miss.length < 1) throw new Error('CONTROL: with the look off the probe passes today’s page as IS3’s, so it cannot tell the two apart');
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150); await rebuild();
+            judge(read(), INK[lk], 100, '1×', E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+          }
+          if (size[0] !== 390) return;
+          /* in Light on the phone: a typed 200 makes it 2x and turns the needle; a drag to the 10x mark makes it 10x */
+          let v = read();
+          const val = document.querySelector('#inspector .spd-dial-val');
+          val.focus(); val.value = '200'; val.dispatchEvent(new Event('change', { bubbles: true })); await sleep(300);
+          if (Math.abs(speedNow() - 2) > 0.01) bad.push('Light at 390 × 844: a typed 200 left the clip at ' + speedNow() + '×, not 2×');
+          else judge(read(), INK.light, 200, '1×', 'Light at 390 × 844, after a typed 200: ', bad);
+          v = read();
+          const r = v.svg.getBoundingClientRect(), a = 72 * Math.PI / 180;
+          const x = r.left + (175 + 94 * Math.cos(a)) * r.width / 350, y = r.top + (138 - 94 * Math.sin(a)) * r.height / 150;
+          const ev = function (type) { return new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, pointerType: 'mouse', isPrimary: true, buttons: type === 'pointerup' ? 0 : 1 }); };
+          v.svg.dispatchEvent(ev('pointerdown')); v.svg.dispatchEvent(ev('pointerup')); await sleep(300);
+          if (Math.abs(speedNow() - 10) > 0.05) bad.push('Light at 390 × 844: a drag to the 10× mark left the clip at ' + speedNow() + '×, not 10×');
+        });
+      }
+    } finally {
+      await I.shut(ov); await I.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* IV3 Fader (boards inspector2/IV3-dark-phone, inspector3/IV3-{light-phone,dark-desk,light-desk}; on a computer Q18's default, IV3
+   * too): Volume open on a clip at 100 %, on a 390 x 844 phone and on a 1280 x 800 computer. Then, in Light on the phone, an arrow
+   * key, a typed 250 and a finger pushed 20 px up. */
+  test('1255 inspector · under the new look Volume is IV3’s fader on a 390 × 844 phone and a 1280 × 800 computer, in Dark and in Light: a vertical slider from 0 to 1000 % in an 84 × 196 window, the vermilion needle across its middle and at 100 % the tape’s 100 % mark under it, the typed value over it in a 32 px box and the mute under it as wide, and beside them the keyframe and easing buttons 44 × 40 over the two fades; an arrow key steps it 1 %, a typed 250 makes it 250 % and a finger pushed up raises it (CONTROL: with the look off the same probe reads today’s Volume ruler row and no fader)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = inspector1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    const INK = { cutline: { accent: 'rgb(255, 90, 54)' }, light: { accent: 'rgb(198, 60, 27)' } };
+    const read = function () {
+      const root = document.getElementById('inspector'), panel = root && root.querySelector('.vol-panel');
+      if (!panel) throw new Error('setup: Volume shows no panel');
+      const fad = panel.querySelector('.vol-fad');
+      if (!fad) return { fad: false, ruler: !!panel.querySelector('.vol-slider-row') };
+      const q = function (sel, what) { const e = fad.querySelector(sel); if (!e) throw new Error('setup: the fader shows no ' + what); return e; };
+      const win = q('.vol-vtp', 'window'), nd = q('.vol-ndh', 'needle'), mk = q('.vol-lmh', 'mark at 100 %'), box = q('.vol-fval', 'typed value'), inp = q('.vol-fval-in', 'typed field'), mute = q('.vol-fcol > .vol-fmute', 'mute');
+      const kf = q('.vol-fr > .mt-rail-left > .mt-kf', 'keyframe button'), ease = q('.vol-fr > .mt-rail-left > .mt-ease', 'easing button'), fades = fad.querySelectorAll('.vol-fr > .prop-wrap').length;
+      return {
+        fad: true, el: win, input: inp, role: win.getAttribute('role'), orient: win.getAttribute('aria-orientation'), vmin: win.getAttribute('aria-valuemin'), vmax: win.getAttribute('aria-valuemax'), now: win.getAttribute('aria-valuenow'),
+        win: win.getBoundingClientRect(), nd: { r: nd.getBoundingClientRect(), ink: getComputedStyle(nd).backgroundColor }, mk: mk.getBoundingClientRect(),
+        box: box.getBoundingClientRect(), val: inp.value, mute: mute.getBoundingClientRect(), kf: kf.getBoundingClientRect(), ease: ease.getBoundingClientRect(), fades: fades,
+      };
+    };
+    const judge = function (v, ink, pct, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!v.fad) { say('no fader is drawn' + (v.ruler ? '; today’s Volume ruler row is' : '')); return; }
+      if (v.role !== 'slider' || v.orient !== 'vertical' || v.vmin !== '0' || v.vmax !== '1000' || v.now !== String(pct)) say('the fader is a ' + v.orient + ' ' + v.role + ' from ' + v.vmin + ' to ' + v.vmax + ' at ' + v.now + ', not a vertical slider from 0 to 1000 % at ' + pct);
+      if (!H.near(v.win.width, 84) || !H.near(v.win.height, 196)) say('the window is ' + H.px(v.win) + ', not 84 × 196');
+      const mid = v.win.top + v.win.height / 2;
+      if (!H.near(v.nd.r.top + v.nd.r.height / 2, mid, 1) || v.nd.ink !== ink.accent) say('the needle is at ' + H.px(v.nd.r) + ' in ' + v.nd.ink + ', not across the window’s middle in the vermilion ' + ink.accent);
+      if (pct === 100 && !H.near(v.mk.top + v.mk.height / 2, mid, 1.5)) say('at 100 % the tape’s 100 % mark is at ' + H.px(v.mk) + ', not under the needle at ' + mid.toFixed(1));
+      if (!H.near(v.box.height, 32) || !(v.box.bottom <= v.win.top) || v.val !== String(pct)) say('the typed value reads ' + E.q(v.val) + ' in a ' + H.px(v.box) + ' box, not ' + pct + ' in a 32 px box over the window');
+      if (!H.near(v.mute.width, 84) || !(v.mute.top >= v.win.bottom)) say('the mute is ' + H.px(v.mute) + ', not as wide as the window, under it');
+      if (!H.near(v.kf.width, 44) || !H.near(v.kf.height, 40) || !H.near(v.ease.top, v.kf.top, 1) || !(v.kf.left >= v.win.right) || v.fades !== 2)
+        say('the keyframe and easing buttons are ' + H.px(v.kf) + ' and ' + H.px(v.ease) + ' over ' + v.fades + ' fades, not 44 × 40 side by side beside the fader over the two fades');
+    };
+    const level = function () { return Math.round((FM.evalProp(o.layer.volume, FM.time) || 0) * 100); };
+    const rebuild = async function () { FM.inspector.refresh(); await sleep(250); };
+    try {
+      o.layer = FM.makeLayer('video', { name: 'Inspector volume probe 1255' });
+      o.layer.start = 0; o.layer.duration = 4; o.layer.volume = 1;
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      /* the computer first: the phone pass ends with a key, a typed level and a drag, which change the clip */
+      for (const size of [[1280, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          FM.inspector.openCategory('volume'); await sleep(250);
+          if (size[0] === 390) {
+            /* CONTROL · the look off: today's Volume ruler row and no fader */
+            await H.setLook(''); await sleep(150); await rebuild();
+            const off = read();
+            if (off.fad || !off.ruler) throw new Error('CONTROL: with the look off Volume shows ' + (off.fad ? 'a' : 'no') + ' fader and ' + (off.ruler ? 'its' : 'no') + ' ruler row, not today’s ruler row and no fader, so the probe is not reading today’s page');
+            const miss = []; judge(off, INK.cutline, 100, '', miss);
+            if (miss.length < 1) throw new Error('CONTROL: with the look off the probe passes today’s page as IV3’s, so it cannot tell the two apart');
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150); await rebuild();
+            judge(read(), INK[lk], 100, E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+          }
+          if (size[0] !== 390) return;
+          /* in Light on the phone: ArrowUp steps 1 %, a typed 250 sets 250 %, and a finger pushed 20 px up raises it */
+          let v = read();
+          v.el.focus(); v.el.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true })); await sleep(100);
+          if (level() !== 101) bad.push('Light at 390 × 844: ArrowUp on the fader left the level at ' + level() + ' %, not 101 %');
+          v.input.focus(); v.input.value = '250'; v.input.dispatchEvent(new Event('change', { bubbles: true })); v.input.blur(); await sleep(150);
+          if (level() !== 250) bad.push('Light at 390 × 844: a typed 250 left the level at ' + level() + ' %, not 250 %');
+          v = read();
+          const x = v.win.left + v.win.width / 2, y = v.win.top + v.win.height / 2;
+          const ev = function (type, yy) { return new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: yy, pointerId: 9, pointerType: 'mouse', isPrimary: true, buttons: type === 'pointerup' ? 0 : 1 }); };
+          v.el.dispatchEvent(ev('pointerdown', y)); v.el.dispatchEvent(ev('pointermove', y - 20)); v.el.dispatchEvent(ev('pointerup', y - 20)); await sleep(150);
+          if (!(level() > 260)) bad.push('Light at 390 × 844: a finger pushed 20 px up from 250 % left the level at ' + level() + ' %, not above it');
+        });
+      }
+    } finally {
+      await I.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* IA2r Picker and pair (Q5's recommended answer; boards inspector3/IA2r-dark-phone, IA-RECr-{light-phone,dark-desk,light-desk}): Customise
+   * Shape on a 260 x 150 rectangle (apart by default), on a 390 x 844 phone and on a 1280 x 800 computer. Then, in Light on the phone:
+   * the Corner radius box, the link, a typed width, the ruler, the Ellipse tile, and a line, which shows its Thickness as the 4th box.
+   * s69 (the reviewer's list, 2 Dec, to match the boards): the kinds are TILES, each its drawing over its name (66 x 64 in one row that
+   * scrolls sideways on a phone; on a computer a 5 x 2 grid of 62 px tiles under a small SHAPE label, the pair under a SIZE label);
+   * ONE ruler straight under the pair, no labelled value row over it; a rectangle's Corner radius is the pair's 4th box on that ruler. */
+  test('1255 inspector · under the new look a shape’s Customise Shape on a 390 × 844 phone and a 1280 × 800 computer is IA2r’s, in Dark and in Light: the kinds as tiles, each its drawing over its whole name, Rectangle, Ellipse, Line, Arc, Polygon, Star, Pie, Semicircle and Ring, then More, 66 × 64 in one row that scrolls sideways on the phone and a 5 × 2 grid of 62 px tiles under a small SHAPE label on the computer, the chosen one a soft chip with a thin ring; one size pair, W and H in 46 px boxes reading the size with the 40 px link between them, apart for a rectangle, under a SIZE label on the computer, with the rectangle’s Corner radius as its 4th box, and ONE ruler straight under the pair for the chosen box, with no labelled value row; a closed shape (the rectangle) shows no Stroke rows, and a line and an arc each show exactly one Thickness control, the pair’s 4th box; a tap on the radius box puts the ruler on it and a second tap types it; linked, W and H are both chosen, the ruler is W and H together and keeps their proportions, and a typed width scales the height with it; the Ellipse tile makes it an ellipse, and a line opens apart (CONTROL: with the look off the same probe reads today’s Shape list, Width and Height rows and the Stroke switch)', { item: '1255', budgetMs: 60000 }, async function () {
+    const I = inspector1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    /* the chosen tile and box: the third surface in a thin ring of the second ink, the first ink on it (the boards' .st.on / .whb.on) */
+    const INK = { cutline: { t1: 'rgb(245, 240, 232)', t2: 'rgb(189, 180, 168)', s3: 'rgb(45, 42, 39)' }, light: { t1: 'rgb(30, 26, 21)', t2: 'rgb(86, 77, 66)', s3: 'rgb(235, 227, 214)' } };
+    const KINDS = 'Rectangle,Ellipse,Line,Arc,Polygon,Star,Pie,Semicircle,Ring,More';
+    const labels = function () { return Array.from(document.querySelectorAll('#inspector .cat-body :is(.prop-row > label, .chk-row)')).map(function (l) { return l.textContent.trim(); }); };
+    /* a tile: its drawing over its name, both centred on it, and the name whole (its own width, in the tile's type, within the tile) */
+    const tileOf = function (t) {
+      const r = t.getBoundingClientRect(), cs = getComputedStyle(t), ic = t.querySelector(':scope > svg'), nm = t.querySelector(':scope > .shp-tile-name');
+      let tw = Infinity;
+      if (nm) { const c = nm.cloneNode(true); c.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;max-width:none;width:auto;overflow:visible'; t.appendChild(c); tw = c.getBoundingClientRect().width; c.remove(); }
+      const ir = ic ? ic.getBoundingClientRect() : null, nr = nm ? nm.getBoundingClientRect() : null, cx = (r.left + r.right) / 2;
+      return { r: r, word: nm ? nm.textContent.trim() : '', bg: cs.backgroundColor, ring: cs.boxShadow, ink: cs.color,
+        above: !!(ir && nr && ir.height > 0 && ir.bottom <= nr.top + 0.5 && Math.abs((ir.left + ir.right) / 2 - cx) <= 1.5 && Math.abs((nr.left + nr.right) / 2 - cx) <= 1.5),
+        whole: tw <= r.width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0) + 0.5 };
+    };
+    const read = function () {
+      const root = document.getElementById('inspector'), body = root && root.querySelector(':scope > .cat-body');
+      if (!body) throw new Error('setup: Customise Shape shows no page');
+      const strip = body.querySelector('.shp-strip');
+      if (!strip) return { strip: false, rows: labels() };
+      const tiles = Array.from(strip.querySelectorAll(':scope > .shp-tile')), on = strip.querySelector(':scope > .shp-tile.on');
+      const pair = body.querySelector('.shp-pair'), w = body.querySelector('.shp-pair > .shp-box[data-k="w"]'), h = body.querySelector('.shp-pair > .shp-box[data-k="h"]'), lk = body.querySelector('.shp-pair > .shp-link');
+      const rad = body.querySelector('.shp-pair > .shp-box[data-k="r"]'), rulers = body.querySelectorAll('.shp-ruler'), ruler = rulers[0];
+      if (!pair || !w || !h || !lk || !ruler) throw new Error('setup: the pair shows ' + (w ? 'W' : 'no W') + ', ' + (h ? 'H' : 'no H') + ', ' + (lk ? 'a' : 'no') + ' link and ' + (ruler ? 'a' : 'no') + ' ruler');
+      const num = function (b) { const s = b.querySelector('.shp-box-val'); return s ? parseFloat(s.textContent) : NaN; };
+      const lbl = function (word) { const l = Array.from(body.querySelectorAll('.shp-lbl')).filter(function (e) { return e.textContent.trim() === word && e.getClientRects().length > 0; })[0]; return l ? { r: l.getBoundingClientRect(), up: getComputedStyle(l).textTransform === 'uppercase' } : null; };
+      const scrub = ruler.querySelector('.fx-scrub'), pr = pair.getBoundingClientRect(), rr = ruler.getBoundingClientRect();
+      return {
+        strip: true, tiles: tiles.map(tileOf), on: on ? tileOf(on) : null, sr: strip.getBoundingClientRect(),
+        scrolls: /^(auto|scroll)$/.test(getComputedStyle(strip).overflowX) && strip.scrollWidth > strip.clientWidth + 1,
+        shape: lbl('Shape'), size: lbl('Size'), shown: Array.from(body.querySelectorAll('.shp-lbl')).filter(function (e) { return e.getClientRects().length > 0; }).length,
+        pr: pr, w: { r: w.getBoundingClientRect(), n: num(w), on: w.classList.contains('on') }, h: { r: h.getBoundingClientRect(), n: num(h), on: h.classList.contains('on') },
+        lk: { r: lk.getBoundingClientRect(), on: lk.getAttribute('aria-pressed') === 'true' },
+        rad: rad ? { r: rad.getBoundingClientRect(), n: num(rad), on: rad.classList.contains('on'), name: rad.getAttribute('aria-label') } : null,
+        rulers: rulers.length, ruler: { r: rr, k: ruler.getAttribute('data-k'), name: ruler.getAttribute('aria-label'), next: pair.nextElementSibling === ruler, scrubH: scrub ? scrub.getBoundingClientRect().height : 0 },
+        rows: labels(),
+      };
+    };
+    const judge = function (v, ink, want, desk, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!v.strip) { say('no strip of kinds is drawn' + (v.rows.indexOf('Shape') >= 0 ? '; today’s Shape list is' : '')); return; }
+      const names = v.tiles.map(function (t) { return t.word; }).join(',');
+      if (names !== KINDS) say('the tiles read ' + names + ', not ' + KINDS);
+      const odd = v.tiles.filter(function (t) { return !t.above || !t.whole; });
+      if (odd.length) say('the tiles ' + odd.map(function (t) { return E.q(t.word) + (t.above ? '' : ' (no drawing over its name)') + (t.whole ? '' : ' (its name cut)'); }).join(', ') + ' are not each a drawing over a whole name');
+      const R = v.tiles.map(function (t) { return t.r; });
+      if (!desk) {
+        if (R.some(function (r) { return !H.near(r.width, 66) || !H.near(r.height, 64) || !H.near(r.top, R[0].top, 1); }) || !v.scrolls)
+          say('the tiles are ' + R.slice(0, 2).map(H.px).join(', ') + ' and on' + (v.scrolls ? '' : ' a row that does not scroll') + ', not 66 × 64 tiles in one row that scrolls sideways');
+        if (v.shown) say('the phone shows ' + v.shown + ' section labels, which only the computer draws');
+      } else {
+        const grid = R.length === 10 && R.every(function (r) { return H.near(r.height, 62); }) && [0, 1, 2, 3, 4].every(function (i) {
+          return H.near(R[i].top, R[0].top, 1) && H.near(R[i + 5].top, R[5].top, 1) && H.near(R[i].left, R[i + 5].left, 1) && (i === 0 || R[i].left > R[i - 1].right - 1);
+        }) && R[5].top >= R[0].bottom;
+        if (!grid) say('the tiles are ' + R.slice(0, 6).map(H.px).join(', ') + ', not a 5 × 2 grid of 62 px tiles');
+        if (!v.shape || !v.shape.up || !(v.shape.r.bottom <= v.sr.top + 0.5 && v.sr.top - v.shape.r.bottom <= 14))
+          say('the grid has ' + (v.shape ? 'its label at ' + H.px(v.shape.r) + (v.shape.up ? '' : ' not in capitals') : 'no SHAPE label') + ', not a small SHAPE label straight over it');
+        if (!v.size || !v.size.up || !(v.size.r.bottom <= v.pr.top + 0.5 && v.pr.top - v.size.r.bottom <= 14))
+          say('the pair has ' + (v.size ? 'its label at ' + H.px(v.size.r) : 'no SIZE label') + ', not a small SIZE label straight over it');
+      }
+      if (!v.on || v.on.word !== want.kind || v.on.bg !== ink.s3 || v.on.ring.indexOf(ink.t2) < 0 || v.on.ink !== ink.t1)
+        say('the chosen tile is ' + (v.on ? E.q(v.on.word) + ' in ' + v.on.ink + ' on ' + v.on.bg + ' ringed ' + v.on.ring : 'none') + ', not ' + want.kind + ' as a soft chip ' + ink.s3 + ' with a thin ring in ' + ink.t2);
+      if (!H.near(v.w.r.height, 46) || !H.near(v.h.r.height, 46) || !H.near(v.w.r.top, v.h.r.top, 1) || v.w.n !== want.w || v.h.n !== want.h)
+        say('W and H are ' + H.px(v.w.r) + ' reading ' + v.w.n + ' and ' + H.px(v.h.r) + ' reading ' + v.h.n + ', not two 46 px boxes on one row reading ' + want.w + ' and ' + want.h);
+      if (!H.near(v.lk.r.width, 40) || !(v.lk.r.left >= v.w.r.right - 1) || !(v.lk.r.right <= v.h.r.left + 1) || v.lk.on !== want.linked)
+        say('the link is ' + H.px(v.lk.r) + (v.lk.on ? ', linked' : ', apart') + ', not a 40 px link between W and H, ' + (want.linked ? 'linked' : 'apart'));
+      if (want.r != null && (!v.rad || !H.near(v.rad.r.height, 46) || !H.near(v.rad.r.top, v.w.r.top, 1) || !(v.rad.r.left >= v.h.r.right + 8) || v.rad.n !== want.r || v.rad.name !== 'Corner radius'))
+        say('the Corner radius is ' + (v.rad ? 'a ' + H.px(v.rad.r) + ' box reading ' + v.rad.n : 'no box in the pair') + ', not the pair’s 4th box, 46 px, reading ' + want.r);
+      if (v.rulers !== 1 || !v.ruler.next || !(v.ruler.r.top - v.pr.bottom > 0 && v.ruler.r.top - v.pr.bottom <= 12) || !H.near(v.ruler.r.left, v.pr.left, 1) || !H.near(v.ruler.r.right, v.pr.right, 1) || !H.near(v.ruler.scrubH, 40) || v.ruler.k !== want.k)
+        say('there are ' + v.rulers + ' rulers, the first ' + H.px(v.ruler.r) + ' for ' + E.q(v.ruler.k) + (v.ruler.next ? '' : ', not next to the pair') + ', not ONE 40 px ruler straight under the pair for ' + want.k);
+      const extra = v.rows.filter(function (n) { return ['Width', 'Height', 'Corner radius', 'Thickness', 'Shape', 'Stroke', 'Stroke width', 'Line width'].indexOf(n) >= 0; });
+      if (extra.length) say('the page has the labelled rows ' + extra.join(', ') + ', not one ruler with no labelled value row and no Shape list or Stroke rows');
+    };
+    const rebuild = async function () { FM.inspector.refresh(); await sleep(250); };
+    const box = function (k) { return document.querySelector('#inspector .shp-pair > .shp-box[data-k="' + k + '"]'); };
+    /* a tap on the chosen box types: the field that takes its place, a number in it, and the change committed */
+    const type = async function (k, text) {
+      const b = box(k); if (!b) return 'no ' + k + ' box';
+      b.click(); await sleep(150);
+      const f = document.querySelector('#inspector .shp-pair > .shp-typing[data-k="' + k + '"] .shp-box-in');
+      if (!f) return 'no field took the ' + k + ' box’s place';
+      if (document.activeElement !== f) return 'the field in the ' + k + ' box did not take the keyboard';
+      f.value = text; f.dispatchEvent(new Event('change', { bubbles: true })); await sleep(250);
+      return '';
+    };
+    const RECT = { kind: 'Rectangle', w: 260, h: 150, r: 0, linked: false, k: 'w' };
+    /* PICKS row 194, both sides: a CLOSED shape has no Stroke rows (Outline & Shadows edits that same stroke); a line, an arc, a
+       spiral or an open path keeps exactly ONE Thickness control, the pair's 4th box (the pair's one ruler, when it is on that box,
+       is that same control and is not counted again); and only a rectangle has the Corner radius box, and no Corner radius row */
+    const STROKE_ROWS = ['Stroke', 'Stroke width', 'Stroke color', 'Line width'];
+    const strokeSide = function (kind, open, who, into) {
+      const body = document.querySelector('#inspector > .cat-body');
+      if (!body || !body.querySelector('.shp-pair')) { into.push(who + 'the ' + kind + ' shows no size pair'); return; }
+      const stroke = labels().filter(function (n) { return STROKE_ROWS.indexOf(n) >= 0; });
+      const boxes = body.querySelectorAll('.shp-pair > .shp-box[data-k="t"]').length, rads = body.querySelectorAll('.shp-pair > .shp-box[data-k="r"]').length;
+      const rows = Array.from(body.querySelectorAll('.prop-row > label')).filter(function (l) { return ['Thickness', 'Corner radius'].indexOf(l.textContent.trim()) >= 0; }).length;
+      if (stroke.length) into.push(who + 'the ' + kind + ' shows the rows ' + stroke.join(', ') + ', not ' + (open ? 'its one Thickness control' : 'no Stroke rows'));
+      if (open ? (boxes !== 1 || rows !== 0) : (boxes + rows !== 0)) into.push(who + 'the ' + kind + ' shows ' + boxes + ' Thickness boxes and ' + rows + ' Thickness or radius rows besides, not ' + (open ? 'exactly one Thickness control' : 'none'));
+      if (rads !== (kind === 'rectangle' ? 1 : 0)) into.push(who + 'the ' + kind + ' shows ' + rads + ' Corner radius boxes, not ' + (kind === 'rectangle' ? 'one' : 'none'));
+    };
+    /* (3 Dec, s69's full pass) the boxes stop at the project's own size, so this test reads a project of its own size: in a full suite
+       the test before had left one at most 200 px wide, and a typed 300 became 200 (the clamp, not a fault of the page) */
+    const P0 = { w: FM.scene.project.width, h: FM.scene.project.height };
+    try {
+      FM.scene.project.width = 1080; FM.scene.project.height = 1920;
+      o.layer = hb2Layer('Inspector shape probe 1255', 0, 4);
+      o.layer.shape = 'rect'; o.layer.shapeW = 260; o.layer.shapeH = 150; o.layer.cornerRadius = 0;
+      o.layer.stroke = { enabled: false, width: 8, color: '#ffffff' };
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      /* the computer first: the phone pass ends with taps that change the shape */
+      for (const size of [[1280, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          FM.inspector.openCategory('element'); await sleep(250);
+          if (size[0] === 390) {
+            /* CONTROL · the look off: today's Shape list, Width and Height rows and the Stroke switch, and no strip */
+            await H.setLook(''); await sleep(150); await rebuild();
+            const off = read();
+            if (off.strip || ['Shape', 'Width', 'Height', 'Stroke'].some(function (n) { return off.rows.indexOf(n) < 0; }))
+              throw new Error('CONTROL: with the look off the page reads ' + (off.strip ? 'a strip of kinds and ' : '') + (off.rows || []).join(', ') + ', not today’s Shape list, Width, Height and Stroke rows, so the probe is not reading today’s page');
+            const miss = []; judge(off, INK.cutline, RECT, false, '', miss);
+            if (miss.length < 1) throw new Error('CONTROL: with the look off the probe passes today’s page as IA2r’s, so it cannot tell the two apart');
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150); await rebuild();
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            judge(read(), INK[lk], RECT, size[0] > 700, who, bad);
+            /* row 194: the rectangle (closed) shows no Stroke rows; a line and an arc each exactly one Thickness control */
+            strokeSide('rectangle', false, who, bad);
+            for (const k of ['line', 'arc']) { o.layer.shape = k; await rebuild(); strokeSide(k, true, who, bad); }
+            o.layer.shape = 'rect'; await rebuild();
+          }
+          if (size[0] !== 390) return;
+          const L0 = 'Light at 390 × 844: ';
+          /* the radius box: a tap puts the one ruler on it, a second tap types it */
+          const rb = box('r');
+          if (!rb) bad.push(L0 + 'the rectangle has no Corner radius box');
+          else {
+            rb.click(); await sleep(250);
+            const v1 = read();
+            if (!v1.rad || !v1.rad.on || v1.w.on || v1.ruler.k !== 'r' || v1.ruler.name !== 'Corner radius') bad.push(L0 + 'a tap on the radius box left the ruler on ' + E.q(v1.ruler.k) + ', not on the Corner radius');
+            const t1 = await type('r', '20');
+            if (t1) bad.push(L0 + 'typing the radius: ' + t1);
+            else if (Math.round(o.layer.cornerRadius) !== 20) bad.push(L0 + 'a typed radius of 20 left the corner radius at ' + o.layer.cornerRadius);
+            const wb = box('w'); if (wb) { wb.click(); await sleep(250); }
+          }
+          /* link them: both boxes chosen, the ruler is W and H together; type 300 for the width, and the height follows (150 / 260 of it) */
+          const link = document.querySelector('#inspector .shp-pair > .shp-link');
+          const fields0 = Object.keys(o.layer).sort().join(',');
+          link.click(); await sleep(250);
+          const v2 = read();
+          if (!v2.lk.on) bad.push(L0 + 'a tap on the link left it apart, not linked');
+          if (!v2.w.on || !v2.h.on || v2.ruler.k !== 'wh' || v2.ruler.name !== 'Width and height together') bad.push(L0 + 'linked, W is ' + (v2.w.on ? '' : 'not ') + 'chosen and H is ' + (v2.h.on ? '' : 'not ') + 'chosen, with the ruler for ' + E.q(v2.ruler.name) + ', not both chosen with one ruler for Width and height together');
+          /* the link is the panel's: the tap stores nothing on the layer (no new field, so no project or collab change) */
+          if (Object.keys(o.layer).sort().join(',') !== fields0) bad.push(L0 + 'the tap on the link changed the layer’s fields to ' + Object.keys(o.layer).sort().join(', '));
+          const t2 = await type('w', '300');
+          if (t2) bad.push(L0 + 'typing the width: ' + t2);
+          else if (Math.round(o.layer.shapeW) !== 300 || Math.round(o.layer.shapeH) !== 173) bad.push(L0 + 'linked, a typed 300 made it ' + Math.round(o.layer.shapeW) + ' by ' + Math.round(o.layer.shapeH) + ', not 300 by 173');
+          /* the one ruler, linked: a drag of it scales both and keeps their proportions */
+          const scrub = document.querySelector('#inspector .shp-ruler > .fx-scrub');
+          if (!scrub || !scrub._drag) bad.push(L0 + 'the ruler has no drag');
+          else {
+            const w0 = o.layer.shapeW;
+            scrub._drag([-35]); await sleep(150);
+            if (!(o.layer.shapeW > w0 + 1) || Math.abs(o.layer.shapeH - o.layer.shapeW * 150 / 260) > 1) bad.push(L0 + 'linked, a drag of the ruler made it ' + Math.round(o.layer.shapeW) + ' by ' + Math.round(o.layer.shapeH) + ' from ' + Math.round(w0) + ' wide, not wider with the height kept in proportion');
+            FM.inspector.refresh(); await sleep(250);
+          }
+          const ell = document.querySelector('#inspector .shp-strip .shp-tile[data-shape="ellipse"]');
+          if (!ell) bad.push(L0 + 'there is no Ellipse tile');
+          else { ell.click(); await sleep(250); if (o.layer.shape !== 'ellipse') bad.push(L0 + 'the Ellipse tile left the shape a ' + o.layer.shape); }
+          /* a line: its Thickness as the 4th box, and the page opens it apart (a new kind starts on its own default) */
+          o.layer.shape = 'line'; await rebuild();
+          const ln = read();
+          const thk = document.querySelector('#inspector .shp-pair > .shp-box[data-k="t"]');
+          if (!thk || ln.lk.on || !(thk.getBoundingClientRect().left >= ln.h.r.right + 8)) bad.push(L0 + 'a line shows ' + (thk ? 'its' : 'no') + ' Thickness box, ' + (ln.lk.on ? 'linked' : 'apart') + ', not its Thickness as the pair’s 4th box, apart');
+        });
+      }
+    } finally {
+      FM.scene.project.width = P0.w; FM.scene.project.height = P0.h;
       await I.shut(o); await E.leave(was);
     }
     if (bad.length) throw new Error(bad.join(' · '));

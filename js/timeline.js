@@ -1178,6 +1178,7 @@ window.FM = window.FM || {};
    * genuine resize between rebuilds is still measured fresh. */
   let _laneW = 0, _laneFrozen = 0;
   let builtGeom = null;   // { pad, lane } the last rebuild laid the clips out with (queue 918.5, see the ResizeObserver)
+  let simpleGeom = null;   // Simple mode #1272: { left, width } of the panel when Simple last drew (see the ResizeObserver)
   function laneViewW() {
     if (_laneFrozen && _laneW) return _laneW;
     const w = Math.max(1, ((timelineEl ? timelineEl.clientWidth : (tracksEl ? tracksEl.clientWidth : 800)) || 800) - HEAD_W);
@@ -5698,6 +5699,19 @@ window.FM = window.FM || {};
           clearTimeout(t0);
           t0 = setTimeout(() => {
             applyInnerWidth();
+            /* Simple mode #1272 (1 Dec): WITH SIMPLE ON SCREEN, FULL'S GEOMETRY SAYS NOTHING. In Simple, rebuild() returns through
+               Simple's branch before builtGeom is set, so the check below compared Full's last build with the hidden Full timeline
+               under Simple's layout, and any resize of the panel rebuilt Simple. At 1280 the switch to Simple resizes it (Full wears
+               #970's band, Simple does not), and that rebuild, 60 ms later, landed the switch's morph 75 to 90 ms into its 320 ms
+               flight. Simple lays its clips out from the panel's left edge and width (a height change it refits itself, in
+               js/simple-timeline.js's own observer, which lands nothing), so it is drawn again only when one of those two moved. */
+            if (FM.editor && FM.editor.isSimple && FM.editor.isSimple() && FM.simpleTimeline) {
+              const r = panelEl.getBoundingClientRect();
+              const movedS = !simpleGeom || (r.width > 0 && (Math.abs(r.left - simpleGeom.left) > 0.5 || Math.abs(r.width - simpleGeom.width) > 0.5));
+              if (movedS) FM.timeline.rebuild();
+              else FM.timeline.updatePlayhead();
+              return;
+            }
             const moved = builtGeom && timelineEl && timelineEl.clientWidth > 0 &&
               (Math.abs(PAD - builtGeom.pad) > 0.5 || Math.abs(laneViewW() - builtGeom.lane) > 0.5);
             if (moved) FM.timeline.rebuild();
@@ -5737,6 +5751,9 @@ window.FM = window.FM || {};
         FM.timeline.inheritLoopModes();
         if (FM.autoFitDuration) FM.autoFitDuration();
         FM.simpleTimeline.rebuild();
+        /* Simple mode #1272: where Simple was laid out, for the panel's ResizeObserver (its left and width: the switch's morph moves
+           the panel by translateY only, so neither reads differently in flight) */
+        { const p = document.getElementById('timeline-panel'); if (p) { const r = p.getBoundingClientRect(); simpleGeom = { left: r.left, width: r.width }; } }
         /* the empty-start class follows the scene here too (DESIGN §7.3: the playhead shows once any layer exists). buildTracks
            is its only other writer and Simple never runs it, so the class Full set on an empty project stayed on after Simple's
            first clips and hid the playhead line until a reload (queue 980, first-user audit item 1). */

@@ -94,7 +94,25 @@
        Effect leads, and under it, after a small Recents, the layer's recent effects four to a row, each its picture (4:3,
        9 px corners, the browser's own live tile) and its name 12 px in the second ink; a tap adds it by the browser's one add
        path (js/inspector.js asks js/fx-browser.js: recents, thumbFor, addTo). Only while the layer has no effect; on a
-       computer a hover rings the picture. The audio side (IU2) is not built yet.
+       computer a hover rings the picture. The audio side (IU2) is the same row from js/audio-fx-browser.js's own list.
+     - SPEED (IS3 Speedometer, boards inspector2/IS3-dark-phone, inspector3/IS3-{light-phone,dark-desk,light-desk}), every width
+       ("the speedometer on both"): js/inspector.js's speedDial() in the ruler's place, a half-dial on a log scale from 1 to
+       100000 % with its arc track (--n-dial-track, 3:1, rule 12) filled in the first ink to the value, the tenfold marks named
+       (the nearest lit), a vermilion needle and hub, and the typed value in a 38 px box at its middle; the keyframe and easing
+       buttons at the right end of the title row, as all four boards draw them (js/inspector.js makes that row a head row while
+       the dial is drawn, so no row holds only them); Start at playhead and End at playhead as named 44 px buttons, which drop
+       their drawings in a panel too narrow for both names whole (the computer's at 1280); the explanation line hidden.
+     - VOLUME (IV3 Fader, boards inspector2/IV3-dark-phone, inspector3/IV3-{light-phone,dark-desk,light-desk}; on a computer Q18's
+       default, IV3), every width: js/inspector.js's volFader(), an 84 x 196 window with a vermilion needle across its middle
+       and a ticked tape behind it, the typed value over it in a 32 px box and the mute under it as wide; beside it the
+       keyframe and easing buttons (44 x 40) over the two fades; the audio tools as one list of 42 px rows.
+     - A SHAPE'S CUSTOMISE SHAPE (IA2r Picker and pair, Q5's default; boards inspector3/IA2r-dark-phone, IA-RECr-*), every width:
+       js/inspector.js's shapeIA2r(): the kinds as tiles, each its drawing over its name (on a phone 66 x 64 in one row that
+       scrolls sideways, on a computer a 5 x 2 grid of 62 px tiles under a small SHAPE label; the chosen one a soft chip with a
+       thin ring, as the boards draw it) and More; one pair of 46 px boxes with the 40 px link between them (linked: a soft
+       chip and a hairline joining the boxes, never a line under anything), under a SIZE label on a computer, a rectangle's
+       Corner radius or an open shape's Thickness its 4th box, and ONE 40 px ruler straight under the pair for the chosen box
+       (W and H together while linked), with no labelled row over it; a tap on the chosen box types its number.
    NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock); with the preview Off nothing here is even fetched. */
 
 /* G1, every width: the paint */
@@ -414,4 +432,119 @@ html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent > .fx-recent-name { 
 @media (hover: hover) {
   html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent:hover > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3px var(--n-t2); }
   html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent:hover > .fx-recent-name { color: var(--n-t1); }
+}
+
+/* IS3, every width: Speed's speedometer, the keyframe and easing buttons at the right end of the title row (js/inspector.js builds
+   that head row while the dial is drawn; the rail rules below stay for a Speed page without the dial), the two solve buttons named
+   under it; in a narrow panel (the computer's at 1280) the solve buttons drop their drawings so both names stay whole */
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row.spd-head { display: flex; align-items: center; gap: 8px; min-height: 0; margin: 0 0 2px; }
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row.spd-head > .cat-back { padding-top: 0; padding-bottom: 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row.spd-head > .spd-head-tools { flex: none; display: flex; align-items: center; gap: 0; margin: 0 -6px 0 auto; }
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row.spd-head > .spd-head-tools > button { box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row.spd-head > .spd-head-tools > .mt-kf { width: 36px; font-size: 15px; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row.spd-head > .spd-head-tools > .mt-kf:is(.active, .here) { color: var(--n-key); }
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row.spd-head > .spd-head-tools > .mt-ease > svg { width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.spd-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-items: stretch; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-panel > .mt-rail-left { grid-row: 1; justify-self: end; display: flex; flex-direction: row; align-items: center; gap: 0; margin: -4px -6px -4px 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-panel > .mt-rail-left > button { box-sizing: border-box; width: 40px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-panel > .mt-rail-left > .mt-kf:is(.active, .here) { color: var(--n-key); }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-panel > .spd-center { grid-row: 2; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-panel:not(:has(> .mt-rail-left)) > .spd-center { grid-row: 1; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-center > .insp-hint { display: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-center > .spd-dial { order: -1; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial { position: relative; display: flex; flex-direction: column; align-items: center; outline: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial:focus-visible { box-shadow: 0 0 0 2px var(--n-focus); border-radius: 12px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-svg { display: block; width: 100%; max-width: 350px; height: auto; aspect-ratio: 350 / 150; touch-action: none; cursor: grab; overflow: visible; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-track { fill: none; stroke: var(--n-dial-track); stroke-width: 6; stroke-linecap: round; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-fill { fill: none; stroke: var(--n-t1); stroke-width: 6; stroke-linecap: round; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-minor { stroke: var(--n-tick); stroke-width: 1.2; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-major { stroke: var(--n-t3); stroke-width: 1.6; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-label { fill: var(--n-t2); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-label.on { fill: var(--n-t1); font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-needle { fill: none; stroke: var(--n-accent); stroke-width: 2.5; stroke-linecap: round; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-hub { fill: var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-box { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); box-sizing: border-box; display: flex; align-items: baseline; justify-content: center; gap: 3px; height: 38px; padding: 0 14px; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-s2); color: var(--n-t1); font-size: 22px; font-weight: 500; line-height: 36px; font-variant-numeric: tabular-nums; cursor: text; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-val { box-sizing: content-box; width: 5ch; height: 36px; margin: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; line-height: 36px; text-align: right; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-dial-unit { font-size: 14px; font-weight: 500; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-center > .spd-solve-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin: 0; container-type: inline-size; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 8px; width: auto; height: 44px; margin: 0; padding: 0 10px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-s2); box-shadow: none; color: var(--n-t1); font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve > svg { flex: none; width: 20px; height: 20px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve::after { content: attr(data-name); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@container (max-width: 330px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve { gap: 0; padding: 0 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve > svg { display: none; }
+}
+
+/* IV3, every width: Volume's fader in its column with the mute under it, the keyframe and easing buttons over the two fades beside it */
+html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.vol-panel:has(.vol-fad) { display: block; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-panel > .mt-center:has(> .vol-fad) { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fad { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: start; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fcol { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fader { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fval { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 2px; height: 32px; min-width: 84px; padding: 0 8px; border: 1px solid var(--n-line); border-radius: 6px; background: var(--n-s2); color: var(--n-t1); font-size: 14px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: text; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fval-in { box-sizing: content-box; width: 4ch; height: 30px; margin: 0; padding: 0; border: 0; outline: none; background: transparent; color: inherit; font: inherit; text-align: right; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fval-unit { font-size: 12px; font-weight: 500; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-vtp { position: relative; box-sizing: border-box; width: 84px; height: 196px; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-s2); overflow: hidden; cursor: ns-resize; touch-action: none; outline: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-vtp:focus-visible { box-shadow: 0 0 0 2px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-tape { position: absolute; left: 0; right: 0; top: 0; pointer-events: none;
+  background-image: repeating-linear-gradient(180deg, var(--n-t3) 0 1px, transparent 1px 35px), repeating-linear-gradient(180deg, var(--n-tick) 0 1px, transparent 1px 7px);
+  background-size: 26px 100%, 16px 100%; background-position: 50% 0, 50% 0; background-repeat: no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-lmh { position: absolute; left: 31px; right: 31px; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-ndh { position: absolute; left: 8px; right: 8px; top: 50%; z-index: 3; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--n-accent); pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-ndh::before { content: ''; position: absolute; top: 50%; left: -4px; width: 5px; height: 9px; margin-top: -4.5px; background: var(--n-accent); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fcol > .vol-fmute { box-sizing: border-box; display: grid; place-items: center; width: 84px; height: 40px; margin: 0; padding: 0; border: 1px solid var(--n-line); border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fcol > .vol-fmute.on { background: var(--n-chip); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fcol > .vol-fmute > svg { width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fr { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fr > .mt-rail-left { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 8px; margin: 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fr > .mt-rail-left > button { box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 40px; margin: 0; padding: 0; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-s2); box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fr > .mt-rail-left > .mt-kf:is(.active, .here) { color: var(--n-key); }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fr > .mt-rail-left > button > svg { width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .vol-fr > .prop-wrap { margin: 0; }
+html:root[data-ui="LOOK"][data-theme] #inspector .mt-center:has(> .vol-fad) .vol-tools { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; border: 1px solid var(--n-line); border-radius: 12px; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] #inspector .mt-center:has(> .vol-fad) .vol-tools > .vol-tool-btn { box-sizing: border-box; display: flex; align-items: center; width: 100%; height: 42px; margin: 0; padding: 0 11px; border: 0; border-top: 1px solid var(--n-line); border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t1); font-size: 14px; font-weight: 500; text-align: left; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #inspector .mt-center:has(> .vol-fad) .vol-tools > .vol-tool-btn:first-child { border-top: 0; }
+
+/* IA2r, every width: a shape's Customise Shape. The kinds as TILES, each its drawing over its name (on a phone 66 x 64, one row
+   that scrolls sideways and runs to the sheet's edges; the chosen one a soft chip with a thin ring, as the boards draw it); one
+   size pair with the link, a 4th box for a rectangle's Corner radius or an open shape's Thickness; ONE ruler straight under it */
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-lbl { display: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-strip { display: flex; flex-wrap: nowrap; gap: 8px; margin: 0 -12px 14px; padding: 1px 12px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-strip::-webkit-scrollbar { display: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile { position: relative; flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 66px; height: 64px; margin: 0; padding: 0 2px; border: 0; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t2); font-size: 11.5px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile > svg { flex: none; width: 24px; height: 24px; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile.on { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-t2); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-more > svg { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-more > select { position: absolute; inset: 0; box-sizing: border-box; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; color: inherit; font-size: 16px; opacity: 0; -webkit-appearance: none; appearance: none; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-more:focus-within { box-shadow: inset 0 0 0 1px var(--n-line), 0 0 0 2px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair { position: relative; display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::before,
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::after { content: ''; position: absolute; top: 50%; width: 8px; height: 1.5px; margin-top: -.75px; background: var(--n-t2); pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::before { right: 100%; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::after { left: 100%; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 46px; margin: 0; padding: 0 12px; border: 0; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t1); text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box:is(.shp-thk, .shp-rad) { margin-left: 6px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box > b { display: inline-flex; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box > b > svg { width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-val { margin-left: auto; font-size: 17px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--n-t1); white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-val > small, html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-unit { margin-left: 2px; font-size: 12px; font-weight: 500; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box.on { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box.shp-typing { box-shadow: inset 0 0 0 1px var(--n-accent); cursor: text; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-in { flex: 1 1 auto; box-sizing: border-box; width: 0; min-width: 0; height: 30px; margin: 0 0 0 auto; padding: 0; border: 0; outline: none; background: transparent; color: var(--n-t1); font-size: 17px; font-weight: 600; line-height: 30px; font-variant-numeric: tabular-nums; text-align: right; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-link { position: relative; z-index: 1; flex: none; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: var(--n-s1); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-link > svg { width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-link.on { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-t2); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-ruler { margin: 0 0 12px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-ruler > .fx-scrub { height: 40px; border-radius: 9px; }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile:not(.on):hover { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+}
+/* IA2r on a computer (IA-RECr-*-desk): the tiles a 5 x 2 grid under a small SHAPE label, 62 px tall, their names a little smaller
+   in a narrow panel so every name stays whole; the pair under a SIZE label */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-lbl { display: flex; align-items: center; height: 22px; margin: 0 0 10px; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 22px; padding: 0; overflow: visible; container-type: inline-size; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile { width: auto; height: 62px; padding: 0; font-size: clamp(9px, calc((100cqw - 34px) / 25), 11.5px); letter-spacing: -.01em; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair { margin-bottom: 10px; }
 }

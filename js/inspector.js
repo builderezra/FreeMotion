@@ -73,6 +73,305 @@ window.FM = window.FM || {};
     });
     return wrap;
   }
+  /* #1255 IS3 SPEEDOMETER (1255-PICKS.md 3.7: "Let's go with the speedometer version." and "it should just be the same on PC as it
+     is on mobile"; boards inspector2/IS3-dark-phone, inspector3/IS3-{light-phone,dark-desk,light-desk}): under the new look, at
+     every width, Speed is a half-dial on a LOG scale from MIN to MAX % (0.01x to 1000x: each tenfold step the same angle, so 1x
+     sits where the eye expects it and 1000x is still reachable), a visible arc track filled up to the value, the ticks and the
+     tenfold marks named, a needle, and the typed value inside the dial. Drag along the dial (the needle follows the finger's
+     angle), turn the wheel on a computer (a twentieth of a tenfold step a notch), use the arrow keys, or type the number.
+     `set` is today's own setter (the ramp-aware one the ruler used), called while dragging; `done` runs on release, as the
+     ruler's release did. The drawing is the board's: a 350 x 150 view, its centre at 175, 138, the arc's radius 94. */
+  const DIAL = { W: 350, H: 150, CX: 175, CY: 138, R: 94 };
+  function dialPct(min, max, frac) { return Math.pow(10, Math.log10(min) + frac * (Math.log10(max) - Math.log10(min))); }
+  function dialFrac(min, max, pct) { const v = Math.max(min, Math.min(max, pct)); return (Math.log10(v) - Math.log10(min)) / (Math.log10(max) - Math.log10(min)); }
+  function speedDial(get, set, done, min, max) {
+    const NS = 'http://www.w3.org/2000/svg', D = DIAL;
+    const pt = (a, r) => [D.CX + r * Math.cos(a), D.CY - r * Math.sin(a)];
+    const f1 = n => (Math.round(n * 10) / 10).toFixed(1);
+    const mk = (tag, cls, attrs) => { const n = document.createElementNS(NS, tag); if (cls) n.setAttribute('class', cls); Object.keys(attrs || {}).forEach(k => n.setAttribute(k, attrs[k])); return n; };
+    const arc = (a) => { const s = pt(Math.PI, D.R), e = pt(a, D.R); return 'M' + f1(s[0]) + ' ' + f1(s[1]) + 'A' + D.R + ' ' + D.R + ' 0 0 1 ' + f1(e[0]) + ' ' + f1(e[1]); };
+    const wrap = el('div', 'spd-dial');
+    wrap.setAttribute('role', 'slider'); wrap.tabIndex = 0;
+    wrap.setAttribute('aria-label', 'Speed %'); wrap.setAttribute('aria-valuemin', String(min)); wrap.setAttribute('aria-valuemax', String(max));
+    const svg = mk('svg', 'spd-dial-svg', { viewBox: '0 0 ' + D.W + ' ' + D.H, 'aria-hidden': 'true' });
+    svg.appendChild(mk('path', 'spd-dial-track', { d: arc(0) }));
+    const fill = mk('path', 'spd-dial-fill', {});
+    svg.appendChild(fill);
+    for (let i = 0; i <= 50; i++) {   // ten ticks a tenfold step, a longer one on each step
+      const a = Math.PI - i * Math.PI / 50, major = i % 10 === 0, p0 = pt(a, 101), p1 = pt(a, major ? 109 : 105);
+      svg.appendChild(mk('path', major ? 'spd-dial-major' : 'spd-dial-minor', { d: 'M' + f1(p0[0]) + ' ' + f1(p0[1]) + 'L' + f1(p1[0]) + ' ' + f1(p1[1]) }));
+    }
+    const labels = [];
+    const steps = Math.round(Math.log10(max) - Math.log10(min));
+    for (let k = 0; k <= steps; k++) {
+      const pct = min * Math.pow(10, k), a = Math.PI * (1 - k / steps), x = pct / 100;
+      const word = (x >= 1 ? String(Math.round(x)) : String(+x.toFixed(2))) + '×';
+      let p = pt(a, 120), anchor = 'middle';
+      if (k === 0) { p = [D.CX - 120, D.CY + 4]; anchor = 'end'; } else if (k === steps) { p = [D.CX + 120, D.CY + 4]; anchor = 'start'; } else p = [p[0], p[1] + 4];
+      const t = mk('text', 'spd-dial-label', { x: f1(p[0]), y: f1(p[1]), 'text-anchor': anchor });
+      t.textContent = word; t._pct = pct;
+      svg.appendChild(t); labels.push(t);
+    }
+    const needle = mk('path', 'spd-dial-needle', {}), hub = mk('circle', 'spd-dial-hub', { r: '3.5' });
+    svg.append(needle, hub);
+    wrap.appendChild(svg);
+    const box = el('label', 'spd-dial-box');
+    const input = el('input', 'spd-dial-val'); input.type = 'text'; input.inputMode = 'decimal'; input.setAttribute('aria-label', 'Type Speed %');
+    box.append(input, el('span', 'spd-dial-unit', '%'));
+    wrap.appendChild(box);
+    const round = pct => pct >= 100 ? Math.round(pct) : (pct >= 10 ? Math.round(pct * 10) / 10 : Math.round(pct * 100) / 100);
+    const paint = pct => {
+      const a = Math.PI * (1 - dialFrac(min, max, pct)), n0 = pt(a, 47), n1 = pt(a, 86);
+      fill.setAttribute('d', arc(a));
+      needle.setAttribute('d', 'M' + f1(n0[0]) + ' ' + f1(n0[1]) + 'L' + f1(n1[0]) + ' ' + f1(n1[1]));
+      hub.setAttribute('cx', f1(n0[0])); hub.setAttribute('cy', f1(n0[1]));
+      let near = labels[0]; labels.forEach(t => { if (Math.abs(Math.log10(t._pct / pct)) < Math.abs(Math.log10(near._pct / pct))) near = t; });
+      labels.forEach(t => t.classList.toggle('on', t === near));
+      wrap.setAttribute('aria-valuenow', String(round(pct))); wrap.setAttribute('aria-valuetext', round(pct) + '%');
+      if (document.activeElement !== input) input.value = String(round(pct));
+    };
+    const apply = pct => { const v = round(Math.max(min, Math.min(max, pct))); set(v); paint(v); };
+    /* `done` rebuilds the page: a dial that had the keyboard hands it to the new one, so the arrow keys keep working */
+    const fin = () => { const had = document.activeElement === wrap; done(); if (had) { const n = document.querySelector('#inspector .spd-dial'); if (n && n !== wrap) n.focus(); } };
+    /* the finger's angle about the dial's centre, in the drawing's own units; below the centre line it holds the nearer end */
+    const pctAt = e => {
+      const r = svg.getBoundingClientRect(); if (!(r.width > 0)) return +get();
+      const x = (e.clientX - r.left) * D.W / r.width, y = (e.clientY - r.top) * D.H / r.height;
+      let a = Math.atan2(D.CY - y, x - D.CX); if (a < 0) a = x < D.CX ? Math.PI : 0;
+      return dialPct(min, max, 1 - a / Math.PI);
+    };
+    let drag = null, wheelT = 0;
+    svg.addEventListener('pointerdown', e => { drag = e.pointerId; try { svg.setPointerCapture(e.pointerId); } catch (_) {} apply(pctAt(e)); e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (drag === null || e.pointerId !== drag) return; apply(pctAt(e)); });
+    const end = e => { if (drag === null || (e && e.pointerId !== drag)) return; drag = null; try { svg.releasePointerCapture(e.pointerId); } catch (_) {} done(); };
+    svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+    const nudge = steps20 => apply(dialPct(min, max, dialFrac(min, max, +get()) + steps20 / (20 * steps)));
+    wrap.addEventListener('wheel', e => { e.preventDefault(); nudge(e.deltaY > 0 ? -1 : 1); clearTimeout(wheelT); wheelT = setTimeout(done, 400); }, { passive: false });
+    wrap.addEventListener('keydown', e => {
+      if (e.target === input) return;
+      const k = e.key, by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 20, PageDown: -20 }[k];
+      if (by) { e.preventDefault(); nudge(by); fin(); }
+      else if (k === 'Home' || k === 'End') { e.preventDefault(); apply(k === 'Home' ? min : max); fin(); }
+    });
+    const typed = () => { const v = parseFloat(String(input.value).replace(',', '.')); if (isFinite(v) && v > 0) { apply(v); done(); } else paint(+get()); };
+    input.addEventListener('change', typed);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    paint(+get());
+    wrap._sync = () => paint(+get());
+    return wrap;
+  }
+  /* #1255 IV3 FADER (1255-PICKS.md 3.7: "I say let's go for IV3 for inspector volume."; on a computer Q18's default, IV3 too;
+     boards inspector2/IV3-dark-phone, inspector3/IV3-{light-phone,dark-desk,light-desk}): under the new look the level is a
+     tall fader, a window 196 px tall with a fixed needle across its middle and a tape of ticks behind it, its typed value over
+     it. The tape is the board's: 98 px for 0 to 100 % and 700 px more for 100 to 1000 %, so every ordinary level has room and
+     1000 % is still there, with a mark at 100 %. A finger pushed UP raises the level (the tape slides down under the needle),
+     the wheel and the arrow keys step it, or type the number. `set` is today's own setter (the boost-aware one the ruler used),
+     called while dragging; `done` keeps the step for undo, as the ruler's release did. */
+  function volFader(get, set, done, min, max) {
+    const MID = 97, LOW = 0.98, HIGH = 700 / 900;   // MID: the middle of the window's 194 px inside its hairline, where the needle is
+    const posOf = v => v <= 100 ? v * LOW : 100 * LOW + (v - 100) * HIGH;
+    const valOf = p => p <= 100 * LOW ? p / LOW : 100 + (p - 100 * LOW) / HIGH;
+    const TOTAL = posOf(max);
+    const wrap = el('div', 'vol-fader');
+    const box = el('label', 'vol-fval');
+    const input = el('input', 'vol-fval-in'); input.type = 'text'; input.inputMode = 'numeric'; input.setAttribute('aria-label', 'Type Volume');
+    box.append(input, el('span', 'vol-fval-unit', '%'));
+    const win = el('div', 'vol-vtp');
+    win.setAttribute('role', 'slider'); win.tabIndex = 0; win.setAttribute('aria-orientation', 'vertical'); win.setAttribute('aria-label', 'Volume');
+    win.setAttribute('aria-valuemin', String(min)); win.setAttribute('aria-valuemax', String(max));
+    const tape = el('div', 'vol-tape'); tape.style.height = TOTAL + 'px';
+    const mark = el('i', 'vol-lmh'); mark.style.top = (TOTAL - posOf(100)) + 'px';
+    tape.appendChild(mark);
+    win.append(tape, el('i', 'vol-ndh'));
+    wrap.append(box, win);
+    const clamp = v => Math.round(Math.max(min, Math.min(max, v)));
+    const paint = v => {
+      tape.style.transform = 'translateY(' + (MID - TOTAL + posOf(v)).toFixed(1) + 'px)';
+      win.setAttribute('aria-valuenow', String(clamp(v))); win.setAttribute('aria-valuetext', clamp(v) + '%');
+      if (document.activeElement !== input) input.value = String(clamp(v));
+    };
+    const apply = v => { const c = clamp(v); set(c); paint(c); };
+    let drag = null, wheelT = 0;
+    win.addEventListener('pointerdown', e => { drag = { id: e.pointerId, y0: e.clientY, p0: posOf(+get()) }; try { win.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+    win.addEventListener('pointermove', e => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const p = drag.p0 + (drag.y0 - e.clientY);   // up is louder
+      apply(valOf(Math.max(0, Math.min(TOTAL, p))));
+    });
+    const end = e => { if (!drag || (e && e.pointerId !== drag.id)) return; drag = null; try { win.releasePointerCapture(e.pointerId); } catch (_) {} done(); };
+    win.addEventListener('pointerup', end); win.addEventListener('pointercancel', end);
+    win.addEventListener('wheel', e => { e.preventDefault(); apply(valOf(Math.max(0, Math.min(TOTAL, posOf(+get()) - e.deltaY * 0.25)))); clearTimeout(wheelT); wheelT = setTimeout(done, 400); }, { passive: false });
+    win.addEventListener('keydown', e => {
+      const by = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 }[e.key];
+      if (by) { e.preventDefault(); apply(+get() + by); done(); }
+      else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); apply(e.key === 'Home' ? min : max); done(); }
+    });
+    input.addEventListener('change', () => { const v = parseFloat(String(input.value).replace(',', '.')); if (isFinite(v)) { apply(v); done(); } else paint(+get()); });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); input.blur(); } });
+    paint(+get());
+    wrap._sync = () => paint(+get());
+    return wrap;
+  }
+  /* #1255 IA2r PICKER AND PAIR (Q5's recommended answer, which stands as his pick; 1255-PICKS.md 3.7: "each with the Width and
+     Height link and no Stroke rows for closed shapes (Border & Shadow already edits the same stroke); lines, arcs, spirals and
+     open paths keep one Thickness control"; boards inspector3/IA2r-dark-phone, IA-RECr-{light-phone,dark-desk,light-desk}).
+     Under the new look, a parametric shape's Customise Shape is: the kinds as tiles, the picture shapes behind More; ONE size
+     pair, W and H, with the LINK between them (rule 23: linked, either one scales both and keeps the proportions), and a 4th
+     box beside them for an open shape's Thickness or a rectangle's Corner radius; and ONE ruler under the pair for the chosen
+     box (today's setters, the ruler's own feel). Sides and Points stay today's rows. A closed shape has no Stroke rows here:
+     Outline & Shadows edits that same stroke. Not in Simple; with the look off, today's.
+     THE LINK IS THE PANEL'S, NOT THE LAYER'S: a module-level lock, the same mechanism as the clip's link (IK2, _szLock), so
+     nothing new is stored in the project or sent to a friend editing with him. The page opens on the kind's own default each
+     time it is built for a layer, or for a new kind of it (linked for the round and picture shapes, apart for a rectangle, a
+     line and an arc), and a tap flips it for as long as the page stays on that layer and kind.
+     s69 (2 Dec, the reviewer's list, to match his boards IA2r-dark-phone and IA-RECr-*): the kinds are TILES, each its drawing
+     over its name, the board's own drawings: Rectangle, Ellipse, Line, Arc, Polygon, Star, Pie, Semicircle and Ring, then More
+     (the picture shapes, as today's list names them). On a phone one row that scrolls sideways; on a computer the 5 x 2 grid
+     under a small SHAPE label, the pair under a SIZE label (tools/look/layout/inspector.css). ONE ruler straight under the
+     pair and no labelled value row over it (it only said the box's number again): it drives the chosen box, or W and H
+     together, keeping their proportions, while they are linked. A tap on the chosen box types its number, so the typed
+     value of today's rows is still there. A rectangle's Corner radius is the pair's 4th box on that same ruler (its own row
+     and second ruler are gone), as an open shape's Thickness is; Sides and Points stay today's rows. */
+  const SHP_KINDS = [
+    ['rect', 'Rectangle', '<rect x="4" y="6.5" width="16" height="11" rx="1.5"/>'], ['ellipse', 'Ellipse', '<ellipse cx="12" cy="12" rx="8.2" ry="6.4"/>'],
+    ['line', 'Line', '<path d="M5 18.5 19 5.5"/>'], ['arc', 'Arc', '<path d="M4.5 16.5a8.5 8.5 0 0 1 15 0"/>'],
+    ['polygon', 'Polygon', '<path d="M12 4 19.8 9.7 16.8 19H7.2L4.2 9.7z"/>'], ['star', 'Star', '<path d="M12 3.8l2.5 5.2 5.7.8-4.1 4 1 5.6L12 16.7l-5.1 2.7 1-5.6-4.1-4 5.7-.8z"/>'],
+    ['pie', 'Pie', '<path d="M12 4a8 8 0 1 1-8 8h8z"/>'], ['semicircle', 'Semicircle', '<path d="M4 15.5a8 8 0 0 1 16 0z"/>'],
+    ['ring', 'Ring', '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.8"/>']];
+  const SHP_MORE = '<circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/>';
+  const SHP_THK = '<path d="M4 7h16" stroke-width="1.2"/><path d="M4 12h16" stroke-width="2"/><path d="M4 17.5h16" stroke-width="3"/>';
+  const SHP_RAD = '<path d="M5 20v-9a6 6 0 0 1 6-6h9"/><path d="M5 5h.01" stroke-width="2.4"/>';
+  const shpSvg = (inner, sw) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 1.6) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+  const SHP_LINKED = ['ellipse', 'polygon', 'star', 'ring', 'pie', 'semicircle'];
+  let _shpSel = 'w', _shpLock = false, _shpLockFor = '';
+  function shapeLinked(layer) {
+    const key = layer.id + '|' + layer.shape;
+    if (_shpLockFor !== key) { _shpLockFor = key; _shpLock = SHP_LINKED.indexOf(layer.shape) >= 0 || !!(FM.SHAPE_POLYS && FM.SHAPE_POLYS[layer.shape]); }
+    return _shpLock;
+  }
+  function shapeIA2rOn() { return !(FM.editor && FM.editor.isSimple && FM.editor.isSimple()) && !!(FM.newLook && FM.newLook.on && FM.newLook.on()); }
+  function shapeIA2r(layer, body) {
+    const P = FM.scene.project;
+    const pick = k => { if (!k || layer.shape === k) return; layer.shape = k; FM.requestRender(); FM.inspector.refresh(); commitH(); };
+    body.appendChild(el('div', 'shp-lbl', 'Shape'));   // IA-RECr's SHAPE and SIZE labels: drawn on a computer only
+    const strip = el('div', 'shp-strip'); strip.setAttribute('role', 'radiogroup'); strip.setAttribute('aria-label', 'Shape');
+    SHP_KINDS.forEach(s => {
+      const on = layer.shape === s[0];
+      const b = el('button', 'shp-tile' + (on ? ' on' : '')); b.type = 'button'; b.dataset.shape = s[0];
+      b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on ? 'true' : 'false');
+      b.innerHTML = shpSvg(s[2]);
+      b.appendChild(el('span', 'shp-tile-name', s[1]));
+      b.addEventListener('click', () => pick(s[0]));
+      strip.appendChild(b);
+    });
+    /* More: the picture shapes, named as the Add menu names them (today's list behind it); while one of them is the shape, the
+       tile is the chosen one and says which, as today's More said it */
+    const rest = Object.keys(FM.SHAPE_POLYS || {}).map(k => [k, FM.addMenu && FM.addMenu.shapeLabel ? FM.addMenu.shapeLabel(k) : k.charAt(0).toUpperCase() + k.slice(1)]);
+    const mine = rest.filter(p => p[0] === layer.shape)[0];
+    const more = el('label', 'shp-tile shp-more' + (mine ? ' on' : ''));
+    more.innerHTML = shpSvg(SHP_MORE);
+    more.appendChild(el('span', 'shp-tile-name', mine ? mine[1] : 'More'));
+    const sel = document.createElement('select'); sel.setAttribute('aria-label', 'More shapes');
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'More'; sel.appendChild(o0);
+    rest.forEach(p => { const o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; if (p[0] === layer.shape) o.selected = true; sel.appendChild(o); });
+    if (!mine) o0.selected = true;
+    sel.addEventListener('change', () => pick(sel.value));
+    more.appendChild(sel);
+    strip.appendChild(more);
+    body.appendChild(strip);
+    /* on a phone the row scrolls, and a pick rebuilds the page with the row at its start: bring the chosen tile back into view */
+    requestAnimationFrame(() => {
+      const on = strip.querySelector('.shp-tile.on');
+      if (!on || !strip.isConnected || !(strip.scrollWidth > strip.clientWidth + 1)) return;
+      const r = on.getBoundingClientRect(), s = strip.getBoundingClientRect();
+      if (r.right > s.right) strip.scrollLeft += r.right - s.right + 12;
+    });
+
+    const open = isOpenStroke(layer);
+    if (!layer.stroke) layer.stroke = { enabled: false, width: 8, color: '#ffffff' };
+    const stk = layer.stroke, linked = shapeLinked(layer);
+    const fourth = open ? 't' : layer.shape === 'rect' ? 'r' : '';   // the pair's 4th box: an open shape's Thickness, a rectangle's Corner radius
+    const chosen = ((_shpSel === 't' || _shpSel === 'r') && _shpSel !== fourth) ? 'w' : _shpSel;
+    const both = linked && (chosen === 'w' || chosen === 'h');   // linked, the one ruler drives W and H together
+    const isOn = k => k === chosen || (both && (k === 'w' || k === 'h'));
+    const ratio = (layer.shapeW > 0 && layer.shapeH > 0) ? layer.shapeH / layer.shapeW : 1;   // held for this page: it is built again on every refresh
+    const vals = {};
+    const radOf = () => layer.cornerRadius || 0;
+    const syncBoxes = () => {
+      if (vals.w) vals.w.firstChild.nodeValue = String(Math.round(layer.shapeW));
+      if (vals.h) vals.h.firstChild.nodeValue = String(Math.round(layer.shapeH));
+      if (vals.t) vals.t.firstChild.nodeValue = String(Math.round(FM.evalProp(stk.width, FM.time) || 0));
+      if (vals.r) vals.r.firstChild.nodeValue = String(Math.round(radOf()));
+    };
+    const setW = v => { layer.shapeW = Math.max(2, v); if (linked) layer.shapeH = Math.max(2, layer.shapeW * ratio); syncBoxes(); if (FM.canvasEdit) FM.canvasEdit.update(); };
+    const setH = v => { layer.shapeH = Math.max(2, v); if (linked) layer.shapeW = Math.max(2, layer.shapeH / ratio); syncBoxes(); if (FM.canvasEdit) FM.canvasEdit.update(); };
+    const setT = v => { FM.setProp(stk, 'width', Math.max(1, v), FM.time); syncBoxes(); };
+    const setR = v => { layer.cornerRadius = Math.max(0, v); syncBoxes(); };   // today's Corner radius row's setter
+    const SPEC = {
+      w: { name: 'Width', read: () => layer.shapeW, set: setW, min: 4, max: Math.max(200, P.width) },
+      h: { name: 'Height', read: () => layer.shapeH, set: setH, min: 4, max: Math.max(200, P.height) },
+      t: { name: 'Thickness', read: () => FM.evalProp(stk.width, FM.time), set: setT, min: 1, max: 60 },
+      r: { name: 'Corner radius', read: radOf, set: setR, min: 0, max: Math.max(1, Math.round(Math.min(layer.shapeW, layer.shapeH) / 2)) },
+    };
+    /* the chosen box types: a tap on it (on either box of a linked pair) gives the button way to a field of the same size, which
+       sets the number through the same setter as the ruler, keeps the step for undo and rebuilds the page; Escape or leaving it
+       untouched puts the button back */
+    const typeIn = (b, key, unit) => {
+      const S = SPEC[key], lab = el('label', b.className + ' shp-typing');
+      lab.dataset.k = key;
+      lab.appendChild(b.firstChild);   // its letter, or its drawing
+      const inp = el('input', 'shp-box-in'); inp.type = 'text'; inp.setAttribute('aria-label', 'Type the ' + S.name.toLowerCase());
+      typeInBox(inp, S.min);
+      inp.value = String(Math.round(S.read() || 0));
+      lab.appendChild(inp);
+      if (unit) lab.appendChild(el('small', 'shp-box-unit', unit));
+      b.replaceWith(lab);
+      let done = false;
+      const fin = ok => {
+        if (done) return;
+        done = true;
+        const v = parseFloat(String(inp.value).replace(',', '.'));
+        if (ok && isFinite(v)) { S.set(Math.max(S.min, Math.min(S.max, v))); FM.requestRender(); commitH(); }
+        FM.inspector.refresh();
+      };
+      inp.addEventListener('change', () => fin(true));
+      inp.addEventListener('blur', () => fin(false));
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); fin(true); } else if (e.key === 'Escape') { e.preventDefault(); fin(false); } });
+      inp.focus();
+    };
+    const pair = el('div', 'shp-pair' + (linked ? ' linked' : ''));
+    const box = (key, letter, unit, icon) => {
+      const S = SPEC[key], on = isOn(key);
+      const b = el('button', 'shp-box' + (on ? ' on' : '')); b.type = 'button'; b.dataset.k = key;
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.title = on ? 'Type the ' + S.name.toLowerCase() : S.name + ' on the ruler';
+      const tag = el('b', null, letter); if (icon) { tag.innerHTML = shpSvg(icon); b.setAttribute('aria-label', S.name); }
+      b.appendChild(tag);
+      const s = el('span', 'shp-box-val', String(Math.round(S.read() || 0))); if (unit) s.appendChild(el('small', null, unit));
+      vals[key] = s; b.appendChild(s);
+      b.addEventListener('click', () => { if (on) typeIn(b, key, unit); else { _shpSel = key; FM.inspector.refresh(); } });
+      return b;
+    };
+    pair.appendChild(box('w', 'W'));
+    const lk = el('button', 'shp-link' + (linked ? ' on' : '')); lk.type = 'button'; lk.innerHTML = MT_ICONS.link;
+    lk.setAttribute('aria-pressed', linked ? 'true' : 'false'); lk.setAttribute('aria-label', linked ? 'Width and height linked' : 'Link width and height');
+    lk.addEventListener('click', () => { _shpLock = !linked; FM.inspector.refresh(); });   // the panel's lock: nothing in the project changes, so no undo step
+    pair.appendChild(lk);
+    pair.appendChild(box('h', 'H'));
+    if (fourth === 't') pair.appendChild(box('t', '', 'px', SHP_THK)).classList.add('shp-thk');
+    else if (fourth === 'r') pair.appendChild(box('r', '', 'px', SHP_RAD)).classList.add('shp-rad');
+    body.appendChild(el('div', 'shp-lbl', 'Size'));
+    body.appendChild(pair);
+    /* ONE ruler straight under the pair, and no labelled row over it: the chosen box's, or W and H together while they are linked
+       (the chosen one drives, the other keeps the ratio) */
+    const R = SPEC[chosen] || SPEC.w;
+    const ruler = el('div', 'shp-ruler'); ruler.dataset.k = both ? 'wh' : chosen;
+    ruler.setAttribute('role', 'group'); ruler.setAttribute('aria-label', both ? 'Width and height together' : R.name);
+    ruler.appendChild(tickStrip({ min: R.min, max: R.max, step: 1, unit: '', dflt: null, q: 0, read: () => +R.read() || 0,
+      apply: v => { R.set(v); FM.requestRender(); }, release: () => { commitH(); } }));
+    body.appendChild(ruler);
+    if (layer.shape === 'polygon' || layer.shape === 'star') body.appendChild(rangeRow(layer.shape === 'star' ? 'Points' : 'Sides', () => layer.sides || 5, v => { layer.sides = Math.max(3, Math.round(v)); }, 3, 12, 1));
+  }
   /* #1255 IF2 / IU2 RECENTS IN REACH: the row of recent effects under Add Effect (visual) or Add Audio Effect, drawn by
      effectsSection and audioFxSection under the new look while the layer has none of that kind. Each tile is its picture
      (the browser's own), its name, and a tap that adds it through the browser's one add path. */
@@ -6817,9 +7116,25 @@ window.FM = window.FM || {};
     tools.append(wavBtn, karBtn, ...nrParts, ...adParts, afxBtn, arBtn);
     control.appendChild(tools);
 
-    panel.append(left, center);
+    /* #1255 IV3: under the new look (never in Simple), at every width, the level is the fader (volFader, above) in a column with
+       the mute under it, and the keyframe and easing buttons head the column beside it, over the two fades. Today's own
+       elements are moved, nothing is rebuilt: the same mute, the same rail, the same fade rows; only the ruler row and the
+       number box give their place to the fader. With the look off this panel is today's to the element. */
+    let fader = null;
+    if (!(FM.editor && FM.editor.isSimple && FM.editor.isSimple()) && FM.newLook && FM.newLook.on && FM.newLook.on()) {
+      fader = volFader(volPct, v => { setPct(Math.round(v)); if (vbox._refresh) vbox._refresh(); muteIcon(); }, () => commitH(), VOL_MIN * 100, VOL_MAX * 100);
+      const fad = el('div', 'vol-fad'), fcol = el('div', 'vol-fcol'), fr = el('div', 'vol-fr');
+      mute.classList.add('vol-fmute');
+      fcol.append(fader, mute);
+      fr.appendChild(left);
+      [].slice.call(control.children).filter(n => n.classList.contains('prop-wrap')).forEach(n => fr.appendChild(n));
+      fad.append(fcol, fr);
+      srow.remove(); values.remove();
+      center.insertBefore(fad, control);
+      panel.append(center);
+    } else panel.append(left, center);
     // follow the playhead when volume is keyframed
-    FM.inspector.syncTransform = () => { if (!document.contains(panel)) return; sync(); };
+    FM.inspector.syncTransform = () => { if (!document.contains(panel)) return; sync(); if (fader && fader._sync) fader._sync(); };
     return panel;
   }
 
@@ -7200,11 +7515,15 @@ window.FM = window.FM || {};
         // Same icon vocabulary as the trim pair, so the row reads as "the speed version of those".
         mk('Speed so the clip STARTS at the playhead (the end stays put)', 'M6 4v16M6 4h4M6 20h4M14 4v16', false);
         mk('Speed so the clip ENDS at the playhead (the start stays put)', 'M18 4v16M18 4h-4M18 20h-4M10 4v16', true);
+        // #1255 IS3: the new look writes each one's name beside its drawing, as the board does
+        if (sbar.children[0]) sbar.children[0].dataset.name = 'Start at playhead';
+        if (sbar.children[1]) sbar.children[1].dataset.name = 'End at playhead';
         spCenter.appendChild(sbar);
         spCenter.appendChild(el('div', 'insp-hint', 'Park the playhead, then press one of these — the speed is worked out so the clip begins or ends there.'));
       }
       const smSpeed = !!(FM.editor && FM.editor.isSimple && FM.editor.isSimple());
-      spCenter.appendChild(rangeRow('Speed %', () => Math.round((FM.evalProp(layer.speed, FM.time) || 1) * 100), v => {
+      const spdPct = () => Math.round((FM.evalProp(layer.speed, FM.time) || 1) * 100);
+      const setSpdPct = v => {
         const sp = Math.max(SPD_MIN, v / 100);
         if (FM.isAnimated(layer.speed)) {
           FM.setProp(layer, 'speed', sp, FM.time);          // ramp: writes/updates a keyframe at the playhead; clip window stays fixed
@@ -7214,7 +7533,25 @@ window.FM = window.FM || {};
         const m = FM.media.get(layer.id); if (m && m.el) { try { m.el.playbackRate = Math.min(16, Math.max(0.0625, FM.evalProp(layer.speed, FM.time) || 1)); } catch (e) {} }
         FM.seekVideosToTime();
         FM.timeline.rebuild();
-      }, smSpeed ? 25 : SPD_MIN * 100, smSpeed ? 400 : SPD_MAX * 100, 5, () => FM.inspector.refresh(), 5));   // S4a: Simple's range is DESIGN's 0.25x to 4x; Full keeps 1 to 1000 %
+      };
+      /* #1255 IS3: the speedometer in the ruler's place under the new look, at every width (never in Simple, whose Speed is its own
+         0.25x to 4x pick). The same setter, the same release (keep the step for undo, then rebuild), the same 1 to 100000 %. */
+      const spdDial = !smSpeed && !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+      /* #1255 IS3 (s69, to match his boards IS3-dark-phone, IS3-{light-phone,dark-desk,light-desk}): with the dial, the keyframe and
+         easing buttons sit at the right end of the title row, as all four boards draw them, and not alone on a row of their own
+         over the dial (a near-blank row, on the phone and the computer). The title row becomes a head row for this page only
+         (the clip's Customise Shape, IK2, does the same on a phone); the rail they leave empty is not built. */
+      const spdBack = spdDial && root ? root.querySelector(':scope > .cat-back') : null;
+      if (spdBack) {
+        const head = el('div', 'cat-head-row spd-head'), tools = el('div', 'spd-head-tools');
+        spdBack.replaceWith(head);
+        spdBack.classList.add('cat-back-flex');
+        tools.append(kfBtn, easeBtn);
+        head.append(spdBack, tools);
+        rail.remove();
+      }
+      if (spdDial) spCenter.appendChild(speedDial(() => (FM.evalProp(layer.speed, FM.time) || 1) * 100, setSpdPct, () => { commitH(); FM.inspector.refresh(); }, SPD_MIN * 100, SPD_MAX * 100));
+      else spCenter.appendChild(rangeRow('Speed %', spdPct, setSpdPct, smSpeed ? 25 : SPD_MIN * 100, smSpeed ? 400 : SPD_MAX * 100, 5, () => FM.inspector.refresh(), 5));   // S4a: Simple's range is DESIGN's 0.25x to 4x; Full keeps 1 to 1000 %
       if (spAnim) spCenter.appendChild(el('div', 'insp-hint', 'Speed is keyframed (ramp): the clip length stays fixed while playback speeds up and slows down along the curve — use the curve button to shape the easing.'));
       spRow.appendChild(spCenter);
       body.appendChild(spRow);
@@ -7914,6 +8251,8 @@ window.FM = window.FM || {};
           body.appendChild(kfNumRow(layer, 'trimStart', 'Draw from', 0, 100, 1, 0, '%'));
           body.appendChild(kfNumRow(layer, 'trimEnd', 'Draw to', 0, 100, 1, 100, '%'));
         }
+      } else if (layer.type === 'shape' && shapeIA2rOn()) {
+        shapeIA2r(layer, body);   // #1255 IA2r, under the new look (above)
       } else if (layer.type === 'shape') {
         // ===== Edit Shape — parametric kinds (rect/ellipse/polygon/…): sliders, no point sets =====
         const P = FM.scene.project;

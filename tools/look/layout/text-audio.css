@@ -130,8 +130,10 @@ html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-ca
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star { top: 9px; right: 9px; box-sizing: border-box; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 15px; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star.on { color: #f2c14e; }
 
-  /* MVO2: the Voice category, the Save tile first and dashed */
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll:has(> .afxb-voice-savewrap) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+  /* MVO2: the Voice category, the Save tile first and dashed. (2 Dec, his "Look at this mess") The list itself is the grid and has a
+     height of its own, and a tile's overflow: hidden lets it shrink to nothing: auto rows shared the list's height out between them,
+     so every row after the first was a sliver. Each row is as tall as its tiles (max-content), and the list scrolls. */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll:has(> .afxb-voice-savewrap) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-grid { display: contents; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-title { grid-column: 1 / -1; margin: 8px 0 0; }
   /* with voices of his own, their heading leads, so the Save tile opens the row of his voices */
@@ -167,7 +169,7 @@ html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-ca
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile-name { padding: 7px 2px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile > .fxb-star { top: 9px; right: 9px; box-sizing: border-box; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 15px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile > .fxb-star.on { color: #f2c14e; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll:has(> .afxb-voice-savewrap) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-content: start; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll:has(> .afxb-voice-savewrap) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-grid { display: contents; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-title { grid-column: 1 / -1; margin: 8px 0 0; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-savewrap + .afxb-voice-title { order: -1; margin-top: 0; }
