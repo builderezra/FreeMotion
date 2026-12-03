@@ -586,20 +586,46 @@ window.FM = window.FM || {};
    * its tiles paged under one label (Basic shapes, and the page it is on), which drawBody adds over today's pages. Only Full's own
    * sheet (never a menu drawn with its own opts.tabs), only under the look, and only on the phone sheet; with the look off nothing
    * below is reached.
-   * A library group may say what it holds when it is EMPTY (rule 14: a state, never a how-to; his answers of 1 Dec):
-   *   importWith  the tab's own import button, drawn as the board's dashed box (A2ra): the same option, through the same makeCard,
-   *               so a tap runs the very same import as the tile above it, and its words stay the action's own;
-   *   otherwise   the one state line None yet.
-   * help names the feature's lesson (tutorials/): a "?" at the end of the group's label shows that lesson HERE, in the sheet, with
-   * a back button, as the camera's "?" shows its lesson in the panel (js/inspector.js camHelp); own is the line it opens on at once
-   * (and keeps if the lesson cannot load), the board's own sentence. */
+   * An EMPTY library group says the one state line None yet (rule 14: a state, never a how-to; his answers of 1 Dec). Your audio
+   * was the board's dashed box drawn as the Import audio button, so the sheet showed that button twice, one under the other; his
+   * words of 2 Dec on what the boards leave behind (#1273: "don't just remove that button and leave a blank area, actually be
+   * thoughtful") put None yet there too, as Your media and Your templates say it.
+   * A group's third entry holds what its board draws besides the tiles (#1273, each checked against its board):
+   *   wave   the tile that carries A2ra's waveform at its right, 21 bars in the board's heights and colours (A2R_WAVE);
+   *   chev   the tile that carries A2rm's chevron at its right (Import media, the one that opens a picker);
+   *   kinds  each picture in the library carries A2rm's badge at its top left: a photo, or a play mark for a clip;
+   *   help   names the feature's lesson (tutorials/): a "?" at the end of the group's label shows that lesson HERE, in the sheet,
+   *          with a back button, as the camera's "?" shows its lesson in the panel (js/inspector.js camHelp); own is the line it
+   *          opens on at once (and keeps if the lesson cannot load), the board's own sentence. */
   var A2R_LIB = '*';
   var A2R = {
     object: [['Write & draw', ['Text', 'Captions', 'Sketching']], ['Shape & group', ['Custom shape', 'New group', 'Custom elements']], ['Scene', ['Camera', 'Controller', 'Adjustment']]],
-    media: [['', ['Import media', 'Sample clip', 'Ask & edit']], ['Your media', A2R_LIB]],
-    audio: [['From you', ['Import audio', 'Record voice…']], ['Library', ['Sound effects']], ['Your audio', A2R_LIB, { importWith: 'Import audio' }]],
+    media: [['', ['Import media', 'Sample clip', 'Ask & edit'], { chev: 'Import media' }], ['Your media', A2R_LIB, { kinds: true }]],
+    audio: [['From you', ['Import audio', 'Record voice…']], ['Library', ['Sound effects'], { wave: 'Sound effects' }], ['Your audio', A2R_LIB]],
     template: [['Your templates', A2R_LIB, { help: '18-templates.md', title: 'How templates work', own: 'Templates are ready-made projects. Tap one to add it, then swap in your own clips and text.' }]],
   };
+  /* A2ra's waveform on Sound effects (.a2 .wave in add/A2ra-{dark,light}-phone, the same in both): its 21 bars left to right, each
+     [height in px, colour]. Built with createElement; every number and colour is this table's own. */
+  var A2R_WAVE = [[10, '#7fd4ff'], [18, '#86b8ff'], [30, '#b29bff'], [22, '#e39bff'], [40, '#f08fdc'], [52, '#ff8a9c'], [36, '#ffad7a'],
+    [46, '#ffc266'], [60, '#f3ec52'], [44, '#9be88a'], [30, '#62e0c2'], [54, '#7fd4ff'], [38, '#86b8ff'], [26, '#b29bff'], [48, '#e39bff'],
+    [34, '#f08fdc'], [20, '#ff8a9c'], [30, '#ffad7a'], [16, '#ffc266'], [24, '#f3ec52'], [12, '#9be88a']];
+  function a2rWave() {
+    var w = document.createElement('span'); w.className = 'am-wave'; w.setAttribute('aria-hidden', 'true');
+    A2R_WAVE.forEach(function (b) { var i = document.createElement('i'); i.style.height = b[0] + 'px'; i.style.background = b[1]; w.appendChild(i); });
+    return w;
+  }
+  /* A2rm's small marks, the board's own drawings (trusted literals through ico(), as every tile's drawing): the chevron at the end
+     of Import media (.imp .chev), and a picture's kind at its top left (.mi .kind), a photo, or a play mark for a clip */
+  var A2R_CHEV = '<path d="M9 5.5l6.5 6.5L9 18.5"/>';
+  var A2R_KIND = {
+    photo: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3.6 17.2l5-4.4 3.4 2.9 3.1-2.6 5.3 4.4"/>',
+    play: '<path d="M8 5.5v13l10-6.5z"/>',
+  };
+  function a2rMark(cls, inner) {
+    var s = document.createElement('span'); s.className = cls; s.setAttribute('aria-hidden', 'true');
+    s.innerHTML = ico(inner);   // a constant above, never anyone's input
+    return s;
+  }
   function a2rLib(o) { return !!(o && (o.mid || o.templateId)); }
   /* the lesson page a group's "?" opens, in place of the groups: back, its title, then the lesson (FM.tutorials, createElement and
      textContent only); it opens on its own line at once, and the lesson replaces that line when it arrives */
@@ -645,19 +671,23 @@ window.FM = window.FM || {};
         }
         sec.appendChild(head);
       }
-      var imp = g.lib && !g.items.length && g.extra.importWith ? opts.filter(function (o) { return o.label === g.extra.importWith; })[0] : null;
-      if (imp) {
-        /* the board's dashed box IS the tab's own import button: the same option through the same makeCard, so one code path */
-        var box = makeCard(imp, opts.indexOf(imp));
-        box.classList.add('am-lib-import');
-        sec.appendChild(box);
-      } else if (g.lib && !g.items.length) {
+      if (g.lib && !g.items.length) {
         /* a state, never a how-to (rule 14): the hint that stood here ("Your imports show up here") went on his answer of 1 Dec */
         var le = document.createElement('div'); le.className = 'am-lib-empty'; le.textContent = 'None yet';
         sec.appendChild(le);
       } else {
         var grid = document.createElement('div'); grid.className = 'am-grp-grid' + (g.lib ? ' am-grp-grid--pics' : '');
-        g.items.forEach(function (it) { grid.appendChild(makeCard(it.o, it.i)); });
+        g.items.forEach(function (it) {
+          var c = makeCard(it.o, it.i);
+          if (g.extra.wave && g.extra.wave === it.o.label) c.appendChild(a2rWave());   // A2ra: Sound effects' waveform
+          if (g.extra.chev && g.extra.chev === it.o.label) c.appendChild(a2rMark('am-chev', A2R_CHEV));   // A2rm: Import media's chevron
+          /* A2rm: a picture's kind, only where the picture is drawn (Demo mode draws none, and shows the kind's own drawing instead) */
+          if (g.extra.kinds && it.o.mid && c.classList.contains('addmenu-media') && !c.classList.contains('addmenu-media--demo')) {
+            var k = it.o.kind === 'video' ? 'play' : 'photo';
+            c.appendChild(a2rMark('am-kind am-kind--' + k, A2R_KIND[k]));
+          }
+          grid.appendChild(c);
+        });
         sec.appendChild(grid);
       }
       list.appendChild(sec);

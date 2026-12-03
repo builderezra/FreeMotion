@@ -218192,6 +218192,12 @@
    * remembers (fm.addmenu) is put back afterwards. */
   const a2r1255 = {
     ELEMENTS: [['Write & draw', ['Text', 'Captions', 'Sketching']], ['Shape & group', ['Custom shape', 'New group', 'Custom elements']], ['Scene', ['Camera', 'Controller', 'Adjustment']]],
+    /* #1273: the two phones each check of the boards reads, the boards' own 390 × 844 and his 440 × 956 */
+    SIZES: [[390, 844], [440, 956]],
+    /* a board's colour (#rrggbb) as getComputedStyle writes it */
+    rgb: function (h) { return 'rgb(' + [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }).join(', ') + ')'; },
+    /* the card on the open tab whose name is NAME, wherever the sheet draws it (a group, a page or today's pinned strip) */
+    card: function (name) { return Array.from(a2r1255.menu().querySelectorAll('.addmenu-card')).filter(function (c) { return c.title === name; })[0] || null; },
     INK: {
       cutline: { chip: 'rgba(245, 240, 232, 0.09)', t1: 'rgb(245, 240, 232)', t2: 'rgb(189, 180, 168)', t3: 'rgb(154, 144, 132)', line: 'rgb(51, 48, 44)', strong: 'rgb(74, 69, 63)', tile: 'rgb(35, 33, 32)' },
       light: { chip: 'rgba(30, 26, 21, 0.09)', t1: 'rgb(30, 26, 21)', t2: 'rgb(86, 77, 66)', t3: 'rgb(108, 98, 86)', line: 'rgb(221, 211, 195)', strong: 'rgb(195, 182, 162)', tile: 'rgb(247, 241, 231)' },
@@ -218226,7 +218232,9 @@
         return {
           label: nm ? nm.textContent : '', count: ct ? ct.textContent : null, ls: ls ? { size: ls.fontSize, weight: ls.fontWeight, ink: ls.color } : null,
           empty: !!g.querySelector(':scope > .am-lib-empty'), state: (g.querySelector(':scope > .am-lib-empty') || {}).textContent || '',
-          imp: (g.querySelector(':scope > .am-lib-import') || {}).title || '', help: !!(lab && lab.querySelector('.am-help-q')), text: g.textContent,
+          /* a button standing in the group itself, outside its grid (how the empty Your audio drew Import audio until #1273) */
+          btn: Array.from(g.querySelectorAll(':scope > .addmenu-card')).map(function (c) { return c.title; }).join(', '),
+          help: !!(lab && lab.querySelector('.am-help-q')), text: g.textContent,
           tiles: Array.from(g.querySelectorAll(':scope > .am-grp-grid > .addmenu-card')).map(function (c) {
             const cs = getComputedStyle(c), lb = c.querySelector('.addmenu-lbl');
             return { name: c.title, r: c.getBoundingClientRect(), bg: cs.backgroundColor, edge: cs.borderTopColor, edgeW: cs.borderTopWidth, rad: cs.borderTopLeftRadius, ink: lb ? getComputedStyle(lb).color : '(no word)' };
@@ -218338,9 +218346,9 @@
     const libN = function (audio) { return FM.mediaLib ? FM.mediaLib.list().filter(function (m) { return !!FM.mediaLib.isAudio(m) === audio; }).length : 0; };
     const WANT = function () {
       return {
-        /* an empty library says so: Your media with the state line None yet, Your audio with its import button (his answers, 1 Dec) */
+        /* an empty library says so with the state line None yet (his answers, 1 Dec), Your audio too (#1273, 2 Dec) */
         media: [{ label: '', tiles: ['Import media', 'Sample clip', 'Ask & edit'] }, { label: 'Your media', count: String(libN(false)), n: libN(false) }],
-        audio: [{ label: 'From you', tiles: ['Import audio', 'Record voice…'] }, { label: 'Library', tiles: ['Sound effects'] }, { label: 'Your audio', count: String(libN(true)), n: libN(true), importWith: 'Import audio' }],
+        audio: [{ label: 'From you', tiles: ['Import audio', 'Record voice…'] }, { label: 'Library', tiles: ['Sound effects'] }, { label: 'Your audio', count: String(libN(true)), n: libN(true) }],
         template: [{ label: 'Your templates', count: '1', tiles: ['Group probe 1255'] }],
       };
     };
@@ -218354,8 +218362,8 @@
         if (w.tiles && names.join(', ') !== w.tiles.join(', ')) say('the group ' + (w.label || '(no label)') + ' holds ' + (names.join(', ') || 'nothing') + ', not ' + w.tiles.join(', '));
         if (w.count != null && g.count !== w.count) say('the group ' + w.label + ' counts ' + g.count + ', not ' + w.count);
         if (w.n) { if (g.tiles.length !== w.n) say('the group ' + w.label + ' shows ' + g.tiles.length + ' tiles, not ' + w.n); }
-        else if (w.n === 0 && (w.importWith ? g.imp !== w.importWith : g.state !== 'None yet'))
-          say('the empty group ' + w.label + ' shows ' + (g.imp ? 'the button ' + g.imp : g.state ? 'the line ' + g.state : 'nothing') + ', not ' + (w.importWith ? 'its ' + w.importWith + ' button' : 'the state line None yet'));
+        else if (w.n === 0 && (g.state !== 'None yet' || g.btn))
+          say('the empty group ' + w.label + ' shows ' + (g.btn ? 'the button ' + g.btn : g.state ? 'the line ' + g.state : 'nothing') + ', not the state line None yet');
       });
     };
     try {
@@ -218772,52 +218780,445 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  test('1255 editor · under the new look the ADD sheet’s empty Your audio on a 390 × 844 phone is the board’s dashed box, and the box IS the Import audio button, in Dark and in Light: one dashed box 58 px tall across the group in a 1.5 px dashed edge, its words Import audio, no hint line in the group, and a tap on it opens the very same audio pick as the Import audio tile (the same accept list, the same audio-only pick); an empty Your media says only None yet (CONTROL: with the look off the same probe reads today’s hint line and no box, so it can tell the two apart)', { item: '1255', budgetMs: 60000 }, async function () {
+  /* #1273 (2 Dec), his words: "if you realise the example issues cause an issue like having an extra button we don't need anymore,
+   * don't just remove that button and leave a blank area, actually be thoughtful." Read against his boards the same evening, the
+   * Audio tab drew Import audio twice (the From you tile and, under it, the empty Your audio drawn as that same button) and left
+   * A2ra's waveform off Sound effects. Each check below reads the boards' 390 × 844 and his own 440 × 956, in Dark and in Light. */
+  test('1255 editor · under the new look the ADD sheet’s empty Your audio on a 390 × 844 and a 440 × 956 phone says None yet as Your media and Your templates do, never a second Import audio button, in Dark and in Light: Your audio counting 0 with the one state line None yet and no button in the group, the From you tile the only Import audio on the tab, and the line set as the empty Your media’s and Your templates’ are, the same size, weight and ink at the same place in its group (CONTROL: with the look off the same probe reads today’s hint line and no groups, and fails it, so it can tell the two apart)', { item: '1273', budgetMs: 90000 }, async function () {
     const E = editor1255, H = home1255, A = a2r1255, L = FM.mediaLib, bad = [], mem0 = A.mem(), was = await E.enter();
-    const fi = document.getElementById('file-input');
-    if (!L || typeof L.list !== 'function' || !fi || typeof FM._audioAccept !== 'function') throw new Error('setup: FM.mediaLib.list, #file-input or FM._audioAccept is missing');
-    /* an empty library, whatever this profile holds, and the file input's click recorded instead of opening a picker; both put back */
-    const dl = Object.getOwnPropertyDescriptor(L, 'list'), wa0 = FM._wantAudioOnly, picks = [];
+    if (!L || typeof L.list !== 'function' || !FM.templates || typeof FM.templates.list !== 'function') throw new Error('setup: FM.mediaLib.list or FM.templates.list is missing');
+    /* an empty library and no templates, whatever this profile holds; nothing is stored, and both are put back */
+    const dl = Object.getOwnPropertyDescriptor(L, 'list'), tplD = Object.getOwnPropertyDescriptor(FM.templates, 'list');
     L.list = function () { return []; };
-    fi.click = function () { picks.push({ accept: fi.getAttribute('accept'), audio: FM._wantAudioOnly }); };
-    const grp = function (label) { return A.read().groups.filter(function (g) { return g.label === label; })[0]; };
-    try {
-      await atSize921(390, 844, async function () {
-        /* CONTROL · the look off: today's empty library, its hint line and no box */
-        await H.setLook(''); await sleep(150);
-        await A.open('audio');
-        const offBody = A.menu().querySelector('.addmenu-body');
-        if (offBody.querySelector('.am-lib-import') || (offBody.textContent || '').indexOf('show up here') < 0) throw new Error('CONTROL: with the look off the empty Audio library reads ' + E.q(offBody.textContent || '').slice(0, 60) + (offBody.querySelector('.am-lib-import') ? ' with a dashed box' : '') + ', not today’s hint line and no box, so the probe is not reading today’s tab');
-        for (const lk of ['cutline', 'light']) {
-          const who = E.who(lk) + ' at 390 × 844: ';
-          await H.setLook(lk); await sleep(150);
-          await A.open('audio');
-          const g = grp('Your audio'), box = A.menu().querySelector('.am-grp > .am-lib-import');
-          if (!g || g.count !== '0' || g.imp !== 'Import audio' || g.state || g.text.indexOf('show up here') >= 0 || !box) { bad.push(who + 'Your audio reads ' + (g ? E.q(g.text).slice(0, 60) + ' counting ' + g.count + (g.imp ? ' with the box ' + g.imp : ' with no box') : 'nothing') + ', not counting 0 with the Import audio box and no hint'); continue; }
-          const bs = getComputedStyle(box), br = box.getBoundingClientRect(), gr = box.parentNode.getBoundingClientRect(), word = (box.querySelector('.addmenu-lbl') || {}).textContent;
-          const bw = parseFloat(bs.borderTopWidth);   // 1.5 px as written; a browser that snaps edges to whole pixels reads 1
-          if (!H.near(br.height, 58) || !H.near(br.width, gr.width, 1) || bs.borderTopStyle !== 'dashed' || !(bw >= 1 && bw <= 1.5) || word !== 'Import audio')
-            bad.push(who + 'the box is ' + H.px(br) + ' in a ' + bs.borderTopWidth + ' ' + bs.borderTopStyle + ' edge with the words ' + word + ', not 58 px tall across the group in a 1.5 px dashed edge with the words Import audio');
-          await A.tab('media');
-          const gm = grp('Your media');
-          if (!gm || gm.state !== 'None yet' || gm.text.indexOf('show up here') >= 0) bad.push(who + 'an empty Your media reads ' + (gm ? E.q(gm.text).slice(0, 60) : 'nothing') + ', not only the state line None yet');
-          /* the same pick: the box, then the tile under From you; each closes the sheet as an add does */
-          await A.tab('audio');
-          picks.length = 0;
-          A.menu().querySelector('.am-grp > .am-lib-import').click(); await sleep(500);
-          await A.open('audio');
-          const tile = A.menu().querySelector('.am-grp-grid > .addmenu-card[title="Import audio"]');
-          if (!tile) { bad.push(who + 'there is no Import audio tile under From you to compare the box with'); continue; }
-          tile.click(); await sleep(500);
-          const want = FM._audioAccept();
-          if (picks.length !== 2 || picks.some(function (p) { return p.accept !== want || p.audio !== true; }))
-            bad.push(who + 'the box and the tile asked for ' + picks.length + ' picks (' + picks.map(function (p) { return (p.accept === want ? 'the audio list' : E.q(String(p.accept)).slice(0, 30)) + (p.audio ? ', audio only' : ', not audio only'); }).join(' and ') + '), not the same audio pick twice');
-        }
+    FM.templates.list = function () { return []; };
+    /* the group LABEL on the open tab: its count, its state line and how that line is set, any button in it, and every Import audio on the tab */
+    const read = function (label) {
+      const m = A.menu(), g = Array.from(m.querySelectorAll('.addmenu-body .am-grp')).filter(function (x) { const n = x.querySelector('.am-grp-name'); return !!n && n.textContent === label; })[0];
+      const line = g ? g.querySelector(':scope > .am-lib-empty') : null, ls = line ? getComputedStyle(line) : null;
+      return {
+        group: !!g, count: g ? ((g.querySelector('.am-grp-count') || {}).textContent || '') : '', state: line ? line.textContent : '',
+        set: ls ? [ls.fontSize, ls.fontWeight, ls.color].join(' ') : '', left: line && g ? line.getBoundingClientRect().left - g.getBoundingClientRect().left : null,
+        btn: g ? Array.from(g.querySelectorAll('.addmenu-card')).map(function (c) { return c.title; }).join(', ') : '',
+        imports: Array.from(m.querySelectorAll('.addmenu-card')).filter(function (c) { return c.title === 'Import audio'; }).length,
+        text: (m.querySelector('.addmenu-body') || {}).textContent || '',
+      };
+    };
+    const judge = function (au, others, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!au.group || au.count !== '0' || au.state !== 'None yet' || au.btn)
+        say('Your audio ' + (au.group ? 'counts ' + au.count + ' and shows ' + (au.btn ? 'the button ' + au.btn : au.state ? 'the line ' + au.state : 'nothing') : 'is not on the tab') + ', not 0 with the one state line None yet and no button');
+      if (au.imports !== 1) say('the tab draws ' + au.imports + ' Import audio buttons, not the one From you tile');
+      if (au.text.indexOf('show up here') >= 0) say('the tab still carries a hint line (' + E.q(au.text).slice(0, 50) + ')');
+      others.forEach(function (o) {
+        if (!o.r.group || o.r.state !== 'None yet') { say('the empty ' + o.label + ' reads ' + (o.r.state || 'nothing') + ', not None yet, so there is nothing to set Your audio’s line against'); return; }
+        if (au.set !== o.r.set || au.left == null || !H.near(au.left, o.r.left, 0.6))
+          say('Your audio’s None yet is set ' + E.q(au.set) + ' at ' + (au.left == null ? 'no place' : au.left.toFixed(1) + ' px') + ' into its group, the empty ' + o.label + '’s ' + E.q(o.r.set) + ' at ' + o.r.left.toFixed(1) + ' px');
       });
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's Audio tab, its hint line under the strip of its buttons and no groups, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('audio');
+          const off = read('Your audio');
+          if (off.group || off.text.indexOf('show up here') < 0) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the Audio tab reads ' + (off.group ? 'a Your audio group' : 'no Your audio group') + ' and ' + E.q(off.text).slice(0, 50) + ', not today’s hint line with no groups, so the probe is not reading today’s tab');
+          const miss = []; judge(off, [], '', miss);
+          if (!miss.length) throw new Error('CONTROL: with the look off the probe passes today’s Audio tab as None yet, so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await A.open('media');
+            const media = read('Your media');
+            await A.tab('template');
+            const tpl = read('Your templates');
+            await A.tab('audio');
+            judge(read('Your audio'), [{ label: 'Your media', r: media }, { label: 'Your templates', r: tpl }], E.who(lk) + ' at ' + z.join(' × ') + ': ', bad);
+          }
+        });
+      }
     } finally {
-      delete fi.click;
-      FM._wantAudioOnly = wa0;
       if (dl) Object.defineProperty(L, 'list', dl); else delete L.list;
+      if (tplD) Object.defineProperty(FM.templates, 'list', tplD); else delete FM.templates.list;
+      await A.shut(); A.unmem(mem0); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the ADD sheet’s Sound effects card on a 390 × 844 and a 440 × 956 phone carries A2ra’s waveform, in Dark and in Light: 21 bars at the card’s right, each 4 px wide with round 2 px ends and 3 px after the one before, in a box 150 px wide set 14 px in from the card’s right edge, every bar centred on the card’s middle and clear of its word and its plate, each in the board’s height and colour in order, 10 px #7fd4ff first and 12 px #9be88a last (CONTROL: with the look off the same probe finds no waveform on today’s Sound effects tile, and fails it, so it can tell the two apart)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, bad = [], mem0 = A.mem(), was = await E.enter();
+    /* the board's bars left to right, [height px, colour]: .a2 .wave in add/A2ra-{dark,light}-phone, the same in both */
+    const WAVE = [[10, '#7fd4ff'], [18, '#86b8ff'], [30, '#b29bff'], [22, '#e39bff'], [40, '#f08fdc'], [52, '#ff8a9c'], [36, '#ffad7a'], [46, '#ffc266'], [60, '#f3ec52'], [44, '#9be88a'], [30, '#62e0c2'],
+      [54, '#7fd4ff'], [38, '#86b8ff'], [26, '#b29bff'], [48, '#e39bff'], [34, '#f08fdc'], [20, '#ff8a9c'], [30, '#ffad7a'], [16, '#ffc266'], [24, '#f3ec52'], [12, '#9be88a']];
+    const read = function () {
+      const c = A.card('Sound effects');
+      if (!c) return null;
+      const cs = getComputedStyle(c), w = c.querySelector('.am-wave'), lb = c.querySelector('.addmenu-lbl'), ic = c.querySelector('.addmenu-ic');
+      return {
+        r: c.getBoundingClientRect(), edge: parseFloat(cs.borderRightWidth) || 0, wave: w ? w.getBoundingClientRect() : null,
+        word: lb ? lb.getBoundingClientRect() : null, plate: ic ? ic.getBoundingClientRect() : null,
+        bars: w ? Array.from(w.children).map(function (b) { const s = getComputedStyle(b); return { r: b.getBoundingClientRect(), bg: s.backgroundColor, rad: s.borderTopLeftRadius }; }) : [],
+      };
+    };
+    const judge = function (o, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!o) { say('the tab has no Sound effects card'); return; }
+      if (!o.wave || !o.bars.length) { say('Sound effects (' + H.px(o.r) + ') carries no waveform'); return; }
+      const right = o.r.right - o.edge - 14, mid = (o.r.top + o.r.bottom) / 2;
+      if (!H.near(o.wave.width, 150) || !H.near(o.wave.right, right, 0.75)) say('the waveform’s box is ' + H.px(o.wave) + ', not 150 px wide ending 14 px in from the card’s right edge, at ' + right.toFixed(1));
+      if (o.bars.length !== WAVE.length) say('the waveform has ' + o.bars.length + ' bars, not ' + WAVE.length);
+      o.bars.forEach(function (b, i) {
+        const want = WAVE[i] || [0, '#000000'], col = A.rgb(want[1]);
+        if (!H.near(b.r.width, 4) || !H.near(b.r.height, want[0]) || b.bg !== col || b.rad !== '2px' || !H.near((b.r.top + b.r.bottom) / 2, mid, 0.75))
+          say('bar ' + (i + 1) + ' is ' + H.px(b.r) + ' in ' + b.bg + ' with ' + b.rad + ' corners, not ' + want[0] + ' px tall and 4 px wide in ' + col + ' with round 2 px ends, centred on the card’s middle at ' + mid.toFixed(1));
+        if (i && !H.near(b.r.left - o.bars[i - 1].r.right, 3, 0.6)) say('bar ' + (i + 1) + ' starts ' + (b.r.left - o.bars[i - 1].r.right).toFixed(1) + ' px after bar ' + i + ', not 3 px');
+      });
+      if (!H.near(o.bars[0].r.left, o.wave.left, 0.6)) say('the first bar starts at ' + o.bars[0].r.left.toFixed(1) + ', not at the waveform’s left edge ' + o.wave.left.toFixed(1));
+      const clear = Math.max(o.word ? o.word.right : 0, o.plate ? o.plate.right : 0);
+      if (!(o.bars[0].r.left >= clear)) say('the waveform starts at ' + o.bars[0].r.left.toFixed(1) + ', over the card’s word or plate, which end at ' + clear.toFixed(1));
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's Sound effects tile, with no waveform on it, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('audio');
+          const off = read();
+          if (!off) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the Audio tab has no Sound effects tile, so the probe is not reading today’s tab');
+          const miss = []; judge(off, '', miss);
+          if (!miss.length) throw new Error('CONTROL: with the look off the probe passes today’s Sound effects tile as A2ra’s card with its waveform, so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await A.open('audio');
+            judge(read(), E.who(lk) + ' at ' + z.join(' × ') + ': ', bad);
+          }
+        });
+      }
+    } finally { await A.shut(); A.unmem(mem0); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1273, his words: "the media menu not having three buttons on the second row leaving it messy". A2rm's row held Sample clip, AI
+   * Scene and Assistant; #1243 F2 made the last two one Ask & edit, and its place stood empty. Built as the logger's option A: the
+   * buttons share the row, each an equal part. */
+  test('1255 editor · under the new look the ADD sheet’s Media row on a 390 × 844 and a 440 × 956 phone leaves no empty slot, in Dark and in Light: under Import media, 14 px down as A2rm spaces it, the tab’s other buttons share one row in equal parts with 8 px between them, Sample clip and Ask & edit half and half, the first at the row’s left edge and the last ending at its right edge, each drawing on A2rm’s 30 × 20 plate with 5 px corners (CONTROL: with the look off the same probe reads today’s strip of three buttons a third each beside Import media, and fails it, so it can tell the two apart)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, bad = [], mem0 = A.mem(), was = await E.enter();
+    /* Import media's row and every button beside or under it, wherever the sheet draws them (A2rm's group, or today's pinned strip) */
+    const read = function () {
+      const imp = A.card('Import media'), row = imp ? imp.parentElement : null;
+      if (!row) return null;
+      const tile = function (c) { const ic = c.querySelector('.addmenu-ic'), s = ic ? getComputedStyle(ic) : null; return { name: c.title, r: c.getBoundingClientRect(), plate: ic ? ic.getBoundingClientRect() : null, rad: s ? s.borderTopLeftRadius : '' }; };
+      const cards = Array.from(row.children).filter(function (c) { return c.classList.contains('addmenu-card'); }).map(tile);
+      return { row: row.getBoundingClientRect(), imp: cards[0], rest: cards.slice(1) };
+    };
+    const judge = function (o, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!o || !o.imp || o.imp.name !== 'Import media') { say('Import media does not lead its row'); return; }
+      const n = o.rest.length, part = n ? (o.row.width - 8 * (n - 1)) / n : 0;
+      if (n < 2) { say('the row under Import media holds ' + (o.rest.map(function (t) { return t.name; }).join(', ') || 'nothing') + ', not the tab’s other buttons'); return; }
+      o.rest.forEach(function (t, i) {
+        if (!H.near(t.r.width, part, 1) || !H.near(t.r.top, o.rest[0].r.top, 0.6))
+          say(t.name + ' is ' + H.px(t.r) + ', not an equal part of the row (' + part.toFixed(1) + ' px wide) on one line with ' + o.rest[0].name);
+        if (i && !H.near(t.r.left - o.rest[i - 1].r.right, 8, 1)) say(t.name + ' starts ' + (t.r.left - o.rest[i - 1].r.right).toFixed(1) + ' px after ' + o.rest[i - 1].name + ', not 8 px');
+        if (!t.plate || !H.near(t.plate.width, 30) || !H.near(t.plate.height, 20) || t.rad !== '5px')
+          say(t.name + '’s drawing sits on ' + (t.plate ? H.px(t.plate) + ' with ' + t.rad + ' corners' : 'nothing') + ', not A2rm’s 30 × 20 plate with 5 px corners');
+      });
+      const first = o.rest[0], last = o.rest[n - 1];
+      if (!H.near(first.r.left, o.row.left, 1) || !H.near(last.r.right, o.row.right, 1))
+        say('the row runs from ' + first.r.left.toFixed(1) + ' to ' + last.r.right.toFixed(1) + ' in a row from ' + o.row.left.toFixed(1) + ' to ' + o.row.right.toFixed(1) + ', so part of it stands empty');
+      if (!H.near(first.r.top - o.imp.r.bottom, 14, 0.75)) say('the row starts ' + (first.r.top - o.imp.r.bottom).toFixed(1) + ' px under Import media, not 14 px');
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's strip, Import media, Sample clip and Ask & edit a third each on one line, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('media');
+          const off = read();
+          if (!off || off.rest.length !== 2 || !H.near(off.rest[0].r.top, off.imp.r.top, 0.6)) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the Media tab reads ' + (off ? off.rest.length + 1 + ' buttons in Import media’s row' + (off.rest[0] ? ', the second at ' + H.px(off.rest[0].r) + ' beside Import media at ' + H.px(off.imp.r) : '') : 'no Import media') + ', not today’s strip of three on one line, so the probe is not reading today’s tab');
+          const miss = []; judge(off, '', miss);
+          if (miss.length < 2) throw new Error('CONTROL: with the look off the probe passes today’s strip as A2rm’s row (' + miss.length + ' misses: ' + (miss.join(' · ') || 'none') + '), so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await A.open('media');
+            judge(read(), E.who(lk) + ' at ' + z.join(' × ') + ': ', bad);
+          }
+        });
+      }
+    } finally { await A.shut(); A.unmem(mem0); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the ADD sheet’s Import media on a 390 × 844 and a 440 × 956 phone carries A2rm’s chevron, in Dark and in Light: the board’s chevron drawn 18 px in the second ink at the row’s right end, 12 px in from its right edge, centred on the row, after the word Import media (CONTROL: with the look off the same probe finds no chevron on today’s Import media tile, and fails it, so it can tell the two apart)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, bad = [], mem0 = A.mem(), was = await E.enter();
+    const read = function () {
+      const c = A.card('Import media');
+      if (!c) return null;
+      const ch = c.querySelector('.am-chev'), svg = ch ? ch.querySelector('svg') : null, path = svg ? svg.querySelector('path') : null, lb = c.querySelector('.addmenu-lbl'), cs = getComputedStyle(c);
+      return {
+        r: c.getBoundingClientRect(), edge: parseFloat(cs.borderRightWidth) || 0, word: lb ? lb.getBoundingClientRect() : null,
+        svg: svg ? svg.getBoundingClientRect() : null, ink: ch ? getComputedStyle(ch).color : '', stroke: path ? getComputedStyle(path).stroke : '', d: path ? path.getAttribute('d') : '',
+      };
+    };
+    const judge = function (o, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!o) { say('the tab has no Import media'); return; }
+      if (!o.svg) { say('Import media (' + H.px(o.r) + ') carries no chevron'); return; }
+      const right = o.r.right - o.edge - 12, mid = (o.r.top + o.r.bottom) / 2;
+      if (!H.near(o.svg.width, 18) || !H.near(o.svg.height, 18) || !H.near(o.svg.right, right, 1) || !H.near((o.svg.top + o.svg.bottom) / 2, mid, 1))
+        say('the chevron is drawn ' + H.px(o.svg) + ', not 18 px ending 12 px in from the row’s right edge at ' + right.toFixed(1) + ' and centred on it at ' + mid.toFixed(1));
+      if (o.ink !== ink.t2 || o.stroke !== ink.t2) say('the chevron is in ' + o.ink + ' (its stroke ' + o.stroke + '), not the second ink ' + ink.t2);
+      if (o.d !== 'M9 5.5l6.5 6.5L9 18.5') say('the chevron draws ' + E.q(o.d) + ', not the board’s chevron');
+      if (!o.word || !(o.svg.left >= o.word.right)) say('the chevron at ' + o.svg.left.toFixed(1) + ' is not after the word Import media' + (o.word ? ', which ends at ' + o.word.right.toFixed(1) : ''));
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's Import media tile, with no chevron on it, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('media');
+          const off = read();
+          if (!off) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the Media tab has no Import media, so the probe is not reading today’s tab');
+          const miss = []; judge(off, E.INK.cutline, '', miss);
+          if (!miss.length) throw new Error('CONTROL: with the look off the probe passes today’s Import media as A2rm’s row with its chevron, so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await A.open('media');
+            judge(read(), E.INK[lk], E.who(lk) + ' at ' + z.join(' × ') + ': ', bad);
+          }
+        });
+      }
+    } finally { await A.shut(); A.unmem(mem0); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the ADD sheet’s imports on a 390 × 844 and a 440 × 956 phone carry A2rm’s marks on their pictures, in Dark and in Light: each picture its kind at its top left, a 22 px round badge in black at 58 per cent 6 px in with a 12 px white drawing, a photo on a photo and a play mark on a clip; and a clip’s length at its picture’s bottom right, 6 px in, 11 px at 600 in white on black at 66 per cent with 3 px corners, never at its top (CONTROL: with the look off the same probe reads today’s pictures with no badge and the length at the top, and fails them, so it can tell the two apart)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, L = FM.mediaLib, bad = [], mem0 = A.mem(), was = await E.enter();
+    if (!L || typeof L.list !== 'function' || typeof L.getThumb !== 'function') throw new Error('setup: FM.mediaLib has no list or getThumb');
+    if (FM.settings && FM.settings.get('demoMode')) throw new Error('setup: Demo mode is on, which hides the pictures this test reads');
+    /* two made-up imports, a photo and a 0:32 clip, each with a picture; nothing is stored, and the library is put back afterwards */
+    const pic = H.pic(160, 120, '#2f6e9e'), FAKE = [{ mid: 'm_a2r1273a', name: 'Marks photo', kind: 'image', audio: false, w: 1200, h: 900 }, { mid: 'm_a2r1273b', name: 'Marks clip', kind: 'video', audio: false, w: 1920, h: 1080, dur: 32 }];
+    const dl = Object.getOwnPropertyDescriptor(L, 'list'), dt = Object.getOwnPropertyDescriptor(L, 'getThumb'), realT = L.getThumb;
+    L.list = function () { return FAKE.slice(); };
+    L.getThumb = function (mid) { return FAKE.some(function (f) { return f.mid === mid; }) ? Promise.resolve(pic) : realT.apply(this, arguments); };
+    /* every import on the tab once its picture has arrived: the picture, its badge (box, fill, drawing) and its length */
+    const read = async function () {
+      const cards = function () { return Array.from(A.menu().querySelectorAll('.addmenu-body .addmenu-card.addmenu-media')); };
+      for (let t = 0; t < 20 && !(cards().length === FAKE.length && cards().every(function (c) { return !!c.querySelector('.addmenu-thumb'); })); t++) await sleep(100);
+      return cards().map(function (c) {
+        const im = c.querySelector('.addmenu-thumb'), k = c.querySelector('.am-kind'), svg = k ? k.querySelector('svg') : null, d = c.querySelector('.addmenu-dur');
+        const ks = k ? getComputedStyle(k) : null, ds = d ? getComputedStyle(d) : null;
+        return {
+          name: c.title, img: im ? im.getBoundingClientRect() : null,
+          kind: k ? { r: k.getBoundingClientRect(), bg: ks.backgroundColor, rad: ks.borderTopLeftRadius, ink: ks.color, svg: svg ? svg.getBoundingClientRect() : null, photo: !!(svg && svg.querySelector('rect')), play: !!(svg && !svg.querySelector('rect') && svg.querySelectorAll('path').length === 1) } : null,
+          dur: d ? { r: d.getBoundingClientRect(), text: d.textContent, size: ds.fontSize, weight: ds.fontWeight, bg: ds.backgroundColor, ink: ds.color, rad: ds.borderTopLeftRadius } : null,
+        };
+      });
+    };
+    const judge = function (list, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (list.length !== FAKE.length) { say('the tab shows ' + list.length + ' imports, not ' + FAKE.length); return; }
+      list.forEach(function (o, i) {
+        const f = FAKE[i], clip = f.kind === 'video';
+        if (o.name !== f.name || !o.img) { say('import ' + (i + 1) + ' is ' + o.name + (o.img ? '' : ' with no picture') + ', not ' + f.name + ' with its picture'); return; }
+        const k = o.kind;
+        if (!k) say(o.name + ' has no kind badge on its picture');
+        else {
+          if (!H.near(k.r.width, 22) || !H.near(k.r.height, 22) || k.rad !== '50%' || k.bg !== 'rgba(0, 0, 0, 0.58)' || k.ink !== 'rgb(255, 255, 255)' || !H.near(k.r.left - o.img.left, 6) || !H.near(k.r.top - o.img.top, 6))
+            say(o.name + '’s badge is ' + H.px(k.r) + ' with ' + k.rad + ' corners on ' + k.bg + ' in ' + k.ink + ', not a 22 px round badge in black at 58 per cent with a white drawing 6 px in from its picture’s top left at ' + H.px(o.img));
+          if (!k.svg || !H.near(k.svg.width, 12) || !H.near(k.svg.height, 12) || (clip ? !k.play : !k.photo))
+            say(o.name + '’s badge draws ' + (k.photo ? 'a photo' : k.play ? 'a play mark' : 'something else') + (k.svg ? ' ' + H.px(k.svg) : '') + ', not ' + (clip ? 'a play mark' : 'a photo') + ' 12 px across');
+        }
+        const d = o.dur;
+        if (!clip) { if (d) say(o.name + ', a photo, carries a length ' + d.text); return; }
+        if (!d || d.text !== H.dur(f.dur)) { say(o.name + ' shows ' + (d ? 'the length ' + d.text : 'no length') + ', not ' + H.dur(f.dur)); return; }
+        if (!H.near(o.img.right - d.r.right, 6) || !H.near(o.img.bottom - d.r.bottom, 6))
+          say(o.name + '’s length sits at ' + H.px(d.r) + ', not 6 px in from its picture’s bottom right at ' + H.px(o.img));
+        if (d.size !== '11px' || d.weight !== '600' || d.bg !== 'rgba(0, 0, 0, 0.66)' || d.ink !== 'rgb(255, 255, 255)' || d.rad !== '3px')
+          say(o.name + '’s length is ' + d.size + ' at ' + d.weight + ' in ' + d.ink + ' on ' + d.bg + ' with ' + d.rad + ' corners, not 11 px at 600 in white on black at 66 per cent with 3 px corners');
+      });
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's pictures, no badge on them and the clip's length at its top right, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('media');
+          const off = await read(), offClip = off[1];
+          if (off.length !== FAKE.length || !offClip || !offClip.img || !offClip.dur) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the Media tab reads ' + off.length + ' imports' + (offClip && offClip.dur ? '' : ', the clip with no length') + ', not today’s two pictures and the clip’s length, so the probe is not reading today’s tab');
+          const miss = []; judge(off, '', miss);
+          if (miss.length < 3) throw new Error('CONTROL: with the look off the probe passes today’s pictures as A2rm’s (' + miss.length + ' misses: ' + (miss.join(' · ') || 'none') + '), so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await A.open('media');
+            judge(await read(), E.who(lk) + ' at ' + z.join(' × ') + ': ', bad);
+          }
+        });
+      }
+    } finally {
+      if (dl) Object.defineProperty(L, 'list', dl); else delete L.list;
+      if (dt) Object.defineProperty(L, 'getThumb', dt); else delete L.getThumb;
+      await A.shut(); A.unmem(mem0); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1273 (e): Elements, Shape and Template read against A2r, A2rs and A2rt in the same pass. Elements matched them; three things
+   * did not: the Shape tab's dots stood at the sheet's foot, a blank band under the shapes where A2rs puts them right under; the
+   * empty Template tab's ? had its top cut off by the groups' box; and a picture with its name (an import, a template) stood in a
+   * framed card that neither A2rm nor A2rt draws. */
+  test('1255 editor · under the new look the ADD sheet’s Shape tab on a 390 × 844 and a 440 × 956 phone keeps its page dots right under its shapes as A2rs does, in Dark and in Light: the row of dots 44 px tall starting 14 px under the last row of shapes, every dot on that row’s middle line, whatever room the sheet has under it (CONTROL: with the look off the same probe reads today’s dots under today’s pages, and fails them, so it can tell the two apart)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, bad = [], mem0 = A.mem(), was = await E.enter();
+    /* the first page's shapes (where their last row ends), the row of page dots and every dot in it */
+    const read = function () {
+      const body = A.menu().querySelector('.addmenu-body'), pager = body ? body.querySelector('.addmenu-pager') : null, page = pager ? pager.querySelector('.addmenu-page') : null;
+      const tiles = page ? Array.from(page.querySelectorAll('.addmenu-card')) : [], row = body ? body.querySelector('.addmenu-dots') : null;
+      return {
+        pager: pager, n: tiles.length, foot: tiles.length ? Math.max.apply(null, tiles.map(function (t) { return t.getBoundingClientRect().bottom; })) : null,
+        row: row ? row.getBoundingClientRect() : null, dots: row ? Array.from(row.querySelectorAll('.addmenu-dot')).map(function (d) { return d.getBoundingClientRect(); }) : [],
+      };
+    };
+    const judge = function (o, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!o.n || o.foot == null) { say('the Shape tab shows no shapes on its first page'); return; }
+      if (!o.row || !o.dots.length) { say('the Shape tab has no row of page dots'); return; }
+      if (!H.near(o.row.height, 44) || !H.near(o.row.top - o.foot, 14, 0.75))
+        say('the dots’ row is ' + H.px(o.row) + ', starting ' + (o.row.top - o.foot).toFixed(1) + ' px under the shapes that end at ' + o.foot.toFixed(1) + ', not 44 px tall starting 14 px under them');
+      const mid = (o.row.top + o.row.bottom) / 2;
+      o.dots.forEach(function (d, i) { if (!H.near((d.top + d.bottom) / 2, mid, 0.75)) say('dot ' + (i + 1) + ' sits at ' + H.px(d) + ', off its row’s middle line at ' + mid.toFixed(1)); });
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's pages of shapes and their small dots, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('shape');
+          const off = read();
+          if (!off.pager || !off.n || !off.row) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the Shape tab reads ' + (off.pager ? 'pages' : 'no pages') + ', ' + off.n + ' shapes on the first and ' + (off.row ? 'a' : 'no') + ' row of dots, not today’s pages with their dots, so the probe is not reading today’s tab');
+          const miss = []; judge(off, '', miss);
+          if (!miss.length) throw new Error('CONTROL: with the look off the probe passes today’s dots as A2rs’s, so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await A.open('shape');
+            const p0 = read();
+            if (p0.pager) { p0.pager.scrollLeft = 0; await sleep(250); }   // the first page, whichever page the menu remembered
+            judge(read(), E.who(lk) + ' at ' + z.join(' × ') + ': ', bad);
+          }
+        });
+      }
+    } finally { await A.shut(); A.unmem(mem0); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the ADD sheet’s empty Template tab on a 390 × 844 and a 440 × 956 phone shows its ? whole, in Dark and in Light: the 24 px ring at the end of Your templates lies wholly inside the groups’ box, which cuts none of it, a tap at its very top lands on it, and it is centred on its label’s line, the label where every tab’s first label is (CONTROL: with the look off the same probe finds no ? on today’s empty panel; and with the groups’ box drawn flush to the label again it finds the ring cut, so it can tell a whole ring from a cut one)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, bad = [], mem0 = A.mem(), was = await E.enter();
+    if (!FM.templates || typeof FM.templates.list !== 'function') throw new Error('setup: FM.templates.list is missing');
+    /* no templates at all, whatever this profile holds; nothing is stored */
+    const tplD = Object.getOwnPropertyDescriptor(FM.templates, 'list');
+    FM.templates.list = function () { return []; };
+    /* the groups' box, the first label and its ?, and what a tap 1 px under the ring's top would land on */
+    const read = function () {
+      const body = A.menu().querySelector('.addmenu-body'), lab = body ? body.querySelector('.am-grp-label') : null, q = lab ? lab.querySelector('.am-help-q') : null;
+      const r = q ? q.getBoundingClientRect() : null, hit = r ? document.elementFromPoint(r.left + r.width / 2, r.top + 1) : null;
+      return { bodyEl: body, body: body ? body.getBoundingClientRect() : null, label: lab ? lab.getBoundingClientRect() : null, q: r, hit: !!(hit && q && (hit === q || q.contains(hit))) };
+    };
+    const judge = function (o, labelTop, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!o.q || !o.body || !o.label) { say('the empty Template tab shows no ? at the end of a group’s label'); return; }
+      if (!H.near(o.q.width, 24) || !H.near(o.q.height, 24)) say('the ? is ' + H.px(o.q) + ', not a 24 px ring');
+      if (o.q.top < o.body.top - 0.5 || o.q.bottom > o.body.bottom + 0.5 || o.q.left < o.body.left - 0.5 || o.q.right > o.body.right + 0.5)
+        say('the ? at ' + H.px(o.q) + ' runs out of the groups’ box at ' + H.px(o.body) + ', which cuts it off');
+      if (!o.hit) say('a tap at the top of the ? lands on something else, so that part of the ring is cut away');
+      if (!H.near((o.q.top + o.q.bottom) / 2, (o.label.top + o.label.bottom) / 2, 1)) say('the ? at ' + H.px(o.q) + ' is not centred on its label’s line at ' + H.px(o.label));
+      if (labelTop != null && !H.near(o.label.top, labelTop, 0.6)) say('Your templates starts at ' + o.label.top.toFixed(1) + ', not where every tab’s first label is (' + labelTop.toFixed(1) + ' on Elements)');
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's empty panel, with no ? in it, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('template');
+          const miss = []; judge(read(), null, '', miss);
+          if (!miss.length) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the probe finds a whole ? on today’s empty Template panel, so it is not reading today’s tab');
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + z.join(' × ') + ': ';
+            await H.setLook(lk); await sleep(150);
+            await A.open('object');
+            const el = A.menu().querySelector('.addmenu-body .am-grp-label'), labelTop = el ? el.getBoundingClientRect().top : null;
+            await A.tab('template');
+            const o = read();
+            judge(o, labelTop, who, bad);
+            /* CONTROL · the groups' box drawn flush to the label again (as it was): the probe must find the ring cut */
+            if (!o.bodyEl) continue;
+            o.bodyEl.style.marginTop = '0px'; o.bodyEl.style.paddingTop = '0px'; await sleep(60);
+            const cut = []; judge(read(), null, '', cut);
+            o.bodyEl.style.marginTop = ''; o.bodyEl.style.paddingTop = ''; await sleep(60);
+            if (!cut.length) throw new Error('CONTROL: ' + who + 'with the groups’ box drawn flush to the label the probe still finds the ring whole, so it cannot tell a cut ring from a whole one');
+          }
+        });
+      }
+    } finally {
+      if (tplD) Object.defineProperty(FM.templates, 'list', tplD); else delete FM.templates.list;
+      await A.shut(); A.unmem(mem0); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the ADD sheet’s pictures on a 390 × 844 and a 440 × 956 phone stand with no frame round them and their names, as A2rm and A2rt draw them, in Dark and in Light: an import on Media and a template on Template each its picture with its name under it and no edge, ring, shadow or ground round the two (CONTROL: with the look off the same probe reads today’s cards, framed, with the names on the pictures, and fails them, so it can tell the two apart)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, L = FM.mediaLib, bad = [], mem0 = A.mem(), was = await E.enter();
+    if (!L || typeof L.list !== 'function' || typeof L.getThumb !== 'function' || !FM.templates || typeof FM.templates.list !== 'function') throw new Error('setup: FM.mediaLib (list, getThumb) or FM.templates.list is missing');
+    if (FM.settings && FM.settings.get('demoMode')) throw new Error('setup: Demo mode is on, which hides the pictures this test reads');
+    /* one made-up import and one made-up template, each with a picture; nothing is stored, and both lists are put back */
+    const pic = H.pic(160, 120, '#c63c1b'), FAKE = [{ mid: 'm_a2r1273f', name: 'Frame photo', kind: 'image', audio: false, w: 1200, h: 900 }];
+    const dl = Object.getOwnPropertyDescriptor(L, 'list'), dt = Object.getOwnPropertyDescriptor(L, 'getThumb'), realT = L.getThumb, tplD = Object.getOwnPropertyDescriptor(FM.templates, 'list');
+    L.list = function () { return FAKE.slice(); };
+    L.getThumb = function (mid) { return FAKE.some(function (f) { return f.mid === mid; }) ? Promise.resolve(pic) : realT.apply(this, arguments); };
+    FM.templates.list = function () { return [{ id: 't_a2r1273f', name: 'Frame template', thumb: pic }]; };
+    /* every picture card on the open tab once its picture has arrived: what is drawn round it, and where its name is */
+    const read = async function () {
+      const cards = function () { return Array.from(A.menu().querySelectorAll('.addmenu-body .addmenu-card')).filter(function (c) { return c.title === 'Frame photo' || c.title === 'Frame template'; }); };
+      for (let t = 0; t < 20 && !(cards().length && cards().every(function (c) { return !!c.querySelector('.addmenu-thumb'); })); t++) await sleep(100);
+      return cards().map(function (c) {
+        const s = getComputedStyle(c), im = c.querySelector('.addmenu-thumb'), lb = c.querySelector('.addmenu-lbl');
+        return {
+          name: c.title, shadow: String(s.boxShadow), edges: [s.borderTopWidth, s.borderRightWidth, s.borderBottomWidth, s.borderLeftWidth].map(function (w) { return parseFloat(w) || 0; }),
+          bg: s.backgroundColor, img: String(s.backgroundImage), pic: im ? im.getBoundingClientRect() : null, word: lb ? lb.getBoundingClientRect() : null,
+        };
+      });
+    };
+    const judge = function (list, what, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (list.length !== 1) { say(what + ' shows ' + list.length + ' picture cards, not 1'); return; }
+      const o = list[0];
+      if (o.shadow !== 'none' || o.edges.some(function (w) { return w > 0; }) || o.bg !== 'rgba(0, 0, 0, 0)' || o.img !== 'none')
+        say(o.name + ' stands in a card with ' + (o.edges.some(function (w) { return w > 0; }) ? 'edges of ' + o.edges.join(' ') + ' px' : 'no edge') + ', the shadow ' + E.q(o.shadow).slice(0, 70) + ' and the ground ' + o.bg + ' ' + E.q(o.img).slice(0, 30) + ', not its picture and name with nothing round them');
+      if (!o.pic || !o.word || !(o.word.top >= o.pic.bottom - 0.5)) say(o.name + '’s name ' + (o.word ? 'starts at ' + o.word.top.toFixed(1) : 'is missing') + ', not under its picture' + (o.pic ? ' ending at ' + o.pic.bottom.toFixed(1) : ''));
+    };
+    try {
+      for (const z of A.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's import and template, each a framed card with its name over its picture, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await A.open('media');
+          const offM = await read();
+          await A.tab('template');
+          const offT = await read();
+          if (offM.length !== 1 || offT.length !== 1) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the probe reads ' + offM.length + ' import cards and ' + offT.length + ' template cards, not one of each, so it is not reading today’s tabs');
+          const miss = []; judge(offM, 'Media', '', miss); judge(offT, 'Template', '', miss);
+          if (miss.length < 2) throw new Error('CONTROL: with the look off the probe passes today’s cards as the boards’ pictures (' + miss.length + ' misses: ' + (miss.join(' · ') || 'none') + '), so it cannot tell the two apart');
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + z.join(' × ') + ' on ';
+            await H.setLook(lk); await sleep(150);
+            await A.open('media');
+            judge(await read(), 'Media', who + 'Media: ', bad);
+            await A.tab('template');
+            judge(await read(), 'Template', who + 'Template: ', bad);
+          }
+        });
+      }
+    } finally {
+      if (dl) Object.defineProperty(L, 'list', dl); else delete L.list;
+      if (dt) Object.defineProperty(L, 'getThumb', dt); else delete L.getThumb;
+      if (tplD) Object.defineProperty(FM.templates, 'list', tplD); else delete FM.templates.list;
       await A.shut(); A.unmem(mem0); await E.leave(was);
     }
     if (bad.length) throw new Error(bad.join(' · '));
