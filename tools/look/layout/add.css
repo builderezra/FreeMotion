@@ -37,6 +37,16 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card:not(.addmenu-media) > .addmenu-lbl { max-width: 100%; font: 600 13.5px/1.08 var(--font-ui); letter-spacing: -.005em; color: var(--n-t1); text-align: left; white-space: normal; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card.addmenu-media { box-sizing: border-box; height: 80px; border-radius: 12px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp .am-lib-empty { padding: 4px 2px 0; text-align: left; }
+/* #1273 (3 Dec, the design review): Elements fills the sheet's body on a taller phone. Its three rows end at the body's foot on the
+   boards' 390 x 844 (the groups exactly the body's height and its 12 px foot padding), and left about 68 px empty under the Scene
+   row on his 440 x 956. The groups are now at least that tall, and the room over goes to the tiles, each row alike, so the last
+   ends at the body's foot there too. With no room over (the boards' 390 x 844, an iPhone whose 34 px home bar pads the sheet's
+   foot, or anything shorter, where the groups scroll) every tile is the board's 80 px, as before; a 390 x 844 with no home bar
+   has 16 px over, and its tiles take that too. Media and Audio keep the room under them: their lists grow. */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"] { flex: 0 0 auto; min-height: calc(100% + 12px); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"] > .am-grp { flex: 1 0 auto; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"] > .am-grp > .am-grp-grid { flex: 1 0 auto; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"] .am-grp-grid > .addmenu-card:not(.addmenu-media) { height: auto; min-height: 80px; }
 
 /* each tile's drawing on its swatch, as the boards draw it: a 36 x 24 plate with 6 px corners in the colour the board gives that
    tile (the same in Dark and Light), the drawing 16 px in the plate's dark ink. Keyed by the tile's own name (its title); a tile
@@ -83,15 +93,17 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card > .am-chev svg
    round picture and name, #1273); a picture still on its way (or hidden by Demo mode) holds the same box, so nothing jumps. On the
    picture, as the board marks it (#1273): its kind at its top left, 6 px in, a 22 px round badge in black at 58% with a 12 px white
    drawing (a photo, or a play mark for a clip), and a clip's length at its bottom right, 6 px in, 11 px at 600 in white on black at
-   66% with 3 px corners (the picture's foot is 106 px down the tile, its name under it, so the length is set from the tile's top) */
+   66% with 3 px corners (the picture's foot is 106 px down the tile, its name under it, so the length is set from the tile's top).
+   #1273 (3 Dec, the design review, his real files in the pictures): on a clip whose frame is black the badge and the length were
+   black on black, so each carries a hairline ring inside its edge, white at 20%; their dark fills stay, and so do their sizes. */
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media { position: relative; height: auto; padding: 0; gap: 7px; justify-content: flex-start; align-items: stretch; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media > .addmenu-thumb { position: relative; inset: auto; height: 106px; border-radius: 9px; box-shadow: 0 0 0 1px var(--n-line); }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media:not(.has-thumb) > .addmenu-ic { box-sizing: border-box; height: 106px; align-items: center; justify-content: center; border-radius: 9px; background: var(--n-add-tile); box-shadow: inset 0 0 0 1px var(--n-line); }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-ic { display: none; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media > .addmenu-lbl { position: static; width: auto; margin: 0; padding: 0 2px; background: none; text-align: left; font: 500 12.5px/1 var(--font-ui); color: var(--n-t2); }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card > .am-kind { position: absolute; left: 6px; top: 6px; z-index: 1; box-sizing: border-box; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .58); color: #fff; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card > .am-kind { position: absolute; left: 6px; top: 6px; z-index: 1; box-sizing: border-box; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .58); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); color: #fff; pointer-events: none; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card > .am-kind svg { width: 12px; height: 12px; stroke-width: 2; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card > .addmenu-dur { top: auto; right: 6px; bottom: calc(100% - 100px); padding: 4px 6px 3px; border-radius: 3px; background: rgba(0, 0, 0, .66); color: #fff; font: 600 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card > .addmenu-dur { top: auto; right: 6px; bottom: calc(100% - 100px); padding: 4px 6px 3px; border-radius: 3px; background: rgba(0, 0, 0, .66); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); color: #fff; font: 600 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 
 /* Audio, A2ra: From you two across, each tile 88 px tall; Library's Sound effects one wide card across the sheet, 84 px tall, its
    word in 15 px, and at its right the board's waveform (#1273, his "the big colourful sound waves u designed"): 21 bars, each
@@ -107,10 +119,13 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card > .am-wave > i
 
 /* Template, A2rt ("smaller template cards"): three across, 10 px apart, each template's picture 4:3 with 9 px corners in the
    hairline and its name under it, 12.5 px at 600 in the first ink, with no frame round the two (the board's .tc has none, #1273);
-   a template with no picture keeps its tile and drawing */
+   a template with no picture keeps its tile and drawing.
+   #1273 (3 Dec, the design review): the WHOLE template, as A2rt draws it, a black card with the design centred in it (.tc .art,
+   background #000, the same in Dark and in Light). The picture covered its card, so a 9:16 design showed a band across its middle
+   and a title near its foot was cut in half; it is now contained, never cropped, whatever the template's shape. */
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics { gap: 10px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb { position: relative; height: auto; padding: 0; gap: 7px; justify-content: flex-start; align-items: stretch; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-thumb { position: relative; inset: auto; height: auto; aspect-ratio: 4 / 3; border-radius: 9px; box-shadow: 0 0 0 1px var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-thumb { position: relative; inset: auto; height: auto; aspect-ratio: 4 / 3; border-radius: 9px; box-shadow: 0 0 0 1px var(--n-line); object-fit: contain; object-position: 50% 50%; background: #000; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-ic { display: none; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb > .addmenu-lbl { position: static; width: auto; margin: 0; padding: 0 2px; background: none; text-align: left; font: 600 12.5px/1 var(--font-ui); color: var(--n-t1); }
 
@@ -158,7 +173,14 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-body--groups { marg
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-label { align-items: center; gap: 8px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-label > .am-grp-name { margin-right: auto; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-q { position: relative; box-sizing: border-box; display: grid; place-items: center; width: 24px; height: 24px; margin: -6px 0; padding: 0; border: 1px solid var(--n-line-strong); border-radius: 50%; background: transparent; color: var(--n-t2); font: 600 12px/1 var(--font-ui); cursor: pointer; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-q::before { content: ''; position: absolute; inset: -10px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-q::before { content: ''; position: absolute; inset: -11px; }
+/* #1273 (3 Dec, the design review): the ? keeps its WHOLE 44 px tap area, the square centred on its ring. The ring was whole (the
+   line above), but the square still ran past the groups' box, which scrolls and so clips: 10 px over its top and 8 px over its
+   right edge, where a tap fell to the sheet's top strip and its side margin instead. A tab showing a ? has nothing to scroll (a
+   label and None yet; the lesson the ? opens has no ? in it and scrolls as before), so there the box no longer clips, and the
+   square reaches whole over the strip and the margin; nothing moves. The square is 44 px: 11 px round the ring's padding box (its
+   1 px edge, then the 10 px the line before gave), where -10 px made it 42. */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-body--groups:has(.am-help-q) { overflow: visible; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-row { margin: 0 0 8px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-title { font: 600 15px/1.2 var(--font-ui); color: var(--n-t1); }
 

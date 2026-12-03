@@ -29,6 +29,15 @@ window.FM = window.FM || {};
   const THUMB = 'libthumb2:';
   const MAX = 300;                       // newest-first cap; the tail is dropped from the INDEX only
   const memThumb = new Map();            // mid -> dataURL (avoids re-reading IDB on every redraw)
+  /* #1273 A2r (3 Dec, the design review): A PICTURE AT THE TILE'S OWN SIZE. Every picture was made 200 px on its longer side, and
+     the ADD sheet's tiles under the new look are 114 to 131 px across: on a 3x phone that is about 390 device pixels, so each tile
+     showed a 200 px picture blown up, soft. A caller may now ask for its tile's size (getThumb(mid, { px }): the tile's longer side
+     times the screen's pixel ratio); over 200 the picture is made at that size, capped at 400 ("about 400 px on a 3x phone, capped
+     there"), and kept apart from today's under 'libthumb2:big:<mid>' as { n, url } (a bigger one serves a smaller ask). A caller
+     that asks nothing, or 200 or less, gets exactly today's picture from today's cache. */
+  const THUMB_PX = 200, THUMB_MAX = 400;
+  const BIG = THUMB + 'big:';            // + mid: ends with the mid, as today's key does
+  const memBig = new Map();              // mid -> { n, url }
 
   function readIndex() {
     try { const v = JSON.parse(localStorage.getItem(INDEX)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -290,26 +299,17 @@ window.FM = window.FM || {};
     },
 
     // Thumbnail for the grid. Cached in memory, then IDB, and only decoded as a last resort.
-    async getThumb(mid) {
+    // opts.px (#1273 A2r): the tile's longer side in device pixels; see THUMB_PX above.
+    async getThumb(mid, opts) {
+      const px = opts && +opts.px > THUMB_PX ? Math.min(THUMB_MAX, Math.round(+opts.px)) : 0;
+      if (px) return bigThumb(this, mid, px);
       if (memThumb.has(mid)) return memThumb.get(mid);
       const e = readIndex().find(x => x.mid === mid);
       if (!e) return null;
       if (this.isAudio(e)) return null;   // no picture to grab — don't decode a whole song for a blank tile
       const cached = await FM.storage.readMedia(THUMB + mid);
       if (typeof cached === 'string' && cached) { memThumb.set(mid, cached); return cached; }
-      const file = await this.getFile(mid);
-      if (!file) return null;
-      let url = null;
-      try {
-        const loaded = e.kind === 'image' ? await FM.loadImageFile(file, { still: true }) : await FM.loadVideoFile(file);   // still: a tile needs one frame, not a GIF's every frame (queue 690)
-        // loadVideoFile resolves at 'loadedmetadata' (readyState 1) — drawing a video that has no
-        // decoded frame yet paints NOTHING, which used to bake a solid black tile into the cache
-        // forever. Wait for a real frame first, and bail rather than cache a blank.
-        const ok = e.kind === 'image' ? true : await frameReady(loaded.el);
-        this._learn(mid, loaded.width, loaded.height);   // backfilled rows learn what they actually are
-        url = ok ? makeThumb(loaded) : null;
-        if (loaded.url) URL.revokeObjectURL(loaded.url);   // this element was only ever for the thumbnail
-      } catch (err) { return null; }
+      const url = await drawThumb(this, mid, e, THUMB_PX);
       if (url) { memThumb.set(mid, url); FM.storage.writeMedia(THUMB + mid, url); }
       return url;
     },
@@ -330,8 +330,8 @@ window.FM = window.FM || {};
 
     remove(mid) {
       writeIndex(readIndex().filter(e => e.mid !== mid));
-      memThumb.delete(mid);
-      if (FM.storage && FM.storage.removeMedia) FM.storage.removeMedia(THUMB + mid);
+      memThumb.delete(mid); memBig.delete(mid);
+      if (FM.storage && FM.storage.removeMedia) { FM.storage.removeMedia(THUMB + mid); FM.storage.removeMedia(BIG + mid); }
       // the blob itself is left alone — pruneOrphans collects it if no project still uses it. A tile keyed at
       // a shared 'lib:' copy leaves that copy behind for good: clips in any project point at it (queue 915).
     },
@@ -358,8 +358,8 @@ window.FM = window.FM || {};
       const goes = e => !kind || (FM.mediaLib.isAudio(e) ? 'audio' : 'visual') === kind;
       const gone = list.filter(goes);
       gone.forEach(e => {
-        memThumb.delete(e.mid);
-        if (FM.storage && FM.storage.removeMedia) FM.storage.removeMedia(THUMB + e.mid);
+        memThumb.delete(e.mid); memBig.delete(e.mid);
+        if (FM.storage && FM.storage.removeMedia) { FM.storage.removeMedia(THUMB + e.mid); FM.storage.removeMedia(BIG + e.mid); }
       });
       writeIndex(list.filter(e => !goes(e)));
       return gone.length;
@@ -463,15 +463,46 @@ window.FM = window.FM || {};
     });
   }
 
-  // 200px JPEG from a loaded media record (image element or a video with a decoded frame).
-  function makeThumb(rec) {
+  /* One entry's picture, N px on its longer side: its file decoded, a real frame waited for, and nothing cached here (the caller
+     keeps it). What getThumb always did after its two caches missed; #1273's bigThumb asks it for a bigger N. */
+  async function drawThumb(lib, mid, e, N) {
+    const file = await lib.getFile(mid);
+    if (!file) return null;
+    try {
+      const loaded = e.kind === 'image' ? await FM.loadImageFile(file, { still: true }) : await FM.loadVideoFile(file);   // still: a tile needs one frame, not a GIF's every frame (queue 690)
+      // loadVideoFile resolves at 'loadedmetadata' (readyState 1) — drawing a video that has no
+      // decoded frame yet paints NOTHING, which used to bake a solid black tile into the cache
+      // forever. Wait for a real frame first, and bail rather than cache a blank.
+      const ok = e.kind === 'image' ? true : await frameReady(loaded.el);
+      lib._learn(mid, loaded.width, loaded.height);   // backfilled rows learn what they actually are
+      const url = ok ? makeThumb(loaded, N) : null;
+      if (loaded.url) URL.revokeObjectURL(loaded.url);   // this element was only ever for the thumbnail
+      return url;
+    } catch (err) { return null; }
+  }
+  /* #1273 A2r: the picture at PX (201 to 400), cached apart from today's (see THUMB_PX at the top): in memory, then under
+     'libthumb2:big:<mid>', where one made at least that big serves; otherwise made at PX and kept, over any smaller one. */
+  async function bigThumb(lib, mid, px) {
+    const m = memBig.get(mid);
+    if (m && m.n >= px) return m.url;
+    const e = readIndex().find(x => x.mid === mid);
+    if (!e || lib.isAudio(e)) return null;
+    const cached = await FM.storage.readMedia(BIG + mid);
+    if (cached && typeof cached.url === 'string' && cached.url && cached.n >= px) { memBig.set(mid, cached); return cached.url; }
+    const url = await drawThumb(lib, mid, e, px);
+    if (url) { const v = { n: px, url: url }; memBig.set(mid, v); FM.storage.writeMedia(BIG + mid, v); }
+    return url;
+  }
+
+  // N px JPEG (200 unless asked: #1273's bigThumb) from a loaded media record (image element or a video with a decoded frame).
+  function makeThumb(rec, n) {
     try {
       const src = rec.el;
       if (src && src.readyState !== undefined && src.readyState < 2) return null;   // belt and braces: a blank canvas must never reach the cache
       const sw = rec.width || src.videoWidth || src.naturalWidth || 0;
       const sh = rec.height || src.videoHeight || src.naturalHeight || 0;
       if (!sw || !sh) return null;
-      const N = 200;
+      const N = n || THUMB_PX;
       const c = document.createElement('canvas');
       const scale = Math.min(N / sw, N / sh, 1);
       c.width = Math.max(1, Math.round(sw * scale));

@@ -627,6 +627,21 @@ window.FM = window.FM || {};
     return s;
   }
   function a2rLib(o) { return !!(o && (o.mid || o.templateId)); }
+  /* #1273 (3 Dec, the design review, with his real files in the pictures): an import's name without its file extension ("bay.jpg"
+     reads "bay", "IMG_1234.JPG" reads "IMG_1234"), by the rule a layer is named after its file (js/app.js addMediaLayer: the last
+     dot and what follows). Nothing else about the name changes: its title is still the whole name, a long one still ends as the
+     label's ellipsis ends it, and a name that is only an extension keeps it. */
+  function a2rName(s) { s = String(s == null ? '' : s); return s.replace(/\.[^.]+$/, '') || s; }
+  /* #1273: the picture a library tile asks for, its tile's longer side times the screen's pixel ratio (about 390 px across on a 3x
+     phone): FM.mediaLib.getThumb makes it at that size over today's 200, capped at 400. Read once the tile is on the page, off the
+     box its picture is drawn in (the drawing that stands in for it until it arrives), as laid out: the sheet is still swinging
+     open then, and its transform made the box's rectangle bigger (measured: a 113 px tile on a 3x screen got the 400 px cap, not
+     its 340). */
+  function a2rThumbPx(b) {
+    var ic = b.querySelector(':scope > .addmenu-ic') || b, cs = getComputedStyle(ic);
+    var w = parseFloat(cs.width) || ic.offsetWidth || 0, h = parseFloat(cs.height) || ic.offsetHeight || 0;
+    return Math.round(Math.max(w, h) * (window.devicePixelRatio || 1));
+  }
   /* the lesson page a group's "?" opens, in place of the groups: back, its title, then the lesson (FM.tutorials, createElement and
      textContent only); it opens on its own line at once, and the lesson replaces that line when it arrives */
   function a2rHelpPage(help, back) {
@@ -685,6 +700,11 @@ window.FM = window.FM || {};
           if (g.extra.kinds && it.o.mid && c.classList.contains('addmenu-media') && !c.classList.contains('addmenu-media--demo')) {
             var k = it.o.kind === 'video' ? 'play' : 'photo';
             c.appendChild(a2rMark('am-kind am-kind--' + k, A2R_KIND[k]));
+          }
+          /* #1273: an import's name without its extension (Demo mode's Photo / Video have none); textContent, as card() writes it */
+          if (g.lib && it.o.mid && !c.classList.contains('addmenu-media--demo')) {
+            var word = c.querySelector(':scope > .addmenu-lbl');
+            if (word) word.textContent = a2rName(it.o.label);
           }
           grid.appendChild(c);
         });
@@ -986,7 +1006,9 @@ window.FM = window.FM || {};
     return out;
   };
 
-  function card(item, cls, iconOnly, tint) {
+  /* thumbAt (#1273 A2r): under the new look the phone sheet passes a2rThumbPx, and a library tile asks for its picture at its own
+     size once it is on the page (see a2rThumbPx); with no thumbAt the tile asks exactly as it always has. */
+  function card(item, cls, iconOnly, tint, thumbAt) {
     var b = document.createElement('button');
     b.className = cls; b.type = 'button';
     /* Two of his asks cannot be said with one rgb triple — "a rainbow" and "a pinky red colour and
@@ -1009,13 +1031,16 @@ window.FM = window.FM || {};
     // Library tiles show the actual frame, loaded lazily (IDB → cached). Never in demo mode.
     if (item.mid && !hidden && FM.mediaLib) {
       b.classList.add('addmenu-media');
-      FM.mediaLib.getThumb(item.mid).then(function (url) {
+      var putThumb = function (url) {
         if (!url || !b.isConnected) return;
         var img = document.createElement('img');
         img.src = url; img.alt = ''; img.className = 'addmenu-thumb';
         b.insertBefore(img, b.firstChild);
         b.classList.add('has-thumb');
-      });
+      };
+      /* a microtask later the tile is in its group on the page (the sheet draws a tab in one go), so its size can be read */
+      if (thumbAt) Promise.resolve().then(function () { if (b.isConnected) return FM.mediaLib.getThumb(item.mid, { px: thumbAt(b) }); }).then(putThumb);
+      else FM.mediaLib.getThumb(item.mid).then(putThumb);
       if ((item.kind === 'video' || item.kind === 'audio') && item.dur) {   // a song's length matters as much as a clip's
         var d = document.createElement('span'); d.className = 'addmenu-dur'; d.textContent = fmtDur(item.dur);
         b.appendChild(d);
@@ -1264,8 +1289,9 @@ window.FM = window.FM || {};
           // Elements gets the quieter plate (queue 210) — his "backdrop more subtle", applied per
           // TAB rather than per card so the whole tab reads as one family.
           var soft = tab.key === 'object' ? ' addmenu-card--soft' : '';
-          /* #1255 A2rs: under the look the phone sheet's shapes carry their names under their drawings (the board's named tiles) */
-          var c = card(o, 'addmenu-card' + (iconOnly ? ' addmenu-card--ico' : '') + soft, iconOnly && !a2rOn, tint);
+          /* #1255 A2rs: under the look the phone sheet's shapes carry their names under their drawings (the board's named tiles);
+             #1273: and its library tiles ask for their pictures at their own size (a2rThumbPx) */
+          var c = card(o, 'addmenu-card' + (iconOnly ? ' addmenu-card--ico' : '') + soft, iconOnly && !a2rOn, tint, a2rOn ? a2rThumbPx : null);
           c.addEventListener('click', function () { if (!c._longPressed) { o.add(); after(); } c._longPressed = false; });
           if (o.elementId) c.addEventListener('contextmenu', function (ev) {   // desktop: right-click removes a saved element
             ev.preventDefault();
