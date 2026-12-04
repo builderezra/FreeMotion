@@ -64,6 +64,8 @@ html:root[data-ui="light"][data-theme] { --n-groove: rgba(30, 26, 21, .06); --n-
 html:root[data-ui="light"][data-theme] { --n-frame-shadow: 0 1px 2px rgba(60, 40, 20, .18), 0 14px 30px -14px rgba(60, 40, 20, .45); }
 /* the ADD sheet's tiles on a phone (A2r, tools/look/layout/add.css): the tile ground the board draws them on */
 html:root[data-ui="light"][data-theme] { --n-add-tile: #f7f1e7; }
+/* …and on a computer (A2r desk, add.css's PC block) the detached panel's shadow, cast up over the stage as the light board's sheet casts it */
+html:root[data-ui="light"][data-theme] { --n-add-shadow: 0 -10px 30px -8px rgba(60, 40, 20, .22); }
 /* …and its five tabs' drawings, each in the colour the light board gives it (rule 22): Elements, Shape's square and circle, Media's
    frame, sun and hills, Audio, Template */
 html:root[data-ui="light"][data-theme] {

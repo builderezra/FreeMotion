@@ -30,7 +30,7 @@
      holds this value, so a new release plays it once even in a session that already saw the last one (a resumed app, the
      update chip), and a reload of the same build stays silent. It sits in <head> because the splash script runs before the
      version label (.ver) is parsed. A test pins it equal to that label: a release bumps BOTH. -->
-<meta name="fm-build" content="v18.71">
+<meta name="fm-build" content="v18.72">
 <!-- The FIRST thing in the document that paints. An external stylesheet is render-blocking, but on an
      iOS home-screen launch the WebView can still show one white frame before it resolves; declaring
      the ground colour inline means the earliest possible paint is already black. -->
@@ -130,7 +130,7 @@
     'use strict';
     var FM = window.FM = window.FM || {};
     var de = document.documentElement;
-    var FILES = { cutline: 'theme-cutline.css?v=d3e22f2ae3', light: 'theme-light.css?v=3cf4d73845' };   /* each stamped with its own bytes by tools/look/build.py */
+    var FILES = { cutline: 'theme-cutline.css?v=24b3d28065', light: 'theme-light.css?v=7643623fb6' };   /* each stamped with its own bytes by tools/look/build.py */
     var BAR = { cutline: '#121110', light: '#fffcf6' };                              /* the browser's own bar (theme-color) under each look */
     function wanted() {
       var q = /[?&]ui=(cutline|light|now)(?![\w-])/.exec(window.location.search || '');
@@ -2162,7 +2162,7 @@
            where every app puts back, at the size of a real control rather than an icon, and the
            accessible name lives on aria-label so nothing is lost by dropping the text node. -->
       <button id="btn-back" class="icon-btn tb-back" title="Back to projects" aria-label="Back to projects"><svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-7.5 7.5 7.5 7.5"/></svg></button>
-      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" title="Tap to force-update to the very latest build">v18.71</span></div>
+      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" title="Tap to force-update to the very latest build">v18.72</span></div>
       <div class="top-actions">
         <!-- Undo/Redo moved to the centred transport row ([the reference app] keeps them by the play button, not the top bar). -->
         <!-- Generate + Import (and Text/Captions/etc.) live in the inspector's ADD menu (shown when nothing
@@ -3102,7 +3102,7 @@
   <script src="js/simple-timeline.js?v=19"></script>   <!-- Simple mode P1: FM.simpleTimeline, read-only; after timeline.js -->
   <script src="js/tilefit.js?v=1"></script>
   <script src="js/rail-arrows.js?v=2"></script>   <!-- queue 976/977: ‹ › for a mouse on sideways rows; before inspector.js and both browsers -->
-  <script src="js/addmenu.js?v=93"></script>
+  <script src="js/addmenu.js?v=94"></script>
   <script src="js/inspector.js?v=453"></script>
   <script src="js/simple-tools.js?v=26"></script>   <!-- Simple mode P2.2: FM.simpleTools, the tray row and the project tools (D10) — after inspector.js -->
   <script src="js/fx-browser.js?v=110"></script>
@@ -3131,7 +3131,7 @@
   <script src="js/history.js?v=43"></script>
   <script src="js/storage.js?v=94"></script>
   <script src="js/export-resume.js?v=11"></script>
-  <script src="js/medialib.js?v=12"></script>
+  <script src="js/medialib.js?v=13"></script>
   <script src="js/template-fill.js?v=8"></script>
   <script src="js/home-arrow.js?v=6"></script>   <!-- queue 936: the drawn arrow from the empty Projects screen to the + -->
   <script src="js/tutorials.js?v=3"></script>   <!-- #1082: the lessons in Home's Tutorials tab -->

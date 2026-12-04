@@ -219451,82 +219451,204 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  test('1255 editor · under the new look the ADD sheet’s import pictures on a 390 × 844 and a 440 × 956 phone are made at the tile’s own size times the screen’s pixel ratio, in Dark and in Light: a real 1600 × 1200 photo’s picture is made with its longer side the tile’s longer side times the ratio, about 340 px in the 113 px tile and 390 px in the 130 px tile on a 3x screen, capped at 400 px on a 4x one and never under today’s 200 px on a 1x one (CONTROL: with the look off the same probe reads today’s 200 px picture on the 3x screen, and fails it, so it can tell a picture made at the tile’s size from today’s)', { item: '1273', budgetMs: 120000 }, async function () {
-    const E = editor1255, H = home1255, A = a2r1255, L = FM.mediaLib, st = FM.storage, bad = [], mem0 = A.mem(), was = await E.enter();
-    if (!L || typeof L.getThumb !== 'function' || !st || typeof st.readMedia !== 'function' || typeof st.writeMedia !== 'function') throw new Error('setup: FM.mediaLib.getThumb or FM.storage.readMedia / writeMedia is missing');
+  test('1255 editor · under the new look the ADD sheet’s import pictures on a 390 × 844 and a 440 × 956 phone are never scaled up in their tiles, in Dark and in Light: on a 3x screen a real 3024 × 4032 portrait photo, a real 1080 × 1920 clip and a real 1080 × 2340 screenshot (9:19.5), imported into the library, each get a picture whose shorter side is the tile’s longer side times the ratio and whose longer side may run to 870 px, so a tile, which crops its picture to fill, never stretches any of them; the ask is still capped at 400 px on a 4x screen, where the screenshot’s picture is the whole 400 × 867, on a 1x screen, as a computer’s is, none of the three is scaled up either and the photo, whose shorter side today’s 200 px picture covers, still gets that picture, and a picture v18.71 cached by its longer side is made again, never shown (CONTROL: with the look off the same probe finds today’s 200 px pictures stretched, and fails them; and with v18.71’s longer-side pictures put back on the tiles it finds them stretched again, so it can tell the two rules apart)', { item: '1273', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, L = FM.mediaLib, st = FM.storage;
+    if (!L || typeof L.add !== 'function' || typeof L.list !== 'function' || typeof L.remove !== 'function' || typeof L.getThumb !== 'function') throw new Error('setup: FM.mediaLib (add, list, remove, getThumb) is missing');
+    if (!st || typeof st.writeMedia !== 'function' || typeof st.readMedia !== 'function' || typeof st.removeMedia !== 'function') throw new Error('setup: FM.storage.writeMedia / readMedia / removeMedia is missing');
+    if (typeof FM.loadVideoFile !== 'function') throw new Error('setup: FM.loadVideoFile is missing');
     if (FM.settings && FM.settings.get('demoMode')) throw new Error('setup: Demo mode is on, which hides the pictures this test reads');
-    /* a real photo, a 1600 × 1200 JPEG drawn here: the app decodes it and makes its picture, as it does an import's */
-    const cv = document.createElement('canvas'); cv.width = 1600; cv.height = 1200;
-    const g = cv.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 1200);
-    sky.addColorStop(0, '#f6c79a'); sky.addColorStop(1, '#2f6e9e'); g.fillStyle = sky; g.fillRect(0, 0, 1600, 1200);
-    g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(800, 560, 180, 0, Math.PI * 2); g.fill();
-    const blob = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.9); });
-    if (!blob) throw new Error('setup: the photo could not be made');
-    const file = new File([blob], 'Size probe.jpg', { type: 'image/jpeg', lastModified: 1764720000000 });
-    /* one library entry per reading, with a fresh id so no picture made for an earlier one can answer, held in memory: the index the
-       library reads, the file under its key and no picture cached. Nothing is stored, and every stub is put back. */
-    let index = [], n = 0;
-    const SP = Storage.prototype, gi = Object.getOwnPropertyDescriptor(SP, 'getItem'), realGet = SP.getItem;
-    const rd = Object.getOwnPropertyDescriptor(st, 'readMedia'), wr = Object.getOwnPropertyDescriptor(st, 'writeMedia'), realRd = st.readMedia, realWr = st.writeMedia;
+    if (typeof MediaRecorder !== 'function' || typeof HTMLCanvasElement.prototype.captureStream !== 'function') notRunHere('this browser cannot record a canvas (no MediaRecorder or captureStream), so the real 1080 × 1920 clip cannot be made');
+    const MIME = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].filter(function (t) { try { return MediaRecorder.isTypeSupported(t); } catch (e) { return false; } })[0];
+    if (!MIME) notRunHere('this browser records no webm, so the real 1080 × 1920 clip cannot be made');
+    const stamp = Date.now();
+    /* REAL FILES, MADE HERE (no multi-MB fixture goes into the repo, which is public). A portrait photo as his phone takes them,
+       3024 × 4032, through the browser's own JPEG encoder; a phone's screenshot, 1080 × 2340 (9:19.5, a phone's screen), a PNG as
+       screenshots are, the case the cap on the longer side is for (870, js/medialib.js THUMB_LONG); and a 1080 × 1920 clip, a canvas
+       recorded to webm for a second and a bit as the app's Sample clip is (js/sample.js). The app decodes all three and makes their
+       pictures as it does an import's. */
+    const cv = document.createElement('canvas'); cv.width = 3024; cv.height = 4032;
+    const g = cv.getContext('2d'), sky = g.createLinearGradient(0, 0, 0, 4032);
+    sky.addColorStop(0, '#f6c79a'); sky.addColorStop(1, '#2f6e9e'); g.fillStyle = sky; g.fillRect(0, 0, 3024, 4032);
+    g.fillStyle = '#ffe08a'; g.beginPath(); g.arc(1512, 1500, 620, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#1d3b2a'; g.fillRect(0, 3100, 3024, 932);
+    const jpg = await new Promise(function (res) { cv.toBlob(res, 'image/jpeg', 0.85); });
+    cv.width = cv.height = 1;   // let the 12 MP backing store go
+    if (!jpg) throw new Error('setup: the 3024 × 4032 photo could not be made');
+    const photo = new File([jpg], 'Tall photo ' + stamp + '.jpg', { type: 'image/jpeg', lastModified: stamp });
+    const shc = document.createElement('canvas'); shc.width = 1080; shc.height = 2340;
+    const shg = shc.getContext('2d');
+    shg.fillStyle = '#f3eee5'; shg.fillRect(0, 0, 1080, 2340);
+    shg.fillStyle = '#c63c1b'; shg.fillRect(60, 180, 960, 140);
+    shg.fillStyle = '#1e1a15'; for (let y = 420; y < 2200; y += 120) shg.fillRect(60, y, 600 + (y % 360), 48);
+    const png = await new Promise(function (res) { shc.toBlob(res, 'image/png'); });
+    shc.width = shc.height = 1;
+    if (!png) throw new Error('setup: the 1080 × 2340 screenshot could not be made');
+    const shot = new File([png], 'Screenshot ' + stamp + '.png', { type: 'image/png', lastModified: stamp });
+    const vc = document.createElement('canvas'); vc.width = 1080; vc.height = 1920;
+    const vg = vc.getContext('2d');
+    const paint = function (t) {
+      vg.fillStyle = '#101522'; vg.fillRect(0, 0, 1080, 1920);
+      vg.fillStyle = '#5b8cff'; vg.beginPath(); vg.arc(540, 520 + t * 640, 230, 0, Math.PI * 2); vg.fill();
+      vg.fillStyle = '#ffd34d'; vg.fillRect(140, 1360, 800, 280);
+    };
+    const stream = vc.captureStream(30), chunks = [];
+    const rec = new MediaRecorder(stream, { mimeType: MIME });
+    rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+    const stopped = new Promise(function (res) { rec.onstop = res; });
+    const t0 = performance.now();
+    paint(0); rec.start(250);
+    const timer = setInterval(function () { paint(Math.min(1, (performance.now() - t0) / 1300)); }, 33);   // a timer, not frames: the runner may be hidden
+    await sleep(1400);
+    clearInterval(timer); if (rec.state !== 'inactive') rec.stop();
+    await stopped;
+    stream.getTracks().forEach(function (tr) { try { tr.stop(); } catch (e) {} });
+    const clip = new File([new Blob(chunks, { type: 'video/webm' })], 'Tall clip ' + stamp + '.webm', { type: 'video/webm', lastModified: stamp });
+    const lv = await FM.loadVideoFile(clip);
+    try { if (lv && lv.url) URL.revokeObjectURL(lv.url); } catch (e) {}
+    if (!lv || lv.width !== 1080 || lv.height !== 1920) throw new Error('setup: the recorded clip decodes as ' + (lv ? lv.width + ' × ' + lv.height : 'nothing') + ', not 1080 × 1920');
+    /* what v18.71 cached for an import, by its longer side and with no s: here a 12 × 16 picture marked big enough for any ask (n 400).
+       Shown, it would be stretched past anything; it is to be made again and written over */
+    const tc = document.createElement('canvas'); tc.width = 12; tc.height = 16; tc.getContext('2d').fillRect(0, 0, 12, 16);
+    const STALE = tc.toDataURL('image/jpeg', 0.72);
+    const NAMES = [photo.name, clip.name, shot.name], WHAT = ['the 3024 × 4032 photo', 'the 1080 × 1920 clip', 'the 1080 × 2340 screenshot'];
+    const KEYS = ['l_a2pcp' + stamp, 'l_a2pcv' + stamp, 'l_a2pcs' + stamp], mids = [], bad = [];
+    const dl = Object.getOwnPropertyDescriptor(L, 'list'), realList = L.list;
     const dprD = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
-    const mine = function (k) { return typeof k === 'string' && index.some(function (e) { return k === e.key || k.slice(-e.mid.length) === e.mid; }); };
     const setDpr = function (v) { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, enumerable: true, get: function () { return v; } }); };
     const putDpr = function () { if (dprD) Object.defineProperty(window, 'devicePixelRatio', dprD); else delete window.devicePixelRatio; };
-    Object.defineProperty(SP, 'getItem', { configurable: true, enumerable: gi ? gi.enumerable : true, writable: true, value: function (k) { return (this === window.localStorage && k === 'fm.medialib') ? JSON.stringify(index) : realGet.apply(this, arguments); } });
-    st.readMedia = function (k) { return mine(k) ? Promise.resolve(k.indexOf('libthumb2:') === 0 ? null : { file: file, kind: 'image' }) : realRd.apply(this, arguments); };
-    st.writeMedia = function (k) { return mine(k) ? Promise.resolve(true) : realWr.apply(this, arguments); };
-    /* the Media tab opened on a fresh entry with the screen's ratio at DPR: its tile's picture box, and the picture's own size once it arrives */
+    /* the three tiles on the open sheet, once their pictures are in: each picture's box as laid out (a transform still running on the
+       sheet would scale its rectangle), how it is fitted, and the picture's own size */
+    const tiles = function () {
+      const out = {};
+      NAMES.forEach(function (nm) {
+        const c = Array.from(A.menu().querySelectorAll('.addmenu-body .addmenu-card.addmenu-media')).filter(function (x) { return x.title === nm; })[0];
+        const im = c ? c.querySelector(':scope > .addmenu-thumb') : null;
+        if (!(im && im.complete && im.naturalWidth > 0)) return;
+        const cs = getComputedStyle(im);
+        out[nm] = { im: im, w: parseFloat(cs.width) || im.offsetWidth, h: parseFloat(cs.height) || im.offsetHeight, fit: cs.objectFit, nat: [im.naturalWidth, im.naturalHeight] };
+      });
+      return out;
+    };
+    /* the Media tab opened afresh with the screen's ratio at DPR, held until all three pictures are in (a tile asks for its picture
+       just after it is drawn, and the photo is a 12 MP decode) */
     const probe = async function (dpr) {
-      n++;
-      const mid = 'm_a2r3px' + n + Date.now().toString(36);
-      index = [{ mid: mid, key: 'l_a2r3px' + n, fp: ['Size probe.jpg', file.size, file.lastModified].join('|'), name: 'Size probe.jpg', kind: 'image', type: 'image/jpeg', audio: false, w: 1600, h: 1200, dur: 0, size: file.size, added: Date.now() }];
       setDpr(dpr);
       try {
         await A.open('media');
-        let im = null;
-        for (let t = 0; t < 60; t++) {
-          const c = Array.from(A.menu().querySelectorAll('.addmenu-body .addmenu-card.addmenu-media')).filter(function (x) { return x.title === 'Size probe.jpg'; })[0];
-          im = c ? c.querySelector(':scope > .addmenu-thumb') : null;
-          if (im && im.complete && im.naturalWidth > 0) break;
-          await sleep(100);
-        }
-        if (!im || !im.naturalWidth) return { dpr: dpr, none: true };
-        /* the picture's box as laid out (a transform still running on the sheet would scale its rectangle) */
-        const cs = getComputedStyle(im);
-        return { dpr: dpr, w: parseFloat(cs.width) || im.offsetWidth, h: parseFloat(cs.height) || im.offsetHeight, nat: [im.naturalWidth, im.naturalHeight] };
+        let got = {};
+        for (let t = 0; t < 150; t++) { got = tiles(); if (NAMES.every(function (nm) { return !!got[nm]; })) break; await sleep(100); }
+        return { dpr: dpr, tiles: got };
       } finally { putDpr(); }
     };
-    /* the size a picture is to be made at: the tile's longer side times the ratio, never under today's 200, capped at 400 */
-    const judge = function (o, who, into) {
-      const say = function (s) { into.push(who + s); };
-      if (o.none) { say('at ' + o.dpr + 'x the photo’s tile never got its picture'); return; }
-      const side = Math.max(o.w, o.h), want = Math.min(400, Math.max(200, Math.round(side * o.dpr))), wantH = Math.round(1200 * want / 1600);
-      if (Math.abs(o.nat[0] - want) > 1 || Math.abs(o.nat[1] - wantH) > 1)
-        say('at ' + o.dpr + 'x the photo’s picture is made ' + o.nat.join(' × ') + ' for its ' + o.w.toFixed(1) + ' × ' + o.h.toFixed(1) + ' tile, not ' + want + ' × ' + wantH + ' (the tile’s longer side ' + side.toFixed(1) + ' px times ' + o.dpr + ', never under 200, capped at 400)');
+    /* HOW FAR A TILE BLOWS ITS PICTURE UP. The tile crops its picture to fill (object-fit: cover), so the picture is scaled by the
+       larger of box over picture on its two sides, in device pixels; over 1 it is blown up.
+       The line, between the jitter and the fault, both MEASURED (4 Dec, Chrome 154: this test's first run, ~/fm-claude-wt/a2pc-runs/
+       c4m.out, and the mutations of ~/fm-builder/a2pc-muts.py). The JITTER, the ask's rounding (the tile's longer side times the
+       ratio, taken to a whole device pixel): 1.0001 at most. The 390 × 844's tiles are 113.33 × 106 and ask 340, so the photo comes
+       out 340 × 453, the clip 340 × 604 and the screenshot 340 × 737; the 440 × 956's are 130 × 106 and are served the 400 px
+       pictures the 4x step made before them (a bigger picture serves a smaller ask), 0.975. The FAULTS: v18.71's rule, put back on
+       the tiles, blows the photo up 1.33 times, the clip 1.78 and the screenshot 2.17, on both phones; the first cap on the longer
+       side, 720 (the cap870 mutation), leaves the screenshot 332 × 720, 1.024 times on the 390 × 844 and 1.175 on the 440 × 956;
+       today's 200 px pictures, in today's tiles (114 × 62 and 130.7 × 62), 2.28 (the photo) to 4.26 times (the screenshot). One
+       whole device pixel on the picture's shorter side (1.0029 at 340 px) sits between the jitter and the smallest fault. */
+    const up = function (o, dpr) { return Math.max(o.w * dpr / o.nat[0], o.h * dpr / o.nat[1]); };
+    const judge = function (p, who, into) {
+      NAMES.forEach(function (nm, i) {
+        const o = p.tiles[nm];
+        if (!o) { into.push(who + WHAT[i] + '’s tile never got its picture'); return; }
+        if (o.fit !== 'cover') into.push(who + WHAT[i] + '’s picture is fitted ' + o.fit + ', not cropped to fill, so this probe does not read its tile');
+        const k = up(o, p.dpr), tol = 1 / Math.min(o.nat[0], o.nat[1]);
+        if (k > 1 + tol) into.push(who + WHAT[i] + '’s picture is ' + o.nat.join(' × ') + ' in its ' + o.w.toFixed(1) + ' × ' + o.h.toFixed(1) + ' tile at ' + p.dpr + 'x, blown up ' + k.toFixed(3) + ' times (a device pixel of rounding allows ' + (1 + tol).toFixed(4) + ')');
+      });
     };
+    /* the ask's cap: at 4x each picture's shorter side is the 400 px cap (the screenshot's too: 870 holds its longer side,
+       400 × 2340 / 1080 = 867, where 720 cut it to 332 across) */
+    const sides = function (p, who, want) {
+      NAMES.forEach(function (nm, i) {
+        const o = p.tiles[nm];
+        if (!o) { bad.push(who + 'at ' + p.dpr + 'x ' + WHAT[i] + '’s tile never got its picture'); return; }
+        if (Math.abs(Math.min(o.nat[0], o.nat[1]) - want) > 1) bad.push(who + 'at ' + p.dpr + 'x ' + WHAT[i] + '’s picture is ' + o.nat.join(' × ') + ', its shorter side not ' + want + ' px');
+      });
+    };
+    /* v18.71's cached pictures made again: each entry under its key now says its shorter side (s) and is not the stale one */
+    const rewritten = async function () {
+      for (let t = 0; t < 40; t++) {
+        const v = await Promise.all(mids.map(function (m) { return st.readMedia('libthumb2:big:' + m); }));
+        if (v.every(function (x) { return !!x && typeof x.s === 'number' && typeof x.url === 'string' && x.url !== STALE && !('n' in x); })) return true;
+        await sleep(100);
+      }
+      return false;
+    };
+    /* CONTROL · v18.71's rule put back: each tile shown the picture that rule made, its LONGER side the ask, drawn here from the
+       picture on screen. The probe must find all three stretched again */
+    const putBack = async function (p) {
+      for (const nm of NAMES) {
+        const o = p.tiles[nm]; if (!o) continue;
+        const ask = Math.min(400, Math.round(Math.max(o.w, o.h) * p.dpr)), sc = Math.min(ask / o.nat[0], ask / o.nat[1], 1);
+        const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(o.nat[0] * sc)); c.height = Math.max(1, Math.round(o.nat[1] * sc));
+        c.getContext('2d').drawImage(o.im, 0, 0, c.width, c.height);
+        await new Promise(function (res) { o.im.onload = res; o.im.onerror = res; o.im.src = c.toDataURL('image/jpeg', 0.72); });
+      }
+      return { dpr: p.dpr, tiles: tiles() };
+    };
+    const mem0 = A.mem(), was = await E.enter();
     try {
+      /* IMPORTED INTO THE LIBRARY: each file stored under a key of its own and given its row by the library's own add(), as an import
+         is; v18.71's stale pictures put under their keys; and the Media tab held to these three (the library's list). Everything is
+         taken out again at the end. */
+      if (!(await st.writeMedia(KEYS[0], { file: photo, kind: 'image' })) || !(await st.writeMedia(KEYS[1], { file: clip, kind: 'video' })) || !(await st.writeMedia(KEYS[2], { file: shot, kind: 'image' }))) throw new Error('setup: the three files could not be stored');
+      mids.push(L.add({ file: photo, kind: 'image', width: 3024, height: 4032 }, KEYS[0]));
+      mids.push(L.add({ file: clip, kind: 'video', width: 1080, height: 1920, duration: lv.duration > 0 && isFinite(lv.duration) ? lv.duration : 1.4 }, KEYS[1]));
+      mids.push(L.add({ file: shot, kind: 'image', width: 1080, height: 2340 }, KEYS[2]));
+      if (mids.some(function (m) { return !m; }) || new Set(mids).size !== 3) throw new Error('setup: the library did not take the three imports (' + mids.join(', ') + ')');
+      for (const m of mids) await st.writeMedia('libthumb2:big:' + m, { n: 400, url: STALE });
+      L.list = function () { return realList.apply(this, arguments).filter(function (e) { return mids.indexOf(e.mid) >= 0; }); };
+      let first = true;
       for (const z of A.SIZES) {
         await atSize921(z[0], z[1], async function () {
-          /* CONTROL · the look off: today's picture, 200 px whatever the screen, which the probe fails on a 3x screen */
+          const at = ' at ' + z.join(' × ') + ': ';
+          /* CONTROL · the look off: today's 200 px pictures in today's tiles, which the probe finds stretched */
           await H.setLook(''); await sleep(150);
           const off = await probe(3);
-          if (off.none || off.nat[0] !== 200) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' the photo’s picture is ' + (off.none ? 'missing' : off.nat.join(' × ')) + ', not today’s 200 px, so the probe is not reading today’s picture');
+          if (NAMES.some(function (nm) { return !off.tiles[nm]; })) throw new Error('CONTROL: with the look off' + at + 'the probe finds no picture on the photo’s, the clip’s or the screenshot’s tile, so it is not reading today’s Media tab');
           const miss = []; judge(off, '', miss);
-          if (!miss.length) throw new Error('CONTROL: with the look off the probe passes today’s 200 px picture as made at the tile’s size, so it cannot tell the two apart');
+          if (miss.length < 3) throw new Error('CONTROL: with the look off' + at + 'the probe passes ' + (3 - miss.length) + ' of today’s 200 px pictures as never blown up (' + (miss.join(' · ') || 'no misses') + '), so it cannot tell a stretched picture from a sharp one');
           for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + at;
             await H.setLook(lk); await sleep(150);
-            judge(await probe(3), E.who(lk) + ' at ' + z.join(' × ') + ': ', bad);
+            const p = await probe(3);
+            judge(p, who, bad);
+            if (first) {
+              first = false;
+              if (!(await rewritten())) bad.push(who + 'the pictures v18.71 cached for these imports by their longer side were not made again and written over by their shorter side');
+            }
+            const again = []; judge(await putBack(p), '', again);
+            if (again.length < 3) throw new Error('CONTROL: ' + who + 'with v18.71’s longer-side pictures put back on the tiles the probe finds ' + again.length + ' of the three stretched, so it cannot tell the two rules apart');
           }
           await H.setLook('cutline'); await sleep(150);
-          judge(await probe(4), 'Dark at ' + z.join(' × ') + ': ', bad);
-          judge(await probe(1), 'Dark at ' + z.join(' × ') + ': ', bad);
+          const p4 = await probe(4);
+          sides(p4, 'Dark' + at, 400);
+          /* the cap on the longer side, by name: the screenshot's picture is the whole 400 × 867 (calculated: 400 × 2340 / 1080 = 866.7) */
+          const s4 = p4.tiles[shot.name];
+          if (s4 && (Math.abs(s4.nat[0] - 400) > 1 || Math.abs(s4.nat[1] - 867) > 1)) bad.push('Dark' + at + 'at 4x the screenshot’s picture is ' + s4.nat.join(' × ') + ', not the whole 400 × 867 its 870 px cap on the longer side holds');
+          /* a 1x screen, as a computer's is (phase 2's pictures, 4 Dec): today's picture serves only where its SHORTER side covers the
+             ask. The photo's, 150 × 200, covers the 113 and 130 px asks, so the photo still gets today's picture, 200 px on its longer
+             side; the clip's, 113 × 200, and the screenshot's, 92 × 200, do not, so they are asked for at the tile's size, and the
+             400 px pictures the 4x step made serve them. None is blown up. Today's picture given to every ask of 200 or less, as
+             before, blows the screenshot up 1.232 times on the 390 × 844 and 1.413 on the 440 × 956, and the clip 1.150 on the
+             440 × 956 (MEASURED, 4 Dec: the today-short mutation, ~/fm-claude-wt/a2pc-runs/mut-today-short.out); its clip on the
+             390 × 844, 113 × 200 in a 113.33 px tile, 1.003, is the ask's own rounding, under the line */
+          const p1 = await probe(1);
+          judge(p1, 'Dark' + at, bad);
+          const ph1 = p1.tiles[photo.name];
+          if (ph1 && Math.abs(Math.max(ph1.nat[0], ph1.nat[1]) - 200) > 1) bad.push('Dark' + at + 'at 1x the photo’s picture is ' + ph1.nat.join(' × ') + ', not today’s 200 px one, whose shorter side covers its tile');
         });
       }
     } finally {
       putDpr();
-      if (gi) Object.defineProperty(SP, 'getItem', gi);
-      if (rd) Object.defineProperty(st, 'readMedia', rd); else delete st.readMedia;
-      if (wr) Object.defineProperty(st, 'writeMedia', wr); else delete st.writeMedia;
+      if (dl) Object.defineProperty(L, 'list', dl); else delete L.list;
+      mids.forEach(function (m) { try { if (m) L.remove(m); } catch (e) {} });
+      for (const k of KEYS) { try { await st.removeMedia(k); } catch (e) {} }
       await A.shut(); A.unmem(mem0); await E.leave(was);
     }
     if (bad.length) throw new Error(bad.join(' · '));
@@ -219664,6 +219786,631 @@
       if (tplD) Object.defineProperty(FM.templates, 'list', tplD); else delete FM.templates.list;
       await A.shut(); A.unmem(mem0); await E.leave(was);
     }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1273 · THE ADD MENU ON A COMPUTER UNDER THE NEW LOOK: A2r, DETACHED (1255-PICKS.md rows 143 and 134; tools/look/layout/add.css,
+   * its PC block) ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   * Row 143: "PC A2r, detached, with the playback (Timeline options) button back beside View options and no drag handle; drawn for
+   * Elements, the other tabs use the same layout"; board add/A2r-{dark,light}-desk (1440 × 900, .dpanel.a2r). Full's own PC panel,
+   * the inspector with nothing selected, read on a screen each test sets itself (1440 × 900, the board's, and 1280 × 800). Each test
+   * reads today's panel with the look off as its first CONTROL, and as its second puts today's PC drawing back under the look: the
+   * menu is told the look is off (FM.newLook.on answering '') and drawn again while the look's stylesheet stays. The tab the menu
+   * remembers (fm.addmenu) is put back afterwards. */
+  const a2pc1273 = {
+    INK: {
+      cutline: { s1: 'rgb(27, 26, 24)', tile: 'rgb(35, 33, 32)', line: 'rgb(51, 48, 44)', strong: 'rgb(74, 69, 63)', chip: 'rgba(245, 240, 232, 0.09)', t3: 'rgb(154, 144, 132)', accent: 'rgb(255, 90, 54)' },
+      light: { s1: 'rgb(255, 252, 246)', tile: 'rgb(247, 241, 231)', line: 'rgb(221, 211, 195)', strong: 'rgb(195, 182, 162)', chip: 'rgba(30, 26, 21, 0.09)', t3: 'rgb(108, 98, 86)', accent: 'rgb(198, 60, 27)' },
+    },
+    CLEAR: 'rgba(0, 0, 0, 0)',
+    panel: function () { const p = document.getElementById('inspector-panel'); if (!p) throw new Error('setup: the editor has no #inspector-panel'); return p; },
+    menu: function () { return document.querySelector('#inspector > .addmenu.addmenu--panel'); },
+    /* the Add menu drawn afresh in the PC panel, nothing selected, on the tab KEY */
+    open: async function (key) {
+      if (!FM.inspector || typeof FM.inspector.refresh !== 'function') throw new Error('setup: FM.inspector.refresh is missing');
+      FM.selectLayer(null); FM.inspector.refresh(); await sleep(200);
+      if (!a2pc1273.menu()) throw new Error('setup: the PC panel holds no Add menu with nothing selected');
+      if (key) await a2pc1273.tab(key);
+      return a2pc1273.menu();
+    },
+    tab: async function (key) {
+      const b = a2pc1273.menu().querySelector('.addmenu-tab[data-key="' + key + '"]');
+      if (!b) throw new Error('setup: the PC Add menu has no tab ' + key);
+      if (!b.classList.contains('active')) { b.click(); await sleep(200); }
+    },
+    /* CONTROL: today's PC drawing under the look, on the tab KEY: FM.newLook.on answers '' while the menu is drawn, then is put back
+       (the descriptor itself) at once; the look's stylesheet stays on the page all the while. Returns the menu as drawn */
+    old: async function (key) {
+      const d = Object.getOwnPropertyDescriptor(FM.newLook, 'on');
+      FM.newLook.on = function () { return ''; };
+      try { return await a2pc1273.open(key); } finally { if (d) Object.defineProperty(FM.newLook, 'on', d); else delete FM.newLook.on; }
+    },
+    /* the body the groups live in, and its content box (where the groups' 20 px insets are measured from) */
+    body: function () { const m = a2pc1273.menu(); return m ? m.querySelector('.addmenu-body') : null; },
+    group: function (label) { const m = a2pc1273.menu(); return m ? Array.from(m.querySelectorAll('.addmenu-body .am-grp')).filter(function (g) { const n = g.querySelector(':scope > .am-grp-label .am-grp-name'); return n && n.textContent === label; })[0] || null : null; },
+    card: function (name) { const m = a2pc1273.menu(); return m ? Array.from(m.querySelectorAll('.addmenu-body .addmenu-card')).filter(function (c) { return c.title === name; })[0] || null : null; },
+  };
+
+  test('1255 editor · under the new look the ADD menu on a 1440 × 900 and a 1280 × 800 computer is A2r’s desk panel, detached, on its Elements tab, in Dark and in Light, drawn again as such when the look changes under it: its own sheet at the foot of the window on the left, the board’s 400 px wide at 1440 and 365 at 1280, on the first surface, its top and right edges in the strong hairline, its top right corner 18 px, a shadow, risen over the stage to show all nine tools with the timeline’s band beside it lower, no drag line, a click on it where the band’s top edge runs landing on it and not on the band’s divider, and the header row with the project’s name kept; the groups Write & draw, Shape & group and Scene 20 px in from its sides and 18 px under the header, 16 px apart, each label 12 px at 600 in the third ink, each tile 96 px tall with 12 px corners on the tile ground in the hairline, three across 8 px apart, its swatch with no shadow, and the Scene row ending 18 px over the tab bar; the tabs a bar 66 px tall at its foot over a hairline, the open one the soft chip 51 px tall with 10 px corners and no edge (CONTROL: with the look off the same probe reads today’s panel, level with the band with no groups, and fails it; and with today’s PC drawing put back under the look it fails that too, so it can tell the two apart)', { item: '1273', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, P = a2pc1273, bad = [], mem0 = A.mem(), was = await E.enter();
+    /* the PC panel as drawn: its box, ground, edges, corners and shadow; the header, the drag line; the groups and their tiles; the bar */
+    const read = function () {
+      const p = P.panel(), m = P.menu(), cs = getComputedStyle(p), band = document.getElementById('timeline-panel');
+      const title = p.querySelector(':scope > .panel-title'), body = P.body(), tabs = m ? m.querySelector('.addmenu-tabs') : null, on = m ? m.querySelector('.addmenu-tab.active') : null;
+      const bs = body ? getComputedStyle(body) : null, ts = tabs ? getComputedStyle(tabs) : null, os = on ? getComputedStyle(on) : null;
+      return {
+        r: p.getBoundingClientRect(), band: band ? band.getBoundingClientRect() : null, vh: window.innerHeight,
+        bg: cs.backgroundColor, img: String(cs.backgroundImage), edges: [cs.borderTopWidth, cs.borderRightWidth, cs.borderBottomWidth, cs.borderLeftWidth].map(function (w) { return parseFloat(w) || 0; }),
+        top: cs.borderTopColor, right: cs.borderRightColor, rad: [cs.borderTopLeftRadius, cs.borderTopRightRadius], shadow: String(cs.boxShadow),
+        title: A.shown(title) ? title.getBoundingClientRect() : null, name: A.shown(document.getElementById('proj-name-s')), grip: A.shown(document.getElementById('am-resizer')),
+        /* what a click in the middle of the panel lands on, 2 px over the top of the band beside it: the band's divider (#tl-resizer)
+           reached back across this column, and would now lie over the tiles */
+        hit: (function () { const r = p.getBoundingClientRect(), b = band ? band.getBoundingClientRect() : null; if (!b) return 'no band'; const e = document.elementFromPoint(r.left + r.width / 2, b.top - 2); return e ? (p.contains(e) ? 'panel' : String(e.id || e.className || e.tagName).slice(0, 30)) : 'nothing'; })(),
+        body: body ? { r: body.getBoundingClientRect(), pl: parseFloat(bs.paddingLeft) || 0, pr: parseFloat(bs.paddingRight) || 0, scrolls: body.scrollHeight > body.clientHeight + 1 } : null,
+        tabs: tabs ? { r: tabs.getBoundingClientRect(), edge: ts.borderTopWidth, edgeC: ts.borderTopColor, n: tabs.querySelectorAll('.addmenu-tab').length } : null,
+        on: on ? { key: on.dataset.key, r: on.getBoundingClientRect(), bg: os.backgroundColor, edge: os.borderTopWidth, shadow: os.boxShadow, rad: os.borderTopLeftRadius } : null,
+        groups: m ? Array.from(m.querySelectorAll('.addmenu-body .am-grp')).map(function (g) {
+          const lab = g.querySelector(':scope > .am-grp-label'), nm = lab ? lab.querySelector('.am-grp-name') : null, ls = lab ? getComputedStyle(lab) : null;
+          return {
+            label: nm ? nm.textContent : '', lr: lab ? lab.getBoundingClientRect() : null, ls: ls ? { size: ls.fontSize, weight: ls.fontWeight, ink: ls.color } : null, r: g.getBoundingClientRect(),
+            tiles: Array.from(g.querySelectorAll(':scope > .am-grp-grid > .addmenu-card')).map(function (c) {
+              const s = getComputedStyle(c), sw = c.querySelector(':scope > .addmenu-ic'), ss = sw ? getComputedStyle(sw) : null;
+              return { name: c.title, r: c.getBoundingClientRect(), bg: s.backgroundColor, img: String(s.backgroundImage), edgeW: s.borderTopWidth, edge: s.borderTopColor, rad: s.borderTopLeftRadius,
+                sw: sw ? { r: sw.getBoundingClientRect(), filter: ss.filter, rad: ss.borderTopLeftRadius } : null };
+            }),
+          };
+        }) : [],
+      };
+    };
+    const judge = function (o, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      /* the frame: its own sheet at the foot on the left, risen over the stage, with no drag line, the header row kept */
+      if (!H.near(o.r.left, 0, 0.6) || !H.near(o.r.bottom, o.vh, 1)) say('the panel is at ' + H.px(o.r) + ', not at the foot of the window on its left');
+      /* the board's width: 400 px at its 1440 and 365 at 1280 (the column's rule: 85 px and 21.875 per cent of the window, 300 to 400) */
+      const wantW = Math.min(400, Math.max(300, 85 + 0.21875 * window.innerWidth));
+      if (!H.near(o.r.width, wantW, 1)) say('the panel is ' + o.r.width.toFixed(1) + ' px wide, not the board’s ' + wantW.toFixed(1) + ' at a ' + window.innerWidth + ' px window');
+      if (!o.band || !(o.r.top < o.band.top - 40) || !H.near(o.r.right, o.band.left, 1)) say('the panel at ' + H.px(o.r) + ' is not risen over the stage beside the timeline’s band at ' + (o.band ? H.px(o.band) : 'nowhere'));
+      if (o.bg !== ink.s1 || o.img !== 'none') say('the panel’s ground is ' + o.bg + ' under ' + E.q(o.img).slice(0, 50) + ', not the first surface ' + ink.s1);
+      if (!H.near(o.edges[0], 1) || !H.near(o.edges[1], 1) || o.edges[2] !== 0 || o.edges[3] !== 0 || o.top !== ink.strong || o.right !== ink.strong) say('the panel’s edges are ' + o.edges.join(' ') + ' px (its top ' + o.top + ', its right ' + o.right + '), not its top and right edges alone in the strong hairline ' + ink.strong);
+      if (o.rad[0] !== '0px' || o.rad[1] !== '18px') say('the panel’s top corners are ' + o.rad.join(' and ') + ', not 0 and 18 px');
+      if (o.shadow === 'none') say('the panel casts no shadow');
+      if (o.grip) say('the panel shows its drag line (#am-resizer)');
+      if (o.hit !== 'panel') say('a click on the panel where the band’s top edge runs lands on ' + o.hit + ', not on the panel');
+      if (!o.title || !o.name) say('the header row with the project’s name is gone, so the name has no place on a computer while nothing is chosen');
+      /* the groups, in the desk panel's layout */
+      const want = A.ELEMENTS.map(function (w) { return w[0]; });
+      if (o.groups.map(function (g) { return g.label; }).join('|') !== want.join('|')) { say('the groups are ' + (o.groups.map(function (g) { return g.label || '(no label)'; }).join(', ') || 'none') + ', not ' + want.join(', ')); return; }
+      if (!o.body || !H.near(o.body.pl, 20) || !H.near(o.body.pr, 20)) say('the groups are ' + (o.body ? o.body.pl + ' and ' + o.body.pr : '?') + ' px in from the panel’s sides, not 20');
+      if (o.body && o.body.scrolls) say('Elements scrolls in its panel, so not all nine tools show');
+      if (o.title && !H.near(o.groups[0].lr.top - o.title.bottom, 18, 1)) say('Write & draw starts ' + (o.groups[0].lr.top - o.title.bottom).toFixed(1) + ' px under the header row, not 18');
+      o.groups.forEach(function (g, gi) {
+        const at = g.label + ': ';
+        if (!g.ls || g.ls.size !== '12px' || g.ls.weight !== '600' || g.ls.ink !== ink.t3) say(at + 'its label is ' + (g.ls ? g.ls.size + ' at ' + g.ls.weight + ' in ' + g.ls.ink : 'missing') + ', not 12 px at 600 in the third ink');
+        if (gi && !H.near(g.r.top - o.groups[gi - 1].r.bottom, 16)) say(at + 'it starts ' + (g.r.top - o.groups[gi - 1].r.bottom).toFixed(1) + ' px under the group above, not 16');
+        const names = g.tiles.map(function (t) { return t.name; });
+        if (names.join('|') !== A.ELEMENTS[gi][1].join('|')) { say(at + 'it holds ' + names.join(', ') + ', not ' + A.ELEMENTS[gi][1].join(', ')); return; }
+        g.tiles.forEach(function (t, i) {
+          if (!H.near(t.r.height, 96) || t.rad !== '12px' || t.bg !== ink.tile || t.img !== 'none' || t.edgeW !== '1px' || t.edge !== ink.line)
+            say(at + t.name + ' is ' + H.px(t.r) + ' with ' + t.rad + ' corners on ' + t.bg + ' under ' + E.q(t.img).slice(0, 40) + ' in a ' + t.edgeW + ' ' + t.edge + ' edge, not 96 px tall with 12 px corners on the tile ground ' + ink.tile + ' in the hairline');
+          if (!t.sw || !H.near(t.sw.r.width, 36) || !H.near(t.sw.r.height, 24) || t.sw.filter !== 'none') say(at + t.name + '’s swatch is ' + (t.sw ? H.px(t.sw.r) + ' with the filter ' + E.q(t.sw.filter).slice(0, 40) : 'missing') + ', not a 36 × 24 plate with no shadow');
+          if (i && (!H.near(t.r.top, g.tiles[0].r.top) || !H.near(t.r.left - g.tiles[i - 1].r.right, 8) || !H.near(t.r.width, g.tiles[0].r.width))) say(at + t.name + ' at ' + H.px(t.r) + ' is not on its row 8 px after the tile before it, the same width');
+        });
+        const l = g.tiles[0].r, rgt = g.tiles[g.tiles.length - 1].r;
+        if (!H.near(l.left - o.r.left, 20, 1) || !H.near(o.r.right - 1 - rgt.right, 20, 1)) say(at + 'its row runs from ' + (l.left - o.r.left).toFixed(1) + ' px in to ' + (o.r.right - 1 - rgt.right).toFixed(1) + ' px short of the panel’s right edge, not 20 and 20');
+      });
+      /* the tab bar at the foot, and the open tab the soft chip */
+      if (!o.tabs || o.tabs.n !== 5 || !H.near(o.tabs.r.height, 66) || !H.near(o.tabs.r.bottom, o.r.bottom, 1) || o.tabs.edge !== '1px' || o.tabs.edgeC !== ink.line)
+        say('the tabs are ' + (o.tabs ? o.tabs.n + ' in a bar at ' + H.px(o.tabs.r) + ' over a ' + o.tabs.edge + ' ' + o.tabs.edgeC + ' edge' : 'missing') + ', not five in a 66 px bar at the panel’s foot over the hairline');
+      else if (!H.near(o.tabs.r.top - o.groups[2].r.bottom, 18, 1.5)) say('the Scene row ends ' + (o.tabs.r.top - o.groups[2].r.bottom).toFixed(1) + ' px over the tab bar, not 18: the panel is not as tall as Elements needs');
+      if (!o.on || o.on.key !== 'object' || o.on.bg !== ink.chip || o.on.edge !== '0px' || o.on.shadow !== 'none' || !H.near(o.on.r.height, 51) || o.on.rad !== '10px')
+        say('the open tab is ' + (o.on ? o.on.key + ' at ' + H.px(o.on.r) + ' on ' + o.on.bg + ' with a ' + o.on.edge + ' edge, ' + o.on.rad + ' corners and the shadow ' + E.q(o.on.shadow).slice(0, 30) : 'none') + ', not Elements on the soft chip ' + ink.chip + ', 51 px tall with 10 px corners and no edge');
+    };
+    try {
+      for (const z of [[1440, 900], [1280, 800]]) {
+        await atSize921(z[0], z[1], async function () {
+          const at = ' at ' + z.join(' × ') + ': ';
+          /* CONTROL · the look off: today's panel, level with the band and with no groups, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          await P.open('object');
+          const off = []; judge(read(), P.INK.cutline, '', off);
+          if (off.length < 5) throw new Error('CONTROL: with the look off' + at + 'the probe finds only ' + off.length + ' differences from A2r’s desk panel (' + (off.join(' · ') || 'none') + '), so it cannot tell today’s panel from the look’s');
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + at;
+            await H.setLook(lk); await sleep(150);
+            /* the panel already on screen is drawn again by the change of look */
+            const live = P.menu();
+            if (!live || !live.classList.contains('addmenu--a2r') || !live.querySelector('.addmenu-body .am-groups')) bad.push(who + 'the change of look leaves the panel on screen as it was drawn, not drawn again as A2r’s groups');
+            await P.open('object');
+            judge(read(), P.INK[lk], who, bad);
+            /* CONTROL · today's PC drawing put back under the look: the probe must fail it */
+            await P.old('object');
+            const back = []; judge(read(), P.INK[lk], '', back);
+            if (back.length < 5) throw new Error('CONTROL: ' + who + 'with today’s PC drawing put back under the look the probe finds only ' + back.length + ' differences (' + (back.join(' · ') || 'none') + '), so it cannot tell the two apart');
+            /* …and the look's own announcement (fm-look, index.html's, sent when a look's stylesheet ARRIVES) draws that panel again as
+               A2r's by itself (js/settings.js answers it with FM.refreshAll). The first time a look is turned on its stylesheet comes
+               after the settings change that asked for it, so the redraw the settings change makes is still today's drawing, and only
+               this announcement puts A2r on screen (in this suite the stylesheets are already loaded, which is why the check above
+               alone could not see it) */
+            window.dispatchEvent(new Event('fm-look')); await sleep(150);
+            const heard = P.menu();
+            if (!heard || !heard.classList.contains('addmenu--a2r') || !heard.querySelector('.addmenu-body .am-groups')) bad.push(who + 'the look’s announcement (fm-look) leaves today’s panel on screen, not drawn again as A2r’s groups');
+            await P.open('object');
+          }
+        });
+      }
+    } finally {
+      await A.shut(); A.unmem(mem0); await E.leave(was);
+      try { FM.inspector.refresh(); } catch (e) {}
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the ADD menu’s Shape and Template tabs on a 1280 × 800 computer are A2rs’s and A2rt’s in the desk panel, in Dark and in Light: Shape under Basic shapes and the page it is on, its shapes five across 7 px apart and 15 to a page, each 72 px tall with 9 px corners on the tile ground with its name under its drawing, 20 px in from the panel’s side, the page dots under them with the open page a round dot in the vermilion, and the PC’s page arrows beside them, a click on the right one turning to Page 2; an empty Template tab Your templates counting 0 with a ? at the end of its label and None yet, the whole 44 px square round the ? landing on it, and the ? opening the Templates lesson in the panel with a back button that puts the groups back; and a saved template a whole card on black, its 9:16 design contained in the 4:3 picture, its name under it (CONTROL: with the look off the same probe finds today’s PC tabs, and fails them; and with today’s PC drawing put back under the look it fails that too)', { item: '1273', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, P = a2pc1273, bad = [], mem0 = A.mem(), was = await E.enter();
+    if (!FM.templates || typeof FM.templates.list !== 'function') throw new Error('setup: FM.templates.list is missing');
+    const tplD = Object.getOwnPropertyDescriptor(FM.templates, 'list');
+    let TPL = [];
+    FM.templates.list = function () { return TPL; };
+    const nShapes = (FM.addMenu._tabs().filter(function (t) { return t.key === 'shape'; })[0] || { options: [] }).options.length, pages = Math.ceil(nShapes / 15);
+    const PTS = [[-21, -21, 'top left corner'], [0, -21, 'top edge'], [21, -21, 'top right corner'], [21, 0, 'right edge'], [21, 21, 'bottom right corner'], [0, 21, 'bottom edge'], [-21, 21, 'bottom left corner'], [-21, 0, 'left edge']];
+    /* Shape as drawn: its head, the first page's tiles, the dots and the arrows */
+    const shape = function () {
+      const m = P.menu(), body = P.body(), head = body ? body.querySelector(':scope > .am-shape-head') : null;
+      const page = body ? body.querySelector('.addmenu-page') : null, dots = body ? body.querySelector(':scope > .addmenu-dots') : null, on = dots ? dots.querySelector('.addmenu-dot.on') : null;
+      return {
+        head: head ? { name: (head.querySelector('.am-grp-name') || {}).textContent, count: (head.querySelector('.am-grp-count') || {}).textContent } : null,
+        tiles: page ? Array.from(page.querySelectorAll('.addmenu-card')).map(function (c) { const s = getComputedStyle(c), lb = c.querySelector(':scope > .addmenu-lbl'); return { name: c.title, r: c.getBoundingClientRect(), bg: s.backgroundColor, img: String(s.backgroundImage), rad: s.borderTopLeftRadius, word: lb ? lb.textContent : null }; }) : [],
+        dots: dots ? dots.querySelectorAll('.addmenu-dot').length : 0, on: on ? { r: on.getBoundingClientRect(), bg: getComputedStyle(on).backgroundColor, i: Array.prototype.indexOf.call(dots.querySelectorAll('.addmenu-dot'), on) } : null,
+        arrows: dots ? Array.from(dots.querySelectorAll('.addmenu-pgbtn')) : [], panel: P.panel().getBoundingClientRect(), menu: m,
+      };
+    };
+    const judgeShape = function (o, ink, who, into) {
+      const say = function (s) { into.push(who + 'Shape: ' + s); };
+      if (!o.head || o.head.name !== 'Basic shapes' || o.head.count !== 'Page 1 of ' + pages) say('its head reads ' + (o.head ? E.q(o.head.name) + ' and ' + E.q(o.head.count) : 'nothing') + ', not Basic shapes and Page 1 of ' + pages);
+      if (o.tiles.length !== Math.min(15, nShapes)) say('its first page holds ' + o.tiles.length + ' shapes, not ' + Math.min(15, nShapes));
+      const rows = [];
+      o.tiles.forEach(function (t, i) {
+        if (!H.near(t.r.height, 72) || t.rad !== '9px' || t.bg !== ink.tile || t.img !== 'none' || t.word !== t.name) say(t.name + ' is ' + H.px(t.r) + ' with ' + t.rad + ' corners on ' + t.bg + ' named ' + E.q(t.word) + ', not 72 px tall with 9 px corners on the tile ground, its name under its drawing');
+        if (i % 5 === 0) rows.push(t.r.top);
+        else if (!H.near(t.r.top, o.tiles[i - 1].r.top) || !H.near(t.r.left - o.tiles[i - 1].r.right, 7)) say(t.name + ' is not 7 px after ' + o.tiles[i - 1].name + ' on its row (five across)');
+      });
+      if (o.tiles.length && !H.near(o.tiles[0].r.left - o.panel.left, 20, 1)) say('the shapes start ' + (o.tiles[0].r.left - o.panel.left).toFixed(1) + ' px in from the panel’s side, not 20');
+      if (o.dots !== pages || !o.on || o.on.i !== 0 || !H.near(o.on.r.width, 6) || !H.near(o.on.r.height, 6) || o.on.bg !== ink.accent) say('its page dots are ' + o.dots + ' with the open one ' + (o.on ? H.px(o.on.r) + ' in ' + o.on.bg + ' at ' + o.on.i : 'missing') + ', not ' + pages + ' with the first a round 6 px dot in the vermilion');
+      if (o.arrows.length !== 2) say('it has ' + o.arrows.length + ' page arrows, not the PC’s two');
+    };
+    /* the Template tab as drawn: its group, the ? and where a tap round it lands, None yet, and a template's card */
+    const tpl = function () {
+      const g = P.group('Your templates'), lab = g ? g.querySelector(':scope > .am-grp-label') : null, q = lab ? lab.querySelector('.am-help-q') : null;
+      const o = { g: !!g, count: lab ? (lab.querySelector('.am-grp-count') || {}).textContent : null, q: q, qr: q ? q.getBoundingClientRect() : null, misses: [], empty: g ? (g.querySelector(':scope > .am-lib-empty') || {}).textContent : null, card: null };
+      if (q) { const cx = (o.qr.left + o.qr.right) / 2, cy = (o.qr.top + o.qr.bottom) / 2; PTS.forEach(function (p) { const e = document.elementFromPoint(cx + p[0], cy + p[1]); if (!(e && (e === q || q.contains(e)))) o.misses.push(p[2] + ' (on ' + (e ? String(e.id || e.className || e.tagName).slice(0, 24) : 'nothing') + ')'); }); }
+      const c = g ? g.querySelector('.am-grp-grid--pics > .addmenu-card.has-thumb') : null, im = c ? c.querySelector(':scope > .addmenu-thumb') : null, lb = c ? c.querySelector(':scope > .addmenu-lbl') : null;
+      if (c && im) { const s = getComputedStyle(c), is = getComputedStyle(im); o.card = { bg: s.backgroundColor, img: String(s.backgroundImage), edgeW: s.borderTopWidth, ir: im.getBoundingClientRect(), fit: is.objectFit, ibg: is.backgroundColor, lr: lb ? lb.getBoundingClientRect() : null, word: lb ? lb.textContent : null }; }
+      return o;
+    };
+    const judgeEmpty = function (o, who, into) {
+      const say = function (s) { into.push(who + 'Template, empty: ' + s); };
+      if (!o.g || o.count !== '0' || o.empty !== 'None yet') say('it shows ' + (o.g ? 'Your templates counting ' + E.q(o.count) + ' over ' + E.q(o.empty) : 'no Your templates group') + ', not Your templates counting 0 over None yet');
+      if (!o.q) say('Your templates has no ? at the end of its label');
+      else if (o.misses.length) say('a tap at the ' + o.misses.join(', ') + ' of the 44 px square round the ? lands on something else');
+    };
+    const judgeCard = function (o, who, into) {
+      const say = function (s) { into.push(who + 'Template, saved: ' + s); };
+      const c = o.card;
+      if (!c) { say('the saved template shows no card with its picture'); return; }
+      if (c.bg !== P.CLEAR || c.img !== 'none' || c.edgeW !== '0px') say('its card is on ' + c.bg + ' under ' + E.q(c.img).slice(0, 40) + ' in a ' + c.edgeW + ' edge, not a picture and a name with no frame round them');
+      if (c.fit !== 'contain' || c.ibg !== 'rgb(0, 0, 0)' || !H.near(c.ir.width / c.ir.height, 4 / 3, 0.02)) say('its picture is ' + H.px(c.ir) + ' fitted ' + c.fit + ' on ' + c.ibg + ', not the whole template contained in a 4:3 picture on black');
+      if (!c.lr || !(c.lr.top >= c.ir.bottom - 0.5) || c.word !== 'Promo tall') say('its name ' + E.q(c.word) + ' is not under its picture');
+    };
+    try {
+      await atSize921(1280, 800, async function () {
+        const at = ' at 1280 × 800: ';
+        /* CONTROL · the look off: today's PC Shape and Template tabs, which the probe fails */
+        await H.setLook(''); await sleep(150);
+        TPL = [];
+        await P.open('shape');
+        const off = []; judgeShape(shape(), P.INK.cutline, '', off);
+        await P.tab('template');
+        judgeEmpty(tpl(), '', off);
+        if (off.length < 3) throw new Error('CONTROL: with the look off' + at + 'the probe finds only ' + off.length + ' differences from A2rs and A2rt (' + (off.join(' · ') || 'none') + '), so it cannot tell today’s tabs from the look’s');
+        for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + at, ink = P.INK[lk];
+          await H.setLook(lk); await sleep(150);
+          TPL = [];
+          await P.open('shape');
+          const s0 = shape();
+          judgeShape(s0, ink, who, bad);
+          /* the right arrow turns to Page 2 */
+          if (s0.arrows.length === 2 && pages > 1) {
+            s0.arrows[1].click(); await sleep(250);
+            const s1 = shape();
+            if (!s1.head || s1.head.count !== 'Page 2 of ' + pages || !s1.on || s1.on.i !== 1) bad.push(who + 'Shape: a click on the right page arrow leaves it on ' + (s1.head ? E.q(s1.head.count) : 'no page') + ', not Page 2 of ' + pages);
+            s1.arrows[0].click(); await sleep(250);
+          }
+          await P.tab('template');
+          const t0 = tpl();
+          judgeEmpty(t0, who, bad);
+          /* the ? opens the Templates lesson in the panel; its back button puts the groups back */
+          if (t0.q) {
+            t0.q.click(); await sleep(250);
+            const help = P.body() ? P.body().querySelector('.am-help') : null, back = help ? help.querySelector('.am-help-back') : null, ttl = help ? help.querySelector('.am-help-title') : null;
+            if (!help || !back || !ttl || ttl.textContent !== 'How templates work') bad.push(who + 'Template: its ? opens ' + (help ? 'a page titled ' + E.q(ttl ? ttl.textContent : '') : 'nothing') + ' in the panel, not the Templates lesson How templates work with a back button');
+            if (back) { back.click(); await sleep(200); if (!P.group('Your templates')) bad.push(who + 'Template: the lesson’s back button does not put the groups back'); }
+          }
+          /* a saved template, its design 9:16 */
+          TPL = [{ id: 't_a2pc1273', name: 'Promo tall', thumb: H.pic(90, 160, '#e7a64a') }];
+          await P.open('template');
+          judgeCard(tpl(), who, bad);
+          /* CONTROL · today's PC drawing put back under the look: the probe must fail it */
+          const back = [];
+          TPL = [];
+          await P.old('shape');
+          judgeShape(shape(), ink, '', back);
+          await P.old('template');
+          judgeEmpty(tpl(), '', back);
+          if (back.length < 3) throw new Error('CONTROL: ' + who + 'with today’s PC drawing put back under the look the probe finds only ' + back.length + ' differences (' + (back.join(' · ') || 'none') + '), so it cannot tell the two apart');
+          await P.open('object');
+        }
+      });
+    } finally {
+      if (tplD) Object.defineProperty(FM.templates, 'list', tplD); else delete FM.templates.list;
+      await A.shut(); A.unmem(mem0); await E.leave(was);
+      try { FM.inspector.refresh(); } catch (e) {}
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the ADD menu’s Media and Audio tabs on a 1280 × 800 computer are A2rm’s and A2ra’s in the desk panel, in Dark and in Light: Media’s Import media a row 54 px tall across the groups in the strong hairline with its chevron, Sample clip and Ask & edit sharing the row under it half and half with no ground and no empty slot, Ask & edit’s swatch the yellow #f5d04a, and his imports under Your media counted, each picture 106 px tall with no frame, its kind on a badge at its top left, a clip’s length at its bottom right, its name without its extension, each asking for its picture at its own longer side times the screen’s ratio; Audio’s Import audio and Record voice… two across 88 px tall, Sound effects one card 84 px tall carrying the 21-bar waveform, and an empty Your audio and Your media each saying None yet (CONTROL: with the look off the same probe finds today’s PC tabs, and fails them; and with today’s PC drawing put back under the look it fails that too)', { item: '1273', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, P = a2pc1273, L = FM.mediaLib, bad = [], mem0 = A.mem(), was = await E.enter();
+    if (!L || typeof L.list !== 'function' || typeof L.getThumb !== 'function') throw new Error('setup: FM.mediaLib (list, getThumb) is missing');
+    if (FM.settings && FM.settings.get('demoMode')) throw new Error('setup: Demo mode is on, which hides the names and pictures this test reads');
+    /* two made-up imports, a photo and a clip, each with a picture; nothing is stored, all put back. Every ask for a picture is kept */
+    let FAKE = [];
+    const pic = H.pic(160, 120, '#2f6e9e'), asks = [];
+    const IMPORTS = [{ mid: 'm_a2pcphoto', name: 'bay.jpg', kind: 'image', audio: false, w: 1200, h: 900, want: 'bay' }, { mid: 'm_a2pcclip', name: 'kings park.mp4', kind: 'video', audio: false, w: 1080, h: 1920, dur: 11, want: 'kings park' }];
+    const dl = Object.getOwnPropertyDescriptor(L, 'list'), dt = Object.getOwnPropertyDescriptor(L, 'getThumb'), realT = L.getThumb;
+    const dprD = Object.getOwnPropertyDescriptor(window, 'devicePixelRatio');
+    L.list = function () { return FAKE.map(function (f) { return { mid: f.mid, name: f.name, kind: f.kind, audio: f.audio, w: f.w, h: f.h, dur: f.dur }; }); };
+    L.getThumb = function (mid, opts) { if (FAKE.some(function (f) { return f.mid === mid; })) { asks.push({ mid: mid, px: opts && opts.px }); return Promise.resolve(pic); } return realT.apply(this, arguments); };
+    const media = function () {
+      const first = P.menu() ? P.menu().querySelector('.am-groups[data-tab="media"] > .am-grp:first-child') : null, body = P.body();
+      const row = first ? Array.from(first.querySelectorAll(':scope > .am-grp-grid > .addmenu-card')) : [];
+      const lib = P.group('Your media'), libLab = lib ? lib.querySelector(':scope > .am-grp-label') : null;
+      return {
+        bodyR: body ? body.getBoundingClientRect() : null, bodyPad: body ? (parseFloat(getComputedStyle(body).paddingLeft) || 0) + (parseFloat(getComputedStyle(body).paddingRight) || 0) : 0,
+        row: row.map(function (c) { const s = getComputedStyle(c), sw = c.querySelector(':scope > .addmenu-ic'); return { name: c.title, r: c.getBoundingClientRect(), bg: s.backgroundColor, img: String(s.backgroundImage), edge: s.borderTopColor, chev: !!c.querySelector(':scope > .am-chev'), sw: sw ? getComputedStyle(sw).backgroundColor : null }; }),
+        count: libLab ? (libLab.querySelector('.am-grp-count') || {}).textContent : null, empty: lib ? (lib.querySelector(':scope > .am-lib-empty') || {}).textContent : null,
+        pics: lib ? Array.from(lib.querySelectorAll('.am-grp-grid--pics > .addmenu-card.addmenu-media')).map(function (c) {
+          const s = getComputedStyle(c), im = c.querySelector(':scope > .addmenu-thumb'), lb = c.querySelector(':scope > .addmenu-lbl'), dur = c.querySelector(':scope > .addmenu-dur');
+          return { name: c.title, bg: s.backgroundColor, img: String(s.backgroundImage), edgeW: s.borderTopWidth, ir: im ? im.getBoundingClientRect() : null, iw: im ? parseFloat(getComputedStyle(im).width) : 0, ih: im ? parseFloat(getComputedStyle(im).height) : 0, word: lb ? lb.textContent : null, kind: !!c.querySelector(':scope > .am-kind'), dur: dur ? dur.getBoundingClientRect() : null };
+        }) : [],
+      };
+    };
+    const judgeMedia = function (o, ink, dpr, who, into) {
+      const say = function (s) { into.push(who + 'Media: ' + s); };
+      const names = o.row.map(function (c) { return c.name; }).join('|');
+      if (names !== 'Import media|Sample clip|Ask & edit') { say('its first group holds ' + (names || 'nothing') + ', not Import media, Sample clip and Ask & edit'); return; }
+      const imp = o.row[0], sc = o.row[1], ae = o.row[2], wide = o.bodyR ? o.bodyR.width - o.bodyPad : 0;
+      if (!H.near(imp.r.height, 54) || !H.near(imp.r.width, wide, 1) || imp.edge !== ink.strong || !imp.chev) say('Import media is ' + H.px(imp.r) + ' in a ' + imp.edge + ' edge' + (imp.chev ? '' : ' with no chevron') + ', not a row 54 px tall across the groups (' + wide.toFixed(1) + ' px) in the strong hairline with its chevron');
+      if (!H.near(sc.r.top, ae.r.top) || !H.near(sc.r.width, ae.r.width, 1) || !H.near(sc.r.width + ae.r.width + 8, wide, 1.5) || !H.near(sc.r.height, 64) || !H.near(ae.r.height, 64)) say('Sample clip at ' + H.px(sc.r) + ' and Ask & edit at ' + H.px(ae.r) + ' do not share one row half and half, 64 px tall');
+      [sc, ae].forEach(function (c) { if (c.bg !== P.CLEAR || c.img !== 'none') say(c.name + ' is on ' + c.bg + ' under ' + E.q(c.img).slice(0, 40) + ', not with no ground'); });
+      if (ae.sw !== 'rgb(245, 208, 74)') say('Ask & edit’s swatch is ' + ae.sw + ', not the yellow #f5d04a');
+      if (o.count !== String(FAKE.length)) say('Your media counts ' + E.q(o.count) + ', not ' + FAKE.length);
+      if (!FAKE.length) { if (o.empty !== 'None yet') say('the empty Your media says ' + E.q(o.empty) + ', not None yet'); return; }
+      IMPORTS.forEach(function (f) {
+        const p = o.pics.filter(function (x) { return x.name === f.name; })[0];
+        if (!p || !p.ir) { say(f.name + ' shows no picture'); return; }
+        if (!H.near(p.ir.height, 106) || p.bg !== P.CLEAR || p.img !== 'none' || p.edgeW !== '0px') say(f.name + '’s picture is ' + H.px(p.ir) + ' on a card ' + p.bg + ' in a ' + p.edgeW + ' edge, not 106 px tall with no frame round picture and name');
+        if (p.word !== f.want || !p.kind) say(f.name + ' reads ' + E.q(p.word) + (p.kind ? '' : ' with no kind badge') + ', not ' + f.want + ' with its kind on a badge');
+        if (f.dur && (!p.dur || !H.near(p.ir.bottom - p.dur.bottom, 6, 1) || !H.near(p.ir.right - p.dur.right, 6, 1))) say(f.name + '’s length is ' + (p.dur ? 'at ' + H.px(p.dur) : 'missing') + ', not 6 px in from its picture’s bottom right corner');
+        const ask = asks.filter(function (a) { return a.mid === f.mid; }).pop(), want = Math.round(Math.max(p.iw, p.ih) * dpr);
+        if (!ask || !(Math.abs((ask.px || 0) - want) <= 1)) say(f.name + ' asked for its picture at ' + (ask ? ask.px : 'nothing') + ', not its own longer side times the ratio, ' + want + ' px at ' + dpr + 'x');
+      });
+    };
+    const audio = function () {
+      const from = P.group('From you'), lib = P.group('Library'), mine = P.group('Your audio');
+      const tiles = function (g) { return g ? Array.from(g.querySelectorAll(':scope > .am-grp-grid > .addmenu-card')).map(function (c) { return { name: c.title, r: c.getBoundingClientRect(), wave: c.querySelectorAll(':scope > .am-wave > i').length }; }) : []; };
+      const body = P.body();
+      return { from: tiles(from), lib: tiles(lib), mine: mine ? { count: (mine.querySelector('.am-grp-count') || {}).textContent, empty: (mine.querySelector(':scope > .am-lib-empty') || {}).textContent } : null, wide: body ? body.getBoundingClientRect().width - (parseFloat(getComputedStyle(body).paddingLeft) || 0) - (parseFloat(getComputedStyle(body).paddingRight) || 0) : 0 };
+    };
+    const judgeAudio = function (o, who, into) {
+      const say = function (s) { into.push(who + 'Audio: ' + s); };
+      if (o.from.map(function (t) { return t.name; }).join('|') !== 'Import audio|Record voice…' || !H.near(o.from[0].r.top, o.from[1].r.top) || !H.near(o.from[0].r.height, 88) || !H.near(o.from[1].r.height, 88))
+        say('From you holds ' + (o.from.map(function (t) { return t.name + ' ' + H.px(t.r); }).join(', ') || 'nothing') + ', not Import audio and Record voice… two across, 88 px tall');
+      if (o.lib.length !== 1 || o.lib[0].name !== 'Sound effects' || !H.near(o.lib[0].r.height, 84) || !H.near(o.lib[0].r.width, o.wide, 1) || o.lib[0].wave !== 21)
+        say('Library holds ' + (o.lib.map(function (t) { return t.name + ' ' + H.px(t.r) + ' with ' + t.wave + ' bars'; }).join(', ') || 'nothing') + ', not Sound effects one card across, 84 px tall, with the 21-bar waveform');
+      if (!o.mine || o.mine.count !== '0' || o.mine.empty !== 'None yet') say('the empty Your audio shows ' + (o.mine ? E.q(o.mine.count) + ' over ' + E.q(o.mine.empty) : 'nothing') + ', not 0 over None yet');
+    };
+    const setDpr = function (v) { Object.defineProperty(window, 'devicePixelRatio', { configurable: true, enumerable: true, get: function () { return v; } }); };
+    const putDpr = function () { if (dprD) Object.defineProperty(window, 'devicePixelRatio', dprD); else delete window.devicePixelRatio; };
+    /* the Media tab drawn afresh with the screen's ratio at 2, held until both pictures are in */
+    const openMedia = async function (draw) {
+      asks.length = 0; setDpr(2);
+      try {
+        await draw('media');
+        for (let t = 0; t < 40; t++) { if (!FAKE.length || P.menu().querySelectorAll('.am-grp-grid--pics > .addmenu-card.has-thumb').length >= FAKE.length) break; await sleep(50); }
+      } finally { putDpr(); }
+    };
+    try {
+      await atSize921(1280, 800, async function () {
+        const at = ' at 1280 × 800: ';
+        /* CONTROL · the look off: today's PC Media and Audio tabs, which the probe fails */
+        await H.setLook(''); await sleep(150);
+        FAKE = IMPORTS;
+        await openMedia(P.open);
+        const off = []; judgeMedia(media(), P.INK.cutline, 2, '', off);
+        FAKE = [];
+        await P.tab('audio');
+        judgeAudio(audio(), '', off);
+        if (off.length < 2) throw new Error('CONTROL: with the look off' + at + 'the probe finds only ' + off.length + ' differences from A2rm and A2ra (' + (off.join(' · ') || 'none') + '), so it cannot tell today’s tabs from the look’s');
+        for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + at, ink = P.INK[lk];
+          await H.setLook(lk); await sleep(150);
+          FAKE = IMPORTS;
+          await openMedia(P.open);
+          judgeMedia(media(), ink, 2, who, bad);
+          FAKE = [];
+          await P.open('media');
+          judgeMedia(media(), ink, 2, who + 'empty, ', bad);
+          await P.tab('audio');
+          judgeAudio(audio(), who, bad);
+          /* CONTROL · today's PC drawing put back under the look: the probe must fail it */
+          const back = [];
+          FAKE = IMPORTS;
+          await openMedia(P.old);
+          judgeMedia(media(), ink, 2, '', back);
+          FAKE = [];
+          await P.old('audio');
+          judgeAudio(audio(), '', back);
+          if (back.length < 2) throw new Error('CONTROL: ' + who + 'with today’s PC drawing put back under the look the probe finds only ' + back.length + ' differences (' + (back.join(' · ') || 'none') + '), so it cannot tell the two apart');
+          await P.open('object');
+        }
+      });
+    } finally {
+      putDpr();
+      if (dl) Object.defineProperty(L, 'list', dl); else delete L.list;
+      if (dt) Object.defineProperty(L, 'getThumb', dt); else delete L.getThumb;
+      await A.shut(); A.unmem(mem0); await E.leave(was);
+      try { FM.inspector.refresh(); } catch (e) {}
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1273 CHECK 2, ITEM 1 (the logger's pick, 4 Dec, ~/fm-builder/a2pc-brief.md): EVERY SHAPE NAME WHOLE IN ITS TILE. Measured on
+   * 0b458616 with the names drawn as v18.71 draws them, one line at 11 px: 4 of the 69 cut at 1440 × 900 (Parallelogram, Thumbs up,
+   * Paper plane, Pointing hand, all on pages 2 and 3), 12 at 1280 × 800, 29 in the 300 px column of a 900 px window, 6 on a 390 × 844
+   * phone and 2 on a 440 × 956. The rule (js/addmenu.js fitNames): 11 px where the name fits, else 10 px, else two lines at 10 px
+   * broken at its space or at the soft hyphen written for it; the board's five across kept. The walk turns every page into view and
+   * reads each name as laid out, and judges it against its own width at 11 and 10 px, measured off the page in the same font. A name
+   * within a quarter pixel of its room may land either side of that line (two measures of one text differ by hundredths), so there
+   * only the cut is judged.
+   * CHECK 3 (the logger, 4 Dec): THE FIXED NAMES TOO, Elements' nine tools and Media's and Audio's own buttons (js/addmenu.js
+   * fitFixed). Measured on 0165795b at 13.5 px: Adjustment cut at 1100 × 800 (75.2 px in 66.5), and Sketching, Controller and
+   * Adjustment at 1024 × 768 (61) and in the 300 px column (58). The rule by each name's own size: as drawn where it fits, else 1 px
+   * less, else two lines at the soft hyphen written for it. Each fixed name is judged against how the same label lays out at its
+   * drawn size and at 1 px less, tried on the page itself and put back at once. */
+  test('1255 editor · under the new look the ADD menu’s Shape names are each whole in its tile, all 69 on all five pages, and so are its fixed names, Elements’ nine tools and Media’s and Audio’s own buttons, on a 1440 × 900, a 1280 × 800, an 1100 × 800 and a 1024 × 768 computer, in the 300 px column of a 900 × 800 one and on a 390 × 844 and a 440 × 956 phone, in Dark, and in Light at 1440 × 900 and 440 × 956: a Shape name 11 px where it fits, else 10 px, else two lines at 10 px broken at its space or, a single long word, at the soft hyphen written for it (Semi-circle, Rect-angle, Parallelo-gram), and a fixed name its own size where it fits, else 1 px less, else two lines at the soft hyphen written for it (Sketch-ing, Control-ler, Adjust-ment), never cut short and never with an ellipsis, every line inside its tile, the board’s five shapes across kept, the tile’s title the plain name and a name carrying a soft hyphen read out as the plain name (CONTROL: with every Shape name held to one line at 11 px again, as v18.71 draws them, the same walk finds names cut at every one of these sizes, and with the fixed names as drawn again it finds them cut short at 1100, 1024 and 900, so it can tell a whole name from a cut one)', { item: '1273', budgetMs: 210000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, P = a2pc1273, bad = [], mem0 = A.mem(), was = await E.enter();
+    const shapeTab = (FM.addMenu._tabs().filter(function (t) { return t.key === 'shape'; })[0] || { options: [] });
+    const NAMES = shapeTab.options.map(function (o) { return o.label; });
+    if (NAMES.length < 60) throw new Error('setup: the Shape tab lists ' + NAMES.length + ' shapes, not the 69 this walk was written for');
+    const SIZES = [['pc', 1440, 900, 'cutline'], ['pc', 1280, 800, 'cutline'], ['pc', 1100, 800, 'cutline'], ['pc', 1024, 768, 'cutline'], ['pc', 900, 800, 'cutline'], ['phone', 390, 844, 'cutline'], ['phone', 440, 956, 'cutline'], ['pc', 1440, 900, 'light'], ['phone', 440, 956, 'light']];
+    /* THE FIXED NAMES (check 3). A label as laid out: its lines, whether one runs past its box or its tile, and whether it is clipped */
+    const FIXED = '.am-grp:not(.am-grp--lib) > .am-grp-grid > .addmenu-card > .addmenu-lbl';
+    const layout = function (lb) {
+      const c = lb.parentNode, cs = getComputedStyle(c), cr = c.getBoundingClientRect(), ls = getComputedStyle(lb), lr = lb.getBoundingClientRect();
+      const L = Math.max(lr.left + parseFloat(ls.paddingLeft), cr.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft)) - 0.01;
+      const R = Math.min(lr.right - parseFloat(ls.paddingRight), cr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight)) + 0.01;
+      const rg = document.createRange(); rg.selectNodeContents(lb);
+      const rs = Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0; }), tops = [];
+      rs.forEach(function (r) { if (!tops.some(function (t) { return Math.abs(t - r.top) < 2; })) tops.push(r.top); });
+      return { lines: tops.length, out: rs.some(function (r) { return r.left < L || r.right > R || r.top < cr.top - 0.5 || r.bottom > cr.bottom + 0.5; }), clip: lb.scrollWidth > lb.clientWidth };
+    };
+    const whole = function (s) { return s.lines >= 1 && s.lines <= 2 && !s.out && !s.clip; };
+    /* how the label lays out at PX with TEXT, tried on the page and put back at once (its style and its text) */
+    const tryAs = function (lb, px, text) {
+      const st = lb.getAttribute('style'), t0 = lb.textContent;
+      lb.style.fontSize = px + 'px'; lb.textContent = text;
+      const s = layout(lb);
+      if (st === null) lb.removeAttribute('style'); else lb.setAttribute('style', st);
+      lb.textContent = t0;
+      return s;
+    };
+    /* its size as drawn: its own style taken off for the reading */
+    const drawnPx = function (lb) { const st = lb.getAttribute('style'); lb.removeAttribute('style'); const px = parseFloat(getComputedStyle(lb).fontSize); if (st !== null) lb.setAttribute('style', st); return px; };
+    const judgeFixed = function (m, who, into, cut) {
+      Array.from(m.querySelectorAll(FIXED)).forEach(function (lb) {
+        const c = lb.parentNode, name = c.title, text = String(lb.textContent), soft = text.indexOf('\u00AD') >= 0, say = function (s) { into.push(who + name + ' ' + s); };
+        const s = layout(lb), px = parseFloat(getComputedStyle(lb).fontSize), d = drawnPx(lb);
+        if (!whole(s)) { cut.push(name); say('is cut: ' + s.lines + ' line(s) at ' + px + ' px' + (s.clip ? ', clipped' : '') + (s.out ? ', past its box or its tile' : '')); }
+        if (text.replace(/\u00AD/g, '') !== name) say('reads ' + E.q(text) + ', not its name');
+        const want = whole(tryAs(lb, d, name)) ? [d, false] : whole(tryAs(lb, d - 1, name)) ? [d - 1, false] : [d - 1, true];
+        if (Math.abs(px - want[0]) > 0.01 || soft !== want[1]) say('is ' + px + ' px' + (soft ? ' with a soft hyphen' : '') + ', not ' + want[0] + ' px' + (want[1] ? ' broken at the soft hyphen written for it' : '') + ' (it is drawn ' + d + ' px)');
+        if (s.lines === 2 && name.indexOf(' ') < 0 && !soft) say('breaks inside the word with no soft hyphen');
+        if (soft && c.getAttribute('aria-label') !== name) say('carries a soft hyphen and is read out as ' + E.q(c.getAttribute('aria-label')) + ', not the plain name');
+      });
+    };
+    /* CONTROL · the fixed names as drawn: no step down, no soft hyphen, the plain name at the board's size */
+    const asDrawn = function (m) {
+      Array.from(m.querySelectorAll(FIXED)).forEach(function (lb) { lb.removeAttribute('style'); lb.classList.remove('am-name--down'); lb.textContent = lb.parentNode.title; lb.parentNode.removeAttribute('aria-label'); });
+    };
+    /* each name on page N (the page scrolled into view, its tiles the ones inside the pager's box) as laid out */
+    const readPage = async function (m, n) {
+      const pg = m.querySelector('.addmenu-body .addmenu-pager');
+      if (!pg) throw new Error('setup: the Shape tab has no pages');
+      pg.scrollLeft = (n - 1) * pg.clientWidth; await sleep(250);
+      const pr = pg.getBoundingClientRect(), lb0 = m.querySelector('.addmenu-grid--ico > .addmenu-card > .addmenu-lbl');
+      const meas = document.createElement('span'), f = lb0 ? getComputedStyle(lb0) : null;
+      if (f) meas.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-family:' + f.fontFamily + ';font-weight:' + f.fontWeight + ';font-style:' + f.fontStyle + ';letter-spacing:' + f.letterSpacing + ';';
+      document.body.appendChild(meas);
+      const nat = function (s, px) { meas.style.fontSize = px + 'px'; meas.textContent = s; return meas.getBoundingClientRect().width; };
+      try {
+        return Array.from(pg.querySelectorAll('.addmenu-grid--ico > .addmenu-card')).filter(function (c) { const r = c.getBoundingClientRect(); return r.left >= pr.left - 1 && r.right <= pr.right + 1; }).map(function (c) {
+          const lb = c.querySelector(':scope > .addmenu-lbl'), cs = getComputedStyle(c), cr = c.getBoundingClientRect();
+          if (!lb) return { name: c.title, none: true };
+          const ls = getComputedStyle(lb), lr = lb.getBoundingClientRect(), text = String(lb.textContent);
+          const room = cr.width - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+          /* its lines (the text's boxes, one per line), and where the second line starts: the first character below the first line */
+          const node = lb.firstChild, lines = [];
+          let breakAt = -1;
+          if (node && node.nodeType === 3) {
+            const rg = document.createRange(); rg.selectNodeContents(lb);
+            Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0; }).forEach(function (r) {
+              const same = lines.filter(function (t) { return Math.abs(t.top - r.top) < 2; })[0];
+              if (same) { same.left = Math.min(same.left, r.left); same.right = Math.max(same.right, r.right); } else lines.push({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+            });
+            /* a character's own glyph box: the last of its range's boxes that has a width (the range of the first character on a line
+               also boxes the empty end of the line before it, where a soft hyphen's break leaves it) */
+            let top0 = null;
+            for (let i = 0; i < text.length; i++) {
+              const r1 = document.createRange(); r1.setStart(node, i); r1.setEnd(node, i + 1);
+              const b = Array.from(r1.getClientRects()).filter(function (x) { return x.width > 0; }).pop();
+              if (!b) continue;
+              if (top0 === null) top0 = b.top; else if (b.top > top0 + 2) { breakAt = i; break; }
+            }
+          }
+          return { name: c.title, text: text, size: ls.fontSize, lines: lines, breakAt: breakAt, clip: lb.scrollWidth > lb.clientWidth,
+            box: [lr.left + parseFloat(ls.paddingLeft), lr.right - parseFloat(ls.paddingRight)],
+            tile: [cr.left + parseFloat(cs.borderLeftWidth), cr.right - parseFloat(cs.borderRightWidth), cr.top + parseFloat(cs.borderTopWidth), cr.bottom - parseFloat(cs.borderBottomWidth)],
+            room: room, w11: nat(c.title, 11), w10: nat(c.title, 10), aria: c.getAttribute('aria-label') };
+        });
+      } finally { meas.remove(); }
+    };
+    /* a page's names judged: CUT is any line past its label's box or its tile, a clipped label, no line or more than two; then the
+       text, the rule's own order (11, else 10, else two lines at 10), where a two-line name breaks, and what it is read out as */
+    const judgePage = function (rows, who, into, cut) {
+      rows.forEach(function (o) {
+        const say = function (s) { into.push(who + o.name + ' ' + s); };
+        if (o.none) { cut.push(o.name); say('has no name under its drawing'); return; }
+        const isCut = o.clip || !o.lines.length || o.lines.length > 2 || o.lines.some(function (r) { return r.left < Math.max(o.box[0], o.tile[0]) - 0.01 || r.right > Math.min(o.box[1], o.tile[1]) + 0.01 || r.top < o.tile[2] - 0.5 || r.bottom > o.tile[3] + 0.5; });
+        if (isCut) { cut.push(o.name); say('is cut: ' + o.lines.length + ' line(s) at ' + o.size + ', ' + o.lines.map(function (r) { return (r.right - r.left).toFixed(1); }).join(' and ') + ' px wide in ' + (o.box[1] - o.box[0]).toFixed(1) + ' px of label' + (o.clip ? ', clipped' : '')); }
+        if (o.text.replace(/\u00AD/g, '') !== o.name) say('reads ' + E.q(o.text) + ', not its name');
+        const near = Math.abs(o.w11 - o.room) < 0.25 || Math.abs(o.w10 - o.room) < 0.25;
+        const want = o.w11 <= o.room ? ['11px', 1] : o.w10 <= o.room ? ['10px', 1] : ['10px', 2];
+        if (!near && (o.size !== want[0] || o.lines.length !== want[1])) say('is drawn ' + o.size + ' on ' + o.lines.length + ' line(s), not ' + want[0] + ' on ' + want[1] + ' (it is ' + o.w11.toFixed(1) + ' px at 11 and ' + o.w10.toFixed(1) + ' at 10, in ' + o.room.toFixed(1) + ' px of room)');
+        if (o.lines.length === 2) {
+          const before = o.text.charAt(o.breakAt - 1);
+          if (!(before === ' ' || before === '\u00AD')) say('breaks between ' + E.q(o.text.slice(0, o.breakAt)) + ' and ' + E.q(o.text.slice(o.breakAt)) + ', not at its space or its soft hyphen');
+        }
+        if (o.text.indexOf('\u00AD') >= 0 && o.aria !== o.name) say('carries a soft hyphen and is read out as ' + E.q(o.aria) + ', not the plain name');
+        if (o.text.indexOf('\u00AD') >= 0 && o.lines.length !== 2) say('carries a soft hyphen on ' + o.lines.length + ' line(s): the soft hyphens are for a name on two lines only');
+      });
+    };
+    /* CONTROL · v18.71's names put back: every name its plain text on one line at 11 px, the tile's 2 px sides back, the rule's
+       classes off; the walk reads it all again */
+    const v1871 = function (m) {
+      Array.from(m.querySelectorAll('.addmenu-grid--ico > .addmenu-card > .addmenu-lbl')).forEach(function (lb) { lb.className = 'addmenu-lbl'; lb.textContent = lb.parentNode.title; lb.parentNode.style.padding = '0 2px'; });
+    };
+    try {
+      for (const z of SIZES) {
+        const kind = z[0], lk = z[3], at = (lk === 'light' ? 'Light' : 'Dark') + ' at ' + z[1] + ' × ' + z[2] + ': ';
+        await atSize921(z[1], z[2], async function () {
+          await H.setLook(lk); await sleep(150);
+          if (kind === 'pc') await P.open('shape'); else await A.open('shape');
+          await sleep(150);
+          const m = kind === 'pc' ? P.menu() : A.menu(), cut = [], seen = [];
+          if (!m) throw new Error('setup: ' + at + 'no Add menu');
+          const pages = m.querySelectorAll('.addmenu-body .addmenu-pager .addmenu-page');
+          if (pages.length !== Math.ceil(NAMES.length / 15)) bad.push(at + 'the Shape tab has ' + pages.length + ' pages, not ' + Math.ceil(NAMES.length / 15));
+          for (let n = 1; n <= pages.length; n++) {
+            const rows = await readPage(m, n);
+            rows.forEach(function (o) { seen.push(o.name); });
+            const g = pages[n - 1].querySelector('.addmenu-grid--ico'), cols = g ? getComputedStyle(g).gridTemplateColumns.split(' ').length : 0;
+            if (cols !== 5) bad.push(at + 'page ' + n + ' is ' + cols + ' across, not the board’s five');
+            judgePage(rows, at + 'page ' + n + ', ', bad, cut);
+          }
+          if (seen.join('|') !== NAMES.join('|')) bad.push(at + 'the walk read ' + seen.length + ' names, not the ' + NAMES.length + ' shapes in their order');
+          /* CONTROL, at every size: v18.71's one line at 11 px, and the walk must find names cut */
+          v1871(m);
+          const ctl = [], ctlCut = [];
+          for (let n = 1; n <= pages.length; n++) judgePage(await readPage(m, n), '', ctl, ctlCut);
+          if (!ctlCut.length) throw new Error('CONTROL: ' + at + 'with every name on one line at 11 px again, as v18.71 draws them, the walk finds none cut, so it cannot tell a whole name from a cut one');
+          /* the fixed names, tab by tab; and the CONTROL, each tab as drawn again, which must find names cut where they were */
+          const fixedCut = [], ctlFixed = [];
+          let nFixed = 0;
+          for (const key of ['object', 'media', 'audio']) {
+            if (kind === 'pc') await P.open(key); else await A.tab(key);
+            await sleep(200);
+            const fm = kind === 'pc' ? P.menu() : A.menu();
+            nFixed += fm.querySelectorAll(FIXED).length;
+            judgeFixed(fm, at + key + ' tab, ', bad, fixedCut);
+            asDrawn(fm);
+            judgeFixed(fm, '', [], ctlFixed);
+          }
+          if (nFixed !== 15) bad.push(at + 'the walk read ' + nFixed + ' fixed names, not the 15 of Elements, Media and Audio');
+          if (kind === 'pc' && z[1] <= 1100 && !ctlFixed.length) throw new Error('CONTROL: ' + at + 'with the fixed names as drawn again the walk finds none cut short, so it cannot tell a whole name from a cut one');
+          if (kind === 'pc') await P.open('object'); else await A.shut();
+        });
+      }
+    } finally { await A.shut(); A.unmem(mem0); await E.leave(was); try { FM.inspector.refresh(); } catch (e) {} }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1273 CHECK 2: THE TAB WORDS WHOLE TOO (js/addmenu.js fitTabs). Measured on 0b458616: Elements and Template are 54.5 px at 11.5 px
+   * and 50.8 at 10.5; a tab gives a word 58.8 px at 1280 × 800, 50.9 at 1100 × 800, 47.6 at 1024 × 768 and 45.8 in the 300 px column
+   * of a 900 × 800 window, where phase 1's bar cut both. The rule: 11.5 px where the word fits, else 10.5 px, and on a computer where
+   * that still does not fit the bar 6 px in from its sides with its chips 1 px apart (51.4 px a word in the 300 px column). */
+  test('1255 editor · under the new look the ADD menu’s tab words are each whole on a 1440 × 900, a 1280 × 800, an 1100 × 800 and a 1024 × 768 computer, in the 300 px column of a 900 × 800 one and on a 390 × 844 and a 440 × 956 phone, in Dark, and in Light at 900 × 800 and 440 × 956: each word on one line inside its tab, 11.5 px where it fits, else 10.5 px, never cut short and never with an ellipsis; and only on a computer where 10.5 px still does not fit (the 1024 × 768 and the 900 × 800) the bar 6 px in from its sides with its chips 1 px apart, everywhere else 10 px and 3 px as drawn (CONTROL: with the words at 11.5 px in that bar again the same probe finds Elements and Template cut at 1100, 1024 and 900, so it can tell a whole word from a cut one)', { item: '1273', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = a2r1255, P = a2pc1273, bad = [], mem0 = A.mem(), was = await E.enter();
+    /* the 5th: whether the bar must give its gaps there; null at 1100 × 800, where Elements at 10.5 px (50.8) is a tenth of a pixel
+       inside its tab (50.9), so either side of that line is right */
+    const SIZES = [['pc', 1440, 900, 'cutline', false], ['pc', 1280, 800, 'cutline', false], ['pc', 1100, 800, 'cutline', null], ['pc', 1024, 768, 'cutline', true], ['pc', 900, 800, 'cutline', true], ['phone', 390, 844, 'cutline', false], ['phone', 440, 956, 'cutline', false], ['pc', 900, 800, 'light', true], ['phone', 440, 956, 'light', false]];
+    /* each tab word as laid out, and its own width at 11.5 and 10.5 px measured off the page in the same font */
+    const read = function (m) {
+      const bar = m.querySelector('.addmenu-tabs'), bs = getComputedStyle(bar), lb0 = bar.querySelector('.addmenu-tab .addmenu-lbl'), f = getComputedStyle(lb0);
+      const meas = document.createElement('span');
+      meas.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;white-space:nowrap;font-family:' + f.fontFamily + ';font-weight:' + f.fontWeight + ';letter-spacing:' + f.letterSpacing + ';';
+      document.body.appendChild(meas);
+      const nat = function (s, px) { meas.style.fontSize = px + 'px'; meas.textContent = s; return meas.getBoundingClientRect().width; };
+      try {
+        return { pad: [bs.paddingLeft, bs.paddingRight], tabs: Array.from(bar.querySelectorAll('.addmenu-tab')).map(function (t) {
+          const lb = t.querySelector('.addmenu-lbl'), ts = getComputedStyle(t), tr = t.getBoundingClientRect(), ls = getComputedStyle(lb), lr = lb.getBoundingClientRect();
+          const rg = document.createRange(); rg.selectNodeContents(lb);
+          const rs = Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0; });
+          const word = String(lb.textContent), room = tr.width - parseFloat(ts.paddingLeft) - parseFloat(ts.paddingRight) - parseFloat(ts.borderLeftWidth) - parseFloat(ts.borderRightWidth);
+          return { word: word, size: ls.fontSize, margin: ts.marginLeft, lines: new Set(rs.map(function (r) { return Math.round(r.top); })).size, clip: lb.scrollWidth > lb.clientWidth,
+            out: rs.some(function (r) { return r.left < Math.max(lr.left, tr.left + parseFloat(ts.paddingLeft)) - 0.01 || r.right > Math.min(lr.right, tr.right - parseFloat(ts.paddingRight)) + 0.01; }),
+            room: room, w115: nat(word, 11.5), w105: nat(word, 10.5) };
+        }) };
+      } finally { meas.remove(); }
+    };
+    /* the rule's order is one size down first, then the bar's gaps: so a word is judged against the room its tab had in the bar as
+       drawn, which a snug bar's tab exceeds by 5.6 px (its 4 px of sides and 4 × 2 × 2 px of margins, shared five ways) */
+    const judge = function (o, kind, snug, who, into, cut) {
+      const snugNow = kind === 'pc' && o.pad[0] === '6px';
+      o.tabs.forEach(function (t) {
+        const say = function (s) { into.push(who + t.word + ' ' + s); };
+        if (t.clip || t.out || t.lines !== 1) { cut.push(t.word); say('is cut: ' + t.lines + ' line(s) at ' + t.size + ', ' + t.w115.toFixed(1) + ' px at 11.5 in ' + t.room.toFixed(1) + ' px of tab' + (t.clip ? ', clipped' : '')); }
+        const room0 = t.room - (snugNow ? 5.6 : 0), fits = t.w115 <= room0;
+        if (Math.abs(t.w115 - room0) >= 0.25 && t.size !== (fits ? '11.5px' : '10.5px')) say('is ' + t.size + ', not ' + (fits ? '11.5px, which fits' : '10.5px, as 11.5 does not fit') + ' (' + t.w115.toFixed(1) + ' px at 11.5 in ' + room0.toFixed(1) + ' px of tab as drawn)');
+        if (kind === 'pc' && snug !== null && t.margin !== (snug ? '1px' : '3px')) say('stands ' + t.margin + ' from its neighbours, not ' + (snug ? '1 px (the bar gives its gaps to the words here)' : '3 px as drawn'));
+      });
+      if (kind === 'pc' && snug !== null && o.pad.join(' ') !== (snug ? '6px 6px' : '10px 10px')) into.push(who + 'the bar is ' + o.pad.join(' and ') + ' in from its sides, not ' + (snug ? '6 px (it gives its gaps to the words here)' : '10 px as drawn'));
+    };
+    try {
+      for (const z of SIZES) {
+        const kind = z[0], lk = z[3], snug = z[4], at = (lk === 'light' ? 'Light' : 'Dark') + ' at ' + z[1] + ' × ' + z[2] + ': ';
+        await atSize921(z[1], z[2], async function () {
+          await H.setLook(lk); await sleep(150);
+          if (kind === 'pc') await P.open('object'); else await A.open('object');
+          await sleep(200);
+          const m = kind === 'pc' ? P.menu() : A.menu();
+          if (!m || !m.querySelector('.addmenu-tabs .addmenu-tab .addmenu-lbl')) throw new Error('setup: ' + at + 'no tab bar with words');
+          judge(read(m), kind, snug, at, bad, []);
+          /* CONTROL · where the bar had to give (and at 1100, where one size down was enough): the words at 11.5 px in the bar as
+             drawn again, and the probe must find them cut */
+          if (kind === 'pc' && z[1] <= 1100) {
+            const bar = m.querySelector('.addmenu-tabs');
+            bar.classList.remove('am-tabs--snug');
+            Array.from(bar.querySelectorAll('.addmenu-lbl')).forEach(function (lb) { lb.classList.remove('am-name--10'); });
+            const ctlCut = [];
+            judge(read(m), kind, false, '', [], ctlCut);
+            if (ctlCut.indexOf('Elements') < 0 || ctlCut.indexOf('Template') < 0) throw new Error('CONTROL: ' + at + 'with the words at 11.5 px in the bar as drawn again the probe finds ' + (ctlCut.join(' and ') || 'nothing') + ' cut, not Elements and Template, so it cannot tell a whole word from a cut one');
+            await P.open('object');
+          }
+          if (kind === 'phone') await A.shut();
+        });
+      }
+    } finally { await A.shut(); A.unmem(mem0); await E.leave(was); try { FM.inspector.refresh(); } catch (e) {} }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 

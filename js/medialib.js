@@ -32,12 +32,25 @@ window.FM = window.FM || {};
   /* #1273 A2r (3 Dec, the design review): A PICTURE AT THE TILE'S OWN SIZE. Every picture was made 200 px on its longer side, and
      the ADD sheet's tiles under the new look are 114 to 131 px across: on a 3x phone that is about 390 device pixels, so each tile
      showed a 200 px picture blown up, soft. A caller may now ask for its tile's size (getThumb(mid, { px }): the tile's longer side
-     times the screen's pixel ratio); over 200 the picture is made at that size, capped at 400 ("about 400 px on a 3x phone, capped
-     there"), and kept apart from today's under 'libthumb2:big:<mid>' as { n, url } (a bigger one serves a smaller ask). A caller
-     that asks nothing, or 200 or less, gets exactly today's picture from today's cache. */
-  const THUMB_PX = 200, THUMB_MAX = 400;
+     times the screen's pixel ratio); the picture is made for that ask, capped at 400 ("about 400 px on a 3x phone, capped there"),
+     and kept apart from today's under 'libthumb2:big:<mid>'. A caller that asks nothing gets exactly today's picture from today's
+     cache, and so does an ask today's picture covers by its shorter side (todayShort: phase 2, 4 Dec).
+     BY ITS SHORTER SIDE (the logger, 3 Dec, after v18.71's check: "my spec was wrong"). v18.71 made the picture's LONGER side px,
+     and the tiles crop their pictures to fill (cover), so anything not square was still scaled up on his 3x phone (a tile there is
+     390 x 318 device px): a 9:16 clip 219 x 390, about 1.8x; a 16:9 one about 1.45x; a portrait photo 293 x 390, about 1.33x, his
+     everyday files. Now the picture's SHORTER side is px, so under cover no tile is scaled up whatever its shape; its longer side
+     stops at 870 (THUMB_LONG), and nothing is made bigger than its source.
+     870, NOT 720 (the logger's review, 4 Dec): a phone's screenshot or screen recording is 9:19.5, so its longer side is 2.17 times
+     its shorter, and at 720 one asked for at 390 came out 332 px across, 1.17x soft under cover. 870 holds a 9:19.5 picture whole
+     up to the 400 ask (400 x 19.5 / 9 = 867); only something taller still (9:21 and up) stops short there.
+     Cached as { s, url }: s is the shorter side the picture was made FOR (the ask), and it serves any ask of s or less. Not the
+     side it came out at: a source smaller than the ask, or one held by the 870 cap, comes out shorter, and judged by that it
+     would be made again on every draw although nothing bigger can be made. A v18.71 entry ({ n, url }, by the longer side) has
+     no s, so it never serves: it is made again and written over under the same key (remove and clear already delete that key,
+     and pruneOrphans keeps every libthumb2: key, so nothing is left behind). */
+  const THUMB_PX = 200, THUMB_MAX = 400, THUMB_LONG = 870;
   const BIG = THUMB + 'big:';            // + mid: ends with the mid, as today's key does
-  const memBig = new Map();              // mid -> { n, url }
+  const memBig = new Map();              // mid -> { s, url }
 
   function readIndex() {
     try { const v = JSON.parse(localStorage.getItem(INDEX)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
@@ -299,10 +312,14 @@ window.FM = window.FM || {};
     },
 
     // Thumbnail for the grid. Cached in memory, then IDB, and only decoded as a last resort.
-    // opts.px (#1273 A2r): the tile's longer side in device pixels; see THUMB_PX above.
+    // opts.px (#1273 A2r): the tile's longer side in device pixels, which the picture's SHORTER side is made to; see THUMB_PX above.
+    /* #1273 (phase 2's pictures, 4 Dec): an ask is served today's 200 px picture only where that picture's SHORTER side covers it.
+       An ask of 200 or less used to take today's picture whatever its shape, and today's picture is 200 on its LONGER side: on a
+       computer at 1x a 9:19.5 screenshot's was 92 x 200 in a 114 px tile, blown up 1.24 times (1.86 at Windows' 150 %, the clip
+       1.52). A caller that asks nothing gets exactly today's picture, as before. */
     async getThumb(mid, opts) {
-      const px = opts && +opts.px > THUMB_PX ? Math.min(THUMB_MAX, Math.round(+opts.px)) : 0;
-      if (px) return bigThumb(this, mid, px);
+      const ask = opts && +opts.px > 0 ? Math.min(THUMB_MAX, Math.round(+opts.px)) : 0;
+      if (ask && ask > todayShort(mid)) return bigThumb(this, mid, ask);
       if (memThumb.has(mid)) return memThumb.get(mid);
       const e = readIndex().find(x => x.mid === mid);
       if (!e) return null;
@@ -463,9 +480,9 @@ window.FM = window.FM || {};
     });
   }
 
-  /* One entry's picture, N px on its longer side: its file decoded, a real frame waited for, and nothing cached here (the caller
-     keeps it). What getThumb always did after its two caches missed; #1273's bigThumb asks it for a bigger N. */
-  async function drawThumb(lib, mid, e, N) {
+  /* One entry's picture, N px on its longer side (or on its SHORTER side when `short`, #1273's bigThumb): its file decoded, a real
+     frame waited for, and nothing cached here (the caller keeps it). What getThumb always did after its two caches missed. */
+  async function drawThumb(lib, mid, e, N, short) {
     const file = await lib.getFile(mid);
     if (!file) return null;
     try {
@@ -475,27 +492,39 @@ window.FM = window.FM || {};
       // forever. Wait for a real frame first, and bail rather than cache a blank.
       const ok = e.kind === 'image' ? true : await frameReady(loaded.el);
       lib._learn(mid, loaded.width, loaded.height);   // backfilled rows learn what they actually are
-      const url = ok ? makeThumb(loaded, N) : null;
+      const url = ok ? makeThumb(loaded, N, short) : null;
       if (loaded.url) URL.revokeObjectURL(loaded.url);   // this element was only ever for the thumbnail
       return url;
     } catch (err) { return null; }
   }
-  /* #1273 A2r: the picture at PX (201 to 400), cached apart from today's (see THUMB_PX at the top): in memory, then under
-     'libthumb2:big:<mid>', where one made at least that big serves; otherwise made at PX and kept, over any smaller one. */
+  /* #1273: the shorter side of an entry's picture of today (200 px on its longer side, never bigger than its source), from the size
+     its row records; a row with no size (a backfilled one) counts as square, which is how every ask of 200 or less was answered */
+  function todayShort(mid) {
+    const e = readIndex().find(x => x.mid === mid);
+    const w = e ? +e.w : 0, h = e ? +e.h : 0;
+    if (!(w > 0 && h > 0)) return THUMB_PX;
+    const lo = Math.min(w, h), hi = Math.max(w, h);
+    return Math.floor(Math.min(lo, THUMB_PX * lo / hi));
+  }
+  /* #1273 A2r: the picture for an ask of PX (up to 400) that today's picture does not cover, its SHORTER side PX, cached apart from
+     today's (see THUMB_PX at the top): in memory, then under 'libthumb2:big:<mid>', where one made for at least that ask serves (an
+     entry with no s, v18.71's { n, url }, never does); otherwise made for PX and kept, over whatever was there. */
   async function bigThumb(lib, mid, px) {
     const m = memBig.get(mid);
-    if (m && m.n >= px) return m.url;
+    if (m && typeof m.s === 'number' && m.s >= px) return m.url;
     const e = readIndex().find(x => x.mid === mid);
     if (!e || lib.isAudio(e)) return null;
     const cached = await FM.storage.readMedia(BIG + mid);
-    if (cached && typeof cached.url === 'string' && cached.url && cached.n >= px) { memBig.set(mid, cached); return cached.url; }
-    const url = await drawThumb(lib, mid, e, px);
-    if (url) { const v = { n: px, url: url }; memBig.set(mid, v); FM.storage.writeMedia(BIG + mid, v); }
+    if (cached && typeof cached.url === 'string' && cached.url && typeof cached.s === 'number' && cached.s >= px) { memBig.set(mid, cached); return cached.url; }
+    const url = await drawThumb(lib, mid, e, px, true);
+    if (url) { const v = { s: px, url: url }; memBig.set(mid, v); FM.storage.writeMedia(BIG + mid, v); }
     return url;
   }
 
-  // N px JPEG (200 unless asked: #1273's bigThumb) from a loaded media record (image element or a video with a decoded frame).
-  function makeThumb(rec, n) {
+  /* N px JPEG from a loaded media record (image element or a video with a decoded frame): N on its LONGER side, 200 unless asked,
+     as every picture always was; or, with `short` (#1273's bigThumb), N on its SHORTER side and its longer side at most THUMB_LONG.
+     Never bigger than the source either way. */
+  function makeThumb(rec, n, short) {
     try {
       const src = rec.el;
       if (src && src.readyState !== undefined && src.readyState < 2) return null;   // belt and braces: a blank canvas must never reach the cache
@@ -504,7 +533,7 @@ window.FM = window.FM || {};
       if (!sw || !sh) return null;
       const N = n || THUMB_PX;
       const c = document.createElement('canvas');
-      const scale = Math.min(N / sw, N / sh, 1);
+      const scale = short ? Math.min(N / Math.min(sw, sh), THUMB_LONG / Math.max(sw, sh), 1) : Math.min(N / sw, N / sh, 1);
       c.width = Math.max(1, Math.round(sw * scale));
       c.height = Math.max(1, Math.round(sh * scale));
       const g = c.getContext('2d');

@@ -57,6 +57,8 @@ html:root[data-ui="cutline"][data-theme] { --n-groove: rgba(245, 240, 232, .06);
 html:root[data-ui="cutline"][data-theme] { --n-frame-shadow: 0 0 0 1px rgba(255, 255, 255, .04); }
 /* the ADD sheet's tiles on a phone (A2r, tools/look/layout/add.css): the tile ground the board draws them on */
 html:root[data-ui="cutline"][data-theme] { --n-add-tile: #232120; }
+/* …and on a computer (A2r desk, add.css's PC block) the detached panel's shadow, cast up over the stage as the board's sheet casts it */
+html:root[data-ui="cutline"][data-theme] { --n-add-shadow: 0 -14px 34px rgba(0, 0, 0, .42); }
 /* …and its five tabs' drawings, each in the colour the board gives it (rule 22): Elements, Shape's square and circle, Media's frame,
    sun and hills, Audio, Template */
 html:root[data-ui="cutline"][data-theme] {

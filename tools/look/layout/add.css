@@ -26,6 +26,9 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tabs { order: 3; di
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab { flex: none; box-sizing: border-box; min-width: 0; height: 50px; padding: 0 2px; gap: 5px; border: 0; border-radius: 12px; background: transparent; box-shadow: none; color: var(--n-t2); }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab .addmenu-lbl { max-width: 100%; font: 600 11.5px/1 var(--font-ui); letter-spacing: .01em; color: inherit; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab.active { background: var(--n-chip); border: 0; box-shadow: none; color: var(--n-t1); }
+/* #1273 CHECK 2: a tab word that does not fit its tab is one size down, 10.5 px (js/addmenu.js fitTabs; the computer's bar gives the
+   words its gaps where that still does not fit: its block below) */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab .addmenu-lbl.am-name--10 { font-size: 10.5px; }
 
 /* the groups, one under another, and no pages */
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-body--groups { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 12px; }
@@ -156,10 +159,17 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-body:has(> .am-shap
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-shape-head { margin: 0 0 7px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-page-count { font-variant-numeric: tabular-nums; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: 72px; gap: 7px; min-height: 0; align-content: start; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card { box-sizing: border-box; height: 72px; min-height: 0; padding: 0 2px; gap: 7px; flex-direction: column; justify-content: center; align-items: center; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-add-tile); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card { box-sizing: border-box; height: 72px; min-height: 0; padding: 0; gap: 7px; flex-direction: column; justify-content: center; align-items: center; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-add-tile); box-shadow: none; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-ic { width: 26px; height: 26px; color: var(--n-t1); }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-ic svg { width: 26px; height: 26px; stroke-width: 1.5; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-lbl { max-width: 100%; font: 500 11px/1 var(--font-ui); letter-spacing: .005em; color: var(--n-t2); }
+/* #1273 CHECK 2 (the logger's pick, 4 Dec): EVERY NAME WHOLE IN ITS TILE. js/addmenu.js fitNames reads each name as drawn: one that
+   does not fit is one size down, 10 px (.am-name--10), and one that still does not is two lines at 10 px (.am-name--2l), broken at its
+   space or at the soft hyphen written for it (hyphens: manual, so never the browser's own breaks), centred under the drawing. The
+   tile's 2 px sides (padding 0 above, where it was 0 2px) are the name's: a name that fits sits exactly where it did, centred, and
+   one that did not has 4 px more before it steps down. */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-lbl.am-name--10 { font-size: 10px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-grid--ico > .addmenu-card > .addmenu-lbl.am-name--2l { white-space: normal; text-overflow: clip; line-height: 1.1; hyphens: manual; overflow-wrap: normal; word-break: normal; text-align: center; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-dots { align-items: center; gap: 6px; height: 44px; margin: 14px 0 0; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--n-line-strong); box-shadow: none; transform: none; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-dot.on { background: var(--n-accent); }
@@ -186,3 +196,93 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-title { font: 600 1
 
 /* 5. Audio's empty Your audio was the board's dashed box drawn as the Import audio button, under the Import audio tile itself: the
    same button twice. Since #1273 (2 Dec) it says None yet, as Your media and Your templates do (the .am-lib-empty rule above). */
+
+/* ═══ #1273 A2r ON A COMPUTER ═══════════════════════════════════════════════════════════════════════════════════════════════════
+   1255-PICKS.md row 143: "PC A2r, detached, with the playback (Timeline options) button back beside View options and no drag
+   handle; drawn for Elements, the other tabs use the same layout"; row 134 (PCF): "the A2r Add menu, detached". Board
+   add/A2r-{dark,light}-desk (1440 x 900, .dpanel.a2r), with AH (row 144: "the tiles keep one size; taller shows more rows, shorter
+   scrolls ... never clipped") for its heights. js/addmenu.js puts .addmenu--a2r on Full's own PC panel (the inspector with nothing
+   selected) while a look is on and draws its tabs as the phone's groups, so every rule above reaches it; this block gives it the
+   desk panel's frame and layout. Its selectors name #inspector-panel because today's PC rules for that panel do (their tinted
+   plates, the glow that follows the pointer, the icons' shadow), and an id outranks any number of classes.
+   - DETACHED: the panel is its own sheet at the window's foot on the left, the first surface, its top and right edges in the strong
+     hairline, its top right corner 18 px, the board's shadow cast up (--n-add-shadow). It opens at full size (the board's own note,
+     "every menu opens at full size"): at least as tall as Elements needs to show all nine tools, rising over the stage for that, so
+     the panel does not jump as the tab changes; a tab holding more (his imports, his templates) grows with them, as AH-max's Media
+     does; never shorter than the timeline's band beside it, and never over the rail's Back and version at the top left (96 px of
+     the window kept clear, AH-max's "up to the window top" short of them): past that, its groups scroll.
+   - No drag line: the add menu's handle (#am-resizer) is not drawn, and the timeline's divider keeps to the timeline's own column
+     (it reached back across this column, where it would now lie over the tiles).
+   - Its layout, the desk panel's: 20 px in from its sides, 18 px under its top (and over its tab bar), the groups 16 px apart, and
+     Elements' tiles 96 px (a template with no picture is the same tile); every other tab as its phone board draws it (A2rs, A2rm,
+     A2ra, A2rt), in this frame. Shape pages five across, as the phone does, and keeps the PC's page arrows: a mouse has no swipe.
+   - The tabs: a bar 66 px tall at the panel's foot over a hairline, 10 px in from its sides; the open tab the soft chip (rule 11),
+     51 px tall with 10 px corners, as AH draws it.
+   - A hover on every tile and tab, as AH draws them: a tile the third surface in the strong hairline (Sample clip and Ask & edit,
+     which have no ground, the second), a picture's ring the strong hairline, a tab not open the second surface.
+   KEPT, NOT THE BOARD'S: the header row (Add and the project's name). The board moves the name to the transport bar beside Back,
+   which is PCF's, a later lane; with no header row now the name would have no place on a computer while nothing is chosen. */
+@media (min-width: 701px) {
+  /* THE COLUMN, the board's (phase 2's pictures, 4 Dec): the panel is the inspector's column (the look's computer has no rail), and
+     today's 24vw made it 345.6 px at 1440 and 307.2 at 1280, where the board's three tiles across cut Sketching, Controller and
+     Adjustment short and the tabs Elements and Template. Now 400 at the board's 1440 and 365 at 1280, so the board's longest words
+     stay whole; never under today's 300, never over 400. A layer's inspector shares the column and is as wide (PCF's left card is
+     400 at 1440 too). Written at the lowest weight (:where), so any column width set with more weight still wins (the effects
+     browser's fold is one). */
+  :where(html:root[data-ui="LOOK"][data-theme]) body { --insp-w: clamp(300px, calc(85px + 21.875vw), 400px); }
+  /* the frame. Elements at full size: its 1 px top edge, the 33 px header row, 18 px, three groups of a 12 px label, 7 px and a 96 px
+     row, 16 px between them, 18 px and the 66 px tab bar (513 px). Today's floated panel (body.am-floating, from the drag line that
+     is gone) is undone here too: it is put back in its column, at the foot */
+  html:root[data-ui="LOOK"][data-theme] body #inspector-panel:has(> #inspector > .addmenu--a2r) {
+    position: relative; inset: auto; z-index: 8; align-self: end; box-sizing: border-box; width: auto; height: auto;
+    min-height: min(max(100%, calc(1px + 33px + 18px + 3 * (12px + 7px + 96px) + 2 * 16px + 18px + 66px)), calc(100vh - 96px));
+    max-height: calc(100vh - 96px);
+    background: var(--n-s1); border: 0; border-top: 1px solid var(--n-line-strong); border-right: 1px solid var(--n-line-strong);
+    border-radius: 0 18px 0 0; box-shadow: var(--n-add-shadow); animation: none;
+  }
+  html:root[data-ui="LOOK"][data-theme] body #inspector-panel:has(> #inspector > .addmenu--a2r)::after { display: none; }
+  html:root[data-ui="LOOK"][data-theme] body #inspector-panel:has(> #inspector > .addmenu--a2r) > #am-resizer { display: none; }
+  html:root[data-ui="LOOK"][data-theme] body:has(#inspector-panel > #inspector > .addmenu--a2r) #tl-resizer { left: 0; }
+  html:root[data-ui="LOOK"][data-theme] body #inspector-panel > #inspector:has(> .addmenu--a2r) { padding: 0; }
+
+  /* the groups, in the desk panel's layout */
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-body { flex: 1 1 auto; min-height: 0; max-height: none; overflow-y: auto; overscroll-behavior: contain; margin: 0; padding: 18px 20px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups { gap: 16px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="object"] { min-height: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="object"] > .am-grp,
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="object"] > .am-grp > .am-grp-grid { flex: 0 0 auto; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups:is([data-tab="object"], [data-tab="template"]) .am-grp-grid > .addmenu-card:not(.addmenu-media) { height: 96px; min-height: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-lbl { max-width: 100%; }
+
+  /* every tile's ground as the phone paints it (today's PC rules tint every card, by id), no glow, and its drawing with no shadow at
+     the phone's stroke */
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card { background: var(--n-add-tile); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card.addmenu-media { background: var(--panel-2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child),
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media,
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb { background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card::after { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card .addmenu-ic { filter: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-grp-grid > .addmenu-card > .addmenu-ic svg { stroke-width: 1.8; }
+
+  /* the tabs: the bar at the panel's foot, the open one the soft chip */
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-tabs { flex: none; box-sizing: border-box; height: 66px; margin: 0; padding: 0 10px; gap: 0; background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-tab { height: auto; margin: 7px 3px; border-radius: 10px; }
+  /* #1273 CHECK 2: where a tab word does not fit even one size down (a window under about 1100 px: Elements and Template are 50.8 px
+     at 10.5 px, and the 1024's 309 px column gives a word 47.6), the bar gives its gaps to the words: 6 px in from its sides and the
+     chips 1 px apart (js/addmenu.js fitTabs sets .am-tabs--snug), 51.4 px a word in the 300 px column */
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-tabs.am-tabs--snug { padding: 0 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-tabs.am-tabs--snug .addmenu-tab { margin: 7px 1px; }
+
+  /* Shape five across, as the phone (today's PC grid is six) */
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-grid--ico { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  /* Shape's page arrows, the PC's own (a mouse has no swipe), drawn as AH draws its arrows */
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-pgbtn { box-sizing: border-box; width: 28px; height: 28px; flex: 0 0 28px; margin: 0 8px; border: 1px solid var(--n-line-strong); border-radius: 50%; background: var(--n-s2); color: var(--n-t1); font: 600 16px/1 var(--font-ui); }
+
+  /* hover, as AH draws it */
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card:not(.addmenu-media):hover { background: var(--n-s3); border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child):hover { background: var(--n-s2); border-color: var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-grp-grid--pics > .addmenu-card.has-thumb:hover > .addmenu-thumb { box-shadow: 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-tab:not(.active):hover { background: var(--n-s2); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-pgbtn:hover { background: var(--n-s3); }
+}

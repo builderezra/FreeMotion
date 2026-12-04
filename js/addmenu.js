@@ -585,7 +585,8 @@ window.FM = window.FM || {};
    * so a tile added later can never drop out of the menu (rule 1, keep every function). Shape is not here: its board (A2rs) keeps
    * its tiles paged under one label (Basic shapes, and the page it is on), which drawBody adds over today's pages. Only Full's own
    * sheet (never a menu drawn with its own opts.tabs), only under the look, and only on the phone sheet; with the look off nothing
-   * below is reached.
+   * below is reached. #1273 (row 143, "PC A2r, detached ... drawn for Elements, the other tabs use the same layout"): and Full's
+   * own PC panel, the inspector with nothing selected, the same groups in the desk panel's layout (add.css, its PC block).
    * An EMPTY library group says the one state line None yet (rule 14: a state, never a how-to; his answers of 1 Dec). Your audio
    * was the board's dashed box drawn as the Import audio button, so the sheet showed that button twice, one under the other; his
    * words of 2 Dec on what the boards leave behind (#1273: "don't just remove that button and leave a blank area, actually be
@@ -1006,6 +1007,120 @@ window.FM = window.FM || {};
     return out;
   };
 
+  /* #1273 CHECK 2 (the logger's pick, 4 Dec): EVERY SHAPE NAME WHOLE IN ITS TILE under the new look, on the phone sheet and the
+     computer's panel alike. Measured on v18.71's rule, every name on one line at 11 px, 69 names: 4 cut at 1440 x 900 (Parallelogram,
+     Thumbs up, Paper plane, Pointing hand, all on pages 2 and 3), 12 at 1280 x 800, 29 in the 300 px column of a 900 px window, 6 on
+     a 390 x 844 phone and 2 on a 440 x 956. The board's grid stays everywhere (five across, three rows a page); each name, measured
+     as drawn, is 11 px where it fits, else 10 px (.am-name--10), else two lines at 10 px (.am-name--2l) broken at its space, or, a
+     single long word, at the soft hyphen written for it below, where a reader expects the break, never the browser's own
+     hyphenation (tools/look/layout/add.css: hyphens: manual). Parallelogram carries two: Parallelo-gram wherever "Parallelo-" fits
+     (48 px at 10 px), Paral-lelogram in the 300 px column, whose tile holds 44.2. The soft hyphens are in the DISPLAYED name only,
+     and only while it is on two lines: the tile's title, an aria-label then set to the plain word, and everything keyed by the
+     name (BY_LABEL, the menu's lists) keep the plain word. */
+  var NAME_BREAKS = {
+    Squircle: 'Squir\u00ADcle', Rectangle: 'Rect\u00ADangle', Triangle: 'Tri\u00ADangle', Hexagon: 'Hexa\u00ADgon', Pentagon: 'Penta\u00ADgon',
+    Diamond: 'Dia\u00ADmond', Semicircle: 'Semi\u00ADcircle', Chevron: 'Chev\u00ADron', Trapezoid: 'Trape\u00ADzoid', Parallelogram: 'Paral\u00ADlelo\u00ADgram',
+    Polygon: 'Poly\u00ADgon', Snowflake: 'Snow\u00ADflake', Droplet: 'Drop\u00ADlet', Sparkle: 'Spar\u00ADkle', Pushpin: 'Push\u00ADpin',
+    Bookmark: 'Book\u00ADmark', Umbrella: 'Um\u00ADbrella', Magnifier: 'Magni\u00ADfier', Envelope: 'Enve\u00ADlope', Starburst: 'Star\u00ADburst',
+  };
+  /* a name as laid out: on at most MOST lines, every one of them inside its label's box, and nothing clipped */
+  function nameFits(lb, most) {
+    var r = lb.getBoundingClientRect(), s = getComputedStyle(lb);
+    var left = r.left + (parseFloat(s.paddingLeft) || 0) - 0.01, right = r.right - (parseFloat(s.paddingRight) || 0) + 0.01;
+    var rg = document.createRange(); rg.selectNodeContents(lb);
+    var rs = rg.getClientRects(), tops = [];
+    for (var i = 0; i < rs.length; i++) {
+      if (!(rs[i].width > 0)) continue;
+      if (rs[i].left < left || rs[i].right > right) return false;
+      var t = Math.round(rs[i].top);
+      if (tops.indexOf(t) < 0) tops.push(t);
+    }
+    return tops.length >= 1 && tops.length <= most && lb.scrollWidth <= lb.clientWidth;
+  }
+  /* the names under SCOPE (a Shape tab's pages) fitted to their tiles: each read as drawn, one size down where it does not fit, two
+     lines where it still does not; every page at once, so turning a page never shows a name being fitted */
+  function fitNames(scope) {
+    if (!scope || !scope.isConnected) return;
+    var lbs = Array.prototype.slice.call(scope.querySelectorAll('.addmenu-grid--ico > .addmenu-card > .addmenu-lbl'));
+    if (!lbs.length || !(lbs[0].getBoundingClientRect().width > 0)) return;   // not laid out yet (a closed sheet): the observer calls again
+    lbs.forEach(function (lb) {
+      var c = lb.parentNode;
+      lb.classList.remove('am-name--10', 'am-name--2l');
+      if (lb.textContent !== c.title) lb.textContent = c.title;
+      c.removeAttribute('aria-label');
+    });
+    var over = lbs.filter(function (lb) { return !nameFits(lb, 1); });
+    over.forEach(function (lb) { lb.classList.add('am-name--10'); });
+    over = over.filter(function (lb) { return !nameFits(lb, 1); });
+    over.forEach(function (lb) {
+      var c = lb.parentNode, soft = NAME_BREAKS[c.title];
+      lb.classList.add('am-name--2l');
+      if (soft) { lb.textContent = soft; c.setAttribute('aria-label', c.title); }
+    });
+  }
+  /* #1273 CHECK 2: A2r's TAB WORDS WHOLE TOO. Phase 1 kept the words at every width (A2r's bar is 66 px whatever the panel holds),
+     and on a computer under about 1100 px Elements and Template (54.5 px at 11.5 px) were cut: the tabs give a word 50.9 px in
+     the 1100 px window's 325.6 px column, 47.6 in the 1024's 309 and 45.8 in the 300 px column. So, as the Shape names: 11.5 px
+     where a word fits, else one size down, 10.5 px (50.8: whole down to the 1100 window); and on a computer, where that still does
+     not fit, the bar gives its gaps to the words (.am-tabs--snug: 6 px in from its sides, where it was 10, and the chips 1 px
+     apart, where they were 3), which keeps them whole at 10.5 px down to the 300 px column (51.4 px). Never two lines and never
+     icons in place of the words. Today's tabs (no look) are drawn exactly as they were: the classes come off and nothing else. */
+  function fitTabs(root) {
+    var bar = root.querySelector('.addmenu-tabs');
+    if (!bar) return;
+    var lbs = Array.prototype.slice.call(bar.querySelectorAll('.addmenu-tab .addmenu-lbl'));
+    bar.classList.remove('am-tabs--snug');
+    lbs.forEach(function (lb) { lb.classList.remove('am-name--10'); });
+    if (!root.classList.contains('addmenu--a2r') || !lbs.length || !(bar.getBoundingClientRect().width > 0)) return;
+    var over = lbs.filter(function (lb) { return !nameFits(lb, 1); });
+    over.forEach(function (lb) { lb.classList.add('am-name--10'); });
+    if (root.classList.contains('addmenu--panel') && over.some(function (lb) { return !nameFits(lb, 1); })) bar.classList.add('am-tabs--snug');
+  }
+  /* #1273 CHECK 3 (the logger, 4 Dec): EVERY FIXED NAME WHOLE TOO, Elements' nine tools and Media's and Audio's own buttons. Measured
+     on 0165795b at 13.5 px in the panel's three columns: Adjustment (75.2 px) cut at 1100 x 800, where a tile gives a name 66.5 px,
+     and Sketching (63.3), Controller (66.2) and Adjustment cut at 1024 x 768 (61) and in the 300 px column (58); Media's and Audio's
+     buttons fit everywhere, and the phones cut nothing. The Shape names' rule, by each name's own size: as drawn where it fits (its
+     words on two lines at the space where the board draws them so, Custom shape), else 1 px less (.am-name--down), else on two lines
+     at the soft hyphen written for it below, where a reader expects the break. Only the names in A2r's own groups: what he names
+     himself (his media, his templates, the project) is not fixed, and keeps ending in an ellipsis. The soft hyphen is in the
+     displayed name only, with an aria-label of the plain word while it is there, as fitNames does. */
+  var FIXED_BREAKS = { Sketching: 'Sketch\u00ADing', Controller: 'Control\u00ADler', Adjustment: 'Adjust\u00ADment', Captions: 'Cap\u00ADtions' };
+  function fitFixed(scope) {
+    if (!scope || !scope.isConnected) return;
+    var lbs = Array.prototype.slice.call(scope.querySelectorAll('.am-grp:not(.am-grp--lib) > .am-grp-grid > .addmenu-card > .addmenu-lbl'));
+    if (!lbs.length || !(lbs[0].getBoundingClientRect().width > 0)) return;   // not laid out yet (a closed sheet): the observer calls again
+    lbs.forEach(function (lb) {
+      var c = lb.parentNode;
+      lb.classList.remove('am-name--down'); lb.style.removeProperty('font-size');
+      if (lb.textContent !== c.title) lb.textContent = c.title;
+      c.removeAttribute('aria-label');
+    });
+    var over = lbs.filter(function (lb) { return !nameFits(lb, 2); });
+    var px = over.map(function (lb) { return parseFloat(getComputedStyle(lb).fontSize) || 0; });
+    over.forEach(function (lb, i) { lb.classList.add('am-name--down'); lb.style.fontSize = (px[i] - 1) + 'px'; });
+    over = over.filter(function (lb) { return !nameFits(lb, 2); });
+    over.forEach(function (lb) {
+      var c = lb.parentNode, soft = FIXED_BREAKS[c.title];
+      if (soft) { lb.textContent = soft; c.setAttribute('aria-label', c.title); }
+    });
+  }
+  /* the fixed names of a tab's groups (EL) fitted now, and again whenever the groups' width changes (a sheet opening, the window or
+     the column resizing; not their height, which the fitting itself moves) */
+  function watchFixed(root, el) {
+    if (root._amFixedRO) { root._amFixedRO.disconnect(); root._amFixedRO = null; }
+    if (!el) return;
+    fitFixed(el);
+    if (!window.ResizeObserver) return;
+    var w0 = el.clientWidth;
+    var ro = new ResizeObserver(function () {
+      if (!el.isConnected) { ro.disconnect(); return; }
+      var w = el.clientWidth;
+      if (w === w0) return;
+      w0 = w; fitFixed(el);
+    });
+    ro.observe(el); root._amFixedRO = ro;
+  }
+
   /* thumbAt (#1273 A2r): under the new look the phone sheet passes a2rThumbPx, and a library tile asks for its picture at its own
      size once it is on the page (see a2rThumbPx); with no thumbAt the tile asks exactly as it always has. */
   function card(item, cls, iconOnly, tint, thumbAt) {
@@ -1160,6 +1275,11 @@ window.FM = window.FM || {};
       // QUEUE 50 — PC only, same gate as the Studio CSS, so a phone can never enter this path.
       var fitOn = variant === 'panel' && (!window.matchMedia || window.matchMedia('(min-width: 701px)').matches);
       var host = fitOn ? (opts.host || (container.closest ? container.closest('.panel') : null)) : null;
+      /* #1273 A2r ON A COMPUTER (1255-PICKS.md row 143, "PC A2r, detached"; row 134, PCF): Full's own PC panel, the inspector with
+         nothing selected (fitOn is the PC gate), is drawn by the look as the phone sheet is, its tabs as A2R's labelled groups, in
+         the desk panel's layout (tools/look/layout/add.css). Never a menu with its own tab list (Simple's). A change of look draws
+         it again with no help from here: js/settings.js answers every 'fm-look' with FM.refreshAll, which renders the inspector. */
+      var a2rPcAble = fitOn && !own;
       /* The measured box the tiles get. `top` is where the body starts inside the panel's content
        * box — the tabs and the panel title sit above it and are measured, never guessed — and the
        * height that remains is the panel's own clientHeight minus that, the container's bottom
@@ -1205,16 +1325,20 @@ window.FM = window.FM || {};
         pinnedEl.innerHTML = '';
         pinnedEl.classList.remove('is-on');
         /* #1255 A2r: Full's phone sheet under the new look (see A2R above), asked at every draw because the look can change under
-           a menu on screen; what was on is kept for the 'fm-look' listener */
-        var a2rOn = variant === 'sheet' && !own && !!lookOn();
+           a menu on screen; what was on is kept for the 'fm-look' listener. #1273: and Full's own PC panel (a2rPc, see a2rPcAble) */
+        var a2rPc = a2rPcAble && !!lookOn();
+        var a2rOn = (variant === 'sheet' && !own && !!lookOn()) || a2rPc;
         if (!a2rOn) root._a2rHelp = null;   // a lesson opened by a group's "?" is A2r's own; it never outlives the look
         root.classList.toggle('addmenu--a2r', a2rOn);
+        fitTabs(root);   // #1273 check 2: A2r's tab words whole (and today's tabs exactly as they were)
         root._amLook = lookOn();
         bodyEl.classList.remove('addmenu-body--groups');
         // queue 963: measured with the words ON (so the answer cannot depend on the last answer), then set for this size
         var tabsIco0 = root.classList.contains('addmenu--tabs-ico');
         root.classList.remove('addmenu--tabs-ico');
-        if (fitOn && FM.tileFit.TAB_WORDS_GO && !tabsSettled()) root.classList.add('addmenu--tabs-ico');
+        /* #1273: A2r's tabs keep their words at every size (its bar is 66 px whatever the panel holds), and its tiles are not fitted */
+        if (fitOn && !a2rPc && FM.tileFit.TAB_WORDS_GO && !tabsSettled()) root.classList.add('addmenu--tabs-ico');
+        if (a2rPc) applyPlan(null, null);   // a fit left by a draw before the look came on comes off (addmenu--fit, data-rung, --tf-*)
         if (tabsIco0 !== root.classList.contains('addmenu--tabs-ico')) placeGlint();   // the open tab's ring is fitted to its size
         var tab = tabs.filter(function (t) { return t.key === active; })[0] || tabs[0];
         var opts = typeof tab.options === 'function' ? tab.options() : (tab.options || []);   // Elements/Templates lists are live
@@ -1314,7 +1438,8 @@ window.FM = window.FM || {};
         }
         /* #1255 A2r: under the new look Full's phone sheet draws this tab as labelled groups, one under another, and no pages (no
            pager, no dots, no pinned strip: Media's and Audio's own buttons are the first groups). The tiles are makeCard's, so a
-           tap adds and closes exactly as on a page, and a library tile still forgets itself on a long press. */
+           tap adds and closes exactly as on a page, and a library tile still forgets itself on a long press. #1273: Full's own PC
+           panel the same, with a click, and a right-click to forget. */
         if (a2rOn && A2R[tab.key]) {
           pinnedOpts = [];
           bodyEl.classList.remove('addmenu-body--lib');
@@ -1324,6 +1449,7 @@ window.FM = window.FM || {};
           if (a2rHelp) { bodyEl.appendChild(a2rHelpPage(a2rHelp, function () { root._a2rHelp = null; drawBody(); })); return; }
           bodyEl.appendChild(a2rGroups(A2R[tab.key], tabOpts.filter(function (o) { return !o.emptyPanel; }), makeCard, tab.key,
             function (help) { root._a2rHelp = { tab: tab.key, help: help }; drawBody(); }));
+          watchFixed(root, bodyEl.lastChild);   // #1273 check 3: every fixed name whole (fitFixed)
           return;
         }
         // The grid PAGES HORIZONTALLY (swipe sideways) with page dots — not a vertical scroll.
@@ -1358,7 +1484,8 @@ window.FM = window.FM || {};
           pinnedEl.classList.add('is-on');
         }
         var plan = null, box = null;
-        if (fitOn) {
+        /* #1273: A2r on a computer fits nothing (AH: "the tiles keep one size"); only its Shape tab reaches here, paged as the phone's */
+        if (fitOn && !a2rPc) {
           /* QUEUE 963 — the ladder (js/tilefit.js): the first tile shape, most words first, that shows the whole tab on one
              page. The Shape tab keeps its own art tiles; a tab of PICTURES (library frames, template thumbs) keeps stacked
              tiles and pages — a photograph never becomes a chip or loses its caption. */
@@ -1385,8 +1512,10 @@ window.FM = window.FM || {};
            four columns and RENDERED in five: the top row carried five tiles, the rows under it did not
            line up with it, and the page count was wrong. Measured on his own window — the grid reported
            five 53.2px columns while perPage was still being computed from 4. */
-        var COLS = iconOnly ? (variant === 'sheet' ? 5 : 6) : (variant === 'sheet' ? 3 : 5);
-        var perPage = plan ? plan.perPage : (iconOnly ? (variant === 'sheet' ? 15 : 18) : (variant === 'sheet' ? 9 : 12));   // shapes 5x3 / 6x3; others 3x3 / 4x3
+        /* #1273: A2r on a computer pages its shapes as the phone sheet does (A2rs: five across, three rows a page), not today's six */
+        var sheetish = variant === 'sheet' || a2rPc;
+        var COLS = iconOnly ? (sheetish ? 5 : 6) : (sheetish ? 3 : 5);
+        var perPage = plan ? plan.perPage : (iconOnly ? (sheetish ? 15 : 18) : (sheetish ? 9 : 12));   // shapes 5x3 / 6x3; others 3x3 / 4x3
         /* TWO ROWS, PAGED SIDEWAYS — queue 358, correcting queue 299 / v9.47.
            His words: "When I said I wanted the media and audio rows to be only two rows instead of three
            I didn't mean two rows fitting on screen then you have to scroll down, I just meant two rows
@@ -1517,6 +1646,16 @@ window.FM = window.FM || {};
           bodyEl.appendChild(shHead);
         }
         bodyEl.appendChild(pager);
+        /* #1273 CHECK 2: every Shape name whole in its tile under the look (fitNames, above card()): now, when the pages are already laid
+           out (a change of tab), and again whenever their width changes (the sheet opening, the window or the column resizing) */
+        if (root._amNameRO) { root._amNameRO.disconnect(); root._amNameRO = null; }
+        if (a2rOn && tab.key === 'shape') {
+          fitNames(pager);
+          if (window.ResizeObserver) {
+            var nameRO = new ResizeObserver(function () { if (!pager.isConnected) { nameRO.disconnect(); return; } fitNames(pager); });
+            nameRO.observe(pager); root._amNameRO = nameRO;
+          }
+        }
         var pageCount = Math.max(1, Math.ceil(opts.length / perPage));
         // QUEUE 51: come back to the page of this tab you were last on, not always page 1.
         var startPage = Math.min(remdPage(active), pageCount - 1);
@@ -1686,6 +1825,12 @@ window.FM = window.FM || {};
        * 0x0 — every rect would have been zero and the fit would have silently never engaged. */
       drawBody();
       root._amRedraw = drawBody;   // for the Demo-mode listener: redraw THIS menu's current tab, in place
+      /* #1273 check 2: the tab words fitted again whenever the bar's width changes (a sheet opening, the window or the column
+         resizing). Its border box, not its content box: the snug bar's own padding must not call this again */
+      if (window.ResizeObserver) {
+        var tabRO = new ResizeObserver(function () { if (!root.isConnected) { tabRO.disconnect(); return; } fitTabs(root); });
+        tabRO.observe(tabsEl, { box: 'border-box' });
+      }
 
       /* Re-fit when the panel's box changes: dragging the timeline's top edge changes --tl-h, which
        * is Studio's band height, and resizing the window changes --insp-w. The signature guard is
@@ -1703,6 +1848,8 @@ window.FM = window.FM || {};
           var s = host.clientHeight + 'x' + host.clientWidth + 'x' + container.clientHeight;
           if (s === sig) return;
           sig = s;
+          /* #1273: A2r's panel has nothing to fit, and its height is its open tab's own, so a change of tab would draw the tab twice */
+          if (root.classList.contains('addmenu--a2r')) return;
           drawBody();
         });
         ro.observe(host);
