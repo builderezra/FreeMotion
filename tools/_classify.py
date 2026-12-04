@@ -381,15 +381,38 @@ def _ver(v):
     return tuple(int(x) for x in v.lstrip('v').split('.'))
 
 
+# ── A REQUEST OF HIS THAT IS FULLY DONE MAY BE TICKED LATE TOO — ON THE SAME CHECKABLE CLAIM (4 Dec, his yes) ──────────
+# This LOOSENS the oldest-first gate, with his yes of 4 Dec. #1258 (60 FPS, the Simple or Full choice) and #1259 (Simple's
+# effect pictures) had every clause shipped by v18.52 and sat open behind ~100 older items: ticking them was refused, so
+# next.sh shouted "OPEN [ ] BUT EVERY CLAUSE IS TICKED" at a finished entry it could never let go. The logger asked him:
+# "Can a request that's fully done be ticked off out of order, as long as it names the release it went live in? I
+# recommend yes: anything unfinished still goes oldest first." His answer: "Do whatever you thinks best" - the logger
+# decided yes, no wider than this. An entry in his own words is released ONLY when (1) it has numbered clauses and every
+# one is ticked, with no listed clause open either, AND (2) it declares SHIPPED IN a release that has its own POLISH-LOG
+# line and is older than the one being shipped - the same check a hunt finding gets. Unfinished work, or a claim the gate
+# cannot check, still goes oldest first.
+def _all_clauses_ticked(body):
+    rest = body.split('\n', 1)[1] if '\n' in body else ''
+    lines = rest.split('\n')
+    return any(_CLAUSE_DONE.match(l) for l in lines) and not any(_CLAUSE_OPEN.match(l) or OPEN_CLAUSE_ANY.match(l) for l in lines)
+
+
 def may_close_late(md, num, version='', polish=''):
-    """May this release tick #num although an older workable item is open? Only a (team) note, or a hunt finding
-       whose entry declares SHIPPED IN a release that has its own POLISH-LOG line and is older than `version`."""
+    """May this release tick #num although an older workable item is open? A (team) note; or, on a claim the gate can
+       check (the entry declares SHIPPED IN a release that has its own POLISH-LOG line and is older than `version`), a
+       hunt finding, or (his yes of 4 Dec) an entry in his own words whose every clause is ticked."""
     body = None if num is None or num == -1 else _entry_of(md, num)
     if body is None: return False
     if is_team(body): return True
-    if not is_audit(body) or not re.match(r'v\d+\.\d+$', version or ''): return False
-    have = set(re.findall(r'^- (v\d+\.\d+) — ', polish or '', re.M))
-    return any(v in have and _ver(v) < _ver(version) for v in SHIPPED_IN.findall(body))
+    if not re.match(r'v\d+\.\d+$', version or ''): return False
+    audit = is_audit(body)
+    if not audit and not _all_clauses_ticked(body): return False
+    # one line per release: its version -> the whole line. For his words the claim is also checked against what that
+    # release SAYS it shipped (the logger's review of 4 Dec): its line must name the item, #NNNN or queue NNNN.
+    line_of = {m.group(1): m.group(0) for m in re.finditer(r'^- (v\d+\.\d+) — .*$', polish or '', re.M)}
+    names = re.compile(r'(?:#|queue )%d\b' % num)
+    return any(v in line_of and _ver(v) < _ver(version) and (audit or names.search(line_of[v]))
+               for v in SHIPPED_IN.findall(body))
 
 
 def late_closes(md, closes, version='', polish=''):
@@ -810,6 +833,10 @@ _KEY = [
 
 # late_closes (20 Oct): (file, closes, version, polish, expected late list, why). #980 stands for his open item.
 _POL = '- v17.47 — the release that shipped it\n- v17.83 — this one\n'
+# his words (4 Dec): the SHIPPED IN release's own line must name the item — #1041 and queue 1049 are named, #1047 is not, and #10480
+# must not count as #1048
+_POLH = ('- v17.47 — the release that shipped #1041, queue 1049 (partial) and #10480\n- v17.49x — not a version line\n'
+         '- v17.83 — this one\n')
 _HIS980 = '- [ ] **980 — his request, still open**\n      nothing is stopping this\n'
 _LATE = [
     (_HIS980 + '- [x] **1100 — Helper lane: branch ready** (team)\n      done', [1100], 'v17.83', _POL, [],
@@ -824,8 +851,29 @@ _LATE = [
      'CONTROL: SHIPPED IN a version POLISH-LOG has no line for is refused — a fake version proves nothing'),
     (_HIS980 + '- [x] **1016 — a finding** (hunt HIGH #5)\n      SHIPPED IN v17.83', [1016], 'v17.83', _POL, [1016],
      'CONTROL: SHIPPED IN the release being shipped is not an EARLIER release'),
-    (_HIS980 + '- [x] **1040 — his words** \n      SHIPPED IN v17.47', [1040], 'v17.83', _POL, [1040],
-     'CONTROL: SHIPPED IN does not release an item in his own words — only a hunt finding'),
+    (_HIS980 + '- [x] **1040 — his words** \n      1. [x] ✅ v17.47 the first part\n      2. [ ] the second part\n      SHIPPED IN v17.47',
+     [1040], 'v17.83', _POLH, [1040],
+     'CONTROL: an item in his words with SHIPPED IN but an unticked clause is still refused'),
+    (_HIS980 + '- [x] **1041 — his words** \n      1. [x] ✅ v17.47 the first part\n      2. [x] ✅ v17.47 the second part\n'
+     '      SHIPPED IN v17.47', [1041], 'v17.83', _POLH, [],
+     'his words, every clause ticked, SHIPPED IN an older release whose POLISH-LOG line names it, closes (his yes of 4 Dec, #1258)'),
+    (_HIS980 + '- [x] **1049 — his words** \n      1. [x] ✅ the first part\n      SHIPPED IN v17.47', [1049], 'v17.83', _POLH, [],
+     'his words, every clause ticked, SHIPPED IN an older release whose line names it as queue NNNN (partial), closes'),
+    (_HIS980 + '- [x] **1047 — his words** \n      1. [x] ✅ the first part\n      SHIPPED IN v17.47', [1047], 'v17.83', _POLH, [1047],
+     'CONTROL: his words, every clause ticked, SHIPPED IN an older release whose line does NOT name the item is refused'),
+    (_HIS980 + '- [x] **1048 — his words** \n      1. [x] ✅ the first part\n      SHIPPED IN v17.47', [1048], 'v17.83', _POLH, [1048],
+     'CONTROL: a line naming #10480 does not name #1048 (a word boundary after the number)'),
+    (_HIS980 + '- [x] **1042 — his words** \n      1. [x] ✅ the first part\n      2. [x] ✅ the second part\n      done', [1042], 'v17.83',
+     _POLH, [1042], 'CONTROL: his words with every clause ticked but no SHIPPED IN declared is still refused'),
+    (_HIS980 + '- [x] **1043 — his words** \n      1. [x] ✅ the first part\n      SHIPPED IN v17.49', [1043], 'v17.83', _POLH, [1043],
+     'CONTROL: his words, every clause ticked, SHIPPED IN a version POLISH-LOG has no line for is refused'),
+    (_HIS980 + '- [x] **1044 — his words** \n      1. [x] ✅ the first part\n      SHIPPED IN v17.83', [1044], 'v17.83', _POLH, [1044],
+     'CONTROL: his words, every clause ticked, SHIPPED IN the release being shipped is not an EARLIER release'),
+    (_HIS980 + '- [x] **1045 — his words** \n      1. [x] ✅ the first part\n      - S2 ✏️ [ ] a listed clause still open\n'
+     '      SHIPPED IN v17.47', [1045], 'v17.83', _POLH, [1045],
+     'CONTROL: his words with every numbered clause ticked but a LISTED clause open is still refused'),
+    (_HIS980 + '- [x] **1046 — his words** \n      SHIPPED IN v17.47', [1046], 'v17.83', _POLH, [1046],
+     'CONTROL: his words with no clause list at all is still refused: nothing says it is finished'),
     (_HIS980 + '- [x] **1135 — Hand-off** (team)\n      His words, 12 Oct: do it this way', [1135], 'v17.83', _POL, [1135],
      'CONTROL: a (team) tag on an entry carrying his words is ignored, so it is refused like his'),
     (_HIS980 + '- [x] **1101 — his later request**\n      done\n- [ ] **1100 — Helper lane** (team)\n      nothing is stopping this', [1101], 'v17.83',
