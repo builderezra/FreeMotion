@@ -8,6 +8,19 @@ window.FM = window.FM || {};
   'use strict';
 
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  /* #1274: the look that is really on (index.html's FM.newLook.on(), never one only chosen whose stylesheet has not arrived).
+     What MVO2 and MEQ2 add to this browser is drawn, and a held press heard, only while it is on; with it off every screen
+     here is today's to the element. */
+  function lookOn() { return !!(FM.newLook && FM.newLook.on && FM.newLook.on()); }
+  // a 24 x 24 line drawing as the boards draw their small icons, from author-written paths only
+  function lineIcon(paths, cls) {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg');
+    [['viewBox', '0 0 24 24'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.6'], ['stroke-linecap', 'round'],
+      ['stroke-linejoin', 'round'], ['aria-hidden', 'true']].forEach(a => s.setAttribute(a[0], a[1]));
+    if (cls) s.setAttribute('class', cls);
+    [].concat(paths).forEach(d => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); s.appendChild(p); });
+    return s;
+  }
 
   const RECENTS_KEY = 'fm.afx.recents', FAV_KEY = 'fm.afx.fav', RECENTS_CAP = 8, PAGE_SIZE = 8;
   function readList(key) { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(a) ? a.filter(id => FM.audioFxRegistry.get(id)) : []; } catch (e) { return []; } }
@@ -70,7 +83,13 @@ window.FM = window.FM || {};
   };
   const CAT_FALLBACK = { eq: 'bandpass', space: 'reverb', dyn: 'gain', char: 'distortion' };
 
-  function thumb(reg) {
+  /* A tile's picture. #1274 (1255-PICKS row 174, his 21 Nov words: "audio menus should be the same as visual effects just with
+     the new icons u designed"): the kit's drawn, animated picture for `picId` (an audio effect's type, or a shipped voice's id;
+     reg.type when not given; false for none, as for his own voices, which the library has no picture of), the visual effects'
+     way exactly (js/fx-browser.js thumb): a canvas over the glyph that js/fx-thumbs.js paints and marks .ready (mountAudio), on
+     the one clock every picture shares. Until it is painted, and if it never can be (offline before the first load, a picture
+     that throws), the glyph under it shows, as before. In both looks, as the visual effects' pictures are. */
+  function thumb(reg, picId) {
     const t = el('div', 'fxb-thumb afxb-thumb'); t.dataset.cat = reg.category;
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('viewBox', '0 0 24 24');
@@ -82,6 +101,12 @@ window.FM = window.FM || {};
     svg.setAttribute('stroke-linejoin', 'round');
     svg.innerHTML = GLYPHS[reg.type] || GLYPHS[CAT_FALLBACK[reg.category]] || GLYPHS.tremolo;
     t.appendChild(svg);
+    const id = picId === false ? null : (picId || reg.type);
+    if (id && FM.fxThumbs && FM.fxThumbs.mountAudio) {
+      const cv = el('canvas', 'fxb-thumb-cv');
+      t.appendChild(cv);
+      FM.fxThumbs.mountAudio(cv, id);   // the engine sizes its backing store and adds .ready on its first paint
+    }
     return t;
   }
 
@@ -139,12 +164,205 @@ window.FM = window.FM || {};
     if (FM.toast) FM.toast('Added ' + FM.audioFxRegistry.get(id).label, 1100);
   }
 
+  /* ═══ HOLD TO HEAR (#1274; MEQ2 and MVO2: "hold to hear", "hold one to hear it on your clip before you add it"; IU2: "hold one
+   * to hear it") ═════════════════════════════════════════════════════════════════════════════════════════════════════════════
+   * Under the new look only. A press held HOLD_MS on an audio tile plays his clip with that effect, or that voice's whole stack,
+   * on top of what it already has; the tile wears the boards' held ring and level bars, and the canvas says "Previewing <name>".
+   * Letting go stops it, and that press adds nothing. A tap (let go sooner) still adds, exactly as before: the tile's own click
+   * is untouched, and only the click that ends a HELD press is stopped, on the document's way down, before any tile hears it. A
+   * press that moves (a scroll, a swipe of the pager) is not a hold. Nothing is written to the clip: FM.audioFxLive.audition
+   * hears `extra` on a copy of the layer (js/audio-fx-live.js), so no history step, autosave or collaborator ever sees a preview.
+   * IU2's recent audio tiles in the inspector take the same hold from here (wireHold: their pictures are this file's thumbFor),
+   * so js/inspector.js is not touched: its script line in index.html is one a Simple release wrote.
+   * HOVER TO HEAR, A MOUSE ONLY (the desk boards: "hover a voice to hear it on your clip"; the logger's review of phase 1): a mouse
+   * that MOVES onto a tile and rests there HOVER_MS plays it the same way; leaving the tile stops it; a click still adds. A pointer
+   * already resting where a tile comes to be (the page scrolled or redrawn under it) is never a hover: only a move that changes the
+   * mouse's place counts (_mvPrev, read at the document, the first listener every move meets). One sound at a time: a preview
+   * starting stops the one before, a hold's and a hover's alike. A touch or a pen never hovers.
+   * THE SOUND ON A PHONE, MADE CERTAIN (the logger's review): a finger's pointerdown is not a user activation (a touch's is its
+   * pointerup, touchend or click), so nothing inside a hold can unlock the audio context. wakeAudio resumes it in the TAP that
+   * opens a category (openCategory, below: the card's, the rail's and the arrows' taps), a real activation, whenever it is not
+   * running; and wakeAfterRelease again on a press's pointerup when a call or backgrounding has left it suspended or
+   * interrupted, so the next hold plays. The tap that opens the browser makes it in the first place (open, below). */
+  const HOLD_MS = 380, HOLD_SLOP = 10, HOVER_MS = 420;
+  let _press = null, _swallow = null, _pv = null, _holdWired = false, _hover = null, _mvPrev = null, _mvNow = null;
+  function wakeAudio() { return wake(function (st) { return st !== 'running'; }); }
+  function wakeAfterRelease() { return wake(function (st) { return st === 'suspended' || st === 'interrupted'; }); }
+  function wake(when) {
+    if (!lookOn()) return false;
+    let ctx = null;
+    try { ctx = FM.audioCtx ? FM.audioCtx() : null; } catch (e) { ctx = null; }
+    if (!ctx || typeof ctx.resume !== 'function' || !when(ctx.state)) return false;
+    try { const p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {}
+    return true;
+  }
+  function hearOnHold(tileEl, spec) {
+    wireHold();
+    tileEl.addEventListener('pointerdown', (e) => {
+      if (!lookOn() || e.isPrimary === false || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      if (e.target && e.target.closest && e.target.closest('.fxb-star, .afxb-voice-del')) return;   // the star and his ✕ are their own buttons
+      endPress(); _swallow = null;
+      try { if (FM.audioCtx) FM.audioCtx(); } catch (er) {}   // a mouse's press is an activation; a finger's is woken at its release
+      const p = { tile: tileEl, id: e.pointerId, x: e.clientX, y: e.clientY, held: false, timer: 0 };
+      p.timer = setTimeout(() => {
+        p.timer = 0;
+        if (_press !== p || !tileEl.isConnected) return;
+        p.held = true;
+        startPreview(tileEl, spec(), 'hold');
+      }, HOLD_MS);
+      _press = p;
+    });
+    tileEl.addEventListener('contextmenu', (e) => { if (_press && _press.tile === tileEl) e.preventDefault(); });   // a long press's own menu
+    // hover to hear: a mouse with no button down that has MOVED onto the tile, rested HOVER_MS
+    tileEl.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || e.buttons || !lookOn()) return;
+      const was = _mvPrev;
+      if (!was || (Math.abs(e.clientX - was.x) < 1 && Math.abs(e.clientY - was.y) < 1)) return;   // it did not move: a resting pointer never hovers
+      if (_hover && _hover.tile !== tileEl) hoverOff(_hover.tile);
+      if (!_hover) _hover = { tile: tileEl, timer: 0, on: false };
+      const h = _hover;
+      if (h.on) return;   // already heard: moving about inside the tile keeps it
+      if (h.timer) clearTimeout(h.timer);
+      h.timer = setTimeout(() => {
+        h.timer = 0;
+        if (_hover !== h || !tileEl.isConnected || _press) return;
+        h.on = startPreview(tileEl, spec(), 'hover');
+      }, HOVER_MS);
+    });
+    tileEl.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') hoverOff(tileEl); });
+  }
+  // the hover on TILE (any, without one) is over: its timer goes, and the preview it started stops
+  function hoverOff(tileEl) {
+    const h = _hover;
+    if (!h || (tileEl && h.tile !== tileEl)) return;
+    _hover = null;
+    if (h.timer) clearTimeout(h.timer);
+    if (_pv && _pv.tile === h.tile && _pv.by === 'hover') stopPreview();
+  }
+  /* One set of listeners on the document for every tile: a release anywhere ends the press, and so does leaving the page; the
+     click that ends a HELD press is stopped on its way down (the capture phase at the document runs before any listener on the
+     tile, in every browser), so the tile's own add never hears it; and IU2's recent audio tiles in the inspector are given the
+     hold and the hover on their first press or move (theirs are the tiles whose picture is this file's .afxb-thumb; the visual
+     side's are not). Every mouse move's place is kept here first, for the hover's "did it move". A press's pointerup on a tile
+     wakes the audio context when it was left suspended or interrupted (a touch's pointerup is an activation). */
+  function wireHold() {
+    if (_holdWired) return;
+    _holdWired = true;
+    document.addEventListener('click', (e) => {
+      const s = _swallow;
+      if (!s || !(e.target && s.tile.contains(e.target))) return;
+      _swallow = null;
+      if (perfNow() < s.until) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    // the clip the inspector shows, read at the hold; a tile's listeners added here still hear this same press or move
+    const inspectorTile = (e) => {
+      const t = (e.target && e.target.closest) ? e.target.closest('#inspector .fx-recent') : null;
+      if (!t || t._afxbHold || !t.dataset.fx || !t.querySelector(':scope > .afxb-thumb')) return;
+      t._afxbHold = true;
+      const id = t.dataset.fx;
+      hearOnHold(t, () => effectSpec(id, (FM.scene && FM.layerById) ? (FM.layerById(FM.scene, FM.scene.selectedId) || null) : null));
+    };
+    document.addEventListener('pointerdown', (e) => {
+      _swallow = null;   // a new press: the held one's click has come by now, or never will (a long touch can end without one)
+      inspectorTile(e);
+    }, true);
+    document.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'mouse') { _mvPrev = _mvNow; _mvNow = { x: e.clientX, y: e.clientY }; inspectorTile(e); }
+      const p = _press;
+      if (p && !p.held && e.pointerId === p.id && (Math.abs(e.clientX - p.x) > HOLD_SLOP || Math.abs(e.clientY - p.y) > HOLD_SLOP)) endPress();
+    }, true);
+    const up = (e) => {
+      if (!_press || e.pointerId !== _press.id) return;
+      if (e.type === 'pointerup') wakeAfterRelease();   // inside the release itself, an activation (a cancel is not one)
+      endPress();
+    };
+    document.addEventListener('pointerup', up, true);
+    document.addEventListener('pointercancel', up, true);
+    window.addEventListener('blur', () => { endPress(); hoverOff(); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { endPress(); hoverOff(); } });
+  }
+  function endPress() {
+    const p = _press;
+    _press = null;
+    if (!p) return;
+    if (p.timer) { clearTimeout(p.timer); p.timer = 0; }
+    if (p.held) {
+      _swallow = { tile: p.tile, until: perfNow() + 800 };
+      stopPreview();
+      if (_hover && _hover.tile === p.tile) hoverOff(p.tile);   // a mouse held on a tile it hovered: the next move hovers afresh
+    }
+  }
+  /* BY: 'hold' or 'hover'. One sound at a time: whatever was playing stops first; a tile already playing keeps playing, now by
+     BY (a hover, then a press held on the same tile). A hover over a clip the audition refuses says nothing: a toast at every
+     tile the mouse crossed would be noise; a hold says why, as the Hear button does. */
+  function startPreview(tileEl, sp, by) {
+    if (_pv && _pv.tile === tileEl) { _pv.by = by || 'hold'; return true; }
+    stopPreview();
+    if (!sp || !sp.layer || !sp.extra || !sp.extra.length || !FM.audioFxLive || !FM.audioFxLive.audition) return false;
+    tileEl.classList.add('afxb-held');
+    /* `control` names the held tile, so the audition also stops by itself the moment no held tile is on screen (js/audio-fx-live.js) */
+    const r = FM.audioFxLive.audition(sp.layer, { extra: sp.extra, control: '.afxb-held' });
+    if (r !== true) {
+      tileEl.classList.remove('afxb-held');
+      // the Hear button's own words (js/inspector.js): auditioning a clip the project keeps silent would be a lie about it
+      const why = { reversed: 'A reversed clip’s sound is rebuilt on playback, so it cannot be auditioned here',
+                    silent: 'This layer is hidden or muted — there is nothing to hear',
+                    solo: 'Another layer is soloed, so this one is silent' }[r] || 'Could not start playback for this clip';
+      if (FM.toast && by !== 'hover') FM.toast(why, 3000);
+      return false;
+    }
+    const pic = tileEl.querySelector(':scope > .afxb-pic, :scope > .fxb-thumb'), bars = levelBars();
+    if (pic) pic.appendChild(bars);
+    _pv = { tile: tileEl, layer: sp.layer, name: sp.name, ids: sp.ids.slice(), bars: bars, pill: previewPill(sp.name), by: by || 'hold' };
+    return true;
+  }
+  function stopPreview() {
+    const p = _pv;
+    _pv = null;
+    if (!p) return;
+    p.tile.classList.remove('afxb-held');
+    if (p.bars) p.bars.remove();
+    if (p.pill) p.pill.remove();
+    try { if (FM.audioFxLive && FM.audioFxLive.auditioning && FM.audioFxLive.auditioning(p.layer)) FM.audioFxLive.stopAudition(); } catch (e) {}
+  }
+  function levelBars() { const b = el('span', 'afxb-bars'); b.setAttribute('aria-hidden', 'true'); for (let i = 0; i < 4; i++) b.appendChild(el('i')); return b; }
+  // "Previewing Helium" on the canvas, as the boards draw it: in the stage's corner on a phone, at its foot on a computer
+  function previewPill(name) {
+    const stage = document.getElementById('stage');
+    if (!stage) return null;
+    const p = el('div', 'afxb-pvw');
+    p.setAttribute('role', 'status'); p.setAttribute('aria-live', 'polite');
+    p.appendChild(levelBars());
+    const t = el('span', 'afxb-pvw-t', 'Previewing ');
+    t.appendChild(el('b', null, name));   // a voice's name can be his own: text only, never markup
+    p.appendChild(t);
+    stage.appendChild(p);
+    return p;
+  }
+  function liveLayer() { return (FM.scene && _layer) ? (FM.scene.layers.find(l => l.id === _layer.id) || null) : null; }
+  // what holding effect `id` plays: on `layer` when one is given (the inspector's), else on the browser's own clip; null when it cannot go on it
+  function effectSpec(id, layer) {
+    const reg = FM.audioFxRegistry.get(id), L = layer === undefined ? liveLayer() : layer;
+    if (!reg || !L || !FM.audioFxRegistry.supportsLayer(id, L)) return null;
+    const inst = FM.audioFxRegistry.makeInstance(id);
+    return inst ? { layer: L, name: reg.label, ids: [id], extra: [inst] } : null;
+  }
+  // …and holding voice `vid`: its whole stack, exactly as a tap would add it (FM.audioVoices.instances)
+  function voiceSpec(vid) {
+    const v = FM.audioVoices ? FM.audioVoices.get(vid) : null, L = liveLayer();
+    if (!v || !L || !v.stack.every(m => FM.audioFxRegistry.supportsLayer(m.type, L))) return null;
+    const extra = FM.audioVoices.instances(vid);
+    return (extra && extra.length) ? { layer: L, name: v.name, ids: extra.map(f => f.type), extra: extra } : null;
+  }
+
   function tile(reg, onStarChange) {
     const wrap = el('button', 'fxb-tile'); wrap.title = reg.label;
     const star = starFor(reg.type, onStarChange);
     wrap.appendChild(thumb(reg));
     wrap.appendChild(el('span', 'fxb-tile-name', reg.label));
     wrap.appendChild(star);
+    hearOnHold(wrap, () => effectSpec(reg.type));   // #1274: before the add, so a held press's release adds nothing
+    wrap._afxbFind = m => m.effect(reg);            // #1274: what a category's own search asks of this tile
     wrap.addEventListener('click', () => addEffect(reg.type));
     return wrap;
   }
@@ -152,21 +370,63 @@ window.FM = window.FM || {};
   /* ---- THE VOICE CATEGORY (#966 B1, refers to #545) ------------------------------------------------------------------
    * A voice tile adds a named STACK of the effects in the other four categories. FM.audioVoices (js/audio-fx.js) holds the
    * table and every rule; this only draws it and makes the tap.
-   * ⚠️ DRAWN BEFORE HE HAS SEEN IT. The tile (the Voice tint carrying its first effect's glyph), the category icon, the Save
-   * row and the ✕ on his own voices are placeholders, built so his pick (#545) is a tweak, not a rebuild. The questions are
-   * in tools/design/plans/fxnew-voice/NOTES.md.
+   * With the look off the Save row stands above the voices and his own voices are under their own heading, as #966 B1 built them;
+   * each voice wears its picture there too (row 174, and the logger's 4 Dec call: no glyph among the animated pictures, so his
+   * own voices wear the My voice drawing in both looks). Under the new look it is his pick MVO2 (#1274, 1255-PICKS
+   * row 173; boards menus2/MVO2-dark-phone, MVO-REC-{light-phone,dark-desk,light-desk}): each voice its own drawn picture with
+   * its badge, YOUR VOICES with "Save this stack as a voice" as its first, dashed tile, then VOICES, hold to hear.
    * ⚠️ NO CARD, NO MENU. The name field and the delete both live INSIDE this sheet: on a phone a tap anywhere outside the
    * sheet is its exit (app.js, queues 401/810), so a confirm card or a ⋯ menu would close the browser under his thumb. */
   // His own first (they are his, the library is everyone's — the Filters tab's order), then the shipped ones.
   function voiceOrder() { return FM.audioVoices ? FM.audioVoices.mine().concat(FM.audioVoices.all()) : []; }
 
+  /* ═══ HIS OWN VOICES' PICTURE (#1274) ═══════════════════════════════════════════════════════════════════════════════════
+   * The sixteen shipped voices wear the kit's own animated pictures (1255-PICKS row 174: fx-pics/tiles-aud-3.js, drawn by
+   * js/fx-thumbs.js like every effect's, mountAudio), which replaced the stills lifted from the MVO2 board in phase 1. His own
+   * voices have no picture in the library, so they wear the board's My voice drawing, in both looks (the logger, 4 Dec: no glyph
+   * among the animated pictures), its badge written from his stack (voicePic, badgeOf). Static author-written markup, never
+   * anything typed. Sliced from its TOP (xMidYMin): his badge sits at the drawing's top, and today's 62 px picture row with the look
+   * off is wider than tall, so a middle slice cut the badge in half; in the look's square frame it is the whole drawing either way. */
+  const MY_VOICE_PIC = '<svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><rect width="100" height="100" fill="#16130f"/><rect x="5" y="12" width="17" height="78" fill="#e7e2d5"/><line x1="5" y1="20.7" x2="22" y2="20.7" stroke="#16130f" stroke-width=".6"/><line x1="5" y1="29.4" x2="22" y2="29.4" stroke="#16130f" stroke-width=".6"/><line x1="5" y1="38.1" x2="22" y2="38.1" stroke="#16130f" stroke-width=".6"/><line x1="5" y1="46.8" x2="22" y2="46.8" stroke="#16130f" stroke-width=".6"/><line x1="5" y1="55.5" x2="22" y2="55.5" stroke="#16130f" stroke-width=".6"/><line x1="5" y1="64.2" x2="22" y2="64.2" stroke="#16130f" stroke-width=".6"/><line x1="5" y1="72.9" x2="22" y2="72.9" stroke="#16130f" stroke-width=".6"/><line x1="5" y1="81.6" x2="22" y2="81.6" stroke="#16130f" stroke-width=".6"/><rect x="5" y="18.4" width="10" height="4.6" fill="#16130f"/><rect x="5" y="27.1" width="10" height="4.6" fill="#16130f"/><rect x="5" y="44.5" width="10" height="4.6" fill="#16130f"/><rect x="5" y="53.2" width="10" height="4.6" fill="#16130f"/><rect x="5" y="61.9" width="10" height="4.6" fill="#16130f"/><polyline points="28.0,52.0 29.0,42.7 30.0,35.5 31.0,32.1 32.0,33.3 33.0,38.7 34.0,47.2 35.0,56.8 36.0,65.3 37.0,70.7 38.0,71.9 39.0,68.5 40.0,61.3 41.0,52.0 42.0,42.7 43.0,35.5 44.0,32.1 45.0,33.3 46.0,38.7 47.0,47.2 48.0,56.8 49.0,65.3 50.0,70.7 51.0,71.9 52.0,68.5 53.0,61.3 54.0,52.0 55.0,42.7 56.0,35.5 57.0,32.1 58.0,33.3 59.0,38.7 60.0,47.2 61.0,56.8 62.0,65.3 63.0,70.7 64.0,71.9 65.0,68.5 66.0,61.3 67.0,52.0 68.0,42.7 69.0,35.5 70.0,32.1 71.0,33.3 72.0,38.7 73.0,47.2 74.0,56.8 75.0,65.3 76.0,70.7 77.0,71.9 78.0,68.5 79.0,61.3 80.0,52.0 81.0,42.7 82.0,35.5 83.0,32.1 84.0,33.3 85.0,38.7 86.0,47.2 87.0,56.8 88.0,65.3 89.0,70.7 90.0,71.9 91.0,68.5 92.0,61.3 93.0,52.0 94.0,42.7 95.0,35.5" fill="none" stroke="#e7e2d5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+  // His own voice's picture, in both looks: the board's My voice drawing, its badge written from his stack (badgeOf). The
+  // drawing is the constant above: nothing he typed is ever markup.
+  function voicePic(v) {
+    const pic = el('span', 'afxb-pic');
+    pic.setAttribute('aria-hidden', 'true');
+    pic.innerHTML = MY_VOICE_PIC;
+    const svg = pic.firstElementChild, b = badgeOf(v);
+    if (b && svg) {
+      /* the board's badge on My voice: a yellow tab at the top, 3.75 units a letter and 5 over, its words in Courier at 6 */
+      const NS = 'http://www.w3.org/2000/svg', r = document.createElementNS(NS, 'rect'), t = document.createElementNS(NS, 'text');
+      [['x', '28'], ['y', '8'], ['width', String(Math.round((3.75 * b.length + 5) * 10) / 10)], ['height', '8'], ['fill', '#f6c544']].forEach(a => r.setAttribute(a[0], a[1]));
+      [['x', '30.5'], ['y', '13.8'], ['font-family', 'Courier New,monospace'], ['font-weight', '700'], ['font-size', '6'], ['fill', '#16130f']].forEach(a => t.setAttribute(a[0], a[1]));
+      t.textContent = b;
+      svg.appendChild(r); svg.appendChild(t);
+    }
+    return pic;
+  }
+  // His voice's badge: the pitch its stack is built round, written as the board writes one ('+12 ST', '-5 ST'); '' when it has none.
+  function badgeOf(v) {
+    const p = ((v && v.stack) || []).filter(m => m && m.type === 'pitch')[0];
+    if (!p) return '';
+    const pr = p.params || {}, st = (+pr.semitones || 0) + (+pr.cents || 0) / 100;
+    if (!isFinite(st) || Math.abs(st) < 0.05) return '';
+    const n = Math.round(st * 10) / 10;
+    return (n > 0 ? '+' : '') + n + ' ST';
+  }
+
+  /* A voice's tile. A shipped voice wears the kit's own picture of it (row 174), over its first effect's glyph; his own voice (none
+     in the library) the board's My voice drawing. In both looks. */
   function voiceTile(v, onRemoved) {
     const wrap = el('button', 'fxb-tile afxb-voice-tile');
     wrap.title = v.desc ? v.name + ' — ' + v.desc : v.name;
     wrap.dataset.voice = v.id;
-    wrap.appendChild(thumb({ category: 'voice', type: v.stack[0] && v.stack[0].type }));
+    wrap.appendChild(v.mine ? voicePic(v) : thumb({ category: 'voice', type: v.stack[0] && v.stack[0].type }, v.id));
     wrap.appendChild(el('span', 'fxb-tile-name', v.name));
     if (v.mine && onRemoved) wrap.appendChild(removeX(v, wrap, onRemoved));
+    hearOnHold(wrap, () => voiceSpec(v.id));   // #1274: before the add, so a held press's release adds nothing
+    wrap._afxbFind = m => m.voice(v);          // #1274: what a category's own search asks of this tile
     wrap.addEventListener('click', () => addVoice(v.id));
     return wrap;
   }
@@ -232,9 +492,17 @@ window.FM = window.FM || {};
   }
 
   // "Save this stack as a voice": the button opens a name field in the sheet; Save (or Enter) keeps the clip's stack.
-  function saveRow(onSaved) {
+  // `drawn` (the new look, MVO2): the button is the first tile of Your voices, a dashed frame with the board's drawing and the
+  // same words under it.
+  function saveRow(onSaved, drawn) {
     const wrap = el('div', 'afxb-voice-savewrap');
-    const open = el('button', 'afxb-voice-save', 'Save this stack as a voice');
+    const open = el('button', 'afxb-voice-save', drawn ? null : 'Save this stack as a voice');
+    if (drawn) {
+      const pic = el('span', 'afxb-pic afxb-save-pic');
+      pic.appendChild(lineIcon(['M11 4 3.5 8l7.5 4 7.5-4z', 'M3.5 12l7.5 4 3-1.6', 'M3.5 16l7.5 4 2-1.1', 'M18.5 13.5v7M15 17h7']));
+      open.appendChild(pic);
+      open.appendChild(el('span', 'afxb-save-name', 'Save this stack as a voice'));
+    }
     open.title = 'Keep the audio effects on this clip as a voice of your own';
     const row = el('div', 'afxb-voice-saverow hidden');
     const name = el('input', 'afxb-voice-name');
@@ -274,9 +542,27 @@ window.FM = window.FM || {};
   // The Voice category's list: the Save row, his voices (if any), then the shipped ones. Redrawn in place after a save/delete.
   function fillVoices(scroller) {
     scroller.innerHTML = '';
-    const redraw = () => { if (scroller.isConnected) fillVoices(scroller); };
-    scroller.appendChild(saveRow(redraw));
+    const redraw = () => { if (scroller.isConnected) { fillVoices(scroller); if (scroller._afxbQuery) findIn(scroller, scroller._afxbQuery); } };
     const all = voiceOrder(), mine = all.filter(v => v.mine), shipped = all.filter(v => !v.mine);
+    if (lookOn()) {
+      /* MVO2 as drawn (#1274): YOUR VOICES, counting his, with the Save tile first and his own after it; then VOICES, counting the
+         library, each voice with its own picture. Your voices is there with none of his own too, the Save tile alone in it: "Saving
+         is the first tile of Your voices". The list is still the one grid the squash fix made it (text-audio.css), the headings
+         its full width; .afxb-voice-mine is there only while he has a voice, as today. */
+      scroller.appendChild(voiceHead('Your voices', mine.length, ' afxb-voice-yours'));
+      scroller.appendChild(saveRow(redraw, true));
+      if (mine.length) {
+        const g = el('div', 'fxb-grid afxb-voice-grid afxb-voice-mine');
+        mine.forEach(v => g.appendChild(voiceTile(v, redraw)));
+        scroller.appendChild(g);
+      }
+      scroller.appendChild(voiceHead('Voices', shipped.length, ''));
+      const lib = el('div', 'fxb-grid afxb-voice-grid');
+      shipped.forEach(v => lib.appendChild(voiceTile(v, null)));
+      scroller.appendChild(lib);
+      return;
+    }
+    scroller.appendChild(saveRow(redraw));
     if (mine.length) {
       scroller.appendChild(el('div', 'fxb-sec-title afxb-voice-title', 'Your voices'));
       const g = el('div', 'fxb-grid afxb-voice-grid afxb-voice-mine');
@@ -287,6 +573,12 @@ window.FM = window.FM || {};
     const grid = el('div', 'fxb-grid afxb-voice-grid');
     shipped.forEach(v => grid.appendChild(voiceTile(v, null)));
     scroller.appendChild(grid);
+  }
+  // a Voice heading under the new look: its words in the section capitals and its count after them (none on an empty Your voices)
+  function voiceHead(words, n, cls) {
+    const h = el('div', 'fxb-sec-title afxb-voice-title' + cls, words);
+    if (n) h.appendChild(el('span', 'afxb-sec-count', String(n)));
+    return h;
   }
 
   // Section A — auto-scrolling, swipeable featured carousel.
@@ -299,6 +591,7 @@ window.FM = window.FM || {};
       card.appendChild(thumb(reg));
       card.appendChild(el('div', 'fxb-card-name', reg.label));
       card.appendChild(starFor(reg.type, rerenderPaged));   // the featured row had no ★ at all (#62)
+      hearOnHold(card, () => effectSpec(reg.type));         // #1274: before the add, as on every tile
       card.addEventListener('click', () => addEffect(reg.type));
       row.appendChild(card);
     });
@@ -398,18 +691,59 @@ window.FM = window.FM || {};
     return sec;
   }
 
+  /* ---- INSIDE A CATEGORY -----------------------------------------------------------------------------------------------------
+   * Today's view: ‹ Back and the title, the category's tiles (or the Voice list), and the arrows to the previous and next
+   * category under them. Under the new look it is MEQ2 / MVO2 (#1274; 1255-PICKS rows 172 and 173, "Three across", "PC with the
+   * category rail"): the title keeps its words and carries its count for the look to draw ("Voice 16"), the back and the arrows
+   * are drawn chevrons, the tiles three across, hold to hear; and on a computer the panel's wider page (FM.fxB4r.wide), with the
+   * category rail beside the grid, this category's own search over it and a close in the header. The phone's board has no rail,
+   * search or close, so the look hides those there. categoryView builds one, so a change of look can draw an open one again in
+   * place ('fm-look', below). */
   function openCategory(cat) {
-    const view = el('div', 'fxb-catview');
+    /* #1274: every way in is a tap (the card, the rail, the arrows), a real user activation: the audio context is resumed HERE,
+       inside it, whenever it is not running, so a hold on this page has sound on a phone (wakeAudio, above) */
+    wakeAudio();
     // pause the featured auto-scroll while a full-cover category view is open — it was scrolling
     // invisibly underneath
     _catDepth++; stopAuto();
-    const closeView = () => { view.remove(); if (--_catDepth <= 0) { _catDepth = 0; if (_featRow && _featRow.isConnected) startAuto(_featRow); } };
+    root.appendChild(categoryView(cat));
+    if (lookOn() && root.classList.contains('fxb-b4r')) wide(true);   // #1274: the boards' wider panel on a computer
+  }
+  // the one category for another, in place (the arrows, the rail). Balance the depth: openCategory re-increments, so a nav nets
+  // zero (else each arrow leaks +1 and freezes the Featured auto-scroll forever)
+  function switchTo(view, target) { hoverOff(); stopPreview(); view.remove(); _catDepth--; openCategory(target); }
+  function wide(on) { if (FM.fxB4r && FM.fxB4r.wide) { try { FM.fxB4r.wide(!!on); } catch (e) {} } }
+  // how many a category holds, as its header, its rail button and its search say: the effects in it, or the library's voices
+  // (the board's "Voice 16" with one of his own beside them)
+  function catCount(key) { return key === 'voice' ? (FM.audioVoices ? FM.audioVoices.all().length : 0) : FM.audioFxRegistry.byCategory(key).length; }
+  function categoryView(cat) {
+    const look = lookOn();
+    const view = el('div', 'fxb-catview');
+    view._afxbCat = cat; view.dataset.cat = cat.key;
+    const closeView = () => { hoverOff(); stopPreview(); view.remove(); if (--_catDepth <= 0) { _catDepth = 0; wide(false); if (_featRow && _featRow.isConnected) startAuto(_featRow); } };
     const top = el('div', 'fxb-catview-top');
-    const back = el('button', 'fxb-back', '‹ Back'); back.addEventListener('click', closeView);
+    const back = el('button', 'fxb-back', look ? null : '‹ Back');
+    if (look) {
+      back.appendChild(lineIcon('M14.5 5.5 8 12l6.5 6.5'));
+      back.appendChild(el('span', 'afxb-back-word', 'Back'));
+      back.setAttribute('aria-label', 'Back to the audio effects');
+    }
+    back.addEventListener('click', closeView);
     top.appendChild(back);
-    top.appendChild(el('div', 'fxb-catview-title', cat.label));
+    const n = catCount(cat.key), title = el('div', 'fxb-catview-title', cat.label);
+    title.dataset.count = String(n);   // drawn by the look only ("Voice 16", "16 voices"): the title's own words stay the name
+    title.dataset.unit = (cat.key === 'voice' ? 'voice' : 'effect') + (n === 1 ? '' : 's');
+    top.appendChild(title);
+    if (look) {
+      const x = el('button', 'afxb-catclose');
+      x.type = 'button'; x.title = 'Close'; x.setAttribute('aria-label', 'Close');
+      x.appendChild(lineIcon('M6.5 6.5l11 11M17.5 6.5l-11 11'));
+      x.addEventListener('click', () => FM.audioFxBrowser.close());
+      top.appendChild(x);
+    }
     view.appendChild(top);
     const scroller = el('div', 'fxb-catview-scroll');
+    if (look) { view.appendChild(railFor(cat, view)); view.appendChild(catSearch(cat, n, scroller)); }
     if (cat.key === 'voice') fillVoices(scroller);   // #966 B1: voice tiles, his own voices and the Save row
     else {
       const grid = el('div', 'fxb-grid');
@@ -423,18 +757,105 @@ window.FM = window.FM || {};
     const prev = cats[(ci - 1 + cats.length) % cats.length];
     const next = cats[(ci + 1) % cats.length];
     const nav = el('div', 'fxb-catnav afxb-catnav');
-    const go = (target) => { view.remove(); _catDepth--; openCategory(target); };   // balance the depth: openCategory re-increments, so a nav nets zero (else each arrow leaks +1 and freezes the Featured auto-scroll forever)
-    const mkBtn = (label, target) => {
-      const b = el('button', 'fxb-back afxb-catnav-btn', label);
-      b.addEventListener('click', () => go(target));
+    const mkBtn = (label, target, ahead) => {
+      const b = el('button', 'fxb-back afxb-catnav-btn', look ? null : (ahead ? label + ' ›' : '‹ ' + label));
+      if (look) {   // #1274: the boards' drawn chevrons, before the name going back and after it going on
+        const ch = lineIcon(ahead ? 'M9.5 6l6 6-6 6' : 'M14.5 6l-6 6 6 6');
+        if (!ahead) b.appendChild(ch);
+        b.appendChild(el('span', null, label));
+        if (ahead) b.appendChild(ch);
+      }
+      b.addEventListener('click', () => switchTo(view, target));
       return b;
     };
-    nav.appendChild(mkBtn('‹ ' + prev.label, prev));
+    nav.appendChild(mkBtn(prev.label, prev, false));
     nav.appendChild(el('span', 'fxb-catnav-pos afxb-catnav-pos', (ci + 1) + '/' + cats.length));
-    nav.appendChild(mkBtn(next.label + ' ›', next));
+    nav.appendChild(mkBtn(next.label, next, true));
     view.appendChild(nav);
-    root.appendChild(view);
+    return view;
   }
+  /* MEQ2 / MVO2 on a computer: the category rail. Every audio category with its icon in its own colour (the same drawings as
+     its card), its name and its count; the open one is marked (aria-current) and a click on another opens that one in place. */
+  function railFor(cur, view) {
+    const nav = el('nav', 'afxb-rail');
+    nav.setAttribute('aria-label', 'Audio categories');
+    nav.appendChild(el('span', 'afxb-rail-lab', 'Audio'));
+    FM.audioFxRegistry.categories().forEach(c => {
+      const on = c.key === cur.key, b = el('button', 'afxb-rail-btn' + (on ? ' on' : ''));
+      b.type = 'button'; b.dataset.cat = c.key;
+      b.setAttribute('aria-current', on ? 'true' : 'false');
+      const ico = el('span', 'afxb-rail-ico');
+      ico.innerHTML = audioCatIcon(c.key);   // author-written glyphs (AUDIO_CAT_ICON, below)
+      b.appendChild(ico);
+      b.appendChild(el('span', 'afxb-rail-name', c.label));
+      b.appendChild(el('span', 'afxb-rail-count', String(catCount(c.key))));
+      b.addEventListener('click', () => { if (!on) switchTo(view, c); });
+      nav.appendChild(b);
+    });
+    return nav;
+  }
+  /* MEQ2 / MVO2 on a computer: "Search 16 in Voice" over the category's grid. It narrows the tiles in place by the browser's one
+     matcher (a name, a category, the words people search a sound by); the Save tile steps aside while a word is in it, and a
+     word that finds nothing says so. What is typed only ever goes in as text. Esc empties it first, and Esc in an empty one closes
+     the browser as Esc does anywhere else in it (app.js leaves a key typed in a field to the field). */
+  function catSearch(cat, n, scroller) {
+    const box = el('div', 'afxb-csearch');
+    box.setAttribute('role', 'search');
+    box.appendChild(lineIcon(['M17.5 11a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0z', 'M16 16l4.5 4.5'], 'afxb-csearch-ico'));
+    const input = el('input', 'afxb-csearch-input');
+    input.type = 'search'; input.placeholder = 'Search ' + n + ' in ' + cat.label;
+    input.setAttribute('aria-label', input.placeholder); input.autocomplete = 'off'; input.spellcheck = false;
+    input.setAttribute('enterkeyhint', 'search');
+    let t = 0;
+    input.addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => findIn(scroller, input.value), 80); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation();
+      if (input.value) { clearTimeout(t); input.value = ''; findIn(scroller, ''); }
+      else FM.audioFxBrowser.close();
+    });
+    box.appendChild(input);
+    return box;
+  }
+  function findIn(scroller, raw) {
+    const q = String(raw || '').trim(), m = q ? matcher(q) : null;
+    scroller._afxbQuery = q;
+    let shown = 0;
+    scroller.querySelectorAll('.fxb-tile').forEach(t => {
+      const hit = !m || !t._afxbFind || !!t._afxbFind(m);
+      t.classList.toggle('afxb-nomatch', !hit);
+      if (hit) shown++;
+    });
+    const save = scroller.querySelector(':scope > .afxb-voice-savewrap');
+    if (save) save.classList.toggle('afxb-nomatch', !!m);
+    let none = scroller.querySelector(':scope > .afxb-none');
+    if (m && !shown) {
+      if (!none) { none = el('div', 'fxb-empty afxb-none'); scroller.appendChild(none); }
+      none.textContent = 'Nothing in ' + ((scroller.parentNode && scroller.parentNode._afxbCat && scroller.parentNode._afxbCat.label) || 'this category') + ' matches “' + q + '”';
+    } else if (none) none.remove();
+  }
+  /* A change of look while a category is open draws it again in place under the look now on (the pictures, the headings, the
+     rail and the search are the new look's alone), and a held preview stops (its pill is the look's). */
+  window.addEventListener('fm-look', () => {
+    endPress(); hoverOff(); stopPreview();
+    if (!root || root.classList.contains('hidden')) return;
+    root.querySelectorAll('.fxb-catview').forEach(v => { if (v._afxbCat) v.replaceWith(categoryView(v._afxbCat)); });
+    if (!lookOn()) wide(false);
+  });
+  /* "/" (#1274; the boards draw it as a key cap on the search, a hint rule 14 takes out, and the key itself keeps working): under
+     the new look, with this browser open and nothing being typed, "/" puts the caret in its search, the open category's own where
+     one shows (a computer), else the panel's. Asked at the document on the way down, before app.js's own keys (on the window, on
+     the way up), and never in a field, where a "/" is a character. */
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || !lookOn() || !root || root.classList.contains('hidden')) return;
+    const tg = e.target, tag = tg && tg.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (tg && tg.isContentEditable)) return;
+    const views = root.querySelectorAll('.fxb-catview'), view = views.length ? views[views.length - 1] : null;
+    const field = [view && view.querySelector('.afxb-csearch-input'), view ? null : searchInput].filter(f => f && f.getClientRects().length)[0];
+    if (!field) return;
+    e.preventDefault(); e.stopPropagation();
+    field.focus();
+  }, true);
 
   /* Match the label, the type id, OR the category name — so "eq", "space" or "delay" surface the whole family,
      not just effects carrying the word in their title — AND the names people give the sound (queue 986, hunt
@@ -553,6 +974,12 @@ window.FM = window.FM || {};
     recents: function () { return readList(RECENTS_KEY); },
     thumbFor: function (id) { const reg = FM.audioFxRegistry.get(id); return reg ? thumb(reg) : null; },
     addTo: function (layer, id) { if (!layer || !id) return false; _layer = layer; return addEffect(id); },
+    // suite seams (#1274): what is playing now ({ name, ids, layer, by: 'hold' or 'hover' }) or null; and how long a press must be
+    // held and a mouse must rest. A tile's picture is the kit's: FM.fxThumbs._pics(), _picDrawNow and the canvas's own _fxPic say
+    // which one and what it draws.
+    _previewing: function () { return _pv ? { name: _pv.name, ids: _pv.ids.slice(), layer: _pv.layer.id, by: _pv.by } : null; },
+    _holdMs: HOLD_MS,
+    _hoverMs: HOVER_MS,
     init: function () {
       root = document.getElementById('afx-browser'); if (!root) return;
       scrollEl = root.querySelector('.fxb-scroll');
@@ -564,6 +991,14 @@ window.FM = window.FM || {};
       const searchBtn = root.querySelector('.fxb-search-btn');
       searchBtn.addEventListener('click', () => { searchInput.classList.toggle('hidden'); if (!searchInput.classList.contains('hidden')) searchInput.focus(); else { searchInput.value = ''; rebuild(); } });
       searchInput.addEventListener('input', () => { clearTimeout(_searchDebounce); _searchDebounce = setTimeout(rebuild, 120); });
+      /* #1274: under the new look Esc in the search (where "/" puts the caret) empties it first and then closes the browser, as Esc
+         does anywhere else in it; app.js leaves a key typed in a field to the field. With the look off it is today's field. */
+      searchInput.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape' || !lookOn()) return;
+        e.preventDefault(); e.stopPropagation();
+        if (searchInput.value) { clearTimeout(_searchDebounce); searchInput.value = ''; rebuild(); }
+        else FM.audioFxBrowser.close();
+      });
     },
     open: function (layer) {
       if (!root) FM.audioFxBrowser.init();
@@ -582,8 +1017,12 @@ window.FM = window.FM || {};
       FM.fxSheet(root);
       root._fxExit = () => FM.audioFxBrowser.close();   // queue 810: this browser's own way out, for FM.fxSheetExit
       root.classList.remove('hidden');
+      /* #1274: under the new look a held tile plays sound, from a timer; the tap that opened the browser is the gesture that may
+         start the audio context, so it is made (or woken) here. With the look off nothing here plays, and nothing is made. */
+      if (lookOn()) { try { if (FM.audioCtx) FM.audioCtx(); } catch (e) {} }
       rebuild();
     },
-    close: function () { if (!root) return; stopAuto(); root.classList.add('hidden'); FM.fxSheet(root, false); root.querySelectorAll('.fxb-catview').forEach(v => v.remove()); _catDepth = 0; },   // belt-and-braces: a leaked depth must never survive close/reopen
+    close: function () { if (!root) return; endPress(); hoverOff(); stopPreview(); stopAuto(); root.classList.add('hidden'); FM.fxSheet(root, false); root.querySelectorAll('.fxb-catview').forEach(v => v.remove()); _catDepth = 0; },   // belt-and-braces: a leaked depth must never survive close/reopen; a held preview never outlives the browser (#1274)
   };
+  wireHold();   // #1274: from the start, so the inspector's recent audio tiles (IU2) hold to hear before this browser was ever opened
 })(window.FM);

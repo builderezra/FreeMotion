@@ -1842,6 +1842,9 @@ window.FM = window.FM || {};
 
   // Shared mount plumbing: size the canvas, paint from cache or join the generation queue.
   function mountKey(cv, key, m) {
+    /* #1274: an audio picture's key (a re-mount by remountLive, or picBreak's fallback) goes back to its own mount: there is no
+       live render for a sound, and the generation queue would paint the fallback ball over the tile's own drawing */
+    if (!m && typeof key === 'string' && key.indexOf('aud:') === 0) { mountAudioPic(cv, key.slice(4)); return; }
     if (!FM.renderScene || !FM.fxRegistry || !FM.makeLayer) {   // compositor/registry not loaded — nothing to render with
       if (!warned._init) { warned._init = 1; console.warn('fx-thumbs: FM.renderScene/fxRegistry missing'); }
       return;
@@ -1909,6 +1912,19 @@ window.FM = window.FM || {};
    * ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════ */
   /* A picture whose id is not its effect's registry type (HARNESS.md: "Tiles bolts and cube are effect types lightning and cube3d"). */
   const PIC_ALIAS = { bolts: 'lightning', cube: 'cube3d' };
+  /* #1274 (1255-PICKS row 174, his 21 Nov words: "audio menus should be the same as visual effects just with the new icons u
+     designed"): the 52 AUDIO pictures (fx-pics/tiles-aud-1.js to tiles-aud-3.js, the 36 audio effects and the 16 voices) are drawn by
+     this same kit, on this same clock, from this same folder. An audio picture's id is an audio effect's type or a shipped voice's id,
+     never a visual effect's (none collide; a visual effect's id stays the visual effect's), so it is kept under a key of its own,
+     'aud:' and its id, which no stock tile can reach: an audio tile asks for it by mountAudio (js/audio-fx-browser.js). Null for an
+     id that is neither, which stays unmapped as before. */
+  function audioPicKey(id) {
+    const s = String(id);
+    if (FM.fxRegistry && FM.fxRegistry.get(s)) return null;
+    const fx = !!(FM.audioFxRegistry && FM.audioFxRegistry.get && FM.audioFxRegistry.get(s));
+    const voice = !fx && !/^my-/.test(s) && !!(FM.audioVoices && FM.audioVoices.get && FM.audioVoices.get(s));
+    return (fx || voice) ? 'aud:' + s : null;
+  }
   /* Pictures that do not ship, and why: the effect keeps its live tile. #1246 clause 2 (a hard gate): "his real number plates
      are blanked in every tile that uses a car photo" — a picture where a plate still reads stays here until it is redrawn. */
   const PIC_HELD = {};
@@ -2019,6 +2035,12 @@ window.FM = window.FM || {};
         byId.forEach(function (T, id) {
           if (PIC_HELD[id]) { pic.held.push(id); return; }
           const type = PIC_ALIAS[id] || id;
+          const ak = audioPicKey(id);   // #1274: an audio effect's or a voice's picture, under its own key (audioPicKey above)
+          if (ak) {
+            pic.byType.set(ak, { id: id, type: ak, T: T, file: fileOf.get(T) || '', draw: null, M: null, mctx: null,
+              stillT: Number(T.still) || 0, lastT: null, wait: [], queued: false, broken: false, used: 0, building: false, steps: 0 });
+            return;
+          }
           if (!FM.fxRegistry.get(type)) { pic.unmapped.push(id); return; }
           pic.byType.set(type, { id: id, type: type, T: T, file: fileOf.get(T) || '', draw: null, M: null, mctx: null,
             stillT: Number(T.still) || 0, lastT: null, wait: [], queued: false, broken: false, used: 0, building: false, steps: 0 });
@@ -2057,6 +2079,9 @@ window.FM = window.FM || {};
           picVis.add(cv);
           const P = cv._fxPic ? pic.byType.get(cv._fxPic) : null;
           if (P && !P.broken && !picReady(P)) picQueueMake(P, cv);
+          /* #1274: held still (reduce motion) no frame loop paints a tile that arrives, and an audio tile has no live frame to show
+             meanwhile: one let go while off screen, its picture built since through another tile, is painted here, not left on its glyph */
+          if (P && !P.broken && picReady(P) && picStill() && cv._fxPic.indexOf('aud:') === 0) picShow(cv, P);
         });
         picKick();
       };
@@ -2089,6 +2114,27 @@ window.FM = window.FM || {};
     if (picReady(P)) picShow(cv, P); else picQueueMake(P, cv);   // picMakePump builds it only once this tile is on screen
     picKick();
     return true;
+  }
+  /* #1274: an AUDIO tile's picture (audioPicKey above), mounted like a stock tile's. Audio has no live render to fall back on: until
+     the pictures arrive, and if they cannot, the canvas is left unpainted (no .ready), so the tile shows what its caller drew under
+     it. The first one asks for the pictures, as a stock tile does, and a failed load is tried again by one mounted a little later;
+     picUpgrade mounts the waiting ones when the pictures land. True once its picture is mounted or on its way. A picture that
+     throws (picBreak re-mounts its tiles through mountKey, which hands them back here) is not shown: its tile is its glyph again. */
+  function mountAudioPic(cv, id) {
+    if (!cv || !id) return false;
+    const key = 'aud:' + id;
+    if (cv._fxPic) picUnbind(cv);
+    cv._fxType = key;
+    trackMounted(cv);
+    if (!pic.enabled) return false;
+    const P = pic.byType.get(key);
+    if (P && P.broken) { cv.classList.remove('ready'); return false; }
+    if (P) return picMount(cv, key, P);
+    if (pic.state === 'idle' || (pic.state === 'failed' && now() - pic.failedAt >= PIC_RETRY_MS)) {
+      if (pic.state === 'failed') { pic.state = 'idle'; pic.loadP = null; }
+      picLoad();
+    }
+    return pic.state !== 'failed' && pic.state !== 'ready';   // 'ready' with no such picture: it has none
   }
   function picCopy(cv, P) {
     const g = cv.getContext('2d');
@@ -2531,6 +2577,21 @@ window.FM = window.FM || {};
       const r = { max: +picWorkStat.max.toFixed(2), staged: +picWorkStat.smax.toFixed(2), frames: picWorkStat.frames };
       if (reset) { picWorkStat.ts = -1; picWorkStat.acc = 0; picWorkStat.sacc = 0; picWorkStat.max = 0; picWorkStat.smax = 0; picWorkStat.frames = 0; }
       return r;
+    },
+    /* #1274 (row 174): an AUDIO tile's drawn picture, for an audio effect's type or a shipped voice's id (mountAudioPic above).
+       True once it is mounted or on its way; false when there is none, and then the tile keeps what its caller drew. */
+    mountAudio: function (cv, id) { return mountAudioPic(cv, id); },
+    /* Suite seams (#1274): the key an audio picture's id is kept under (null for one that is not an audio effect's or a voice's),
+       and one picture drawn NOW at time t (its still when t is left out) on its own 192² canvas, which is handed back: a test can
+       read what the drawing wrote without waiting for the menu's frame loop. Null when there is no such picture or it threw. */
+    _picAudioKey: function (id) { return audioPicKey(id); },
+    _picDrawNow: function (key, t) {
+      const P = pic.byType.get(key);
+      if (!P || P.broken) return null;
+      if (!P.draw) picMake(P);
+      picFinish(P);
+      if (!P.draw || !picDraw(P, t == null ? P.stillT : t)) return null;
+      return P.M;
     },
   };
 })(window.FM);

@@ -362,7 +362,13 @@ window.FM = window.FM || {};
       const m = FM.media.get(layer.id);
       if (!m || !m.el) return false;
       this.stopAudition();
-      this.sync(layer);                     // builds/refreshes the chain and routes the element
+      /* #1274 HOLD TO HEAR (MEQ2 and MVO2 "hold to hear", IU2 "hold one to hear it"): `opts.extra` is effect instances heard
+         ON TOP of the clip's own while the audition lasts, an effect or a whole voice he is holding in the browser and has
+         not added. They go on a COPY of the layer, for the chain alone: the clip, its history, the autosave and a
+         collaborator never see them. Every check below keeps the REAL layer (still in the scene, its stop control still on
+         screen), and stopAudition builds the clip's own chain back. */
+      const extra = (opts && Array.isArray(opts.extra)) ? opts.extra.filter(Boolean) : [];
+      this.sync(extra.length ? Object.assign({}, layer, { audioFx: (Array.isArray(layer.audioFx) ? layer.audioFx : []).concat(extra) }) : layer);   // builds/refreshes the chain and routes the element
       try { FM.audioCtx(); } catch (e) {}   // inside the click stack, or iOS never starts it
       const seconds = (opts && opts.seconds) || 2.5;
       const ctl = (opts && opts.control) || null;   // the selector of the button that stops it — see the tick
@@ -419,6 +425,7 @@ window.FM = window.FM || {};
       } catch (e) { return false; }
       _aud = {
         layer: layer, m: m, t0: t0, wasMuted: wasMuted, wasTime: wasTime, wasVol: wasVol, wasRate: wasRate, raf: 0,
+        extra: extra.length > 0,   // #1274: the chain playing is the clip's plus what is being held, so stop puts the clip's own back
       };
       const tick = function () {
         if (!_aud || _aud.m !== m) return;
@@ -491,6 +498,15 @@ window.FM = window.FM || {};
         // its seeks are the truth and a restore here would be one more jump backwards (queue 916).
         if (!FM._exporting) a.m.el.currentTime = a.wasTime;
       } catch (e) {}
+      /* #1274: an audition that heard `extra` leaves the chain built for the copy (the clip plus what was held), so the clip's
+         own chain goes back now, before the level is seeded on it: rebuilt while the clip is in the scene, and, for one deleted
+         while it played, dropped with the element handed straight through, as a delete leaves it (release). */
+      if (a.extra) {
+        try {
+          if (((FM.scene && FM.scene.layers) || []).indexOf(a.layer) >= 0) FM.audioFxLive.sync(a.layer);
+          else FM.audioFxLive.release(a.layer.id);
+        } catch (e) {}
+      }
       /* …and the level stage back where sync() leaves a paused clip's, its level at the PLAYHEAD (bughunt3 #5): the
          audition drove it to the moment being heard. Not when the transport or an export has taken over: their own
          writes are the truth then, and a seed written under the transport's opening de-click would be a blip. */

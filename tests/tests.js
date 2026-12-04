@@ -210910,8 +210910,10 @@
       const info = T._pics ? T._pics() : { unmapped: [], broken: {}, ids: [], state: 'none' };
       if (!info.ids.some(x => x.type === 'blinds')) throw new Error('control: the app has no picture for Venetian Blinds (pictures: ' + info.state + ', ' + info.ids.length + ' loaded)');
       const bad = [];
-      o.byId.forEach((Tl, id) => { const t = picType1253(id), r = FM.fxRegistry.get(t); if ((!r || r.hidden) && info.unmapped.indexOf(id) < 0) bad.push(id); });
-      if (bad.length) throw new Error(bad.length + ' picture(s) name no effect in the menus and are not listed as unmapped: ' + bad.join(', '));
+      /* #1274 (row 174): an audio effect's or a voice's picture is offered by the AUDIO menus, kept under 'aud:' and its id */
+      const audio = id => info.ids.some(x => x.type === 'aud:' + id);
+      o.byId.forEach((Tl, id) => { const t = picType1253(id), r = FM.fxRegistry.get(t); if ((!r || r.hidden) && info.unmapped.indexOf(id) < 0 && !audio(id)) bad.push(id); });
+      if (bad.length) throw new Error(bad.length + ' picture(s) name no effect in the visual or audio menus and are not listed as unmapped: ' + bad.join(', '));
       const br = Object.keys(info.broken || {});
       if (br.length) throw new Error(br.length + ' picture(s) threw and fell back to the live tile: ' + br.map(k => k + ' (' + info.broken[k] + ')').join(', '));
       if (info.failedFiles && info.failedFiles.length) throw new Error('picture files that did not load: ' + info.failedFiles.join(', '));
@@ -221492,46 +221494,1558 @@
     } finally { _isoK.put(); }
   });
 
-  test('1255 audio · under the new look inside an audio category on a 390 × 844 phone the tiles are MEQ2’s and MVO2’s, in Dark and in Light: EQ / Filter three across, each tile a card on the second surface in the hairline with 12 px corners; in Voice, Save this stack as a voice is the first tile, in the same row as the first voice and before it, dashed in the strong hairline in the second ink (CONTROL: with the look off the same probe reads today’s Save row above the voices, and fails it against these numbers)', { item: '1255', budgetMs: 60000 }, async function () {
-    const T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { vid: null, root: null };
-    let eqView = null, voView = null;
-    const read = function () {
-      const tiles = Array.from(eqView.querySelectorAll('.fxb-grid > .fxb-tile')), save = voView.querySelector('.afxb-voice-save'), first = voView.querySelector('.afxb-voice-grid > .fxb-tile');
-      if (tiles.length < 4 || !save || !first) throw new Error('setup: EQ / Filter shows ' + tiles.length + ' tiles and Voice ' + (save ? 'a' : 'no') + ' Save button and ' + (first ? 'a' : 'no') + ' voice');
-      const t0 = getComputedStyle(tiles[0]), cs = getComputedStyle(save);
+  /* ═══ #1274 · MVO2 AND MEQ2 AS DRAWN, AND HOLD TO HEAR (his "Look at this mess", 2 Dec; 1255-PICKS rows 172, 173 and 198) ═════
+   * The Voice page as his pick MVO2 draws it (menus2/MVO2-dark-phone, MVO-REC-{light-phone,dark-desk,light-desk}): the title with
+   * its count, YOUR VOICES with Save this stack as a voice as its first dashed tile, VOICES and its count, each voice the kit's own
+   * picture of it with its tab (row 174); on a computer the wider panel with the category rail. The other audio categories
+   * against MEQ2 (three across, no card, the picture the frame). And hold to hear (MEQ2, MVO2, IU2): a press held plays the clip
+   * with that effect or voice on top and adds nothing, a tap adds. Read on the boards' 390 × 844 and his 440 × 956 and on a computer
+   * 1280 wide (atWideWidth: the runner's frame is 900), in Dark and in Light; today's page (the look off) is each one's CONTROL, and
+   * a second CONTROL puts the old drawing back on the look's page, which the reading must fail. Every press is a synthetic pointer
+   * event on a tile in the document (attached), the browser's own state is read through its seams (_previewing, and fx-thumbs'
+   * _pics and _picDrawNow for the kit's pictures). */
+  const mvo1274 = {
+    SIZES: [[390, 844], [440, 956]],
+    INK: {
+      cutline: { stage: 'rgb(12, 11, 10)', support: 'rgb(242, 193, 78)' },
+      light: { stage: 'rgb(227, 219, 205)', support: 'rgb(167, 122, 0)' },
+    },
+    CLEAR: 'rgba(0, 0, 0, 0)',
+    /* a picture's frame: never shorter than MIN (the boards' 100 px on a phone, 96 on the desk) and never wider than tall (RATIO 1):
+       the kit's pictures (row 174) are square with their tabs and labels at the edges, so a frame wider than tall (the boards' 338
+       by 300 and 1063 by 960, drawn round the boards' own pictures) would cut them; square at a phone's width */
+    PHONE: 1, DESK: 1,
+    framed: function (r, min, ratio) { return !!r && r.height >= min - 0.5 && r.width / r.height <= ratio + 0.01; },
+    /* the badge a shipped voice's picture must carry, worked out from that voice's own stack in js/audio-fx.js (FM.audioVoices.all());
+       null when the stack no longer holds what the drawing says */
+    badge: function (v) {
+      const p = function (type) { const m = (v.stack || []).filter(function (s) { return s && s.type === type; })[0]; return m ? (m.params || {}) : null; };
+      const st = function (n) { return typeof n === 'number' ? (n > 0 ? '+' : '') + n + ' ST' : null; };
+      switch (v.id) {
+        case 'chipmunk': case 'helium': case 'deep': case 'monster': case 'alien': return p('pitch') ? st(p('pitch').semitones) : null;
+        case 'robot': return p('ringmod') ? p('ringmod').freq + ' HZ' : null;
+        case 'megaphone': return p('telephone') ? 'GRIT ' + p('telephone').grit : null;
+        case 'walkie': case 'phone': return p('telephone') ? (p('telephone').highcut / 1000) + ' KHZ' : null;
+        case 'radio': return (p('telephone') && p('telephone').style === 1) ? 'AM' : null;
+        case 'underwater': return p('lowpass') ? p('lowpass').freq + ' HZ' : null;
+        case 'cave': return p('delay') ? p('delay').time + ' S' : null;
+        case 'stadium': return (p('reverb') && p('reverb').size === 1) ? 'PA' : null;
+        case 'oldrecord': return p('lofi') ? '33 1/3' : null;
+        case 'ghost': return p('reverb') ? 'DECAY ' + p('reverb').decay : null;
+        case 'choir': return p('chorus') ? p('chorus').voices + ' VOICES' : null;
+      }
+      return null;
+    },
+    count: function (key) { return key === 'voice' ? FM.audioVoices.all().length : FM.audioFxRegistry.byCategory(key).length; },
+    root: function () { const r = document.getElementById('afx-browser'); if (!r || !FM.audioFxBrowser) throw new Error('setup: the page has no #afx-browser or FM.audioFxBrowser'); return r; },
+    /* the audio effects browser opened on SONG as its add button opens it, then the category KEY's card tapped; returns that page */
+    openCat: async function (song, key) {
+      const root = mvo1274.root();
+      try { FM.audioFxBrowser.close(); } catch (e) {}
+      await sleep(150);
+      FM.audioFxBrowser.open(FM.layerById(FM.scene, song.id)); await sleep(500);
+      if (root.classList.contains('hidden')) throw new Error('setup: the audio effects browser did not open on the song');
+      const card = root.querySelector('.fxb-cats > .fxb-banner[data-cat="' + key + '"]');
+      if (!card) throw new Error('setup: the audio browser has no ' + key + ' card');
+      attached(card, 'the ' + key + ' card').click(); await sleep(450);
+      const view = hb2TopView(root);
+      if (!view || view.dataset.cat !== key) throw new Error('setup: the ' + key + ' card opened ' + (view ? 'the ' + view.dataset.cat + ' page' : 'nothing'));
+      return view;
+    },
+    shut: async function () { try { FM.audioFxBrowser.close(); } catch (e) {} await sleep(250); },
+    /* a touch pointer event at a tile's middle (its picture's, for a tall tile), on the tile itself */
+    ptr: function (el, type, what) {
+      attached(el, what);
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 40);
+      el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 41, pointerType: 'touch', isPrimary: true, button: 0, buttons: type === 'pointerdown' ? 1 : 0, clientX: x, clientY: y }));
+    },
+    /* a press held past the browser's own hold (its seam, _holdMs), still down */
+    holdDown: async function (el, what) { mvo1274.ptr(el, 'pointerdown', what); await sleep((FM.audioFxBrowser._holdMs || 380) + 280); },
+    /* …let go, and the click a real release brings after it */
+    letGo: async function (el, what) { mvo1274.ptr(el, 'pointerup', what); if (document.contains(el)) el.click(); await sleep(200); },
+    /* a tap: down, up after 60 ms, and its click */
+    tap: async function (el, what) { mvo1274.ptr(el, 'pointerdown', what); await sleep(60); mvo1274.ptr(el, 'pointerup', what); attached(el, what).click(); await sleep(300); },
+    /* a mouse (or KIND) with no button down, moving to (X, Y) over EL, which must be in the document */
+    moveAt: function (el, x, y, what, kind) {
+      attached(el, what);
+      el.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, composed: true, pointerId: kind && kind !== 'mouse' ? 42 : 1, pointerType: kind || 'mouse', isPrimary: true, button: -1, buttons: 0, clientX: x, clientY: y }));
+    },
+    /* the mouse moving onto EL: from 8 px left of its picture's middle to that middle, two real moves */
+    moveOnto: function (el, what, kind) {
+      const r = attached(el, what).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + Math.min(r.height / 2, 40);
+      mvo1274.moveAt(el, x - 8, y, what, kind); mvo1274.moveAt(el, x, y, what, kind);
+      return { x: x, y: y };
+    },
+    /* the mouse leaving EL (pointerleave does not bubble: sent to the tile itself) */
+    leave: function (el, what) { attached(el, what).dispatchEvent(new PointerEvent('pointerleave', { bubbles: false, cancelable: false, composed: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, buttons: 0 })); },
+    /* a resting mouse's wait: the browser's own rest (its seam, _hoverMs) and a margin */
+    rest: function () { return sleep((FM.audioFxBrowser._hoverMs || 420) + 280); },
+    /* the picture's middle across the stage, where the canvas is centred */
+    stageMid: function () { const s = document.getElementById('stage'); if (!s) throw new Error('setup: the editor has no #stage'); const r = s.getBoundingClientRect(); return (r.left + r.right) / 2; },
+    /* row 174: every word the kit's picture under KEY writes, drawn now at its still and across its loop (fx-thumbs _picDrawNow),
+       read by a spy on fillText that puts the prototype's own back after; null when the kit has no such picture */
+    tabsOf: function (key) {
+      const T = FM.fxThumbs, info = T && T._pics ? T._pics() : null;
+      if (!info || !T._picDrawNow || !info.ids.some(function (x) { return x.type === key; })) return null;
+      const proto = CanvasRenderingContext2D.prototype, own = Object.getOwnPropertyDescriptor(proto, 'fillText'), real = proto.fillText, seen = new Set();
+      proto.fillText = function (txt) { seen.add(String(txt)); return real.apply(this, arguments); };
+      try {
+        T._picDrawNow(key);
+        for (let i = 0; i <= 14; i++) T._picDrawNow(key, i * 0.31);
+      } finally { if (own) Object.defineProperty(proto, 'fillText', own); else delete proto.fillText; }
+      return seen;
+    },
+    /* the kit picture a tile's frame holds: the canvas's key, the picture showing in it, and whether it has been painted */
+    kitOf: function (frame) {
+      const cv = frame ? frame.querySelector(':scope > canvas.fxb-thumb-cv') : null;
+      return cv ? { key: cv._fxType || '', shown: cv._fxPic || '', ready: cv.classList.contains('ready'), cv: cv } : null;
+    },
+    /* what is playing and what the clip carries, read from the app's own state */
+    state: function (song) {
+      const L = FM.layerById(FM.scene, song.id), m = FM.media.get(song.id), p = document.querySelector('#stage > .afxb-pvw');
       return {
-        t: tiles.slice(0, 4).map(function (x) { return x.getBoundingClientRect(); }), tbg: t0.backgroundColor, tedge: t0.borderTopColor, trad: t0.borderTopLeftRadius,
-        save: { r: save.getBoundingClientRect(), style: cs.borderTopStyle, edge: cs.borderTopColor, ink: cs.color }, first: first.getBoundingClientRect(),
+        pv: FM.audioFxBrowser._previewing(), on: !!(L && FM.audioFxLive && FM.audioFxLive.auditioning && FM.audioFxLive.auditioning(L)),
+        chain: (m && m._afxInsts) ? m._afxInsts.map(function (f) { return f && f.type; }) : [], fx: ((L && L.audioFx) || []).map(function (f) { return f.type; }),
+        held: Array.from(document.querySelectorAll('.afxb-held')), bars: document.querySelectorAll('.afxb-held .afxb-bars').length,
+        pill: p ? { word: p.textContent.replace(/\s+/g, ' ').trim(), r: p.getBoundingClientRect(), bg: getComputedStyle(p).backgroundColor, edge: getComputedStyle(p).borderTopColor } : null,
+        seq: (FM.history && FM.history._commitSeq) ? FM.history._commitSeq() : null, open: !mvo1274.root().classList.contains('hidden'),
+      };
+    },
+    /* a held press on TILE (what it should play: NAME and the effect types IDS), read while it is held, then after it is let go */
+    judgeHeld: function (d, name, ids, fx0, seq0, ink, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!d.pv || d.pv.name !== name || d.pv.ids.join('+') !== ids.join('+') || !d.on)
+        say('a press held on ' + name + ' plays ' + (d.pv ? E1274q(d.pv.name) + ' (' + d.pv.ids.join('+') + ')' : 'nothing') + (d.on ? '' : ', and no audition runs') + ', not ' + name + ' (' + ids.join('+') + ') on the clip');
+      if (d.chain.slice(-ids.length).join('+') !== ids.join('+')) say('while ' + name + ' is held the clip’s sound runs through ' + (d.chain.join('+') || 'nothing') + ', not its own effects with ' + ids.join('+') + ' on top');
+      if (d.fx.join('+') !== fx0.join('+') || (seq0 != null && d.seq !== seq0)) say('holding ' + name + ' changed the clip: its effects are ' + (d.fx.join('+') || 'none') + ' (were ' + (fx0.join('+') || 'none') + '), history ' + seq0 + ' to ' + d.seq);
+      if (d.held.length !== 1 || !d.bars) say('the held tile wears ' + (d.held.length ? 'its ring' : 'no ring') + ' and ' + (d.bars ? 'the' : 'no') + ' level bars, not both');
+      if (!d.pill || d.pill.word !== 'Previewing ' + name) say('the canvas says ' + (d.pill ? E1274q(d.pill.word) : 'nothing') + ', not Previewing ' + name);
+      else if (d.pill.bg !== ink.s1 || d.pill.edge !== ink.strong) say('Previewing ' + name + ' is on ' + d.pill.bg + ' in a ' + d.pill.edge + ' edge, not the first surface in the strong hairline');
+    },
+    judgeLetGo: function (d, name, fx0, seq0, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (d.pv || d.on || d.held.length || d.pill) say('after ' + name + ' is let go ' + [d.pv ? 'the browser still previews ' + E1274q(d.pv.name) : '', d.on ? 'the clip still plays' : '', d.held.length ? 'a tile still wears the held ring' : '', d.pill ? 'the canvas still says ' + E1274q(d.pill.word) : ''].filter(Boolean).join(', '));
+      if (d.fx.join('+') !== fx0.join('+') || (seq0 != null && d.seq !== seq0)) say('letting ' + name + ' go added to the clip: its effects are ' + (d.fx.join('+') || 'none') + ' (were ' + (fx0.join('+') || 'none') + '), history ' + seq0 + ' to ' + d.seq);
+      if (d.chain.join('+') !== fx0.join('+')) say('after ' + name + ' is let go the clip’s sound runs through ' + (d.chain.join('+') || 'nothing') + ', not its own effects (' + (fx0.join('+') || 'none') + ')');
+      if (!d.open) say('letting ' + name + ' go closed the browser, as an add does');
+    },
+  };
+  function E1274q(s) { return String(s).replace(/"/g, '”'); }
+
+  test('1255 editor · under the new look the Voice page on a 390 × 844 and a 440 × 956 phone is MVO2 as drawn, in Dark and in Light: the title Voice 18 px at 600 with its count 16 after it in the third ink; YOUR VOICES first in the third ink’s capitals, its first tile Save this stack as a voice, a dashed frame at least 100 px tall and never wider than tall in the strong hairline with those words inside it under its icon in the second ink; then VOICES 16 and the sixteen voices in the table’s order three across, none on a card, each wearing the kit’s own animated picture of it in a frame at least 100 px tall and never wider than tall (the picture is square, so its tab is never cut) with 9 px corners in the hairline, the tab its picture writes the number (or the word) its own stack is built round, and its name under it 12.5 px at 600 in the first ink (CONTROL: with the look off the same probe reads today’s page, the Save row above the tiles and no headings, and fails it; CONTROL: Pitch Shift’s picture put in Chipmunk’s place is flagged, and a Chipmunk tuned a semitone higher would not match the tab its picture writes)', { item: '1274', budgetMs: 150000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey;
+    let kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const read = function (view) {
+      const title = view.querySelector('.fxb-catview-title'), sc = view.querySelector('.fxb-catview-scroll');
+      if (!title || !sc) throw new Error('setup: the Voice page has no title or no list');
+      const tc = getComputedStyle(title), ta = getComputedStyle(title, '::after');
+      const save = sc.querySelector('.afxb-voice-save'), frame = save && save.querySelector('.afxb-save-pic'), words = save && save.querySelector('.afxb-save-name');
+      const tiles = Array.from(sc.querySelectorAll('.afxb-voice-tile')).filter(function (t) { return !t.closest('.afxb-voice-mine'); });
+      return {
+        title: { word: title.textContent, count: title.dataset.count || '', after: String(ta.content), afterInk: ta.color, size: tc.fontSize, weight: tc.fontWeight },
+        heads: Array.from(sc.querySelectorAll(':scope > .afxb-voice-title')).map(function (h) {
+          const c = h.querySelector('.afxb-sec-count'), cs = getComputedStyle(h);
+          return { r: h.getBoundingClientRect(), word: (h.firstChild && h.firstChild.nodeType === 3 ? h.firstChild.nodeValue : '').trim(), count: c ? c.textContent : '', ink: cs.color, size: cs.fontSize, upper: cs.textTransform };
+        }),
+        save: save ? {
+          r: save.getBoundingClientRect(),
+          frame: frame ? { r: frame.getBoundingClientRect(), style: getComputedStyle(frame).borderTopStyle, edge: getComputedStyle(frame).borderTopColor, icon: frame.querySelector('svg') ? frame.querySelector('svg').getBoundingClientRect() : null } : null,
+          words: words ? { r: words.getBoundingClientRect(), ink: getComputedStyle(words).color, text: words.textContent } : null,
+        } : null,
+        first: tiles.length ? tiles[0].getBoundingClientRect() : null,
+        tiles: tiles.map(function (t) {
+          const pic = t.querySelector(':scope > :is(.fxb-thumb, .afxb-pic)'), kit = M.kitOf(pic), nm = t.querySelector('.fxb-tile-name');
+          const ts = getComputedStyle(t), ps = pic ? getComputedStyle(pic) : null, ns = nm ? getComputedStyle(nm) : null;
+          return {
+            id: t.dataset.voice, r: t.getBoundingClientRect(), bg: ts.backgroundColor, edgeW: ts.borderTopWidth,
+            pic: pic ? { r: pic.getBoundingClientRect(), rad: ps.borderTopLeftRadius, edgeW: ps.borderTopWidth, edge: ps.borderTopColor } : null,
+            kit: kit ? { key: kit.key, shown: kit.shown, ready: kit.ready, tabs: kit.key ? M.tabsOf(kit.key) : null } : null,
+            name: nm ? { r: nm.getBoundingClientRect(), word: nm.textContent, size: ns.fontSize, weight: ns.fontWeight, ink: ns.color } : null,
+          };
+        }),
       };
     };
     const judge = function (v, ink, who, into) {
-      const say = function (s) { into.push(who + s); };
-      if (!H.near(v.t[0].top, v.t[1].top, 1) || !H.near(v.t[0].top, v.t[2].top, 1) || !(v.t[3].top >= v.t[0].bottom - 0.5)) say('EQ / Filter’s first four tiles sit at ' + v.t.map(H.px).join(' / ') + ', not three across');
-      if (v.tbg !== ink.s2 || v.tedge !== ink.line || v.trad !== '12px') say('a tile is ' + v.tbg + ' in a ' + v.tedge + ' edge with ' + v.trad + ' corners, not a card on the second surface in the hairline with 12 px corners');
-      if (!H.near(v.save.r.top, v.first.top, 1) || !(v.save.r.right <= v.first.left + 0.5)) say('Save this stack as a voice sits at ' + H.px(v.save.r) + ' and the first voice at ' + H.px(v.first) + ', not the first tile in the same row before it');
-      if (v.save.style !== 'dashed' || v.save.edge !== ink.strong || v.save.ink !== ink.t2) say('Save this stack as a voice is edged ' + v.save.style + ' ' + v.save.edge + ' in ' + v.save.ink + ', not dashed in the strong hairline in the second ink');
+      const say = function (s) { into.push(who + s); }, voices = FM.audioVoices.all(), n = String(voices.length);
+      if (v.title.word !== 'Voice' || v.title.count !== n || /^(none|normal)$/.test(v.title.after) || v.title.afterInk !== ink.t3)
+        say('the title is ' + E.q(v.title.word) + ' counting ' + E.q(v.title.count) + ' and drawing ' + E.q(v.title.after) + ' after it in ' + v.title.afterInk + ', not Voice with its count ' + n + ' after it in the third ink');
+      if (v.title.size !== '18px' || v.title.weight !== '600') say('the title is ' + v.title.size + ' at ' + v.title.weight + ', not 18 px at 600');
+      const yours = v.heads[0], lib = v.heads[v.heads.length - 1];
+      if (v.heads.length !== 2 || yours.word !== 'Your voices' || lib.word !== 'Voices' || lib.count !== n)
+        say('the headings are ' + (v.heads.map(function (h) { return E.q((h.word + ' ' + h.count).trim()); }).join(', ') || 'none') + ', not Your voices then Voices ' + n);
+      else {
+        if (yours.ink !== ink.t3 || yours.size !== '11px' || yours.upper !== 'uppercase') say('Your voices is ' + yours.size + ' ' + yours.upper + ' in ' + yours.ink + ', not 11 px capitals in the third ink');
+        if (!v.save || !(v.save.r.top >= yours.r.bottom - 0.5) || !(lib.r.top >= v.save.r.bottom - 0.5)) say('Save this stack as a voice sits at ' + (v.save ? H.px(v.save.r) : 'nowhere') + ', not under Your voices at ' + H.px(yours.r) + ' and over Voices at ' + H.px(lib.r));
+        if (v.first && !(v.first.top >= lib.r.bottom - 0.5)) say('the first voice starts at ' + v.first.top.toFixed(1) + ', not under Voices, which ends at ' + lib.r.bottom.toFixed(1));
+      }
+      if (!v.save || !v.save.frame || !M.framed(v.save.frame.r, 100, M.PHONE) || v.save.frame.style !== 'dashed' || v.save.frame.edge !== ink.strong)
+        say('Save this stack as a voice is ' + (v.save && v.save.frame ? 'a ' + v.save.frame.style + ' frame ' + H.px(v.save.frame.r) + ' in ' + v.save.frame.edge : 'no frame') + ', not a dashed frame at least 100 px tall and never wider than tall in the strong hairline');
+      /* on a phone the words are INSIDE the dashed frame, under its icon (the logger, 4 Dec: the first row of voices showed without
+         its names), so the row is only the tile's height */
+      const f = v.save && v.save.frame, wr = v.save && v.save.words && v.save.words.r;
+      if (!v.save || !v.save.words || v.save.words.text !== 'Save this stack as a voice' || v.save.words.ink !== ink.t2 || !f || !f.icon
+          || !(wr.left >= f.r.left - 0.5 && wr.right <= f.r.right + 0.5 && wr.top >= f.icon.bottom - 0.5 && wr.bottom <= f.r.bottom + 0.5))
+        say('its words are ' + (v.save && v.save.words ? E.q(v.save.words.text) + ' in ' + v.save.words.ink + ' at ' + H.px(wr) : 'missing') + ', not Save this stack as a voice inside the frame under its icon in the second ink');
+      const ids = v.tiles.map(function (t) { return t.id; }).join(','), want = voices.map(function (x) { return x.id; }).join(',');
+      if (ids !== want) say('the voices drawn are ' + (ids || 'none') + ', not ' + want);
+      const t = v.tiles;
+      if (t.length >= 4 && (!H.near(t[0].r.top, t[1].r.top, 1) || !H.near(t[0].r.top, t[2].r.top, 1) || !(t[3].r.top >= t[0].r.bottom - 0.5) || !(t[1].r.left >= t[0].r.right - 0.5)))
+        say('the first four voices sit at ' + t.slice(0, 4).map(function (x) { return H.px(x.r); }).join(' / ') + ', not three across');
+      t.forEach(function (x) {
+        const vv = voices.filter(function (q) { return q.id === x.id; })[0], nm = vv ? vv.name : x.id, wantBadge = vv ? mvo1274.badge(vv) : null;
+        if (x.bg !== mvo1274.CLEAR || x.edgeW !== '0px') say(nm + ' sits on a card (' + x.bg + ' in a ' + x.edgeW + ' edge), not bare with the picture as its frame');
+        if (!x.pic) { say(nm + ' has no picture frame'); return; }
+        if (!M.framed(x.pic.r, 100, M.PHONE) || x.pic.rad !== '9px' || x.pic.edgeW !== '1px' || x.pic.edge !== ink.line)
+          say(nm + '’s picture is ' + H.px(x.pic.r) + ' with ' + x.pic.rad + ' corners in a ' + x.pic.edgeW + ' ' + x.pic.edge + ' edge, not at least 100 px tall and never wider than tall with 9 px corners in the hairline');
+        /* row 174: the kit's own picture of THIS voice (mounted under its own key), and the tab it draws is its stack's number */
+        if (!x.kit || x.kit.key !== 'aud:' + x.id) { say(nm + ' wears ' + (x.kit ? 'the kit picture ' + E.q(x.kit.key) : 'no kit picture') + ', not the kit’s own picture of it (aud:' + x.id + ')'); return; }
+        if (!x.kit.tabs) { say(nm + '’s kit picture aud:' + x.id + ' is not among the loaded pictures'); return; }
+        if (wantBadge === null || !x.kit.tabs.has(wantBadge)) say(nm + '’s picture writes ' + (Array.from(x.kit.tabs).map(E.q).join(', ') || 'nothing') + ', not ' + E.q(wantBadge) + ', what its own stack is built round');
+        if (!x.name || !vv || x.name.word !== vv.name || x.name.size !== '12.5px' || x.name.weight !== '600' || x.name.ink !== ink.t1 || !(x.name.r.top >= x.pic.r.bottom - 0.5))
+          say(nm + '’s name is ' + (x.name ? E.q(x.name.word) + ' ' + x.name.size + ' at ' + x.name.weight + ' in ' + x.name.ink : 'missing') + ', not under its picture 12.5 px at 600 in the first ink');
+      });
     };
     try {
-      await atSize921(390, 844, async function () {
-        await T.openAudio(o);
-        const eq = o.root.querySelector('.fxb-cats > .fxb-banner[data-cat="eq"]'), vo = o.root.querySelector('.fxb-cats > .fxb-banner[data-cat="voice"]');
-        if (!eq || !vo) throw new Error('setup: the audio sheet has ' + (eq ? '' : 'no EQ / Filter card ') + (vo ? '' : 'no Voice card'));
-        eq.click(); await sleep(450); eqView = hb2TopView(o.root);
-        vo.click(); await sleep(450); voView = hb2TopView(o.root);
-        if (!eqView || !voView || eqView === voView) throw new Error('setup: EQ / Filter and Voice did not each open a view of their own');
-        /* CONTROL · the look off: today's Save is a row above the voices */
+      const song = await hbAudScene([], 4);
+      for (const z of M.SIZES) {
+        await atSize921(z[0], z[1], async function () {
+          /* CONTROL · the look off: today's Voice page, the Save row above the tinted glyph tiles, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          const off = read(await M.openCat(song, 'voice'));
+          if (!(off.save && off.first && off.save.r.bottom <= off.first.top + 0.5)) throw new Error('CONTROL: with the look off at ' + z.join(' × ') + ' Save this stack as a voice sits at ' + (off.save ? H.px(off.save.r) : 'nowhere') + ', not above the first voice as today’s row, so the probe is not reading today’s Voice page');
+          const miss = []; judge(off, T.INK.cutline, '', miss);
+          if (miss.length < 3) throw new Error('CONTROL: with the look off the probe passes today’s Voice page as MVO2’s (' + miss.length + ' misses), so it cannot tell the two apart');
+          await M.shut();
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + z.join(' × ') + ': ';
+            await H.setLook(lk); await sleep(150);
+            const view = await M.openCat(song, 'voice');
+            if (FM.fxThumbs && FM.fxThumbs._picsLoad) await FM.fxThumbs._picsLoad();   // the kit's pictures, as the first tile asked for them
+            judge(read(view), T.INK[lk], who, bad);
+            if (lk === 'cutline' && z[0] === 390) {
+              /* CONTROL: another kit picture (Pitch Shift's, today's tile for that effect) put in Chipmunk's place is flagged */
+              const t0 = view.querySelector('.afxb-voice-tile[data-voice="chipmunk"]'), pic = t0 && t0.querySelector(':scope > :is(.fxb-thumb, .afxb-pic)');
+              if (!pic) throw new Error('setup: ' + who + 'Chipmunk has no picture frame to swap');
+              const old = FM.audioFxBrowser.thumbFor('pitch');
+              old.dataset.cat = 'voice';
+              pic.replaceWith(old);
+              try {
+                const m2 = []; judge(read(view), T.INK[lk], '', m2);
+                if (!m2.some(function (s) { return /^Chipmunk /.test(s); })) throw new Error('CONTROL: ' + who + 'Pitch Shift’s picture in Chipmunk’s place is not flagged, so this reading cannot see a voice wearing another picture');
+              } finally { old.replaceWith(pic); }
+              /* CONTROL: a Chipmunk tuned a semitone higher no longer matches the tab its picture writes */
+              const chip = FM.audioVoices.all().filter(function (x) { return x.id === 'chipmunk'; })[0], tuned = JSON.parse(JSON.stringify(chip));
+              tuned.stack.forEach(function (m) { if (m.type === 'pitch') m.params.semitones += 1; });
+              const tabs = M.tabsOf('aud:chipmunk');
+              if (!tabs || tabs.has(M.badge(tuned))) throw new Error('CONTROL: ' + (tabs ? 'Chipmunk’s picture also writes ' + E.q(M.badge(tuned)) + ', so the tab reading cannot see a voice re-tuned and not drawn again' : 'the kit has no Chipmunk picture to read'));
+            }
+            await M.shut();
+          }
+        });
+      }
+    } finally {
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the Voice page on a computer 1280 wide is MVO2 as drawn there, in Dark and in Light: the panel the wider one while a category is open, 37.5 in 100 of the window (380 to 540 px), the full height at the left; its header the name 26 px with 16 voices after it and a close disc on the right; the category rail down its left, every audio category in order with its name whole beside its count and Voice marked as the open one; beside the rail Search 16 in Voice, then the voices three across, each picture at least 96 px tall and never wider than tall; and closing the browser from there gives the canvas, the timeline and the inspector back exactly as they were (CONTROL: with the look off the same probe reads today’s audio browser docked over the inspector with no rail and no search, and fails it; CONTROL: the audio tab’s narrower panel put back is flagged)', { item: '1274', budgetMs: 120000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, T = textAudio1255, E = editor1255, H = home1255, B = b4r1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey;
+    let kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const wantW = function (vw) { return Math.max(380, Math.min(540, vw * 0.375)); };
+    const read = function (view) {
+      const root = M.root(), q = function (s) { return view.querySelector(s); };
+      const rail = q('.afxb-rail'), title = q('.fxb-catview-title'), close = q('.afxb-catclose'), input = q('.afxb-csearch-input'), sc = q('.fxb-catview-scroll'), nav = q('.afxb-catnav');
+      const vis = function (e) { return !!(e && e.getClientRects().length); };
+      const tiles = sc ? Array.from(sc.querySelectorAll('.afxb-voice-tile')).filter(function (t) { return !t.closest('.afxb-voice-mine'); }) : [];
+      return {
+        panel: root.getBoundingClientRect(), b4r: root.classList.contains('fxb-b4r') && document.body.classList.contains('fxb-b4r-open'), wide: document.body.classList.contains('fxb-b4r-wide'),
+        rail: vis(rail) ? { r: rail.getBoundingClientRect(), btns: Array.from(rail.querySelectorAll('.afxb-rail-btn')).map(function (b) { const c = b.querySelector('.afxb-rail-count'), nm = b.querySelector('.afxb-rail-name'); return { cat: b.dataset.cat, name: nm ? nm.textContent : '', count: c ? c.textContent : '', on: b.classList.contains('on'), cur: b.getAttribute('aria-current'), fits: !!nm && nm.scrollWidth <= nm.clientWidth + 1 }; }) } : null,
+        title: title ? { word: title.textContent, count: title.dataset.count, unit: title.dataset.unit, size: getComputedStyle(title).fontSize, after: String(getComputedStyle(title, '::after').content) } : null,
+        close: vis(close) ? close.getBoundingClientRect() : null, titleR: title ? title.getBoundingClientRect() : null,
+        search: vis(input) ? { r: input.parentNode.getBoundingClientRect(), ph: input.placeholder } : null,
+        list: sc ? sc.getBoundingClientRect() : null, nav: vis(nav) ? nav.getBoundingClientRect() : null,
+        tiles: tiles.slice(0, 4).map(function (t) { const p = t.querySelector(':scope > :is(.fxb-thumb, .afxb-pic)'); return { r: t.getBoundingClientRect(), pic: p ? p.getBoundingClientRect() : null }; }),
+      };
+    };
+    const judge = function (v, who, into) {
+      const say = function (s) { into.push(who + s); }, vw = document.documentElement.clientWidth, vh = document.documentElement.clientHeight, w = wantW(vw), p = v.panel;
+      const cats = FM.audioFxRegistry.categories(), n = M.count('voice');
+      if (!v.b4r || !v.wide || Math.abs(p.left) > 0.6 || Math.abs(p.top) > 0.6 || Math.abs(p.bottom - vh) > 1 || Math.abs(p.width - w) > 1.5)
+        say('the panel is ' + H.px(p) + (v.b4r ? '' : ', not B4r’s') + (v.wide ? '' : ', not the wider one') + ', not the full height at the left ' + w.toFixed(1) + ' px wide');
+      if (!v.title || v.title.word !== 'Voice' || v.title.count !== String(n) || v.title.unit !== 'voices' || v.title.size !== '26px' || /^(none|normal)$/.test(v.title.after))
+        say('the header reads ' + (v.title ? E.q(v.title.word) + ' ' + v.title.size + ' with ' + E.q(v.title.after) + ' after it' : 'nothing') + ', not Voice 26 px with ' + n + ' voices after it');
+      if (!v.close || !v.titleR || !(v.close.left >= v.titleR.right) || !(v.close.width >= 36)) say('the header’s close is ' + (v.close ? H.px(v.close) : 'not shown') + ', not a disc after the name on the right');
+      if (!v.rail) { say('there is no category rail'); return; }
+      const order = v.rail.btns.map(function (b) { return b.cat; }).join(','), wantOrder = cats.map(function (c) { return c.key; }).join(',');
+      if (order !== wantOrder) say('the rail lists ' + (order || 'nothing') + ', not every audio category in order (' + wantOrder + ')');
+      v.rail.btns.forEach(function (b) {
+        const c = cats.filter(function (x) { return x.key === b.cat; })[0];
+        if (!c || b.name !== c.label || b.count !== String(M.count(b.cat))) say('the rail’s ' + b.cat + ' button reads ' + E.q(b.name + ' ' + b.count) + ', not ' + (c ? c.label : '?') + ' ' + M.count(b.cat));
+        if ((b.cat === 'voice') !== b.on || b.cur !== (b.cat === 'voice' ? 'true' : 'false')) say('the rail’s ' + b.cat + ' button is ' + (b.on ? '' : 'not ') + 'marked (aria-current ' + b.cur + '), where only Voice, the open one, should be');
+        if (!b.fits) say('the rail’s ' + b.cat + ' name, ' + E.q(b.name) + ', runs out of its own box into its count');
+      });
+      if (Math.abs(v.rail.r.left - p.left) > 1 || !v.list || !(v.list.left >= v.rail.r.right - 0.5)) say('the rail is ' + H.px(v.rail.r) + ' and the list ' + (v.list ? H.px(v.list) : 'missing') + ', not the rail down the panel’s left with the list beside it');
+      if (!v.search || v.search.ph !== 'Search ' + n + ' in Voice' || !H.near(v.search.r.height, 44, 1) || !(v.search.r.left >= v.rail.r.right - 0.5))
+        say('the search is ' + (v.search ? E.q(v.search.ph) + ' ' + H.px(v.search.r) : 'not shown') + ', not Search ' + n + ' in Voice, 44 px, beside the rail');
+      const t = v.tiles;
+      if (t.length < 4 || !H.near(t[0].r.top, t[1].r.top, 1) || !H.near(t[0].r.top, t[2].r.top, 1) || !(t[3].r.top >= t[0].r.bottom - 0.5) || !(t[0].r.left >= v.rail.r.right - 0.5))
+        say('the first voices sit at ' + t.map(function (x) { return H.px(x.r); }).join(' / ') + ', not three across beside the rail');
+      if (!t.length || t.some(function (x) { return !M.framed(x.pic, 96, M.DESK); })) say('the voices’ pictures are ' + t.map(function (x) { return x.pic ? H.px(x.pic) : 'none'; }).join(', ') + ', not at least 96 px tall and never wider than tall');
+      if (!v.nav) say('there are no arrows under the list');
+    };
+    try {
+      const song = await hbAudScene([], 4);
+      await atWideWidth(async function () {
+        /* CONTROL · the look off: today's audio browser, docked over the inspector, no rail and no search */
         await H.setLook(''); await sleep(150);
-        const off = read();
-        if (!(off.save.r.bottom <= off.first.top + 0.5)) throw new Error('CONTROL: with the look off Save this stack as a voice sits at ' + H.px(off.save.r) + ', not above the first voice at ' + H.px(off.first) + ' as today’s row, so the probe is not reading today’s Voice');
-        const miss = []; judge(off, T.INK.cutline, '', miss);
-        if (miss.length < 2) throw new Error('CONTROL: with the look off the probe passes today’s tiles as the look’s (' + miss.length + ' misses), so it cannot tell the two apart');
+        const off = read(await M.openCat(song, 'voice'));
+        if (off.b4r || off.rail || off.search) throw new Error('CONTROL: with the look off at 1280 the audio browser is ' + (off.b4r ? 'the B4r panel' : 'docked') + (off.rail ? ' with a rail' : '') + (off.search ? ' with a search' : '') + ', not today’s');
+        const miss = []; judge(off, '', miss);
+        if (miss.length < 3) throw new Error('CONTROL: with the look off the probe passes today’s browser as MVO2’s computer page (' + miss.length + ' misses), so it cannot tell the two apart');
+        await M.shut();
         for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + ' at 1280 wide: ';
           await H.setLook(lk); await sleep(150);
-          judge(read(), T.INK[lk], E.who(lk) + ' at 390 × 844: ', bad);
+          FM.selectLayer(song.id); FM.refreshAll(); await sleep(250);
+          const before = B.layout();
+          const view = await M.openCat(song, 'voice');
+          judge(read(view), who, bad);
+          if (lk === 'cutline') {
+            /* CONTROL: the audio tab's narrower panel put back (the class alone, no re-fit) is flagged */
+            document.body.classList.remove('fxb-b4r-wide');
+            try {
+              const m2 = []; judge(read(view), '', m2);
+              if (!m2.some(function (s) { return /^the panel is /.test(s); })) throw new Error('CONTROL: ' + who + 'the audio tab’s narrower panel is not flagged, so this reading cannot see the wider page');
+            } finally { document.body.classList.add('fxb-b4r-wide'); }
+          }
+          await M.shut(); await sleep(150);
+          const gone = B.diff(before, B.layout());
+          if (gone.length) bad.push(who + 'closing the browser from the Voice page left ' + gone.join('; '));
+          if (document.body.classList.contains('fxb-b4r-wide') || document.body.classList.contains('fxb-b4r-open')) bad.push(who + 'the panel’s classes stayed on the body after the browser closed');
+        }
+      }, 1280);
+    } finally {
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the audio effects categories EQ / Filter, Space / Stereo, Dynamics and Character on a 390 × 844 and a 440 × 956 phone and a computer 1280 wide are MEQ2’s, in Dark and in Light: each title with its count after it, the effects three across, none on a card, each picture the frame, at least 100 px tall and never wider than tall with 9 px corners in the hairline on the stage’s own ground with today’s glyph in its category’s colour, its name under it 12.5 px at 600 in the first ink and its star outlined in the third ink at the end of the name’s line; the arrows under them go from one to the next in place; on the computer the category rail beside them with that category marked (CONTROL: with the look off the same probe reads today’s gradient tiles and fails them; CONTROL: M1’s card put back round one tile is flagged)', { item: '1274', budgetMs: 240000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene;
+    const KEYS = ['eq', 'space', 'dyn', 'char'];
+    const read = function (view) {
+      const title = view.querySelector('.fxb-catview-title'), rail = view.querySelector('.afxb-rail');
+      const tiles = Array.from(view.querySelectorAll('.fxb-catview-scroll > .fxb-grid > .fxb-tile'));
+      return {
+        cat: view.dataset.cat, title: title ? { count: title.dataset.count || '', after: String(getComputedStyle(title, '::after').content), afterInk: getComputedStyle(title, '::after').color } : null,
+        rail: (rail && rail.getClientRects().length) ? Array.from(rail.querySelectorAll('.afxb-rail-btn.on')).map(function (b) { return b.dataset.cat; }) : null,
+        tiles: tiles.map(function (t) {
+          const th = t.querySelector(':scope > .fxb-thumb'), g = th && th.querySelector('svg'), nm = t.querySelector('.fxb-tile-name'), st = t.querySelector('.fxb-star');
+          const ts = getComputedStyle(t), hs = th ? getComputedStyle(th) : null, ns = nm ? getComputedStyle(nm) : null, ss = st ? getComputedStyle(st) : null;
+          return {
+            r: t.getBoundingClientRect(), bg: ts.backgroundColor, edgeW: ts.borderTopWidth, word: nm ? nm.textContent : '',
+            th: th ? { r: th.getBoundingClientRect(), rad: hs.borderTopLeftRadius, edgeW: hs.borderTopWidth, edge: hs.borderTopColor, bg: hs.backgroundColor, img: String(hs.backgroundImage), glyph: g ? getComputedStyle(g).color : '' } : null,
+            name: nm ? { r: nm.getBoundingClientRect(), size: ns.fontSize, weight: ns.fontWeight, ink: ns.color } : null,
+            star: st ? { r: st.getBoundingClientRect(), fill: ss.color, stroke: ss.webkitTextStrokeColor, on: st.classList.contains('on') } : null,
+          };
+        }),
+      };
+    };
+    const judge = function (v, ink, ink2, pc, who, into) {
+      const say = function (s) { into.push(who + v.cat + ': ' + s); }, n = M.count(v.cat);
+      if (!v.title || v.title.count !== String(n) || /^(none|normal)$/.test(v.title.after) || v.title.afterInk !== ink.t3) say('the title counts ' + (v.title ? E.q(v.title.count) + ' drawing ' + E.q(v.title.after) + ' in ' + v.title.afterInk : 'nothing') + ', not its ' + n + ' after it in the third ink');
+      if (v.tiles.length !== n) say(v.tiles.length + ' tiles, not its ' + n + ' effects');
+      const t = v.tiles;
+      if (t.length >= 4 && (!H.near(t[0].r.top, t[1].r.top, 1) || !H.near(t[0].r.top, t[2].r.top, 1) || !(t[3].r.top >= t[0].r.bottom - 0.5))) say('the first four sit at ' + t.slice(0, 4).map(function (x) { return H.px(x.r); }).join(' / ') + ', not three across');
+      t.forEach(function (x) {
+        const nm = E.q(x.word);
+        if (x.bg !== M.CLEAR || x.edgeW !== '0px') say(nm + ' sits on a card (' + x.bg + ' in a ' + x.edgeW + ' edge), not bare with its picture as the frame');
+        if (!x.th || !M.framed(x.th.r, 100, M.PHONE) || x.th.rad !== '9px' || x.th.edgeW !== '1px' || x.th.edge !== ink.line || x.th.bg !== ink2.stage || x.th.img !== 'none')
+          say(nm + '’s picture is ' + (x.th ? H.px(x.th.r) + ' with ' + x.th.rad + ' corners in a ' + x.th.edgeW + ' ' + x.th.edge + ' edge on ' + x.th.bg + ' painted ' + E.q(x.th.img).slice(0, 40) : 'missing') + ', not a frame at least 100 px tall and never wider than tall with 9 px corners in the hairline on the stage’s ground');
+        if (x.th && ink.cat[v.cat] && x.th.glyph !== ink.cat[v.cat]) say(nm + '’s glyph is drawn in ' + x.th.glyph + ', not its category’s ' + ink.cat[v.cat]);
+        if (!x.name || x.name.size !== '12.5px' || x.name.weight !== '600' || x.name.ink !== ink.t1 || !(x.th && x.name.r.top >= x.th.r.bottom - 0.5)) say(nm + '’s name is ' + (x.name ? x.name.size + ' at ' + x.name.weight + ' in ' + x.name.ink : 'missing') + ', not under its picture 12.5 px at 600 in the first ink');
+        if (!x.star || !x.th || !((x.star.r.top + x.star.r.bottom) / 2 >= x.th.r.bottom) || (!x.star.on && (x.star.fill !== M.CLEAR || x.star.stroke !== ink.t3)))
+          say(nm + '’s star is ' + (x.star ? H.px(x.star.r) + ' in ' + x.star.fill + ' outlined ' + x.star.stroke : 'missing') + ', not an outline in the third ink at the end of the name’s line');
+      });
+      if (pc && (!v.rail || v.rail.join(',') !== v.cat)) say('the rail marks ' + (v.rail ? (v.rail.join(', ') || 'nothing') : 'nothing (no rail)') + ', not ' + v.cat);
+    };
+    /* the four categories one after another, by the arrows under the list (as he pages them), each page read where it opens */
+    const walk = async function (song, ink, ink2, pc, who, into) {
+      let view = await M.openCat(song, KEYS[0]);
+      for (let i = 0; i < KEYS.length; i++) {
+        if (i) {
+          const next = view.querySelector('.afxb-catnav .afxb-catnav-btn:last-child');
+          attached(next, 'the arrow to the next category').click(); await sleep(350);
+          view = hb2TopView(M.root());
+          if (!view || view.dataset.cat !== KEYS[i]) { into.push(who + 'the arrow from ' + KEYS[i - 1] + ' opened ' + (view ? view.dataset.cat : 'nothing') + ', not ' + KEYS[i]); return null; }
+        }
+        judge(read(view), ink, ink2, pc, who, into);
+      }
+      return view;
+    };
+    try {
+      const song = await hbAudScene([], 4);
+      const sizes = M.SIZES.map(function (z) { return { z: z, run: function (fn) { return atSize921(z[0], z[1], fn); }, who: z.join(' × '), pc: false }; })
+        .concat([{ z: [1280], run: function (fn) { return atWideWidth(fn, 1280); }, who: '1280 wide', pc: true }]);
+      for (const s of sizes) {
+        await s.run(async function () {
+          /* CONTROL · the look off: today's gradient tiles, which the probe fails */
+          await H.setLook(''); await sleep(150);
+          const off = read(await M.openCat(song, 'eq'));
+          const miss = []; judge(off, T.INK.cutline, M.INK.cutline, s.pc, '', miss);
+          if (miss.length < 3) throw new Error('CONTROL: with the look off at ' + s.who + ' the probe passes today’s EQ / Filter tiles as MEQ2’s (' + miss.length + ' misses), so it cannot tell the two apart');
+          await M.shut();
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s.who + ': ';
+            await H.setLook(lk); await sleep(150);
+            const last = await walk(song, T.INK[lk], M.INK[lk], s.pc, who, bad);
+            if (last && lk === 'cutline' && !s.pc && s.z[0] === 390) {
+              /* CONTROL: M1's card put back round the page's first tile is flagged */
+              const t0 = last.querySelector('.fxb-catview-scroll > .fxb-grid > .fxb-tile'), st0 = t0.getAttribute('style');
+              t0.style.cssText = 'background:' + T.INK[lk].s2 + ';border:1px solid ' + T.INK[lk].line + ';border-radius:12px;padding:5px 5px 0';
+              try {
+                const m2 = []; judge(read(last), T.INK[lk], M.INK[lk], false, '', m2);
+                if (!m2.some(function (x) { return / sits on a card /.test(x); })) throw new Error('CONTROL: ' + who + 'M1’s card round a tile is not flagged, so this reading cannot see the old drawing');
+              } finally { if (st0 == null) t0.removeAttribute('style'); else t0.setAttribute('style', st0); }
+            }
+            await M.shut();
+          }
+        });
+      }
+    } finally {
+      await M.shut();
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the audio effects hold to hear on a 390 × 844 phone, in Dark and in Light: a press held on an EQ / Filter tile plays the clip with that effect on top of its own (nothing added to the clip, no history step), the tile wears the ring and the level bars and the canvas says Previewing with its name, on the first surface in the strong hairline at the canvas’s bottom right; letting go stops it all, adds nothing and leaves the browser open; a press the browser cancels stops it too; a tap still adds that effect and closes the browser (CONTROL: with the look off the same held press previews nothing and adds the effect, as today’s tap does; CONTROL: with the audition refusing the clip the held press previews nothing, which the reading flags, and still adds nothing)', { item: '1274', budgetMs: 120000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene;
+    const first = FM.audioFxRegistry.byCategory('eq')[0];
+    if (!first) throw new Error('setup: EQ / Filter has no effects');
+    const ids = [first.type], name = first.label;
+    const tileOf = function (view) { return view.querySelector('.fxb-catview-scroll > .fxb-grid > .fxb-tile'); };
+    let song = null;
+    const reset = function () { const L = FM.layerById(FM.scene, song.id); if (L) L.audioFx = []; if (FM.reconcileAudio) FM.reconcileAudio(); };
+    try {
+      song = await hbAudScene([], 4);
+      await atSize921(390, 844, async function () {
+        /* CONTROL · the look off: the same held press previews nothing, and its release adds the effect, as today's tap */
+        await H.setLook(''); await sleep(150);
+        let tile = tileOf(await M.openCat(song, 'eq'));
+        await M.holdDown(tile, 'the first EQ tile');
+        const offHeld = M.state(song);
+        await M.letGo(tile, 'the first EQ tile');
+        const offAfter = M.state(song);
+        if (offHeld.pv || offHeld.on || offAfter.fx.join('+') !== first.type) throw new Error('CONTROL: with the look off a held press ' + (offHeld.pv ? 'previewed ' + E1274q(offHeld.pv.name) : (offHeld.on ? 'played the clip' : 'previewed nothing')) + ' and left the clip with ' + (offAfter.fx.join('+') || 'nothing') + ', not today’s tap adding ' + first.type);
+        const miss = []; M.judgeHeld(offHeld, name, ids, [], null, T.INK.cutline, '', miss);
+        if (!miss.length) throw new Error('CONTROL: with the look off the reading passes a press that previews nothing as a held preview, so it cannot see one');
+        reset(); await M.shut();
+        for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + ' at 390 × 844: ';
+          await H.setLook(lk); await sleep(150);
+          let view = await M.openCat(song, 'eq');
+          tile = tileOf(view);
+          const seq0 = M.state(song).seq, stage = document.getElementById('stage').getBoundingClientRect();
+          await M.holdDown(tile, 'the first EQ tile');
+          const held = M.state(song);
+          M.judgeHeld(held, name, ids, [], seq0, T.INK[lk], who, bad);
+          if (held.pill && (Math.abs(held.pill.r.right - (stage.right - 10)) > 2 || Math.abs(held.pill.r.bottom - (stage.bottom - 14)) > 2))
+            bad.push(who + 'Previewing ' + name + ' sits at ' + H.px(held.pill.r) + ', not in the canvas’s bottom right corner, 10 px in and 14 up (the stage is ' + H.px(stage) + ')');
+          await M.letGo(tile, 'the first EQ tile');
+          M.judgeLetGo(M.state(song), name, [], seq0, who, bad);
+          /* a press the browser cancels (a scroll taking over) stops it too */
+          M.ptr(tile, 'pointerdown', 'the first EQ tile'); await sleep((FM.audioFxBrowser._holdMs || 380) + 280);
+          if (!M.state(song).pv) bad.push(who + 'a second held press on ' + name + ' previews nothing');
+          M.ptr(tile, 'pointercancel', 'the first EQ tile'); await sleep(150);
+          const cut = M.state(song);
+          if (cut.pv || cut.on || cut.pill || cut.held.length) bad.push(who + 'a held press the browser cancelled still ' + (cut.pv ? 'previews ' + E1274q(cut.pv.name) : (cut.on ? 'plays' : 'shows its preview')));
+          /* a tap still adds it, and closes the browser */
+          await sleep(300);
+          await M.tap(attached(tileOf(hb2TopView(M.root())), 'the first EQ tile'), 'the first EQ tile');
+          const tapped = M.state(song);
+          if (tapped.fx.join('+') !== first.type || tapped.open) bad.push(who + 'a tap on ' + name + ' left the clip with ' + (tapped.fx.join('+') || 'nothing') + (tapped.open ? ' and the browser open' : '') + ', not ' + first.type + ' added and the browser closed');
+          reset(); await M.shut();
+        }
+        /* CONTROL: with the audition refusing the clip (a muted one, say), a held press previews nothing, which the reading flags;
+           its release still adds nothing */
+        const d = Object.getOwnPropertyDescriptor(FM.audioFxLive, 'audition');
+        FM.audioFxLive.audition = function () { return 'silent'; };
+        try {
+          tile = tileOf(await M.openCat(song, 'eq'));
+          await M.holdDown(tile, 'the first EQ tile');
+          const refused = M.state(song);
+          await M.letGo(tile, 'the first EQ tile');
+          const after = M.state(song);
+          const m2 = []; M.judgeHeld(refused, name, ids, [], null, T.INK.light, '', m2);
+          if (!m2.length) throw new Error('CONTROL: with the audition refusing, the reading passes a held press that plays nothing as a preview, so it cannot see one');
+          if (after.fx.length) bad.push('Light at 390 × 844: a held press the audition refused still added ' + after.fx.join('+') + ' on its release');
+        } finally { Object.defineProperty(FM.audioFxLive, 'audition', d); }
+      });
+    } finally {
+      try { if (song) reset(); } catch (e) {}
+      await M.shut();
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the Voice page’s hold to hear on a 440 × 956 phone and a computer 1280 wide, in Dark and in Light: a press held on Robot plays the clip with Robot’s whole stack on top and says Previewing Robot, at the canvas’s bottom right corner on the phone and centred at its foot on the computer; letting go stops it and adds nothing; the browser closing while it is held stops it too; and a tap still puts the whole voice on (CONTROL: with the look off the same held press puts Robot on, as today’s tap; CONTROL: the preview moved off its place is flagged)', { item: '1274', budgetMs: 120000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey;
+    const robot = FM.audioVoices.get('robot');
+    if (!robot) throw new Error('setup: there is no Robot voice');
+    const ids = robot.stack.map(function (m) { return m.type; });
+    const robotOf = function (view) { return view.querySelector('.afxb-voice-tile[data-voice="robot"]'); };
+    let song = null, kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const reset = function () { const L = FM.layerById(FM.scene, song.id); if (L) L.audioFx = []; if (FM.reconcileAudio) FM.reconcileAudio(); };
+    /* where Previewing sits: the stage's bottom right corner on a phone (10 px in, 14 up), centred at its foot on a computer (8 up) */
+    const placed = function (pill, pc) {
+      const s = document.getElementById('stage').getBoundingClientRect();
+      if (!pill) return 'nowhere';
+      const ok = pc ? (Math.abs((pill.r.left + pill.r.right) / 2 - (s.left + s.right) / 2) <= 2 && Math.abs(pill.r.bottom - (s.bottom - 8)) <= 2)
+        : (Math.abs(pill.r.right - (s.right - 10)) <= 2 && Math.abs(pill.r.bottom - (s.bottom - 14)) <= 2);
+      return ok ? '' : home1255.px(pill.r) + ' on a stage at ' + home1255.px(s);
+    };
+    try {
+      song = await hbAudScene([], 4);
+      const sizes = [{ run: function (fn) { return atSize921(440, 956, fn); }, who: '440 × 956', pc: false }, { run: function (fn) { return atWideWidth(fn, 1280); }, who: '1280 wide', pc: true }];
+      for (const s of sizes) {
+        await s.run(async function () {
+          /* CONTROL · the look off: the same held press puts Robot on, as today's tap */
+          await H.setLook(''); await sleep(150);
+          let tile = robotOf(await M.openCat(song, 'voice'));
+          await M.holdDown(tile, 'Robot');
+          const offHeld = M.state(song);
+          await M.letGo(tile, 'Robot');
+          const offAfter = M.state(song);
+          if (offHeld.pv || offAfter.fx.join('+') !== ids.join('+')) throw new Error('CONTROL: with the look off at ' + s.who + ' a held press on Robot ' + (offHeld.pv ? 'previewed it' : 'previewed nothing') + ' and left the clip with ' + (offAfter.fx.join('+') || 'nothing') + ', not today’s tap putting on ' + ids.join('+'));
+          reset(); await M.shut();
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s.who + ': ';
+            await H.setLook(lk); await sleep(150);
+            tile = robotOf(await M.openCat(song, 'voice'));
+            if (!tile) { bad.push(who + 'the Voice page has no Robot'); continue; }
+            const seq0 = M.state(song).seq;
+            await M.holdDown(tile, 'Robot');
+            const held = M.state(song);
+            M.judgeHeld(held, 'Robot', ids, [], seq0, T.INK[lk], who, bad);
+            const off = placed(held.pill, s.pc);
+            if (held.pill && off) bad.push(who + 'Previewing Robot sits at ' + off + ', not ' + (s.pc ? 'centred at the canvas’s foot' : 'in its bottom right corner'));
+            if (held.pill && lk === 'cutline') {
+              /* CONTROL: the preview moved off its place is flagged */
+              const p = document.querySelector('#stage > .afxb-pvw'), st0 = p.getAttribute('style');
+              p.style.transform = 'translate(-60px, -60px)';
+              try { if (!placed(M.state(song).pill, s.pc)) throw new Error('CONTROL: ' + who + 'Previewing moved 60 px off its place is not flagged, so this reading cannot see where it sits'); }
+              finally { if (st0 == null) p.removeAttribute('style'); else p.setAttribute('style', st0); }
+            }
+            await M.letGo(tile, 'Robot');
+            M.judgeLetGo(M.state(song), 'Robot', [], seq0, who, bad);
+            /* the browser closing while Robot is held stops it */
+            M.ptr(tile, 'pointerdown', 'Robot'); await sleep((FM.audioFxBrowser._holdMs || 380) + 280);
+            if (!M.state(song).pv) bad.push(who + 'a second held press on Robot previews nothing');
+            FM.audioFxBrowser.close(); await sleep(200);
+            const shut = M.state(song);
+            if (shut.pv || shut.on || shut.pill || shut.held.length) bad.push(who + 'with the browser closed mid-hold the preview ' + (shut.on ? 'still plays' : 'still shows'));
+            M.ptr(document.body, 'pointerup', 'the page'); await sleep(900);
+            if (M.state(song).fx.length) bad.push(who + 'closing the browser mid-hold added ' + M.state(song).fx.join('+'));
+            /* a tap still puts the whole voice on, and closes the browser */
+            tile = robotOf(await M.openCat(song, 'voice'));
+            await M.tap(tile, 'Robot');
+            const tapped = M.state(song);
+            if (tapped.fx.join('+') !== ids.join('+') || tapped.open) bad.push(who + 'a tap on Robot left the clip with ' + (tapped.fx.join('+') || 'nothing') + (tapped.open ? ' and the browser open' : '') + ', not ' + ids.join('+') + ' with the browser closed');
+            reset(); await M.shut();
+          }
+        });
+      }
+    } finally {
+      try { if (song) reset(); } catch (e) {}
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the audio effects hold to hear reaches IU2’s recent audio effects in the inspector on a 390 × 844 phone, in Dark and in Light: a press held on the first recent audio effect plays the clip with it on top and says Previewing with its name, letting go stops it and adds nothing, and a tap still adds it (CONTROL: with the look off there is no recent row to hold, which the reading flags; CONTROL: with the audition refusing the clip the held press previews nothing, which the reading flags, and still adds nothing)', { item: '1274', budgetMs: 90000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), KEY = 'fm.afx.recents';
+    let kept = null, stored = false, o = null;
+    const recent = function () { return document.querySelector('#inspector .fx-recents .fx-recent'); };
+    try {
+      kept = localStorage.getItem(KEY);
+      await atSize921(390, 844, async function () {
+        o = FM.makeLayer('video', { name: 'Hold to hear probe 1274' });
+        o.start = 0; o.duration = 4; o.audioFx = [];
+        FM.scene.layers.push(o);
+        FM.media.set(o.id, { kind: 'video', el: document.createElement('video'), width: 640, height: 360, duration: 4, hasAudioTrack: true });   /* a clip with sound, so an audition can run on it */
+        FM.selectMode = false; FM.selectLayer(o.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+        const want = FM.audioFxRegistry.all().map(function (d) { return d.type; }).filter(function (id) { return FM.audioFxRegistry.supportsLayer(id, o); }).slice(0, 4);
+        if (!want.length) throw new Error('setup: no audio effect takes the probe clip');
+        localStorage.setItem(KEY, JSON.stringify(want)); stored = true;
+        const name = FM.audioFxRegistry.get(want[0]).label, song = { id: o.id };
+        const page = async function () { FM.inspector.openCategory('audiofx'); await sleep(300); FM.inspector.refresh(); await sleep(300); };
+        /* CONTROL · the look off: no recent row to hold */
+        await H.setLook(''); await sleep(150); await page();
+        if (recent()) throw new Error('CONTROL: with the look off the inspector draws recent audio effects, so the probe is not reading today’s page');
+        const miss = []; M.judgeHeld(M.state(song), name, [want[0]], [], null, T.INK.cutline, '', miss);
+        if (!miss.length) throw new Error('CONTROL: with the look off the reading finds a preview where there is no recent tile to hold, so it cannot see one');
+        for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + ' at 390 × 844: ';
+          await H.setLook(lk); await sleep(150); await page();
+          const tile = recent();
+          if (!tile) { bad.push(who + 'the inspector draws no recent audio effect to hold'); continue; }
+          const seq0 = M.state(song).seq;
+          await M.holdDown(tile, 'the first recent audio effect');
+          M.judgeHeld(M.state(song), name, [want[0]], [], seq0, T.INK[lk], who, bad);
+          await M.letGo(tile, 'the first recent audio effect');
+          const after = M.state(song);
+          if (after.pv || after.on || after.pill || after.held.length) bad.push(who + 'after ' + name + ' is let go its preview still ' + (after.on ? 'plays' : 'shows'));
+          if (after.fx.length) bad.push(who + 'letting ' + name + ' go added ' + after.fx.join('+') + ' to the clip');
+          if (lk === 'light') {
+            await page();
+            await M.tap(recent(), 'the first recent audio effect');
+            const tapped = M.state(song);
+            if (tapped.fx.join('+') !== want[0]) bad.push(who + 'a tap on ' + name + ' left the clip with ' + (tapped.fx.join('+') || 'nothing') + ', not ' + want[0]);
+            o.audioFx = []; if (FM.reconcileAudio) FM.reconcileAudio();
+          }
+        }
+        /* CONTROL: with the audition refusing the clip, a held recent previews nothing, which the reading flags */
+        await page();
+        const d = Object.getOwnPropertyDescriptor(FM.audioFxLive, 'audition');
+        FM.audioFxLive.audition = function () { return 'silent'; };
+        try {
+          const tile = recent();
+          if (!tile) throw new Error('setup: Light at 390 × 844: no recent audio effect to hold for the refused CONTROL');
+          await M.holdDown(tile, 'the first recent audio effect');
+          const refused = M.state(song);
+          await M.letGo(tile, 'the first recent audio effect');
+          const m2 = []; M.judgeHeld(refused, name, [want[0]], [], null, T.INK.light, '', m2);
+          if (!m2.length) throw new Error('CONTROL: with the audition refusing, the reading passes a held recent that plays nothing as a preview, so it cannot see one');
+          if (M.state(song).fx.length) bad.push('Light at 390 × 844: a held recent the audition refused still added ' + M.state(song).fx.join('+') + ' on its release');
+        } finally { Object.defineProperty(FM.audioFxLive, 'audition', d); }
+      });
+    } finally {
+      try { if (stored) { if (kept == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept); } } catch (e) {}
+      try {
+        if (o) {
+          o.audioFx = []; if (FM.reconcileAudio) FM.reconcileAudio();
+          try { FM.media.remove(o.id); } catch (e) {}
+          const i = FM.scene.layers.indexOf(o); if (i >= 0) FM.scene.layers.splice(i, 1);
+          FM.selectLayer(null); FM.refreshAll();
+        }
+      } catch (e) {}
+      try { FM.inspector.openCategory('home'); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the audio effects hover to hear on a computer 1280 wide, in Dark and in Light: a mouse that moves onto an EQ / Filter tile and rests there plays the clip with that effect on top and says Previewing with its name, as a hover; leaving the tile stops it; a mouse already resting where a tile is never starts one; moving on to another tile plays only that one; a click while it plays still adds it and closes the browser; and a touch never hovers (CONTROL: with the look off the same move and rest play nothing, which the reading flags; CONTROL: a real 6 px move after that rest does start one, so the resting reading can see a start)', { item: '1274', budgetMs: 120000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, T = textAudio1255, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene;
+    const regs = FM.audioFxRegistry.byCategory('eq');
+    if (regs.length < 3) throw new Error('setup: EQ / Filter has fewer than three effects');
+    const tilesOf = function (view) { return Array.from(view.querySelectorAll('.fxb-catview-scroll > .fxb-grid > .fxb-tile')); };
+    let song = null;
+    const reset = function () { const L = FM.layerById(FM.scene, song.id); if (L) L.audioFx = []; if (FM.reconcileAudio) FM.reconcileAudio(); };
+    try {
+      song = await hbAudScene([], 4);
+      await atWideWidth(async function () {
+        /* CONTROL · the look off: the same move onto a tile and rest play nothing, which the reading flags */
+        await H.setLook(''); await sleep(150);
+        let ts = tilesOf(await M.openCat(song, 'eq'));
+        M.moveOnto(ts[0], 'the first EQ tile'); await M.rest();
+        const off = M.state(song);
+        const miss = []; M.judgeHeld(off, regs[0].label, [regs[0].type], [], null, T.INK.cutline, '', miss);
+        if (!miss.length) throw new Error('CONTROL: with the look off a mouse resting on a tile reads as a preview, so the reading cannot see one');
+        M.leave(ts[0], 'the first EQ tile');
+        await M.shut();
+        for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + ' at 1280 wide: ';
+          await H.setLook(lk); await sleep(150);
+          ts = tilesOf(await M.openCat(song, 'eq'));
+          if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+          if (ts.length < 3) { bad.push(who + 'EQ / Filter shows ' + ts.length + ' tiles'); continue; }
+          const seq0 = M.state(song).seq;
+          /* a mouse that moves onto the first tile and rests plays it, as a hover */
+          M.moveOnto(ts[0], 'the first EQ tile'); await M.rest();
+          const a = M.state(song);
+          M.judgeHeld(a, regs[0].label, [regs[0].type], [], seq0, T.INK[lk], who, bad);
+          if (a.pv && a.pv.by !== 'hover') bad.push(who + 'the mouse’s rest on ' + regs[0].label + ' plays it as a ' + a.pv.by + ', not a hover');
+          /* leaving it stops it */
+          M.leave(ts[0], 'the first EQ tile'); await sleep(150);
+          M.judgeLetGo(M.state(song), regs[0].label, [], seq0, who + 'on leaving: ', bad);
+          /* a mouse already resting where the second tile is: its place is known first, then a move to that same place, and a rest */
+          const rb = ts[1].getBoundingClientRect(), bx = rb.left + rb.width / 2, by = rb.top + Math.min(rb.height / 2, 40);
+          M.moveAt(document.body, bx, by, 'the page'); M.moveAt(ts[1], bx, by, 'the second EQ tile'); await M.rest();
+          const still = M.state(song);
+          if (still.pv || still.on || still.held.length) bad.push(who + 'a mouse resting where ' + regs[1].label + ' is started ' + (still.pv ? E1274q(still.pv.name) : 'a sound') + ' without moving');
+          /* CONTROL: a real 6 px move there, then the rest, does start one */
+          M.moveAt(ts[1], bx + 6, by, 'the second EQ tile'); await M.rest();
+          const b = M.state(song);
+          if (!b.pv || b.pv.name !== regs[1].label) throw new Error('CONTROL: ' + who + 'a real 6 px move onto ' + regs[1].label + ' and a rest start ' + (b.pv ? E1274q(b.pv.name) : 'nothing') + ', so the resting reading above cannot see a start');
+          /* moving on to the third tile (no leave sent from the second) plays only the third */
+          M.moveOnto(ts[2], 'the third EQ tile'); await M.rest();
+          const c = M.state(song);
+          if (!c.pv || c.pv.name !== regs[2].label || c.held.length !== 1 || c.held[0] !== ts[2] || !c.on)
+            bad.push(who + 'moving from ' + regs[1].label + ' onto ' + regs[2].label + ' plays ' + (c.pv ? E1274q(c.pv.name) : 'nothing') + ' with ' + c.held.length + ' tiles held, not ' + regs[2].label + ' alone');
+          /* a click while it plays adds it and closes the browser, and nothing plays after */
+          attached(ts[2], 'the third EQ tile').click(); await sleep(300);
+          const added = M.state(song);
+          if (added.fx.join('+') !== regs[2].type || added.open || added.pv || added.on || added.pill)
+            bad.push(who + 'a click on ' + regs[2].label + ' while it played left the clip with ' + (added.fx.join('+') || 'nothing') + (added.open ? ', the browser open' : '') + (added.pv || added.on || added.pill ? ', and a sound still playing' : '') + ', not ' + regs[2].type + ' added with the browser closed and silent');
+          reset(); await M.shut();
+          /* a touch never hovers */
+          ts = tilesOf(await M.openCat(song, 'eq'));
+          M.moveOnto(ts[0], 'the first EQ tile', 'touch'); await M.rest();
+          const touch = M.state(song);
+          if (touch.pv || touch.on) bad.push(who + 'a touch moving onto ' + regs[0].label + ' and resting plays ' + (touch.pv ? E1274q(touch.pv.name) : 'a sound'));
+          await M.shut();
+        }
+      }, 1280);
+    } finally {
+      try { if (song) reset(); } catch (e) {}
+      await M.shut();
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the audio effects panel on a computer 1280 wide widens to a category’s page and narrows back on the panel’s own slide, in Dark and in Light: opening EQ / Filter plays the panel from where its right edge was and the stage from where the picture’s middle was, in the panel’s own 320 ms ease-out, and settles at the wider page; Back plays it the other way, painting what the panel uncovers at its left in its own surface; and the keys the boards draw as caps still work: ‘/’ puts the caret in the category’s search, Esc empties it, and Esc in the empty search closes the browser (CONTROL: with the look off the panel neither widens nor slides and ‘/’ puts the caret nowhere, which the reading flags; CONTROL: the slide finished at once reads as a jump)', { item: '1274', budgetMs: 120000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, B = b4r1255, bad = [], was = await E.enter(), saved = FM.scene;
+    const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)';
+    const wideW = function () { return Math.max(380, Math.min(540, document.documentElement.clientWidth * 0.375)); };
+    const slides = function () { return (document.getAnimations ? document.getAnimations() : []).filter(function (a) { return /^fxb-wide-/.test(String(a.id)); }); };
+    /* the moment a widen or a narrow starts: its two transforms paused at their first frame, the panel's right edge, the picture's
+       middle and the panel's shadow read there; the slide is then let run to its end */
+    const atStart = function () {
+      const s = slides(), root = M.root();
+      s.forEach(function (a) { try { a.pause(); a.currentTime = 0; } catch (e) {} });
+      const o = { n: s.length, ids: s.map(function (a) { return a.id; }).sort().join(','), timing: s.map(function (a) { const t = a.effect.getTiming(); return t.duration + ' ' + t.easing; }), right: root.getBoundingClientRect().right, mid: M.stageMid(), shadow: getComputedStyle(root).boxShadow, bg: getComputedStyle(root).backgroundColor };
+      s.forEach(function (a) { try { a.finish(); } catch (e) {} });
+      return o;
+    };
+    const judgeStart = function (o, right0, mid0, narrowing, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (o.n !== 2 || o.ids !== 'fxb-wide-panel,fxb-wide-stage') { say('the ' + (narrowing ? 'narrow' : 'widen') + ' plays ' + (o.ids || 'nothing') + ', not the panel’s and the stage’s slide'); return; }
+      if (o.timing.some(function (t) { return t !== '320 ' + EASE; })) say('the slide runs ' + o.timing.join(' and ') + ', not the panel’s own 320 ms ' + EASE);
+      if (Math.abs(o.right - right0) > 1.5) say('at its first frame the panel’s right edge is at ' + o.right.toFixed(1) + ', not where it was, ' + right0.toFixed(1) + ': it jumps');
+      if (Math.abs(o.mid - mid0) > 1.5) say('at its first frame the picture’s middle is at ' + o.mid.toFixed(1) + ', not where it was, ' + mid0.toFixed(1) + ': it jumps');
+      if (narrowing && (o.shadow.indexOf(o.bg) < 0 || !/\s-\d/.test(' ' + o.shadow.replace(o.bg, '')))) say('narrowing, the panel paints ' + E.q(o.shadow) + ' at its left, not its own surface ' + o.bg + ' over what it uncovers');
+    };
+    let song = null;
+    try {
+      song = await hbAudScene([], 4);
+      await atWideWidth(async function () {
+        const root = M.root();
+        /* CONTROL · the look off: no widen and no slide, and the slash key puts the caret nowhere */
+        await H.setLook(''); await sleep(150);
+        FM.audioFxBrowser.open(FM.layerById(FM.scene, song.id)); await sleep(500);
+        let r0 = root.getBoundingClientRect().right, m0 = M.stageMid();
+        attached(root.querySelector('.fxb-cats > .fxb-banner[data-cat="eq"]'), 'the EQ / Filter card').click();
+        const offStart = atStart(); await sleep(300);
+        const miss = []; judgeStart(offStart, r0, m0, false, '', miss);
+        if (!miss.length) throw new Error('CONTROL: with the look off the reading finds the panel’s slide, so it cannot tell a slide from none');
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', code: 'Slash', bubbles: true, cancelable: true }));
+        if (document.activeElement && /search/.test(String(document.activeElement.className))) throw new Error('CONTROL: with the look off the slash key put the caret in ' + document.activeElement.className + ', which today’s browser never does');
+        await M.shut();
+        for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + ' at 1280 wide: ';
+          await H.setLook(lk); await sleep(150);
+          FM.selectLayer(song.id); FM.refreshAll(); await sleep(200);
+          FM.audioFxBrowser.open(FM.layerById(FM.scene, song.id)); await sleep(500);
+          if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+          r0 = root.getBoundingClientRect().right; m0 = M.stageMid();
+          /* the widen: the tap on EQ / Filter, read at the slide's first frame (the layout is final under it already) */
+          attached(root.querySelector('.fxb-cats > .fxb-banner[data-cat="eq"]'), 'the EQ / Filter card').click();
+          judgeStart(atStart(), r0, m0, false, who + 'opening EQ / Filter: ', bad);
+          await sleep(200);
+          const w1 = root.getBoundingClientRect();
+          if (Math.abs(w1.width - wideW()) > 1.5 || Math.abs(w1.left) > 0.6) bad.push(who + 'the slide ends with the panel at ' + H.px(w1) + ', not the wider page ' + wideW().toFixed(1) + ' px wide at the left');
+          /* the keys: the slash key, then Esc twice */
+          const view = hb2TopView(root), input = view && view.querySelector('.afxb-csearch-input');
+          if (!input) bad.push(who + 'EQ / Filter has no search of its own');
+          else {
+            document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '/', code: 'Slash', bubbles: true, cancelable: true }));
+            if (document.activeElement !== input || input.value !== '') bad.push(who + 'the slash key put the caret in ' + (document.activeElement ? document.activeElement.tagName + '.' + document.activeElement.className : 'nothing') + ' with ' + E.q(input.value) + ' typed, not in the category’s empty search');
+            input.value = 'pass'; input.dispatchEvent(new Event('input', { bubbles: true })); await sleep(200);
+            input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); await sleep(120);
+            if (input.value !== '' || root.classList.contains('hidden')) bad.push(who + 'Esc in the search with a word in it ' + (root.classList.contains('hidden') ? 'closed the browser' : 'left ' + E.q(input.value)) + ', where it should empty the search first');
+          }
+          /* the narrow: Back, read at its first frame */
+          const r1 = root.getBoundingClientRect().right, m1 = M.stageMid();
+          attached(hb2TopView(root).querySelector('.fxb-catview-top .fxb-back'), 'the Back key').click();
+          judgeStart(atStart(), r1, m1, true, who + 'going back: ', bad);
+          await sleep(200);
+          const w2 = root.getBoundingClientRect();
+          if (Math.abs(w2.width - B.panelW(document.documentElement.clientWidth)) > 1.5) bad.push(who + 'back on the audio tab the panel is ' + H.px(w2) + ', not ' + B.panelW(document.documentElement.clientWidth).toFixed(1) + ' px wide');
+          if (lk === 'cutline') {
+            /* CONTROL: the slide finished at once reads as a jump */
+            r0 = root.getBoundingClientRect().right; m0 = M.stageMid();
+            attached(root.querySelector('.fxb-cats > .fxb-banner[data-cat="eq"]'), 'the EQ / Filter card').click();
+            slides().forEach(function (a) { try { a.finish(); } catch (e) {} });
+            const jumped = []; judgeStart(atStart(), r0, m0, false, '', jumped);
+            if (!jumped.length) throw new Error('CONTROL: ' + who + 'with the slide finished at once the reading still finds it, so it cannot see a jump');
+            await sleep(200);
+            attached(hb2TopView(root).querySelector('.fxb-catview-top .fxb-back'), 'the Back key').click(); await sleep(450);
+          }
+          /* Esc in the empty search closes the browser */
+          attached(root.querySelector('.fxb-cats > .fxb-banner[data-cat="eq"]'), 'the EQ / Filter card').click(); await sleep(450);
+          const input2 = hb2TopView(root).querySelector('.afxb-csearch-input');
+          input2.focus();
+          input2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); await sleep(300);
+          if (!root.classList.contains('hidden')) bad.push(who + 'Esc in the empty search left the browser open');
+          await M.shut();
+        }
+      }, 1280);
+    } finally {
+      await M.shut();
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the audio effects wake the sound in the tap that opens a category and on a hold’s release, on a 390 × 844 phone: with the audio context suspended or interrupted, the tap on the EQ / Filter card calls its resume() inside that tap; with it interrupted when a held tile is let go, the release calls it (CONTROL: with the context running neither calls it, so the spy counts only real calls; CONTROL: a cancelled press does not call it, a cancel being no user activation; CONTROL: with the look off the tap calls nothing, as today)', { item: '1274', budgetMs: 90000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene;
+    /* the one context, seen through a spy: its state is the test's to set and its resume() is counted; every other part is the
+       real context's (made here if the suite has none yet), so an audition runs on it as ever */
+    const real = FM.audioCtx(), spy = { n: 0, state: 'running' };
+    const fake = new Proxy(real, { get: function (t, k) {
+      if (k === 'state') return spy.state;
+      if (k === 'resume') return function () { spy.n++; return Promise.resolve(); };
+      const v = t[k]; return typeof v === 'function' ? v.bind(t) : v;
+    } });
+    const d = Object.getOwnPropertyDescriptor(FM, 'audioCtx');
+    let song = null;
+    const card = function () { return attached(M.root().querySelector('.fxb-cats > .fxb-banner[data-cat="eq"]'), 'the EQ / Filter card'); };
+    const openMain = async function () { await M.shut(); FM.audioFxBrowser.open(FM.layerById(FM.scene, song.id)); await sleep(500); };
+    const tileOf = function () { return attached(hb2TopView(M.root()).querySelector('.fxb-catview-scroll > .fxb-grid > .fxb-tile'), 'the first EQ tile'); };
+    try {
+      song = await hbAudScene([], 4);
+      FM.audioCtx = function () { return fake; };
+      await atSize921(390, 844, async function () {
+        /* CONTROL · the look off: the tap calls nothing, as today */
+        await H.setLook(''); await sleep(150);
+        spy.state = 'suspended'; await openMain();
+        spy.n = 0; card().click();
+        if (spy.n) throw new Error('CONTROL: with the look off the tap on EQ / Filter called resume() ' + spy.n + ' times, which today’s tap never does, so the reading is not reading this tap');
+        await sleep(300);
+        await H.setLook('cutline'); await sleep(150);
+        /* the tap that opens a category resumes the context, inside the tap, whenever it is not running */
+        for (const st of ['suspended', 'interrupted']) {
+          spy.state = st; await openMain();
+          spy.n = 0; card().click();
+          const n = spy.n;   // read inside the same turn as the tap: nothing has awaited since
+          if (n < 1) bad.push('Dark at 390 × 844: with the context ' + st + ' the tap on EQ / Filter called resume() ' + n + ' times inside the tap, not at least once');
+          await sleep(300);
+        }
+        /* CONTROL: running, the tap calls nothing */
+        spy.state = 'running'; await openMain();
+        spy.n = 0; card().click();
+        if (spy.n) throw new Error('CONTROL: with the context running the tap called resume() ' + spy.n + ' times, so the spy counts calls that are not the wake');
+        await sleep(400);
+        /* a hold's release resumes it when it was left interrupted */
+        let tile = tileOf();
+        spy.state = 'running';
+        M.ptr(tile, 'pointerdown', 'the first EQ tile'); await sleep((FM.audioFxBrowser._holdMs || 380) + 280);
+        spy.state = 'interrupted'; spy.n = 0;
+        M.ptr(tile, 'pointerup', 'the first EQ tile');
+        const onUp = spy.n;
+        if (document.contains(tile)) tile.click();
+        await sleep(200);
+        if (onUp < 1) bad.push('Dark at 390 × 844: with the context interrupted the release of a held tile called resume() ' + onUp + ' times, not at least once');
+        /* CONTROL: running at the release, nothing is called */
+        tile = tileOf();
+        spy.state = 'running';
+        M.ptr(tile, 'pointerdown', 'the first EQ tile'); await sleep((FM.audioFxBrowser._holdMs || 380) + 280);
+        spy.n = 0; M.ptr(tile, 'pointerup', 'the first EQ tile');
+        if (spy.n) throw new Error('CONTROL: with the context running the release called resume() ' + spy.n + ' times, so the spy counts calls that are not the wake');
+        if (document.contains(tile)) tile.click();
+        await sleep(200);
+        /* CONTROL: a cancelled press, interrupted, calls nothing (a cancel is no user activation) */
+        tile = tileOf();
+        M.ptr(tile, 'pointerdown', 'the first EQ tile'); await sleep((FM.audioFxBrowser._holdMs || 380) + 280);
+        spy.state = 'interrupted'; spy.n = 0;
+        M.ptr(tile, 'pointercancel', 'the first EQ tile');
+        if (spy.n) bad.push('Dark at 390 × 844: a cancelled press called resume() ' + spy.n + ' times; a cancel is no user activation, so it must leave the context for the next real release');
+        await sleep(200);
+      });
+    } finally {
+      Object.defineProperty(FM, 'audioCtx', d);
+      try { const L = song && FM.layerById(FM.scene, song.id); if (L) { L.audioFx = []; if (FM.reconcileAudio) FM.reconcileAudio(); } } catch (e) {}
+      await M.shut();
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* ═══ #1274 · ROW 174: THE 52 AUDIO PICTURES ON THE KIT (1255-PICKS row 174, his 21 Nov words: "audio menus should be the same as
+   * visual effects just with the new icons u designed"). fx-pics/tiles-aud-1.js to tiles-aud-3.js are drawn by js/fx-thumbs.js on the
+   * visual pictures' one clock, each kept under 'aud:' and its id (an audio effect's type, a shipped voice's id), and every audio tile
+   * mounts its own over its glyph (FM.fxThumbs.mountAudio): the audio browser's strips, its category pages and the Voice page, and
+   * IU2's recent audio effects in the inspector. In both looks, as the visual effects' pictures are. */
+  test('1255 editor · under the new look the audio effects tiles wear the kit’s own pictures wherever audio effects are offered, in Dark and in Light and with the look off too, on a 390 × 844 phone: the audio browser’s Featured strip and its Recents and Faves, every category page and the Voice page, and under the look the inspector’s audio tab’s Recents; each tile a canvas over its glyph mounted for its own picture (an effect’s type, a voice’s id), and every one on screen painted with it (CONTROL: a tile with its canvas taken out, today’s glyph alone, is flagged; CONTROL: with the pictures switched off the same page’s tiles are left unpainted, which the reading flags)', { item: '1274', budgetMs: 240000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, T = FM.fxThumbs, bad = [], was = await E.enter(), saved = FM.scene;
+    if (!T || !T.mountAudio || !T._pics || !T._picsLoad || !T._picsEnabled) throw new Error('setup: js/fx-thumbs.js has no mountAudio, _pics, _picsLoad or _picsEnabled');
+    const KEYS = ['fm.afx.recents', 'fm.afx.fav'], kept = {};
+    KEYS.forEach(function (k) { try { kept[k] = localStorage.getItem(k); } catch (e) {} });
+    const typeOf = function (label) { const r = FM.audioFxRegistry.all().filter(function (x) { return x.label === label; })[0]; return r ? r.type : null; };
+    /* a real piece of EL on screen: its box cut by every ancestor that clips it (a list's scroll, the pager, the sheet) and by the
+       window, as the pictures' own IntersectionObserver cuts it (js/fx-thumbs.js builds a picture once a tile showing it is on screen) */
+    const seen = function (el) {
+      const r = el.getBoundingClientRect();
+      let x0 = r.left, y0 = r.top, x1 = r.right, y1 = r.bottom;
+      for (let a = el.parentElement; a && a !== document.body && a !== document.documentElement; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+        const q = a.getBoundingClientRect();
+        if (cs.overflowX !== 'visible') { x0 = Math.max(x0, q.left); x1 = Math.min(x1, q.right); }
+        if (cs.overflowY !== 'visible') { y0 = Math.max(y0, q.top); y1 = Math.min(y1, q.bottom); }
+      }
+      x0 = Math.max(x0, 0); y0 = Math.max(y0, 0); x1 = Math.min(x1, document.documentElement.clientWidth); y1 = Math.min(y1, document.documentElement.clientHeight);
+      return x1 - x0 >= 12 && y1 - y0 >= 12;
+    };
+    /* every tile under SCOPE matching SEL: what it offers (an effect's type, a voice's id), the kit picture its frame holds, and
+       whether that picture is on screen; his own voices (none in the library) are left out */
+    const tilesOf = function (scope, sel) {
+      return Array.from(scope.querySelectorAll(sel)).filter(function (t) { return !t.closest('.afxb-voice-mine'); }).map(function (t) {
+        const fr = t.querySelector(':scope > .fxb-thumb'), k = M.kitOf(fr);
+        return { what: t.dataset.voice || t.dataset.fx || t.title, id: t.dataset.voice || t.dataset.fx || typeOf(t.title), k: k, on: seen(k ? k.cv : (fr || t)) };
+      });
+    };
+    /* NEED: a page that must show some of its tiles (a category page covers the sheet; a strip may sit below the fold) */
+    const judge = function (list, where, who, into, need) {
+      const say = function (s) { into.push(who + where + ': ' + s); };
+      if (!list.length) { say('no tiles to read'); return; }
+      list.forEach(function (x) {
+        if (!x.id) { say(E.q(x.what) + ' names no audio effect or voice'); return; }
+        if (!x.k) { say(E.q(x.what) + ' holds no picture canvas, only its glyph'); return; }
+        if (x.k.key !== 'aud:' + x.id) { say(E.q(x.what) + ' holds a canvas for ' + E.q(x.k.key || 'nothing') + ', not for its own kit picture aud:' + x.id); return; }
+        if (x.on && (!x.k.ready || x.k.shown !== 'aud:' + x.id)) say(E.q(x.what) + ' is on screen and its canvas is ' + (x.k.ready ? 'painted with ' + E.q(x.k.shown || 'something else') : 'not painted') + ', not painted with its kit picture');
+      });
+      if (need && !list.some(function (x) { return x.on; })) say('not one tile is on screen to be seen painted');
+    };
+    /* the reading once every tile on screen is painted (a picture is built when a tile showing it comes on screen, a few a frame), or
+       as it stands after MS: the very reading that passed, so a strip that moves on between two readings cannot slip one in */
+    const settled = async function (fn, ms) {
+      let last = fn();
+      await until1253(function () { last = fn(); return last.every(function (x) { return !x.on || (x.k && x.k.ready); }); }, ms || 5000);
+      return last;
+    };
+    let song = null;
+    try {
+      song = await hbAudScene([], 4);
+      const L = FM.layerById(FM.scene, song.id), regs = FM.audioFxRegistry.all().filter(function (r) { return FM.audioFxRegistry.supportsLayer(r.type, L); });
+      if (regs.length < 6) throw new Error('setup: only ' + regs.length + ' audio effects take the song');
+      localStorage.setItem('fm.afx.recents', JSON.stringify(regs.slice(0, 4).map(function (r) { return r.type; })));
+      localStorage.setItem('fm.afx.fav', JSON.stringify(regs.slice(4, 6).map(function (r) { return r.type; })));
+      await atSize921(390, 844, async function () {
+        const root = M.root();
+        for (const lk of ['', 'cutline', 'light']) {
+          const who = E.who(lk) + ' at 390 × 844: ';
+          await H.setLook(lk); await sleep(150);
+          await M.shut();
+          FM.audioFxBrowser.open(FM.layerById(FM.scene, song.id)); await sleep(500);
+          await T._picsLoad();   // the pictures the first tile asked for (a load already made hands back at once)
+          judge(await settled(function () { return tilesOf(root, '.fxb-featured .fxb-card'); }, 8000), 'the Featured strip', who, bad, false);
+          judge(await settled(function () { return tilesOf(root, '.fxb-pager .fxb-tile'); }), 'Recents and Faves', who, bad, false);
+          for (const key of ['eq', 'space', 'dyn', 'char', 'voice']) {
+            const view = await M.openCat(song, key);
+            judge(await settled(function () { return tilesOf(view, '.fxb-catview-scroll .fxb-tile'); }), 'the ' + key + ' page', who, bad, true);
+          }
+          await M.shut();
+          if (!lk) continue;   // IU2's Recents are the look's alone
+          FM.selectLayer(song.id); FM.inspector.openCategory('audiofx'); await sleep(300); FM.inspector.refresh(); await sleep(300);
+          const ins = document.getElementById('inspector');
+          if (!ins) throw new Error('setup: the editor has no #inspector');
+          judge(await settled(function () { return tilesOf(ins, '.fx-recents .fx-recent'); }), 'the inspector’s audio tab', who, bad, false);
+          try { FM.inspector.openCategory('home'); } catch (e) {}
+        }
+        /* CONTROL: a tile with its picture canvas taken out (today's tile, the glyph alone) is flagged */
+        const view = await M.openCat(song, 'eq');
+        await settled(function () { return tilesOf(view, '.fxb-catview-scroll .fxb-tile'); });
+        const cv = view.querySelector('.fxb-catview-scroll .fxb-tile > .fxb-thumb > canvas.fxb-thumb-cv');
+        if (!cv) throw new Error('setup: the EQ / Filter page has no picture canvas to take out');
+        const host = cv.parentNode;
+        cv.remove();
+        try {
+          const m1 = []; judge(tilesOf(view, '.fxb-catview-scroll .fxb-tile'), 'the eq page', '', m1, true);
+          if (!m1.some(function (s) { return /holds no picture canvas/.test(s); })) throw new Error('CONTROL: a tile with its picture canvas taken out is not flagged, so the reading cannot see a tile left with its glyph alone');
+        } finally { host.appendChild(cv); }
+        await M.shut();
+        /* CONTROL: with the pictures switched off (the suite's own switch) the same page's tiles are left unpainted, which is flagged */
+        const was1 = T._picsEnabled(false);
+        try {
+          const off = await M.openCat(song, 'eq');
+          await sleep(600);
+          const m2 = []; judge(tilesOf(off, '.fxb-catview-scroll .fxb-tile'), 'the eq page', '', m2, true);
+          if (!m2.some(function (s) { return /not painted/.test(s); })) throw new Error('CONTROL: with the pictures switched off the reading still finds the EQ / Filter tiles on screen painted with their kit pictures, so it cannot see a tile left unpainted');
+        } finally { T._picsEnabled(was1); await M.shut(); }
+      });
+    } finally {
+      await M.shut();
+      try { FM.inspector.openCategory('home'); } catch (e) {}
+      KEYS.forEach(function (k) { try { if (kept[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, kept[k]); } catch (e) {} });
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1255 editor · under the new look the audio effects pictures are all mapped: the kit’s 52 audio pictures (the 36 effects and the 16 voices) each load under its own aud: key, every audio effect and every shipped voice has one, and not one of them is listed as unmapped (CONTROL: one held out of the load is flagged as missing)', { item: '1274', budgetMs: 90000 }, async function () {
+    const T = FM.fxThumbs;
+    if (!T || !T._pics || !T._picsLoad || !T._picsReset || !T._picsHold || !T._picAudioKey) throw new Error('setup: js/fx-thumbs.js has no _pics, _picsLoad, _picsReset, _picsHold or _picAudioKey');
+    /* the library as its files hold it, loaded straight from fx-pics/ in a frame of its own, never through the app's loader */
+    const o = await picOracle1253();
+    const read = function () {
+      const info = T._pics();
+      return { info: info, mapped: new Set(info.ids.filter(function (x) { return /^aud:/.test(x.type); }).map(function (x) { return x.type.slice(4); })) };
+    };
+    const judge = function (v, into) {
+      const lib = Array.from(o.byId.keys()).filter(function (id) { return !!T._picAudioKey(id); });
+      if (lib.length !== 52) into.push('the kit’s files hold ' + lib.length + ' audio pictures, not 52');
+      const missing = lib.filter(function (id) { return !v.mapped.has(id); });
+      if (missing.length) into.push(missing.length + ' audio picture(s) did not load under their aud: key: ' + missing.join(', '));
+      const unmapped = lib.filter(function (id) { return v.info.unmapped.indexOf(id) >= 0; });
+      if (unmapped.length) into.push(unmapped.length + ' audio picture(s) are listed as unmapped: ' + unmapped.join(', '));
+      const types = FM.audioFxRegistry.all().map(function (r) { return r.type; }).filter(function (t) { return !v.mapped.has(t); });
+      if (types.length) into.push(types.length + ' audio effect(s) have no picture: ' + types.join(', '));
+      const voices = FM.audioVoices.all().map(function (x) { return x.id; }).filter(function (id) { return !v.mapped.has(id); });
+      if (voices.length) into.push(voices.length + ' voice(s) have no picture: ' + voices.join(', '));
+    };
+    try {
+      await T._picsLoad();
+      const bad = []; judge(read(), bad);
+      if (bad.length) throw new Error(bad.join(' · '));
+      /* CONTROL: Reverb held out of a fresh load is flagged as missing */
+      T._picsHold('reverb', 'the 1274 CONTROL'); T._picsReset(); await T._picsLoad();
+      const miss = []; judge(read(), miss);
+      if (!miss.some(function (s) { return /reverb/.test(s); })) throw new Error('CONTROL: with Reverb held out of the load the reading still finds every audio picture mapped, so it cannot see one missing');
+    } finally {
+      T._picsHold('reverb'); T._picsReset();
+      try { await T._picsLoad(); } catch (e) {}
+      o.done();
+    }
+  });
+
+  test('1255 editor · under the new look the Voice page’s Radio wears the kit’s own picture of it, with the tab that names the AM band its stack is set to, on a 390 × 844 phone: once on screen Radio’s tile is painted with the kit picture aud:radio, and that picture writes the band its own stack plays (CONTROL: Stadium’s picture mounted in Radio’s tile is flagged; CONTROL: Stadium’s picture writes PA and not the band, so the reading tells one picture’s words from another’s)', { item: '1274', budgetMs: 90000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, T = FM.fxThumbs, was = await E.enter(), saved = FM.scene;
+    if (!T || !T.mountAudio || !T._picDrawNow || !T._picsLoad) throw new Error('setup: js/fx-thumbs.js has no mountAudio, _picDrawNow or _picsLoad');
+    /* the band, worked out from Radio's own stack (its Telephone at style 1), as the Voice page's reading works out every tab */
+    const rv = FM.audioVoices.all().filter(function (x) { return x.id === 'radio'; })[0], band = rv ? M.badge(rv) : null;
+    if (!band) throw new Error('setup: ' + (rv ? 'Radio’s stack is no longer set to the band its picture draws' : 'there is no Radio voice'));
+    const judge = function (x, into) {
+      if (!x || x.key !== 'aud:radio' || !x.ready || x.shown !== 'aud:radio')
+        into.push('Radio’s tile holds ' + (x ? 'the canvas for ' + E.q(x.key || 'nothing') + (x.ready ? ' painted with ' + E.q(x.shown || 'something else') : ', not painted') : 'no picture canvas') + ', not the kit picture aud:radio painted');
+    };
+    try {
+      const song = await hbAudScene([], 4);
+      await atSize921(390, 844, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const view = await M.openCat(song, 'voice');
+        await T._picsLoad();
+        const tile = view.querySelector('.afxb-voice-tile[data-voice="radio"]'), sc = view.querySelector('.fxb-catview-scroll');
+        if (!tile || !sc) throw new Error('setup: the Voice page has no Radio, or no list');
+        /* Radio brought to the middle of the list by the list's own scroll, where its picture is built */
+        sc.scrollTop += (tile.getBoundingClientRect().top - sc.getBoundingClientRect().top) - (sc.clientHeight - tile.getBoundingClientRect().height) / 2;
+        await sleep(100);
+        const k = function () { return M.kitOf(tile.querySelector(':scope > .fxb-thumb')); };
+        await until1253(function () { const x = k(); return !!(x && x.ready && x.shown === 'aud:radio'); }, 8000);
+        const bad = []; judge(k(), bad);
+        const tabs = M.tabsOf('aud:radio');
+        if (!tabs || !tabs.has(band)) bad.push('Radio’s picture writes ' + (tabs ? Array.from(tabs).map(E.q).join(', ') || 'nothing' : '(no such picture loaded)') + ', not ' + E.q(band) + ', the band its own stack plays');
+        if (bad.length) throw new Error(bad.join(' · '));
+        /* CONTROL: Stadium's picture mounted in Radio's tile is flagged */
+        const cv = k().cv;
+        T.mountAudio(cv, 'stadium');
+        try {
+          await until1253(function () { const x = k(); return !!(x && x.shown === 'aud:stadium'); }, 4000);
+          const m1 = []; judge(k(), m1);
+          if (!m1.length) throw new Error('CONTROL: Stadium’s picture in Radio’s tile is not flagged, so the reading cannot see a tile wearing another picture');
+        } finally { T.mountAudio(cv, 'radio'); }
+        /* CONTROL: Stadium's picture writes PA and not the band */
+        const st = M.tabsOf('aud:stadium');
+        if (!st || !st.has('PA') || st.has(band)) throw new Error('CONTROL: Stadium’s picture writes ' + (st ? Array.from(st).map(E.q).join(', ') || 'nothing' : '(no such picture loaded)') + ', not PA without ' + E.q(band) + ', so the reading cannot tell one picture’s words from another’s');
+      });
+    } finally {
+      await M.shut();
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    } finally { _isoK.put(); }
+  });
+
+  /* Held still (reduce motion, or the suite's _picsStill) no frame loop runs, and a tile let go of while off screen is not built
+     for (picMakePump). A visual tile shows its live frame meanwhile; an audio tile has none, only its glyph. So when the same
+     picture is built through another tile and the first one then comes on screen, the observer paints it (js/fx-thumbs.js). */
+  test('1255 editor · under the new look the audio effects pictures held still (as under reduce motion) still reach a tile that comes on screen after its picture was built through another tile showing it: that tile is painted with the picture as it arrives, not left on its glyph (CONTROL: the tile on screen gets its picture; CONTROL: until it arrives the other tile is unpainted, so the case is real)', { item: '1274', budgetMs: 60000 }, async function () {
+    const T = FM.fxThumbs;
+    if (!T || !T.mountAudio || !T._picsStill || !T._picsReset || !T._picsLoad || !T._pics) throw new Error('setup: js/fx-thumbs.js has no mountAudio, _picsStill, _picsReset, _picsLoad or _pics');
+    const was = T._picsStill(true);   /* still: the frame loop never runs, so only a mount, a build or the observer paints */
+    const hOn = host1253(0), hOff = host1253(4000);
+    const made = function (k) { const x = T._pics().ids.filter(function (i) { return i.type === k; })[0]; return !!(x && x.made); };
+    try {
+      T._picsReset(); await T._picsLoad();
+      if (made('aud:reverb')) throw new Error('setup: Reverb’s picture was already built straight after a fresh load');
+      /* a Reverb tile 4000 px below the screen first: nothing is built for it, and the builder lets it go */
+      const off = tileCanvas1253(hOff);
+      T.mountAudio(off, 'reverb');
+      await sleep(400);
+      if (made('aud:reverb')) throw new Error('setup: Reverb’s picture was built while its only tile sat 4000 px below the screen');
+      /* then a second Reverb tile on screen, which the picture is built through */
+      const on = tileCanvas1253(hOn);
+      T.mountAudio(on, 'reverb');
+      if (!(await until1253(function () { return on.classList.contains('ready') && made('aud:reverb'); }, 10000))) throw new Error('CONTROL: the Reverb tile on screen never got its picture');
+      await sleep(300);
+      if (off.classList.contains('ready')) throw new Error('CONTROL: the Reverb tile below the screen was painted before it came on screen, so the case this test is for did not arise');
+      hOff.style.top = '60px';
+      if (!(await until1253(function () { return off.classList.contains('ready'); }, 4000))) throw new Error('the Reverb tile that came on screen after its picture was built through another tile was never painted with it (pictures held still): it is left on its glyph');
+    } finally {
+      hOn.remove(); hOff.remove(); T.stopAll();
+      T._picsStill(was);
+    }
+  });
+
+  /* A picture that throws is not shown (#1253's rule). A visual tile then gets the live render; a sound has none, so picBreak's
+     re-mount of an audio tile (mountKey with its 'aud:' key) goes back to the audio mount and the tile is its glyph again: without
+     that, the generation queue would render an unknown effect and paint the visual effects' generic sample over it. */
+  test('1255 editor · under the new look the audio effects picture that throws leaves its tile on its glyph, never a live render: Reverb’s picture made to throw is listed as broken and its tile on screen stays unpainted, kept for its own picture, not painted with the visual effects’ generic sample (CONTROL: the same tile with the picture whole is painted with it)', { item: '1274', budgetMs: 60000 }, async function () {
+    const T = FM.fxThumbs;
+    if (!T || !T.mountAudio || !T._picsReset || !T._picsLoad || !T._pics) throw new Error('setup: js/fx-thumbs.js has no mountAudio, _picsReset, _picsLoad or _pics');
+    const h = host1253(0), wrapped = [];
+    const unwrap = function () { wrapped.splice(0).forEach(function (w) { if (w[1]) Object.defineProperty(w[0], 'make', w[1]); else delete w[0].make; }); };
+    try {
+      /* CONTROL: with the picture whole the tile is painted with it */
+      T._picsReset(); await T._picsLoad();
+      const ok = tileCanvas1253(h);
+      T.mountAudio(ok, 'reverb');
+      if (!(await until1253(function () { return ok.classList.contains('ready') && ok._fxPic === 'aud:reverb'; }, 10000))) throw new Error('CONTROL: the Reverb tile with its picture whole was never painted with it');
+      ok.remove();
+      /* Reverb's picture made to throw at its first draw, on a fresh load (the tile files run again, so the wrap is on the loaded one) */
+      T._picsReset(); await T._picsLoad();
+      const Tl = (window.FX_TILES || []).filter(function (x) { return x && String(x.id) === 'reverb'; }).pop();
+      if (!Tl) throw new Error('setup: the loaded pictures hold no Reverb');
+      wrapped.push([Tl, Object.getOwnPropertyDescriptor(Tl, 'make')]);
+      Tl.make = function () { return function () { throw new Error('the 1274 probe: a picture that throws'); }; };
+      const cv = tileCanvas1253(h);
+      T.mountAudio(cv, 'reverb');
+      if (!(await until1253(function () { return !!T._pics().broken.reverb; }, 10000))) throw new Error('setup: Reverb’s picture made to throw was never listed as broken');
+      /* time for a live render to land, if one was asked for */
+      await until1253(function () { return cv.classList.contains('ready'); }, 4000);
+      if (cv.classList.contains('ready')) throw new Error('Reverb’s tile, its picture broken, is painted (' + (cv._fxPic ? 'with ' + E1274q(cv._fxPic) : 'by the visual effects’ live render, their generic sample') + '), not left on its glyph');
+      if (cv._fxType !== 'aud:reverb') throw new Error('Reverb’s tile was re-mounted as ' + E1274q(cv._fxType) + ', not kept for its own picture');
+    } finally {
+      unwrap(); h.remove(); T.stopAll();
+      T._picsReset(); try { await T._picsLoad(); } catch (e) {}
+    }
+  });
+
+  /* His own saved voices (the logger, 4 Dec 00:53: the 52 pictures stay on and off the look, so no glyph may sit among them): the
+     board's My voice drawing in both looks, its badge the pitch his stack is built round. */
+  test('1255 editor · under the new look the Voice page draws his own saved voice with the board’s My voice drawing with the look off too, on a 390 × 844 phone: with the look off and in Dark his voice wears that drawing, filling a square frame (with the look off, at least today’s 62 px; in Dark, at least the board’s 100), with the badge of the pitch his stack is built round whole inside the frame, and no voice tile shows a glyph alone (CONTROL: today’s tint and glyph put back in his tile are flagged)', { item: '1274', budgetMs: 90000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey, NAME = 'Probe 1274 voice';
+    let kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const chip = FM.audioVoices.all().filter(function (x) { return x.id === 'chipmunk'; })[0], BADGE = chip ? M.badge(chip) : null;
+    if (!BADGE) throw new Error('setup: Chipmunk’s stack no longer gives a pitch badge to save his voice from');
+    /* his tile, its frame, the drawing in it (and what its badge says), and every voice tile left with a glyph and no picture */
+    const read = function (view) {
+      const t = view.querySelector('.afxb-voice-mine .afxb-voice-tile'), pic = t && t.querySelector(':scope > .afxb-pic'), svg = pic && pic.querySelector(':scope > svg');
+      return {
+        name: t ? ((t.querySelector('.fxb-tile-name') || {}).textContent || '') : null,
+        pic: pic ? { r: pic.getBoundingClientRect(), cw: pic.clientWidth, ch: pic.clientHeight } : null, svg: svg ? svg.getBoundingClientRect() : null,
+        badge: svg ? Array.from(svg.querySelectorAll('text')).map(function (x) { return x.textContent; }).join(' ') : '',
+        tab: (svg && svg.querySelector('rect[fill="#f6c544"]')) ? svg.querySelector('rect[fill="#f6c544"]').getBoundingClientRect() : null,
+        glyphs: Array.from(view.querySelectorAll('.fxb-catview-scroll .afxb-voice-tile')).filter(function (x) { const th = x.querySelector(':scope > .fxb-thumb'); return !!th && !th.querySelector(':scope > canvas.fxb-thumb-cv'); }).map(function (x) { return x.dataset.voice; }),
+      };
+    };
+    const judge = function (v, lk, who, into) {
+      const say = function (s) { into.push(who + s); }, min = lk ? 100 : 62;
+      if (v.glyphs.length) say(v.glyphs.length + ' voice tile(s) show a glyph alone among the pictures (' + v.glyphs.join(', ') + ')');
+      if (v.name !== NAME) { say('Your voices shows ' + (v.name == null ? 'no voice of his' : E.q(v.name)) + ', not ' + NAME); return; }
+      if (!v.pic || !v.svg) { say('his voice wears ' + (v.pic ? 'a frame with no drawing in it' : 'no My voice drawing') + ', not the board’s drawing'); return; }
+      if (!(v.pic.r.height >= min - 0.5) || Math.abs(v.pic.r.width - v.pic.r.height) > 1) say('his voice’s picture is ' + H.px(v.pic.r) + ', not a square at least ' + min + ' px tall');
+      if (Math.abs(v.svg.width - v.pic.cw) > 1 || Math.abs(v.svg.height - v.pic.ch) > 1) say('the drawing is ' + H.px(v.svg) + ' in a frame ' + v.pic.cw + ' × ' + v.pic.ch + ' inside, not filling it');
+      if (v.badge !== BADGE) say('the drawing’s badge reads ' + E.q(v.badge || 'nothing') + ', not ' + BADGE + ', the pitch his stack is built round');
+      else if (!v.tab || v.tab.top < v.pic.r.top - 0.5 || v.tab.bottom > v.pic.r.bottom + 0.5) say('his badge is ' + (v.tab ? H.px(v.tab) + ', cut by its frame ' + H.px(v.pic.r) : 'not drawn') + ', not whole inside it');
+    };
+    try {
+      const song = await hbAudScene([], 4), L = FM.layerById(FM.scene, song.id);
+      L.audioFx = FM.audioVoices.instances('chipmunk');
+      const id = FM.audioVoices.save(L, NAME);
+      L.audioFx = [];
+      if (!id) throw new Error('setup: his voice could not be saved from Chipmunk’s stack');
+      await atSize921(390, 844, async function () {
+        for (const lk of ['', 'cutline']) {
+          const who = E.who(lk) + ' at 390 × 844: ';
+          await H.setLook(lk); await sleep(150);
+          const view = await M.openCat(song, 'voice');
+          judge(read(view), lk, who, bad);
+          if (!lk) {
+            /* CONTROL: today's tint and glyph put back in his tile (the picture he had with the look off) are flagged */
+            const t = view.querySelector('.afxb-voice-mine .afxb-voice-tile'), pic = t && t.querySelector(':scope > .afxb-pic');
+            if (!pic) throw new Error('setup: ' + who + 'his voice has no drawing to swap');
+            const old = FM.audioFxBrowser.thumbFor('pitch'), cv = old.querySelector('canvas');
+            if (cv) cv.remove();
+            old.dataset.cat = 'voice';
+            pic.replaceWith(old);
+            try {
+              const m = []; judge(read(view), lk, '', m);
+              if (!m.some(function (s) { return /glyph alone/.test(s); }) || !m.some(function (s) { return /no My voice drawing/.test(s); })) throw new Error('CONTROL: ' + who + 'today’s tint and glyph in his tile are not flagged (' + (m.join(' · ') || 'no misses') + '), so the reading cannot see his voice without its drawing');
+            } finally { old.replaceWith(pic); }
+          }
+          await M.shut();
         }
       });
-    } finally { await T.shutAudio(o); await E.leave(was); }
+    } finally {
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
     if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* The names WHOLE (the logger's check of 4 Dec: "All 52 are a fixed list, so every name must be WHOLE"): one that does not fit
+     takes a second line, as the look-off menus always did; under the look its star keeps its place beside the first line; a row is
+     as tall as its tallest tile. A name is cut when its text runs past its own box (the ellipsis), a tile that clips cuts a line,
+     or a line runs under its star's glyph. */
+  function nameCut1274(t) {
+    const nm = t.querySelector('.fxb-tile-name');
+    if (!nm) return 'it has no name';
+    if (nm.scrollWidth > nm.clientWidth + 1 || nm.scrollHeight > nm.clientHeight + 1) return 'it runs past its own box' + (getComputedStyle(nm).textOverflow === 'ellipsis' ? ' into an ellipsis' : '');
+    const rg = document.createRange(); rg.selectNodeContents(nm);
+    const lines = Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0.5; }), tb = t.getBoundingClientRect(), tc = getComputedStyle(t);
+    const st = t.querySelector(':scope > .fxb-star'), sr = st && st.getClientRects().length ? st.getBoundingClientRect() : null;
+    const g = sr ? { l: sr.left + sr.width / 2 - 8, r: sr.left + sr.width / 2 + 8, t: sr.top + sr.height / 2 - 8, b: sr.top + sr.height / 2 + 8 } : null;
+    for (let i = 0; i < lines.length; i++) {
+      const l = lines[i];
+      if ((tc.overflowX !== 'visible' || tc.overflowY !== 'visible') && (l.left < tb.left - 1 || l.right > tb.right + 1 || l.bottom > tb.bottom + 1)) return 'its tile clips a line of it';
+      if (g && l.right > g.l + 0.5 && l.left < g.r - 0.5 && l.bottom > g.t + 0.5 && l.top < g.b - 0.5) return 'a line of it runs under its star';
+    }
+    return '';
+  }
+  test('1255 editor · under the new look the audio effects names are all whole, every one of the 52 on every category page at 390 × 844, 440 × 956, 1280 and 1440 wide, in Dark, in Light and with the look off: each name inside its own box with no ellipsis, on one line or, when it does not fit, two, under the look its star beside its first line, and each row of tiles as tall as its tallest (CONTROL: today’s single line with its ellipsis put back on Ping-Pong Delay is flagged)', { item: '1274', budgetMs: 300000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey;
+    let kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const WANT = FM.audioFxRegistry.all().length + FM.audioVoices.all().length;   // the 36 effects and the 16 voices
+    const read = function (view, lk) {
+      return Array.from(view.querySelectorAll('.fxb-catview-scroll .fxb-tile')).filter(function (t) { return !t.closest('.afxb-voice-mine'); }).map(function (t) {
+        const nm = t.querySelector('.fxb-tile-name'), r = t.getBoundingClientRect(), why = nameCut1274(t), st = t.querySelector(':scope > .fxb-star');
+        let star = '';
+        if (lk && st && nm && !why) {
+          const rg = document.createRange(); rg.selectNodeContents(nm);
+          const first = Array.from(rg.getClientRects()).filter(function (x) { return x.width > 0.5; })[0], sr = st.getBoundingClientRect(), mid = (sr.top + sr.bottom) / 2;
+          if (first && Math.abs(mid - (first.top + first.bottom) / 2) > 5) star = 'its star sits at ' + mid.toFixed(1) + ', not beside its first line at ' + ((first.top + first.bottom) / 2).toFixed(1);
+        }
+        return { name: nm ? nm.textContent.trim() : '?', why: why, star: star, top: r.top, bottom: r.bottom, h: r.height };
+      });
+    };
+    const judge = function (list, where, into, seen) {
+      list.forEach(function (x) {
+        seen.add(x.name);
+        if (x.why) into.push(where + ': ' + E.q(x.name) + ' is cut (' + x.why + ')');
+        else if (x.star) into.push(where + ': ' + E.q(x.name) + ', ' + x.star);
+      });
+      /* the rows: one height across a row, and each row starts under the one above's tallest */
+      const rows = [];
+      list.forEach(function (x) { const r = rows.filter(function (q) { return Math.abs(q.top - x.top) < 1; })[0]; if (r) r.tiles.push(x); else rows.push({ top: x.top, tiles: [x] }); });
+      rows.sort(function (a, b) { return a.top - b.top; });
+      rows.forEach(function (r, i) {
+        const hs = r.tiles.map(function (x) { return x.h; }), lo = Math.min.apply(null, hs), hi = Math.max.apply(null, hs), next = rows[i + 1];
+        if (hi - lo > 1) into.push(where + ': the row of ' + r.tiles.map(function (x) { return x.name; }).join(', ') + ' is ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' px tall, not one height');
+        if (next && next.top < Math.max.apply(null, r.tiles.map(function (x) { return x.bottom; })) - 0.5) into.push(where + ': the row of ' + next.tiles[0].name + ' starts inside the row above it');
+      });
+    };
+    try {
+      const song = await hbAudScene([], 4);
+      const at = async function (label, run) {
+        await run(async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const seen = new Set();
+            for (const key of ['eq', 'space', 'dyn', 'char', 'voice']) judge(read(await M.openCat(song, key), lk), E.who(lk) + ' at ' + label + ', ' + key, bad, seen);
+            await M.shut();
+            if (seen.size !== WANT) bad.push(E.who(lk) + ' at ' + label + ': the category pages showed ' + seen.size + ' names, not all ' + WANT);
+          }
+        });
+      };
+      await at('390 × 844', function (fn) { return atSize921(390, 844, fn); });
+      await at('440 × 956', function (fn) { return atSize921(440, 956, fn); });
+      await at('1280 wide', function (fn) { return atWideWidth(fn, 1280); });
+      await at('1440 wide', function (fn) { return atWideWidth(fn, 1440); });
+      /* CONTROL: today's single line with its ellipsis put back on Ping-Pong Delay is flagged */
+      await atSize921(390, 844, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const view = await M.openCat(song, 'space');
+        const t = Array.from(view.querySelectorAll('.fxb-catview-scroll .fxb-tile')).filter(function (x) { return x.title === 'Ping-Pong Delay'; })[0], nm = t && t.querySelector('.fxb-tile-name');
+        if (!nm) throw new Error('setup: the Space / Stereo page has no Ping-Pong Delay');
+        const st0 = nm.getAttribute('style');
+        nm.style.cssText = 'height: 30px; padding: 9px 26px 0 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis';
+        try {
+          if (!nameCut1274(t)) throw new Error('CONTROL: Ping-Pong Delay on one line with its ellipsis is not flagged, so the reading cannot see a cut name');
+        } finally { if (st0 == null) nm.removeAttribute('style'); else nm.setAttribute('style', st0); }
+        await M.shut();
+      });
+    } finally {
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' miss(es): ' + bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* With the look off the audio pages' pictures are SQUARE (the logger, 4 Dec, on the recommendation): today's 62 px row cut the kit's
+     square pictures' tabs and labels to slivers. The audio pages only: the visual effects browser keeps its rows. */
+  test('1255 editor · under the new look the audio effects pictures are square with the look off too, on a 390 × 844 phone and a computer 1280 wide: every audio category page’s tile pictures, the Voice page’s and his own voice’s drawing each a square, so no tab or label of a picture is cut to a sliver, while the visual effects browser keeps today’s 62 px rows (CONTROL: today’s 62 px row put back on one audio tile is flagged)', { item: '1274', budgetMs: 150000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey;
+    let kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const frames = function (view) {
+      return Array.from(view.querySelectorAll('.fxb-catview-scroll .fxb-tile')).map(function (t) {
+        const f = t.querySelector(':scope > :is(.fxb-thumb, .afxb-pic)');
+        return { name: t.dataset.voice || t.title, mine: !!t.closest('.afxb-voice-mine'), r: f ? f.getBoundingClientRect() : null };
+      });
+    };
+    const judge = function (list, where, into) {
+      if (!list.length) { into.push(where + ': no tiles to read'); return; }
+      list.forEach(function (x) {
+        if (!x.r || !(x.r.width > 0) || Math.abs(x.r.width - x.r.height) > 1) into.push(where + ': ' + E.q(x.name) + (x.mine ? ' (his own)' : '') + '’s picture is ' + (x.r ? H.px(x.r) : 'missing') + ', not a square');
+      });
+    };
+    try {
+      const song = await hbAudScene([], 4), L = FM.layerById(FM.scene, song.id);
+      L.audioFx = FM.audioVoices.instances('chipmunk');
+      if (!FM.audioVoices.save(L, 'Probe 1274 square')) throw new Error('setup: his voice could not be saved from Chipmunk’s stack');
+      L.audioFx = [];
+      const run = async function (label) {
+        await H.setLook(''); await sleep(150);
+        for (const key of ['eq', 'space', 'dyn', 'char', 'voice']) judge(frames(await M.openCat(song, key)), 'with the look off at ' + label + ', ' + key, bad);
+        if (!document.querySelector('#afx-browser .afxb-voice-mine .afxb-voice-tile')) bad.push('with the look off at ' + label + ': the Voice page drew no voice of his to read');
+        await M.shut();
+        /* the visual effects browser is not touched: its tiles keep today's 62 px row */
+        const sh = FM.makeLayer('shape', { name: 's1274', shape: 'rect', x: 540, y: 960, shapeW: 300, shapeH: 300, fill: '#c04070', start: 0, duration: 4 });
+        FM.scene.layers.push(sh); FM.selectLayer(sh.id); FM.refreshAll(); await sleep(150);
+        try {
+          FM.fxBrowser.open(sh); await sleep(400);
+          const cat = FM.fxRegistry.categories()[0].key;
+          FM.fxBrowser._openCategory(cat); await sleep(500);
+          const v = Array.from(document.querySelectorAll('#fx-browser .fxb-catview')).pop(), th = v && v.querySelector('.fxb-grid > .fxb-tile > .fxb-thumb');
+          if (!th) bad.push('with the look off at ' + label + ': the visual effects browser’s ' + cat + ' page has no tile to read');
+          else if (Math.abs(th.getBoundingClientRect().height - 62) > 1) bad.push('with the look off at ' + label + ': the visual effects browser’s tiles are ' + th.getBoundingClientRect().height.toFixed(1) + ' px tall, not today’s 62, and it was not to be touched');
+        } finally {
+          try { FM.fxBrowser.close(); } catch (e) {}
+          const i = FM.scene.layers.indexOf(sh); if (i >= 0) FM.scene.layers.splice(i, 1);
+          FM.selectLayer(song.id); FM.refreshAll(); await sleep(100);
+        }
+      };
+      await atSize921(390, 844, function () { return run('390 × 844'); });
+      await atWideWidth(function () { return run('1280 wide'); }, 1280);
+      /* CONTROL: today's 62 px row put back on one audio tile is flagged */
+      await atSize921(390, 844, async function () {
+        await H.setLook(''); await sleep(150);
+        const view = await M.openCat(song, 'eq'), th = view.querySelector('.fxb-catview-scroll .fxb-tile > .fxb-thumb');
+        if (!th) throw new Error('setup: the EQ / Filter page has no picture to put back in a 62 px row');
+        const st0 = th.getAttribute('style');
+        th.style.cssText = 'height: 62px; aspect-ratio: auto';
+        try {
+          const m = []; judge(frames(view), 'eq', m);
+          if (!m.length) throw new Error('CONTROL: today’s 62 px row on an EQ / Filter tile is not flagged, so the reading cannot see a picture cut to a row');
+        } finally { if (st0 == null) th.removeAttribute('style'); else th.setAttribute('style', st0); }
+        await M.shut();
+      });
+    } finally {
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* On a phone "Save this stack as a voice" is written INSIDE the dashed Save tile, under its icon (the logger, 4 Dec): the tile stays
+     first and the same size, and its row is only the tile's height, so the first row of voices starts that much higher. The
+     computer keeps the desk board's words under the tile. */
+  test('1255 editor · under the new look the Voice page’s Save this stack as a voice is written inside its dashed tile on a phone, under its icon, at 390 × 844 and 440 × 956 in Dark and in Light: the tile first and square, at least 100 px, its words within the frame below the icon, and its row only the tile’s height, so the first row of voices starts the words’ height higher; on a computer 1280 wide the words stay under the tile as the desk board draws them (CONTROL: the words put back under the tile on the phone are flagged, and push the first row of voices down)', { item: '1274', budgetMs: 120000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey;
+    let kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const read = function (view) {
+      const sc = view.querySelector('.fxb-catview-scroll'), wrap = sc && sc.querySelector(':scope > .afxb-voice-savewrap'), save = wrap && wrap.querySelector('.afxb-voice-save');
+      const pic = save && save.querySelector('.afxb-save-pic'), ico = pic && pic.querySelector('svg'), nm = save && save.querySelector('.afxb-save-name');
+      const first = Array.from(view.querySelectorAll('.fxb-catview-scroll .afxb-voice-tile')).filter(function (t) { return !t.closest('.afxb-voice-mine'); })[0];
+      const rect = function (e) { return e ? e.getBoundingClientRect() : null; };
+      return { pic: rect(pic), ico: rect(ico), nm: rect(nm), wrap: rect(wrap), first: rect(first), nmEl: nm };
+    };
+    const inside = function (v) { return !!(v.pic && v.ico && v.nm) && v.nm.left >= v.pic.left - 0.5 && v.nm.right <= v.pic.right + 0.5 && v.nm.top >= v.ico.bottom - 0.5 && v.nm.bottom <= v.pic.bottom + 0.5; };
+    const judgePhone = function (v, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!v.pic || !v.ico || !v.nm) { say('the Save tile has ' + (!v.pic ? 'no frame' : !v.ico ? 'no icon' : 'no words')); return; }
+      if (!(v.pic.height >= 99.5) || Math.abs(v.pic.width - v.pic.height) > 1) say('the Save tile is ' + H.px(v.pic) + ', not a square at least 100 px');
+      if (!inside(v)) say('its words sit at ' + H.px(v.nm) + ', not inside the frame ' + H.px(v.pic) + ' under its icon ' + H.px(v.ico));
+      if (!v.wrap || Math.abs(v.wrap.height - v.pic.height) > 1) say('its row is ' + (v.wrap ? v.wrap.height.toFixed(1) : '?') + ' px tall, not the tile’s ' + v.pic.height.toFixed(1));
+    };
+    try {
+      const song = await hbAudScene([], 4);
+      for (const z of [[390, 844], [440, 956]]) {
+        await atSize921(z[0], z[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + z.join(' × ') + ': ';
+            await H.setLook(lk); await sleep(150);
+            const view = await M.openCat(song, 'voice'), v = read(view);
+            judgePhone(v, who, bad);
+            if (lk === 'cutline') {
+              /* CONTROL: the words put back under the tile are flagged, and push the first row of voices down by their own height */
+              const st0 = v.nmEl.getAttribute('style');
+              v.nmEl.style.cssText = 'position: static; padding: 7px 2px 0; text-align: left';
+              try {
+                const w = read(view), m = []; judgePhone(w, '', m);
+                if (!m.length) throw new Error('CONTROL: ' + who + 'the words put back under the Save tile are not flagged, so the reading cannot see them out of the tile');
+                const drop = (w.first && v.first) ? w.first.top - v.first.top : 0;
+                if (!(drop >= 20)) bad.push(who + 'with its words inside, the first row of voices starts only ' + drop.toFixed(1) + ' px higher than with them under the tile, not their height');
+              } finally { if (st0 == null) v.nmEl.removeAttribute('style'); else v.nmEl.setAttribute('style', st0); }
+            }
+            await M.shut();
+          }
+        });
+      }
+      /* the computer keeps the desk board's words under the tile */
+      await atWideWidth(async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const v = read(await M.openCat(song, 'voice'));
+        if (!v.pic || !v.nm || !(v.nm.top >= v.pic.bottom - 0.5)) bad.push('Dark at 1280 wide: Save this stack as a voice sits at ' + (v.nm ? H.px(v.nm) : 'nowhere') + ', not under its tile ' + (v.pic ? H.px(v.pic) : '') + ' as the desk board draws it');
+        await M.shut();
+      }, 1280);
+    } finally {
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* The phone's first view of the Voice page (the logger's pick of 4 Dec): with its two headings at 24 px and a shorter fade above the
+     bar (this page only), the first row of voices shows whole with their names, clear of the fade and the bar, on his 440 x 956 and
+     on a 390 x 844, with the 34 px home bar. The suite's frame has no home bar (env(safe-area-inset-bottom) reads 0 here), so the
+     fade and the bar are read where a home bar puts them: they stand on the sheet's foot, which it lifts by its height, while the
+     names are laid out from the top. */
+  test('1255 editor · under the new look the Voice page’s first view on a phone shows the first row of voices whole with their names, at 390 × 844 and 440 × 956 with the 34 px home bar, in Dark and in Light: Chipmunk, Helium and Deep, their names whole and above the start of the list’s fade (CONTROL: the 34 px headings put back, and today’s 46 px fade put back, are each flagged at 390)', { item: '1274', budgetMs: 120000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey, BAR = 34;
+    let kept = null;
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const inset = function () {
+      const p = document.createElement('div'); p.style.cssText = 'position:fixed;left:0;top:0;padding-bottom:env(safe-area-inset-bottom)';
+      document.body.appendChild(p); const v = parseFloat(getComputedStyle(p).paddingBottom) || 0; p.remove(); return v;
+    };
+    const read = function (view) {
+      const a = getComputedStyle(view, '::after'), vr = view.getBoundingClientRect(), lift = BAR - inset(), nav = view.querySelector('.afxb-catnav');
+      const tiles = Array.from(view.querySelectorAll('.fxb-catview-scroll .afxb-voice-tile')).filter(function (t) { return !t.closest('.afxb-voice-mine'); }).slice(0, 3);
+      return {
+        fade: a.content === 'none' ? null : vr.bottom - parseFloat(a.bottom) - parseFloat(a.height) - lift,
+        bar: nav ? nav.getBoundingClientRect().top - lift : null,
+        first: tiles.map(function (t) {
+          const nm = t.querySelector('.fxb-tile-name'), rg = document.createRange(); rg.selectNodeContents(nm);
+          const ls = Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0.5; }), pic = t.querySelector(':scope > .fxb-thumb');
+          return { name: nm.textContent.trim(), cut: nameCut1274(t), bottom: ls.length ? Math.max.apply(null, ls.map(function (r) { return r.bottom; })) : Infinity, pic: pic ? pic.getBoundingClientRect().bottom : Infinity };
+        }),
+      };
+    };
+    const judge = function (v, who, into) {
+      const say = function (s) { into.push(who + s); }, want = 'Chipmunk,Helium,Deep';
+      if (v.fade == null || v.bar == null) { say('the page has ' + (v.fade == null ? 'no fade' : 'no bar') + ' to read'); return; }
+      if (v.first.map(function (x) { return x.name; }).join(',') !== want) say('the first row is ' + (v.first.map(function (x) { return x.name; }).join(', ') || 'empty') + ', not Chipmunk, Helium, Deep');
+      v.first.forEach(function (x) {
+        if (x.cut) say(x.name + '’s name is cut (' + x.cut + ')');
+        else if (!(x.bottom <= v.fade) || !(x.bottom <= v.bar)) say(x.name + '’s name ends at ' + x.bottom.toFixed(1) + ', under the fade, which starts at ' + v.fade.toFixed(1) + ' (the bar at ' + v.bar.toFixed(1) + ') with the home bar');
+        if (x.pic > v.fade + 0.5) say(x.name + '’s picture ends at ' + x.pic.toFixed(1) + ', under the fade at ' + v.fade.toFixed(1));
+      });
+    };
+    try {
+      const song = await hbAudScene([], 4);
+      for (const z of [[390, 844], [440, 956]]) {
+        await atSize921(z[0], z[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + z.join(' × ') + ': ';
+            await H.setLook(lk); await sleep(150);
+            const view = await M.openCat(song, 'voice');
+            judge(read(view), who, bad);
+            if (lk === 'cutline' && z[0] === 390) {
+              /* CONTROL: the 34 px headings put back are flagged */
+              const hs = Array.from(view.querySelectorAll('.fxb-catview-scroll > .afxb-voice-title')), st0 = hs.map(function (h) { return h.getAttribute('style'); });
+              if (hs.length !== 2) throw new Error('setup: ' + who + 'the page has ' + hs.length + ' section headings, not 2');
+              hs.forEach(function (h) { h.style.height = '34px'; h.style.paddingTop = '6px'; });
+              try {
+                const m = []; judge(read(view), '', m);
+                if (!m.length) throw new Error('CONTROL: ' + who + 'with the 34 px headings put back the first row’s names still read as clear, so the reading cannot see them under the fade');
+              } finally { hs.forEach(function (h, i) { if (st0[i] == null) h.removeAttribute('style'); else h.setAttribute('style', st0[i]); }); }
+              /* CONTROL: today's 46 px fade put back is flagged */
+              const css = document.createElement('style');
+              css.textContent = '#afx-browser .fxb-catview[data-cat="voice"]::after { height: 46px !important; }';
+              document.head.appendChild(css);
+              try {
+                const m = []; judge(read(view), '', m);
+                if (!m.length) throw new Error('CONTROL: ' + who + 'with today’s 46 px fade put back the first row’s names still read as clear, so the reading cannot see the fade');
+              } finally { css.remove(); }
+            }
+            await M.shut();
+          }
+        });
+      }
+    } finally {
+      await M.shut();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
   });
 
   /* ═══ #1255 · THE INTRO UNDER THE NEW LOOK IS ITS OWN AGAIN, WITH HIS CHANGES (his pick, 30 Nov about 22:10) ════════════════════

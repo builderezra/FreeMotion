@@ -57,6 +57,9 @@
   "tiles-h11.js",
   "tiles-h12.js",
   "tiles-h13.js",
-  "tiles-h14.js"
+  "tiles-h14.js",
+  "tiles-aud-1.js",
+  "tiles-aud-2.js",
+  "tiles-aud-3.js"
  ]
 }

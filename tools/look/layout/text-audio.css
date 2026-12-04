@@ -28,17 +28,28 @@
        its tiles are the visual browser's (tools/look/layout/effects.css), written again for the audio sheet: B1r's sheet,
        C2's cut-paper cards with each category's colour on its icon only (rule 22), the Voice card the full width when it is
        the odd one out (MAU2 draws it wide).
-     - INSIDE A CATEGORY (MEQ2 and MVO2: "Three across"): M1's tiles, three across, 8 px apart, a card on the second surface
-       with a hairline and 12 px corners, the picture 4:3 with 6 px corners, the name 12.5 px at 600 under it.
-     - VOICE (MVO2): "Save this stack as a voice" (the same words) is the FIRST tile, dashed, in the second ink. Today's
-       Save button stands above the grid; the scroller becomes the grid and the voice grids give it their tiles
-       (display: contents), so the Save tile is the first cell without moving a node (with voices of his own, their
-       heading goes first, so the Save tile opens the row of his voices). While the name field is open it takes the full
-       width. The category colours are the visual browser's tokens: EQ blue, Space sage, Dynamics yellow, Character rose,
-       Voice the warm orange.
-     NOT HERE (code or art): Featured, Recents and Faves as strips (today's pager stays), hold to hear, the 52 animated audio
-     pictures, the sound pads (MSX2), recording on the timeline (MRV2), the audio react sheet (MAR2) and the computer's
-     category rail.
+     - INSIDE A CATEGORY (#1274; MEQ2 and MVO2, rows 172 and 173: "Three across", "hold to hear", boards menus2/MEQ2-dark-phone,
+       MVO2-dark-phone and their -REC twins): the header ‹ Back and the title in the middle, 18 px at 600, its count after it in
+       the third ink ("EQ / Filter 9", "Voice 16"; the count is the title's data-count, so its words stay the name). No card
+       round a tile: the picture is the frame, on the stage's own ground in the hairline with 9 px corners, 100 px tall at the
+       board's 390 and in the board's proportion on a wider phone (so no drawing is cut closer than the board cuts it), and the
+       name under it, 12.5 px at 600 on a 30 px line; three across, 8 px between rows and 10 between columns, 16 px from the
+       sheet's edges; the star the boards' outline at the name's end, the support yellow when on. In the frame is the kit's
+       drawn, animated picture of the effect (row 174, fx-pics/tiles-aud-*.js, a .fxb-thumb-cv canvas js/fx-thumbs.js paints, as
+       the visual effects' are); today's glyph, in its category's colour (rule 22), shows under it until it is painted. The
+       arrows under the tiles are the boards' 44 px bar with drawn chevrons, and the tiles fade into it.
+     - VOICE (MVO2): YOUR VOICES and VOICES, each heading the list's full width with its count; "Save this stack as a voice"
+       (the same words) is the FIRST tile of Your voices, a dashed frame with the board's drawing and the words under it; every
+       shipped voice wears the kit's own picture of it with its tab (row 174), his own voices the board's My voice drawing with
+       a badge from his stack (js/audio-fx-browser.js, MY_VOICE_PIC). The list is the one grid
+       v18.69's squash fix made it (the protected rules below, kept as they are and overridden after); the voice grids give it
+       their tiles (display: contents). While the name field is open it takes the full width. The category colours are the
+       visual browser's tokens: EQ blue, Space sage, Dynamics yellow, Character rose, Voice the warm orange.
+     - HOLD TO HEAR (MEQ2, MVO2, IU2), every width, and HOVER TO HEAR for a mouse on a computer (the desk boards): a tile being
+       heard wears a ring in the first ink and the level bars, and the canvas says "Previewing <name>" (in the stage's corner on a
+       phone, at its foot on a computer).
+     NOT HERE (code or art): Featured, Recents and Faves as strips (today's pager stays, its tiles wearing the kit's pictures), the
+       sound pads (MSX2), recording on the timeline (MRV2) and the audio react sheet (MAR2).
    NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock), and none touches tools/look/layout/inspector.css's
    general inspector look: every selector here starts at a captions or audio part. */
 
@@ -97,6 +108,66 @@ html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-ca
 html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-cat="char"] { --fxb-cc: var(--n-cat-stylize); }
 html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-cat="voice"] { --fxb-cc: var(--n-cat-color); }
 
+/* ═══ #1274 MEQ2 and MVO2 INSIDE A CATEGORY, at every width (the phone's sheet and B4r's panel are both .fxb-sheet) ═══ */
+/* the category's colour for today's glyph in a tile's frame and for its rail button's icon (rule 22: the colour on the icon only) */
+html:root[data-ui="LOOK"][data-theme] #afx-browser .fxb-catview :is(.afxb-thumb, .afxb-rail-btn)[data-cat="eq"] { --afxb-cc: var(--n-cat-blur); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser .fxb-catview :is(.afxb-thumb, .afxb-rail-btn)[data-cat="space"] { --afxb-cc: var(--n-cat-matte); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser .fxb-catview :is(.afxb-thumb, .afxb-rail-btn)[data-cat="dyn"] { --afxb-cc: var(--n-cat-drawing); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser .fxb-catview :is(.afxb-thumb, .afxb-rail-btn)[data-cat="char"] { --afxb-cc: var(--n-cat-stylize); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser .fxb-catview :is(.afxb-thumb, .afxb-rail-btn)[data-cat="voice"] { --afxb-cc: var(--n-cat-color); }
+/* the tiles: no card; the picture is the frame (the stage's ground, the hairline, 9 px corners) and the name sits under it. The
+   frame is SQUARE, never under 100 px: the kit's pictures (1255-PICKS row 174) are square, with their tabs and labels at the
+   edges, and the boards' 338 by 300 (drawn round the boards' own pictures) cut them: a voice's number at its top, Low-Pass's
+   cutoff at its foot. Square shows each whole, a third of the row wide (113 px at 390, taller on a wider phone) */
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 10px; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile { position: relative; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: start; min-width: 0; margin: 0; padding: 0; overflow: visible; background: transparent; border: 0; border-radius: 0; box-shadow: none; text-align: left; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > :is(.fxb-thumb, .afxb-pic) { grid-column: 1 / -1; grid-row: 1; position: relative; box-sizing: border-box; display: grid; place-items: center; width: 100%; height: auto; min-height: 100px; aspect-ratio: 1 / 1; margin: 0; border: 1px solid var(--n-line); border-radius: 9px; overflow: hidden; background: var(--n-stage); color: var(--afxb-cc, var(--n-t2)); transition: border-color .12s, box-shadow .12s; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-thumb > .afxb-glyph { width: 40px; height: 40px; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .afxb-pic > svg { display: block; width: 100%; height: 100%; }
+/* the name WHOLE, never an ellipsis (the logger, 4 Dec: all 52 are a fixed list): one that does not fit takes a second line, and a
+   row is as tall as its tallest tile (the grid's row). The star keeps its place beside the FIRST line only: a 16 px float at the
+   first line's end, so a second line runs the tile's full width */
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile-name { grid-column: 1 / -1; grid-row: 2; box-sizing: border-box; display: block; min-height: 30px; margin: 0; padding: 9px 2px 7px; font-size: 12.5px; font-weight: 600; line-height: 1.1; text-align: left; color: var(--n-t1); white-space: normal; overflow: visible; overflow-wrap: normal; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile:has(> .fxb-star) > .fxb-tile-name::before { content: ''; float: right; width: 16px; height: 1.1em; }
+/* the star: the boards' outline at the end of the name's FIRST line (in the name's row, at its top, over the float's place), the
+   support yellow when on (today's glyph, outlined by its stroke); its 32 px square is its tap area */
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star { grid-column: 2; grid-row: 2; align-self: start; justify-self: end; position: relative; top: auto; right: auto; bottom: auto; box-sizing: border-box; width: 32px; height: 32px; margin: 0 -8px 0 0; padding: 0; display: grid; place-items: center; background: transparent; border-radius: 0; text-shadow: none; font-size: 16px; line-height: 1; color: transparent; -webkit-text-stroke: 1.3px var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star.on { color: var(--n-support); -webkit-text-stroke: 0; }
+/* his own voice's delete: the boards' 22 px disc on the third surface in the strong hairline, over the picture's corner */
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del { top: -4px; right: -4px; z-index: 2; box-sizing: border-box; width: 30px; height: 30px; padding: 4px; display: grid; place-items: center; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del > svg { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del .fm-x-disc { fill: var(--n-s3); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del .fm-x-cross { stroke: var(--n-t1); stroke-width: 1.6px; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del.armed .fm-x-disc { fill: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del.armed .fm-x-cross { stroke: #fff; }
+/* the computer's parts (the rail, this category's search, the close in the header) where the page is not B4r's panel; a tile a
+   search does not find; and what says nothing was found */
+html:root[data-ui="LOOK"][data-theme] #afx-browser:not(.fxb-b4r) .fxb-catview :is(.afxb-rail, .afxb-csearch, .afxb-catclose) { display: none; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser .fxb-catview .afxb-nomatch { display: none !important; }
+html:root[data-ui="LOOK"][data-theme] #afx-browser .fxb-catview .afxb-none { grid-column: 1 / -1; }
+
+/* ═══ #1274 HOLD TO HEAR (MEQ2, MVO2, IU2), every width: what a held tile wears, and "Previewing <name>" on the canvas ═══ */
+html:root[data-ui="LOOK"][data-theme] #afx-browser .afxb-held > :is(.fxb-thumb, .afxb-pic) { position: relative; border-color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile.afxb-held > :is(.fxb-thumb, .afxb-pic) { border-color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #inspector .fx-recent.afxb-held > .fxb-thumb { position: relative; box-shadow: inset 0 0 0 2px var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .afxb-bars { position: absolute; left: 5px; bottom: 5px; z-index: 1; box-sizing: border-box; display: flex; align-items: flex-end; gap: 2px; height: 18px; padding: 3px 5px; border-radius: 3px; background: rgba(10, 8, 6, .7); pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .afxb-bars > i { display: block; width: 2.5px; height: 12px; border-radius: 1px; background: #fff; transform-origin: bottom; animation: afxb-level .8s ease-in-out infinite; }
+html:root[data-ui="LOOK"][data-theme] .afxb-bars > i:nth-child(2) { animation-delay: -.3s; }
+html:root[data-ui="LOOK"][data-theme] .afxb-bars > i:nth-child(3) { animation-delay: -.55s; }
+html:root[data-ui="LOOK"][data-theme] .afxb-bars > i:nth-child(4) { animation-delay: -.15s; }
+@keyframes afxb-level { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw { position: absolute; left: 50%; bottom: 8px; z-index: 6; transform: translateX(-50%); box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 30px; margin: 0; padding: 0 12px 0 8px; border: 1px solid var(--n-line-strong); border-radius: 999px; background: var(--n-s1); font-size: 12px; font-weight: 500; line-height: 1; color: var(--n-t2); white-space: nowrap; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw b { font-weight: 600; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw > .afxb-bars { position: static; height: 14px; padding: 0; background: none; }
+html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw > .afxb-bars > i { background: var(--n-accent-ink); }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw { left: auto; right: 10px; bottom: 14px; transform: none; flex-direction: column; align-items: flex-start; gap: 6px; height: auto; max-width: 128px; padding: 9px 11px; border-radius: 9px; white-space: normal; line-height: 1.2; }
+  html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw b { display: block; margin-top: 2px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] .afxb-bars > i { animation: none; }
+}
+
 /* ═══ AUDIO: the audio effects sheet on a phone (MAU2, MEQ2, MVO2) ═══ */
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet { background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
@@ -119,29 +190,55 @@ html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-ca
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner-label { max-width: 100%; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 1.05; letter-spacing: -.015em; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner-count { font-size: 12px; font-weight: 500; color: var(--n-t2); font-variant-numeric: tabular-nums; }
 
-  /* M1 inside a category: the header every sub-view shares, and the tiles three across */
+  /* MEQ2 / MVO2 inside a category (#1274; the tiles themselves are above, at every width): the board's 50 px header, ‹ Back on the
+     left and the title in the middle at 18 px 600 with its count after it in the third ink, the middle kept by the room the back
+     button takes on the other side; the list 12 px under it and 16 px from the edges; the 44 px bar of arrows under the list
+     with drawn chevrons, and the list fading into it */
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-top { box-sizing: border-box; min-height: 50px; gap: 0; padding: 3px 4px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-title { text-align: center; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 21px; font-weight: 500; letter-spacing: -.01em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-top .fxb-back { min-width: 76px; min-height: 44px; padding: 0 4px 0 8px; text-align: left; font-size: 14px; font-weight: 600; color: var(--n-t1); }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile { box-sizing: border-box; padding: 5px 5px 0; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile-name { padding: 7px 2px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star { top: 9px; right: 9px; box-sizing: border-box; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 15px; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star.on { color: #f2c14e; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-title { flex: 1 1 auto; min-width: 0; margin: 0 76px 0 0; text-align: center; font-family: var(--font-ui, inherit); font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: -.01em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-title[data-count]::after { content: attr(data-count); margin-left: .3em; color: var(--n-t3); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-top .fxb-back { box-sizing: border-box; display: flex; align-items: center; gap: 1px; flex: none; width: 76px; min-width: 76px; min-height: 44px; padding: 0 0 0 4px; background: transparent; border: 0; text-align: left; font-size: 14px; font-weight: 600; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-top .fxb-back > svg { flex: none; width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll { box-sizing: border-box; padding: 12px 16px 30px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav { box-sizing: content-box; display: flex; align-items: center; justify-content: space-between; gap: 0; height: 44px; min-height: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--n-s1); border-top: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-btn { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; height: 44px; min-height: 0; padding: 0 10px 0 6px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; font-size: 12.5px; font-weight: 600; line-height: 1; color: var(--n-t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-btn:last-child { padding: 0 6px 0 10px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-btn > svg { flex: none; width: 16px; height: 16px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-pos { flex: none; font-size: 11.5px; font-weight: 500; color: var(--n-t3); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview::after { content: ''; position: absolute; left: 0; right: 0; bottom: calc(45px + env(safe-area-inset-bottom)); z-index: 1; height: 46px; background: linear-gradient(to bottom, transparent, var(--n-s1) 70%); pointer-events: none; }
+  /* the Voice page only (the logger's pick of 4 Dec, with its headings at 24 px below): a shorter fade above the bar, measured so the
+     first row of voices' names (Chipmunk, Helium, Deep) clear it and the bar on the first view at 390 x 844 and 440 x 956 with the
+     34 px home bar; every other category keeps the fade above */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview[data-cat="voice"]::after { height: 14px; }
 
   /* MVO2: the Voice category, the Save tile first and dashed. (2 Dec, his "Look at this mess") The list itself is the grid and has a
      height of its own, and a tile's overflow: hidden lets it shrink to nothing: auto rows shared the list's height out between them,
      so every row after the first was a sliver. Each row is as tall as its tiles (max-content), and the list scrolls. */
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll:has(> .afxb-voice-savewrap) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
+  /* #1274 MVO2 as drawn, on the list the rule above made the grid (kept as it is: the overrides follow it). YOUR VOICES and VOICES
+     are headings the list's full width in the section capitals, 24 px on a phone (the logger's pick of 4 Dec, so the first row of
+     voices shows with its names; the computer keeps the board's 34), the count after the words; "Save this stack as a voice" is
+     the first tile of Your voices: a dashed frame the height of a picture with the board's drawing in the second ink, the words
+     under it at 12 px, wrapping. The rows are 8 px apart by each tile's own foot rather than by the grid's gap, so a heading sits
+     straight on the row it names; the columns are 10 apart. */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll:has(> .afxb-voice-savewrap) { column-gap: 10px; row-gap: 0; padding-top: 0; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-grid { display: contents; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-title { grid-column: 1 / -1; margin: 8px 0 0; }
-  /* with voices of his own, their heading leads, so the Save tile opens the row of his voices */
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-savewrap + .afxb-voice-title { order: -1; margin-top: 0; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-savewrap { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-grid > .fxb-tile { margin-bottom: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-title { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; height: 24px; margin: 0; padding: 4px 0 0; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-title > .afxb-sec-count { margin-left: 4px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-savewrap { display: flex; flex-direction: column; min-width: 0; margin: 0 0 8px; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll > .afxb-voice-savewrap:has(> .afxb-voice-saverow:not(.hidden)) { grid-column: 1 / -1; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save { flex: 1 1 auto; box-sizing: border-box; width: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; padding: 10px 8px; background: transparent; border: 1px dashed var(--n-line-strong); border-radius: 12px; box-shadow: none; font-size: 12.5px; font-weight: 600; line-height: 1.25; color: var(--n-t2); text-align: center; white-space: normal; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save:active { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save { box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; width: 100%; min-height: 0; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; text-align: left; color: var(--n-t2); white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save > .afxb-save-pic { box-sizing: border-box; display: grid; place-items: center; height: auto; min-height: 100px; aspect-ratio: 1 / 1; border: 1px dashed var(--n-line-strong); border-radius: 9px; background: transparent; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save > .afxb-save-pic > svg { width: 26px; height: 26px; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save > .afxb-save-name { display: block; padding: 7px 2px 0; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--n-t2); }
+  /* on a phone the words go INSIDE the dashed tile, under its icon (the logger, 4 Dec: under the app's sheet, which starts 72 px
+     lower than the board's, the first row of voices showed without its names): the tile stays first and the same size, and the
+     row it heads is the tile's height. The icon and the words are centred as one; the computer keeps the board's words under it */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet:not(.fxb-b4r) .afxb-voice-save { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet:not(.fxb-b4r) .afxb-voice-save > .afxb-save-pic > svg { transform: translateY(-18px); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet:not(.fxb-b4r) .afxb-voice-save > .afxb-save-name { position: absolute; left: 8px; right: 8px; top: calc(50% + 3px); padding: 0; text-align: center; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-save:active > .afxb-save-pic { background: var(--n-chip); }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-name { background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-ok { background: var(--n-accent); border: 0; border-radius: 9px; color: var(--n-on-accent); box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-voice-cancel { background: transparent; border: 1px solid var(--n-line-strong); border-radius: 9px; color: var(--n-t2); }
@@ -150,8 +247,16 @@ html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-ca
 /* ═══ AUDIO on a computer: B4r's left panel (MAU2 on PC: "Same as Visual (B4r)", menus2/MAU-REC-{dark,light}-desk) ═══
    The panel itself, its header and its add bar are tools/look/layout/effects.css's (#fx-browser and #afx-browser alike); here is
    what the phone's sheet has above, for the panel: C2's cut-paper cards two across with the Voice card the full width when it is
-   the odd one out, M1's tiles three across inside a category (MEQ2, MVO2: "Three across") and MVO2's dashed Save tile first. The
-   Featured and Recents pager is today's, painted, as on the phone; the category rail is not built. */
+   the odd one out. The Featured and Recents pager is today's, painted, as on the phone.
+   INSIDE A CATEGORY (#1274; MEQ2 and MVO2 on a computer, "PC with the category rail", boards menus2/MEQ-REC-{dark,light}-desk and
+   MVO-REC-{dark,light}-desk): the panel is the boards' wider one while a category is open (body.fxb-b4r-wide, put on and off by
+   js/fx-browser.js b4rWide in the panel's one step: 540 of a 1440 screen, 37.5 in 100 of the window, at least 380). Its header
+   is the panel's own: ‹ a round key, the name 26 px in the display face with "16 voices" after it in the third ink, a close disc
+   on the right. Under it the category rail runs down the left (every audio category, its icon in its colour, its name and its
+   count; the open one a soft vermilion chip), and on the right this category's search, the tiles three across (the phone's, the
+   Voice pictures 96 px tall as the board draws them here) and the 48 px bar of arrows. The board's Esc and "/" key caps are hints,
+   which rule 14 takes out; the keys themselves work (js/audio-fx-browser.js). The widen and the narrow ride the panel's own
+   slide (js/fx-browser.js b4rWideSlide). */
 @media (min-width: 701px) {
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-banner { position: relative; box-sizing: border-box; aspect-ratio: auto; min-height: 104px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; padding: 12px 14px; text-align: left; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; color: var(--n-t1); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
@@ -162,21 +267,79 @@ html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-banner[data-ca
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-banner-ico > svg { width: 100%; height: 100%; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-banner-label { max-width: 100%; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 1.05; letter-spacing: -.015em; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-banner-count { display: block; font-size: 12px; font-weight: 500; color: var(--n-t2); font-variant-numeric: tabular-nums; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile { box-sizing: border-box; padding: 5px 5px 0; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile:hover { border-color: var(--n-line-strong); }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile-name { padding: 7px 2px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile > .fxb-star { top: 9px; right: 9px; box-sizing: border-box; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 15px; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile > .fxb-star.on { color: #f2c14e; }
+  /* #1274 the wider panel while a category is open, and the page laid out as the boards draw it: the header across the top, the
+     rail down the left under it, and on the right the search, the tiles and the arrows */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-b4r-wide { --fxb-w: clamp(380px, 37.5vw, 540px); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview:has(> .afxb-rail) { --afxb-rail-w: clamp(150px, 11.67vw, 168px); display: grid; grid-template-columns: var(--afxb-rail-w) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'top top' 'rail find' 'rail list' 'rail nav'; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview:has(> .afxb-rail) > .fxb-catview-top { grid-area: top; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview:has(> .afxb-rail) > .afxb-rail { grid-area: rail; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview:has(> .afxb-rail) > .afxb-csearch { grid-area: find; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview:has(> .afxb-rail) > .fxb-catview-scroll { grid-area: list; min-height: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview:has(> .afxb-rail) > .afxb-catnav { grid-area: nav; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview:has(> .afxb-rail)::after { content: ''; position: absolute; left: var(--afxb-rail-w); right: 0; bottom: 48px; z-index: 1; height: 40px; background: linear-gradient(to bottom, transparent, var(--n-s1) 70%); pointer-events: none; }
+  /* the header: ‹ a round 36 px key, the name in the display face at 26 px with its count after it, the close disc on the right */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-top { box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-height: 0; padding: 14px 16px 6px; background: var(--n-s1); border-bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-top .fxb-back { box-sizing: border-box; display: grid; place-items: center; flex: none; width: 36px; height: 36px; min-width: 0; min-height: 0; margin: 0 0 0 -8px; padding: 0; background: transparent; border: 0; border-radius: 50%; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-top .fxb-back:hover { background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-top .fxb-back > svg { width: 22px; height: 22px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-top .fxb-back > .afxb-back-word { display: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-title { flex: 0 1 auto; min-width: 0; margin: 0; text-align: left; font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 26px; font-weight: 500; line-height: 1; letter-spacing: -.02em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-title[data-count]::after { content: attr(data-count) ' ' attr(data-unit); margin-left: 8px; font-family: var(--font-ui, inherit); font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--n-t3); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catclose { box-sizing: border-box; display: grid; place-items: center; flex: none; width: 40px; height: 40px; margin: 0 0 0 auto; padding: 0; background: transparent; border: 1px solid var(--n-line-strong); border-radius: 50%; box-shadow: none; color: var(--n-t1); cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catclose:hover { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catclose > svg { width: 22px; height: 22px; }
+  /* the rail: 168 px of a 1440 screen as the board draws it, its small-capital label, then a 48 px button a category: its icon on
+     a 34 px tab in its own colour, its name, its count; the open one a soft vermilion chip. Narrower with the window, down to 150
+     px at 1280, and its tab and gaps with it (26 px and 6 at 1280): at the board's sizes in 149 px, Character ran into its 11,
+     and at a fixed 168 the tiles beside it lost their names to an ellipsis */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail { box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; min-height: 0; margin: 0; padding: 6px 8px; overflow-y: auto; border-right: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-lab { padding: 12px 8px 8px; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-btn { box-sizing: border-box; display: flex; align-items: center; gap: clamp(6px, calc(10px - (1440px - 100vw) / 40), 10px); width: 100%; min-height: 48px; margin: 0; padding: 0 clamp(6px, calc(10px - (1440px - 100vw) / 40), 10px) 0 6px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; font-size: 13px; font-weight: 600; line-height: 1.1; text-align: left; color: var(--n-t2); cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-btn:hover { background: var(--n-s2); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-btn.on { background: color-mix(in srgb, var(--n-accent) 16%, transparent); color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-ico { flex: none; box-sizing: border-box; display: grid; place-items: center; width: clamp(26px, calc(34px - (1440px - 100vw) / 20), 34px); height: clamp(26px, calc(34px - (1440px - 100vw) / 20), 34px); border: 1px solid color-mix(in srgb, var(--afxb-cc, var(--n-t2)) 30%, var(--n-line)); border-radius: 9px; background: color-mix(in srgb, var(--afxb-cc, var(--n-t2)) 18%, var(--n-s1)); color: color-mix(in srgb, var(--afxb-cc, var(--n-t2)) 80%, var(--n-t1)); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-ico > svg { width: 18px; height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-name { flex: 1 1 auto; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-count { flex: none; margin-left: auto; font-weight: 500; color: var(--n-t3); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-rail-btn.on .afxb-rail-count { color: var(--n-accent-ink); }
+  /* this category's search: 44 px on the second surface in the strong hairline, its glass and its words in the third ink; the
+     vermilion ink round it while it has the caret */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 44px; margin: 8px clamp(12px, calc(16px - (1440px - 100vw) / 40), 16px) 10px; padding: 0 4px 0 12px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-s2); color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch:focus-within { border-color: var(--n-accent-ink); background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch-ico { flex: none; width: 18px; height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch-input { flex: 1 1 auto; box-sizing: border-box; min-width: 0; height: 100%; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; outline: 0; box-shadow: none; font-size: 14px; font-weight: 400; color: var(--n-t1); -webkit-appearance: none; appearance: none; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch-input::placeholder { color: var(--n-t3); opacity: 1; }
+  /* the list beside the rail, and the tiles: the phone's (above), with a hover in the strong hairline */
+  /* the list's sides are the board's 16 px at 1440 and 12 at 1280 (the window between), so at 1280 the longest word of any name
+     (Compressor, 73 px) fits on its first line beside the star */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll { box-sizing: border-box; margin: 0; padding: 4px clamp(12px, calc(16px - (1440px - 100vw) / 40), 16px) 30px; overflow-y: auto; background: transparent; border: 0; border-radius: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile:hover > :is(.fxb-thumb, .afxb-pic) { border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .fxb-tile.afxb-held > :is(.fxb-thumb, .afxb-pic) { border-color: var(--n-t1); }
+  /* the Voice pictures square, never under the desk board's 96 px (its 106 px tile by 96 cut the kit's square pictures' tabs): the
+     kit's for a shipped voice, the board's My voice drawing for his own */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .afxb-voice-tile > :is(.fxb-thumb, .afxb-pic) { min-height: 96px; aspect-ratio: 1 / 1; }
+  /* the 48 px bar of arrows under the list, the chevrons drawn, a hover the second surface */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 0; width: auto; height: 48px; min-height: 0; margin: 0; padding: 0 8px; background: var(--n-s1); border: 0; border-top: 1px solid var(--n-line); border-radius: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; height: 40px; min-height: 0; padding: 0 12px 0 8px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; font-size: 13px; font-weight: 600; line-height: 1; color: var(--n-t2); white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn:last-child { padding: 0 8px 0 12px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn:hover { background: var(--n-s2); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn > svg { flex: none; width: 16px; height: 16px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-pos { flex: none; font-size: 12px; font-weight: 500; color: var(--n-t3); font-variant-numeric: tabular-nums; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll:has(> .afxb-voice-savewrap) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 8px; align-content: start; }
+  /* #1274 MVO2 on the computer, on the list the rule above made the grid (kept as it is; the overrides follow it): the phone's
+     headings and Save tile, the pictures and the Save frame 96 px tall as the board draws them here */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll:has(> .afxb-voice-savewrap) { column-gap: 10px; row-gap: 0; padding-top: 0; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-grid { display: contents; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-title { grid-column: 1 / -1; margin: 8px 0 0; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-savewrap + .afxb-voice-title { order: -1; margin-top: 0; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-savewrap { display: flex; flex-direction: column; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-grid > .fxb-tile { margin-bottom: 8px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-title { grid-column: 1 / -1; box-sizing: border-box; display: flex; align-items: center; height: 34px; margin: 0; padding: 6px 0 0; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-title > .afxb-sec-count { margin-left: 4px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-savewrap { display: flex; flex-direction: column; min-width: 0; margin: 0 0 8px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview-scroll > .afxb-voice-savewrap:has(> .afxb-voice-saverow:not(.hidden)) { grid-column: 1 / -1; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-save { flex: 1 1 auto; box-sizing: border-box; width: 100%; min-height: 96px; display: flex; align-items: center; justify-content: center; padding: 10px 8px; background: transparent; border: 1px dashed var(--n-line-strong); border-radius: 12px; box-shadow: none; font-size: 12.5px; font-weight: 600; line-height: 1.25; color: var(--n-t2); text-align: center; white-space: normal; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-save:hover { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-save { box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; width: 100%; min-height: 0; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; text-align: left; color: var(--n-t2); white-space: normal; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-save > .afxb-save-pic { box-sizing: border-box; display: grid; place-items: center; height: auto; min-height: 96px; aspect-ratio: 1 / 1; border: 1px dashed var(--n-line-strong); border-radius: 9px; background: transparent; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-save > .afxb-save-pic > svg { width: 26px; height: 26px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-save > .afxb-save-name { display: block; padding: 7px 2px 0; font-size: 12px; font-weight: 600; line-height: 1.2; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-save:hover > .afxb-save-pic { background: var(--n-chip); border-color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-name { background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-ok { background: var(--n-accent); border: 0; border-radius: 9px; color: var(--n-on-accent); box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-voice-cancel { background: transparent; border: 1px solid var(--n-line-strong); border-radius: 9px; color: var(--n-t2); }

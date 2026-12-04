@@ -210,13 +210,50 @@ window.FM = window.FM || {};
       _b4rShutAt = b4rNow();
       if (_b4rSnap) _b4rSnap.close = b4rTake();
       document.body.classList.remove('fxb-b4r-open');
+      document.body.classList.remove('fxb-b4r-wide');   // #1274: an audio category's wider panel goes with the panel, in the same step
       b4rRefit();
       Promise.resolve().then(b4rPutBack);
     }
   }
+  /* #1274 MEQ2 AND MVO2 ON A COMPUTER (1255-PICKS rows 172 and 173, "PC with the category rail"; boards menus2/MEQ-REC-* and
+     MVO-REC-*-desk): inside an audio category the panel is the boards' wider one, 540 of a 1440 x 900 screen with the category
+     rail beside the grid, where the audio tab itself is 460 (MAU-REC). tools/look/layout/text-audio.css gives body.fxb-b4r-wide
+     that width; this puts the class on and off in the panel's own one step: the class, then the re-fit, before a frame is
+     painted. What he changed under the panel so far is kept as his FIRST, and the open reading is taken again after the
+     re-fit, so the widening's own re-fit is never mistaken for his at the close. Closing the panel drops it (b4r above).
+     THE WIDEN AND THE NARROW RIDE THE PANEL'S OWN SLIDE (the logger's review of #1274 phase 1: "nothing jumps"): b4rWideSlide
+     plays MO1's two transforms over the finished step, from where the panel's right edge and the stage's middle were. */
+  function b4rWide(on) {
+    const want = !!on && b4rRoots.size > 0, body = document.body;
+    if (body.classList.contains('fxb-b4r-wide') === want) return;
+    const root = b4rRoots.size ? Array.from(b4rRoots)[0] : null, w0 = root ? root.getBoundingClientRect().width : 0;
+    if (_b4rSnap) { _b4rSnap.close = b4rTake(); b4rAdoptHis(_b4rSnap); }
+    body.classList.toggle('fxb-b4r-wide', want);
+    b4rRefit();
+    if (_b4rSnap) _b4rSnap.open = b4rTake();
+    if (root) b4rWideSlide(root, root.getBoundingClientRect().width - w0);
+  }
+  /* MO1's slide, for a change of width (DW px, + wider): the panel from DW to the left of its place, so its right edge starts where
+     it was, and #main from half of DW, so the picture's middle starts where it was, in the same 320 ms ease-out, gone at its end
+     (FM.fxB4r.settle finishes it). The layout, the canvas's backing store and the timeline are final before its first frame, as
+     on the open. Narrowing, the panel starts to the RIGHT of its place: what that uncovers at its left is painted in the panel's
+     own surface for those frames (a shadow as wide as DW, no blur), so no gap shows. Reduced motion or a hidden page get the
+     step alone. */
+  function b4rWideSlide(root, dw) {
+    b4rSlideStop();
+    if (!root || !root.animate || !(Math.abs(dw) >= 0.5) || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    const main = document.getElementById('main'), o = { duration: B4R_SLIDE_MS, easing: B4R_EASE };
+    const from = { transform: 'translateX(' + (-dw) + 'px)' }, to = { transform: 'none' };
+    if (dw < 0) { const bg = getComputedStyle(root).backgroundColor; from.boxShadow = dw + 'px 0px 0px 0px ' + bg; to.boxShadow = '0px 0px 0px 0px ' + bg; }
+    const a = root.animate([from, to], o);
+    a.id = 'fxb-wide-panel'; _b4rSlides.push(a);
+    if (main && main.animate) { const b = main.animate([{ transform: 'translateX(' + (-dw / 2) + 'px)' }, { transform: 'none' }], o); b.id = 'fxb-wide-stage'; _b4rSlides.push(b); }
+    _b4rSlides.forEach(x => { x.finished.then(() => { _b4rSlides = _b4rSlides.filter(y => y !== x); }, () => {}); });
+  }
   FM.fxB4r = {
     wanted: b4rWanted,
     isOpen: function () { return b4rRoots.size > 0; },
+    wide: b4rWide,   // #1274: true while an audio category is open on the panel, false when it closes (see b4rWide)
     /* #1255 MCE2 (row 145): a panel that is not one of the effects sheets (#el-browser) takes the same place and the same step */
     on: function (root) { if (root && b4rWanted()) { b4r(root, true); return true; } return false; },
     off: function (root) { if (root && b4rRoots.has(root)) b4r(root, false); },
