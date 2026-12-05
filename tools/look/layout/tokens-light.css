@@ -78,3 +78,8 @@ html:root[data-ui="light"][data-theme] { --n-dash: rgba(30, 26, 21, .38); }
 html:root[data-ui="light"][data-theme] { --n-tick: rgba(30, 26, 21, .18); }
 /* Speed's dial (IS3, tools/look/layout/inspector.css): its arc track, 3:1 on the paper (rule 12) */
 html:root[data-ui="light"][data-theme] { --n-dial-track: #9b8f80; }
+/* his first run (HF4r, tools/look/layout/home-first.css): the ground of lesson 1's number, the light board's own blush */
+html:root[data-ui="light"][data-theme] { --n-first-nt: #f9e9e0; }
+/* …and its runway's dots at rest: the light board's .85 (its .fm-light .rw circle), not the dark board's half, which reads too
+   faint on paper */
+html:root[data-ui="light"][data-theme] { --n-rw-dot: .85; }

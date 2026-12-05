@@ -1928,15 +1928,19 @@ window.FM = window.FM || {};
     const nav = el('div', 'fxb-catnav');
     nav.style.cssText = 'display:flex;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line);background:var(--panel-2, rgba(16,20,28,.96));';
     const go = (target) => { view.remove(); _catDepth--; openCategory(target); };   // balance the depth: openCategory re-increments, so a nav nets zero (else each arrow leaked +1 and froze the Featured auto-scroll forever)
+    /* #1279 (the logger, 4 Dec, the #1276 rule): a neighbour's name WHOLE, never an ellipsis. Docked in the inspector with the look
+       off, the 307 px column cut "‹ Drawing / …" and "Shakes / Mo…" at 1280, "Shakes / Move…" at 1440: a name that does not fit
+       takes a second line, broken at a space (its longest word is the least a button narrows to, so no word is cut), and the arrow
+       is held to its word by a no-break space so it never sits alone on a line. The count stays between them, the gaps as they were. */
     const mkBtn = (label, target) => {
       const b = el('button', 'fxb-back', label);
-      b.style.cssText = 'flex:1;min-height:40px;padding:0 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;';   // .fxb-back has no padding, so these paged to ~19px tall — under the thumb minimum, and a near-miss lands on the nav div, which has no handler
+      b.style.cssText = 'flex:1;min-height:40px;padding:0 10px;text-align:center;white-space:normal;overflow-wrap:normal;';   // .fxb-back has no padding, so these paged to ~19px tall — under the thumb minimum, and a near-miss lands on the nav div, which has no handler
       b.addEventListener('click', () => go(target));
       return b;
     };
-    nav.appendChild(mkBtn('‹ ' + prev.label, prev));
+    nav.appendChild(mkBtn('‹ ' + prev.label, prev));
     nav.appendChild(el('span', 'fxb-catnav-pos', (ci + 1) + '/' + cats.length)).style.cssText = 'color:var(--text-dim);font-size:11px;flex:none;';
-    nav.appendChild(mkBtn(next.label + ' ›', next));
+    nav.appendChild(mkBtn(next.label + ' ›', next));
     view.appendChild(nav);
     root.appendChild(view);
   }

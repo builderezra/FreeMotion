@@ -1147,7 +1147,12 @@ window.FM = window.FM || {};
     g.lineWidth = 2; g.strokeRect(wx + 1, 1, ww - 2, H - 2);
     // slack readouts: seconds of unused footage beyond each side of the window (timeline seconds)
     const lSec = trim / sd.rate, rSec = (sd.max - trim) / sd.rate;
-    g.font = '600 10px -apple-system, system-ui, sans-serif'; g.textBaseline = 'middle';
+    /* #1255 HF4: under the new look its words are the look's face (--font-ui, Newsreader: his pick, Newsreader for everything),
+       read once a slip; with the look off the system stack they always were */
+    if (sd.face == null) sd.face = (document.documentElement.getAttribute('data-ui') && getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim()) || '-apple-system, system-ui, sans-serif';
+    g.font = '600 10px ' + sd.face; g.textBaseline = 'middle';
+    // drawn before that face had loaded (FM.faceSoon, js/compositor.js), the ghost draws again once it has, while this slip lasts
+    if (!sd.faceAsked && FM.faceSoon) { sd.faceAsked = true; FM.faceSoon(g.font, '0.5s', () => { if (slipDrag === sd && sd.ghost) renderSlipGhost(sd); }); }
     const label = (txt, x, align) => {
       g.textAlign = align;
       const w = g.measureText(txt).width;
@@ -1161,7 +1166,7 @@ window.FM = window.FM || {};
     const cx = wx + ww / 2;
     g.fillStyle = 'rgba(8,12,18,.82)'; g.strokeStyle = 'rgba(47,208,181,.9)'; g.lineWidth = 1;
     g.beginPath(); g.roundRect(cx - 20, H / 2 - 9, 40, 18, 9); g.fill(); g.stroke();
-    g.fillStyle = '#fff'; g.font = '600 12px -apple-system, system-ui, sans-serif'; g.textAlign = 'center';
+    g.fillStyle = '#fff'; g.font = '600 12px ' + sd.face; g.textAlign = 'center';
     g.fillText('⇄', cx, H / 2 + 0.5);
   }
   function endSlipGhost(sd) { if (sd && sd.ghost) { sd.ghost.remove(); sd.ghost = null; } }

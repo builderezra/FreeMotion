@@ -32576,9 +32576,25 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     return { x: gx + p.x + (cx - p.x) * gs, y: gy + p.y + (cy - p.y) * gs, w: b.w * gs, h: b.h * gs };
   };
 
+  /* #1255 HF4 · A CANVAS DRAWN BEFORE THE LOOK'S FACE HAS LOADED (the logger, 4 Dec, on HF4's phase 1). Under the new look a
+     canvas's words ask for --font-ui (Newsreader), whose faces load only when text first asks for them (fonts.css: font-display
+     swap). A canvas draws with what the page has at that moment and never draws itself again, so one drawn first (a text layer's
+     chip as the editor opens) would keep Georgia until something else drew it. FM.faceSoon(font, text, again): while a look is on
+     and FONT's face for TEXT has not loaded, it asks for that face and calls AGAIN once, when it has come (true: it asked); with the
+     look off, or the face already in, it does nothing (false). */
+  FM.faceSoon = function (font, text, again) {
+    if (!document.documentElement.getAttribute('data-ui') || !document.fonts || !document.fonts.check || !document.fonts.load) return false;
+    let ready = true;
+    try { ready = document.fonts.check(font, text); } catch (e) { return false; }
+    if (ready) return false;
+    document.fonts.load(font, text).then(function (got) { if (got && got.length) again(); }, function () {});
+    return true;
+  };
+
   FM.renderThumb = function (layer, canvas) {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
+    canvas._fmThumbFor = layer;   // #1255 HF4: which layer this chip shows, so a late redraw (FM.faceSoon, below) never paints another's
     ctx.clearRect(0, 0, W, H);
     /* #1255, the new light look: under the light UI a chip with no picture of its own (text, shape, null, group,
      * adjustment, camera) is a paper chip with an ink glyph, not a black box. Media keeps its dark letterbox. The text
@@ -32597,8 +32613,13 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       }
       ctx.fillStyle = tc;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.font = 'bold ' + Math.round(H * 0.56) + 'px sans-serif';
+      /* #1255 HF4: under the new look the T is the look's face (--font-ui, Newsreader: his pick, Newsreader for everything); with
+         the look off the sans-serif it always was */
+      const face = document.documentElement.getAttribute('data-ui') ? getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() : '';
+      ctx.font = 'bold ' + Math.round(H * 0.56) + 'px ' + (face || 'sans-serif');
       ctx.fillText('T', W / 2, H / 2 + 1);
+      // drawn before that face had loaded, the chip draws again once it has, if it still shows this layer
+      if (face) FM.faceSoon(ctx.font, 'T', function () { if (canvas._fmThumbFor === layer) FM.renderThumb(layer, canvas); });
       return;
     }
     if (layer.type === 'null') {

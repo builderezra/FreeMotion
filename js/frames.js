@@ -201,6 +201,10 @@ window.FM = window.FM || {};
             : await createImageBitmap(el);
           ok++;
         } catch (e) { frames[i] = null; }
+        /* #1277 (4 Dec): a suite seam, inert unless a test sets it. It is told about each capture as it is made (the slot, the time
+           asked, and the element as it stands: its currentTime, seeking and readyState), so a stale frame in an export can say
+           where it came from instead of only that it is there. */
+        if (typeof FM._frameCacheTrace === 'function') { try { FM._frameCacheTrace(i, FM.frameSeekTarget((i * dur) / count, dur), el); } catch (e) {} }
         if (onProgress) onProgress((i + 1) / count);
       }
       el.muted = wasMuted;

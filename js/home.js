@@ -2176,20 +2176,69 @@ window.FM = window.FM || {};
   /* queue 936: the doodle-swoop arrow to the + (js/home-arrow.js), drawn once the empty state has laid out. While the
      intro is still hiding Home (.hm-preintro) it waits for the intro to hand over, so its own draw-on is seen, not
      played behind the logo. */
-  function arrowSoon() {
-    if (!FM.homeArrow || !root) return;
-    if (FM.homeArrow.hold) FM.homeArrow.hold();   // queue 989: still empty — the arrow that is up stays until its redraw takes over
+  function arrowSoon(api) {
+    api = api || FM.homeArrow;   // #1255 HF4: the first run's runway (FM.homeRunway, js/home-arrow.js) is drawn the same way
+    if (!api || !root) return;
+    if (api.hold) api.hold();   // queue 989: still empty — the arrow that is up stays until its redraw takes over
     // not isOpen(): render() runs INSIDE open(), before the screen is un-hidden; one frame later it is laid out
     // …and a timer as well as the frame: a page the browser is not painting (hidden, or off screen) runs no frames at all
     const draw = () => {
       let done = false;
-      const go = () => { if (done) return; done = true; if (root && !root.classList.contains('hidden') && tab === 'projects') FM.homeArrow.draw(); };
+      const go = () => { if (done) return; done = true; if (root && !root.classList.contains('hidden') && tab === 'projects') api.draw(); };
       requestAnimationFrame(() => requestAnimationFrame(go));
       setTimeout(go, 150);
     };
     if (!root.classList.contains('hm-preintro')) { draw(); return; }
     const mo = new MutationObserver(() => { if (!root.classList.contains('hm-preintro')) { mo.disconnect(); setTimeout(draw, 260); } });
     mo.observe(root, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  /* ═══ #1255 HF4: HIS FIRST RUN UNDER THE NEW LOOK (home3/HF4r-{dark,light}-{phone,desk}; 1255-PICKS.md's First run row) ═══════
+     His words (REQUESTS.md, the HF4 entry): "maybe we should just have the first thing is like it just saying make your first
+     video ... instead of it saying, let's see what you're made of, it could just be, some text that's like, let's get started ...
+     And then you click on that and it takes you to that tutorial. And then once you beat that tutorial, it will take you to the
+     next one ... or get straight into it ... a different type of arrow pointing towards the plus to create button at the bottom in
+     the middle". So with no project yet and the look on, Projects is: Let's get started in the display face; lesson 1 under it as
+     a card (its number on the accent's soft ground, its title, Tutorial and its place in its chapter, a chevron) that opens it
+     (FM.tutorials.startFirst, whose Next walks on); "or get straight into it" under that, which does what the + does; and the
+     runway, dots from under those words to the + (FM.homeRunway, js/home-arrow.js), in place of queue 936's swoop. Every word is
+     textContent and the chevron a constant drawing. With the look off none of this runs: Projects is queue 936's screen, swoop and
+     all. tools/look/layout/home-first.css lays it out. */
+  function firstRunOn() { return lookOn() && !!FM.homeRunway; }
+  function firstRun() {
+    // it comes in (.hm-first-in) only when Home has just opened or come back to Projects: a redraw (a refresh, a picture grab, a
+    // look change) keeps it still, as the runway carries on (queue 989's lesson)
+    const box = el('div', 'hm-first' + (!FM.homeRunway.enter || FM.homeRunway.enter() ? ' hm-first-in' : ''));
+    box.appendChild(el('h2', 'hm-first-title', 'Let’s get started'));
+    const card = el('button', 'hm-first-card');
+    card.type = 'button';
+    card.appendChild(el('span', 'hm-first-nt', '1'));
+    const tx = el('span', 'hm-first-tx'), tt = el('span', 'hm-first-tt', 'Make your first video'), g = el('span', 'hm-first-g');
+    const sep = el('span', 'hm-first-sep', '·'), of = el('span', 'hm-first-of', '1 of 5');
+    sep.setAttribute('aria-hidden', 'true');
+    g.append(el('span', 'hm-first-kind', 'Tutorial'), sep, of);
+    tx.append(tt, g);
+    card.appendChild(tx);
+    const NS = 'http://www.w3.org/2000/svg', cv = document.createElementNS(NS, 'svg'), cp = document.createElementNS(NS, 'path');
+    [['class', 'hm-first-cv'], ['viewBox', '0 0 24 24'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.6'], ['stroke-linecap', 'round'],
+      ['stroke-linejoin', 'round'], ['aria-hidden', 'true'], ['focusable', 'false']].forEach(a => cv.setAttribute(a[0], a[1]));
+    cp.setAttribute('d', 'M9.5 6l6 6-6 6');
+    cv.appendChild(cp);
+    card.appendChild(cv);
+    card.addEventListener('click', () => { if (FM.tutorials && FM.tutorials.startFirst) FM.tutorials.startFirst().catch(() => {}); });
+    box.appendChild(card);
+    const or = el('button', 'hm-first-or', 'or get straight into it');
+    or.type = 'button';
+    or.addEventListener('click', () => { const plus = document.getElementById('hm-new'); if (plus) plus.click(); });
+    box.appendChild(or);
+    // the lesson's own title and its place in its chapter, as the Tutorials tab says them, once the list has come
+    if (FM.tutorials && FM.tutorials.list) FM.tutorials.list().then(all => {
+      const items = all.filter(e => (e.mode || 'full') === 'full'), f = items[0];
+      if (!f || !box.isConnected) return;
+      tt.textContent = f.title;
+      of.textContent = '1 of ' + items.filter(e => e.group === f.group).length;
+    }).catch(() => {});
+    return box;
   }
 
   /* #1255 HM2's two drawings for the actions (home2/HM2-dark-phone): constants, nothing from a record goes in them */
@@ -3314,6 +3363,7 @@ window.FM = window.FM || {};
     // is already on screen (a thumbnail grab, a migrate, a sort change) the clear is SOFT — arrowSoon() below holds the arrow
     // and its redraw carries the draw on from where it was, instead of starting it again from the middle of it
     if (FM.homeArrow) FM.homeArrow.clear({ soft: !root.classList.contains('hidden') });
+    if (FM.homeRunway) FM.homeRunway.clear({ soft: !root.classList.contains('hidden') });   // #1255 HF4: the first run's runway, the same way
     root.querySelectorAll('.hm-tab').forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     /* #1255 H9a: under the new look a computer's search is a field in the bar that says what it searches (its words are this name,
        pc-home.css); with the look off it is today's "Search projects", put back if the look had changed it */
@@ -3346,7 +3396,7 @@ window.FM = window.FM || {};
          best MATCH first, and a pinned project outranking a closer one reads as broken search. */
       const list = projectsInGridOrder();
       if (query) {
-        if (!list.length) { grid.appendChild(emptyState('play', 'Let’s see what you’re made of')); arrowSoon(); renderSelBar(); return; }
+        if (!list.length) { if (firstRunOn()) { grid.appendChild(firstRun()); arrowSoon(FM.homeRunway); } else { grid.appendChild(emptyState('play', 'Let’s see what you’re made of')); arrowSoon(); } renderSelBar(); return; }   // #1255 HF4 under the look
         const range = parseDateQuery(query);
         const scored = list.map(p => { const r = scoreProject(p, query, range); return { p: p, score: r.score, exact: r.exact, why: r.why }; })
           .sort((a, b) => (b.score - a.score) || ((b.p.modified || 0) - (a.p.modified || 0)));
@@ -3360,7 +3410,10 @@ window.FM = window.FM || {};
         renderSelBar();
         return;
       }
-      if (!list.length) { grid.appendChild(emptyState('play', 'Let’s see what you’re made of')); arrowSoon(); }
+      if (!list.length) {
+        if (firstRunOn()) { grid.appendChild(firstRun()); arrowSoon(FM.homeRunway); }   // #1255 HF4: his first run under the new look (above)
+        else { grid.appendChild(emptyState('play', 'Let’s see what you’re made of')); arrowSoon(); }
+      }
       // gentle housekeeping nudge on a big library (thumbs are out of the hot path now, so this is
       // informational — never a "you must delete to fix lag" like some other editors)
       /* ⚠️ IT STAYS WHILE SELECTING (queue 690, seventh hunt). It used to be left out with Select on, and Select

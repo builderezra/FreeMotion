@@ -1,0 +1,35 @@
+/* tools/look/layout/type.css: NEWSREADER ON EVERY SURFACE THE LOOK DRAWS (#1255 HF4). His pick, 28 Nov 13:2x (1255-PICKS.md,
+   which put rule 40's Instrument Sans away): Newsreader for everything, and the HF4r boards (3 Dec) say it again, "Newsreader
+   throughout". fonts.css makes --font-ui and --font-display Newsreader under the look, and tools/look/build.py re-points every
+   system stack styles.css and theme-glass.css write at it. Reading every family the app sets (4 Dec) found the surfaces that
+   never reached it, and one drawing that must not:
+   · THE MONOSPACED ONES. The generator keeps a monospace stack as it is written (map_font in reskin/gen/cgen.py), so ten rules
+     of styles.css still drew in the system's monospace under the look: the colour field's hex, the key rail's letters, the
+     shortcut list's keys, the two fields an AI key is typed into, Settings' reports, the share code, the matching letters, the
+     room code and the letters a knock shows. The codes are Crockford's letters (js/collab-signal.js: no I, L, O or U), so none
+     can be read as another in Newsreader either.
+   · NOT THE EXPORT SHEET'S GIF. Its kind's drawing wrote the word as an SVG text in the system face, and moved to Newsreader here
+     the wider letters crossed the drawing's frame at 440 and 1440 (the logger, 4 Dec, on 98e865da). A drawing is not words: under
+     the look the word is the shapes index.html keeps beside the text (as the system face drew it, hidden with the look off) and the
+     text is hidden, so no look's face can move it; with the look off the text draws as it always did. The label under it is
+     Newsreader.
+   Only the family moves: every size, weight and spacing stays as written. With the look off none of this is read and every face
+   is what it was. The canvas words are in the scripts, each asking for --font-ui itself while a look is on: the slip ghost's
+   seconds and its arrows (js/timeline.js), the top of the screen test's ruler (js/settings.js) and the T on a text layer's chip
+   (js/compositor.js renderThumb). */
+
+html:root[data-ui="LOOK"][data-theme] :is(.color-field .hex-input, #key-rail button kbd, .shortcut-key, .ai-input, .set-aikey-input, .set-perf-out,
+  .cs-code, .cs-sas, .cs-roomcode, .ck-sas b, .cj-softsas b) { font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] .xa-kind > svg > text { display: none; }
+html:root[data-ui="LOOK"][data-theme] .xa-kind > svg > .xa-gif-word { display: inline; }
+
+/* FIGURES THAT CHANGE AS HE WATCHES ARE TABULAR (the logger, 4 Dec, on HF4's phase 1: "where numbers change live ... use
+   font-variant-numeric: tabular-nums IF Newsreader carries tnum"). It does: read from fonts/newsreader-latin.woff2 itself (its GSUB
+   lists liga, pnum, rvrn and tnum), its own digits are already of one width (each 1100 units, moving alike along the weight and
+   size axes, one HVAR row for all ten), tnum keeps them as they are, and pnum is what would make them proportional. So this
+   promises what the face already does, for the places a value runs while he plays, scrubs or types: the colour field's hex while
+   he types it, and every number box (a transform row's X, Y, scale and the rest, which follow the playhead on an animated
+   layer, and every box typed in digits). The timecode (#time-readout), the trim readout, the value boxes of effects, Speed,
+   Volume and Shape, and the caption times already ask for tabular figures where they are written, and the look keeps that.
+   (In the italic face the 7 alone is wider, 1300 units, with tnum or without; no running number is drawn in italic.) */
+html:root[data-ui="LOOK"][data-theme] :is(.color-field .hex-input, input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]) { font-variant-numeric: tabular-nums; }

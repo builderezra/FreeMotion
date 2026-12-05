@@ -432,6 +432,22 @@ window.FM = window.FM || {};
     try { back.focus({ preventScroll: true }); } catch (_) {}
   }
 
-  FM.tutorials = { render: render, clean: clean, list: list, load: load, fill: fill, open: open, close: close, isOpen: () => !!reader,
+  /* #1255 HF4 (home3/HF4r-*, his first run): the lesson card on Projects with no project yet (js/home.js firstRun) opens lesson 1
+     of the Full editor, his words: "you click on that and it takes you to that tutorial. And then once you beat that tutorial, it
+     will take you to the next one". It opens on the Tutorials tab, as a lesson does from there: on a computer from 1100 px under the
+     look in HU3's pane, everywhere else in the reader (on a phone under the look the HB3 sheet), whose Next walks on to lesson 2.
+     Resolves true once the lesson is asked for, false when there is none to open. */
+  function startFirst() {
+    return list().then(all => {
+      const items = all.filter(e => (e.mode || 'full') === 'full');
+      if (!items.length) return false;
+      hu.mode = 'full'; hu.chapter = null; hu.lesson = items[0].file;
+      if (FM.home && FM.home.showTab) FM.home.showTab('tutorials');
+      if (!(hu3On() && hu3Pc())) open(items, 0);
+      return true;
+    });
+  }
+
+  FM.tutorials = { render: render, clean: clean, list: list, load: load, fill: fill, open: open, close: close, isOpen: () => !!reader, startFirst: startFirst,
     _hu3: hu };   // #1255 HU3 suite seam: the editor chosen and the chapter open, so a test can put them back
 })(window.FM);

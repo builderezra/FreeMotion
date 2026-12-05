@@ -1189,7 +1189,12 @@ window.FM = window.FM || {};
       const g = ruler.getContext('2d');
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, ruler.width, ruler.height);
       g.fillStyle = '#ffffff'; g.textBaseline = 'middle';
-      g.font = Math.round(9 * dpr) + 'px system-ui, sans-serif';
+      /* #1255 HF4: under the new look the ruler's words are the look's face (--font-ui, Newsreader), as the card's own are; with
+         the look off the system face they always were */
+      const face = (de.getAttribute('data-ui') && getComputedStyle(de).getPropertyValue('--font-ui').trim()) || 'system-ui, sans-serif';
+      g.font = Math.round(9 * dpr) + 'px ' + face;
+      // drawn before that face had loaded (FM.faceSoon, js/compositor.js), the ruler draws again once it has, while the card is up
+      if (FM.faceSoon) FM.faceSoon('600 ' + Math.round(12 * dpr) + 'px ' + face, '0123456789 pt AaBbGg', () => { if (topCard === card) draw(); });
       for (let y = STEP; y <= R; y += STEP) {
         const py = Math.round(y * dpr);                     // one device pixel, on a device-pixel row: as sharp as a line gets
         const long = y % 20 === 0, len = (long ? 0.25 : 0.15) * W;
@@ -1198,7 +1203,7 @@ window.FM = window.FM || {};
         g.fillText(String(y), Math.round((0.27 * W + col * 0.055 * W) * dpr), py);
       }
       /* sharp words with their tops at known heights, between the numbers and the two CSS-placed lines on the right */
-      g.textBaseline = 'top'; g.font = '600 ' + Math.round(12 * dpr) + 'px system-ui, sans-serif';
+      g.textBaseline = 'top'; g.font = '600 ' + Math.round(12 * dpr) + 'px ' + face;
       for (let y = 40; y <= 136; y += 16) g.fillText(y + ' pt  AaBbGg', Math.round(0.5 * W * dpr), Math.round(y * dpr));
       const s = readSafe(), x = sharpNow(), f = (FM.sharpTop && FM.sharpTop.facts) ? FM.sharpTop.facts() : null;
       big.textContent = '';

@@ -94,10 +94,16 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile { padding: 5px 5px 0; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 4 / 3; border-radius: 6px; overflow: hidden; }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile-name { padding: 7px 2px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile-name { padding: 7px 2px 8px; font-size: 12.5px; font-weight: 600; line-height: 1.2; text-align: left; color: var(--n-t1); white-space: normal; overflow: visible; overflow-wrap: normal; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-star { top: 9px; right: 9px; box-sizing: border-box; width: 28px; height: 28px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 15px; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-star::before { content: ''; position: absolute; inset: -8px; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile > .fxb-star.on { color: #f2c14e; }
+  /* #1276 (hunt MEDIUM): every visual tile keeps its effect's name WHOLE (the name's rule above), the rule the logger set for the
+     audio pages in #1274: a name that does not fit takes a second line, broken only at a space, never an ellipsis (on 4 Dec 16
+     names were cut at 390 and 8 at 440 on the category pages; Faves, Recents and the search wear the same tile), and a row is as
+     tall as its tallest tile (the grid's row, each tile stretched to it). The star keeps its place on the picture's corner, so a
+     second line runs the tile's full width. */
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-grid { align-items: stretch; }
 
   /* the multi-pick add bar, and what a pick wears (M1: the picked tile's edge and a ring inside it in the vermilion ink; its number on a vermilion tab) */
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile.is-picked { border-color: var(--n-accent-ink); box-shadow: inset 0 0 0 1px var(--n-accent-ink); }
@@ -192,12 +198,16 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile { display: flex; flex-direction: column; gap: 6px; padding: 0; background: transparent; border: 0; border-radius: 9px; box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 5 / 4; border-radius: 9px; overflow: hidden; background: var(--n-s3); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile:hover > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-t1); }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile-name { box-sizing: border-box; min-height: 30px; padding: 0 2px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.25; text-align: left; color: var(--n-t1); white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile-name { box-sizing: border-box; min-height: 30px; padding: 0 2px 0 0; font-size: 12.5px; font-weight: 500; line-height: 1.25; text-align: left; color: var(--n-t1); white-space: normal; display: block; overflow: visible; overflow-wrap: normal; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile.is-picked > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-accent-ink); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile.is-picked .fxb-tile-name { color: var(--n-accent-ink); font-weight: 600; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-star { top: 3px; right: 3px; box-sizing: border-box; width: 24px; height: 24px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; text-shadow: none; font-size: 13px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-star.on { color: #f2c14e; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-pick { left: 0; top: 0; min-width: 22px; height: 20px; padding: 0 8px 0 6px; border-radius: 9px 0 0 0; font-size: 11.5px; line-height: 20px; }
+  /* #1276: the names WHOLE on a computer too (the phone's rule; the name's rule above, in every grid of the panel): no two-line
+     clamp, so a name that needs a third line takes it rather than ending in an ellipsis (none does at 1280 or 1440 on the category
+     pages, measured 4 Dec); a row as tall as its tallest tile; the star keeps its place on the picture's corner */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-grid { align-items: stretch; }
 
   /* the multi-pick add bar at the panel's foot: 68 px, as the board draws it */
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit { box-sizing: border-box; min-height: 68px; gap: 6px; padding: 0 16px 0 10px; background: var(--n-s1); border-top: 1px solid var(--n-line-strong); box-shadow: none; }

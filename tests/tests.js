@@ -106894,13 +106894,30 @@
       FM.clearFrameCache(rec);
       FM.scene = hunt2dScene([V], { duration: 3 });
       FM.refreshAll();
+      /* #1277 (4 Dec): this test once went red in a ship's phone pass and passed alone (frame 89 showed 0, not 1). So it records
+         every capture of the frame cache as it is made (js/frames.js FM._frameCacheTrace): the slot, the time asked, the
+         element's currentTime, seeking and readyState, and which frame the element shows at that moment. A red then says
+         which capture caught another frame and in what state, or that every capture was right and the fault is after the cache. */
+      const trace = [];
+      FM._frameCacheTrace = function (i, want, el) {
+        let saw = -2;
+        try { const c = new OffscreenCanvas(128, 32), g = c.getContext('2d'); g.drawImage(el, 0, 0, 128, 32); saw = hunt2dReadIndex(g, 128, 32); } catch (e) {}
+        trace.push({ i: i, want: want, cur: el.currentTime, seeking: el.seeking, ready: el.readyState, saw: saw });
+      };
       const got = await hunt2dDecodeMp4(await hunt2dExport({ fps: 30 }));
+      if (!trace.length) throw new Error('setup: the export built no frame cache for the reversed clip, so its captures cannot be read');
       if (got.length !== 90) throw new Error('the export has ' + got.length + ' frames, not the 90 of a 3 s project at 30 fps');
       const wrong = [], never = [];
       got.forEach((v, f) => { const want = Math.min(89, 90 - f); if (v !== want) wrong.push('frame ' + f + ' shows ' + v + ' not ' + want); });
       for (let k = 1; k < 90; k++) if (got.indexOf(k) < 0) never.push(k);
-      if (wrong.length) throw new Error(wrong.length + ' of the 90 frames of the reversed clip in the exported MP4 show the wrong moment (' + wrong.slice(0, 4).join(', ') + ' …), and source frames ' + never.slice(0, 8).join(', ') + ' … are not in the file at all — the frame cache a reversed clip is drawn from holds the frame before on every third edge, so the reversed export judders. File reads: ' + got.slice(0, 15).join(',') + ' …');
+      if (wrong.length) {
+        const own = t => Math.min(89, Math.floor(t.want * 30 + 1e-6));   // the source frame the time asked lies inside
+        const stale = trace.filter(t => t.saw !== own(t));
+        const said = stale.slice(0, 4).map(t => 'slot ' + t.i + ' asked ' + t.want.toFixed(4) + ' s (frame ' + own(t) + ') with the element at ' + t.cur.toFixed(4) + ' s, seeking ' + t.seeking + ', readyState ' + t.ready + ', showing frame ' + t.saw).join('; ');
+        throw new Error(wrong.length + ' of the 90 frames of the reversed clip in the exported MP4 show the wrong moment (' + wrong.slice(0, 4).join(', ') + ' …), and source frames ' + never.slice(0, 8).join(', ') + ' … are not in the file at all — the frame cache a reversed clip is drawn from holds the frame before on every third edge, so the reversed export judders. File reads: ' + got.slice(0, 15).join(',') + ' … Captures: ' + (stale.length ? stale.length + ' of ' + trace.length + ' caught another frame (' + said + ')' : 'all ' + trace.length + ' caught their own frame, so the fault is after the cache'));
+      }
     } finally {
+      delete FM._frameCacheTrace;
       FM.scene = saved;
       made.forEach(id => { try { FM.media.remove(id); } catch (e) {} });
       try { FM.refreshAll(); } catch (e) {}
@@ -214542,6 +214559,1061 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
+  /* ═══ #1255 HF4 · THE FIRST RUN’S TOP BAR AS HF4r DRAWS IT, AND NEWSREADER ON EVERY SURFACE (r68 lane 5) ═════════════════════
+   * The HF4r boards (home3/HF4r-{dark,light}-{phone,desk}, drawn and checked by the logger on 3 Dec at 11:33) are his first run,
+   * HF4, with two changes. (a) His LG5 tile beside the name in the top bar, as Home’s top bar draws it (tools/look/layout/logo.css):
+   * on a phone the tile 30 px, 9 px, the name 25 px, the two centred as one in the bar between the cog and the search; on a
+   * computer 34, 11 and 28, in the middle of the bar between the tabs and the search. (b) Newsreader for the whole UI, his pick of
+   * 28 Nov (Newsreader for everything). --font-ui is Newsreader under the look already (tools/look/layout/fonts.css), so (b) was a
+   * hunt for what never asks for it: the fields the generator keeps in the system’s monospace, an SVG text with a family of its
+   * own, and the words three canvases draw (tools/look/layout/type.css; js/timeline.js, js/settings.js, js/compositor.js). Every
+   * reading is a computed family or the font a canvas was handed, and with the look off each must read as it always did. */
+  const hf4 = {
+    /* the first family of a font-family list, its quotes off */
+    first: function (fam) { return String(fam || '').split(',')[0].trim().replace(/^["']|["']$/g, ''); },
+    /* a font as words for a message: a canvas writes a family of two words in double quotes, which a message never carries */
+    q: function (font) { return String(font || '').replace(/"/g, ''); },
+    /* the first family a canvas font string names (what follows its size) */
+    face: function (font) { const m = /\d+(?:\.\d+)?px(?:\s*\/\s*\S+)?\s+(.+)$/.exec(String(font || '')); return m ? hf4.first(m[1]) : ''; },
+    /* what is wrong with a canvas FONT the look should have drawn in Newsreader (at PX, and bold when BOLD), in words */
+    judgeFont: function (font, px, bold) {
+      const out = [], f = String(font || '');
+      if (hf4.face(f) !== 'Newsreader') out.push('drawn in ' + (hf4.face(f) || 'no face') + ', not Newsreader');
+      if (px && !new RegExp('(^|\\s)' + px + 'px(\\s|/|$)').test(f)) out.push('not at ' + px + ' px');
+      if (bold && !/(^|\s)(bold|700)(\s|$)/.test(f)) out.push('not bold');
+      return out;
+    },
+    /* every fillText a 2D canvas makes while FN runs, as { text, font }; the prototype’s own descriptor is put back after */
+    drawn: async function (fn) {
+      const P = CanvasRenderingContext2D.prototype, d = Object.getOwnPropertyDescriptor(P, 'fillText'), real = P.fillText, out = [];
+      P.fillText = function (text) { out.push({ text: String(text), font: this.font }); return real.apply(this, arguments); };
+      try { await fn(); } finally { if (d) Object.defineProperty(P, 'fillText', d); else delete P.fillText; }
+      return out;
+    },
+    /* a stylesheet or a probe of the test’s own, every one of them taken out by clear() */
+    style: function (css) { const st = document.createElement('style'); st.setAttribute('data-hf4', '1'); st.textContent = css; document.head.appendChild(st); return st; },
+    clear: function () { document.querySelectorAll('[data-hf4]').forEach(function (n) { n.remove(); }); },
+    /* Home with no project yet: FM.projects.list answers none until the undo it returns puts its own descriptor back */
+    empty: function () {
+      const d = Object.getOwnPropertyDescriptor(FM.projects, 'list');
+      FM.projects.list = function () { return []; };
+      return function () { if (d) Object.defineProperty(FM.projects, 'list', d); else delete FM.projects.list; };
+    },
+    /* the first run under LOOK ('' = off): Home open on Projects, drawn with no project, at rest; under the look it is his first
+       run (js/home.js firstRun), with the look off queue 936's empty Projects tab */
+    firstRun: async function (lk) {
+      await home1255.setLook(lk); await home1255.open();
+      FM.home.showTab('projects'); FM.home.refresh(); await sleep(400); logo1255.still();
+      if (!document.querySelector(lk ? '#home-screen .hm-grid > .hm-first' : '#home-screen .hm-grid .hm-empty-title')) throw new Error('setup: Home with no project is not showing ' + (lk ? 'his first run' : 'its empty Projects tab') + ', so this is not the first run');
+    },
+    /* the first run at rest: its entrance, the top bar’s and the +’s own ended (never the runway’s, which run for ever), and the
+       runway up (it waits for the + and the words to land); with PREV (the runway up before a refresh) a NEW runway, so a reading
+       is never of the one the refresh replaces (4 Dec, phase 2: one drawn before a resize was read after it); false when none came */
+    settled: async function (prev) {
+      for (let i = 0; i < 40; i++) {
+        const plus = document.getElementById('hm-new');
+        const ends = Array.from(document.querySelectorAll('#home-screen .hm-first, #home-screen .hm-first *')).concat(plus ? [plus] : []);
+        ends.forEach(function (e) { e.getAnimations().forEach(function (a) { const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null; if (t && isFinite(t.endTime)) { try { a.finish(); } catch (x) {} } }); });
+        logo1255.still();
+        const now = document.getElementById('hm-runway');
+        if (now && (!prev || now !== prev)) return true;
+        await sleep(100);
+      }
+      return false;
+    },
+    /* the +’s own box, its nod taken out: the nod scales it about its middle, so the middle and the laid-out size give the box */
+    plusBox: function () {
+      const p = document.getElementById('hm-new'), r = p.getBoundingClientRect(), cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, w = p.offsetWidth, h = p.offsetHeight;
+      return { left: cx - w / 2, right: cx + w / 2, top: cy - h / 2, bottom: cy + h / 2, width: w, height: h };
+    },
+    /* the fields styles.css writes in the system’s monospace, as probes of the test’s own (the key rail’s letter is index.html’s) */
+    probes: function () {
+      const box = document.createElement('div');
+      box.setAttribute('data-hf4', '1');
+      box.style.cssText = 'position:fixed;left:0;top:0;width:320px;visibility:hidden;pointer-events:none;';
+      const mk = function (tag, cls, text, parent) {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (tag === 'input') e.value = text; else e.textContent = text;
+        (parent || box).appendChild(e);
+        return e;
+      };
+      const field = mk('div', 'color-field', ''), knock = mk('div', 'ck-sas', ''), soft = mk('p', 'cj-softsas', '');
+      const list = [
+        ['the colour field’s hex', mk('input', 'hex-input', '#ff5a36', field)],
+        ['a shortcut’s keys', mk('span', 'shortcut-key', 'Shift K')],
+        ['the AI panel’s key field', mk('input', 'ai-input', 'probe-key-0123')],
+        ['Settings’ AI key field', mk('input', 'set-aikey-input', 'probe-key-0123')],
+        ['a report', mk('pre', 'set-perf-out', 'probe 0123')],
+        ['the share code', mk('div', 'cs-code', 'AB12-CD34')],
+        ['the matching letters', mk('div', 'cs-sas', 'AB12')],
+        ['the room code', mk('div', 'cs-roomcode', 'AB12CD')],
+        ['a knock’s letters', mk('b', '', 'AB12', knock)],
+        ['the soft matching letters', mk('b', '', 'AB12', soft)],
+      ];
+      document.body.appendChild(box);
+      const kbd = document.querySelector('#key-rail button kbd');
+      if (!kbd) throw new Error('setup: index.html has no key letter in #key-rail');
+      list.push(['the key rail’s letter', kbd]);
+      return list;
+    },
+    /* every word an element under ROOT shows and the family it is drawn in: its text nodes, a field’s value or placeholder, and a
+       ::before or ::after that writes words; only what is drawn (it has a box and is visible), never the test’s own probes */
+    texts: function (root) {
+      const out = [], seen = new Set();
+      const shown = function (el) { if (!el.getClientRects().length) return false; const cs = getComputedStyle(el); return cs.visibility === 'visible' && cs.display !== 'none'; };
+      const say = function (el) { return el.localName + (el.id ? '#' + el.id : '') + (el.classList && el.classList.length ? '.' + Array.from(el.classList).slice(0, 2).join('.') : ''); };
+      const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const el = n.parentElement;
+        if (!el || seen.has(el) || !/\S/.test(n.nodeValue) || el.closest('script, style, template, [data-hf4]') || !shown(el)) continue;
+        seen.add(el);
+        out.push({ el: el, what: say(el) + ' «' + n.nodeValue.trim().replace(/"/g, '').slice(0, 24) + '»', fam: getComputedStyle(el).fontFamily });
+      }
+      root.querySelectorAll('input, textarea, select').forEach(function (el) {
+        if (seen.has(el) || el.closest('[data-hf4]') || !(el.value || el.placeholder) || !shown(el)) return;
+        seen.add(el);
+        out.push({ el: el, what: say(el) + ' (a field)', fam: getComputedStyle(el).fontFamily });
+      });
+      root.querySelectorAll('*').forEach(function (el) {
+        if (el.closest('[data-hf4]') || !el.getClientRects().length) return;
+        ['::before', '::after'].forEach(function (ps) {
+          const c = getComputedStyle(el, ps);
+          if (c.display === 'none' || c.visibility !== 'visible' || !/^["'].*[A-Za-z0-9].*["']$/.test(c.content)) return;
+          out.push({ el: el, what: say(el) + ps + ' «' + c.content.replace(/["']/g, '').slice(0, 24) + '»', fam: c.fontFamily });
+        });
+      });
+      return out;
+    },
+    /* the first code point a FontFace's unicode-range names: 0 for the latin subset */
+    start: function (range) { const m = /U\+([0-9A-Fa-f]+)/.exec(range || ''); return m ? parseInt(m[1], 16) : -1; },
+  };
+
+  test('1255 home · under the new look the first run’s top bar is HF4r’s, in Dark and in Light: with no project yet, on a 390 and a 440 phone his orange tile 30 px square with its corners at 22.37% and 9 px after it FreeMotion in Newsreader 500 at 25 px, Free upright and Motion italic, the two centred on the screen on one middle line with the cog and the search; on a 1280 and a 1440 computer the tile 34 px, 11 px and the name 28 px, in the middle of the bar and clear of the tabs and of the search (CONTROLS: with the look off the same first run has no tile drawn; and the HF4 board’s own bar put back under the look, the name alone at 26 px, fails the same probe, as does a 26 px name beside the tile)', { item: '1255', budgetMs: 150000 }, async function () {
+    const H = home1255, L = logo1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const undo = hf4.empty();
+    try {
+      /* CONTROL · the look off: the same first run, and the probe finds no tile drawn */
+      await hf4.firstRun('');
+      await atPhoneWidth(async function () {
+        await sleep(120); L.still();
+        const off = [];
+        L.judge(L.read(), L.PHONE, 1, H.INK.cutline, '', off);
+        if (off[0] !== 'the tile is not drawn') throw new Error('CONTROL: with the look off the first run’s probe does not report the tile missing (' + (off.join(' · ') || 'nothing wrong') + '), so a tile under the look could not be told from none');
+      }, 390);
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await hf4.firstRun(lk);
+        for (const w of [390, 440]) {
+          await atPhoneWidth(async function () {
+            await sleep(150); L.still();
+            L.judge(L.read(), L.PHONE, 1, H.INK[lk], look + ', the first run at ' + w + ' px: ', bad);
+            if (w !== 390) return;
+            /* CONTROL · the HF4 board’s own bar (home3/HF4-dark-phone, before the r): the name alone at 26 px, no tile */
+            const st = hf4.style('#home-screen .hm-top > .hm-brand > .hm-brand-tile { display: none !important; } #home-screen .hm-top > .hm-brand > .hm-brand-name { font-size: 26px !important; }');
+            await sleep(60); L.still();
+            const old = [];
+            try { L.judge(L.read(), L.PHONE, 1, H.INK[lk], '', old); } finally { st.remove(); }
+            if (old[0] !== 'the tile is not drawn') throw new Error('CONTROL: ' + look + ': the HF4 board’s own bar (no tile, the name at 26 px) passes the probe (' + (old.join(' · ') || 'nothing wrong') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+            /* CONTROL · the board’s 26 px name beside the tile is read as the wrong size */
+            const st2 = hf4.style('#home-screen .hm-top > .hm-brand > .hm-brand-name { font-size: 26px !important; }');
+            await sleep(60); L.still();
+            const big = [];
+            try { L.judge(L.read(), L.PHONE, 1, H.INK[lk], '', big); } finally { st2.remove(); }
+            if (!big.some(function (s) { return /^the name is .*26px/.test(s); })) throw new Error('CONTROL: ' + look + ': a 26 px name beside the tile passes the probe (' + (big.join(' · ') || 'nothing wrong') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          }, w);
+        }
+        for (const w of [1280, 1440]) {
+          await atWideWidth(async function () {
+            await sleep(150); L.still();
+            const who = look + ', the first run at ' + w + ' px: ', o = L.read();
+            L.judge(o, L.DESK, 1, H.INK[lk], who, bad);
+            /* in the middle of the bar and clear of the tabs and of the search, as the board’s bar (1fr auto 1fr) holds it */
+            const tabs = Array.from(document.querySelectorAll('#home-screen > .hm-tabs > .hm-tab')).filter(function (t) { return t.getClientRects().length; });
+            if (!tabs.length) { bad.push(who + 'setup: no tab is drawn in the bar'); return; }
+            const end = tabs[tabs.length - 1].getBoundingClientRect().right;
+            if (!(o.tile.left >= end + 16)) bad.push(who + 'the tile starts ' + (o.tile.left - end).toFixed(1) + ' px after the last tab, want it clear of the tabs (16 px at least)');
+            if (!(o.search.left >= o.name.right + 16)) bad.push(who + 'the name ends ' + (o.search.left - o.name.right).toFixed(1) + ' px before the search, want it clear of the search (16 px at least)');
+          }, w);
+        }
+      }
+    } finally {
+      undo(); hf4.clear();
+      try { FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the fields the look kept monospaced are Newsreader, in Dark and in Light: the colour field’s hex, a shortcut’s keys, the two AI key fields, a report, the share code, the matching letters, the room code, a knock’s letters and the key rail’s letter all compute to Newsreader (CONTROLS: with the look off every one of them reads today’s ui-monospace, as it always did; and today’s monospace put back under the look is read on every one of them)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const SEL = '.color-field .hex-input, #key-rail button kbd, .shortcut-key, .ai-input, .set-aikey-input, .set-perf-out, .cs-code, .cs-sas, .cs-roomcode, .ck-sas b, .cj-softsas b';
+    const fam = function (p) { return hf4.first(getComputedStyle(p[1]).fontFamily); };
+    try {
+      await H.setLook('');
+      const P = hf4.probes();
+      /* CONTROL · the look off: today’s monospace on every one, as styles.css writes it */
+      const moved = P.filter(function (p) { return fam(p) !== 'ui-monospace'; });
+      if (moved.length) throw new Error('CONTROL: with the look off ' + moved.map(function (p) { return p[0] + ' is in ' + fam(p); }).join(', ') + ', not today’s ui-monospace, so the look-off app moved or the probe reads the wrong thing');
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await H.setLook(lk);
+        P.forEach(function (p) { if (fam(p) !== 'Newsreader') bad.push(look + ': ' + p[0] + ' is in ' + fam(p) + ', not Newsreader'); });
+        /* CONTROL · today’s monospace put back under the look is read on every one */
+        const st = hf4.style('html:root[data-ui][data-theme] :is(' + SEL + ') { font-family: ui-monospace, SFMono-Regular, Menlo, monospace !important; }');
+        let seen = 0;
+        try { P.forEach(function (p) { if (fam(p) === 'ui-monospace') seen++; }); } finally { st.remove(); }
+        if (seen !== P.length) throw new Error('CONTROL: ' + look + ': with today’s monospace put back the probe reads it on ' + seen + ' of ' + P.length + ' fields' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      }
+    } finally { hf4.clear(); await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the T on a text layer’s chip is drawn in Newsreader, in Dark and in Light: FM.renderThumb draws it bold at 13 px in the look’s face (CONTROLS: with the look off it is drawn in today’s bold 13 px sans-serif, the font it always was, and that font fails the same probe)', { item: '1255', budgetMs: 45000 }, async function () {
+    if (!FM.renderThumb || !FM.makeLayer) throw new Error('setup: need FM.renderThumb and FM.makeLayer');
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const lay = FM.makeLayer('text', { name: 'hf4 chip', text: 'Probe', color: '#ffffff' });
+    const chip = async function () {
+      const cv = document.createElement('canvas');
+      cv.width = 38; cv.height = 24;
+      const got = await hf4.drawn(function () { FM.renderThumb(lay, cv); });
+      const t = got.filter(function (g) { return g.text === 'T'; })[0];
+      if (!t) throw new Error('setup: FM.renderThumb drew no T for a text layer (it drew ' + (got.map(function (g) { return g.text; }).join(', ') || 'nothing') + ')');
+      return t.font;
+    };
+    try {
+      await H.setLook('');
+      const f0 = await chip();
+      if (hf4.face(f0) !== 'sans-serif' || !/(^|\s)(bold|700)\s/.test(f0) || !/(^|\s)13px\s/.test(f0)) throw new Error('CONTROL: with the look off the T is drawn in ' + hf4.q(f0) + ', not today’s bold 13px sans-serif');
+      if (!hf4.judgeFont(f0, 13, true).length) throw new Error('CONTROL: today’s ' + hf4.q(f0) + ' passes the probe, so it cannot tell the look’s face from the old one');
+      for (const lk of ['cutline', 'light']) {
+        await H.setLook(lk);
+        const f = await chip();
+        hf4.judgeFont(f, 13, true).forEach(function (s) { bad.push((lk === 'cutline' ? 'Dark' : 'Light') + ': the T is ' + s + ' (' + hf4.q(f) + ')'); });
+      }
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the slip ghost’s words are drawn in Newsreader, in Dark and in Light: a mouse on a selected video clip’s slip pill draws the ghost, and its arrows and the seconds beside them are in the look’s face (CONTROLS: the slip really drew the ghost and its arrows each time; with the look off it draws them in today’s -apple-system stack, the font it always was, and that font fails the same probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    if (!FM.timeline || !FM.timeline._abortGestures || !FM.media || !FM.makeLayer) throw new Error('setup: need FM.timeline._abortGestures, FM.media and FM.makeLayer');
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const savedSel = FM.scene.selectedId, savedLayers = FM.scene.layers.slice();
+    let vid = null;
+    const slip = async function (who) {
+      if (FM.home.isOpen()) { FM.home.close(); await sleep(400); }
+      FM.timeline.rebuild(); FM.selectLayer(vid.id); FM.refreshAll(); await sleep(260);
+      const clip = Array.from(document.querySelectorAll('.clip')).filter(function (c) { return c.dataset && c.dataset.id === vid.id; })[0];
+      const pill = attached(clip && clip.querySelector('.clip-slip'), 'slip pill on the probe clip (' + who + ')');
+      const r = pill.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      let ghost = false;
+      const got = await hf4.drawn(async function () {
+        pill.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 41, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y }));
+        await sleep(60);
+        ghost = !!document.querySelector('.slip-ghost');
+      });
+      window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 41, pointerType: 'mouse', button: 0, buttons: 0, clientX: x, clientY: y }));
+      await sleep(80);
+      try { FM.timeline._abortGestures(); } catch (e) {}
+      if (!ghost) throw new Error('CONTROL: ' + who + ': a mouse on the slip pill drew no slip ghost, so its words were never drawn to be read');
+      const words = got.filter(function (g) { return g.text === '⇄' || /\ds/.test(g.text); });
+      if (!words.some(function (g) { return g.text === '⇄'; })) throw new Error('CONTROL: ' + who + ': the ghost drew no arrows (it drew ' + (got.map(function (g) { return g.text; }).join(', ') || 'nothing') + ')');
+      return words;
+    };
+    try {
+      vid = FM.makeLayer('video', { name: 'hf4 slip', start: 0, duration: 4 });
+      FM.scene.layers.push(vid);
+      // ten seconds of source under a four-second clip: real slack, the only state the pill is drawn in (as queue 822's test)
+      FM.media.set(vid.id, { kind: 'video', el: document.createElement('video'), width: 640, height: 360, duration: 10, layerId: vid.id });
+      vid.trimStart = 1;
+      await H.setLook('');
+      const off = await slip('with the look off');
+      off.forEach(function (g) { if (hf4.face(g.font) !== '-apple-system') bad.push('with the look off the ghost’s ' + g.text + ' is drawn in ' + hf4.q(g.font) + ', not today’s -apple-system stack'); });
+      if (!hf4.judgeFont(off[0].font).length) throw new Error('CONTROL: today’s ' + hf4.q(off[0].font) + ' passes the probe, so it cannot tell the look’s face from the old one');
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await H.setLook(lk);
+        (await slip(look)).forEach(function (g) { hf4.judgeFont(g.font).forEach(function (s) { bad.push(look + ': the ghost’s ' + g.text + ' is ' + s + ' (' + hf4.q(g.font) + ')'); }); });
+      }
+    } finally {
+      try { FM.timeline._abortGestures(); } catch (e) {}
+      if (vid) { try { FM.media.remove(vid.id); } catch (e) {} }
+      FM.scene.layers.length = 0; savedLayers.forEach(function (l) { FM.scene.layers.push(l); });
+      FM.timeline.rebuild(); FM.selectLayer(savedSel || null); FM.refreshAll(); await sleep(40);
+      await H.restore(was);
+      if (was.open && !FM.home.isOpen()) { try { FM.home.open(); await sleep(400); } catch (e) {} }
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look the top of the screen test’s ruler is drawn in Newsreader, in Dark and in Light: its numbers and its sample lines are in the look’s face, as the card’s own words are (CONTROLS: the card really drew its ruler each time; with the look off it draws them in today’s system-ui, the font it always was, and that font fails the same probe)', { item: '1255', budgetMs: 60000 }, async function () {
+    if (!FM.settings || !FM.settings.topTest) throw new Error('setup: FM.settings.topTest is missing');
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const ruler = async function (who) {
+      const old = document.getElementById('top-test');
+      if (old && old._close) old._close();
+      let got = [];
+      try { got = await hf4.drawn(async function () { FM.settings.topTest(); await sleep(250); }); }
+      finally { const c = document.getElementById('top-test'); if (c && c._close) c._close(); await sleep(120); }
+      const nums = got.filter(function (g) { return /^\d+$/.test(g.text); }), lines = got.filter(function (g) { return /pt\s+AaBbGg$/.test(g.text); });
+      if (nums.length < 10 || lines.length < 5) throw new Error('CONTROL: ' + who + ': the card drew ' + nums.length + ' numbers and ' + lines.length + ' sample lines on its ruler, so there is nothing to read');
+      return nums.concat(lines);
+    };
+    try {
+      await H.setLook('');
+      const off = await ruler('with the look off');
+      off.forEach(function (g) { if (hf4.face(g.font) !== 'system-ui') bad.push('with the look off the ruler’s ' + g.text + ' is drawn in ' + hf4.q(g.font) + ', not today’s system-ui'); });
+      if (!hf4.judgeFont(off[0].font).length) throw new Error('CONTROL: today’s ' + hf4.q(off[0].font) + ' passes the probe, so it cannot tell the look’s face from the old one');
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await H.setLook(lk);
+        const on = await ruler(look), wrong = on.filter(function (g) { return hf4.judgeFont(g.font).length; });
+        if (wrong.length) bad.push(look + ': ' + wrong.length + ' of the ruler’s ' + on.length + ' words are not in Newsreader (' + wrong[0].text + ' in ' + hf4.q(wrong[0].font) + ')');
+      }
+    } finally { await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 home · under the new look every word on screen is drawn in Newsreader, in Dark and in Light: on the first run’s Home at 390 and at 1280, in Settings at 390 and in the editor at 390 and at 1280, every text, every field with words in it and every ::before or ::after that writes words computes to Newsreader, and the look’s latin upright face is loaded (CONTROLS: with the look off the same sweep of Home reads words and none of them in Newsreader; and a monospace put on the first run’s title under the look is named by the sweep)', { item: '1255', budgetMs: 180000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen(), set: FM.settings.isOpen() };
+    const undo = hf4.empty();
+    const ALLOW = '.te-font-abc';   // the text tool’s font cards: each shows the project’s own font, on purpose
+    const sweep = function (root, who) {
+      if (!root) { bad.push(who + ': setup: nothing to sweep'); return; }
+      const T = hf4.texts(root);
+      if (T.length < 3) bad.push(who + ': setup: the sweep read only ' + T.length + ' words on screen');
+      T.forEach(function (t) { if (hf4.first(t.fam) !== 'Newsreader' && !t.el.closest(ALLOW)) bad.push(who + ': ' + t.what + ' is in ' + hf4.first(t.fam)); });
+    };
+    try {
+      /* CONTROL · the look off: the same sweep of the first run’s Home reads words, and none of them in Newsreader */
+      await hf4.firstRun('');
+      await atPhoneWidth(async function () {
+        await sleep(150);
+        const T = hf4.texts(document.getElementById('home-screen')), news = T.filter(function (t) { return hf4.first(t.fam) === 'Newsreader'; });
+        if (T.length < 3 || news.length) throw new Error('CONTROL: with the look off the sweep of Home read ' + T.length + ' words, ' + news.length + ' of them in Newsreader, so it cannot tell the look’s face from today’s');
+      }, 390);
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await hf4.firstRun(lk);
+        await atPhoneWidth(async function () {
+          await sleep(150);
+          sweep(document.getElementById('home-screen'), look + ', the first run at 390');
+          /* CONTROL · a monospace put on the first run’s title is named by the sweep */
+          const st = hf4.style('#home-screen .hm-grid .hm-first-title { font-family: ui-monospace, monospace !important; }');
+          let named = false;
+          try { named = hf4.texts(document.getElementById('home-screen')).some(function (t) { return t.el.classList.contains('hm-first-title') && hf4.first(t.fam) === 'ui-monospace'; }); } finally { st.remove(); }
+          if (!named) throw new Error('CONTROL: ' + look + ': a monospace put on the first run’s title is not named by the sweep' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          FM.settings.open(); await sleep(300);
+          sweep(document.querySelector('.set-panel'), look + ', Settings at 390');
+          FM.settings.close({ handBack: false }); await sleep(300);
+        }, 390);
+        await atWideWidth(async function () { await sleep(200); sweep(document.getElementById('home-screen'), look + ', the first run at 1280'); }, 1280);
+        FM.home.close(); await sleep(500);
+        await atPhoneWidth(async function () { await sleep(200); sweep(document.getElementById('app'), look + ', the editor at 390'); }, 390);
+        await atWideWidth(async function () { await sleep(200); sweep(document.getElementById('app'), look + ', the editor at 1280'); }, 1280);
+        /* the face those words ask for is the one the page has loaded */
+        await document.fonts.ready;
+        const fs = Array.from(document.fonts).filter(function (f) { return f.family.replace(/["']/g, '') === 'Newsreader' && f.style === 'normal' && hf4.start(f.unicodeRange) === 0; });
+        if (!fs.length || !fs.some(function (f) { return f.status === 'loaded'; })) bad.push(look + ': Newsreader’s latin upright face is ' + (fs.length ? fs.map(function (f) { return f.status; }).join('/') : 'not declared') + ' after the sweep, not loaded');
+      }
+    } finally {
+      undo(); hf4.clear();
+      try { if (FM.settings.isOpen() && !was.set) FM.settings.close({ handBack: false }); } catch (e) {}
+      try { if (FM.home.isOpen()) FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+      if (was.open && !FM.home.isOpen()) { try { FM.home.open(); await sleep(400); } catch (e) {} }
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 HF4 · HIS FIRST RUN (home3/HF4r-{dark,light}-{phone,desk}) ══════════════════════════════════════════════════════════
+   * His words (REQUESTS.md, the HF4 entry): "it could just be, some text that's like, let's get started ... And then you click on
+   * that and it takes you to that tutorial. And then once you beat that tutorial, it will take you to the next one ... or get
+   * straight into it ... a different type of arrow pointing towards the plus to create button at the bottom in the middle".
+   * Under the look, Projects with no project is: Let's get started, lesson 1 as a card, or get straight into it, and the runway of
+   * dots to the + (js/home.js firstRun, js/home-arrow.js FM.homeRunway, tools/look/layout/home-first.css). Every number below is
+   * the boards': on a phone 31 px, a 334 px card 18 px under it with a 52 px number, its title 16 px and its line 13 px, the words
+   * 15 px 10 px under it, the dots 12 px apart from 16 px under the words to 15 px over a chevron 16 px over the +; on a computer
+   * 56 px, 560 px 28 px under it with a 64 px number, 20 and 14 px, the words 16 px 16 px under it, the dots 14 px apart from 6 px
+   * after the words, round a 22 px corner and up to a chevron 20 px under New project. With the look off Projects is queue 936's. */
+  const hf4first = {
+    SIZE: {
+      phone: { title: 31, card: 334, gap1: 18, nt: 52, tt: 16, g: 13, cv: 18, or: 15, orh: 44, gap2: 10 },
+      desk: { title: 56, card: 560, gap1: 28, nt: 64, tt: 20, g: 14, cv: 22, or: 16, orh: 48, gap2: 16 },
+    },
+    /* the ground of lesson 1’s number in each look, as the boards paint it */
+    NT: { cutline: 'rgba(255, 90, 54, 0.16)', light: 'rgb(249, 233, 224)' },
+    /* the first run’s parts as drawn; what is wrong goes in BAD, said after SAY; null when there is no first run */
+    judge: function (say, bad, desk, lk) {
+      const S = desk ? hf4first.SIZE.desk : hf4first.SIZE.phone, near = home1255.near;
+      const box = document.querySelector('#home-screen .hm-grid > .hm-first');
+      if (!box) { bad.push(say + 'no first run is drawn (' + (document.querySelector('#home-screen .hm-empty-title') ? 'queue 936’s screen is' : 'nothing is') + ')'); return null; }
+      const q = function (s) { return box.querySelector(s); };
+      const T = q('.hm-first-title'), C = q('.hm-first-card'), N = q('.hm-first-nt'), TT = q('.hm-first-tt'), G = q('.hm-first-g'), CV = q('.hm-first-cv'), O = q('.hm-first-or');
+      const lack = [[T, 'title'], [C, 'card'], [N, 'number'], [TT, 'lesson title'], [G, 'line'], [CV, 'chevron'], [O, 'words']].filter(function (p) { return !p[0]; }).map(function (p) { return p[1]; });
+      if (lack.length) { bad.push(say + 'the first run has no ' + lack.join(', ')); return null; }
+      const r = function (el) { return el.getBoundingClientRect(); }, cs = function (el) { return getComputedStyle(el); }, px = function (el) { return parseFloat(cs(el).fontSize); };
+      const rt = r(T), rc = r(C), rn = r(N), ro = r(O), rv = r(CV);
+      if (T.textContent !== 'Let’s get started' || hf4.first(cs(T).fontFamily) !== 'Newsreader' || cs(T).fontWeight !== '500' || !near(px(T), S.title, 0.05))
+        bad.push(say + 'the title is ' + T.textContent + ' in ' + hf4.first(cs(T).fontFamily) + ' ' + cs(T).fontWeight + ' at ' + cs(T).fontSize + ', want Let’s get started in Newsreader 500 at ' + S.title + ' px');
+      const cw = Math.min(S.card, box.clientWidth - parseFloat(cs(box).paddingLeft) - parseFloat(cs(box).paddingRight));
+      if (!near(rc.width, cw, 1)) bad.push(say + 'the card is ' + rc.width.toFixed(1) + ' px wide, want ' + cw.toFixed(1));
+      if (!near(rc.top - rt.bottom, S.gap1, 1.5)) bad.push(say + 'the card starts ' + (rc.top - rt.bottom).toFixed(1) + ' px under the title, want ' + S.gap1);
+      if (!near(rn.width, S.nt, 0.6) || !near(rn.height, S.nt, 0.6) || N.textContent !== '1') bad.push(say + 'the number is ' + home1255.px(rn) + ' reading ' + N.textContent + ', want a ' + S.nt + ' px square reading 1');
+      if (cs(N).backgroundColor !== hf4first.NT[lk]) bad.push(say + 'the number’s ground is ' + cs(N).backgroundColor + ', want the board’s ' + hf4first.NT[lk]);
+      if (TT.textContent !== 'Make your first video' || !near(px(TT), S.tt, 0.05) || cs(TT).fontWeight !== '600') bad.push(say + 'the lesson title is ' + TT.textContent + ' at ' + cs(TT).fontSize + ' ' + cs(TT).fontWeight + ', want Make your first video at ' + S.tt + ' px 600');
+      if (G.textContent.replace(/\s+/g, '') !== 'Tutorial·1of5' || !near(px(G), S.g, 0.05)) bad.push(say + 'the line is ' + G.textContent + ' at ' + cs(G).fontSize + ', want Tutorial · 1 of 5 at ' + S.g + ' px');
+      if (!near(rv.width, S.cv, 0.6) || !(rv.left > rn.right)) bad.push(say + 'the chevron is ' + home1255.px(rv) + ', want ' + S.cv + ' px at the card’s end');
+      if (O.textContent !== 'or get straight into it' || !near(px(O), S.or, 0.05) || !near(ro.height, S.orh, 0.6)) bad.push(say + 'the words are ' + O.textContent + ' at ' + cs(O).fontSize + ' in ' + ro.height.toFixed(1) + ' px, want or get straight into it at ' + S.or + ' px in a ' + S.orh + ' px target');
+      if (!near(ro.top - rc.bottom, S.gap2, 1.5)) bad.push(say + 'the words start ' + (ro.top - rc.bottom).toFixed(1) + ' px under the card, want ' + S.gap2);
+      [['the title', rt], ['the card', rc], ['the words', ro]].forEach(function (p) { const m = (p[1].left + p[1].right) / 2; if (!near(m, innerWidth / 2, 1)) bad.push(say + p[0] + '’s middle is at ' + m.toFixed(1) + ', not the screen’s ' + innerWidth / 2); });
+      [T, TT, G, O].forEach(function (e) { if (hf4.first(cs(e).fontFamily) !== 'Newsreader') bad.push(say + e.className + ' is in ' + hf4.first(cs(e).fontFamily)); });
+      if (document.getElementById('hm-arrow936')) bad.push(say + 'queue 936’s swoop is drawn on the first run');
+      return { title: rt, card: rc, words: ro };
+    },
+    /* the runway SVG drawn as the boards draw it, from WORDS (the words’ box) to the +; what is wrong goes in BAD */
+    runway: function (svg, say, bad, desk, words) {
+      if (!svg) { bad.push(say + 'no runway is drawn'); return; }
+      const plus = hf4.plusBox(), X = plus.left + plus.width / 2, near = home1255.near;
+      const dots = Array.from(svg.querySelectorAll('circle')).map(function (c) { return [parseFloat(c.getAttribute('cx')), parseFloat(c.getAttribute('cy')), parseFloat(c.getAttribute('r'))]; });
+      const hp = svg.querySelector('.hm-rw-head'), hn = hp ? (hp.getAttribute('d').match(/-?\d+(?:\.\d+)?/g) || []).map(Number) : [];
+      if (dots.length < 4 || hn.length !== 6) { bad.push(say + 'the runway has ' + dots.length + ' dots and ' + (hp ? 'a chevron of ' + hn.length / 2 + ' points' : 'no chevron')); return; }
+      const tip = [hn[2], hn[3]], last = dots[dots.length - 1];
+      if (dots.some(function (d) { return !near(d[2], desk ? 1.8 : 1.7, 0.01); })) bad.push(say + 'a dot’s radius is not ' + (desk ? 1.8 : 1.7));
+      if (!desk) {
+        const off = dots.filter(function (d) { return !near(d[0], X, 0.6); });
+        if (off.length) bad.push(say + off.length + ' dots stand off the +’s middle (' + off[0][0].toFixed(1) + ' against ' + X.toFixed(1) + ')');
+        if (!near(dots[0][1], words.bottom + 16, 1)) bad.push(say + 'the first dot is ' + (dots[0][1] - words.bottom).toFixed(1) + ' px under the words, want 16');
+        for (let i = 1; i < dots.length; i++) if (!near(dots[i][1] - dots[i - 1][1], 12, 0.15)) { bad.push(say + 'dots ' + i + ' and ' + (i + 1) + ' are ' + (dots[i][1] - dots[i - 1][1]).toFixed(2) + ' px apart, want 12'); break; }
+        if (!near(tip[0], X, 0.6) || !near(tip[1], plus.top - 16, 1) || !near(hn[0], X - 6, 0.6) || !near(hn[1], tip[1] - 6, 0.6) || !near(hn[4], X + 6, 0.6)) bad.push(say + 'the chevron is ' + hn.join(' ') + ', want its tip at ' + X.toFixed(1) + ', ' + (plus.top - 16).toFixed(1) + ' (16 px over the +) and its arms 6 px out and up');
+        const room = (tip[1] - 15) - last[1];
+        if (!(room >= -0.2 && room < 12)) bad.push(say + 'the last dot stands ' + (tip[1] - last[1]).toFixed(1) + ' px over the chevron’s tip, want the last that fits 15 px over it');
+      } else {
+        const sy = (words.top + words.bottom) / 2;
+        if (!near(dots[0][0], words.right + 6, 1) || !near(dots[0][1], sy, 1)) bad.push(say + 'the first dot is at ' + dots[0][0].toFixed(1) + ', ' + dots[0][1].toFixed(1) + ', want 6 px after the words on their middle (' + (words.right + 6).toFixed(1) + ', ' + sy.toFixed(1) + ')');
+        for (let i = 1; i < dots.length; i++) { const d = Math.hypot(dots[i][0] - dots[i - 1][0], dots[i][1] - dots[i - 1][1]); if (!(d > 13.6 && d < 14.15)) { bad.push(say + 'dots ' + i + ' and ' + (i + 1) + ' are ' + d.toFixed(2) + ' px apart, want 14 along the way'); break; } }
+        const flat = dots.filter(function (d) { return d[0] <= X - 22 + 0.5; }), up = dots.filter(function (d) { return d[1] <= sy - 22 + 0.5; }), turn = dots.length - flat.length - up.length;
+        if (flat.some(function (d) { return !near(d[1], sy, 0.6); })) bad.push(say + 'a dot before the corner leaves the words’ middle');
+        if (up.some(function (d) { return !near(d[0], X, 0.6); })) bad.push(say + 'a dot after the corner leaves New project’s middle (' + X.toFixed(1) + ')');
+        if (!(turn >= 1 && turn <= 3) || !flat.length || !up.length) bad.push(say + 'the runway has ' + flat.length + ' dots along, ' + turn + ' round the corner and ' + up.length + ' up, want both runs and a 22 px corner between them');
+        if (!near(tip[0], X, 0.6) || !near(tip[1], plus.bottom + 20, 1) || !near(hn[0], X - 6.5, 0.6) || !near(hn[1], tip[1] + 6.5, 0.6)) bad.push(say + 'the chevron is ' + hn.join(' ') + ', want its tip at ' + X.toFixed(1) + ', ' + (plus.bottom + 20).toFixed(1) + ' (20 px under New project) pointing up');
+        const room = last[1] - (tip[1] + 19.7);
+        if (!(room >= -0.2 && room < 14)) bad.push(say + 'the last dot stands ' + (last[1] - tip[1]).toFixed(1) + ' px under the chevron’s tip, want the last that fits 19.7 px under it');
+      }
+      const c0 = svg.querySelector('circle');
+      if (c0 && svg.isConnected) {
+        const want = { 'rgb(245, 240, 232)': 'rgb(189, 180, 168)', 'rgb(30, 26, 21)': 'rgb(86, 77, 66)' }[getComputedStyle(document.querySelector('#home-screen .hm-first-title')).color];
+        if (want && getComputedStyle(c0).fill !== want) bad.push(say + 'the dots are ' + getComputedStyle(c0).fill + ', want the second ink ' + want);
+      }
+    },
+    /* CONTROL for runway(): a copy of SVG with its first dot moved 5 px is named */
+    runwayControl: function (svg, say, desk, words) {
+      const fake = svg.cloneNode(true), c = fake.querySelector('circle');
+      c.setAttribute('cy', String(parseFloat(c.getAttribute('cy')) + 5));
+      const seen = [];
+      hf4first.runway(fake, '', seen, desk, words);
+      if (!seen.length) throw new Error('CONTROL: ' + say + 'a runway with its first dot 5 px out of place passes the probe');
+    },
+    /* queue 936’s screen put back under the look: FM.homeRunway away (its own descriptor put back by the undo it returns) */
+    without: function () {
+      const d = Object.getOwnPropertyDescriptor(FM, 'homeRunway');
+      if (FM.homeRunway) FM.homeRunway.clear();
+      FM.homeRunway = undefined;
+      return function () { if (d) Object.defineProperty(FM, 'homeRunway', d); else delete FM.homeRunway; };
+    },
+  };
+
+  test('1255 home · under the new look his first run on a 390 and a 440 phone is HF4r’s, in Dark and in Light: with no project yet, Let’s get started in Newsreader 500 at 31 px; 18 px under it lesson 1 as a 334 px card, its number 1 in a 52 px square on the board’s soft vermilion, Make your first video at 16 px 600 and Tutorial · 1 of 5 at 13 px, a chevron at its end; 10 px under it or get straight into it at 15 px in a 44 px target; the three centred; and in place of the swoop the runway: 1.7 px dots 12 px apart down the +’s middle from 16 px under those words to the last that fits 15 px over a chevron whose tip stands 16 px over the +, in the second ink (CONTROLS: with the look off Projects is queue 936’s screen with no first run and no runway; queue 936’s screen put back under the look fails the same probe; and a runway with one dot out of place is named)', { item: '1255', budgetMs: 150000 }, async function () {
+    const H = home1255, F = hf4first, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const undo = hf4.empty();
+    try {
+      /* CONTROL · the look off: queue 936’s screen, no first run, no runway */
+      await hf4.firstRun('');
+      await atPhoneWidth(async function () {
+        await sleep(300);
+        const t = document.querySelector('#home-screen .hm-grid .hm-empty-title');
+        if (!t || t.textContent !== 'Let’s see what you’re made of' || document.querySelector('#home-screen .hm-first') || document.getElementById('hm-runway'))
+          throw new Error('CONTROL: with the look off Projects with no project is not queue 936’s screen (its title ' + (t ? t.textContent : 'missing') + (document.querySelector('#home-screen .hm-first') ? ', a first run drawn' : '') + (document.getElementById('hm-runway') ? ', a runway drawn' : '') + ')');
+      }, 390);
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await hf4.firstRun(lk);
+        for (const w of [390, 440]) {
+          await atPhoneWidth(async function () {
+            const say = look + ' at ' + w + ' px: ', prev = document.getElementById('hm-runway');
+            FM.home.refresh(); await sleep(150);
+            if (!(await hf4.settled(prev))) bad.push(say + 'the runway never came up after a refresh');
+            const o = F.judge(say, bad, false, lk);
+            const svg = document.getElementById('hm-runway');
+            if (o) { F.runway(svg, say, bad, false, o.words); if (svg && w === 390) F.runwayControl(svg, say, false, o.words); }
+            if (w !== 390) return;
+            /* CONTROL · queue 936’s screen put back under the look fails the same probe */
+            const back = F.without();
+            const old = [];
+            try { FM.home.refresh(); await sleep(400); F.judge('', old, false, lk); } finally { back(); FM.home.refresh(); await sleep(300); }
+            if (!old.length || old[0].indexOf('no first run is drawn') < 0) throw new Error('CONTROL: ' + say + 'queue 936’s screen under the look passes the probe (' + (old.join(' · ') || 'nothing wrong') + ')' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          }, w);
+        }
+      }
+    } finally {
+      undo(); hf4.clear();
+      try { FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 home · under the new look his first run on a 1280 and a 1440 computer is HF4r’s, in Dark and in Light: with no project yet, Let’s get started in Newsreader 500 at 56 px on one line; 28 px under it lesson 1 as a 560 px card with a 64 px number, its title at 20 px and its line at 14 px; 16 px under it the words at 16 px in a 48 px target; the three centred; and the runway: 1.8 px dots 14 px apart from 6 px after the words along their middle, round a 22 px corner under New project and up its middle to the last that fits 19.7 px under a chevron whose tip stands 20 px under it (CONTROLS: with the look off Projects is queue 936’s screen with no runway; and a runway with one dot out of place is named)', { item: '1255', budgetMs: 150000 }, async function () {
+    const H = home1255, F = hf4first, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const undo = hf4.empty();
+    try {
+      await hf4.firstRun('');
+      await atWideWidth(async function () {
+        await sleep(300);
+        if (!document.querySelector('#home-screen .hm-grid .hm-empty-title') || document.querySelector('#home-screen .hm-first') || document.getElementById('hm-runway'))
+          throw new Error('CONTROL: with the look off a computer’s Projects with no project is not queue 936’s screen');
+      }, 1280);
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await hf4.firstRun(lk);
+        for (const w of [1280, 1440]) {
+          await atWideWidth(async function () {
+            const say = look + ' at ' + w + ' px: ', prev = document.getElementById('hm-runway');
+            FM.home.refresh(); await sleep(150);
+            if (!(await hf4.settled(prev))) bad.push(say + 'the runway never came up after a refresh');
+            const o = F.judge(say, bad, true, lk);
+            const svg = document.getElementById('hm-runway');
+            if (o) { F.runway(svg, say, bad, true, o.words); if (svg && w === 1440) F.runwayControl(svg, say, true, o.words); }
+            if (o && !(o.title.width <= innerWidth) ) bad.push(say + 'the title runs off the screen');
+          }, w);
+        }
+      }
+    } finally {
+      undo(); hf4.clear();
+      try { FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 home · under the new look his first run’s card opens lesson 1 and its Next walks on, and its words do what the + does, in Dark: on a 390 phone a tap on the card opens Make your first video in the reader’s sheet on the Tutorials tab and the sheet’s Next opens lesson 2; on a 1280 computer a click on it shows lesson 1 in the Tutorials tab’s pane; a click on or get straight into it reaches the + as a click (CONTROLS: lesson 2 is not lesson 1, so Next really moved; and a click on the + itself is caught the same way, so a words’ click that missed would be seen)', { item: '1255', budgetMs: 120000 }, async function () {
+    if (!FM.tutorials || !FM.tutorials.startFirst) throw new Error('setup: FM.tutorials.startFirst is missing');
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const undo = hf4.empty(), hu = FM.tutorials._hu3, hu0 = hu ? { mode: hu.mode, chapter: hu.chapter, lesson: hu.lesson } : null;
+    const sheet = function () { return document.querySelector('#home-screen > .tut-reader.tut-hb3'); };
+    try {
+      await hf4.firstRun('cutline');
+      await atPhoneWidth(async function () {
+        FM.home.refresh(); await sleep(150); await hf4.settled();
+        attached(document.querySelector('#home-screen .hm-first-card'), 'first run’s lesson card').click();
+        for (let i = 0; i < 60 && !(sheet() && sheet().dataset.tut); i++) await sleep(50);
+        const s1 = sheet();
+        if (!s1 || s1.dataset.tut !== '01-first-video.md') bad.push('phone: the card opened ' + (s1 ? s1.dataset.tut : 'no sheet') + ', not lesson 1 (01-first-video.md) in the reader’s sheet');
+        else {
+          if (!document.querySelector('#home-screen .hm-tab.active[data-tab="tutorials"]')) bad.push('phone: lesson 1 is not open on the Tutorials tab');
+          const nx = s1.querySelector('.tut-next');
+          if (!nx || nx.disabled) bad.push('phone: the sheet has no Next to walk on');
+          else {
+            nx.click(); await sleep(300);
+            const s2 = sheet();
+            if (!s2 || s2.dataset.tut === s1.dataset.tut) throw new Error('CONTROL: phone: Next left the sheet on ' + (s2 ? s2.dataset.tut : 'nothing') + ', so the walk could not be read');
+            if (s2.dataset.tut !== '02-trim-and-split.md') bad.push('phone: Next opened ' + s2.dataset.tut + ', not lesson 2 (02-trim-and-split.md)');
+          }
+        }
+        FM.tutorials.close(); document.querySelectorAll('#home-screen > .tut-scrim').forEach(function (n) { n.remove(); });
+        /* the words do what the + does: a click reaches the + (caught there, so no project is made) */
+        FM.home.showTab('projects'); FM.home.refresh(); await sleep(300); await hf4.settled();
+        const plus = attached(document.getElementById('hm-new'), 'the +');
+        let hit = 0;
+        const stop = function (e) { hit++; e.stopImmediatePropagation(); e.preventDefault(); };
+        plus.addEventListener('click', stop, true);
+        try {
+          plus.click();
+          if (hit !== 1) throw new Error('CONTROL: a click on the + itself was caught ' + hit + ' times, so a words’ click could not be counted');
+          hit = 0;
+          attached(document.querySelector('#home-screen .hm-first-or'), 'first run’s words').click();
+        } finally { plus.removeEventListener('click', stop, true); }
+        if (hit !== 1) bad.push('phone: a click on or get straight into it reached the + ' + hit + ' times, want once');
+      }, 390);
+      await atWideWidth(async function () {
+        FM.home.showTab('projects'); FM.home.refresh(); await sleep(300); await hf4.settled();
+        attached(document.querySelector('#home-screen .hm-first-card'), 'first run’s lesson card on a computer').click();
+        let pane = null;
+        for (let i = 0; i < 60 && !(pane = document.querySelector('#home-screen .tut-pane[data-tut]')); i++) await sleep(50);
+        if (!pane || pane.dataset.tut !== '01-first-video.md') bad.push('computer: the card showed ' + (pane ? pane.dataset.tut : 'no pane') + ', not lesson 1 (01-first-video.md) in the Tutorials tab’s pane');
+        if (FM.tutorials.isOpen()) bad.push('computer: the card opened the reader over Home instead of showing the lesson in the pane');
+      }, 1280);
+    } finally {
+      try { FM.tutorials.close(); } catch (e) {}
+      document.querySelectorAll('#home-screen > .tut-scrim').forEach(function (n) { n.remove(); });
+      if (hu && hu0) { hu.mode = hu0.mode; hu.chapter = hu0.chapter; hu.lesson = hu0.lesson; }
+      try { FM.home.showTab('projects'); } catch (e) {}
+      undo(); hf4.clear();
+      try { FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 home · under the new look his first run’s runway carries on through a redraw of Home and starts again only when Home opens, in Dark on a 390 phone: two seconds after it came up, a refresh of Home keeps its clock and draws the light where it had got to and the first run does not come in again, while closing Home and opening it again starts a new runway and the first run comes in (CONTROLS: the refresh really replaced the runway; and its first dot’s light had started before it, so a restart would show)', { item: '1255', budgetMs: 90000 }, async function () {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // with less motion asked for nothing runs, so there is nothing to carry on
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const undo = hf4.empty();
+    /* how far the first dot's light has run past its delay, in ms (null when it has no light): a redrawn dot starts its animation
+       with a negative delay, so its own currentTime alone would read as a restart */
+    const run = function (svg) { const c = svg && svg.querySelector('circle'), a = c ? c.getAnimations().filter(function (x) { return x.animationName === 'hm-rw-run'; })[0] : null; return a && typeof a.currentTime === 'number' ? a.currentTime - a.effect.getTiming().delay : null; };
+    try {
+      await hf4.firstRun('cutline');
+      await atPhoneWidth(async function () {
+        /* a NEW runway (4 Dec, phase 2): the one the window's narrowing hid is not the refresh's; and the one up two seconds on is
+           read then, since Home redraws itself once on its own in that time (the picture grab) and the first is no longer up */
+        const prev0 = document.getElementById('hm-runway');
+        FM.home.refresh(); await sleep(150);
+        if (!(await hf4.settled(prev0))) throw new Error('setup: the runway never came up');
+        const s1 = FM.homeRunway.state();
+        await sleep(2200);   // past the first dot’s light (1.8 s into the runway’s clock)
+        const svg1 = document.getElementById('hm-runway'), s1b = FM.homeRunway.state(), r1 = run(svg1);
+        if (!(r1 > 0)) throw new Error('CONTROL: the first dot’s light had not started (' + r1 + ') a little over two seconds in, so a restart could not be told apart');
+        if (!s1b || s1b.t0 !== s1.t0) bad.push('in the two seconds before the refresh the runway was given a new clock (' + (s1b ? s1b.t0.toFixed(0) : 'none') + ' against ' + s1.t0.toFixed(0) + ')');
+        FM.home.refresh(); await sleep(400);
+        const s2 = FM.homeRunway.state(), svg2 = document.getElementById('hm-runway');
+        if (!svg2 || svg2 === svg1) throw new Error('CONTROL: the refresh did not replace the runway (' + (svg2 ? 'the same one stayed up' : 'none is up') + '), so carrying on was not tested');
+        if (!s2 || s2.t0 !== s1.t0) bad.push('a refresh of Home gave the runway a new clock (' + (s2 ? s2.t0.toFixed(0) : 'none') + ' against ' + s1.t0.toFixed(0) + ')');
+        const r2 = run(svg2), want = performance.now() - s1.t0 - 1800;
+        if (!(r2 != null && Math.abs(r2 - want) < 250)) bad.push('after the refresh the first dot’s light is ' + (r2 == null ? 'not running' : r2.toFixed(0) + ' ms') + ' into its run, want about ' + want.toFixed(0) + ' (it started again)');
+        const b2 = document.querySelector('#home-screen .hm-grid > .hm-first');
+        if (!b2 || b2.classList.contains('hm-first-in')) bad.push('after the refresh the first run ' + (b2 ? 'comes in again (hm-first-in)' : 'is gone'));
+        FM.home.close(); await sleep(500); FM.home.open();
+        const b3 = document.querySelector('#home-screen .hm-grid > .hm-first');
+        if (!b3 || !b3.classList.contains('hm-first-in')) bad.push('opening Home again drew ' + (b3 ? 'the first run without its entrance' : 'no first run'));
+        await sleep(2400); await hf4.settled();
+        const s3 = FM.homeRunway.state();
+        if (!s3 || !(s3.t0 > s2.t0)) bad.push('closing Home and opening it again kept the old clock (' + (s3 ? s3.t0.toFixed(0) : 'no runway') + '), so the runway did not start again');
+      }, 390);
+    } finally {
+      undo(); hf4.clear();
+      try { FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* hf4.ok (a), the logger, 4 Dec: the arrow lands on the REAL +, measured against the +’s own middle, not where the board drew it.
+     Each width is reached as he would reach it, by the window changing size (from the suite’s 900 px frame), which is also the
+     case phase 2 found broken: narrowed from a computer to a phone, the runway was drawn 24 px right of the + until the next redraw. */
+  test('1255 home · under the new look the runway’s chevron points at the real +, in Dark: at 390, 440, 1280 and 1440 px, each reached by the window changing size, the chevron’s tip stands on the +’s own middle line to half a pixel, 16 px over the + on a phone and 20 px under New project on a computer, pointing at it, and every dot of the run that meets it lies on that line (CONTROLS: the + is read without its nod; and a chevron moved 24 px aside is named)', { item: '1255', budgetMs: 120000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() }, near = H.near;
+    const undo = hf4.empty();
+    /* what is wrong with the chevron HN (its six numbers) and the dots DOTS against the + box P, on a phone or not */
+    const judge = function (hn, dots, p, phone, say, out) {
+      const X = (p.left + p.right) / 2, tip = [hn[2], hn[3]];
+      if (!near(tip[0], X, 0.5)) out.push(say + 'the chevron’s tip is at x ' + tip[0].toFixed(1) + ', the +’s middle at ' + X.toFixed(1));
+      if (phone ? !(near(tip[1], p.top - 16, 1) && hn[1] < tip[1] && hn[5] < tip[1]) : !(near(tip[1], p.bottom + 20, 1) && hn[1] > tip[1] && hn[5] > tip[1]))
+        out.push(say + 'the chevron (' + hn.join(' ') + ') does not point at the + ' + (phone ? 'from 16 px over it (its top ' + p.top.toFixed(1) + ')' : 'from 20 px under it (its foot ' + p.bottom.toFixed(1) + ')'));
+      const line = phone ? dots : dots.filter(function (d) { return d[1] < tip[1] + 60; });
+      if (!line.length || line.some(function (d) { return !near(d[0], X, 0.6); })) out.push(say + 'the dots that meet the chevron are not on the +’s middle line (' + line.slice(0, 3).map(function (d) { return d[0].toFixed(1); }).join(', ') + ' against ' + X.toFixed(1) + ')');
+    };
+    const read = function () {
+      const svg = document.getElementById('hm-runway'), hp = svg && svg.querySelector('.hm-rw-head');
+      return svg && hp ? { hn: (hp.getAttribute('d').match(/-?\d+(?:\.\d+)?/g) || []).map(Number), dots: Array.from(svg.querySelectorAll('circle')).map(function (c) { return [+c.getAttribute('cx'), +c.getAttribute('cy')]; }) } : null;
+    };
+    try {
+      await hf4.firstRun('cutline');
+      if (!(await hf4.settled())) throw new Error('setup: no runway came up on the first run');
+      for (const [w, phone] of [[390, true], [440, true], [1280, false], [1440, false]]) {
+        const prev = document.getElementById('hm-runway');
+        await (phone ? atPhoneWidth : atWideWidth)(async function () {
+          const say = w + ' px: ';
+          await sleep(100);
+          if (!(await hf4.settled(prev))) { bad.push(say + 'no runway was drawn again after the window changed size'); return; }
+          const r = read(), p = hf4.plusBox();
+          if (!r || r.hn.length !== 6) { bad.push(say + 'the runway has no chevron to read'); return; }
+          /* CONTROL · the + read without its nod: its laid-out size, whatever the nod is doing */
+          const pb = document.getElementById('hm-new').getBoundingClientRect();
+          if (!near(p.width, document.getElementById('hm-new').offsetWidth, 0.01) || !near((p.left + p.right) / 2, (pb.left + pb.right) / 2, 0.01)) throw new Error('CONTROL: ' + say + 'the + box read without its nod is not its own size about its own middle');
+          judge(r.hn, r.dots, p, phone, say, bad);
+          /* CONTROL · a chevron moved 24 px aside is named */
+          const moved = [], hn2 = r.hn.map(function (v, i) { return i % 2 === 0 ? v + 24 : v; });
+          judge(hn2, r.dots, p, phone, '', moved);
+          if (!moved.length) throw new Error('CONTROL: ' + say + 'a chevron moved 24 px aside passes the probe' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        }, w);
+      }
+    } finally {
+      undo(); hf4.clear();
+      try { FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 HF4 · THE LOGGER ON PHASE 1 (4 Dec): TABULAR FIGURES WHERE NUMBERS RUN, AND A CANVAS DRAWN BEFORE THE FACE HAS COME ══
+   * (1) Where a number changes as he watches (the colour field's hex while he types it, every number box, the timecode) its figures
+   * are tabular under the look (tools/look/layout/type.css), and Newsreader's own digits are measured: read from the woff2 they are
+   * already one width (tnum keeps them, pnum would make them proportional); here a browser measures it. (2) A canvas drawn before
+   * the look's face had loaded draws again once it has (FM.faceSoon, js/compositor.js), once: the text layer's chip, and the top of
+   * the screen test's ruler. The face's loading is stood in for by document.fonts' own check and load, their descriptors put back. */
+  test('1255 editor · under the new look the figures that change as he watches are tabular, in Dark and in Light: the colour field’s hex, a transform row’s number box and a box typed in digits compute to tabular-nums, and the timecode keeps them (CONTROLS: with the look off the hex and the number boxes read normal as they always did while the timecode reads tabular-nums; and normal figures put back under the look are read on every one)', { item: '1255', budgetMs: 45000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const tc = document.getElementById('time-readout');
+    if (!tc) throw new Error('setup: index.html has no timecode (#time-readout)');
+    const box = document.createElement('div');
+    box.setAttribute('data-hf4', '1');
+    box.style.cssText = 'position:fixed;left:0;top:0;width:320px;visibility:hidden;pointer-events:none;';
+    const field = document.createElement('div'), hex = document.createElement('input'), row = document.createElement('div'), num = document.createElement('input'), dec = document.createElement('input');
+    field.className = 'color-field'; hex.className = 'hex-input'; hex.value = '#1a2b3c';
+    row.className = 'prop-row'; num.type = 'number'; num.value = '120.5'; dec.type = 'text'; dec.inputMode = 'decimal'; dec.value = '100';
+    field.appendChild(hex); row.appendChild(num); box.append(field, row, dec);
+    const P = [['the colour field’s hex', hex, 'normal'], ['a transform row’s number box', num, 'normal'], ['a box typed in digits', dec, 'normal'], ['the timecode', tc, 'tabular-nums']];
+    const fvn = function (el) { return getComputedStyle(el).fontVariantNumeric; };
+    try {
+      document.body.appendChild(box);
+      await H.setLook('');
+      /* CONTROL · the look off: the probes read as they always did */
+      const moved = P.filter(function (p) { return fvn(p[1]) !== p[2]; });
+      if (moved.length) throw new Error('CONTROL: with the look off ' + moved.map(function (p) { return p[0] + ' reads ' + fvn(p[1]) + ', not ' + p[2]; }).join(', '));
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light';
+        await H.setLook(lk);
+        P.forEach(function (p) { if (fvn(p[1]) !== 'tabular-nums') bad.push(look + ': ' + p[0] + ' reads ' + fvn(p[1]) + ', not tabular-nums'); });
+        /* CONTROL · normal figures put back under the look are read on every one */
+        const st = hf4.style('html:root[data-ui][data-theme] :is(.color-field .hex-input, input[type="number"], input[inputmode="decimal"], #time-readout) { font-variant-numeric: normal !important; }');
+        let seen = 0;
+        try { P.forEach(function (p) { if (fvn(p[1]) === 'normal') seen++; }); } finally { st.remove(); }
+        if (seen !== P.length) throw new Error('CONTROL: ' + look + ': with normal figures put back the probe reads them on ' + seen + ' of ' + P.length + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      }
+    } finally { hf4.clear(); await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look Newsreader’s figures are one width with tabular-nums and without, in Dark: each digit 0 to 9 set in the look’s face at 40 px, upright at 500, with tabular figures asked for and with nothing asked for, is as wide as every other to a twentieth of a pixel (CONTROLS: the face is loaded and its ten digits measure apart from Georgia’s, so it is Newsreader being measured; and with proportional figures asked for the digits are not all one width, so the probe sees a difference when there is one)', { item: '1255', budgetMs: 45000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const host = document.createElement('div');
+    host.setAttribute('data-hf4', '1');
+    host.style.cssText = 'position:fixed;left:0;top:0;visibility:hidden;pointer-events:none;white-space:nowrap;';
+    /* each digit's width in FAMILY with FVN asked for */
+    const widths = function (family, fvn) {
+      return '0123456789'.split('').map(function (d) {
+        const s = document.createElement('span');
+        s.textContent = d;
+        s.style.cssText = 'display:inline-block;font-family:' + family + ';font-size:40px;font-weight:500;font-style:normal;letter-spacing:0;font-variant-numeric:' + fvn + ';';
+        host.appendChild(s);
+        const w = s.getBoundingClientRect().width;
+        s.remove();
+        return w;
+      });
+    };
+    const spread = function (a) { return Math.max.apply(null, a) - Math.min.apply(null, a); };
+    const sum = function (a) { return a.reduce(function (x, y) { return x + y; }, 0); };
+    try {
+      document.body.appendChild(host);
+      await H.setLook('cutline');
+      await document.fonts.load('500 40px Newsreader', '0123456789');
+      /* CONTROL · the face is in: Newsreader's ten digits do not measure as Georgia's */
+      if (!document.fonts.check('500 40px Newsreader', '0123456789')) throw new Error('CONTROL: Newsreader’s latin face is not loaded after asking for it, so its figures cannot be measured');
+      const news = widths('var(--font-ui)', 'normal'), geo = widths('Georgia, serif', 'normal');
+      if (Math.abs(sum(news) - sum(geo)) < 1) throw new Error('CONTROL: the ten digits measure ' + sum(news).toFixed(2) + ' px in the look’s face and ' + sum(geo).toFixed(2) + ' in Georgia, so the face being measured may not be Newsreader');
+      /* CONTROL · proportional figures are told apart */
+      const pro = widths('var(--font-ui)', 'proportional-nums');
+      if (!(spread(pro) > 1)) throw new Error('CONTROL: with proportional figures asked for the digits still measure one width (' + pro.map(function (w) { return w.toFixed(2); }).join(', ') + '), so the probe cannot see a difference');
+      [['tabular figures asked for', widths('var(--font-ui)', 'tabular-nums')], ['nothing asked for', news]].forEach(function (m) {
+        if (spread(m[1]) > 0.05) bad.push('with ' + m[0] + ' Newsreader’s digits are ' + m[1].map(function (w) { return w.toFixed(2); }).join(', ') + ' px wide, not one width');
+      });
+    } finally { hf4.clear(); await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 editor · under the new look a canvas drawn before Newsreader has loaded draws again once it has, in Dark: a text layer’s chip and the top of the screen test’s ruler drawn while the face is still loading ask for it and are drawn a second time when it arrives, in the look’s face (CONTROLS: with the face already loaded each is drawn once and nothing is asked for; with the second draw taken away the probe sees one draw only; and with the look off a face still loading asks for nothing)', { item: '1255', budgetMs: 60000 }, async function () {
+    if (!FM.renderThumb || !FM.faceSoon || !FM.settings.topTest) throw new Error('setup: need FM.renderThumb, FM.faceSoon and FM.settings.topTest');
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const FS = document.fonts, dc = Object.getOwnPropertyDescriptor(FS, 'check'), dl = Object.getOwnPropertyDescriptor(FS, 'load');
+    let loaded = false, asked = 0;
+    /* the face's loading stood in for: check() answers LOADED, load() is counted and arrives 40 ms later; put back by put() */
+    const stub = function () {
+      FS.check = function () { return loaded; };
+      FS.load = function () { asked++; return new Promise(function (r) { setTimeout(function () { loaded = true; r([{ family: 'Newsreader' }]); }, 40); }); };
+    };
+    const put = function () { if (dc) Object.defineProperty(FS, 'check', dc); else delete FS.check; if (dl) Object.defineProperty(FS, 'load', dl); else delete FS.load; };
+    const lay = FM.makeLayer('text', { name: 'hf4 late', text: 'Probe', color: '#ffffff' });
+    const chip = async function () {
+      const cv = document.createElement('canvas');
+      cv.width = 38; cv.height = 24;
+      return (await hf4.drawn(async function () { FM.renderThumb(lay, cv); await sleep(160); })).filter(function (g) { return g.text === 'T'; });
+    };
+    const ruler = async function () {
+      const old = document.getElementById('top-test');
+      if (old && old._close) old._close();
+      let got = [];
+      try { got = await hf4.drawn(async function () { FM.settings.topTest(); await sleep(200); }); }
+      finally { const c = document.getElementById('top-test'); if (c && c._close) c._close(); await sleep(60); }
+      return got.filter(function (g) { return g.text === '40 pt  AaBbGg'; });
+    };
+    try {
+      await H.setLook('cutline');
+      stub();
+      try {
+        loaded = false; asked = 0;
+        let T = await chip();
+        if (T.length !== 2 || asked < 1) bad.push('Dark: a chip drawn while the face was loading was drawn ' + T.length + ' times (want 2) and asked for the face ' + asked + ' times (want at least once)');
+        else if (hf4.face(T[1].font) !== 'Newsreader') bad.push('Dark: the chip’s second draw is in ' + hf4.q(T[1].font) + ', not Newsreader');
+        loaded = false; asked = 0;
+        let R = await ruler();
+        if (R.length !== 2 || asked < 1) bad.push('Dark: the ruler drawn while the face was loading drew its 40 pt line ' + R.length + ' times (want 2) and asked for the face ' + asked + ' times');
+        /* CONTROL · the face already in: each is drawn once and nothing is asked for */
+        loaded = true; asked = 0;
+        T = await chip(); R = await ruler();
+        if (T.length !== 1 || R.length !== 1 || asked !== 0) throw new Error('CONTROL: with the face loaded the chip was drawn ' + T.length + ' times and the ruler’s line ' + R.length + ' times, and the face asked for ' + asked + ' times, want once, once and never');
+        /* CONTROL · the second draw taken away (FM.faceSoon a no-op, its descriptor put back): one draw only, which the probe names */
+        const df = Object.getOwnPropertyDescriptor(FM, 'faceSoon');
+        FM.faceSoon = function () { return false; };
+        loaded = false; asked = 0;
+        try { T = await chip(); } finally { if (df) Object.defineProperty(FM, 'faceSoon', df); else delete FM.faceSoon; }
+        if (T.length !== 1) throw new Error('CONTROL: with the second draw taken away the chip was still drawn ' + T.length + ' times, so the probe cannot see a missing redraw');
+      } finally { put(); }
+      /* with the look off a face still loading asks for nothing and draws once */
+      await H.setLook('');
+      stub();
+      try {
+        loaded = false; asked = 0;
+        const T = await chip();
+        if (T.length !== 1 || asked !== 0) bad.push('with the look off a chip was drawn ' + T.length + ' times and asked for a face ' + asked + ' times, want once and never');
+      } finally { put(); }
+    } finally { put(); hf4.clear(); await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 HF4 · THE LOGGER ON 98e865da (4 Dec): THE LIGHT RUNWAY AS DRAWN, AND EVERY WORD INSIDE ITS DRAWING ════════════════════
+   * (1) The light board rests its runway's dots at .85 (.fm-light .rw circle, its rwInL / rwRunL / rwRunDL / rwFadeL), the dark board
+   * at .5; theme-light.css had Dark's .5, which on the paper read #a49d93 where the board has #6d655a. The rest is --n-rw-dot now
+   * (tools/look/layout/tokens-*.css), in all four of a dot's animations; the chevron keeps .75 in both (the board has no Light twin
+   * for it). (2) The export sheet's GIF drew its word as an SVG text, and in Newsreader the wider letters crossed its frame at 440 and
+   * 1440; under the look its word is shapes now (index.html keeps them beside the text, and type.css shows the one and hides the
+   * other; with the look off the text draws as it always did), and every SVG drawing with words in it is swept: each word's ink keeps
+   * 1 px of its frame clear. Both leave what they read on window (__hf4Rw, __hf4SvgWords) for the run's report. */
+  const hf4rw = {
+    WANT: { cutline: 0.5, light: 0.85 },
+    /* what a run reads, left for its report: on this frame's window and on the runner's __fmDump (tests/_cdp.py --dump writes it) */
+    keep: function (key, val) { try { window[key] = val; const top = window.top, d = top.__fmDump && typeof top.__fmDump === 'object' ? top.__fmDump : (top.__fmDump = {}); d[key] = val; } catch (e) {} },
+    near: function (a, b) { return typeof a === 'number' && Math.abs(a - b) < 0.002; },
+    /* what SVG's runway rests at: each dot between its light's passes and the chevron likewise (their own animations, as drawn), and
+       a probe dot of the test's own in the same drawing: its own strength, the end of its coming in and of the fade, its light's rest
+       and its light's top */
+    read: function (svg, desk) {
+      const o = { dots: [], head: null }, run = function (el) { return el.getAnimations().filter(function (a) { return /^hm-rw-run/.test(a.animationName); })[0]; };
+      Array.from(svg.querySelectorAll('circle:not([data-hf4])')).forEach(function (c) {
+        const a = run(c), p = a ? a.effect.getComputedTiming().progress : null;
+        if (p != null && p > 0.3 && p < 0.9) o.dots.push(+getComputedStyle(c).opacity);
+      });
+      const hd = svg.querySelector('.hm-rw-head'), ha = hd && run(hd), hp = ha ? ha.effect.getComputedTiming().progress : null;
+      if (hp != null && hp > 0.3 && hp < 0.9) o.head = +getComputedStyle(hd).opacity;
+      const c0 = svg.querySelector('circle'), k = c0.cloneNode(false);
+      k.setAttribute('data-hf4', '1');
+      svg.appendChild(k);
+      try {
+        const at = function (anim, t) {
+          k.style.animation = anim;
+          void getComputedStyle(k).opacity;
+          const a = k.getAnimations()[0];
+          if (!a) return null;
+          if (t == null) a.finish(); else { a.pause(); a.currentTime = t; }
+          return +getComputedStyle(k).opacity;
+        };
+        k.style.animation = 'none';
+        o.own = +getComputedStyle(k).opacity;
+        o.inEnd = at('hm-rw-in 1000ms linear both', null);
+        o.fadeEnd = at('hm-rw-fade 1000ms linear both', null);
+        o.runRest = at((desk ? 'hm-rw-run-d' : 'hm-rw-run') + ' 1000ms linear both', 600);
+        o.runTop = at((desk ? 'hm-rw-run-d' : 'hm-rw-run') + ' 1000ms linear both', desk ? 50 : 70);
+      } finally { k.remove(); }
+      return o;
+    },
+    /* what is wrong with O against the rest WANT, said after SAY */
+    judge: function (o, want, say, bad) {
+      const n = hf4rw.near;
+      if (o.dots.length < 3) bad.push(say + 'only ' + o.dots.length + ' dots were between their light’s passes to be read');
+      const off = o.dots.filter(function (v) { return !n(v, want); });
+      if (off.length) bad.push(say + off.length + ' of ' + o.dots.length + ' dots rest at ' + off[0] + ' between their light’s passes, not ' + want);
+      if (o.head != null && !n(o.head, 0.75)) bad.push(say + 'the chevron rests at ' + o.head + ', not .75');
+      [['own', 'its own strength (where the fade with less motion asked for ends)'], ['inEnd', 'the end of its coming in'], ['fadeEnd', 'the end of the fade'], ['runRest', 'its light’s rest']].forEach(function (p) {
+        if (!n(o[p[0]], want)) bad.push(say + 'a dot’s ' + p[1] + ' is ' + o[p[0]] + ', not ' + want);
+      });
+    },
+  };
+
+  test('1255 home · under the new look the runway’s dots rest at the board’s strength in each look, on a 390 phone and a 1440 computer: .85 in Light, the light board’s own, and .5 in Dark, for every dot between its light’s passes, at the end of its coming in, at the end of the fade with less motion asked for and as its own strength, while the chevron rests at .75 in both (CONTROLS: a probe dot reads 1 at the top of its light, so the probe reads the dot’s own animation; and Dark’s .5 put back under Light is named)', { item: '1255', budgetMs: 120000 }, async function () {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;   // with less motion asked for no light runs to rest between
+    const H = home1255, bad = [], log = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const undo = hf4.empty();
+    hf4rw.keep('__hf4Rw', log);
+    try {
+      for (const lk of ['cutline', 'light']) {
+        const look = lk === 'cutline' ? 'Dark' : 'Light', want = hf4rw.WANT[lk];
+        await hf4.firstRun(lk);
+        for (const [w, desk] of [[390, false], [1440, true]]) {
+          await (desk ? atWideWidth : atPhoneWidth)(async function () {
+            const say = look + ' at ' + w + ' px: ', prev = document.getElementById('hm-runway');
+            FM.home.refresh(); await sleep(150);
+            if (!(await hf4.settled(prev))) { bad.push(say + 'no runway came up'); return; }
+            const svg = document.getElementById('hm-runway');
+            if (!svg || svg.classList.contains('hm-rw-desk') !== desk) { bad.push(say + 'the runway drawn is ' + (svg ? (svg.classList.contains('hm-rw-desk') ? 'a computer’s' : 'a phone’s') : 'none')); return; }
+            /* the light reaches every dot within its first pass: wait until three dots or more, and the chevron, are between passes */
+            let o = null;
+            for (let i = 0; i < 70; i++) { o = hf4rw.read(svg, desk); if (o.dots.length >= 3 && o.head != null) break; await sleep(100); }
+            if (o.head == null) bad.push(say + 'the chevron’s light never rested in seven seconds, so its rest was not read');
+            log.push({ look: look, w: w, dots: o.dots.length, rest: o.dots[0], head: o.head, own: o.own, inEnd: o.inEnd, fadeEnd: o.fadeEnd, runRest: o.runRest, runTop: o.runTop });
+            /* CONTROL · the top of a probe dot's light reads 1, so the probe reads the dot's own animation */
+            if (!hf4rw.near(o.runTop, 1)) throw new Error('CONTROL: ' + say + 'a probe dot at the top of its light reads ' + o.runTop + ', not 1, so the probe is not reading the runway’s own animation');
+            hf4rw.judge(o, want, say, bad);
+            if (lk === 'light') {
+              /* CONTROL · Dark's .5 put back under Light is named */
+              const st = hf4.style('html:root[data-ui][data-theme] #hm-runway { --n-rw-dot: .5 !important; }');
+              const m = [];
+              try { hf4rw.judge(hf4rw.read(svg, desk), want, '', m); } finally { st.remove(); }
+              if (!m.length) throw new Error('CONTROL: ' + say + 'Dark’s .5 put back under Light passes the probe' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+            }
+          }, w);
+        }
+      }
+    } finally {
+      undo(); hf4.clear();
+      try { FM.home.refresh(); } catch (e) {}
+      await H.restore(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  const hf4svg = {
+    /* a text's ink in its drawing's own units, read off a canvas in the face, weight and size it computes to: { l, t, r, b } */
+    ink: async function (t) {
+      const cs = getComputedStyle(t), big = parseFloat(cs.fontSize) * 10, font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + big + 'px ' + cs.fontFamily, words = t.textContent;
+      try { await document.fonts.load(font, words); } catch (e) {}
+      const g = (hf4svg.cv || (hf4svg.cv = document.createElement('canvas'))).getContext('2d');
+      g.font = font; g.textBaseline = 'alphabetic';
+      g.textAlign = cs.textAnchor === 'middle' ? 'center' : (cs.textAnchor === 'end' ? 'right' : 'left');
+      const m = g.measureText(words), x = t.x.baseVal.length ? t.x.baseVal[0].value : 0, y = t.y.baseVal.length ? t.y.baseVal[0].value : 0;
+      return { l: x - m.actualBoundingBoxLeft / 10, r: x + m.actualBoundingBoxRight / 10, t: y - m.actualBoundingBoxAscent / 10, b: y + m.actualBoundingBoxDescent / 10 };
+    },
+    /* a box in EL's own units on the screen, in px, through its CTM */
+    px: function (el, u) {
+      const M = el.getScreenCTM(), a = new DOMPoint(u.l, u.t).matrixTransform(M), b = new DOMPoint(u.r, u.b).matrixTransform(M);
+      return { l: Math.min(a.x, b.x), r: Math.max(a.x, b.x), t: Math.min(a.y, b.y), b: Math.max(a.y, b.y) };
+    },
+    /* the inside of a stroked rect, and an SVG's own drawing (its viewBox), in their own units */
+    inner: function (r) { const s = parseFloat(getComputedStyle(r).strokeWidth) || 0, b = r.getBBox(); return { l: b.x + s / 2, t: b.y + s / 2, r: b.x + b.width - s / 2, b: b.y + b.height - s / 2 }; },
+    drawing: function (svg) { const v = svg.viewBox.baseVal; return v && v.width ? { l: v.x, t: v.y, r: v.x + v.width, b: v.y + v.height } : { l: 0, t: 0, r: svg.width.baseVal.value, b: svg.height.baseVal.value }; },
+    /* every word drawn inside an SVG under ROOT that is on screen, with its frame, both in px: [{ what, kind, w, f, gap }]; the GIF
+       kind's word is its shapes (.xa-gif-word) or, before them, its text */
+    words: async function (root) {
+      const out = [], put = function (what, kind, w, f) { out.push({ what: what, kind: kind, w: w, f: f, gap: { l: w.l - f.l, t: w.t - f.t, r: f.r - w.r, b: f.b - w.b } }); };
+      root.querySelectorAll('.xa-kind[data-kind="gif"] svg .xa-gif-word').forEach(function (p) {
+        if (!p.getClientRects().length) return;
+        const r = p.getBoundingClientRect(), fr = p.ownerSVGElement.querySelector('rect');
+        put('the export sheet’s GIF', 'shapes', { l: r.left, t: r.top, r: r.right, b: r.bottom }, hf4svg.px(fr, hf4svg.inner(fr)));
+      });
+      for (const t of Array.from(root.querySelectorAll('svg text'))) {
+        if (!t.getClientRects().length || getComputedStyle(t).visibility !== 'visible' || !/\S/.test(t.textContent)) continue;
+        /* each box through its OWN element's CTM: the word's through the text's (its own transform included), the frame's through
+           the frame's, so a word moved inside its drawing is seen to move against it */
+        const svg = t.ownerSVGElement, tab = t.previousElementSibling && t.previousElementSibling.localName === 'rect' ? t.previousElementSibling : null;
+        let what, f;
+        if (t.closest('.xa-kind')) { const fr = svg.querySelector('rect'); what = 'the export sheet’s GIF'; f = hf4svg.px(fr, hf4svg.inner(fr)); }
+        else if (t.closest('.afxb-pic') && tab) { what = 'his voice’s badge ' + t.textContent; const b = tab.getBBox(); f = hf4svg.px(tab, { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height }); }
+        else if (t.classList.contains('spd-dial-label')) { what = 'the Speed dial’s ' + t.textContent; f = hf4svg.px(svg, hf4svg.drawing(svg)); }
+        else { what = 'a word in ' + (svg.getAttribute('class') || 'an SVG') + ', ' + t.textContent; f = hf4svg.px(svg, hf4svg.drawing(svg)); }
+        put(what, 'text', hf4svg.px(t, await hf4svg.ink(t)), f);
+      }
+      return out;
+    },
+    /* the words in WS that come within 1 px of their frame, in words, after SAY */
+    judge: function (ws, say, bad) {
+      ws.forEach(function (x) {
+        const g = x.gap, low = ['l', 't', 'r', 'b'].filter(function (k) { return !(g[k] >= 0.99); });
+        if (low.length) bad.push(say + x.what + (x.kind === 'text' ? ' (a text)' : '') + ' keeps ' + low.map(function (k) { return { l: 'left', t: 'top', r: 'right', b: 'bottom' }[k] + ' ' + g[k].toFixed(2); }).join(', ') + ' px of its frame clear, want at least 1');
+      });
+    },
+  };
+
+  test('1255 editor · under the new look every word drawn inside an SVG drawing keeps clear of its frame, in Dark and in Light, on a 440 × 956 phone and a 1440 × 900 computer: the export sheet’s GIF draws its word as shapes of its own (no text a face could move), and that word, the Speed dial’s six tenfold numbers inside the dial’s drawing and his own voice’s pitch badge inside its tab each keep at least 1 px of their frame clear on every side, a word measured by its ink (CONTROLS: with the look off the GIF kind draws today’s text in its system face and not the shapes; the sweep finds the GIF’s word, the six numbers and the badge; and a GIF word moved 3 px left and dial numbers at 60 px are named)', { item: '1255', budgetMs: 180000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const M = mvo1274, E = editor1255, H = home1255, bad = [], log = [], was = await E.enter(), saved = FM.scene, K = FM.audioVoices._storageKey, NAME = 'Probe hf4 voice';
+    let kept = null, first = true;
+    hf4rw.keep('__hf4SvgWords', log);
+    try { kept = localStorage.getItem(K); localStorage.removeItem(K); } catch (e) {}
+    const keep = function (say, ws) { ws.forEach(function (x) { log.push({ at: say, what: x.what, kind: x.kind, l: +x.gap.l.toFixed(2), t: +x.gap.t.toFixed(2), r: +x.gap.r.toFixed(2), b: +x.gap.b.toFixed(2) }); }); };
+    try {
+      const shape = hb2Layer('hf4 dial probe', 0, 4);
+      shape.speed = 1;
+      const song = await hbAudScene([shape], 4), L = FM.layerById(FM.scene, song.id);
+      L.audioFx = FM.audioVoices.instances('chipmunk');
+      const id = FM.audioVoices.save(L, NAME);
+      L.audioFx = [];
+      if (!id) throw new Error('setup: his voice could not be saved from Chipmunk’s stack');
+      for (const size of [[440, 956], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (first) {
+            /* CONTROL · with the look off the GIF kind draws today's text, in its own system face, and not the shapes */
+            await H.setLook(''); await sleep(150);
+            await FM.showExportDialog(); await sleep(450);
+            const d0 = document.getElementById('export-dialog'), t0 = d0.querySelector('.xa-kind[data-kind="gif"] svg text'), p0 = d0.querySelector('.xa-kind[data-kind="gif"] svg .xa-gif-word');
+            const shown0 = function (e) { return !!e && e.getClientRects().length > 0; };
+            const off = { text: shown0(t0), shapes: shown0(p0), face: t0 ? hf4.first(getComputedStyle(t0).fontFamily) : null };
+            attached(document.getElementById('exp-cancel'), 'the export sheet’s Cancel').click(); await sleep(350);
+            if (!off.text || off.shapes || off.face !== '-apple-system') throw new Error('CONTROL: with the look off the GIF kind draws ' + (off.text ? 'its text in ' + off.face : 'no text') + (off.shapes ? ' and the shapes' : '') + ', not today’s text in -apple-system alone');
+          }
+          for (const lk of ['cutline', 'light']) {
+            const say = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            /* the export sheet */
+            await FM.showExportDialog(); await sleep(450);
+            const dlg = document.getElementById('export-dialog');
+            const gw = await hf4svg.words(dlg), gifs = gw.filter(function (x) { return x.what === 'the export sheet’s GIF'; });
+            if (!gifs.length) throw new Error('CONTROL: ' + say + 'the sweep found no GIF word in the export sheet');
+            if (gifs.some(function (x) { return x.kind === 'text'; })) bad.push(say + 'the GIF’s word is drawn as a text' + (gifs.length > 1 ? ' beside its shapes' : '') + ', which the look’s face can move');
+            if (!gifs.some(function (x) { return x.kind === 'shapes'; })) bad.push(say + 'the GIF’s word is not drawn as its shapes');
+            keep(say, gw); hf4svg.judge(gw, say, bad);
+            if (first) {
+              /* CONTROL · a GIF word moved 3 px left is named (moved by its own transform, which its CTM and its box both carry) */
+              const gw0 = Array.from(dlg.querySelectorAll('.xa-kind[data-kind="gif"] svg :is(.xa-gif-word, text)')).filter(function (e) { return e.getClientRects().length; })[0];
+              if (!gw0) throw new Error('CONTROL: ' + say + 'the GIF kind’s drawing shows no word to move');
+              gw0.setAttribute('transform', 'translate(-3 0)');
+              const m = [];
+              try { hf4svg.judge(await hf4svg.words(dlg), '', m); } finally { gw0.removeAttribute('transform'); }
+              if (!m.some(function (s) { return /GIF/.test(s) && /left/.test(s); })) throw new Error('CONTROL: ' + say + 'a GIF word moved 3 px left passes the sweep (' + (m.join(' · ') || 'nothing named') + ')');
+            }
+            attached(document.getElementById('exp-cancel'), 'the export sheet’s Cancel').click(); await sleep(350);
+            /* the Speed dial */
+            FM.selectMode = false; FM.selectLayer(shape.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+            FM.inspector.openCategory('speed'); await sleep(250); FM.inspector.refresh(); await sleep(300);
+            const ins = document.getElementById('inspector'), dw = await hf4svg.words(ins), nums = dw.filter(function (x) { return /^the Speed dial’s /.test(x.what); });
+            if (nums.length !== 6) throw new Error('CONTROL: ' + say + 'the sweep found ' + nums.length + ' of the Speed dial’s six numbers');
+            keep(say, dw); hf4svg.judge(dw, say, bad);
+            if (first) {
+              /* CONTROL · dial numbers at 60 px are named */
+              const st = hf4.style('html:root[data-ui][data-theme] #inspector .spd-dial-label { font-size: 60px !important; }');
+              const m = [];
+              try { hf4svg.judge(await hf4svg.words(ins), '', m); } finally { st.remove(); }
+              if (!m.some(function (s) { return /Speed dial/.test(s); })) throw new Error('CONTROL: ' + say + 'dial numbers at 60 px pass the sweep');
+            }
+            /* his own voice's badge */
+            const view = await M.openCat(song, 'voice'), vw = await hf4svg.words(view), badge = vw.filter(function (x) { return /^his voice’s badge /.test(x.what); });
+            if (badge.length !== 1) throw new Error('CONTROL: ' + say + 'the sweep found ' + badge.length + ' badges on his voice, want one');
+            keep(say, vw); hf4svg.judge(vw, say, bad);
+            await M.shut();
+            first = false;
+          }
+        });
+      }
+    } finally {
+      await M.shut();
+      try { const d = document.getElementById('export-dialog'); if (d && !d.classList.contains('hidden')) document.getElementById('exp-cancel').click(); } catch (e) {}
+      hf4.clear();
+      try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
   test('1255 home · under the new look a project on Home is a quiet row at a phone’s size, in Dark and in Light: no box, 82 px tall and edge to edge, its picture in the project’s own shape inside a 56 × 62 place (4:5 and 1:1 with a picture, 4:3 and 9:16 without), the name in the display face 16 px after it with the pin right after a pinned name and a long name cut short before its pin, one line under it in its own words (a vermilion dot, Open and the length for the open project, else the length and how long ago), the badges and sizes off the picture and the ⋯ a 44 px target 8 px from the edge (CONTROL: with the look off the same record is today’s card, a box with its badges and its sizes)', { item: '1255', budgetMs: 90000 }, async function () {
     if (!FM.home || !FM.home._projectCard || !FM.home._pin) throw new Error('setup: Home has no seam to draw a project card or to pin one (FM.home._projectCard, FM.home._pin)');
     const H = home1255, R = H.records(), bad = [];
@@ -222829,6 +223901,219 @@
     } finally {
       await M.shut();
       try { if (kept == null) localStorage.removeItem(K); else localStorage.setItem(K, kept); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' miss(es): ' + bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* #1276 (the logger, 4 Dec): a name breaks only at a space or a hyphen (a soft one, or one it is written with). A word split
+     anywhere else passes every check of nameCut1274 (it stays inside its box), so it is read from the rendered lines: each
+     character's own box, and a change of line between two characters of one word that does not follow a hyphen. */
+  function wordSplit1276(nm) {
+    const rg = document.createRange(), w = document.createTreeWalker(nm, NodeFilter.SHOW_TEXT);
+    let prev = null, word = '';
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      for (let i = 0; i < n.data.length; i++) {
+        const ch = n.data[i];
+        if (/\s/.test(ch)) { prev = null; word = ''; continue; }
+        rg.setStart(n, i); rg.setEnd(n, i + 1);
+        const r = Array.from(rg.getClientRects()).filter(function (x) { return x.height > 0.5; })[0];
+        if (!r) continue;
+        const mid = (r.top + r.bottom) / 2;
+        if (prev && Math.abs(mid - prev.mid) > Math.max(3, r.height / 2) && !/[­‐-]/.test(prev.ch)) {
+          let rest = ''; for (let j = i; j < n.data.length && !/\s/.test(n.data[j]); j++) rest += n.data[j];
+          return 'the word ' + word + rest + ' is split over two lines after ' + word + ', with no hyphen';
+        }
+        prev = { mid: mid, ch: ch }; word += ch;
+      }
+    }
+    return '';
+  }
+  /* #1276 (hunt MEDIUM): the VISUAL effects browser keeps every name WHOLE, the rule the logger set for the audio pages in #1274
+     (read by nameCut1274, above, and wordSplit1276): a name that does not fit takes a second line, broken at a space, never an
+     ellipsis; a row is as tall as its tallest tile; the star keeps its place on the picture's corner, clear of the name. Measured
+     on 4 Dec (v18.73's code): under the look 16 names cut with an ellipsis at 390 and 8 at 440 on the category pages; with the look
+     off 5 clipped by their tiles at 1280, four across in the inspector's 307 px column. Faves, Recents and the search wear the same
+     tile and the same rules, so they are read too: Faves with every effect starred, Recents with the 8 longest names, the search
+     for each category's own name (which finds every effect of it) and for Mask. The names expected are the registry's own (each
+     category's effects, and Mask on its category's page). */
+  test('1255 editor · the visual effects names are all whole on the category pages, in Faves, in Recents and in the search, every one of the 239 at 390 × 844, 440 × 956, 1280 and 1440 wide, in Dark, in Light and with the look off: each name inside its own box and its tile with no ellipsis, on one line or, when it does not fit, two, broken only at a space or a hyphen, never inside a word, the star on its picture’s corner and clear of the name, and each row of tiles as tall as its tallest, and on every category page the footer’s two neighbouring category names whole the same way with its count between them (CONTROL: today’s one line with its ellipsis put back on Chromatic Aberration at 390 in Dark is flagged, a word of it forced to break mid-word is flagged, today’s four across put back with the look off at 1280 clips a name and is flagged, and today’s one line with its ellipsis put back on the footer’s names with the look off at 1280 is flagged)', { item: '1276', budgetMs: 600000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene;
+    const cats = FM.fxRegistry.categories() || [], want = new Set();
+    cats.forEach(function (c) { (FM.fxRegistry.byCategory(c.key) || []).forEach(function (r) { want.add(r.label); }); });
+    if (cats.some(function (c) { return c.key === 'matte'; })) want.add('Mask');
+    if (want.size < 200) throw new Error('setup: the registry names only ' + want.size + ' visual effects, not the 239 of 4 Dec');
+    const catOf = function (name) { return cats.filter(function (c) { return (FM.fxRegistry.byCategory(c.key) || []).some(function (r) { return r.label === name; }); })[0]; };
+    const openCat = async function (key) {
+      FM.fxBrowser._openCategory(key); await sleep(80);
+      const v = Array.from(document.querySelectorAll('#fx-browser .fxb-catview')).pop();
+      if (!v || !v.querySelector('.fxb-catview-scroll .fxb-grid')) throw new Error('setup: the visual effects browser’s ' + key + ' page did not open');
+      return v;
+    };
+    const shutCat = function (v) { const b = v.querySelector('.fxb-catview-top > .fxb-back'); if (b) b.click(); else v.remove(); };
+    const tilesOf = function (box) { return Array.from(box.querySelectorAll('.fxb-grid > .fxb-tile')); };
+    const read = function (view) {
+      return tilesOf(view).map(function (t) {
+        const nm = t.querySelector('.fxb-tile-name'), r = t.getBoundingClientRect(), nr = nm ? nm.getBoundingClientRect() : null;
+        /* a tile or a name with no size reads as whole to every other check, so a page that was not drawn fails here */
+        const why = !(r.width > 0 && r.height > 0) || !(nr && nr.width > 0 && nr.height > 0) ? 'it is not drawn: its tile ' + H.px(r) + (nr ? ', its name ' + H.px(nr) : ', no name') : (nameCut1274(t) || wordSplit1276(nm));
+        const st = t.querySelector(':scope > .fxb-star'), th = t.querySelector(':scope > .fxb-thumb');
+        let star = '';
+        if (st && st.getClientRects().length && th) {
+          const sr = st.getBoundingClientRect(), tr = th.getBoundingClientRect(), cx = (sr.left + sr.right) / 2, cy = (sr.top + sr.bottom) / 2;
+          if (cx < tr.left - 0.5 || cx > tr.right + 0.5 || cy < tr.top - 0.5 || cy > tr.bottom + 0.5) star = 'its star sits at ' + cx.toFixed(1) + ', ' + cy.toFixed(1) + ', off its picture at ' + H.px(tr) + ', not in its place on the picture’s corner';
+        }
+        return { name: nm ? nm.textContent.trim() : '?', why: why, star: star, top: r.top, bottom: r.bottom, h: r.height };
+      });
+    };
+    const judge = function (list, where, into, seen) {
+      if (!list.length) { into.push(where + ': no tiles to read'); return; }
+      list.forEach(function (x) {
+        if (seen) seen.add(x.name);
+        if (x.why) into.push(where + ': ' + E.q(x.name) + ' is cut (' + x.why + ')');
+        else if (x.star) into.push(where + ': ' + E.q(x.name) + ', ' + x.star);
+      });
+      /* the rows: one height across a row, and each row starts under the one above's tallest */
+      const rows = [];
+      list.forEach(function (x) { const r = rows.filter(function (q) { return Math.abs(q.top - x.top) < 1; })[0]; if (r) r.tiles.push(x); else rows.push({ top: x.top, tiles: [x] }); });
+      rows.sort(function (a, b) { return a.top - b.top; });
+      rows.forEach(function (r, i) {
+        const hs = r.tiles.map(function (x) { return x.h; }), lo = Math.min.apply(null, hs), hi = Math.max.apply(null, hs), next = rows[i + 1];
+        if (hi - lo > 1) into.push(where + ': the row of ' + r.tiles.map(function (x) { return x.name; }).join(', ') + ' is ' + lo.toFixed(1) + ' to ' + hi.toFixed(1) + ' px tall, not one height');
+        if (next && next.top < Math.max.apply(null, r.tiles.map(function (x) { return x.bottom; })) - 0.5) into.push(where + ': the row of ' + next.tiles[0].name + ' starts inside the row above it');
+      });
+    };
+    /* #1279 (the logger, 4 Dec, the #1276 rule): the footer of a category page names its two neighbours WHOLE, a second line rather
+       than an ellipsis, broken only at a space, with the count between them (docked with the look off, the 307 px column cut
+       ‘‹ Drawing / …’ and ‘Shakes / Mo…’ at 1280) */
+    const footer = function (view, where, into) {
+      const nav = view.querySelector('.fxb-catnav'), bs = nav ? Array.from(nav.querySelectorAll(':scope > .fxb-back')) : [], pos = nav && nav.querySelector(':scope > .fxb-catnav-pos');
+      if (bs.length !== 2 || !pos) { into.push(where + ': its footer shows ' + bs.length + ' neighbour(s)' + (pos ? '' : ' and no count')); return; }
+      bs.forEach(function (b) {
+        const r = b.getBoundingClientRect();
+        let why = '';
+        if (!(r.width > 0 && r.height > 0)) why = 'it is not drawn';
+        else if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) why = 'it runs past its own box' + (getComputedStyle(b).textOverflow === 'ellipsis' ? ' into an ellipsis' : '');
+        else why = wordSplit1276(b);
+        if (why) into.push(where + ': the footer’s ' + E.q(b.textContent.trim()) + ' is cut (' + why + ')');
+      });
+      const a = bs[0].getBoundingClientRect(), z = bs[1].getBoundingClientRect(), p = pos.getBoundingClientRect();
+      if (!(a.right <= p.left + 0.5 && p.right <= z.left + 0.5)) into.push(where + ': the footer’s count ' + E.q(pos.textContent.trim()) + ' at ' + H.px(p) + ' is not between its neighbours at ' + H.px(a) + ' and ' + H.px(z));
+    };
+    /* Faves with every effect starred, Recents with the 8 longest names (each stored as the browser stores them; both put back) */
+    const regs = []; cats.forEach(function (c) { (FM.fxRegistry.byCategory(c.key) || []).forEach(function (r) { if (regs.indexOf(r) < 0) regs.push(r); }); });
+    const wantFx = new Set(regs.map(function (r) { return r.label; }));
+    const longest = regs.slice().sort(function (a, b) { return b.label.length - a.label.length; }).slice(0, 8), LONG = new Set(longest.map(function (r) { return r.label; }));
+    const KEYS = ['fm.fx.fav', 'fm.fx.recents'], kept = {};
+    KEYS.forEach(function (k) { try { kept[k] = localStorage.getItem(k); } catch (e) { kept[k] = null; } });
+    let sh = null;
+    const openBrowser = async function () { FM.fxBrowser.open(sh); await sleep(400); };
+    try {
+      await hbAudScene([], 4);
+      sh = FM.makeLayer('shape', { name: 's1276', shape: 'rect', x: 540, y: 960, shapeW: 300, shapeH: 300, fill: '#c04070', start: 0, duration: 4 });
+      FM.scene.layers.push(sh); FM.selectLayer(sh.id); FM.refreshAll(); await sleep(150);
+      localStorage.setItem('fm.fx.fav', JSON.stringify(regs.map(function (r) { return r.id || r.type; })));
+      localStorage.setItem('fm.fx.recents', JSON.stringify(longest.map(function (r) { return r.id || r.type; })));
+      const at = async function (label, run) {
+        await run(async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const seen = new Set(), where = E.who(lk) + ' at ' + label;
+            await openBrowser();
+            const short = function (what, got, of) { const m = Array.from(of).filter(function (n) { return !got.has(n); }); if (m.length) bad.push(where + ': ' + what + ' showed ' + got.size + ' names, missing ' + m.length + ' of the ' + of.size + ' (' + m.slice(0, 6).join(', ') + ')'); };
+            try {
+              for (const c of cats) { const v = await openCat(c.key); judge(read(v), where + ', ' + c.label, bad, seen); footer(v, where + ', ' + c.label, bad); shutCat(v); }
+              /* Recents, on the browser's first page: the 8 longest names */
+              const rc = document.querySelector('#fx-browser .fxb-recents'), rs = new Set();
+              if (!rc) bad.push(where + ': the browser’s first page has no Recents'); else judge(read(rc), where + ', Recents', bad, rs);
+              short('Recents', rs, LONG);
+              /* Faves, every effect starred */
+              const fv = FM._fxOpenFavourites(); await sleep(450);
+              const fs = new Set();
+              if (!fv) bad.push(where + ': Faves did not open'); else { judge(read(fv), where + ', Faves', bad, fs); shutCat(fv); await sleep(100); }
+              short('Faves', fs, wantFx);
+              /* the search: each category's own name, which finds every effect of it, and Mask by its own name (it is not an effect of
+                 the registry, so no category's name finds it) */
+              const si = document.querySelector('#fx-browser .fxb-search-input'), ss = new Set();
+              if (!si) bad.push(where + ': the browser has no search field');
+              else {
+                try {
+                  for (const word of cats.map(function (c) { return c.label; }).concat(['Mask'])) {
+                    si.value = word; si.dispatchEvent(new Event('input', { bubbles: true })); await sleep(350);
+                    const g = document.querySelector('#fx-browser .fxb-search-grid');
+                    if (!g) bad.push(where + ': the search for ' + word + ' drew no results'); else judge(read(g), where + ', the search for ' + word, bad, ss);
+                  }
+                } finally { si.value = ''; si.dispatchEvent(new Event('input', { bubbles: true })); await sleep(300); }
+                short('the search', ss, want);
+              }
+            } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(100); }
+            short('the category pages', seen, want);
+          }
+        });
+      };
+      await at('390 × 844', function (fn) { return atSize921(390, 844, fn); });
+      await at('440 × 956', function (fn) { return atSize921(440, 956, fn); });
+      await at('1280 wide', function (fn) { return atWideWidth(fn, 1280); });
+      await at('1440 wide', function (fn) { return atWideWidth(fn, 1440); });
+      /* CONTROL 1: today's single line with its ellipsis put back on Chromatic Aberration (cut at 390 and 440 on 4 Dec) is flagged */
+      await atSize921(390, 844, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const NAME = 'Chromatic Aberration', c = catOf(NAME);
+        if (!c) throw new Error('setup: no category of the registry holds ' + NAME);
+        await openBrowser();
+        try {
+          const v = await openCat(c.key), t = tilesOf(v).filter(function (x) { const n = x.querySelector('.fxb-tile-name'); return n && n.textContent.trim() === NAME; })[0], nm = t && t.querySelector('.fxb-tile-name');
+          if (!nm) throw new Error('setup: the ' + c.label + ' page has no ' + NAME);
+          const st0 = nm.getAttribute('style');
+          nm.style.cssText = 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis';
+          try {
+            const why = nameCut1274(t);
+            if (!why || !/ellipsis/.test(why)) throw new Error('CONTROL: ' + NAME + ' on one line with its ellipsis at 390 in Dark reads ' + E.q(why || 'whole') + ', so the reading cannot see a name cut by an ellipsis');
+          } finally { if (st0 == null) nm.removeAttribute('style'); else nm.setAttribute('style', st0); }
+          /* CONTROL 3: its words forced to break inside themselves (a 40 px name that may break anywhere: it stays in its box, so only
+             the line reading can see it) are flagged */
+          nm.style.cssText = 'display: block; width: 40px; white-space: normal; word-break: break-all; overflow: visible';
+          try {
+            const why = wordSplit1276(nm);
+            if (!/split over two lines/.test(why)) throw new Error('CONTROL: ' + NAME + ' broken inside its words at 390 in Dark reads ' + E.q(why || 'whole') + ', so the reading cannot see a word split without a hyphen');
+          } finally { if (st0 == null) nm.removeAttribute('style'); else nm.setAttribute('style', st0); }
+          shutCat(v);
+        } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(100); }
+      });
+      /* CONTROL 2: with the look off at 1280, today's four across (10 px apart) put back on the page that holds Displacement Map,
+         one of the five clipped on 4 Dec, clips a name, and the reading flags it */
+      await atWideWidth(async function () {
+        await H.setLook(''); await sleep(150);
+        const NAME = 'Displacement Map', c = catOf(NAME);
+        if (!c) throw new Error('setup: no category of the registry holds ' + NAME);
+        await openBrowser();
+        try {
+          if (!document.querySelector('#fx-browser.fxb-in-inspector')) throw new Error('setup: with the look off at 1280 the visual effects browser is not docked in the inspector, where the five were clipped');
+          const v = await openCat(c.key), g = v.querySelector('.fxb-catview-scroll .fxb-grid'), st0 = g.getAttribute('style');
+          g.style.gridTemplateColumns = 'repeat(4, 1fr)'; g.style.gap = '10px';
+          try {
+            const m = []; judge(read(v), 'the look off at 1280, ' + c.label, m, null);
+            if (!m.some(function (s) { return / is cut \(/.test(s); })) throw new Error('CONTROL: today’s four across with the look off at 1280 cuts no name on the ' + c.label + ' page (' + (m.join(' · ') || 'no misses') + '), so the reading cannot see a name clipped by its tile');
+          } finally { if (st0 == null) g.removeAttribute('style'); else g.setAttribute('style', st0); }
+          /* CONTROL 4: today's one line with its ellipsis put back on the footer's two neighbours (cut on 4 Dec here: ‘‹ Drawing / …’
+             and ‘Shakes / Mo…’) is flagged */
+          const fb = Array.from(v.querySelectorAll('.fxb-catnav > .fxb-back')), fs0 = fb.map(function (b) { return b.getAttribute('style'); });
+          if (fb.length !== 2) throw new Error('setup: the ' + c.label + ' page’s footer shows ' + fb.length + ' neighbour(s), not 2');
+          fb.forEach(function (b) { b.style.cssText = 'flex:1;min-height:40px;padding:0 10px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;'; });
+          try {
+            const m = []; footer(v, 'the look off at 1280, ' + c.label, m);
+            if (!m.some(function (s) { return /ellipsis/.test(s); })) throw new Error('CONTROL: today’s one line with its ellipsis on the ' + c.label + ' page’s footer with the look off at 1280 reads ' + E.q(m.join(' · ') || 'whole') + ', so the reading cannot see a neighbour’s name cut');
+          } finally { fb.forEach(function (b, i) { if (fs0[i] == null) b.removeAttribute('style'); else b.setAttribute('style', fs0[i]); }); }
+          shutCat(v);
+        } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(100); }
+      }, 1280);
+    } finally {
+      try { FM.fxBrowser.close(); } catch (e) {}
+      if (sh) { const i = FM.scene.layers.indexOf(sh); if (i >= 0) FM.scene.layers.splice(i, 1); }
+      KEYS.forEach(function (k) { try { if (kept[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, kept[k]); } catch (e) {} });
       FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
       await E.leave(was);
     }

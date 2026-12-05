@@ -5249,6 +5249,13 @@ body.home-open #toast { z-index: 205; }
   flex-direction: column; align-items: flex-start; justify-content: flex-end;
   gap: 4px; padding: 10px 11px; font-size: 12.5px;
 }
+/* #1276 (hunt MEDIUM; the rule the logger set for the audio pages in #1274, every name WHOLE): with the look off, docked in the
+   inspector, a category page is three across, as its audio twin is here (queue 922). Four across in the 307 px column of a 1280
+   window, a word wider than its 58 px tile was clipped by the tile (measured 4 Dec: Colour Temperature, Compression Crunch,
+   Kaleidoscope, Displacement Map, Polar Displacement); three across every word fits, a name that does not fit takes a second
+   line, and a row is as tall as its tallest tile. The pictures keep today's 62 px row. Every grid of the docked browser wears the
+   same tile (Recents, the search, Faves), so each is three across. The look draws its own panel. */
+html:not([data-ui]) #fx-browser.fxb-in-inspector .fxb-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: stretch; }
 
 /* PC: the browser is a centered modal over a dim scrim, not a full-bleed sheet.
    …EXCEPT WHEN IT IS A SHEET (queue 303). Every rule here is now `:not(.fxb-sheet)`, and that is not

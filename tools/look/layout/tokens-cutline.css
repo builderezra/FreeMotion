@@ -71,3 +71,7 @@ html:root[data-ui="cutline"][data-theme] { --n-dash: rgba(245, 240, 232, .34); }
 html:root[data-ui="cutline"][data-theme] { --n-tick: rgba(245, 240, 232, .16); }
 /* Speed's dial (IS3, tools/look/layout/inspector.css): its arc track, 3:1 on the panel (rule 12) */
 html:root[data-ui="cutline"][data-theme] { --n-dial-track: #6e665d; }
+/* his first run (HF4r, tools/look/layout/home-first.css): the ground of lesson 1's number, the vermilion at 16 in 100 */
+html:root[data-ui="cutline"][data-theme] { --n-first-nt: rgba(255, 90, 54, .16); }
+/* …and its runway's dots at rest, the dark board's half strength */
+html:root[data-ui="cutline"][data-theme] { --n-rw-dot: .5; }

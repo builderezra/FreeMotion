@@ -204,4 +204,149 @@ window.FM = window.FM || {};
   }
   function hold() { dropping = null; }
   FM.homeArrow = { draw: draw, clear: clear, hold: hold, progress: function () { return progressOf(document.getElementById('hm-arrow936')); } };
+
+  /* ═══ #1255 HF4: THE RUNWAY, HIS FIRST RUN'S ARROW UNDER THE NEW LOOK (home3/HF4r-{dark,light}-{phone,desk}; r68 lane 5) ════════
+     His words: "or get straight into it ... a different type of arrow pointing towards the plus to create button at the bottom in
+     the middle". The boards draw a line of small dots that come in one after another, then a light that runs along them to the +,
+     which nods as it lands, again and again. js/home.js draws it (in place of the swoop above) only while the look is on and
+     Projects is his first run (home.js firstRun); its colours and its keyframes are the look's (tools/look/layout/home-first.css).
+     ON A PHONE (HF4r-*-phone, 390 x 844): 1.7 px dots 12 px apart straight down the +'s own middle, from 16 px under "or get
+     straight into it" to 15 px over a chevron whose tip stands 16 px over the +; each dot comes in 30 ms after the one before it
+     (from 700 ms), the light runs every 2.4 s (55 ms a dot, from 1.8 s) and the + nods just after the chevron lights.
+     ON A COMPUTER (HF4r-*-desk, from 701 px, where New project is the key in the bar): 1.8 px dots 14 px apart, from 6 px after
+     the words along their middle to under New project, round a 22 px corner and up New project's middle to a chevron whose tip
+     stands 20 px under it; 12 ms apart (from 900 ms), the light every 3.2 s (22 ms a dot, from 2.4 s). Both are the boards' own
+     numbers: at the boards' sizes this draws their 21 and 67 dots where they stand.
+     Drawn from where the words and the + REALLY are (getBoundingClientRect), once the + has landed from its entrance (as the swoop
+     waits, queue 957), and nothing at all when there is no room or the + is hidden.
+     A REDRAW CARRIES IT ON, NEVER STARTS IT AGAIN (queue 989's lesson for the swoop): the runway keeps the time it was first drawn
+     at, and every redraw (a re-render of Home, a resize, a look change) gives each dot its delays from that clock, so a dot that
+     has come in stays in and the light runs on where it was; only a hard clear (Home opened again, another tab) starts it fresh.
+     The nod is a Web Animation ADDED to the +'s own transform (composite add, so its own placing is kept), made again at every
+     redraw in the same phase of the clock; where a browser cannot add one it does not nod. With less motion asked for the dots only fade in and nothing runs or nods.
+     Built only with createElementNS: nothing here is HTML. */
+  var RW_ID = 'hm-runway', rwT0 = 0, rwDrop = null, rwNod = null, rwGen = 0, rwWatch = false, rwShown = false;
+  var RW_SPEC = {
+    phone: { gap: 12, r: 1.7, in0: 700, inStep: 30, run0: 1800, runStep: 55, period: 2400, lead: 16, tipGap: 16, clear: 15 },
+    desk: { gap: 14, r: 1.8, in0: 900, inStep: 12, run0: 2400, runStep: 22, period: 3200, lead: 6, tipGap: 20, clear: 19.7, corner: 22 }
+  };
+  /* where the dots and the chevron go, in the screen's own pixels, from WORDS (the box of "or get straight into it") to PLUS (the
+     +'s box); null when there is no room for at least four dots */
+  function rwGeometry(desk, words, plus) {
+    var S = desk ? RW_SPEC.desk : RW_SPEC.phone, dots = [], head, i, px = plus.left + plus.width / 2;
+    if (!desk) {
+      var y0 = words.bottom + S.lead, tip = plus.top - S.tipGap, n = Math.floor((tip - S.clear - y0) / S.gap + 1e-6) + 1;
+      if (!(n >= 4)) return null;
+      for (i = 0; i < n; i++) dots.push([px, y0 + S.gap * i]);
+      head = [[px - 6, tip - 6], [px, tip], [px + 6, tip - 6]];
+    } else {
+      var R = S.corner, sx = words.right + S.lead, sy = (words.top + words.bottom) / 2, tipD = plus.bottom + S.tipGap;
+      var h = px - R - sx, a = Math.PI * R / 2, v = (sy - R) - (tipD + S.clear);
+      if (!(h >= S.gap * 2) || !(v >= S.gap * 2)) return null;
+      var m = Math.floor((h + a + v) / S.gap + 1e-6) + 1;
+      for (i = 0; i < m; i++) {
+        var s = i * S.gap, th = (s - h) / R;
+        if (s <= h) dots.push([sx + s, sy]);
+        else if (s <= h + a) dots.push([px - R + R * Math.sin(th), sy - R + R * Math.cos(th)]);
+        else dots.push([px, sy - R - (s - h - a)]);
+      }
+      head = [[px - 6.5, tipD + 6.5], [px, tipD], [px + 6.5, tipD + 6.5]];
+    }
+    return { desk: desk, spec: S, dots: dots, head: head };
+  }
+  /* the nod: WANT is { period, delay } or null (none); one Web Animation kept on the + for as long as the runway is up */
+  function rwNodOn(plus, want) {
+    if (rwNod && (!want || rwNod._fmPlus !== plus || rwNod._fmPeriod !== want.period)) { try { rwNod.cancel(); } catch (e) {} rwNod = null; }
+    if (!want || rwNod || !plus.animate || !window.KeyframeEffect || !('composite' in KeyframeEffect.prototype)) return;
+    try {
+      rwNod = plus.animate([{ transform: 'scale(1)', offset: 0, easing: 'ease-in-out' }, { transform: 'scale(1.07)', offset: 0.05, easing: 'ease-in-out' },
+        { transform: 'scale(1)', offset: 0.12 }, { transform: 'scale(1)', offset: 1 }], { duration: want.period, iterations: Infinity, delay: want.delay, composite: 'add' });
+      rwNod._fmPlus = plus; rwNod._fmPeriod = want.period;
+    } catch (e) { rwNod = null; }
+  }
+  /* the runway taken down with its nod and its clock (no room for it, nothing to aim at); rwHard also forgets that the first run
+     came in, which only a clear does */
+  function rwOff() {
+    rwDrop = null;
+    var o = document.getElementById(RW_ID);
+    if (o) o.remove();
+    if (rwNod) { try { rwNod.cancel(); } catch (e) {} rwNod = null; }
+    rwT0 = 0;
+  }
+  function rwHard() { rwOff(); rwShown = false; }
+  /* as the swoop's clear(): { soft: true } is render() on a Home that is on screen, and the runway (its clock, and the first run's
+     having come in) stays to the end of this task unless hold() keeps it for the redraw that carries it on; anything else clears
+     it at once */
+  function rwClear(opts) {
+    rwGen++;
+    if (!(opts && opts.soft)) { rwHard(); return; }
+    var mark = {};
+    rwDrop = mark;
+    Promise.resolve().then(function () { if (rwDrop === mark) rwHard(); });
+  }
+  function rwHold() { rwDrop = null; }
+  /* home.js firstRun asks this as it builds the first run: true (and from now on false) when it has not come in since Home last
+     opened or left Projects, so its entrance plays once and a redraw keeps it still */
+  function rwEnter() { var fresh = !rwShown; rwShown = true; return fresh; }
+  function rwDraw(opts) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var home = document.getElementById('home-screen'), plus = document.getElementById('hm-new');
+    var words = document.querySelector('#home-screen .hm-grid .hm-first-or');
+    if (!home || !plus || !words) { rwOff(); return null; }
+    var moving = opts && opts.landed ? [] : settling(plus).concat(settling(words));
+    if (moving.length) {          // the + or the words still coming in: aim at where they will stand (queue 957), with a timer as well
+      var mine = ++rwGen, left = 0, up = document.getElementById(RW_ID);
+      if (up && opts && opts.resized) up.style.visibility = 'hidden';   // aimed at where the + stood before the window changed
+      moving.forEach(function (an) { left = Math.max(left, an.effect.getComputedTiming().endTime - (an.currentTime || 0)); });
+      var go = function () { if (mine !== rwGen) return; rwGen++; rwDraw({ landed: true }); };
+      Promise.all(moving.map(function (an) { return an.finished.catch(function () {}); })).then(go);
+      setTimeout(go, Math.min(3000, left + 150));
+      return null;
+    }
+    /* the + is measured without its nod (mid-nod it is 7% bigger, its top 1.7 px higher), which is made again below in the same
+       phase (its delay is from the runway's clock) */
+    if (rwNod) { try { rwNod.cancel(); } catch (e) {} rwNod = null; }
+    var w = words.getBoundingClientRect(), p = plus.getBoundingClientRect();
+    if (!w.width || !p.width || getComputedStyle(plus).visibility === 'hidden') { rwOff(); return null; }
+    var desk = matchMedia('(min-width: 701px)').matches, g = rwGeometry(desk, w, p);
+    if (!g) { rwOff(); return null; }
+    var still = matchMedia('(prefers-reduced-motion: reduce)').matches, S = g.spec;
+    if (!rwT0) rwT0 = performance.now();
+    var el = performance.now() - rwT0, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+    var delay = function (i) { return Math.round(S.in0 + S.inStep * i - el) + 'ms, ' + Math.round(S.run0 + S.runStep * i - el) + 'ms'; };
+    var svg = document.createElementNS(NS, 'svg');
+    [['id', RW_ID], ['class', 'hm-runway' + (desk ? ' hm-rw-desk' : '')], ['aria-hidden', 'true'], ['focusable', 'false'],
+      ['width', vw], ['height', vh], ['viewBox', '0 0 ' + vw + ' ' + vh]].forEach(function (a) { svg.setAttribute(a[0], a[1]); });
+    svg.style.cssText = 'position:fixed;left:0;top:0;pointer-events:none;overflow:visible;z-index:auto;';
+    g.dots.forEach(function (d, i) {
+      var c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', d[0].toFixed(1)); c.setAttribute('cy', d[1].toFixed(1)); c.setAttribute('r', S.r);
+      c.style.animationDelay = delay(i);
+      svg.appendChild(c);
+    });
+    var hd = document.createElementNS(NS, 'path');
+    hd.setAttribute('class', 'hm-rw-head');
+    hd.setAttribute('d', 'M' + g.head.map(function (q) { return q[0].toFixed(1) + ' ' + q[1].toFixed(1); }).join(' '));
+    hd.style.animationDelay = delay(g.dots.length);
+    svg.appendChild(hd);
+    svg._fmRunway = { t0: rwT0, n: g.dots.length, desk: desk };
+    var old = document.getElementById(RW_ID);
+    if (old) old.remove();
+    rwDrop = null;
+    home.insertBefore(svg, plus.parentNode === home ? plus : null);
+    rwNodOn(plus, still ? null : { period: S.period, delay: S.run0 + S.runStep * (g.dots.length + 1) - el });
+    /* one listener, however often this is called: a resize redraws the runway that is up, once the + has landed like any draw.
+       MEASURED 4 Dec (phase 2): a window crossing from a computer's width to a phone's (or back) moves the + for 180 ms, its
+       transform's transition bringing in (or taking out) the translateX(-50%) that centres it, so a redraw in the resize's own
+       frame read it 24 px right of where it stands and drew the runway down that line until the next redraw */
+    if (!rwWatch) {
+      rwWatch = true;
+      var raf = 0;
+      addEventListener('resize', function () { cancelAnimationFrame(raf); raf = requestAnimationFrame(function () { if (document.getElementById(RW_ID)) rwDraw({ resized: true }); }); });
+    }
+    return svg;
+  }
+  FM.homeRunway = { draw: rwDraw, clear: rwClear, hold: rwHold, enter: rwEnter, geometry: rwGeometry, SPEC: RW_SPEC,
+    /* the runway that is up, for a probe: its clock, its dots and whether the + nods; null when none is */
+    state: function () { var s = document.getElementById(RW_ID); return s && s._fmRunway ? { t0: s._fmRunway.t0, n: s._fmRunway.n, desk: s._fmRunway.desk, nod: !!rwNod } : null; } };
 })(window.FM);

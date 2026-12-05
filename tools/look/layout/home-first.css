@@ -1,0 +1,106 @@
+/* tools/look/layout/home-first.css: HIS FIRST RUN IN THE NEW LOOK (#1255 HF4, r68 lane 5): Projects with no project yet. His
+   words (REQUESTS.md, the HF4 entry): "it could just be, some text that's like, let's get started ... And then you click on that
+   and it takes you to that tutorial ... or get straight into it ... a different type of arrow pointing towards the plus". The
+   boards are home3/HF4r-{dark,light}-{phone,desk} (the logger, 3 Dec 11:33): HF4 with his LG5 tile beside the name in the top
+   bar (logo.css, unchanged) and Newsreader throughout. js/home.js (firstRun) draws .hm-first into Home's list only while a look is
+   on; js/home-arrow.js (FM.homeRunway) draws the runway, #hm-runway. Hand-written; tools/look/build.py writes it into both
+   generated stylesheets with LOOK replaced. Colours come from tokens-<look>.css only. With the look off none of it is read.
+   The boards' numbers:
+   · ON A PHONE (390 x 844): Let's get started in the display face, 31 px at 500, -0.02em; 18 px under it lesson 1 as a card 334 px
+     wide (12 / 10 / 12 / 12 px inside, a hairline, 12 px corners, on the surface colour): its number in a 52 px square with 10 px
+     corners on the vermilion's soft ground in its ink (the display face, 24 px), the title 16 px at 600, Tutorial · 1 of 5 in
+     13 px at 500 in the third ink, a chevron 18 px; 10 px under the card "or get straight into it", 15 px at 500 in the second ink
+     in a 44 px target. All centred. Where it stands: the boards put the title 193 px under the top bar and the words' foot 287 px
+     over the + (the runway's room); here the space between the bar and the list's foot (the + less 20 px) is shared out the
+     same way, 193 to 267, so a taller phone keeps the same proportions.
+   · ON A COMPUTER (1440 x 900, from 701 px): the title 56 px on one line, the card 560 px (16 / 18 / 16 / 16 px inside, 18 px
+     between) 28 px under it with a 64 px number (30 px, 12 px corners), the title 20 px, its line 14 px, the chevron 22 px; the
+     words 16 px, 16 px under the card in a 48 px target; the title 254 px under the bar and the words' foot 300 px over the window's
+     foot, shared out the same way.
+   · The three come in one after another (240 ms, 60 ms apart, 8 px up); a mouse on the card or the words brightens their ground
+     and edge, never a lift. With less motion asked for they only fade in.
+   · THE RUNWAY: the second ink, the dots resting at --n-rw-dot (the dark board's half strength; the light board's .85, its own
+     ".fm-light .rw circle{opacity:.85}", on paper, where half strength read too faint: the logger, 4 Dec, measured #a49d93 at 390
+     against the board's #6d655a) and the chevron at three quarters in both; each dot's light swells it 1.45 times (the chevron's
+     1.2) as it passes, from its rest to full and back. The rest is that one name in all four of a dot's animations (coming in,
+     the light on a phone and on a computer, and the fade with less motion asked for, which ends on the dot's own strength), as
+     the boards' rwIn/rwRun/rwRunD/rwFade and their Light twins draw them. js/home-arrow.js gives every dot its delays. */
+
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll:has(> .hm-grid > .hm-first) { display: flex; flex-direction: column; padding-top: 0; padding-left: 0; padding-right: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll > .hm-grid:has(> .hm-first) { flex: 1 1 auto; display: grid; grid-template-rows: minmax(0, 193fr) auto minmax(0, 267fr);
+    grid-template-columns: minmax(0, 1fr); width: 100%; max-width: none; min-height: 0; margin: 0; padding: 0; gap: 0; }
+}
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first { grid-row: 2; display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 0 28px;
+  color: var(--n-t1); font-family: var(--font-ui); text-align: center; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first * { box-sizing: border-box; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-title { margin: 0; color: var(--n-t1); font-family: var(--font-display); font-size: 31px; font-weight: 500; line-height: 1.12;
+  letter-spacing: -.02em; text-wrap: balance; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-card { display: flex; align-items: center; gap: 14px; width: 334px; max-width: 100%; min-height: 0; margin: 18px 0 0;
+  padding: 12px 10px 12px 12px; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s1); box-shadow: none; color: var(--n-t1);
+  font-family: var(--font-ui); text-align: left; text-transform: none; letter-spacing: 0; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: border-color 140ms ease-out, background-color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-nt { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border: 1px solid transparent; border-radius: 10px;
+  background: var(--n-first-nt); color: var(--n-accent-ink); font-family: var(--font-display); font-size: 24px; font-weight: 500; line-height: 1;
+  font-variant-numeric: lining-nums tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-tx { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-tt { color: var(--n-t1); font-size: 16px; font-weight: 600; line-height: 1.2; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-g { display: flex; align-items: center; min-width: 0; color: var(--n-t3); font-size: 13px; font-weight: 500; line-height: 1;
+  white-space: nowrap; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-sep { padding: 0 6px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-cv { display: block; flex: none; width: 18px; height: 18px; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-or { display: inline-flex; align-items: center; justify-content: center; height: 44px; min-height: 0; margin: 10px 0 0; padding: 0 12px;
+  border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--n-t2); font-family: var(--font-ui); font-size: 15px; font-weight: 500; line-height: 1;
+  text-transform: none; letter-spacing: 0; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  transition: background-color 140ms ease-out, color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first :is(.hm-first-card, .hm-first-or):focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-card:active { background: var(--n-s2); }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-or:active { background: var(--n-s2); color: var(--n-t1); }
+/* the three come in one after another, when Home has just opened (js/home.js marks it .hm-first-in; a redraw does not) */
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first.hm-first-in > * { animation: hm-first-rise 240ms cubic-bezier(.2, .8, .2, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first.hm-first-in > .hm-first-card { animation-delay: 60ms; }
+html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first.hm-first-in > .hm-first-or { animation-delay: 120ms; }
+
+@media (min-width: 701px) {
+  /* the list's frame with its padding off (this weighs more than pc-home.css's, which comes after this file); its column stays
+     pc-home.css's 700 px in the middle, as for every tab with no new shape */
+  html:root[data-ui="LOOK"][data-theme] #home-screen > .hm-scroll:has(> .hm-grid > .hm-first) { display: flex; flex-direction: column; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-scroll > .hm-grid:has(> .hm-first) { flex: 1 1 auto; display: grid; grid-template-rows: minmax(0, 254fr) auto minmax(0, 300fr);
+    grid-template-columns: minmax(0, 1fr); width: 100%; min-height: 0; padding: 0; gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first { padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-title { font-size: 56px; line-height: 1.04; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-card { gap: 18px; width: 560px; margin-top: 28px; padding: 16px 18px 16px 16px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-nt { width: 64px; height: 64px; border-radius: 12px; font-size: 30px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-tx { gap: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-tt { font-size: 20px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-g { font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-cv { width: 22px; height: 22px; }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-or { height: 48px; margin-top: 16px; padding: 0 14px; font-size: 16px; }
+}
+/* a computer's hover (his rule of 21 Nov: "some sort of subtle but nice change when hovering"): the edge and the ground, never a lift */
+@media (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-card:hover { border-color: var(--n-line-strong); background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first-or:hover { background: var(--n-s2); color: var(--n-t1); }
+}
+
+/* THE RUNWAY (js/home-arrow.js gives each dot and the chevron their two delays, from the runway's own clock) */
+html:root[data-ui="LOOK"][data-theme] #hm-runway circle { fill: var(--n-t2); opacity: var(--n-rw-dot, .5); transform-box: fill-box; transform-origin: center;
+  animation: hm-rw-in 140ms ease-out backwards, hm-rw-run 2400ms ease-in-out infinite; }
+html:root[data-ui="LOOK"][data-theme] #hm-runway .hm-rw-head { fill: none; stroke: var(--n-t2); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: .75;
+  transform-box: fill-box; transform-origin: center; animation: hm-rw-in-h 140ms ease-out backwards, hm-rw-run-h 2400ms ease-in-out infinite; }
+html:root[data-ui="LOOK"][data-theme] #hm-runway.hm-rw-desk circle { animation-name: hm-rw-in, hm-rw-run-d; animation-duration: 140ms, 3200ms; }
+html:root[data-ui="LOOK"][data-theme] #hm-runway.hm-rw-desk .hm-rw-head { animation-name: hm-rw-in-h, hm-rw-run-dh; animation-duration: 140ms, 3200ms; }
+
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #home-screen .hm-first.hm-first-in > * { animation: hm-first-fade 160ms ease-out both; }
+  html:root[data-ui="LOOK"][data-theme] #hm-runway :is(circle, .hm-rw-head) { animation: hm-rw-fade 160ms ease-out both !important; transform: none !important; }
+}
+@keyframes hm-first-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes hm-first-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes hm-rw-in { from { opacity: 0; } to { opacity: var(--n-rw-dot, .5); } }
+@keyframes hm-rw-in-h { from { opacity: 0; } to { opacity: .75; } }
+@keyframes hm-rw-run { 0% { opacity: var(--n-rw-dot, .5); transform: none; } 7% { opacity: 1; transform: scale(1.45); } 22%, 100% { opacity: var(--n-rw-dot, .5); transform: none; } }
+@keyframes hm-rw-run-h { 0% { opacity: .75; transform: none; } 7% { opacity: 1; transform: scale(1.2); } 22%, 100% { opacity: .75; transform: none; } }
+@keyframes hm-rw-run-d { 0% { opacity: var(--n-rw-dot, .5); transform: none; } 5% { opacity: 1; transform: scale(1.45); } 16%, 100% { opacity: var(--n-rw-dot, .5); transform: none; } }
+@keyframes hm-rw-run-dh { 0% { opacity: .75; transform: none; } 5% { opacity: 1; transform: scale(1.2); } 16%, 100% { opacity: .75; transform: none; } }
+@keyframes hm-rw-fade { from { opacity: 0; } }
