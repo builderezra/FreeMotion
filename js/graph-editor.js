@@ -423,6 +423,9 @@ window.FM = window.FM || {};
     if (carLabel) carLabel.textContent = Pdef ? Pdef.label
       : (cur.kfs[0].bez ? 'Cubic Bezier Easing'
         : (LEGACY_LABELS[cur.kfs[0].e] || (PRESETS.find(p => p.key === cur.kfs[0].e) || {}).label || 'Cubic Bezier Easing'));
+    /* #1255 S70 (the logger's check of aae1bdbe, fold-in 10): the curve's name rides on the graph too (data-name), where IE-REC desk
+       draws it, inside the graph's top-left; only the look's inspector card shows it there (tools/look/layout/inspector.css) */
+    if (carLabel && canvas && canvas.parentNode && canvas.parentNode.dataset) canvas.parentNode.dataset.name = carLabel.textContent;
     if (loopBtn) { const fp = cur.get && cur.keys.length ? cur.get(cur.keys[0]) : null; const lm = fp && fp.loopMode; loopBtn.classList.toggle('on', !!lm && lm !== 'none'); loopBtn.title = 'Loop: ' + (lm || 'none'); }
   }
 
@@ -522,7 +525,13 @@ window.FM = window.FM || {};
     // so on every panel this app has there is spare WIDTH next to it and never spare height.
     const side = document.createElement('div'); side.className = 'es-side';
     carLabel = document.createElement('div'); carLabel.className = 'es-car-label'; carLabel.textContent = 'Cubic Bezier Easing';
-    loopBtn = document.createElement('button'); loopBtn.className = 'es-loop'; loopBtn.innerHTML = '&#8635;'; loopBtn.title = 'Loop';
+    /* #1255 S70 (the logger's check of 2d759f4d, must 2): under the new look the three head buttons are DRAWN, as IE-REC draws them,
+       not font characters (copy's character drew nothing at all: an empty square on the card, a gap on the phone). The loop is the
+       app's one repeat sign (FM.REPEAT_ICO, js/inspector.js, which the toggles' Loop draws too); copy two overlapping rounded squares;
+       paste a clipboard with a small curve on it. Fixed strings only. With the look off: today's characters. */
+    const neuLook = !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+    const drawn = function (inner) { return '<svg class="es-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>'; };
+    loopBtn = document.createElement('button'); loopBtn.className = 'es-loop'; loopBtn.innerHTML = neuLook && FM.REPEAT_ICO ? drawn(FM.REPEAT_ICO) : '&#8635;'; loopBtn.title = 'Loop';
     loopBtn.addEventListener('click', () => {
       // Compute the next loop mode ONCE from the button's source-of-truth (keys[0], which redraw
       // also reads) and apply that same mode to every animated prop, so they stay in lockstep with
@@ -549,22 +558,28 @@ window.FM = window.FM || {};
      * a shared one is the wrong answer: the app's copy/paste surface carries LAYERS, and "paste a
      * graph over a layer" — or a layer into a graph — would be worse than not having the feature. A
      * curve and a layer are not interchangeable, so they do not share a slot. */
-    copyBtn = document.createElement('button'); copyBtn.className = 'es-loop es-clip'; copyBtn.textContent = '⧉';
+    copyBtn = document.createElement('button'); copyBtn.className = 'es-loop es-clip';
+    if (neuLook) copyBtn.innerHTML = drawn('<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6.5a2 2 0 0 0-2-2h-7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h2"/>');
+    else copyBtn.textContent = '⧉';
     copyBtn.title = 'Copy this graph';
+    /* the two toasts name the button by its word, and say it without a dash (rule 16), under the new look; today's with it off */
+    const saysNew = () => !!(FM.newLook && FM.newLook.on && FM.newLook.on());
     copyBtn.addEventListener('click', () => {
       const g = FM.graphClip.read(cur.kfs[0]);
       if (!g) { if (FM.toast) FM.toast('Nothing to copy from this graph'); return; }
       FM.graphClip.set(g);
-      if (FM.toast) FM.toast('Graph copied — open another one and paste');
+      if (FM.toast) FM.toast(saysNew() ? 'Graph copied: open another graph and paste' : 'Graph copied — open another one and paste');
       syncClipUI();
     });
-    pasteBtn = document.createElement('button'); pasteBtn.className = 'es-loop es-clip'; pasteBtn.textContent = '⇥';
+    pasteBtn = document.createElement('button'); pasteBtn.className = 'es-loop es-clip';
+    if (neuLook) pasteBtn.innerHTML = drawn('<path d="M9 4.5H7A1.5 1.5 0 0 0 5.5 6v13A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5V6A1.5 1.5 0 0 0 17 4.5h-2"/><rect x="9" y="3" width="6" height="3" rx="1"/><path d="M8.5 16.5c3.5 0 3.5-6 7-6"/>');
+    else pasteBtn.textContent = '⇥';
     pasteBtn.title = 'Paste the copied graph';
     pasteBtn.addEventListener('click', () => {
       const g = FM.graphClip.get();
       /* SAYS WHY when there is nothing to paste. An inert button is the silence this repo keeps
          finding at the bottom of "it doesn't work" reports (#603, #618, #619). */
-      if (!g) { if (FM.toast) FM.toast('No graph copied yet — press ⧉ on a graph first'); return; }
+      if (!g) { if (FM.toast) FM.toast(saysNew() ? 'No graph copied yet: press Copy on a graph first' : 'No graph copied yet — press ⧉ on a graph first'); return; }
       if (!cur.kfs.length) { if (FM.toast) FM.toast('This property has no keyframes to paste onto'); return; }
       cur.kfs.forEach(kf => FM.graphClip.applyTo(kf, g));
       _railFam = null;                       // the family may have changed, so the rail must rebuild

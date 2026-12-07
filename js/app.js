@@ -769,7 +769,10 @@ window.FM = window.FM || {};
    * (canvas-edit.js keeps its own identical copy plus a viewport-scale variant; it was the one that
    *  already had it right, and is left alone deliberately.) */
   FM.previewSpan = function () { return (canvas.width / (canvas.__fmRS || 1)) || FM.scene.project.width || 1; };
-  FM.previewDispScale = function () { const r = canvas.getBoundingClientRect(); return (r.width / FM.previewSpan()) || 1; };   // CSS px per PROJECT px
+  /* #1255 S70 A (the logger's check of 2d8f15d0): while the phone sheet's move draws the preview from one box to another, the scale an
+     overlay's marks are drawn at is the canvas's LAYOUT box's (FM._hugSeam.canvasRect, js/mobile.js), the one the overlay is laid in
+     (FM.placeOverlayOnCanvas); the move's own transform then scales both together. No move in flight, a computer, the look off: null. */
+  FM.previewDispScale = function () { const r = (FM._hugSeam && FM._hugSeam.canvasRect && FM._hugSeam.canvasRect()) || canvas.getBoundingClientRect(); return (r.width / FM.previewSpan()) || 1; };   // CSS px per PROJECT px
   FM.eventToProject = function (e) {
     const r = canvas.getBoundingClientRect(), sc = canvas.__fmRS || 1;
     return {
@@ -1279,14 +1282,17 @@ window.FM = window.FM || {};
      * selected layer". He has looked at both and disagreed, and on reflection the panel below is the
      * argument FOR it rather than against: everything under this header is already about the selected
      * layer, so its name belongs at the top of that, and the label says which it is. */
+    /* #1255 S70 B (the logger's check of aae1bdbe, must-fix 6): while a press on the stage holds the inspector's build back, the panel
+       is left exactly as it is, its header row too; the release syncs this again and builds the page (js/inspector.js fullRelease) */
+    const held = !!(FM.inspector && FM.inspector._full && FM.inspector._full.holds && FM.inspector._full.holds(sel));
     const pns = document.getElementById('proj-name-s');
-    if (pns && document.activeElement !== pns) {
+    if (pns && !held && document.activeElement !== pns) {
       pns.value = sel ? (sel.name || '') : (FM.scene.project.name || 'Untitled');
       pns.title = sel ? 'Layer name' : 'Project name';
       pns.setAttribute('aria-label', pns.title);
     }
     const pnsLbl = document.querySelector('#inspector-panel .panel-title-label');
-    if (pnsLbl) pnsLbl.textContent = sel ? 'Layer' : 'Inspector';
+    if (pnsLbl && !held) pnsLbl.textContent = sel ? 'Layer' : 'Inspector';
     /* queue 759: on PC pcTransportSync owns Delete / Parent (its rule hides Parent with fewer than two layers); this wrote both
        with a looser rule and was only right because it ran first. It defers where the PC transport exists. */
     const pcOwns = !!document.getElementById('t-sel');

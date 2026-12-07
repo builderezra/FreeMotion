@@ -31,8 +31,13 @@ window.FM = window.FM || {};
   // covers is canvas.width / __fmRS, not canvas.width. Everything downstream works in project units.
   function projSpan() { return (canvas.width / (canvas.__fmRS || 1)) || FM.scene.project.width || 1; }
   let _cvRect = null;   // #768 H4: the preview's on-screen box as dispScale last read it; placeRotKnob keys its memory on it
+  /* #1255 S70 A (the logger's check of 2d759f4d, must 1): while the phone sheet's move draws the preview from one box to another
+     (js/mobile.js hugDock), its box on screen is the DRAWN one, and a render part way through laid the selection box for it (after a
+     move to a shorter page the box rested at its old size and offset). The move hands over the canvas's LAYOUT box for its length, and
+     the box is laid by that; the move's own transform draws it riding the picture. No move in flight, a computer, or the look off:
+     null, so this is today's reading. */
   function dispScale() {
-    const r = canvas.getBoundingClientRect();
+    const r = (FM._hugSeam && FM._hugSeam.canvasRect && FM._hugSeam.canvasRect()) || canvas.getBoundingClientRect();
     _cvRect = r;
     return r.width / projSpan() || 1;
   }
@@ -90,7 +95,13 @@ window.FM = window.FM || {};
    * still one SCREEN css pixel. `k` is read off the WRAPPER's own rendered-vs-layout width rather than
    * `FM.viewport.scale`, so it cannot drift from a second source of truth. */
   FM.placeOverlayOnCanvas = function (overlay, cv) {
-    const r = cv.getBoundingClientRect();
+    /* #1255 S70 A (the logger's check of 2d8f15d0): the hand-over dispScale takes above, for every overlay laid over the preview (the
+       motion path, the crop, the mask and point editors, the tracker's box). Part way through the phone sheet's move the preview's box
+       on screen is the DRAWN one, and an overlay laid by it was moved a second time by the move's own transform on #canvas-wrap's
+       children; it is laid by the canvas's LAYOUT box instead, so the move draws it riding the picture. No move in flight, a
+       computer, or the look off: null, so this is today's reading. */
+    const lay = cv && cv.id === 'preview' && FM._hugSeam && FM._hugSeam.canvasRect ? FM._hugSeam.canvasRect() : null;
+    const r = lay || cv.getBoundingClientRect();
     const w = overlay.parentElement;
     if (!w) return r;
     const wr = w.getBoundingClientRect();
@@ -1082,7 +1093,18 @@ window.FM = window.FM || {};
      ResizeObserver in init() now watches #stage itself as well as the preview and its wrap. That is no read per frame:
      the observer is told after layout, and only when the size really changed. */
   let _knobKey = '';
-  function stageResized() { _knobKey = ''; update(); }   // #768 H4: a stage that changed size re-places the knob
+  /* #1255 S70 A (the logger's check of 2d8f15d0): under the new look the stage changes size under an open overlay (the phone sheet's
+     hug, page by page; the computer's full-height panel). The overlays laid every frame (the motion path, the mask and point editors)
+     follow by themselves; the two laid only when something asks are laid again for the new stage: the crop box, and the tracker's
+     pick (through the hook it already listens to, fm-viewport), both in the frame the new stage is drawn in. With the look off: none. */
+  function relayOverlays() {
+    if (!(FM.newLook && FM.newLook.on && FM.newLook.on())) return;
+    if (FM.cropTool && FM.cropTool.isActive && FM.cropTool.isActive() && FM.cropTool.redraw) FM.cropTool.redraw();
+    if (FM.tracker && FM.tracker.isPicking && FM.tracker.isPicking()) {
+      requestAnimationFrame(function () { const w = wrap || document.getElementById('canvas-wrap'); if (w) { try { w.dispatchEvent(new CustomEvent('fm-viewport', { detail: { stage: true } })); } catch (e) {} } });
+    }
+  }
+  function stageResized() { _knobKey = ''; update(); relayOverlays(); }   // #768 H4: a stage that changed size re-places the knob
   function placeRotKnob(g) {
     if (!rotKnob || !box || box.style.display === 'none') { _knobKey = ''; return; }
     if (drag && drag.mode === 'rotate') { _knobKey = ''; return; }

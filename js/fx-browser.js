@@ -179,12 +179,15 @@ window.FM = window.FM || {};
   let _b4rSlides = [], _b4rShutAt = -1e9;
   const b4rNow = () => (window.performance && performance.now) ? performance.now() : Date.now();
   function b4rSlideStop() { const s = _b4rSlides; _b4rSlides = []; s.forEach(a => { try { a.cancel(); } catch (e) {} }); }
-  function b4rSlide(root) {
+  function b4rSlide(root, w0) {
     b4rSlideStop();
     if (!root || !root.animate || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     if (b4rNow() - _b4rShutAt < 60) return;   // the other tab of the same panel, opened as this one closed
     const app = document.getElementById('app'), main = document.getElementById('main');
-    const w = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) : 0;
+    /* #1255 S70 (the logger's round 3, the overshoot): the stage slides by the room it really lost, the margin now less the margin it
+       had. Over the inspector's own full-height card (S70 B) #app already stood that card's width to the right, so the stage moves
+       only by the difference; measured from nothing it slid by the browser's whole width and overshot by half the card. */
+    const w = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) - (w0 || 0) : 0;
     if (!(w > 0)) return;
     const o = { duration: B4R_SLIDE_MS, easing: B4R_EASE };
     const a = root.animate([{ transform: 'translateX(-100%)' }, { transform: 'none' }], o);
@@ -201,10 +204,14 @@ window.FM = window.FM || {};
     if (now) {
       if (!_b4rSnap) _b4rSnap = b4rTake();   // one still waiting to be put back is the true one: keep it…
       else b4rAdoptHis(_b4rSnap);            // …with whatever he changed under the browser that just closed
+      const app = document.getElementById('app'), w0 = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) : 0;   // S70: the room #app had already given
+      const vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
       document.body.classList.add('fxb-b4r-open');
       b4rRefit();
+      /* #1255 S70 (round 3): the pan and zoom are kept through the opening too, as through the inspector card's own move */
+      if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
       _b4rSnap.open = b4rTake();             // what the panel itself made of them; anything else by the close is his
-      b4rSlide(root);                        // MO1, over the finished step
+      b4rSlide(root, w0);                    // MO1, over the finished step
     } else {
       b4rSlideStop();
       _b4rShutAt = b4rNow();

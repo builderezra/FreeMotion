@@ -58,4 +58,7 @@
 html:root[data-ui="LOOK"][data-theme] {
   --font-ui: 'Newsreader', Georgia, 'Times New Roman', serif;
   --font-display: 'Newsreader', Georgia, serif;
+  /* #1255 S70 (the logger's check of aae1bdbe, fold-in 11): times in the look's face are set in tabular figures (styles.css reads it
+     for Simple's ruler; with the look off it is not defined, so that declaration is not there and the ruler is today's) */
+  --font-ui-nums: tabular-nums;
 }

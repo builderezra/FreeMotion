@@ -2161,7 +2161,7 @@ window.FM = window.FM || {};
     acts.style.cssText = 'display:grid;grid-template-columns:' + (ch.mine ? '1fr 1fr' : '1fr') + ';gap:10px' + (pc ? '' : ';position:sticky;bottom:0;margin-top:auto;padding-top:8px;background:var(--panel)');
     const btn = (cls, text, main) => {
       const b = el('button', cls, text); b.type = 'button';
-      b.style.cssText = 'min-height:48px;min-width:0;padding:0 10px;border-radius:9px;font:700 15px/1.15 system-ui,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent;'
+      b.style.cssText = 'min-height:48px;min-width:0;padding:0 10px;border-radius:9px;font:700 15px/1.15 var(--font-ui,system-ui,sans-serif);cursor:pointer;-webkit-tap-highlight-color:transparent;'
         + (main ? 'border:0;background:var(--accent);color:#06231d' : 'border:1px solid var(--line);background:transparent;color:inherit');
       return b;
     };

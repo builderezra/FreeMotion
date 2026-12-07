@@ -20,6 +20,41 @@ window.FM = window.FM || {};
   function padMark(pad, name) { pad.insertAdjacentHTML('beforeend', FM.PAD_MARK || ''); pad.setAttribute('role', 'group'); pad.setAttribute('aria-label', name); return pad; }
   function round(v, dp) { const m = Math.pow(10, dp); return Math.round(v * m) / m; }
   function commitH() { if (FM.history) FM.history.commit(); }
+  /* #1255 S70, THE INSPECTOR FRAME (r68 lane 2; boards inspector3/IS3-{light-phone,dark-desk}, IA2r-dark-phone, IA-RECr-*): parts every
+     page shares, drawn ONLY while the new look is on (frameLook()), so with the look off every page is today's to the element.
+       - a page's title (frameTitle): the drawn back chevron and the page's name, as the boards' .backc draws it, where today's is the
+         typed '‹  Speed';
+       - the Width and Height link (frameLinkIcon, rule 23): unlinked the broken chain (IA2r-dark-phone), linked the closed chain
+         (IA-RECr-*), so the button says which; today one chain drawing read as linked either way;
+       - a toggle row (checkRow): its drawing, its words and a switch, as IS3-dark-desk draws frame blend and Reverse; the checkbox is
+         painted as the switch by tools/look/layout/inspector.css.
+     Every drawing is a fixed string; a page's name goes in by textContent (an element's name can be a layer's). */
+  function frameLook() { return !!(FM.newLook && FM.newLook.on && FM.newLook.on()); }
+  const FRAME_ICO = {
+    back: '<svg class="cat-back-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5 7.5 12l7 7"/></svg>',
+    linkOn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-link="on"><path d="M10 14l4-4"/><path d="M8.6 11.4 6.8 13.2a3.4 3.4 0 0 0 4.8 4.8l1.8-1.8"/><path d="M15.4 12.6l1.8-1.8a3.4 3.4 0 0 0-4.8-4.8l-1.8 1.8"/></svg>',
+    linkOff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-link="off"><path d="M8.6 11.4 6.8 13.2a3.4 3.4 0 0 0 4.8 4.8l1.8-1.8"/><path d="M15.4 12.6l1.8-1.8a3.4 3.4 0 0 0-4.8-4.8l-1.8 1.8"/><path d="M8 3v2.5M3 8h2.5M16 21v-2.5M21 16h-2.5"/></svg>',
+    blend: '<svg class="chk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="4.5" width="12.5" height="11" rx="2"/><path d="M5.5 8.5H5A1.5 1.5 0 0 0 3.5 10v8A1.5 1.5 0 0 0 5 19.5h9a1.5 1.5 0 0 0 1.5-1.5v-.5"/></svg>',
+    reverse: '<svg class="chk-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5.5 5.5 9 9 12.5"/><path d="M5.5 9H15a4.75 4.75 0 0 1 0 9.5h-4"/></svg>',
+    /* the logger's check of aae1bdbe (must-fix 3a): a clip's Reset gets IK2r's corners drawing, so the three actions all have one */
+    corners: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" data-ico="corners"><path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15"/></svg>',
+    /* must-fix 4b: the Filters head button's drawing (three looks laid over each other) and its chevron */
+    filter: '<svg class="flt-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="9.5" r="5"/><circle cx="15" cy="9.5" r="5"/><circle cx="12" cy="14.5" r="5"/></svg>',
+    chev: '<svg class="flt-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 6l6 6-6 6"/></svg>'
+  };
+  /* the link's drawing by its state under the look; today's one chain with the look off */
+  function frameLinkIcon(on, offLook) { return frameLook() ? (on ? FRAME_ICO.linkOn : FRAME_ICO.linkOff) : offLook; }
+  /* the page's title row under the look: the typed sign goes, the drawn chevron and the name (in its own span) come in */
+  function frameTitle(root) {
+    if (!root || !frameLook()) return;
+    const back = root.querySelector(':scope > .cat-back, :scope > .cat-head-row > .cat-back');
+    if (!back || back.querySelector(':scope > .cat-back-t')) return;
+    const name = String(back.textContent || '').replace(/^\s*‹\s*/, '');
+    back.textContent = '';
+    back.insertAdjacentHTML('afterbegin', FRAME_ICO.back);
+    back.appendChild(el('span', 'cat-back-t', name));
+    back.classList.add('cat-back-look');
+  }
   /* #1255 IM3 FILMSTRIP (1255-PICKS.md 3.7, "do im3"; boards inspector2/IM3-dark-phone, inspector3/IM3-light-phone): under the new
      look Mixing shows EVERY mode at once, one strip of pictures that scrolls sideways, each family a group with its name over it,
      and under the strip one row of the families' names that brings a family into view. Built only while the look is on (the
@@ -39,8 +74,10 @@ window.FM = window.FM || {};
     const leftOf = fg => Math.max(0, strip.scrollLeft + fg.getBoundingClientRect().left - strip.getBoundingClientRect().left - 4);
     cats.forEach(([name, modes]) => {
       const single = modes.length === 1;
-      const fg = el('div', 'blend-fg'); fg.dataset.fam = name;
-      fg.appendChild(el('span', 'blend-gl', single ? '' : name));
+      const fg = el('div', 'blend-fg' + (activeCat === name ? ' cur' : '')); fg.dataset.fam = name;   // S70 IM2: .cur is the family a computer shows
+      const gl = el('span', 'blend-gl', single ? '' : name);
+      if (!single) gl.dataset.n = modes.length + ' modes';   // S70 IM2: the family's head on a computer says how many modes it holds
+      fg.appendChild(gl);
       const row = el('div', 'blend-fgr');
       modes.forEach(([mode, label]) => {
         const b = el('button', 'blend-ff' + (cur === mode ? ' on' : ''));
@@ -50,6 +87,13 @@ window.FM = window.FM || {};
         ['b-sky', 'b-sun', 'b-hills', 'b-disc'].forEach(c => fp.appendChild(el('i', c)));
         fp.lastChild.style.mixBlendMode = BLEND_CSS[mode] || (/^mask-/.test(mode) ? 'normal' : mode);
         b.appendChild(fp);
+        /* S70 IM2 (round 3, IM-REC-dark-desk .mt): a computer draws the board's swatch instead, the sunset, the ridge and the layer's disc
+           blended over them (a stencil or a punch for the two masks), and a check badge on the chosen mode; a phone draws neither */
+        const sw = el('span', 'blend-sw' + (mode === 'mask-include' ? ' stencil' : mode === 'mask-exclude' ? ' punch' : '')); sw.setAttribute('aria-hidden', 'true');
+        ['s1', 's2', 's3'].forEach(c => sw.appendChild(el('i', c)));
+        sw.lastChild.style.mixBlendMode = BLEND_CSS[mode] || (/^mask-/.test(mode) ? 'normal' : mode);
+        b.appendChild(sw);
+        if (cur === mode) { const ck = el('span', 'blend-ck'); ck.setAttribute('aria-hidden', 'true'); ck.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4 4L18.5 7.5"/></svg>'; b.appendChild(ck); }
         b.appendChild(el('span', 'blend-fn', label));
         b.addEventListener('click', () => { layer.blendMode = mode; FM.requestRender(); FM.inspector.refresh(); commitH(); });
         if (cur === mode) curBtn = b;
@@ -59,8 +103,16 @@ window.FM = window.FM || {};
       strip.appendChild(fg);
       const j = el('button', activeCat === name ? 'on' : '', single ? modes[0][1] : name);
       j.type = 'button';
+      /* S70 IM2 (IM-REC-dark-desk): on a computer the chosen family's name carries the mode in use under it, drawn from data-cur by
+         tools/look/layout/inspector.css (so the pill's own words, which the phone shows, are unchanged) */
+      const inUse = !single && modes.filter(m => m[0] === cur)[0];
+      if (inUse) j.dataset.cur = inUse[1];
+      /* the logger's check of 2d759f4d (must 3): the mode's name is its own element in the chip, so a narrow card lays it on a second
+         line under the family's name rather than cutting it ("Brighten Sc…"); the phone's pill never shows it (inspector.css) */
+      if (inUse) j.appendChild(el('span', 'blend-cur', inUse[1]));
       j.addEventListener('click', () => {
         [].forEach.call(jump.children, x => x.classList.toggle('on', x === j));
+        [].forEach.call(strip.children, x => x.classList.toggle('cur', x === fg));   // S70 IM2: a computer shows this family's grid
         strip.scrollTo({ left: leftOf(fg), behavior: 'smooth' });
       });
       jump.appendChild(j);
@@ -250,6 +302,12 @@ window.FM = window.FM || {};
     return _shpLock;
   }
   function shapeIA2rOn() { return !(FM.editor && FM.editor.isSimple && FM.editor.isSimple()) && !!(FM.newLook && FM.newLook.on && FM.newLook.on()); }
+  /* #1255 S70 (the logger's check of aae1bdbe, must-fix 2, the fixed-name rule): a long kind's name carries a soft hyphen where it
+     may break, so on the narrowest card (Semicircle ran past its 44 px tile at 900) it takes two lines, Semi- over circle, rather
+     than being cut; where it fits it is one line and the hyphen is not drawn. The name's own words are unchanged. */
+  const SHP_SHY = { Rectangle: 'Rect­angle', Ellipse: 'El­lipse', Polygon: 'Poly­gon', Semicircle: 'Semi­circle', Squircle: 'Squir­cle',
+    Triangle: 'Tri­angle', Hexagon: 'Hexa­gon', Pentagon: 'Penta­gon', Diamond: 'Dia­mond' };
+  const shpShy = w => (Object.prototype.hasOwnProperty.call(SHP_SHY, w) ? SHP_SHY[w] : w);
   function shapeIA2r(layer, body) {
     const P = FM.scene.project;
     const pick = k => { if (!k || layer.shape === k) return; layer.shape = k; FM.requestRender(); FM.inspector.refresh(); commitH(); };
@@ -260,7 +318,7 @@ window.FM = window.FM || {};
       const b = el('button', 'shp-tile' + (on ? ' on' : '')); b.type = 'button'; b.dataset.shape = s[0];
       b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on ? 'true' : 'false');
       b.innerHTML = shpSvg(s[2]);
-      b.appendChild(el('span', 'shp-tile-name', s[1]));
+      b.appendChild(el('span', 'shp-tile-name', shpShy(s[1])));
       b.addEventListener('click', () => pick(s[0]));
       strip.appendChild(b);
     });
@@ -270,7 +328,7 @@ window.FM = window.FM || {};
     const mine = rest.filter(p => p[0] === layer.shape)[0];
     const more = el('label', 'shp-tile shp-more' + (mine ? ' on' : ''));
     more.innerHTML = shpSvg(SHP_MORE);
-    more.appendChild(el('span', 'shp-tile-name', mine ? mine[1] : 'More'));
+    more.appendChild(el('span', 'shp-tile-name', mine ? shpShy(mine[1]) : 'More'));
     const sel = document.createElement('select'); sel.setAttribute('aria-label', 'More shapes');
     const o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'More'; sel.appendChild(o0);
     rest.forEach(p => { const o = document.createElement('option'); o.value = p[0]; o.textContent = p[1]; if (p[0] === layer.shape) o.selected = true; sel.appendChild(o); });
@@ -353,7 +411,7 @@ window.FM = window.FM || {};
       return b;
     };
     pair.appendChild(box('w', 'W'));
-    const lk = el('button', 'shp-link' + (linked ? ' on' : '')); lk.type = 'button'; lk.innerHTML = MT_ICONS.link;
+    const lk = el('button', 'shp-link' + (linked ? ' on' : '')); lk.type = 'button'; lk.innerHTML = frameLinkIcon(linked, MT_ICONS.link);   // S70: broken chain while unlinked
     lk.setAttribute('aria-pressed', linked ? 'true' : 'false'); lk.setAttribute('aria-label', linked ? 'Width and height linked' : 'Link width and height');
     lk.addEventListener('click', () => { _shpLock = !linked; FM.inspector.refresh(); });   // the panel's lock: nothing in the project changes, so no undo step
     pair.appendChild(lk);
@@ -552,15 +610,193 @@ window.FM = window.FM || {};
     return t;
   }
 
-  function checkRow(label, checked, onChange) {
+  function checkRow(label, checked, onChange, ico) {
     const row = el('label', 'chk-row');
     const c = document.createElement('input');
     c.type = 'checkbox'; c.checked = checked;
     c.addEventListener('change', () => { onChange(c.checked); commitH(); });
     row.appendChild(c);
-    row.appendChild(document.createTextNode(label));
+    /* #1255 S70 (the inspector frame): under the look the row is the boards' toggle, its drawing (where the boards draw one), its
+       words and the switch; with the look off it is today's checkbox and text to the node */
+    if (frameLook()) {
+      row.classList.add('chk-look');   // role=switch is given only inside the inspector, by frameToggles() after the page is built
+      if (ico && FRAME_ICO[ico]) row.insertAdjacentHTML('afterbegin', FRAME_ICO[ico]);
+      row.appendChild(el('span', 'chk-tx', label));
+    } else row.appendChild(document.createTextNode(label));
     return row;
   }
+  /* #1255 S70 (the logger's answers): role=switch ONLY inside the inspector; and in any ONE list of toggles the rows line up, all
+     with their drawings or none: a list that would mix gives each row without one a MATCHING 20 px line drawing of its own (in a
+     22 px box, so the words still start on one line). Speed's pair keeps its drawings. Fixed strings only. */
+  const CHK_LINE = function (d) { return '<svg class="chk-ic chk-ic-s" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; };
+  /* THE APP'S ONE REPEAT SIGN (the logger's check of 2d759f4d, must 2), as IE-REC draws it: a top arrow pointing right with its head
+     at the top right, a bottom arrow pointing left with its head at the bottom left. The easing page's Loop button draws it
+     (js/graph-editor.js) and so do the toggles' Loop and Loop playback, so the app says "loop" one way. */
+  FM.REPEAT_ICO = '<path d="M16.5 4l2.5 2.5L16.5 9"/><path d="M19 6.5H9A4.5 4.5 0 0 0 4.5 11v.5"/><path d="M7.5 20 5 17.5 7.5 15"/><path d="M5 17.5h10a4.5 4.5 0 0 0 4.5-4.5v-.5"/>';
+  const CHK_ICO = {
+    'Invert': CHK_LINE('<circle cx="12" cy="12" r="7.5"/><path d="M12 4.5v15"/>'),
+    'Gradient fill': CHK_LINE('<rect x="4.5" y="4.5" width="15" height="15" rx="2"/><path d="M4.5 15.5 15.5 4.5M8.5 19.5l11-11"/>'),
+    'Keep voice': CHK_LINE('<rect x="9.5" y="4" width="5" height="10" rx="2.5"/><path d="M6.5 11.5a5.5 5.5 0 0 0 11 0M12 17v3"/>'),
+    'Caption background': CHK_LINE('<rect x="3.5" y="6.5" width="17" height="11" rx="2"/><path d="M7 11h6M7 14h10"/>'),
+    'Motion blur': CHK_LINE('<circle cx="15" cy="12" r="4.5"/><path d="M3.5 9h5M3.5 12h4M3.5 15h5"/>'),
+    'Focus blur': CHK_LINE('<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5" stroke-dasharray="2 2.6"/>'),
+    'Fog': CHK_LINE('<path d="M4 9c2-1.5 4-1.5 6 0s4 1.5 6 0 3-1 4-.5M4 14c2-1.5 4-1.5 6 0s4 1.5 6 0 3-1 4-.5"/>'),
+    'Stroke': CHK_LINE('<rect x="5" y="5" width="14" height="14" rx="2"/><rect x="8.5" y="8.5" width="7" height="7" rx="1"/>'),
+    /* the logger's check of 7931ee1a (change 4): a loop is the repeat sign, never a little switch beside the real one (since the
+       check of 2d759f4d, must 2, the app's one repeat sign above); and a name with no drawing of its own gets a plain bullet: not a
+       switch either, and not a four-point star, which is the assistant's own mark (js/ai-chat.js) */
+    'Loop': CHK_LINE(FM.REPEAT_ICO),
+    'Loop playback': CHK_LINE(FM.REPEAT_ICO),
+    _: CHK_LINE('<path d="M12 9.6a2.4 2.4 0 1 1 0 4.8a2.4 2.4 0 1 1 0-4.8z" fill="currentColor"/>')
+  };
+  function frameToggles(root) {
+    if (!root || !frameLook()) return;
+    const rows = Array.from(root.querySelectorAll('.chk-row.chk-look'));
+    /* the switch's role only for a row that sits inside the inspector itself, whatever box this pass is handed */
+    rows.forEach(r => { const c = r.querySelector(':scope > input[type=checkbox]'); if (c && r.closest('#inspector')) c.setAttribute('role', 'switch'); });
+    new Set(rows.map(r => r.parentElement)).forEach(list => {
+      if (!list) return;
+      const one = Array.from(list.children).filter(r => r.classList.contains('chk-row') && r.classList.contains('chk-look'));
+      const drawn = one.filter(r => r.querySelector(':scope > .chk-ic')).length;
+      if (!drawn || drawn === one.length) return;
+      one.forEach(r => {
+        if (r.querySelector(':scope > .chk-ic')) return;
+        const tx = r.querySelector(':scope > .chk-tx'), k = tx ? String(tx.textContent || '') : '';
+        r.insertAdjacentHTML('afterbegin', Object.prototype.hasOwnProperty.call(CHK_ICO, k) && k !== '_' ? CHK_ICO[k] : CHK_ICO._);
+      });
+    });
+  }
+
+  /* #1255 S70 B, THE PC FULL-HEIGHT PANEL (the logger's answer B: option 1; PICKS line 458, MO1r-desk "the panel slides in on the left
+     and the picture slides right to stay centred"; boards inspector3/IS3-dark-desk with a layer chosen, pcfull PCF with nothing
+     chosen). Under the look on a computer (701 px and up, not in Simple), while a layer is chosen the inspector is the full-height panel
+     on the left at the shared column's width (--ipf-w: 400 at 1440, 365 at 1280, 300 at 701 to 983) and the stage stands beside it;
+     with nothing chosen the column is the Add panel's, as before. The timeline's column starts where the panel ends either way, so
+     the timeline never moves (tools/look/layout/inspector.css).
+     ONE STEP, then MO1's slide, as the effects browser's (js/fx-browser.js b4r): the class goes on or off, the canvas is re-fit for
+     its new box in the same task (FM.resizeCanvas, the selection box, the transport row's band) and its pan and zoom are put back
+     (MO1 note 3), then the panel slides in from the left and the stage by half the room it lost, 320 ms ease-out, two transforms
+     that are gone at their end (reduced motion or a hidden page: the step alone). Three conditions (the logger):
+       - only nothing <-> something moves: layer to layer the class stays and nothing is re-fit;
+       - never under a press: a choice made by a press ON THE STAGE (#main) waits for the release, so a press-and-drag is never pulled
+         away from the pointer (the step runs a task after the release, when the drag's own handlers are done);
+       - the pan and zoom are kept through the move. */
+  const FULL_MS = 320, FULL_EASE = 'cubic-bezier(.2,.8,.2,1)';
+  let _fullOn = false, _fullWant = null, _fullPress = false, _fullAnims = [], _fullDeferred = false, _fullGhost = null, _fullGhostLive = null;
+  function fullWanted() {
+    if (!frameLook()) return false;
+    if (FM.editor && FM.editor.isSimple && FM.editor.isSimple()) return false;
+    if (window.matchMedia && !window.matchMedia('(min-width: 701px)').matches) return false;
+    return !!document.getElementById('app');
+  }
+  function fullCalm() { return document.hidden || !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  /* THE LOGGER'S CHECK OF aae1bdbe, must-fix 7: a deselect is the reverse of a select. The card's page is gone the moment the
+     inspector builds the ADD card into the same panel, so the card leaving is drawn by its likeness, taken just before that build:
+     a copy of the panel (its ids kept so the look's rules still draw it as the card: #inspector-panel.insp-full-ghost, after the real
+     one in the page, so every lookup still finds the real one; inert, unseen by a screen reader, nothing in it can be pressed),
+     laid where the card was, that slides out left in the same 320 ms ease as the picture, while the ADD card fades in under it.
+     It is gone at its move's end, or at once when a move is cut short. The likeness is taken once per deselect: a second build in
+     the same burst (the selection's own refresh, then refreshAll's) would find the ADD card already in the panel. */
+  function fullGhostDrop() { const g = _fullGhost; _fullGhost = null; if (g && g.parentNode) g.parentNode.removeChild(g); }          // a likeness taken, not yet moving
+  function fullGhostLiveDrop() { const g = _fullGhostLive; _fullGhostLive = null; if (g && g.parentNode) g.parentNode.removeChild(g); }   // the one sliding out
+  function fullGhostTake(panel) {
+    if (_fullGhost || !panel || fullCalm()) return;
+    const r = panel.getBoundingClientRect();
+    if (!(r.width > 0 && r.height > 0)) return;
+    const g = panel.cloneNode(true);
+    g.classList.add('insp-full-ghost'); g.setAttribute('aria-hidden', 'true'); g.inert = true;
+    g.style.cssText = 'left:' + r.left + 'px;top:' + r.top + 'px;width:' + r.width + 'px;height:' + r.height + 'px;right:auto;bottom:auto;z-index:9;pointer-events:none;';
+    /* a copy carries a field's first value, not what it holds now (row 1's name), nor where the page was scrolled: both put back */
+    const fi = panel.querySelectorAll('input, textarea'), fo = g.querySelectorAll('input, textarea');
+    fo.forEach((d, i) => { if (fi[i]) d.value = fi[i].value; });
+    const si = panel.querySelector('#inspector'); g._fmScroll = si ? si.scrollTop : 0;
+    _fullGhost = g;
+  }
+  function fullStop() { const a = _fullAnims; _fullAnims = []; a.forEach(x => { try { x.cancel(); } catch (e) {} }); fullGhostLiveDrop(); }
+  function fullSlide(on, dw) {
+    const panel = document.getElementById('inspector-panel'), main = document.getElementById('main');
+    if (!dw || fullCalm()) { fullGhostDrop(); return; }
+    const o = { duration: FULL_MS, easing: FULL_EASE };
+    if (on && panel && panel.animate) { const a = panel.animate([{ transform: 'translateX(-100%)' }, { transform: 'none' }], o); a.id = 'insp-full-panel'; _fullAnims.push(a); }
+    if (!on && _fullGhost && _fullGhost.animate) {
+      /* the reverse: the card's likeness slides out left by its own width and its 12 px inset, and the ADD card fades in */
+      const g = _fullGhost; _fullGhost = null; _fullGhostLive = g; document.body.appendChild(g);
+      const gi = g.querySelector('#inspector'); if (gi && g._fmScroll) gi.scrollTop = g._fmScroll;
+      const a = g.animate([{ transform: 'none' }, { transform: 'translateX(calc(-100% - 12px))' }], Object.assign({ fill: 'forwards' }, o)); a.id = 'insp-full-panel'; _fullAnims.push(a);
+      a.finished.then(() => { if (_fullGhostLive === g) fullGhostLiveDrop(); }, () => {});
+      if (panel && panel.animate) { const f = panel.animate([{ opacity: 0 }, { opacity: 1 }], { duration: FULL_MS, easing: 'ease-out' }); f.id = 'insp-full-add'; _fullAnims.push(f); }
+    } else fullGhostDrop();
+    if (main && main.animate) { const b = main.animate([{ transform: 'translateX(' + (-dw / 2) + 'px)' }, { transform: 'none' }], o); b.id = 'insp-full-stage'; _fullAnims.push(b); }
+    _fullAnims.forEach(x => { x.finished.then(() => { _fullAnims = _fullAnims.filter(y => y !== x); }, () => {}); });
+  }
+  /* THE LOGGER'S CHECK OF aae1bdbe, must-fix 6: a choice made by a PRESS on the stage leaves the panel as it is until the release
+     (the ADD card while nothing was chosen; the card's page while a deselect waits), so a press never draws the old docked layer
+     panel, a strip under the stage, for as long as it is held (every click on the canvas flashed it). The inspector's build is put
+     off for the press; the release builds it and the step runs as a select or a deselect does. */
+  function fullHolds(layer) {   // would a build for this selection be put off for the press? (no side effects: js/app.js asks it too)
+    if (!_fullPress || !fullWanted() || !root) return false;
+    if (layer) return !_fullOn && !!root.querySelector(':scope > .addmenu--a2r');   // over the ADD card (layer to layer is never held)
+    return _fullOn;                                                                    // a deselect while the card is up
+  }
+  function fullDefer(layer) {
+    if (!fullHolds(layer)) return false;
+    _fullDeferred = true; _fullWant = !!layer;
+    return true;
+  }
+  function fullSet(want) {
+    const on = !!want && fullWanted();
+    if (on === _fullOn) { _fullWant = null; fullGhostDrop(); return; }   // layer to layer (or nothing to nothing): nothing moves
+    if (_fullPress) { _fullWant = on; return; }          // a press on the stage: the step waits for its release
+    _fullWant = null;
+    fullStop();
+    if (on) fullGhostDrop();
+    const app = document.getElementById('app'), vp = FM.viewport;
+    const keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
+    const w0 = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) : 0;
+    _fullOn = on;
+    document.body.classList.toggle('insp-full-open', on);
+    try { if (FM.pcTransportRoom) FM.pcTransportRoom(); } catch (e) {}
+    try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
+    if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
+    try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
+    try { if (FM.fitBarsTogether) FM.fitBarsTogether(); } catch (e) {}
+    try { if (FM.refreshPreviewScale) FM.refreshPreviewScale(); } catch (e) {}
+    const w1 = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) : 0;
+    fullSlide(on, w1 - w0);
+  }
+  /* the build asks; the step runs once, in a microtask after the page is built (still before the first paint), so the re-fit never
+     runs inside the inspector's own build and the last ask of a burst is the one that counts */
+  let _fullAsk = null, _fullQueued = false;
+  function fullAsk(want) {
+    _fullAsk = !!want;
+    if (_fullQueued) return;
+    _fullQueued = true;
+    Promise.resolve().then(function () { _fullQueued = false; const w = _fullAsk; _fullAsk = null; if (w != null) fullSet(w); });
+  }
+  document.addEventListener('pointerdown', function (e) {
+    if (!fullWanted()) { _fullPress = false; return; }   // the look off, a phone or Simple: nothing is ever held
+    const main = document.getElementById('main');
+    _fullPress = !!(main && e.target && e.target.nodeType === 1 && main.contains(e.target));
+  }, true);
+  const fullRelease = function () {
+    if (!_fullPress) return;
+    _fullPress = false;
+    if (_fullDeferred) {   // must-fix 6: the build put off for the press runs now, and with it the step
+      _fullDeferred = false; const w = _fullWant; _fullWant = null;
+      setTimeout(function () {
+        if (_fullPress) { _fullDeferred = true; _fullWant = w; return; }
+        try { if (FM.syncSelectionChrome) FM.syncSelectionChrome(); if (FM.syncTopBar) FM.syncTopBar(); } catch (e) {}   // the header row the press left as it was
+        if (FM.inspector) FM.inspector.refresh();
+      }, 0);
+      return;
+    }
+    if (_fullWant != null) { const w = _fullWant; _fullWant = null; setTimeout(function () { if (!_fullPress) fullSet(w); else _fullWant = w; }, 0); }
+  };
+  window.addEventListener('pointerup', fullRelease, true);
+  window.addEventListener('pointercancel', fullRelease, true);
+  window.addEventListener('blur', fullRelease);   // a release outside the window sends no pointerup: leaving the window ends the press
+  /* a window narrowed to a phone, or the look turned off: the panel goes back to its column at once (the next build re-asks) */
+  window.addEventListener('resize', function () { if (_fullOn && !fullWanted()) { _fullOn = false; _fullWant = null; fullStop(); fullGhostDrop(); document.body.classList.remove('insp-full-open'); } });
 
   /* A TAP ON A VALUE BOX SELECTS THE NUMBER, SO WHAT HE TYPES REPLACES IT (queue 690). The comment in rangeRow
    * below says what the box is for — "the ruler is for feel, the box is for precision" — and it could not do it:
@@ -583,6 +819,39 @@ window.FM = window.FM || {};
     box.addEventListener('keydown', () => { fresh = false; });
     box.addEventListener('blur', () => { fresh = false; });
     return box;
+  }
+
+  /* #1255 S70, IM2 ON A COMPUTER (the logger's check of aae1bdbe, must-fix 5; board inspector2/IM-REC-dark-desk): Mixing's Opacity
+     row as the desk board draws it, the same row as IO2's: the keyframe diamond BEFORE the name, then at the right the easing button
+     (dimmed until there is a keyframe, as transformRow's) and the value in a box (1.00), and the ruler under them (tickStrip, the
+     ruler every effect row and IO2's rows use). The value is the layer's transform opacity, written as transformRow writes it. */
+  function opacityDeskRow(layer) {
+    const key = 'opacity', label = 'Opacity', p = () => layer.transform[key];
+    const read = () => { const v = FM.evalProp(p(), FM.time); return typeof v === 'number' ? v : 1; };
+    const row = el('div', 'fx-scrub-row im2-opa');
+    const animated = FM.isAnimated(p()), onHere = FM.hasKeyframeAt(p(), FM.time);
+    const kf = el('button', 'fx-kf' + (animated ? ' active' : '') + (onHere ? ' here' : ''), '◆');
+    keyframeName(kf, label, () => layer.transform[key]);
+    kf.title = animated ? 'Keyframe at playhead (click to remove)' : 'Animate this property — adds a keyframe at the playhead';
+    kf.addEventListener('click', () => { FM.toggleKeyframe(layer, key, FM.time); FM.inspector.refresh(); FM.requestRender(); commitH(); });
+    row.appendChild(kf);
+    row.appendChild(el('span', 'fx-scrub-label', label));
+    const eb = el('button', 'fx-ease' + (animated ? '' : ' mt-dim'));
+    eb.innerHTML = MT_ICONS.ease; eb.disabled = !animated;
+    eb.title = animated ? 'Opacity easing curve' : 'Opacity easing curve — add a keyframe (◆) first, then this shapes how it moves between them';
+    if (animated) eb.addEventListener('click', () => { FM._opaEasing = { key: key, label: label }; FM.inspector.refresh(); });
+    const valBox = el('input', 'fx-scrub-val'); valBox.type = 'text'; valBox.setAttribute('aria-label', label); valBox.value = read().toFixed(2); typeInBox(valBox, 0);
+    const apply = (v, commit) => {
+      v = Math.max(0, Math.min(1, Math.round(v * 100) / 100));
+      FM.setTransform(layer, key, v, FM.time); valBox.value = v.toFixed(2); FM.requestRender();
+      if (commit) { commitH(); if (FM.isAnimated(p())) { FM.timeline.rebuild(); FM.inspector.refresh(); } }
+    };
+    const strip = tickStrip({ min: 0, max: 1, step: 0.01, unit: '', dflt: 1, read: read, apply: v => apply(v, false),
+      release: () => { commitH(); if (FM.isAnimated(p())) { FM.timeline.rebuild(); FM.inspector.refresh(); } } });
+    valBox.addEventListener('change', () => { const v = parseFloat(valBox.value); if (!isNaN(v)) { apply(v, true); strip._sync(read()); } else valBox.value = read().toFixed(2); });
+    valBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') valBox.blur(); });
+    row.appendChild(eb); row.appendChild(strip); row.appendChild(valBox);
+    return row;
   }
 
   /* Every numeric property row in the inspector (v6.20). There are 37 call sites — Width, Height and
@@ -3644,6 +3913,9 @@ window.FM = window.FM || {};
      somewhere to look before you choose). Compact and on the Colouring header row since queue 714. */
   function filterShortcut() {
     const fb = el('button', 'fx-add-btn insp-filter-shortcut', '✦ Filters →');
+    /* #1255 S70, rule 41 (the logger's check of aae1bdbe, must-fix 4b): under the look this is not a do-it button, so it is not
+       vermilion: IC-REC / IG-REC desk's neutral bordered button, the filter drawing, Filters and a chevron (static markup) */
+    if (frameLook()) { fb.classList.add('flt-look'); fb.innerHTML = FRAME_ICO.filter + '<span>Filters</span>' + FRAME_ICO.chev; }
     fb.title = 'Ready-made looks — Cinematic, Retro, Glow, Stylised';
     fb.addEventListener('click', () => FM.inspector.openCategory('filters'));
     return fb;
@@ -5351,9 +5623,13 @@ window.FM = window.FM || {};
     rs.addEventListener('click', () => { FM.fillDrag.reset(); FM.inspector.refresh(); });
     head.appendChild(rs);
     wrap.appendChild(head);
-    wrap.appendChild(el('div', 'insp-hint', mode === 'gradient'
+    const posHint = mode === 'gradient'
       ? 'Drag on the canvas to move the gradient. The corner handles still scale the layer.'
-      : 'Drag on the canvas to reposition the picture inside the shape.'));
+      : 'Drag on the canvas to reposition the picture inside the shape.';
+    /* #1255 S70 (the logger's check of aae1bdbe, fold-in 9): on the computer's card the boards carry no hint words, so the hint is the
+       Position row's hover tip there; everywhere else it stays the box under the row */
+    if (fullWanted()) head.title = posHint;
+    else wrap.appendChild(el('div', 'insp-hint', posHint));
     return wrap;
   }
 
@@ -5875,7 +6151,7 @@ window.FM = window.FM || {};
   function cropToggles(layer) {
     const top = el('div', 'es-toprow');
     const aspectBtn = el('button', 'es-toggle es-aspect' + (_szLock ? ' on' : ''));
-    aspectBtn.innerHTML = MT_ICONS.link;
+    aspectBtn.innerHTML = frameLinkIcon(_szLock, MT_ICONS.link);   // #1255 S70: under the look the drawing says linked or apart (rule 23)
     aspectBtn.title = _szLock ? 'Aspect Ratio Locked — the crop keeps its ratio' : 'Resize Freely — crop each side on its own';
     aspectBtn.addEventListener('click', () => { _szLock = !_szLock; if (FM.toast) FM.toast(_szLock ? 'Aspect Ratio Locked' : 'Resize Freely'); FM.inspector.refresh(); });
     const originBtn = el('button', 'es-toggle' + (_szEdge ? '' : ' on'));
@@ -5940,8 +6216,10 @@ window.FM = window.FM || {};
     });
     left.appendChild(easeBtn);
     row.appendChild(left);
-    const headTools = lookPhone && root ? root.querySelector(':scope > .cat-head-row > .es-toprow') : null;
-    if (headTools) headTools.prepend(kfBtn, easeBtn);   // IK2: up into the header; the rail left empty is not drawn
+    /* IK2: up into the header; the rail left empty is not drawn. S70 (round 3, IK2r-dark-desk): on the computer's card too, where the
+       header is the card's row 2 and these are the page's own buttons at its right */
+    const headTools = (lookPhone || (lookOn && fullWanted())) && root ? root.querySelector(':scope > .cat-head-row > .es-toprow') : null;
+    if (headTools) headTools.prepend(kfBtn, easeBtn);
 
     // center — Width / Height crop boxes (source px)
     const cur = () => FM.cropOf(layer, FM.time);
@@ -5982,7 +6260,7 @@ window.FM = window.FM || {};
     const boxes = el('div', 'es-boxes'); boxes.appendChild(boxW);
     if (lookOn) {
       const lk = el('button', 'es-link' + (_szLock ? ' on' : ''));
-      lk.type = 'button'; lk.innerHTML = MT_ICONS.link;
+      lk.type = 'button'; lk.innerHTML = frameLinkIcon(_szLock, MT_ICONS.link);   // S70: broken chain while unlinked
       lk.title = _szLock ? 'Width and height linked: the crop keeps its ratio' : 'Width and height apart: crop each side on its own';
       lk.setAttribute('aria-pressed', _szLock ? 'true' : 'false');
       lk.addEventListener('click', () => { _szLock = !_szLock; if (FM.toast) FM.toast(_szLock ? 'Aspect Ratio Locked' : 'Resize Freely'); FM.inspector.refresh(); });
@@ -6042,6 +6320,7 @@ window.FM = window.FM || {};
     const cr0 = cur();
     if (!(cr0.w >= MW - 0.5 && cr0.h >= MH - 0.5)) {   // show Reset only when actually cropped
       const resetBtn = el('button', 'btn es-cropreset', 'Reset');
+      if (lookOn) resetBtn.innerHTML = FRAME_ICO.corners + '<span>Reset</span>';   // S70 must-fix 3a: its drawing, as its two neighbours have
       resetBtn.title = 'Show the whole frame again';
       resetBtn.addEventListener('click', () => { writeCropRect(layer, { x: 0, y: 0, w: MW, h: MH }); FM.requestRender(); if (FM.canvasEdit) FM.canvasEdit.update(); FM.inspector.refresh(); commitH(); });
       tools.appendChild(resetBtn);
@@ -6529,7 +6808,7 @@ window.FM = window.FM || {};
       // owns scaleX and Height owns scaleY, so they become independent tracks like X and Y.
       const bw = mtVBox('Width', () => sz.w * effX(), setW, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleX', layer: layer, onScrub: () => { if (FM.canvasEdit) FM.canvasEdit.update(); } });
       const bh = mtVBox('Height', () => sz.h * effY(), setH, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleY', layer: layer, onScrub: () => { if (FM.canvasEdit) FM.canvasEdit.update(); } });
-      const linkBtn = el('button', 'mt-link' + (link ? ' on' : '')); linkBtn.innerHTML = MT_ICONS.link; linkBtn.title = link ? 'Aspect ratio linked' : 'Aspect ratio unlinked';
+      const linkBtn = el('button', 'mt-link' + (link ? ' on' : '')); linkBtn.innerHTML = frameLinkIcon(link, MT_ICONS.link); linkBtn.title = link ? 'Aspect ratio linked' : 'Aspect ratio unlinked';
       linkBtn.addEventListener('click', () => { FM._mtLink = !link; FM.inspector.refresh(); });
       refreshables.push(bw, bh); values.append(bw, linkBtn, bh);
       if (link) {
@@ -6690,6 +6969,9 @@ window.FM = window.FM || {};
     });
 
     panel.append(left, center, right);
+    /* #1255 S70 IP1 (PICKS: "IP1, the PC version, looks good"; board inspector2/IP-REC-dark-desk): under the look the computer's top
+       rail names its buttons as the board does (Keyframe, Easing, Path; Track where a video has it); the modes are named already */
+    if (frameLook()) left.querySelectorAll(':scope > button').forEach(b => { b.dataset.name = b.classList.contains('mt-kf') ? 'Keyframe' : b.classList.contains('mt-path') ? 'Path' : b.classList.contains('mt-track') ? 'Track' : 'Easing'; });
     // Expose a cheap "redraw values from the current playhead" hook the playback/seek paths call
     // (via updateReadout). No-ops once this panel is detached, so a stale closure can't fight a
     // newer one. Value boxes already skip refresh while being typed into. (#2)
@@ -7564,7 +7846,7 @@ window.FM = window.FM || {};
           layer.frameBlend = v;
           if (v) await FM.ensureReverseCache(layer); else if (FM.maybeClearCache) FM.maybeClearCache(layer);
           FM.requestRender(); FM.seekVideosToTime();
-        }));
+        }, 'blend'));   // #1255 S70: the drawing IS3-dark-desk gives this toggle (drawn only under the look)
         body.appendChild(checkRow('Reverse (video + audio)', layer.reversed, async v => {
           layer.reversed = v; FM.timeline.rebuild();
           if (v) await FM.ensureReverseCache(layer); else if (FM.maybeClearCache) FM.maybeClearCache(layer);
@@ -7573,7 +7855,7 @@ window.FM = window.FM || {};
           // to say so — the element kept emitting forward audio under a backwards picture, or the
           // synthesized reverse buffer played on over a resumed element. (BUG-HUNT)
           if (FM.reconcileAudio) FM.reconcileAudio();
-        }));
+        }, 'reverse'));   // #1255 S70: the drawing IS3-dark-desk gives this toggle (drawn only under the look)
       }
     } else if (key === 'blend') {
       // Opacity slider on top, then blend families as expandable rows.
@@ -7584,7 +7866,8 @@ window.FM = window.FM || {};
       // and Invert trails because it's the specialist. Labels use Australian spelling and plain
       // words for the same operations — the ids underneath are unchanged, so projects, presets and
       // the AI ops keep working regardless of what a row is called.
-      body.appendChild(transformRow(layer, 'opacity', 'Opacity', { step: 0.01, dp: 2, ease: true, slider: { min: 0, max: 1, step: 0.01 } }));
+      if (fullWanted()) body.appendChild(opacityDeskRow(layer));   // #1255 S70 must-fix 5: IM-REC desk's row, on the computer's card
+      else body.appendChild(transformRow(layer, 'opacity', 'Opacity', { step: 0.01, dp: 2, ease: true, slider: { min: 0, max: 1, step: 0.01 } }));
       const CATS = [
         ['Basic', [['normal', 'Normal']]],
         ['Cutout', [['mask-include', 'Stencil'], ['mask-exclude', 'Punch Out']]],
@@ -8505,6 +8788,9 @@ window.FM = window.FM || {};
   FM.inspector = {
     syncKeyframeNames() { if (!root || FM.playing) return; root.querySelectorAll('.kf-btn,.fx-kf,.mt-kf,.mt-vbox-kf,.fill-kf').forEach(b => { if (b._fmKeyframeName) b._fmKeyframeName(); }); },
     currentView() { return view; },   // read by the scrub probe (queue 768): which panel was open while he scrubbed
+    /* suite seams for #1255 S70: the PC full-height panel's state (B), its slide run to its end, and the toggle-list pass */
+    _full: { on: function () { return _fullOn; }, held: function () { return _fullPress && _fullWant != null; }, holds: function (layer) { return fullHolds(layer); }, settle: function () { _fullAnims.slice().forEach(a => { try { a.finish(); } catch (e) {} }); fullGhostLiveDrop(); fullGhostDrop(); }, ghost: function () { return _fullGhostLive || _fullGhost; } },
+    _frameToggles: function (box) { frameToggles(box); },
     _styleBlockedReason: styleBlockedReason,   // suite seam (queue 737)
     _mergedStack: mergedStack,   // seam: the 560 tests drive the merged effects+masks list without a pointer drag
     /* Open the Effects card on a particular side (queue 317). The full-screen browsers own two of the
@@ -8636,6 +8922,7 @@ window.FM = window.FM || {};
         }
       }
       const layer = FM.selectedLayer(FM.scene);
+      if (fullDefer(layer)) return;   // #1255 S70 B, must-fix 6: a press on the stage leaves the panel as it is until its release
       /* THE RAISED ADD MENU HAS TO COME BACK DOWN WHEN IT STOPS BEING THE ADD MENU (queue 511).
          Selecting a layer swaps this panel's contents, and a panel raised over the canvas would
          otherwise stay raised while showing something else entirely — with its drag handle hidden, so
@@ -8663,6 +8950,8 @@ window.FM = window.FM || {};
         const pe = document.getElementById('inspector-panel');
         bandKept = { sig: navSig, top: root.scrollTop, sheet: pe ? pe.scrollTop : 0 };
       }
+      /* #1255 S70 B, must-fix 7: the card's likeness, taken before its page is cleared, for the deselect's slide out */
+      if (!layer && _fullOn && !_fullPress && fullWanted()) fullGhostTake(document.getElementById('inspector-panel'));
       root.innerHTML = '';
       // The easing editor is the one sub-view that has to FIT rather than scroll — its graph shrinks
       // into whatever height is left (see #inspector-panel.insp-ease in styles.css). Cleared on every
@@ -8670,6 +8959,7 @@ window.FM = window.FM || {};
       // branch can leave the panel stuck as a flex column after you navigate away from it.
       const panelEl = document.getElementById('inspector-panel');
       if (panelEl) panelEl.classList.remove('insp-ease');
+      fullAsk(!!layer);   // #1255 S70 B: the PC full-height panel, only for nothing <-> something (nothing with the look off)
       if (navChanged && root.scrollTop) root.scrollTop = 0;
       /* SIMPLE MODE P2.2 (DESIGN.md §8.3, D10, his D20 A): in Simple the band shows a panel only when a tray tool asked for
          one ("More"); otherwise it stays clear above the tray and the tools. bandIdle is false whenever Simple is not on
@@ -8724,7 +9014,12 @@ window.FM = window.FM || {};
         else root.appendChild(el('div', 'empty', 'Select a layer to edit it.'));
         return;
       }
-      if (title) title.textContent = 'Inspector';
+      /* #1255 S70 B, the logger's round 3: IS3 desk's two head rows on the computer's card. Row 1 is this title row as the app already
+         keeps it with a layer chosen (js/app.js syncSelectionChrome: the label Layer, and the name field #proj-name-s holding the
+         layer's own name, which he can rename there); tools/look/layout/inspector.css draws it as the board's row on the card. On the
+         card this build writes the same Layer, so whichever of the two runs last the row says it. Row 2 is the page's own title row
+         (frameTitle). With the look off, or not on a computer, the label is today's Inspector. */
+      if (title) title.textContent = fullWanted() ? 'Layer' : 'Inspector';
       if (layer.id !== lastLayerId) { view = 'home'; clearFilterPreview(); lastLayerId = layer.id; kfClearSel(); FM._mtEasing = false; FM._volEasing = false; FM._spdEasing = false; FM._opaEasing = null; FM._fxEasing = null; FM._cropEasing = false; FM._camTab = 'view'; fxTab = 'visual'; }
       if (view !== 'home' && !viewAllowed(layer, view)) { view = 'home'; FM._mtEasing = false; FM._volEasing = false; FM._spdEasing = false; FM._opaEasing = null; FM._fxEasing = null; FM._cropEasing = false; FM._camTab = 'view'; }   // a category that doesn't apply to this layer (e.g. after a media replace) → drop to the grid
       // Every numbered category is a SINGLE-layer editor — it builds from the primary layer and writes
@@ -8876,6 +9171,11 @@ window.FM = window.FM || {};
         buildCategory(view, layer, bodyEl);
         root.appendChild(bodyEl);
       }
+      frameTitle(root);   // #1255 S70: under the look the page's title is the drawn chevron and its name (nothing with the look off)
+      frameToggles(root);   // #1255 S70: role=switch inside the inspector, and one list's rows all drawn or none
+      /* #1255 S70 A: a new page in the phone's docked sheet re-docks it, so the sheet hugs this page (js/mobile.js hugDock); only
+         under the look, and only when the page or the layer changed (a slider's own refresh moves nothing) */
+      if (navChanged && frameLook() && FM._dockSheet && window.matchMedia && window.matchMedia('(max-width: 700px)').matches) requestAnimationFrame(FM._dockSheet);
       if (panelEl && root.querySelector('.es-inline')) panelEl.classList.add('insp-ease');
       /* Full back on the clip and view the band took over (queue 980, above): its scroll comes back, on #inspector at PC widths
          and on the phone's sheet. A pick made in Simple was forgotten there, so it starts at the top as Full's own pick does. */

@@ -64,7 +64,10 @@ window.FM = window.FM || {};
   function draw() {
     const l = layer(), cv = preview();
     if (!active || !l || !cv || !overlay || (l.effects || []).indexOf(active.fx) < 0) { FM.touchupTool.close(); return; }
-    const r = cv.getBoundingClientRect(), wr = overlay.parentElement.getBoundingClientRect();
+    /* #1255 S70 A (the logger's check of 2d8f15d0): part way through the phone sheet's move the preview's box on screen is the DRAWN
+       one, and this overlay, laid by it, was moved a second time by the move's own transform; it is laid by the canvas's LAYOUT box the
+       move hands over (FM._hugSeam.canvasRect, as js/canvas-edit.js FM.placeOverlayOnCanvas). No move in flight: today's reading. */
+    const r = (FM._hugSeam && FM._hugSeam.canvasRect && FM._hugSeam.canvasRect()) || cv.getBoundingClientRect(), wr = overlay.parentElement.getBoundingClientRect();
     overlay.style.left = (r.left - wr.left) + 'px'; overlay.style.top = (r.top - wr.top) + 'px';
     overlay.style.width = r.width + 'px'; overlay.style.height = r.height + 'px';
     /* #966 opts11: the region the kernel paints out is the box, or the oval inside it, turned by Angle about its centre (+ clockwise),

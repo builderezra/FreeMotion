@@ -37,13 +37,15 @@
        each in a hairline of its own tone, the chosen one ringed in the first ink with a gap (never vermilion); then the recent
        colours on one line after a small Recent, 26 px and round, as many as fit; then Opacity, today's. Only today's elements
        are moved, by a grid on the page (display: contents on the rows that held them); a clip or a picture, whose page starts
-       with Replace media, keeps today's order. The PC's IC-REC and IH-REC desk boards are not built here.
+       with Replace media, keeps today's order. On a computer (S70, the PC inspector's Same rows) the same page, as IC-REC-dark-desk
+       draws it in the desk panel, with the desk's smaller switch (38 px, words 13 px).
      - THE GRADIENT FILL ON A PHONE (IG2 Gradient bar, board inspector2/IG2-dark-phone and IG-REC-light-phone): the kind
        (Linear, Radial, Angular) the small 38 px track with words, its chosen side the same paper or ink chip; the two colours are the two stops ON THE ENDS OF THE BAR, as
        the board draws them: the bar 28 px between them, each stop a 36 px round well with its colour in a white ring, and
        under each end its name and its hex (Colour 1 on the left, Colour 2 on the right, the hex in the first ink), with the
        eyedropper beside it (rule 1 keeps it, the board does not draw it) and that colour's recent colours under it, 22 px and
-       round, as many as fit. Angle, Position and Opacity are today's rows. The same grid as Colouring's, on today's elements.
+       round, as many as fit. Angle, Position and Opacity are today's rows. The same grid as Colouring's, on today's elements. On a
+       computer (S70) the same page, as IG-REC-dark-desk draws it in the desk panel.
      - PRESETS ON A PHONE (IR3 Shelves, boards inspector2/IR3-dark-phone and IR-REC-light-phone): both kinds on one screen,
        each ONE SHELF that scrolls sideways (js/inspector.js wraps each kind in .preset-shelf only while the look is on; styles.css
        makes that wrapper no box wherever no layout is drawn for it). The save tile leads its shelf: a dashed 92 px box, 5:4,
@@ -53,7 +55,7 @@
        target on the picture's corner, a dark disc as the board draws it; the whole tile applies it, as the name does (hold to
        rename or tag, as today). Above: the search a 40 px field with the drawn magnifier, the tags 30 px pills, the chosen one
        a paper chip in Dark and an ink chip in Light (rule 41), and each kind's name 13 px at 600 in the second ink.
-       The PC's IR-REC desk boards are not built here.
+       On a computer (S70, round 3) the same page on the inspector card, each shelf a grid three across, as IR-REC desk draws it.
      - THE EASING GRAPH ON A PHONE (IE2 Graph and named list, boards inspector2/IE2-dark-phone and IE-REC-light-phone), for every
        curve the inspector opens (Position / Scale, Opacity, Volume, Speed, an effect's): the kind of curve (Bezier, Bounce, Steps)
        one 40 px track over the graph, each kind its little curve (27 x 20) and its word, the chosen kind the paper chip in Dark
@@ -72,8 +74,8 @@
        with 8 px corners and its name 12 px under it in the second ink; the chosen mode's picture ringed in the first ink with
        a gap, its name in the first ink at 600, and the strip opened on its family. Under the strip the families' names as
        32 px pills, the chosen family a soft chip with a thin ring; a tap brings that family to the strip's left edge. A tap on
-       a picture picks the mode as a family row does. On a computer the strip is not drawn and the rows stay (IM2 is the PC's
-       pick, not built here).
+       a picture picks the mode as a family row does. On a computer (S70) the same strip is drawn as IM2, the PC's pick: the
+       families down the left and the chosen family's modes two to a row beside them (the IM2 block below the pictures).
      - POSITION & SCALE ON A PHONE (IP2 Big pad, tools at the thumb, boards inspector2/IP2-dark-phone, inspector3/IP2-light-phone):
        today's panel, re-laid by a grid on its own elements. The numbers on top, each a 46 px box on the well (17 px at 600 in
        the first ink), its axis a 24 px pill under it (lit: a soft chip with a thin ring); the move pad under them 164 px tall
@@ -89,7 +91,7 @@
        same lock, so linked is still one strip that scales both and keeps the ratio). The body: the actions first (Free crop,
        Crop to canvas, Reset when cropped) as 44 px buttons sharing the row, then the pair, each number a 46 px box with its
        name under it and the 44 px link between them (linked: a soft chip with a thin ring), then today's strip or strips. On
-       a computer the link is not drawn and the header keeps its toggle (IK-REC there is not built here).
+       a computer (S70, round 3, IK2r-dark-desk) the same page on the inspector card, its actions the desk's 64 px tiles.
      - EFFECTS WITH NONE ADDED YET (IF2 Recents in reach, boards inspector2/IF2-dark-phone, IF-REC-light-phone), every width: Add
        Effect leads, and under it, after a small Recents, the layer's recent effects four to a row, each its picture (4:3,
        9 px corners, the browser's own live tile) and its name 12 px in the second ink; a tap adds it by the browser's one add
@@ -113,6 +115,16 @@
        chip and a hairline joining the boxes, never a line under anything), under a SIZE label on a computer, a rectangle's
        Corner radius or an open shape's Thickness its 4th box, and ONE 40 px ruler straight under the pair for the chosen box
        (W and H together while linked), with no labelled row over it; a tap on the chosen box types its number.
+     - THE INSPECTOR FRAME (S70, r68 lane 2: parts every page shares, fixed once; boards inspector3/IS3-light-phone and IS3-dark-desk
+       (.shh / .dh .backc, .vk, .tg), IV3-light-phone, IA2r-dark-phone and IA-RECr-* (.lk, .wh.linked)), every width:
+       a page's title is the drawn 20 px back chevron (the second ink) and the page's name, 16 px at 600 in the first ink on a phone,
+       15 px on a computer, on a 40 px row (js/inspector.js frameTitle() swaps today's typed '‹  Speed' for them under the look); the
+       Width and Height link draws its state (frameLinkIcon(): unlinked the broken chain in a plain outline, linked the closed chain
+       on a soft chip, with short lines joining it to both boxes); a toggle row is its drawing (where the board draws one: frame
+       blend, Reverse), its words 15 px at 500 and a 40 x 24 switch, 48 px tall with a hairline between rows (on, the switch is
+       vermilion, rule 41's "switches that are on", as IO1's is; the boards' ink fill is overruled by it); every keyframe button is
+       the outline diamond, 16 px, in the key colour while the value is animated and FILLED only while a keyframe sits at the
+       playhead (today's typed sign is kept in the box for its size, unpainted).
    NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock); with the preview Off nothing here is even fetched. */
 
 /* G1, every width: the paint */
@@ -194,8 +206,10 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .bs-sw.lit::after { top: 6px; right: 7px; width: 6px; height: 6px; background: var(--n-success); }
 }
 
-/* IC2 / IH2 on a phone: the fill switch, and in Solid the one colour row, the round swatches and the recent colours */
-@media (max-width: 700px) {
+/* IC2 / IH2 on a phone AND (S70, the PC inspector's Same rows: IC-REC-dark-desk draws the phone's page in the desk panel) on a
+   computer: the fill switch, and in Solid the one colour row, the round swatches and the recent colours. On a computer the switch is
+   the desk board's smaller track (.seg.sm: 38 px, its words 13 px, its drawings 17 px), set after this block. */
+@media all {
   html:root[data-ui="LOOK"][data-theme] #inspector .fill-tabs { box-sizing: border-box; height: 44px; gap: 2px; padding: 3px; margin: 0 0 8px; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab { height: 100%; min-width: 0; gap: 6px; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13.5px; font-weight: 600; white-space: nowrap; }
   html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab::after { content: attr(title); }
@@ -224,9 +238,36 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-recents > .swatch-chip { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--n-sw-line); }
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-recents > .swatch-chip:nth-of-type(n+10) { display: none; }
 }
+/* S70: the desk board's switch (IC-REC-dark-desk .seg.sm) */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tabs { height: 38px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab { gap: 5px; font-size: 13px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab > svg { width: 17px; height: 17px; }
+  /* phase 2, from the pictures: on the narrowest card (276 px, windows 701 to 983 wide) four drawings and four words do not fit the
+     track, and Gradient was cut; there the sides drop their drawings and keep their words whole, as the solve buttons do */
+  @container (max-width: 320px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector .fill-tab > svg { display: none; }
+  }
+  /* phase 2, from the names pictures: in Solid the hex (#f2c14e, 149 px with Custom inside its field) read #f2c14 on the 1280 card,
+     its field 145 px, and was cut further down. On a card under 361 px the hex starts nearer Custom (60 px in, its letters .02em
+     apart), which holds it whole at 1280; under 335 px (a window under about 1260) Custom names the row from above, as IG2's names
+     do there, the well 44 px square and the hex 14 px, so the colour reads whole down to the 274 px card */
+  @container (max-width: 360px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .hex-input { padding-left: 60px; letter-spacing: .02em; }
+  }
+  @container (max-width: 334px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) { grid-template-columns: 44px minmax(0, 1fr) 36px 44px; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) > label { grid-row: 2; grid-column: 1 / -1; padding: 0; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .fill-readout > .fill-kf { grid-row: 3; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > input[type=color] { grid-row: 3; width: 44px; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .hex-input { grid-row: 3; padding: 0 10px; font-size: 14px; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .eyedrop-btn { grid-row: 3; }
+  }
+}
 
-/* IG2 on a phone: the gradient's kind, and its two colours as the stops on the ends of the bar */
-@media (max-width: 700px) {
+/* IG2 on a phone AND (S70, the PC inspector's Same rows: IG-REC-dark-desk draws the phone's page in the desk panel, both switches
+   the 38 px .seg.sm) on a computer: the gradient's kind, and its two colours as the stops on the ends of the bar */
+@media all {
   html:root[data-ui="LOOK"][data-theme] #inspector .grad-types { box-sizing: border-box; height: 38px; gap: 2px; padding: 3px; margin: 0 0 8px; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .grad-type { height: 100%; min-width: 0; gap: 5px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13px; font-weight: 600; white-space: nowrap; }
   html:root[data-ui="LOOK"][data-theme] #inspector .grad-type::after { content: attr(title); }
@@ -264,9 +305,29 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 4; grid-column: 5; }
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-recents { grid-row: 5; grid-column: 5 / -1; justify-content: flex-end; }
 }
+/* S70 (phase 2, measured): on the computer's inspector card (341 px wide at 1280) the row's fixed columns (328 px) ran past the card's
+   edge and put Colour 2's name outside it; they give way there, each down to what the row has (the names and hexes keep about 55 px at
+   1280), and the bar between the stops takes what is left */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) { grid-template-columns: minmax(0, 56px) minmax(0, 64px) 32px minmax(0, 1fr) 32px minmax(0, 64px) minmax(0, 56px); }
+  /* …and where one row cannot hold both names and both hexes whole (the pictures: #ffd28a read #ffd28 on the 1280 card, whose 307 px
+     row needs about 306 for the two names, two hexes, two eyedroppers and their gaps), each colour's name goes over its hex and
+     eyedropper, the names still at the bar's two ends: two rows, nothing cut. Below a 346 px card (a window under about 1310 px) */
+  @container (max-width: 345px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) > label { grid-row: 4; grid-column: 1 / 4; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-field > .hex-input { grid-row: 5; grid-column: 1 / 3; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 5; grid-column: 3; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-recents { grid-row: 6; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) > label { grid-row: 4; grid-column: 5 / -1; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .hex-input { grid-row: 5; grid-column: 6 / -1; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 5; grid-column: 5; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-recents { grid-row: 6; }
+  }
+}
 
-/* IR3 on a phone: Presets as two shelves, each led by its save tile */
-@media (max-width: 700px) {
+/* IR3 on a phone: Presets as two shelves, each led by its save tile; on a computer (S70, round 3) the same tiles, search and tags
+   as the IR-REC desk board draws them, each shelf a grid (the block after this one) */
+@media all {
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows { gap: 0; }
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-tools { position: relative; gap: 8px; margin: 0 0 4px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-tools::before { content: ''; position: absolute; left: 12px; top: 11px; width: 18px; height: 18px; background: var(--n-t2); pointer-events: none;
@@ -298,42 +359,105 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row .fxp-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; line-height: 1.15; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row .fxp-name::after { content: ''; position: absolute; inset: 0; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row .fxp-desc { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; font-weight: 400; line-height: 1.1; color: var(--n-t3); }
+  /* the logger's check of 2d759f4d (fold-in): the line under a preset's name takes a second line rather than an ellipsis ("Look +
+     animatio…" at 1280, 390 and 440), as the fixed names do; a list of his own tags longer than two lines is cut after the second */
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row .fxp-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; margin: 0; overflow: hidden; white-space: normal; font-size: 11.5px; font-weight: 400; line-height: 1.1; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-del { position: absolute; top: -4px; right: -4px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #fff; }
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-del::before { content: ''; position: absolute; inset: 11px; border-radius: 50%; background: rgba(0, 0, 0, .6); }
   html:root[data-ui="LOOK"][data-theme] #inspector .preset-shelf > .fxp-row > .fxp-del > svg { position: relative; width: 16px; height: 16px; }
+}
+/* S70, IR ON A COMPUTER (round 3; board inspector2/IR-REC-dark-desk, the picture grid .pg3): each kind's shelf is a grid three across
+   (10 px between rows, 8 between tiles) rather than a row that scrolls, the save tile leading it, every tile a third of the card; the
+   save tile's plus stays centred in its dashed box at any width */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; align-items: start; padding: 0; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf > :is(.fx-act, .fxp-row) { width: auto; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf > .fx-act::after { left: 0; top: 0; width: 100%; height: auto; aspect-ratio: 5 / 4; -webkit-mask-size: 22px 22px; mask-size: 22px 22px; }
+  @media (hover: hover) {
+    html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf > .fxp-row:hover > .fxp-thumb { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3px var(--n-t2); }
+  }
 }
 
 /* IE2 on a phone: the easing graph beside its named list, the kind of curve one track over them */
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .es-inline) { overflow-y: auto; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .cat-body > .es-inline { flex: none; display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 8px 10px; align-items: start; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .cat-body > .es-inline { flex: none; display: grid; grid-template-columns: 196px minmax(0, 1fr); grid-template-rows: auto auto; gap: 8px 10px; align-items: start; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-main { display: contents; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side { grid-row: 1; grid-column: 1 / -1; flex: none; display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 0; width: auto; min-width: 0; margin: -4px -6px -4px 0; }
+  /* the logger's check of 2d759f4d (must 2): Loop, Copy and Paste sit unframed on the TITLE row beside the page's name, as IE-REC light
+     phone draws them (.shh .rt: 40 px each, 6 px past the padding), not on a row of their own: laid over the title row's right end
+     (the title row is 40 px, 8 px down #inspector: its 12 px padding less the row's own -4 px), and the title keeps clear of them */
+  html:root[data-ui="LOOK"][data-theme] #inspector:has(> .cat-body > .es-inline) { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] #inspector:has(> .cat-body > .es-inline) > .cat-back.cat-back-look { max-width: calc(100% - 120px); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side { position: absolute; top: 8px; right: 6px; z-index: 2; flex: none; display: flex; flex-direction: row; justify-content: flex-end; align-items: center; gap: 0; width: auto; height: 40px; min-width: 0; margin: 0; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-car-label { display: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns { display: flex; flex-wrap: nowrap; justify-content: flex-end; gap: 0; width: auto; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-loop { box-sizing: border-box; width: 40px; height: 40px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-loop { box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-loop > .es-ico { display: block; width: 22px; height: 22px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-loop.on { background: var(--n-chip); color: var(--n-accent-ink); }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-side-btns > .es-clip.is-armed { color: var(--n-t1); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams { grid-row: 2; grid-column: 1 / -1; box-sizing: border-box; display: flex; width: 100%; max-width: none; height: 40px; gap: 2px; padding: 3px; margin: 0; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams { grid-row: 1; grid-column: 1 / -1; box-sizing: border-box; display: flex; width: 100%; max-width: none; height: 40px; gap: 2px; padding: 3px; margin: 0; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam { flex: 1 1 0; min-width: 0; height: 100%; flex-direction: row; gap: 6px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam > canvas { display: block; flex: none; width: 27px; height: 20px; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam > .es-fam-lbl { font-size: 13.5px; font-weight: 600; line-height: 1; letter-spacing: 0; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* (the logger's check of 2d759f4d, seen in the head's zoom: a 1-em line box clipped Newsreader's capitals, "Bezier" with its top
+     cut; the line box is 1.3 em, on both the phone's and the card's track) */
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam > .es-fam-lbl { font-size: 13.5px; font-weight: 600; line-height: 1.3; letter-spacing: 0; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-fams > .es-fam.on > .es-fam-lbl { color: var(--n-bg); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-graph { grid-row: 3; grid-column: 1; box-sizing: border-box; flex: none; width: 196px; height: 196px; min-height: 0; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-graph { grid-row: 2; grid-column: 1; box-sizing: border-box; flex: none; width: 196px; height: 196px; min-height: 0; overflow: hidden; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline .es-graph > .es-canvas { box-sizing: border-box; width: 196px; height: 196px; max-width: none; max-height: none; border: 1px solid var(--n-line); border-radius: 12px; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets { grid-row: 3; grid-column: 2; display: flex; flex-direction: column; gap: 2px; width: auto; max-width: none; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets { grid-row: 2; grid-column: 2; display: flex; flex-direction: column; gap: 2px; width: auto; max-width: none; min-width: 0; margin: 0; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset { box-sizing: border-box; flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; height: 31px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13.5px; font-weight: 500; line-height: 1; text-align: left; white-space: nowrap; overflow: hidden; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset::after { content: attr(title); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset > canvas { flex: none; width: 27px; height: 20px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .es-inline > .es-presets > .es-preset.on { background: var(--n-s3); border-color: var(--n-line-strong); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
 }
-
-/* IM3 on a phone: Mixing as one filmstrip of every mode, the families' names under it; on a computer today's family rows */
+/* S70, IE ON A COMPUTER (round 3; board inspector2/IE-REC-dark-desk, "Graph and named list" in the desk panel), on the inspector card:
+   Loop, copy and paste at the right end of the title row (row 2), 40 x 36, as the board's .dh .rt draws them (placed over that row's
+   right end, as they stay the easing editor's own); the kind of curve a 40 px track (its chosen side the paper chip in Dark and the ink
+   chip in Light, rule 41, over the board's raised chip); the graph the card's width, square; under it the named list two across,
+   each name a 40 px row at 14 px, the chosen one a soft chip with a thin ring. Only today's elements move; the phone keeps IE2. */
 @media (min-width: 701px) {
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-film { display: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > #inspector:has(.es-inline) { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-body:has(> .es-inline) { position: static; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-body > .es-inline { position: static; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-main { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side { position: absolute; top: 0; right: 10px; z-index: 2; display: flex; flex-direction: row; align-items: center; height: 40px; width: auto; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-car-label { display: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns { display: flex; flex-wrap: nowrap; gap: 0; width: auto; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { box-sizing: border-box; width: 40px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 18px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > .es-loop.on { background: var(--n-chip); color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams { grid-row: 1; box-sizing: border-box; display: flex; width: 100%; max-width: none; height: 40px; gap: 2px; padding: 3px; margin: 0; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam { flex: 1 1 0; min-width: 0; height: 100%; flex-direction: row; gap: 7px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam > canvas { display: block; flex: none; width: 27px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam > .es-fam-lbl { font-size: 13.5px; font-weight: 600; line-height: 1.3; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam.on > .es-fam-lbl { color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph { grid-row: 2; box-sizing: border-box; flex: none; width: 100%; height: auto; aspect-ratio: 1; min-height: 0; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph > .es-canvas { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; border: 1px solid var(--n-line); border-radius: 12px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets { grid-row: 3; display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; width: auto; max-width: none; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset { box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; height: 40px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 14px; font-weight: 500; line-height: 1; text-align: left; white-space: nowrap; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset::after { content: attr(title); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset > canvas { flex: none; width: 27px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset.on { background: var(--n-s3); border-color: var(--n-line-strong); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+  /* the logger's check of aae1bdbe (fold-in 10): the curve's name inside the graph's top-left, as IE-REC desk draws it (js/graph-editor.js
+     puts it on the graph as data-name), and the page's buttons bordered 30 px squares 6 px apart */
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph::before { content: attr(data-name); position: absolute; left: 13px; top: 11px; z-index: 1; max-width: calc(100% - 26px); white-space: normal; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--n-t2); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns { gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { width: 30px; height: 30px; border: 1px solid var(--n-line-strong); border-radius: 8px; background: var(--n-s1); font-size: 15px; }
+  /* the logger's check of 2d759f4d (must 2): their drawings (js/graph-editor.js), 20 px in the 30 px button, the toggles' weight */
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { display: grid; place-items: center; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button > .es-ico { display: block; width: 20px; height: 20px; }
 }
+/* the logger's check of aae1bdbe (fold-in 8): on a computer with a pointer, IR3 desk shows a preset's × only on hover or while the
+   tile holds the focus, not on every tile at rest (a touch screen keeps it showing: it has no hover) */
+@media (min-width: 701px) and (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf > .fxp-row > .fxp-del { opacity: 0; transition: opacity .12s; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .preset-wrap.rows > .preset-shelf > .fxp-row:is(:hover, :focus-within) > .fxp-del { opacity: 1; }
+}
+
+/* IM3 on a phone: Mixing as one filmstrip of every mode, the families' names under it; on a computer IM2 (S70, the block after the
+   pictures) */
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .blend-film) > .blend-cat { display: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-film { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 10px 0 0; }
@@ -343,6 +467,9 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-gl { display: block; height: 12px; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--n-t3); white-space: nowrap; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fgr { display: flex; gap: 8px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff { flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 80px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t2); text-align: left; }
+}
+/* the pictures and names of the modes, the same on a phone (IM3) and a computer (IM2, S70) */
+@media all {
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp { position: relative; display: block; height: 100px; border-radius: 8px; overflow: hidden; isolation: isolate; background: #000; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > i { position: absolute; display: block; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-sky { inset: 0; background: linear-gradient(180deg, #2c3c64 0%, #7a587a 42%, #e08a5f 72%, #f2b06a 100%); }
@@ -356,10 +483,65 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fn { display: block; min-height: 29px; font-size: 12px; font-weight: 500; line-height: 1.2; color: var(--n-t2); }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fp { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fn { color: var(--n-t1); font-weight: 600; }
+}
+@media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump::-webkit-scrollbar { display: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button { flex: none; box-sizing: border-box; height: 32px; padding: 0 11px; border: 0; border-radius: 999px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  /* the logger's check of 7931ee1a (change 3b, rule 41): the chosen family is a choice in a row of choices, the paper chip in Dark
+     and the ink chip in Light as IO2's Style row is, not an outlined pill */
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+  /* the computer's swatch and check badge (IM2) are not drawn on a phone, which keeps IM3's pictures; nor the mode named in the
+     chosen family's chip (the pill says only the family) */
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > :is(.blend-sw, .blend-ck) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button > .blend-cur { display: none; }
+}
+/* S70, IM2 ON A COMPUTER (PICKS row 189: "im2 pc version is good"; board inspector2/IM-REC-dark-desk, Families and swatches; the
+   logger's round 3: to the board), from the same strip js/inspector.js builds under the look. The families down the left, each a
+   48 px row of its name (14 px at 500), the chosen one a soft chip (the third surface in Dark, the first in Light, --n-chosen, in the
+   strong hairline, 600) with the mode in use at its right end (data-cur, 12 px in the third ink), Normal set 8 px apart from the
+   rest; beside them the chosen family's head, 44 px, its name (15 px at 600) and how many modes at the right (data-n), over its modes
+   in a grid (two across on the 400 and 365 px cards, one on the narrowest): each the board's .mt, its swatch 62 px (the sunset, the
+   ridge and the layer's disc blended over them, js/inspector.js .blend-sw) over its name (12.5 px at 500), the chosen one the same
+   soft chip with its name at 600 and the check badge on its swatch: an 18 px disc in the first ink with the check in the ground's,
+   so paper in Dark and ink in Light (rule 41: never vermilion). A tap on a family shows its grid (.cur). Today's family rows are not
+   drawn there any more. */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .blend-film) > .blend-cat { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-film { display: grid; grid-template-columns: clamp(112px, 42%, 156px) minmax(0, 1fr); column-gap: 16px; align-items: start; min-width: 0; margin: 12px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  /* the logger's check of 2d759f4d (must 3): the chosen family names its mode beside its own name (IM-REC: "Brighten  Screen") and,
+     where the two do not fit on one line, on a SECOND line under the family's name inside the same chip, never cut ("Brighten Sc…"
+     at 1100, 1024 and 900): the chip wraps, the name at its start and the mode at its end, a mode alone on its line at the start */
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button { box-sizing: border-box; display: flex; flex-flow: row wrap; justify-content: space-between; align-items: center; align-content: center; gap: 3px 10px; height: auto; min-height: 48px; min-width: 0; margin: 0; padding: 6px 10px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 14px; font-weight: 500; line-height: 1; text-align: left; white-space: nowrap; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button:first-child { margin-bottom: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button.on { background: var(--n-chosen, var(--n-s3)); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button > .blend-cur { display: block; min-width: 0; font-size: 12px; font-weight: 500; line-height: 1.15; color: var(--n-t3); white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-strip { grid-column: 2; grid-row: 1; display: block; min-width: 0; margin: 0; padding: 0; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fg { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fg.cur { display: flex; flex-direction: column; gap: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fg.cur > .blend-gl { display: flex; align-items: center; gap: 8px; height: 44px; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0; text-transform: none; color: var(--n-t1); white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fg.cur > .blend-gl[data-n]::after { content: attr(data-n); margin: 0 4px 0 auto; font-size: 12.5px; font-weight: 500; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fgr { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: auto; min-width: 0; margin: 0; padding: 4px 4px 6px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); text-align: left; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fp { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-sw { position: relative; display: block; height: 62px; border-radius: 6px; overflow: hidden; isolation: isolate; background: #000; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > i { position: absolute; display: block; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > .s1 { inset: 0; background: linear-gradient(180deg, #2c3c64 0%, #7a587a 42%, #e08a5f 72%, #f2b06a 100%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > .s2 { left: 0; right: 0; bottom: 0; height: 44%; background: #1b1522; clip-path: polygon(0 40%, 30% 6%, 58% 44%, 82% 12%, 100% 34%, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > .s3 { left: 31%; top: 14%; width: 38%; aspect-ratio: 1; border-radius: 50%; background: #e2509a; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw.stencil > :is(.s1, .s2) { -webkit-mask: radial-gradient(circle at 50% 33%, #000 0 19%, transparent 19.5%); mask: radial-gradient(circle at 50% 33%, #000 0 19%, transparent 19.5%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw.punch > :is(.s1, .s2) { -webkit-mask: radial-gradient(circle at 50% 33%, transparent 0 19%, #000 19.5%); mask: radial-gradient(circle at 50% 33%, transparent 0 19%, #000 19.5%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw:is(.stencil, .punch) > .s3 { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fn { min-height: 0; padding-left: 2px; font-size: 12.5px; font-weight: 500; line-height: 1.15; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on { background: var(--n-chosen, var(--n-s3)); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fn { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-ck { position: absolute; top: 8px; right: 8px; z-index: 3; box-sizing: border-box; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--n-t1); color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-ck > svg { width: 12px; height: 12px; }
+  @media (hover: hover) {
+    html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff:not(.on):hover { background: color-mix(in srgb, var(--n-t1) 6%, transparent); }
+    html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button:not(.on):hover { background: color-mix(in srgb, var(--n-t1) 6%, transparent); color: var(--n-t1); }
+  }
 }
 
 /* IP2 on a phone: Position & scale with the numbers on top, the big pad, and the tools at the thumb in one well */
@@ -395,11 +577,83 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-control > .mt-trackpad::after { border-color: var(--n-t3); }
 }
 
-/* IK2 on a phone: a clip's Customise Shape, its actions first, then one size pair with the link between Width and Height */
+/* S70, IO2 ON A COMPUTER (PICKS row: "IO2 looks fine on PC."; board inspector2/IO-REC-dark-desk, "Features down the left, the page
+   beside them"): with a feature's page open, today's switcher of the five features (#1243 F7's .bs-switch, at the page's foot in the
+   markup) stands as a column on the left, each feature its picture over its name and its dot while on (the open one a soft chip
+   with a thin ring, rule 11), and the page (its head with the switch, then its rows) beside it. With no page chosen the tiles are
+   today's. The phone keeps IO1 (the block above).
+   PHASE 2, FROM THE PICTURES: the board's column (156 px, the picture BESIDE the name) sits in its 456 px panel; on the inspector card
+   (376 / 341 / 276 px) that cut Outline, Trim path, Shadow and Repeater short and squeezed the page under its own rows. So each feature
+   is its picture OVER its name (56 px, the name 12 px, two lines rather than cut), in an 84 px column, and the page keeps its room. */
 @media (min-width: 701px) {
-  html:root[data-ui="LOOK"][data-theme] #inspector .es-boxes > .es-link { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) { --io2-w: 84px; position: relative; box-sizing: border-box; min-height: 316px; padding-left: calc(var(--io2-w) + 12px); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) > .bs-switch { position: absolute; left: 0; top: 0; z-index: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: var(--io2-w); margin: 0; padding: 4px; border: 0; border-radius: 12px; background: var(--n-well); box-shadow: inset 0 0 0 1px var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) > .bs-switch > .bs-sw { position: relative; box-sizing: border-box; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 100%; height: 56px; min-height: 56px; margin: 0; padding: 0 4px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 12px; font-weight: 500; line-height: 1.1; text-align: center; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) > .bs-switch > .bs-sw > .bs-art { flex: none; width: 28px; height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) > .bs-switch > .bs-sw > .bs-sw-name { max-width: 100%; overflow: visible; white-space: normal; overflow-wrap: normal; text-overflow: clip; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) > .bs-switch > .bs-sw.cur { background: var(--n-chosen); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) > .bs-switch > .bs-sw.lit::after { content: ''; position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; margin: 0; border-radius: 50%; background: var(--n-success); }
+  @media (hover: hover) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) > .bs-switch > .bs-sw:not(.cur):hover { background: var(--n-s3); color: var(--n-t1); }
+  }
+  /* PHASE 2, FROM THE PICTURES: beside its name, a colour row's hex (#000000 needs about 75 px in today's box) read #0000 in the page's
+     246 px at 1440 and # in its 211 px at 1280. On the card the row takes two lines, as a ruler row does: its name on the first, the
+     swatch, hex and eyedropper across the page under it, so the colour reads whole */
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) .kf-color-row { flex-wrap: wrap; row-gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) .kf-color-row > .color-field-wrap { flex: 1 0 100%; }
+  /* …and on the narrowest card (a window under about 1060 px) the column gives the page 16 px more, so that line still holds the hex
+     whole: 72 px, a name over two lines where it must (Trim path), never cut */
+  @container (max-width: 290px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) { --io2-w: 72px; padding-left: calc(var(--io2-w) + 8px); }
+  }
 }
-@media (max-width: 700px) {
+
+/* S70, IP1 ON A COMPUTER (PICKS row: "IP1, the PC version, looks good"; board inspector2/IP-REC-dark-desk, "named rails across the top
+   and foot, the pad the panel's width"): today's panel re-laid by a grid on its own elements, in the full-height panel. The top rail
+   (Keyframe, Easing, Path; js/inspector.js names them under the look) and the foot rail (Move, Rotate, Scale, Skew) run across, each
+   button 56 px, its drawing over its name (the board's 48 px sit side by side in its 456 px panel; on the narrower card a name would be
+   cut, round 3's fixed-name rule), sharing the row (the chosen mode the third surface in a half-ink hairline, the board's
+   .rb.on); between them the numbers (a 46 px box on the well, its axis a 24 px pill under it) and the pad at the panel's width, 372 px
+   on the board's 900 px window and less on a shorter one. Parent stays today's row under the panel. */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 10px; align-items: stretch; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left { grid-row: 1; display: flex; flex-direction: row; align-items: stretch; gap: 8px; width: auto; margin: 0; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-center { grid-row: 2; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right { grid-row: 3; display: flex; flex-direction: row; align-items: stretch; gap: 8px; width: auto; margin: 0; padding: 0; }
+  /* each drawing OVER its name (56 px, the name 12 px): the card is narrower than the board's 456 px panel, and side by side Rotate and
+     Keyframe would be cut there (the fixed-name rule) */
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > :is(.mt-rail-left, .mt-rail-right) > button { box-sizing: border-box; flex: 1 1 0; min-width: 0; width: auto; height: 56px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; margin: 0; padding: 0 4px; border: 1px solid var(--n-cat-line); border-radius: 9px; background: var(--n-tile); box-shadow: none; color: var(--n-t2); font-size: 12px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > :is(.mt-rail-left, .mt-rail-right) > button::after { content: attr(data-name); max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 12px; font-weight: 600; -webkit-text-fill-color: currentColor; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > :is(.mt-rail-left, .mt-rail-right) > button > svg { flex: none; width: 21px; height: 21px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode.on { background: var(--n-s3); border-color: color-mix(in srgb, var(--n-t1) 50%, transparent); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode.on :is(svg, svg *) { color: var(--n-t1); }
+  /* the rail's keyframe button: its drawn diamond (S70) sits in the row as the drawing, beside its name, the typed sign taking no room */
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > .mt-kf { font-size: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > .mt-kf::before { position: static; flex: none; display: block; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > .mt-kf:is(.active, .here) { color: var(--n-key); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-left > button.on { background: var(--n-s3); color: var(--n-t1); }
+  /* the numbers and the pad, as the phone's IP2 draws them (the board's .vals and .pad) */
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-values { gap: 6px; align-items: flex-start; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox { gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-val { order: 0; box-sizing: border-box; height: 46px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-well); color: var(--n-t1); font-size: 17px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-lab { order: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-axis { box-sizing: border-box; display: grid; place-items: center; height: 24px; min-width: 30px; margin: 0; padding: 0 10px; border-radius: 999px; background: transparent; color: var(--n-t3); font-size: 12px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-vbox > .mt-vbox-axis.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) .mt-control > .mt-trackpad { box-sizing: border-box; flex: none; height: clamp(150px, calc(100vh - 528px), 372px); min-height: 150px; border: 1px solid var(--n-line); border-radius: 12px;
+    background-color: var(--n-well);
+    background-image: linear-gradient(var(--n-line-strong), var(--n-line-strong)), linear-gradient(var(--n-line-strong), var(--n-line-strong)), radial-gradient(circle, var(--n-tick) 1px, transparent 1.4px);
+    background-size: 1px calc(100% - 28px), calc(100% - 28px) 1px, 20px 20px; background-position: center, center, center; background-repeat: no-repeat, no-repeat, repeat; }
+  @media (hover: hover) {
+    html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > :is(.mt-rail-left, .mt-rail-right) > button:not(.on):hover { background: var(--n-s3); border-color: var(--n-line-strong); color: var(--n-t1); }
+  }
+}
+
+/* IK2 on a phone, and (S70, round 3; board inspector3/IK2r-dark-desk) on the computer's card too: a clip's Customise Shape, its actions
+   first, then one size pair with the link between Width and Height (rule 23: the header's aspect toggle is not drawn at any width);
+   the keyframe and easing buttons beside the size origin at the right of the title row. On a computer the actions are the desk's
+   64 px tiles, each its drawing over its name (the block after this one). The board's picture of the whole clip with the kept area
+   (.dsrc) is not built: the app has no such preview yet. */
+@media all {
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow { gap: 0; align-items: center; }
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > .es-aspect { display: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > button { box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; opacity: 1; color: var(--n-t2); font-size: 15px; }
@@ -420,6 +674,25 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox { min-width: 0; gap: 6px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox > .mt-vbox-val { order: 0; box-sizing: border-box; height: 46px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-well); color: var(--n-t1); font-size: 17px; font-weight: 600; line-height: 1; }
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox > .mt-vbox-lab { order: 1; font-size: 12px; color: var(--n-t3); }
+}
+/* S70, IK AS IK2r DRAWS IT (round 3's desk board IK2r-dark-desk .r2 .atl; since the logger's check of aae1bdbe, must-fix 3, the phone
+   too): the actions as 64 px tiles sharing the row, each its 22 px drawing over its name (12.5 px at 600), on the well in a hairline,
+   Reset with its corners drawing (js/inspector.js) so no tile goes without one; a name takes two lines rather than being cut (Crop
+   to canvas ran past its button at 390, and past its tile on the narrowest card). The size pair reads W 720 [link] H 900: each
+   letter inside its box as the shape page's (IA2r .shp-box), the value at the box's right, no captions under; then ONE compact
+   ruler, the shape page's 40 px, not today's 92 px band (two 40 px rulers while Width and Height are apart, one for each side) */
+@media all {
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-crop-tools > .btn { height: 64px; flex-direction: column; gap: 6px; padding: 0 4px; border: 0; background: var(--n-well); box-shadow: inset 0 0 0 1px var(--n-line); font-size: 12.5px; line-height: 1.1; text-align: center; white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-crop-tools > .btn > svg { width: 22px; height: 22px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes { align-items: center; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox > .mt-vbox-lab { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox > .mt-vbox-val { justify-content: flex-end; padding: 0 12px 0 32px; border: 0; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox::before { position: absolute; left: 12px; top: 0; z-index: 1; display: flex; align-items: center; height: 46px; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; color: var(--n-t3); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox:first-child::before { content: 'W'; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox:last-child::before { content: 'H'; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center > .mt-control { flex: none; min-height: 0; gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center > .mt-control > .mt-scrub { height: 40px; border-radius: 9px; }
 }
 
 /* IF2, every width: Effects with none added yet, Add Effect leading and the recent effects one tap away under it */
@@ -474,6 +747,11 @@ html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve::af
   html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve { gap: 0; padding: 0 6px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve > svg { display: none; }
 }
+/* S70, the logger's check of aae1bdbe (must-fix 2, the fixed-name rule): a solve button's name is never cut: on the narrowest cards
+   (each button about 105 px of words at 900 and 1024) Start at playhead takes two lines inside the button's own 44 px (14 px at 1.1:
+   31 px) rather than an ellipsis; one line is drawn exactly as before */
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve { height: auto; min-height: 44px; white-space: normal; text-align: center; }
+html:root[data-ui="LOOK"][data-theme] #inspector .spd-solve-row > .spd-solve::after { overflow: visible; text-overflow: clip; line-height: 1.1; -webkit-hyphens: manual; hyphens: manual; }
 
 /* IV3, every width: Volume's fader in its column with the mute under it, the keyframe and easing buttons over the two fades beside it */
 html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.vol-panel:has(.vol-fad) { display: block; }
@@ -547,4 +825,133 @@ html:root[data-ui="LOOK"][data-theme] #inspector .shp-ruler > .fx-scrub { height
   html:root[data-ui="LOOK"][data-theme] #inspector .shp-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 22px; padding: 0; overflow: visible; container-type: inline-size; }
   html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile { width: auto; height: 62px; padding: 0; font-size: clamp(9px, calc((100cqw - 34px) / 25), 11.5px); letter-spacing: -.01em; }
   html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair { margin-bottom: 10px; }
+  /* S70 (the logger's check of aae1bdbe, must-fix 2, the fixed-name rule): a name that does not fit its tile on the narrowest card
+     takes two lines at its soft hyphen (js/inspector.js SHP_SHY: Semi- over circle at 900), never an ellipsis */
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile > .shp-tile-name { overflow: visible; text-overflow: clip; white-space: normal; -webkit-hyphens: manual; hyphens: manual; line-height: 1.05; text-align: center; }
+}
+
+/* S70, THE INSPECTOR FRAME, every width. The page's title (the boards' .backc): the drawn chevron and the name on a 40 px row,
+   pulled 8 px left so the chevron's line sits on the page's edge as drawn; sized to its words (a hover tints only the title), the
+   name cut with an ellipsis if a long element name runs out of room. Two ids, so the easing pages' own padding cannot win. It
+   never sets display: Outline & Shadows hides this row for its own head (IO1), and still does. */
+html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look { box-sizing: border-box; width: fit-content; max-width: calc(100% + 8px); min-width: 0; height: 40px; min-height: 40px; align-items: center; gap: 2px; margin: -4px 0 6px -8px; padding: 0 10px 0 2px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t1); font-size: 16px; font-weight: 600; line-height: 1; letter-spacing: -.005em; text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-head-row > .cat-back.cat-back-look { flex: 0 1 auto; margin: 0 0 0 -8px; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-head-row > .cat-back.cat-back-look + * { margin-left: auto; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look > .cat-back-ic { flex: none; display: block; width: 20px; height: 20px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look > .cat-back-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--n-focus); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look:hover { background: color-mix(in srgb, var(--n-t1) 8%, transparent); color: var(--n-t1); }
+}
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look { font-size: 15px; }
+}
+
+/* S70: a toggle row (js/inspector.js checkRow under the look): its drawing where the board draws one, its words, and the checkbox
+   painted as the switch, 40 x 24 with a 14 px knob (off: the board's outline in the third ink; on: vermilion, rule 41, the knob
+   in the ink that sits on it). 48 px tall, a hairline between two toggle rows and none above the first */
+/* The logger's check of aae1bdbe (must-fix 2): a toggle's name is never cut (the fixed-name rule). On the 1280 card Smooth
+   slow-motion (frame blending) read "(frame bl…"; a name now takes two lines inside the row's 48 px (its own size, 15 px at 1.2:
+   36 px of words), and a longer one grows the row rather than losing its end; one line stays exactly as it was */
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look { box-sizing: border-box; display: flex; align-items: center; gap: 12px; height: auto; min-height: 48px; margin: 0; padding: 4px 2px; border-top: 0; color: var(--n-t1); cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look + .chk-row.chk-look { border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look > .chk-ic { flex: none; display: block; width: 22px; height: 22px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look > .chk-tx { flex: 1 1 auto; min-width: 0; overflow: visible; text-overflow: clip; white-space: normal; -webkit-hyphens: manual; hyphens: manual; font-size: 15px; font-weight: 500; line-height: 1.2; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look > input[type=checkbox] { order: 3; flex: none; box-sizing: border-box; width: 40px; height: 24px; margin: 0 0 0 auto; padding: 0; border: 1.5px solid var(--n-t3); border-radius: 12px; -webkit-appearance: none; appearance: none; background: radial-gradient(circle at 11px 50%, var(--n-t3) 0 7px, transparent 7.5px) no-repeat; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look > input[type=checkbox]:checked { border-color: var(--n-accent); background: radial-gradient(circle at 27px 50%, var(--n-on-accent) 0 7px, transparent 7.5px) no-repeat var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look > input[type=checkbox]:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look:hover { background: var(--n-s3); }
+}
+
+/* S70: every keyframe button is the outline diamond (the boards' .vk), FILLED only while a keyframe sits at the playhead (.here);
+   in the key colour while the value is animated (.active, and .on on a colour's) or a keyframe is here. Today's typed sign stays in
+   the box, so its size is today's, and is left unpainted. */
+html:root[data-ui="LOOK"][data-theme] #inspector :is(.mt-kf, .kf-btn, .fx-kf, .fill-kf) { position: relative; -webkit-text-fill-color: transparent; }
+html:root[data-ui="LOOK"][data-theme] #inspector :is(.mt-kf, .kf-btn, .fx-kf, .fill-kf)::before { content: ''; position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; background: currentColor; pointer-events: none;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 4.5l7.5 7.5-7.5 7.5L4.5 12z'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 4.5l7.5 7.5-7.5 7.5L4.5 12z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #inspector :is(.mt-kf, .kf-btn, .fx-kf, .fill-kf).here::before {
+  -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 4.5l7.5 7.5-7.5 7.5L4.5 12z'/%3E%3C/svg%3E");
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23000' stroke='%23000' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 4.5l7.5 7.5-7.5 7.5L4.5 12z'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] #inspector :is(.mt-kf, .kf-btn, .fx-kf, .fill-kf):is(.active, .on, .here) { color: var(--n-key); }
+
+/* S70, RULE 41 INSIDE THE INSPECTOR (the logger's check of aae1bdbe, must-fix 4): vermilion is for do-it and you-are-here only.
+   (a) A chosen option in a row of choices is the paper chip in Dark and the ink chip in Light (the look's first ink on its ground,
+   as the fill switch, the gradient's kind, a chosen tag and the easing's kind already are): Light's sheet still painted a chosen
+   segment (Soft, Inside / Center / Outside, an effect's own choices) vermilion, the light tail's ink chip being one of the lines
+   the Full sheet leaves out. (b) The Filters head button on Colouring & Media is IC-REC / IG-REC desk's neutral bordered button,
+   the filter drawing, Filters and a chevron (js/inspector.js filterShortcut), not a vermilion do-it button.
+   The logger's check of 7931ee1a (change 3a): the Effects page's Visual / Filters / Audio is a row of choices too (Light painted
+   its chosen side vermilion, on the computer's card and the phone alike); and (3b) Mixing's family names on a phone, after it */
+html:root[data-ui="LOOK"][data-theme] #inspector :is(.seg-btn.on, .fx-seg-btn.on, .fxmode-btn.on) { background: var(--n-t1); background-image: none; border-color: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #inspector :is(.seg-btn.on, .fx-seg-btn.on, .fxmode-btn.on) :is(svg, .ico) { color: var(--n-bg); }
+html:root[data-ui="LOOK"][data-theme] #inspector .insp-filter-shortcut.flt-look { box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; width: auto; height: 34px; min-height: 34px; margin-right: 0; padding: 0 9px 0 8px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-s1); background-image: none; box-shadow: none; color: var(--n-t1); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #inspector .insp-filter-shortcut.flt-look > .flt-ic { flex: none; width: 17px; height: 17px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #inspector .insp-filter-shortcut.flt-look > .flt-chev { flex: none; width: 14px; height: 14px; margin-left: -1px; color: var(--n-t3); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .insp-filter-shortcut.flt-look:hover { background: var(--n-s3); }
+}
+
+/* S70: in a list that would mix, a row without its own drawing gets a MATCHING 20 px line drawing (js/inspector.js frameToggles), in
+   a 22 px box so every row's words start on one line */
+html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look > .chk-ic.chk-ic-s { width: 20px; height: 20px; margin: 0 1px; }
+
+/* S70 A, A PHONE: the docked sheet hugs its page and the picture takes the rest (js/mobile.js hugDock puts body.n-hug on and the
+   stage's height, never under a 390 phone's 40svh, in --n-stage-h on #app) */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.m-editing.n-hug #app { grid-template-rows: auto var(--n-stage-h, var(--stage-h)) 1fr; }
+}
+
+/* S70 B, A COMPUTER: THE FULL-HEIGHT PANEL while a layer is chosen (js/inspector.js fullSet puts body.insp-full-open on; not while the
+   effects browser's own left panel is up, which takes the same place). #app moves right by the shared column's width (the Add
+   panel's: 400 at 1440, 365 at 1280, 300 at 701 to 983) and folds its inspector column to nothing, so the stage stands beside the
+   panel and the timeline's column starts exactly where it did.
+   THE PANEL IS IS3 DESK'S INSET CARD (the logger's round 3; the same family as the PC Add card): 12 px in from the window's left, top
+   and foot inside that column (the app's computer has no full-width bar over it yet: its transport row is the timeline card's, and
+   the stage's own corner buttons move with the stage), the first surface in the strong hairline, 16 px corners and the board's shadow
+   (--n-card-shadow). Its head is IS3 desk's two rows: row 1, 30 px, LAYER and the layer's name in the display face, 19 px at 500, cut
+   with an ellipsis when long (the panel's own title row: js/app.js writes the label Layer and puts the layer's name in the name field,
+   which renames the layer, as it did before the card); row 2, 40 px, the page's own title row (the S70 frame's chevron and name,
+   15 px at 600, then the page's own buttons at its right). A layer's own page (the categories) has no row 2. A row-2 name is never cut
+   (the fixed-name rule): its own size, 1 px less on a card narrower than 300 px, and on two lines rather than an ellipsis. */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] body.insp-full-open:not(.fxb-b4r-open) { --ipf-w: clamp(300px, calc(85px + 21.875vw), 400px); --insp-w: 0px; }
+  html:root[data-ui="LOOK"][data-theme] body.insp-full-open:not(.fxb-b4r-open) #app { margin-left: var(--ipf-w); width: calc(100% - var(--ipf-w)); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) { position: fixed; inset: 12px auto 12px 12px; z-index: 8; box-sizing: border-box; display: flex; flex-direction: column; width: calc(var(--ipf-w) - 24px); height: auto; min-height: 0; max-height: none; margin: 0; transform: none; background: var(--n-s1); border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-card-shadow); overflow: hidden; animation: none; container-type: inline-size; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > #inspector { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
+  html:root[data-ui="LOOK"][data-theme] body.insp-full-open:not(.fxb-b4r-open) #tl-resizer { left: 0; }
+  /* row 1: the app's own title row with a layer chosen (js/app.js: the label Layer, the name field holding the layer's name, which
+     renames it), drawn as the board's: LAYER small in capitals in the third ink, the name in the display face, 19 px at 500, an
+     ellipsis when long; the field shows its edge only while it is being typed in. The clip keys keep their place at its right. */
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title { box-sizing: content-box; flex: none; display: flex; align-items: center; gap: 10px; height: 30px; min-height: 30px; margin: 0; padding: 10px 16px 0; border: 0; background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .panel-title-label { flex: none; margin: 0; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .proj-name-s { display: block; box-sizing: border-box; flex: 1 1 auto; min-width: 0; width: auto; height: 30px; margin: 0 0 0 -4px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t1); font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 30px; letter-spacing: -.01em; text-transform: none; white-space: nowrap; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .proj-name-s:focus { outline: none; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  /* the categories at the card's top under row 1, as the boards draw them (the tile planner's grid is centred in its box elsewhere) */
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) .cat-wrap[data-rung] { height: auto; align-content: start; }
+  /* row 2: the page's title row, never cut */
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look { height: auto; min-height: 40px; margin-top: 0; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look > .cat-back-t { overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.12; -webkit-hyphens: manual; hyphens: manual; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-head-row { min-height: 40px; }
+  @container (max-width: 299px) {
+    html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look { font-size: 14px; }
+  }
+  /* IO2's two-line title split into the rows: back and Outline & Shadows in row 2, so the feature head (its name and its switch) keeps
+     no back of its own: never two backs, never the page's name twice */
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector:has(> .cat-body > .bs-head) > .cat-back.cat-back-look { display: flex; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-body > .bs-head > .bs-back { display: none; }
+}
+
+/* S70: the Width and Height link of a clip (IK2, a phone) painted as the shape's (IA2r) and the boards' .lk: a plain outline with the
+   broken chain while apart, a soft chip with the closed chain while linked, and then a short line joining it to each box at the
+   boxes' middle (the link keeps IK2's 44 x 46, the boxes' own height, so its middle is theirs; the lines cross the 8 px gaps). Every
+   width since round 3: the computer's card draws the same pair (IK2r-dark-desk) */
+@media all {
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link { position: relative; background: var(--n-s1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link.on { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-t2); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link.on::before,
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link.on::after { content: ''; position: absolute; top: 50%; width: 8px; height: 1.5px; margin-top: -.75px; background: var(--n-t2); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link.on::before { right: 100%; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .es-link.on::after { left: 100%; }
 }

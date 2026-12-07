@@ -5863,6 +5863,11 @@ window.FM = window.FM || {};
     syncKeyRail() {
       const rail = document.getElementById('key-rail');
       if (!rail) return;
+      /* #1255 S70 (the logger's check of 7931ee1a, change 2): while a press on the stage holds the inspector's build back (under the
+         look, on a computer, over the ADD card), the card is left exactly as it is, its head too: the keys arrive with the layer's
+         card at the release, which builds the page and runs this again (js/inspector.js fullRelease, its refresh) */
+      const selK = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
+      if (FM.inspector && FM.inspector._full && FM.inspector._full.holds && FM.inspector._full.holds(selK)) return;
       const targets = clipToolTargets();
       const n = targets.length;
       /* Hidden while the Effects view or the effects browser is up — queue 803, his second message: "it would be better if they

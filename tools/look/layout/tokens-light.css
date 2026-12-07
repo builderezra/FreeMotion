@@ -83,3 +83,5 @@ html:root[data-ui="light"][data-theme] { --n-first-nt: #f9e9e0; }
 /* …and its runway's dots at rest: the light board's .85 (its .fm-light .rw circle), not the dark board's half, which reads too
    faint on paper */
 html:root[data-ui="light"][data-theme] { --n-rw-dot: .85; }
+/* the computer's inspector card (S70 B, tools/look/layout/inspector.css): IS3 light desk's .lp shadow */
+html:root[data-ui="light"][data-theme] { --n-card-shadow: 0 18px 40px -20px rgba(60, 40, 20, .4); }

@@ -290,7 +290,266 @@ window.FM = window.FM || {};
        page, as syncAddSheetTop reads the Add sheet's top. Simple calls it (dockSheet's smDock branch and js/simple-tools.js), and since
        v18.50 Full's effects sheets do too (#1243 F9 / F10: fltApply below, the Filters sheet that grows to it, and js/fx-browser.js, the
        visual effects menu whose top it is). */
-    function sheetLine() { if (!isPhone()) return 0; var st = document.getElementById('stage'); return st ? Math.max(0, Math.round(st.getBoundingClientRect().bottom)) : 0; }
+    function sheetLine() {
+      if (!isPhone()) return 0;
+      /* #1255 S70 A (phase 2, measured on the Voice page): a sheet placed at the line (the effects menus, the AI chat) is laid out for the
+         stage at its own height, so the docked sheet's hug gives the stage back first; the next dock hugs again once that sheet is gone.
+         Read with the hug on, a short page's taller stage put the Voice page's first row under the screen's foot. */
+      if (document.body.classList.contains('n-hug') && typeof hugOff === 'function') hugOff();
+      var st = document.getElementById('stage'); return st ? Math.max(0, Math.round(st.getBoundingClientRect().bottom)) : 0;
+    }
+    /* ═══ #1255 S70 A — UNDER THE LOOK THE DOCKED SHEET HUGS ITS PAGE (the logger's answer A, for his 440 phone; IA2r's board) ═══
+       The height a taller phone has over the page goes FIRST to showing the whole page, THEN to the picture, never to empty sheet:
+       the stage (#main's row) takes the screen less what is above it, the solo row under it and the page's own height, and never
+       less than the picture a 390 x 844 phone gets (its 40svh, 337.6 px). So on his 440 Speed shows the dial, both buttons and both
+       switches, and a short page (Customise Shape) gives the picture the rest. ONE STEP: the stage's height through --n-stage-h on
+       #app (tools/look/layout/inspector.css, body.n-hug), the canvas re-fit in the same task with its pan and zoom put back; THEN
+       MO1's one move when the page changes under an open sheet: the sheet slides from where it was, 320 ms ease-out; with reduced
+       motion it fades in instead. With the look off, in Simple, on the Filters tab or on a computer none of this runs: today's dock. */
+    var HUG_390 = 844 * 0.40, HUG_MS = 320, HUG_EASE = 'cubic-bezier(.2,.8,.2,1)', hugAnim = null;
+    function hugLook() {
+      var look = (FM.newLook && FM.newLook.on) ? FM.newLook.on() : '';
+      return !!look && isPhone() && !(FM.editor && FM.editor.isSimple && FM.editor.isSimple());
+    }
+    function hugRefit() {
+      var vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
+      try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
+      if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
+      try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
+    }
+    function hugOff() {
+      hugRun = null; hugStopAll();   // a move in flight has nothing to land on once the hug is gone
+      if (!document.body.classList.contains('n-hug')) return false;
+      document.body.classList.remove('n-hug');
+      var app = document.getElementById('app'); if (app) app.style.removeProperty('--n-stage-h');
+      hugRefit();
+      return true;
+    }
+    function hugMove(from, to) {
+      if (hugAnim) { try { hugAnim.cancel(); } catch (e) {} hugAnim = null; }
+      insp.style.top = to + 'px';
+      if (!insp.animate || document.hidden || !insp.classList.contains('open') || !(from > 0) || from >= window.innerHeight - 1 || Math.abs(from - to) <= 1) return;
+      var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (calm) hugAnim = insp.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' });
+      else {
+        /* the logger's check of 7931ee1a (the after2 strips): the sheet's box runs from its top to the screen's foot, so a box laid
+           at its new top and drawn from the old one showed a band of background under it on the way to a shorter page, and on the way
+           to a taller one only the page's first rows. For the move the box is laid from the HIGHER of its two tops (it reaches the
+           foot all the way and holds the whole page) and drawn by a transform; the move's end lays it at its own top (hugCommit) */
+        var hi = Math.min(from, to);
+        insp.style.top = hi + 'px';
+        hugAnim = insp.animate([{ transform: 'translateY(' + (from - hi) + 'px)' }, { transform: 'translateY(' + (to - hi) + 'px)' }], { duration: HUG_MS, easing: HUG_EASE, fill: 'forwards' });
+      }
+      hugAnim.id = 'insp-hug-move';
+    }
+    /* #1255 S70 A (the logger's round 3: "the panel rises as the canvas shrinks, one move ... the same part of the project stays in
+       view, the picture moves once"): the picture's own move. The stage's real size is committed in the step (the canvas re-fit), then
+       each part of the picture (#canvas-wrap's children that carry no transform of their own: the canvas, the pause bloom) is drawn
+       from its old box to its new by one transform over the sheet's same 320 ms ease-out, so nothing is laid out or re-rendered per
+       frame. The wrap's own transform (the pan and zoom) is never touched: the move is drawn inside it, in its units. Reduced motion:
+       no move, the step at once with the sheet's fade. */
+    var hugPics = [];
+    function hugPicStop() { var a = hugPics; hugPics = []; a.forEach(function (x) { try { x.cancel(); } catch (e) {} }); }
+    /* each part of the picture drawn from k0 to k1 ({ tx, ty, s } in the wrap's units about the preview's top-left; null: where the
+       part is laid). A part with no transform of its own (the canvas, the pause bloom) takes the move as it is. The logger's check of
+       7931ee1a (the after2 strips): the selection box, its anchor dot and the snap guides carry one of their own (the layer's turn
+       about its anchor), so they were left out and the box waited at one end of the move over the wrong part of the picture, then
+       jumped. Now theirs is kept INSIDE the move's (the move about the preview's corner, then their own about their origin), so the
+       box rides the picture; only its handles, which are a fixed size, are drawn at the picture's scale until the move ends. */
+    function hugPicAnim(k0, k1, fill) {
+      hugPicStop();
+      var cw = document.getElementById('canvas-wrap'), pv = document.getElementById('preview');
+      if (!cw || !pv || !pv.animate) return;
+      var px = pv.offsetLeft, py = pv.offsetTop, I = { tx: 0, ty: 0, s: 1 };
+      var plain = function (k) { return k ? 'translate(' + k.tx + 'px,' + k.ty + 'px) scale(' + k.s + ')' : 'none'; };
+      Array.prototype.forEach.call(cw.children, function (ch) {
+        if (!ch.animate) return;
+        var cs = getComputedStyle(ch), own = cs.transform, oX = px - ch.offsetLeft, oY = py - ch.offsetTop, f0, f1;
+        if (!own || own === 'none') {
+          var o = oX + 'px ' + oY + 'px';
+          f0 = { transformOrigin: o, transform: plain(k0) }; f1 = { transformOrigin: o, transform: plain(k1) };
+        } else {
+          if (!/^matrix\(/.test(own)) return;   // a 3D transform of its own is left as it is
+          var O = String(cs.transformOrigin || '').split(' '), ox = parseFloat(O[0]) || 0, oy = parseFloat(O[1]) || 0;
+          var full = function (k) {
+            k = k || I;
+            return 'translate(' + oX + 'px,' + oY + 'px) translate(' + k.tx + 'px,' + k.ty + 'px) scale(' + k.s + ') translate(' + (-oX) + 'px,' + (-oY) + 'px) ' +
+              'translate(' + ox + 'px,' + oy + 'px) ' + own + ' translate(' + (-ox) + 'px,' + (-oy) + 'px)';
+          };
+          f0 = { transformOrigin: '0px 0px', transform: full(k0) }; f1 = { transformOrigin: '0px 0px', transform: full(k1) };
+        }
+        var a = ch.animate([f0, f1], { duration: HUG_MS, easing: HUG_EASE, fill: fill || 'none' });
+        a.id = 'insp-hug-pic'; hugPics.push(a);
+      });
+    }
+    function hugPic(r0) {   // FLIP: the layout is committed; the picture drawn from its old box (r0) to where it is laid
+      hugPicStop();
+      var pv = document.getElementById('preview');
+      if (!pv || !r0 || document.hidden) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var r1 = pv.getBoundingClientRect();
+      if (!(r1.width > 0 && r0.width > 0)) return;
+      var s = r0.width / r1.width, vs = (FM.viewport && FM.viewport.scale) || 1;
+      var tx = (r0.left - r1.left) / vs, ty = (r0.top - r1.top) / vs;
+      if (Math.abs(s - 1) < 0.002 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5) return;
+      hugPicAnim({ tx: tx, ty: ty, s: s }, null, 'none');
+      if (hugPics.length) hugCvRect = r1;   // the canvas's layout box for the length of the move (FM._hugSeam.canvasRect)
+    }
+    /* #1255 S70 A, the logger's check of aae1bdbe (must-fix 1): an EMPTY BAND under the layer's row on his phone, 96 px on Customise
+       Shape at 440 and 37 at 390. The dock line (top0) is read off every row the timeline has drawn when the dock runs, and a refresh
+       can run it before the timeline has collapsed to the chosen layer's one row (the editing view), so the room of the rows that view
+       hides went to empty timeline. The hug reserves only the row that shows (IA2r, IS3-light-phone): from the list's own top, the
+       chosen layer's row (the one whose head is .primary; the first row if none is drawn yet), then today's 6 px. */
+    function hugBelow(top0, mr) {
+      var tracks = document.getElementById('tl-tracks');
+      var rows = tracks ? tracks.querySelectorAll('.track-row') : [];
+      if (!rows.length) return Math.max(0, top0 - mr.bottom);
+      var own = null;
+      for (var i = 0; i < rows.length && !own; i++) if (rows[i].querySelector(':scope > .track-head.primary')) own = rows[i];
+      var tr = tracks.getBoundingClientRect(), cs = getComputedStyle(tracks);
+      /* by layout, not by a move in flight: the timeline panel's own transform (the move drawing it) taken back out */
+      var tlp = document.getElementById('timeline-panel'), tf = tlp ? getComputedStyle(tlp).transform : 'none', ty = 0;
+      if (tf && tf !== 'none' && typeof DOMMatrixReadOnly === 'function') { try { ty = new DOMMatrixReadOnly(tf).m42 || 0; } catch (e) { ty = 0; } }
+      var listTop = tr.top - ty + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0);
+      var h = (own || rows[0]).getBoundingClientRect().height;
+      return Math.max(0, Math.round(listTop + h + 6 - mr.bottom));
+    }
+    /* an effects menu laid at the sheet line is up: the stage keeps its own height under it (see sheetLine) */
+    function lineSheetOpen() {
+      return ['fx-browser', 'afx-browser', 'el-browser'].some(function (id) { var e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && e.getClientRects().length > 0; });
+    }
+    /* #1255 S70 A, the logger's check of 7931ee1a (change 1): ONE MOVE (MO1, "sheet and picture start and end together, no jump").
+       The strips showed the transport bar and the shown row at their new place 50 ms into the page change while the picture and the
+       sheet were still on their way (the sheet covering the row for ~150 ms; on the way back a band of background between them). Now
+       the timeline panel (the transport and the row) rides the sheet's top edge by the same delta on the same 320 ms ease-out, and
+       the picture's scale runs on the same clock. A GROWING stage (a shorter page) is committed first and each part drawn from where
+       it was (FLIP); a SHRINKING one (a taller page) is drawn first on the old layout, from where each part is to where it will be,
+       and the real layout is committed at the move's end, so the stage never leaves a band behind it. A second dock while a move is
+       in flight toward the same stage lets it run (it used to start the sheet's move again from mid-way, so the sheet ran ahead of
+       the picture); one toward another stage ends the move in flight first. Reduced motion: the step at once, the sheet's fade. */
+    var hugRun = null, hugTl = null;
+    /* the logger's check of 2d759f4d (must 1): after a move to a SHORTER page the selection box rested at its old size and its old
+       offset from the picture's corner. Every render lays the box (js/canvas-edit.js update) by the preview's box ON SCREEN, and part
+       way through a move that is the DRAWN box, the move's transform on it; a render in the move's first frames laid the box for the
+       old picture and nothing laid it again at the end. So the move hands over the canvas's own LAYOUT box while it runs (the box it
+       is laid in: the new one for a growing stage, which is committed first; the old one for a shrinking stage, until its end), and
+       the box is laid by that (FM._hugSeam.canvasRect); the move's own transform then draws it riding the picture. */
+    var hugCvRect = null;
+    function hugStopAll() {
+      if (hugAnim) { try { hugAnim.cancel(); } catch (e) {} hugAnim = null; }
+      if (hugTl) { try { hugTl.cancel(); } catch (e) {} hugTl = null; }
+      hugPicStop();
+      hugCvRect = null;
+    }
+    /* a move's end, in one task: for a shrinking one its real layout, the sheet laid at its own top, and the transforms that drew
+       them gone */
+    function hugCommit(run) {
+      if (!run || hugRun !== run) return;
+      hugRun = null;
+      if (run.shrink) {
+        var app = document.getElementById('app');
+        if (app) app.style.setProperty('--n-stage-h', run.S + 'px');
+        hugRefit();
+      }
+      insp.style.top = run.top + 'px';
+      hugStopAll();
+    }
+    function hugWhenDone(run, parts) {   // the run ends when every part of it has (a part cut short counts as ended)
+      hugRun = run;
+      if (!parts.length) { hugCommit(run); return; }
+      Promise.all(parts.map(function (a) { return a.finished.catch(function () {}); })).then(function () { hugCommit(run); });
+    }
+    function hugTlAnim(k0, k1, fill) {
+      var tl = document.getElementById('timeline-panel');
+      if (!tl || !tl.animate || Math.abs(k0 - k1) <= 0.5) return null;
+      var a = tl.animate([{ transform: 'translateY(' + k0 + 'px)' }, { transform: 'translateY(' + k1 + 'px)' }], { duration: HUG_MS, easing: HUG_EASE, fill: fill || 'none' });
+      a.id = 'insp-hug-tl';
+      return a;
+    }
+    /* the picture drawn forward, on the old layout (where its box is rL), from the box it shows now (rA: rL itself, or where a move
+       cut short had drawn it) to the box the committed layout will give it (rB) */
+    function hugPicTo(rL, rA, rB) {
+      hugPicStop();
+      if (!rL || !rA || !rB || !(rL.width > 0 && rB.width > 0)) return;
+      var vs = (FM.viewport && FM.viewport.scale) || 1;
+      var k = function (X) {
+        var s = X.width / rL.width, tx = (X.left - rL.left) / vs, ty = (X.top - rL.top) / vs;
+        return (Math.abs(s - 1) < 0.002 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5) ? null : { tx: tx, ty: ty, s: s };
+      };
+      var k0 = k(rA), k1 = k(rB);
+      if (!k0 && !k1) return;
+      hugPicAnim(k0, k1, 'forwards');
+    }
+    function hugDock(top0, cur) {
+      if (!hugLook() || lineSheetOpen()) { hugOff(); return false; }
+      var app = document.getElementById('app'), main = document.getElementById('main');
+      if (!app || !main) return false;
+      var keepTop = insp.style.top, tlp = document.getElementById('timeline-panel');
+      /* where each part is DRAWN now (with a move in flight, part way): the sheet's top, the picture's box, the timeline's top. A
+         dock that ends a move in flight hands these to the next move (cur), so it starts from them and nothing jumps */
+      var pv0 = document.getElementById('preview'), r0 = cur ? cur.r0 : (pv0 ? pv0.getBoundingClientRect() : null);
+      var H = window.innerHeight, from = cur ? cur.from : (insp.classList.contains('open') ? insp.getBoundingClientRect().top : -1);
+      var tlV = cur ? cur.tl : (tlp ? tlp.getBoundingClientRect().top : 0);
+      var mr = main.getBoundingClientRect(), below = hugBelow(top0, mr);   // the solo row and its gap, under the picture (no more)
+      insp.style.top = 'auto'; insp.style.maxHeight = 'none';                          // the page's own height, measured once
+      var need = Math.ceil(insp.getBoundingClientRect().height);
+      /* the floor: a 390 x 844 phone's picture, or this phone's own 40svh where that is smaller (a short phone is never given less
+         page than today) */
+      var S = Math.max(Math.min(HUG_390, H * 0.40), Math.floor(H - mr.top - below - need));
+      if (!(S > 0)) { insp.style.top = top0 + 'px'; return true; }
+      if (hugRun) {
+        if (Math.abs(S - hugRun.S) <= 2) { insp.style.top = keepTop; insp.style.maxHeight = 'none'; return true; }   // the same move: it runs on
+        var ended = hugRun; insp.style.top = keepTop; hugCommit(ended);   // another one: the move in flight ends where it is drawn, then this one
+        return hugDock(top0, { r0: r0, from: from, tl: tlV });
+      }
+      var was = mr.height, tlL = tlp ? tlp.getBoundingClientRect().top : 0;   // the timeline by layout (no move is in flight here)
+      var calm = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) || document.hidden || !insp.animate
+        || !insp.classList.contains('open') || !(from > 0) || from >= H - 1;
+      var tiny = Math.abs(S - was) <= 2;   // a stage a pixel or two off is set at once: not a move
+      document.body.classList.add('n-hug');
+      if (S < was - 0.5 && !calm && !tiny) {
+        /* SHRINKING: where everything will be, measured once on the committed layout, then the old layout put back for the move */
+        app.style.setProperty('--n-stage-h', S + 'px'); hugRefit();
+        var r1 = pv0 ? pv0.getBoundingClientRect() : null, tl1 = tlp ? tlp.getBoundingClientRect().top : 0;
+        var top1 = Math.round(main.getBoundingClientRect().bottom + below);
+        app.style.setProperty('--n-stage-h', was + 'px'); hugRefit();
+        var rL = pv0 ? pv0.getBoundingClientRect() : null;   // the picture's box by the old layout, which the move is drawn on
+        insp.style.maxHeight = 'none';
+        hugStopAll();
+        hugMove(from, top1);
+        hugTl = hugTlAnim(tlV - tlL, tl1 - tlL, 'forwards');
+        hugPicTo(rL, cur ? r0 : rL, r1);
+        if (hugPics.length) hugCvRect = rL;   // the canvas's layout box until the move's end (FM._hugSeam.canvasRect)
+        hugWhenDone({ S: S, top: top1, shrink: true }, [hugAnim, hugTl].concat(hugPics).filter(Boolean));
+        return true;
+      }
+      /* GROWING (or no change of stage): the real layout first, then each part drawn from where it was */
+      app.style.setProperty('--n-stage-h', S + 'px');
+      var moved = Math.abs(main.getBoundingClientRect().height - was) > 0.5;
+      if (moved) hugRefit();
+      var top = Math.round(main.getBoundingClientRect().bottom + below);
+      insp.style.maxHeight = 'none';
+      hugStopAll();
+      if (moved && !calm && !tiny) {
+        hugPic(r0);
+        var tlNow = tlp ? tlp.getBoundingClientRect().top : 0;
+        hugTl = hugTlAnim(tlV - tlNow, 0);
+      }
+      hugMove(from, top);   // the sheet laid at `top`, or for its move from the higher of its two tops (hugMove)
+      var parts = [hugAnim, hugTl].concat(hugPics).filter(Boolean);
+      if (!calm && parts.length) hugWhenDone({ S: S, top: top, shrink: false }, parts);
+      return true;
+    }
+    FM._hugSeam = { on: function () { return document.body.classList.contains('n-hug'); }, min: HUG_390,
+      run: function () { return hugRun ? { S: hugRun.S, top: hugRun.top, shrink: hugRun.shrink } : null; },
+      /* the preview's layout box while a move draws it elsewhere (null otherwise, and always with the look off or on a computer) */
+      canvasRect: function () { return hugRun && hugCvRect ? hugCvRect : null; },
+      settle: function () {   // suite seam: the move in flight run to its end at once
+        if (hugRun) { hugCommit(hugRun); return; }
+        if (hugAnim) { try { hugAnim.finish(); } catch (e) {} }
+        if (hugTl) { try { hugTl.finish(); } catch (e) {} }
+        hugPics.slice().forEach(function (a) { try { a.finish(); } catch (e) {} });
+      } };
     function dockSheet() {
       /* SIMPLE MODE (#1243 rule 3, his words 8 Nov: "when you open up any of these sub menus, I want the first menu to go away"): in Simple
          the sheet docks at the sheet line, the stage's bottom edge, and covers the play row, the timeline and the bar, whose job is done
@@ -303,10 +562,12 @@ window.FM = window.FM || {};
          the sheet is still laid out as Full's; and the CSS also asks for body.ed-simple, so it can never shape Full's sheet. */
       insp.classList.toggle('sm-sheet', isPhone() && smDock);
       if (isPhone() && smDock) {
+        hugOff();   // #1255 S70 A is Full's: Simple's sheet keeps its own line
         const b = sheetLine();
         if (b > 0) { insp.style.top = Math.min(b, window.innerHeight - 120) + 'px'; insp.style.maxHeight = 'none'; return; }   // 328 px of panel at 380×800, 328 at 320×568 (the line at 240); the 120 px floor is a guard
       }
-      if (!isPhone() || !document.body.classList.contains('m-editing')) { fltOff(); insp.style.top = ''; insp.style.maxHeight = ''; return; }
+      if (!isPhone() || !document.body.classList.contains('m-editing')) { fltOff(); hugOff(); insp.style.top = ''; insp.style.maxHeight = ''; return; }
+      if (FM.inspector && FM.inspector.filtersOpen && FM.inspector.filtersOpen()) hugOff();   // #1255 S70 A: the Filters tab keeps today's dock
       const stale = document.getElementById('insp-done');   // queue 835: a row built before this change
       if (stale) stale.remove();
       var tracks = document.getElementById('tl-tracks');
@@ -328,6 +589,7 @@ window.FM = window.FM || {};
       }
       var top = Math.min(Math.round(bottom + 6), Math.round(window.innerHeight * 0.66));
       if (fltApply(top)) return;   // #1243 F9: the Filters tab is laid out from the sheet line and lowered to here by a transform
+      if (hugDock(top)) return;    // #1255 S70 A: under the look the sheet hugs its page and the picture takes the rest
       insp.style.top = top + 'px';
       insp.style.maxHeight = 'none';
     }
@@ -371,8 +633,12 @@ window.FM = window.FM || {};
     function fltApply(dockTop) {
       if (!flt || !insp) return false;
       var tabs =FM.inspector && FM.inspector.filtersOpen && FM.inspector.filtersOpen();
+      /* #1255 S70 A (the logger's check of 7931ee1a, change 1): the line is read only for the Filters tab, which is laid out from it.
+         Read on every dock, it gave the hug's stage back (sheetLine) and the dock hugged again at once, so a second dock in the same
+         burst (refreshAll's, after the inspector's own) found the sheet already at its new top and restarted the move without it */
+      if (!tabs) { fltOff(); return false; }
       var line = sheetLine();
-      if (!tabs || !(line > 0) || line >= dockTop) { fltOff(); return false; }
+      if (!(line > 0) || line >= dockTop) { fltOff(); return false; }
       var entering = !insp.classList.contains('insp-flt');
       if (entering || flt.pend) { flt.grown = flt.pend === 'tall'; flt.past = false; flt.pend = null; }
       flt.drop = dockTop - line;
