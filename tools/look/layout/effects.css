@@ -251,3 +251,192 @@ html:root[data-ui="LOOK"][data-theme] .fx-scrub-ticks { background-image: repeat
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-mark { background: var(--n-t2); }
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-mark.end { background: var(--n-t1); }
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-val { background: var(--n-field); border-color: var(--n-field-edge); color: var(--n-t1); }
+
+/* #1255 M6r, THE RULER ROW (PICKS row 162, FINAL; boards menu/M6r-{dark,light}-phone, M6r-{dark,light}-desk, M6r-dark-desk-1280).
+   js/inspector.js fxRulerV2 marks an effect's value row .fx-m6r under the look and lays prototype v2's hand over its ruler (the
+   .fx-m6r-hit layer, in the ruler's own cell). Only today's elements are moved, by a grid on the row; the ruler is today's tickStrip:
+     - the head: the keyframe diamond (s70's drawing), the name 14.5 px at 500 in the first ink (two lines rather than cut), the curve
+       (quiet, the third ink at .45, until there is a keyframe) and the number in its box at the right, 32 px tall and 72 wide, 13 px
+       monospaced figures, right-aligned, the second surface in the hairline: a 36 px row on a phone; on a computer the desk card's
+       (.cardx) 30 px row, the box 26 px and 62 wide at 12.5 px;
+     - the ruler under it, the row's width: 40 px on a phone, 30 px on a computer, 9 px corners, the second surface in the hairline;
+       its notches 16 and 10 px tall (14 and 8 on a computer), the fine ones the third ink 78 in 100 into the surface; the default,
+       the middle and zero 2 px lines in the second ink, the walls in the first; the centre line vermilion with its point at the top;
+     - held, gliding or turned (.fx-m6r-on): a thin ring in the vermilion ink round the ruler and the number, never a line under it;
+       pointed at (a computer): the ruler on the third surface in the strong hairline, and the number's box too; typing: the box in
+       the vermilion ink with the focus ring, on the first surface;
+     - a choice in the same open effect (Splits by) is the board's .segp: its name on a line of its own over the track, the track the
+       row's width (s70's paint for the chosen side stays, rule 41); the open effect's name in the display face, 22 px (20 on a
+       computer).
+   With the look off none of this matches: the row has no .fx-m6r and no layer. */
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto auto; grid-template-rows: minmax(36px, auto) 40px; grid-template-areas: 'kf lb ez vv cmp' 'rl rl rl rl rl'; align-items: center; column-gap: 0; row-gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > :is(.fx-kf, .fx-kf-spacer) { grid-area: kf; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-kf { box-sizing: border-box; width: 36px; height: 44px; margin: -4px 0 -4px -10px; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-kf-spacer { width: 26px; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-label { grid-area: lb; justify-self: start; min-width: 0; max-width: 100%; font-size: 14.5px; font-weight: 500; line-height: 1.15; color: var(--n-t1); white-space: normal; overflow-wrap: normal; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease { grid-area: ez; box-sizing: border-box; width: 40px; height: 44px; margin: -4px 0; padding: 0; border-radius: 9px; background: transparent; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease > svg { width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease.fx-m6r-ez-off { color: var(--n-t3); opacity: .45; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { grid-area: vv; box-sizing: border-box; width: 72px; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--n-line); border-radius: 6px; background: var(--n-s2); color: var(--n-t1); font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; text-align: right; }
+/* …on a phone its figures are 16 px, not the board's 13: an iPhone zooms the whole page into any field set smaller (the codebase's
+   16 px floor), and tapping the number to type is half of this row */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { font-size: 16px; padding: 0 8px; }
+}
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .flt-cmp { grid-area: cmp; margin-left: 6px; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > :not(.fx-kf, .fx-kf-spacer, .fx-scrub-label, .fx-ease, .fx-scrub-val, .flt-cmp, .fx-scrub, .fx-m6r-hit) { grid-column: 1 / -1; justify-self: start; margin-left: 0; }   /* a row's pill (Only used when...) on a line of its own under the ruler */
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > :is(.fx-scrub, .fx-m6r-hit) { grid-area: rl; align-self: stretch; min-width: 0; height: 40px; border-radius: 9px; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub { box-sizing: border-box; background-color: var(--n-s2); border: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub > .fx-scrub-ticks { background-image: repeating-linear-gradient(90deg, var(--n-t3) 0 1px, transparent 1px 35px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--n-t3) 78%, var(--n-s2)) 0 1px, transparent 1px 7px); background-size: auto 16px, auto 10px; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub .fx-scrub-mark { top: 10px; bottom: 10px; background: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub .fx-scrub-mark.end { top: 5px; bottom: 5px; background: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub > .fx-scrub-notch { top: 4px; bottom: 4px; z-index: 3; background: var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub > .fx-scrub-notch::before { content: ''; position: absolute; left: 50%; top: -4px; width: 9px; height: 5px; margin-left: -4.5px; background: var(--n-accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-m6r-hit { position: relative; z-index: 4; box-sizing: border-box; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-m6r-hit:focus-visible { box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r.fx-m6r-on > .fx-scrub { border-color: var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r.fx-m6r-on > .fx-scrub-val { border-color: var(--n-accent-ink); color: var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val:focus { outline: none; border-color: var(--n-accent-ink); background: var(--n-s1); color: var(--n-t1); box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val::selection { background: var(--n-accent-soft); color: var(--n-t1); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r:not(.fx-m6r-on):has(> .fx-m6r-hit:hover) > .fx-scrub { background-color: var(--n-s3); border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r:not(.fx-m6r-on):has(> .fx-m6r-hit:hover) > .fx-scrub-val:not(:focus) { border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease:not(.fx-m6r-ez-off):hover { background: color-mix(in srgb, var(--n-t1) 8%, transparent); color: var(--n-t1); }
+}
+html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row { flex-wrap: wrap; row-gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row > .fx-scrub-label { flex: 1 1 100%; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.15; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row > .fx-seg { flex: 1 1 100%; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head > .fx-name { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 22px; font-weight: 500; line-height: 1.05; letter-spacing: -.02em; white-space: normal; }
+/* THE PHONE'S FOLD ROW (M6r-*-phone .fold; js/inspector.js fxFoldM6r builds it on a phone only): over the open effect's head, 64 px:
+   Back to over the category's name (11 px in the third ink, then 17 px in the display face) after the chevron in a 44 px button;
+   then the minis, 52 x 40 with 6 px corners, 6 px apart, a strip that scrolls sideways with no bar; one on the layer ringed 1.5 px
+   inside in the vermilion ink with an 18 px vermilion check on its corner, its top left cut. A hairline under the row. A computer
+   never shows it. */
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-m6r-fold { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 64px; padding: 8px 12px 0 4px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-back { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; margin: 0; padding: 0 2px 0 0; border: 0; border-radius: 9px; background: transparent; color: var(--n-t1); text-align: left; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-back > svg { flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 12px; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-back-t { display: flex; flex-direction: column; justify-content: center; gap: 2px; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-back-t > span { font-size: 11px; font-weight: 500; line-height: 1.1; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-back-t > b { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 17px; font-weight: 500; line-height: 1; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-minis { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-minis::-webkit-scrollbar { display: none; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini { position: relative; flex: none; box-sizing: border-box; width: 52px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--n-s3); cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fxb-thumb { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fxb-thumb > .fxb-thumb-glyph { font-size: 15px; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini.on::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--n-accent-ink); pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fx-m6r-ck { position: absolute; right: 0; bottom: 0; z-index: 3; display: grid; place-items: center; width: 18px; height: 18px; background: var(--n-accent); color: var(--n-on-accent); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fx-m6r-ck > svg { display: block; width: 12px; height: 12px; }
+html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini:focus-visible, html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-back:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-m6r-fold { display: none; }
+}
+/* …on a computer, the desk card's sizes (M6r-dark-desk .cardx), rows 4 px apart inside and 6 px between */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r { grid-template-rows: minmax(30px, auto) 30px; row-gap: 4px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-kf { width: 28px; height: 30px; margin: 0 0 0 -6px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-kf-spacer { width: 22px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-label { font-size: 13.5px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease { width: 30px; height: 30px; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { width: 62px; height: 26px; padding: 0 9px; font-size: 12.5px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > :is(.fx-scrub, .fx-m6r-hit) { height: 30px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub > .fx-scrub-ticks { background-size: auto 14px, auto 8px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub .fx-scrub-mark { top: 8px; bottom: 8px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub .fx-scrub-mark.end { top: 4px; bottom: 4px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub > .fx-scrub-notch { top: 3px; bottom: 3px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub > .fx-scrub-notch::before { top: -3px; width: 8px; height: 4px; margin-left: -4px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) { gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row > .fx-scrub-label { font-size: 13.5px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head > .fx-name { font-size: 20px; }
+  /* the desk card (.cardx): the open effect a card in the strong hairline with 12 px corners on the first surface, its head a 48 px
+     band on the second surface over a hairline (the body's own line under it goes, so there is one) */
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) { border-color: var(--n-line-strong); border-radius: 12px; background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap { background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head { box-sizing: border-box; min-height: 48px; border-radius: 0; background: var(--n-s2); border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-ed-body { border-top: 0; padding-top: 6px; }
+  /* PC: EXPORT HIDES WHILE THE SETTINGS ARE OPEN (row 162: "Export hides while settings are open, every other bar button fits").
+     While an effect is open in the Full editor's inspector (a mask's row is not an effect; js/inspector.js marks the open row
+     .fx-m6r-full by shapeIA2rOn's test, so the Simple editor keeps its Export) the transport row's Export is not drawn, unless the
+     effects browser's panel is over the card and the settings cannot be seen; the row's own fit (js/app.js pcTransportRoom,
+     re-decided by its observer on the far run, whose width this changes) lays out the rest. */
+  html:root[data-ui="LOOK"][data-theme] body:not(.fxb-b4r-open):has(#inspector .fx-row.fx-open.fx-m6r-full:not(.mask-item)) #btn-export { display: none !important; }
+}
+/* …AND THE OPEN HEAD KEEPS HIDE, MORE AND THE BIN IN ITS ROW (#1255 r69, the logger's call on the m6r bin). In a row, the desk
+   card's 20 px name, Gaussian Blur's tag and the Hide beside More came to more than the head holds at 1280: the bin sat 31.4 px past
+   its row, under the panel's edge, where a click could not reach it (an audio effect's Hear made Compressor's 12.9 px). The rule: in
+   an open effect's head, Hide, More and the bin (and Hear) never shrink or leave the row. They are pinned to the head's right end,
+   each centred on its height, the grip and the chevron to its left end, at the places and sizes a row gave them (32 px buttons 6 px
+   apart, the bin 8 px in), and the middle between holds the name and its tag: when they cannot share one line the tag drops to its
+   own line under the name and the name wraps by word (a single word wider than the whole middle breaks rather than run under a
+   control). The head keeps the height the buttons gave it (32 px and the 9 px paddings, and the desk card's hairline).
+   From 1100 px: the panel is --insp-w (clamp(300px, 85px + 21.875vw, 400px)) and the middle is --insp-w less 246 px with a grip, so
+   it holds Gaussian (72 px at 20 px) from about 1064 px; under that the panel is at its 300 px floor and the middle is 54 px, too
+   narrow for a name to read, so 701 to 1099 px keep the head as it was. */
+@media (min-width: 1100px) {
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) { position: relative; flex-wrap: wrap; align-content: center; column-gap: 12px; row-gap: 4px; min-height: 50px; padding-left: 36px; padding-right: 122px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) { min-height: 51px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye):has(> .fx-grip) { padding-left: 64px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye):has(> .fx-hear) { padding-right: 160px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > :is(.fx-grip, .fx-disc, .fx-hear, .fx-m6r-eye, .fx-icon-btn:has(+ .fx-del), .fx-del) { position: absolute; top: 0; bottom: 0; margin: auto 0; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-grip { left: 4px; height: fit-content; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-disc { left: 0; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-grip ~ .fx-disc { left: 28px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-hear { right: 122px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-m6r-eye { right: 84px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-icon-btn:has(+ .fx-del) { right: 46px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-del { right: 8px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-spacer { display: none; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-name { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > :is(.fx-first-tag, .fx-dead-tag) { max-width: 100%; margin-left: 0; white-space: normal; }
+}
+
+/* #1255 M5, PRESS AND HOLD AN EFFECT (PICKS row 158, FINAL; boards menu/M5-{dark,light}-phone; Q19 on a computer). js/fx-browser.js
+   m5Begin builds these only under the look, while a tile is held (a phone) or pointed at (a computer):
+     - the held tile: a 2 px ring inside it in the vermilion ink (the board's .src); on a computer the ring is round its picture;
+     - the stage (.fxb-m5-stage, laid over the visible preview, nothing in it takes a touch): Trying <name> at its top left, a dark
+       chip 28 px tall with a vermilion dot that breathes (still under reduced motion), white 12.5 px words at 600 (over the
+       picture, so never re-themed); no line explaining the gesture (rule 14, after the board: that is lesson #1291's);
+     - a phone's card (.fxb-m5-card) over the sheet's scrim: 20 px in from the sheet's sides, 16 px off its foot, the second surface
+       in the strong hairline, 16 px corners and the menu's shadow; the picture 132 px tall with the favourite star on its top
+       right, a 32 px dark disc, white, yellow when on (the browser's Faves' own star, B1r), and the effect's number on its top
+       left, 10 px in (the board's .no: two figures, 11 px at 600 in the mono face, white on a dark ground, never re-themed: it is
+       on the picture); its name in the display face, 26 px at 500; what it does 13.5 px in the second ink (three lines at most);
+       the board's meta row, 12 px in the third ink: how many settings, then 10 px on which layers it works on (js/fx-browser.js
+       m5Reach, one line at 390; none while the browser adds to a camera or a controller, the settings then alone on the row);
+       then Presets (a bordered 46 px button) and Add <name> (vermilion, its top right corner
+       cut 11 px), led by the app's plus, 18 px in a 2.2 stroke 7 px before the words (the board's .ad .ic), the words free to take
+       a second line so a long name is never cut. What is under the finger is lit (.hot); the whole card dims while the finger is
+       off it and off the tile (a lift there cancels). It rises 16 px into place in 320 ms, at once under reduced motion. */
+html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-tile.fxb-m5-src, html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-card.fxb-m5-src { border-color: var(--n-accent-ink); box-shadow: inset 0 0 0 2px var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile.fxb-m5-src { box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile.fxb-m5-src > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] .fxb-m5-stage { position: fixed; z-index: 900; pointer-events: none; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] .fxb-m5-stage > .fxb-m5-live { position: absolute; left: 12px; top: 12px; box-sizing: border-box; height: 28px; display: inline-flex; align-items: center; gap: 7px; padding: 0 10px 0 8px; border-radius: 6px; background: rgba(0, 0, 0, .66); color: #fff; font-size: 12.5px; font-weight: 600; line-height: 1; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .fxb-m5-stage > .fxb-m5-live > i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #ff5a36; animation: fxb-m5-blink 1.2s ease-in-out infinite; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-scrim { position: absolute; inset: 0; z-index: 40; background: var(--n-scrim); pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card { position: absolute; left: 20px; right: 20px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 41; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; background: var(--n-s2); border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-menu-shadow); color: var(--n-t1); animation: fxb-m5-lift 320ms cubic-bezier(.2, .8, .2, 1) both; transition: opacity .12s ease-out; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card.off { opacity: .55; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big { position: relative; flex: none; height: 132px; background: #000; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-cv { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-star { position: absolute; right: 8px; top: 8px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; font-size: 17px; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-star.on { color: #f2c14e; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-star.hot { box-shadow: 0 0 0 2px #fff; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-no { position: absolute; left: 10px; top: 10px; z-index: 1; padding: 4px 5px 3px; border-radius: 3px; background: rgba(0, 0, 0, .55); color: #fff; font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-bd { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-nm { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 26px; font-weight: 500; line-height: 1; letter-spacing: -.02em; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ds { font-size: 13.5px; line-height: 1.4; color: var(--n-t2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-mt { display: flex; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-acts { display: flex; gap: 8px; margin-top: 10px; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-acts > button { box-sizing: border-box; height: 46px; margin: 0; border-radius: 9px; font-size: 15px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ps { flex: 0 0 auto; padding: 0 16px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ad { flex: 1 1 auto; min-width: 0; padding: 0 14px; background: var(--n-accent); border: 0; color: var(--n-on-accent); clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-acts > button.fxb-m5-ad { gap: 7px; white-space: normal; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ad > .fxb-m5-plus { display: block; flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ad > .fxb-m5-adw { min-width: 0; line-height: 1.15; text-align: center; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ps.hot { background: var(--n-chip); border-color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ad.hot { box-shadow: inset 0 0 0 2px var(--n-on-accent); }
+@keyframes fxb-m5-lift { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fxb-m5-blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card { animation: none; transition: none; }
+  html:root[data-ui="LOOK"][data-theme] .fxb-m5-stage > .fxb-m5-live > i { animation: none; }
+}

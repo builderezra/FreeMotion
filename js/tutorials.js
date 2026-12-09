@@ -83,6 +83,121 @@ window.FM = window.FM || {};
     return out;
   }
 
+  /* #1291 A STEP FOR ONE LOOK AND ONE DEVICE. M5's gesture (js/fx-browser.js: on a phone hold an effect to try it, on a computer
+     point at it) exists only under the new look, and rule 14 (23 Nov) teaches a hidden gesture by a step in its lesson, never by a
+     line on the screen. So a lesson can hold a step for one device under the look, as a line of its own written as a comment:
+       <!-- look phone: 10. words -->      under the new look on a phone (up to 700 px, where the effects browser is a sheet),
+                                           where a finger can hold (round 3, below)
+       <!-- look computer: 10. words -->   under the new look on a computer (from 701 px, where it is B4r's panel: b4rWanted),
+                                           where something can point (round 3, below)
+     A comment is cut by clean() like every reviewer's note, so with the look off the reader, the computer's pane and every check
+     that reads a lesson through clean() have today's lesson. Under the look the reader and the pane draw a lesson through
+     lookSteps: this device's line becomes its step and the other device's line goes with its newline, so the step joins the list
+     above it. DEV ('phone' or 'computer') forces one device whatever the look (the suite's CONTROL). render() itself is today's. */
+  const LOOK_STEP = /^[ \t]*<!--[ \t]*look (phone|computer):[ \t]*((?:(?!-->)[\s\S])*?)[ \t]*-->[ \t]*(?:\r?\n|$)/gm;
+  /* #1291, round 2 (the logger: a lesson must never tell him to do what the app no longer does). On a computer under the look a
+     step can read otherwise: a comment at the END of the step's own line, so the line, and the list it sits in, are today's
+     wherever it does not apply (with the look off, and on a phone, clean() cuts it):
+       4. today's words <!-- look computer instead: 4. a computer's words -->   the whole line becomes the computer's words
+     (Round 2 also had a form that dropped a step, for Add 1 effect while a computer's click added at once; Q19 was decided the
+     other way on 8 Dec, a click picks and the bar adds, so that step is back in a computer's words and the form went with it.) */
+  const LOOK_INSTEAD = /^[^\n]*?<!--[ \t]*look computer instead:[ \t]*((?:(?!-->)[\s\S])*?)[ \t]*-->[^\n]*/gm;
+  /* #1291 r69 (the logger's call, 9 Dec): A LINE IN THE LOOK'S WORDS ON EVERY DEVICE. Lesson 7's box On a computer describes a
+     computer whatever the reader holds, so under the look it says the look's computer (the column on the left) on a phone too,
+     where round 3's form (a computer's only, above) left today's words there: a comment at the END of the line, with no device,
+       today's words <!-- look instead: the look's words -->   the whole line becomes the look's words, on every device
+     With the look off clean() cuts it, so the line is today's. */
+  const LOOK_ANY = /^[^\n]*?<!--[ \t]*look instead:[ \t]*((?:(?!-->)[\s\S])*?)[ \t]*-->[^\n]*/gm;
+  /* #1291 round 3 (the logger's ruling, 8 Dec): A DEVICE'S STEP ONLY WHERE ITS GESTURE WORKS. M5 answers to the input, not to the
+     width alone: in the browser's sheet (up to 700 px) a hold begins only from a finger (m5Attach passes over a mouse's pointerdown),
+     and in B4r's panel (from 701 px) a preview begins only from a mouse's pointing (m5Desk() passes over a finger's hold). So the
+     computer's step is drawn from 701 px where something can point (any-hover: hover), the phone's up to 700 px where a finger can
+     hold (any-pointer: coarse), and anywhere else neither: a mouse at 390, or a finger at 820 or 1280 (an iPad), reads the steps
+     above it alone, the list numbering what it holds. Under 701 a mouse has no hover in the sheet today; #1323 would give it one,
+     and the computer's step then widens to those widths too. A step written for the computer INSTEAD (steps 4 and 5) keeps the
+     width's choice: B4r's panel is on from 701 px whatever the input, and a tap picks there as a click does.
+     The input is read in ONE place, FM.tutorials.input(), which the suite stands in for (a page cannot switch any-hover or
+     any-pointer itself; the real media queries are proven in the run's pictures, with a real mouse and real touch emulation). */
+  const LOOK_PC = '(min-width: 701px)', CAN_POINT = '(any-hover: hover)', CAN_HOLD = '(any-pointer: coarse)';
+  function input() {
+    const mm = q => !!(window.matchMedia && matchMedia(q).matches);
+    return { point: mm(CAN_POINT), hold: mm(CAN_HOLD) };
+  }
+  function lookSteps(src, dev) {
+    src = String(src);
+    let show = true;   // DEV forced: that device's words and its step whatever the input, cc483eec6's width-only reading (the CONTROL)
+    if (!dev) {
+      const look = (FM.newLook && FM.newLook.on) ? FM.newLook.on() : '';
+      if (look !== 'cutline' && look !== 'light') return src;
+      dev = (window.matchMedia && matchMedia(LOOK_PC).matches) ? 'computer' : 'phone';
+      const can = ((FM.tutorials && FM.tutorials.input) || input)() || {};
+      show = dev === 'computer' ? !!can.point : !!can.hold;
+    }
+    src = src.replace(LOOK_STEP, (m, d, step) => (show && d === dev ? step.replace(/\s+/g, ' ') + '\n' : ''));
+    src = src.replace(LOOK_ANY, (m, line) => line.replace(/\s+/g, ' '));   // r69: the look's words on every device
+    if (dev !== 'computer') return src;
+    return src.replace(LOOK_INSTEAD, (m, step) => step.replace(/\s+/g, ' '));
+  }
+
+  /* #1291 round 3: THE OPEN LESSON FOLLOWS THE WINDOW AND THE INPUT. lookSteps reads both when a lesson is drawn, and a lesson was
+     drawn once: today's reader opened at 900 and narrowed to 390 kept a computer's words until it was opened again. So while a
+     lesson is drawn (the reader, or HU3's pane), a window crossing 700 px or a pointer arriving or going draws it again where it
+     is, when its words change: the reader stays open, and the step (or the box) at the top of its scroll stays at the top. The
+     listeners go with the lesson: the reader's when it closes (close, dismiss); the pane's when the pane shows another lesson, when
+     the tab is drawn again (fill) or Home leaves it (close) with the pane gone from the page, and at their own next change after
+     that. (The HB3 sheet still goes when the window widens past 700 px: that is HB3's own rule, refit below.) */
+  let readerOff = null, paned = null;   // the reader's way to take its listeners off; the pane's, with the pane they draw
+  function follow(again) {
+    const mqs = window.matchMedia ? [LOOK_PC, CAN_POINT, CAN_HOLD].map(q => matchMedia(q)) : [];
+    const on = () => again();
+    mqs.forEach(mq => { if (mq.addEventListener) mq.addEventListener('change', on); else if (mq.addListener) mq.addListener(on); });
+    return () => mqs.forEach(mq => { if (mq.removeEventListener) mq.removeEventListener('change', on); else if (mq.removeListener) mq.removeListener(on); });
+  }
+  function unread() { if (readerOff) { readerOff(); readerOff = null; } }
+  function unpane(pane) { if (paned && (paned.pane === pane || !paned.pane.isConnected)) { paned.off(); paned = null; } }
+  /* a drawn lesson's blocks in their order: the title, the paragraphs and boxes, and each step of a list */
+  const blocks = body => Array.from(body.querySelectorAll(':scope > :not(ol), :scope > ol > li'));
+  const kindOf = b => b.tagName + '.' + b.className;
+  /* the block at the top of the scroller SC: its kind, its place among its kind, and how far under the top it starts */
+  function topOf(body, sc) {
+    const t0 = sc.getBoundingClientRect().top, all = blocks(body), a = all.find(x => x.getBoundingClientRect().bottom > t0 + 1);
+    if (!a) return null;
+    const kind = kindOf(a);
+    return { kind: kind, at: all.filter(x => kindOf(x) === kind).indexOf(a), off: a.getBoundingClientRect().top - t0 };
+  }
+  /* that block (a step the list no longer has: its last step) put back as far under the top of SC as it was */
+  function keep(top, body, sc) {
+    if (!top) return;
+    const same = blocks(body).filter(x => kindOf(x) === top.kind), b = same[Math.min(top.at, same.length - 1)];
+    if (b) sc.scrollTop += (b.getBoundingClientRect().top - sc.getBoundingClientRect().top) - top.off;
+  }
+  /* SRC drawn into BODY as the look, the window and the input have it, and drawn again when they change its words while STILL()
+     says the lesson is open. What is at the top of its scroller SC is read each time he scrolls, not when the window changes:
+     by then the lesson has been laid out at the new width, and its top is somewhere else. And not the FIRST scroll at a new size:
+     that one is the window's (a shorter lesson clamping the scroll, the browser keeping its anchor, or the step put back below),
+     and a browser lays the page out at its new size before its next frame, so it can arrive before the media query change does.
+     The run's pictures caught it: widened back from 390 to 900, the clamp was read as his and the reader kept step 2 at its top,
+     not step 3. His next scroll there counts. Returns the way to take it all off. */
+  function drawn(src, body, sc, still) {
+    let words = lookSteps(src), top = null;
+    render(words, body);
+    const size = () => sc.clientWidth + 'x' + sc.clientHeight;
+    let seen = size();   // the size the last scroll was sent at
+    const mark = () => { const z = size(), fresh = z !== seen; seen = z; if (fresh && top) return; top = topOf(body, sc); };
+    sc.addEventListener('scroll', mark, { passive: true });
+    const unfollow = follow(() => {
+      if (!still()) { off(); return; }
+      const now = lookSteps(src);
+      if (now === words) return;
+      const at = top || topOf(body, sc);
+      words = now;
+      render(now, body);
+      keep(at, body, sc);
+    });
+    const off = () => { unfollow(); sc.removeEventListener('scroll', mark); };
+    return off;
+  }
+
   // The app's own version label, as the ?v= of every lesson (see the top).
   function ver() {
     const v = document.querySelector('.brand .ver');
@@ -134,6 +249,7 @@ window.FM = window.FM || {};
      the one on screen; the counter catches a re-render on the same tab, such as a search keystroke). */
   let fills = 0;
   function fill(grid, query, ctx) {
+    unpane();   // #1291: Home emptied its grid, so a pane's lesson there stops following the window and the input
     const n = ++fills;
     const still = () => n === fills && (!ctx || !ctx.still || ctx.still());
     const empty = (ctx && ctx.emptyState) || ((m, t, l) => el('div', 'hm-empty', null, t + (l ? ' — ' + l : '')));
@@ -206,6 +322,7 @@ window.FM = window.FM || {};
   /* A COMPUTER'S PANE: the lesson ITEMS[I] of its editor, where it is in its chapter, Previous and Next walking the editor (PICK) */
   function pane3(pane, items, i, pick) {
     const it = items[i];
+    unpane(pane);   // #1291: the lesson it showed stops following the window and the input
     pane.textContent = '';
     if (!it) { delete pane.dataset.tut; return; }
     pane.dataset.tut = it.file;
@@ -223,8 +340,11 @@ window.FM = window.FM || {};
     pv.addEventListener('click', () => pick(items, i - 1));
     nx.addEventListener('click', () => pick(items, i + 1));
     const mine = () => pane.isConnected && pane.dataset.tut === it.file;
-    load(it.file).then(src => { if (mine()) render(src, body); })
-      .catch(() => { if (mine()) { body.textContent = ''; el('p', 'tut-intro', body, 'Couldn’t load this tutorial. Check your connection.'); } });
+    load(it.file).then(src => {
+      if (!mine()) return;
+      const me = paned = { pane: pane, off: null };
+      me.off = drawn(src, body, sc, () => { if (mine()) return true; if (paned === me) paned = null; return false; });
+    }).catch(() => { if (mine()) { body.textContent = ''; el('p', 'tut-intro', body, 'Couldn’t load this tutorial. Check your connection.'); } });
   }
   function row3(parent, e, items, line, go) {   // one lesson: its number in its editor, its title, a line when one is needed, the chevron
     const i = items.indexOf(e), r = btn3('tut-row' + (go !== open && e.file === hu.lesson ? ' tut-on' : ''), parent);
@@ -340,7 +460,9 @@ window.FM = window.FM || {};
      #home-screen, so it goes when Home goes; Home's render() closes it on any other tab. */
   let reader = null, scrim = null;
   function close() {
+    unpane();   // #1291: Home left the tab (render emptied the grid first), so a pane's lesson stops following
     if (!reader) return;
+    unread();
     reader.remove();
     reader = null;
     if (scrim) { scrim.remove(); scrim = null; }
@@ -356,6 +478,7 @@ window.FM = window.FM || {};
   function dismiss() {
     const r = reader, s = scrim;
     if (!r || !r.classList.contains('tut-hb3')) { close(); return; }
+    unread();
     reader = null; scrim = null;
     document.removeEventListener('keydown', onKey, true);
     r.inert = true;
@@ -427,7 +550,7 @@ window.FM = window.FM || {};
     back.addEventListener('click', dismiss);
     document.addEventListener('keydown', onKey, true);
     const mine = reader;
-    load(it.file).then(src => { if (reader === mine) render(src, body); })
+    load(it.file).then(src => { if (reader === mine) readerOff = drawn(src, body, scroll, () => reader === mine); })
       .catch(() => { if (reader === mine) { body.textContent = ''; el('p', 'tut-intro', body, 'Couldn’t load this tutorial. Check your connection.'); } });
     try { back.focus({ preventScroll: true }); } catch (_) {}
   }
@@ -450,4 +573,8 @@ window.FM = window.FM || {};
 
   FM.tutorials = { render: render, clean: clean, list: list, load: load, fill: fill, open: open, close: close, isOpen: () => !!reader, startFirst: startFirst,
     _hu3: hu };   // #1255 HU3 suite seam: the editor chosen and the chapter open, so a test can put them back
+  FM.tutorials._lookSteps = lookSteps;   // #1291 suite seam: a lesson as the look and this device draw it, or as DEV forces it
+  /* #1291 round 3: what this device's input can do, { point, hold } (lookSteps, above). The ONE place it is read, so the suite
+     stands in for it as it does for kit.phone; a reading of the real media queries needs a real mouse or real touch emulation. */
+  FM.tutorials.input = input;
 })(window.FM);

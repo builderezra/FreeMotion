@@ -16,6 +16,10 @@ window.FM = window.FM || {};
   let stageRO = null;                // ResizeObserver on #stage (desktop card anchor)
   let cueNav = null;                 // the ‹ n/N › strip shown on a caption track
   let capsBox = null, capsList = null;   // #984: the caption list inside the PC captions box (a caption track only)
+  /* #1255 TX2 (the new look's composer, see "TX2" below): this session is TX2's; the phone's style drawer; its open tab; the host of
+     the option sections (the drawer on a phone, the column on a computer); the computer's full-height column is up; the last keyboard
+     height measured (the drawer takes the keys' place at their height, so nothing above it moves) */
+  let tx2 = false, drawer = null, tx2Tab = 'font', tx2Body = null, tx2Col = false, kbSeen = 0;
 
   /* ---- which editor am I? --------------------------------------------------
    * PHONE: a full-screen takeover — toolbar on the top edge, field docked just under it (#439), the
@@ -148,6 +152,8 @@ window.FM = window.FM || {};
     updateCueNav();
     const l = layer(), box = (pop && popKind === 'extras') ? pop.querySelector('.cap-list') : null;
     if (box && l && FM.captionsEditor) FM.captionsEditor.mount(box, l);
+    const box2 = tx2Body ? tx2Body.querySelector('.cap-list') : null;   // #1255 TX2: the drawer's or the column's Captions list, the same way
+    if (box2 && l && FM.captionsEditor) FM.captionsEditor.mount(box2, l);
     refreshCaps();   // …and the PC captions box's own copy of the list (#984)
   }
   /* THE CAPTION LIST IN THE PC CAPTIONS BOX (#984). Drawn only while the editor sits in the Add menu's box — on the
@@ -226,6 +232,7 @@ window.FM = window.FM || {};
     const fb = bar.querySelector('.te-font-lbl'); if (fb) fb.textContent = fontLabel(l.fontFamily);
     const sb = bar.querySelector('.te-size-lbl'); if (sb) sb.textContent = Math.round(l.fontSize || 96);
     const sw = bar.querySelector('.te-swatch'); if (sw && FM._fillGet) sw.style.background = FM._fillGet(l);
+    if (tx2) tx2Sync();   // #1255 TX2: the option sections and the buttons' names follow the same change
   }
 
   function cycleAlign() {
@@ -562,7 +569,7 @@ window.FM = window.FM || {};
     const col = document.getElementById('inspector-panel');
     if (!active || !active.cap || !col) { document.body.classList.remove('te-cap-dock'); return null; }
     document.body.classList.add('te-cap-dock');   // the column shows (its contents do not) — measure the box it really has
-    const cr = col.getBoundingClientRect();
+    const cr = tx2 ? tx2CardRest(col, col.getBoundingClientRect()) : col.getBoundingClientRect();   // #1255 TX2: a card sliding in, where it comes to rest
     if (cr.width >= CAPDOCK_MIN_W && cr.height >= CAPDOCK_MIN_H && cr.bottom <= m.bottom + 1 && cr.top >= m.top - 1) return cr;
     document.body.classList.remove('te-cap-dock');
     return null;
@@ -592,11 +599,13 @@ window.FM = window.FM || {};
     if (!c && FM.captions.indexAt(l, FM.time) < 0) c = cues[0];
     if (c && FM.scrubTime) FM.scrubTime((l.start || 0) + c.start + Math.min(0.05, (c.end - c.start) / 2));
     const aa = popKind === 'extras';
+    const dr = tx2 && !!drawer;   // #1255 TX2: Detect speech pressed in the phone's drawer
     FM.textEdit.start(l.id);
     if (aa && active && active.cap && panel && bar && !panel.classList.contains('te-capdock')) {
       const b = bar.querySelector('.te-extras');
       if (b) openPop('extras', buildExtrasPop, b);
     }
+    if (dr && tx2 && active && active.cap && !isDesktop()) tx2DrawerOpen('captions');   // …opens again on Captions, where the list now is
   }
 
   function layoutDesktop(m) {
@@ -606,6 +615,8 @@ window.FM = window.FM || {};
     // mid-edit would otherwise leave a stale offset fighting the card's flex column.
     if (bar) bar.style.top = '';
     if (dock) { dock.style.bottom = ''; dock.style.top = ''; }
+    if (drawer) tx2DropDrawer();   // #1255 TX2: the phone's drawer is unstyled past 700 px (a phone turned to landscape): it goes
+    if (tx2 && tx2LayoutCol()) return;   // #1255 TX2 on a computer: the full-height text column in the S70 card's place
     const cd = capDockRect(m);
     if (cd) {
       const fresh = !panel.classList.contains('te-capdock');
@@ -689,6 +700,12 @@ window.FM = window.FM || {};
       return;
     }
     leaveCapDock();   // #984 is PC-only: a window dragged under 701px mid-edit takes the phone's own editor
+    if (tx2) {   // #1255 TX2 on a phone: ONE dock on the keys (or on the drawer that took their place)
+      tx2LayoutPhone(m);
+      positionPop();
+      if (FM.canvasEdit && FM.canvasEdit.update) FM.canvasEdit.update();
+      return;
+    }
     // iOS scrolls the whole page up when the keyboard opens, dragging position:fixed elements with it.
     // Re-pin the top toolbar to the top of the VISIBLE (visual) viewport, and the dock just above the
     // keyboard, so neither gets shoved off-screen.
@@ -855,6 +872,8 @@ window.FM = window.FM || {};
     if (panel && panel.parentElement) panel.parentElement.removeChild(panel);
     panel = null; bar = null; dock = null;
     input = null; cueNav = null; capsBox = null; capsList = null;
+    tx2 = false; drawer = null; tx2Body = null; tx2Col = false;   // #1255 TX2: the drawer and the column went with the panel
+    document.body.classList.remove('te-txcol-open');
     if (stageRO) { stageRO.disconnect(); stageRO = null; }
     // Drop the keyboard-lift — BOTH paddings. Leaving the inline padding-top behind would strand the
     // canvas hundreds of px down the stage for the rest of the session, long after the editor closed.
@@ -865,9 +884,448 @@ window.FM = window.FM || {};
     document.removeEventListener('pointerdown', onDocDown, true);
   }
 
+  /* ═══ #1255 TX2: THE NEW LOOK'S COMPOSER (1255-PICKS.md 3.9, rows 219, 220 with 193, and 223; boards text/TX2-dark-phone,
+     TX-REC-{light-phone,dark-desk,light-desk}, TF2-dark-phone, TF-REC-*, CQ2-dark-phone, CQ-REC-*) ═══════════════════════════════
+     Built by the editor's MODE, at every entry (the logger, 5 Dec): the new look on, in the Full editor, which is the shape page's own
+     question (inspector.js shapeIA2rOn, called through FM._fullLook, never copied). Every way into a text in the Full editor opens it
+     (Add, Text and Captions; the inspector's Customise Text and its page; a caption's words in a list; a cue on the timeline); no way
+     in the Simple editor does (Edit words, Edit lines, its Add text and Add a line, and Full's own panel under its Style), so Simple's
+     text keeps today's composer until a Simple window brings its own picks. With the look off nothing here runs: today's composer.
+       - A PHONE: ONE dock on the keys (the boards' .te-sheet: 106 px, the chrome with the strong hairline and 14 px top corners): the
+         tools row (Colour, Alignment, Font, Size, Aa, Done), then the field row. On a caption track the field row is CQ2's: the
+         previous cue, the field with Cue n / N inside it, the next cue, a new cue. ONE FLAG, FM.textEdit.tx2DockOnKeys (true), puts
+         it there; false puts it back where #439 put the field, under the top edge, off the band over the keys that iOS draws its own
+         strips on (the up / down / done bar, the predictive row), with the drawer still in the keys' place.
+         Aa swaps the keys for the styles: the keyboard goes down and the drawer takes its place at the keyboard's own height (the last
+         one measured; 291 on a 390 phone before the keys were ever up), so nothing above it moves. TF2's four tabs, exactly as
+         drawn: Font (the faces, Size and the alignment, the colours), Style, Animate, Captions. Font, Size and the colour button open
+         it on Font, where all four live; a tap in the field brings the keys back.
+       - A COMPUTER, while the S70 full-height card is up (a text chosen in the Full editor under the look): the full-height text
+         column in that card's place (TX-REC desk): TEXT and the layer's name with Done, the field, then every option open at once,
+         scrolling (TF-REC desk: no separate Aa sheet on a computer). A caption track keeps #984's captions box, which is that card's
+         box under the look (CQ-REC desk: the tools and the field head the captions column), drawn in the dock's two rows.
+     Style, Animate and Captions are today's rows (inspector.js buildTextExtras, CALLED, never copied), each sorted under its tab.
+     Every drawing is a fixed string; a font's and a layer's name go in by textContent. */
+  function tx2Mode() { return !!(FM._fullLook && FM._fullLook()); }   // the look on, in the Full editor (inspector.js shapeIA2rOn)
+  const TX2_PX_PT = 4;   // a Size drag: 4 px of finger per point
+  const TX2_SW = ['#ffffff', '#14110d', '#f2c14e', '#ff6b4a', '#e2509a', '#5aa9ff', '#48c78e'];   // TF2's colours, as drawn
+  const TX2_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+  const TX2_ICO = {
+    chev: TX2_SVG + ' class="te-chev" stroke-width="2"><path d="m7 10 5 5 5-5"/></svg>',
+    check: TX2_SVG + ' stroke-width="2.2"><path d="m5.5 12.5 4.2 4.2 8.8-9.4"/></svg>',
+    prev: TX2_SVG + ' stroke-width="1.9"><path d="m14 6.5-5.5 5.5 5.5 5.5"/></svg>',
+    next: TX2_SVG + ' stroke-width="1.9"><path d="m10 6.5 5.5 5.5-5.5 5.5"/></svg>',
+    add: TX2_SVG + ' stroke-width="1.9"><path d="M12 5.5v13M5.5 12h13"/></svg>'
+  };
+  /* the tools row as drawn: the pills' caret and Done's tick are drawings, and every button is named for a screen reader */
+  function tx2Dress(colorBtn, alignBtn, fontBtn, sizeBtn, extrasBtn, doneBtn) {
+    fontBtn.innerHTML = '<span class="te-font-lbl"></span>' + TX2_ICO.chev;
+    sizeBtn.innerHTML = '<span class="te-size-lbl"></span><span class="te-size-unit">pt</span>' + TX2_ICO.chev;
+    doneBtn.innerHTML = '<span class="te-done-in">' + TX2_ICO.check + '</span>';
+    colorBtn.setAttribute('aria-label', 'Colour');
+    alignBtn.setAttribute('aria-label', 'Alignment');
+    extrasBtn.setAttribute('aria-label', 'Text options (style, spacing, animation)');
+    doneBtn.setAttribute('aria-label', 'Done');
+  }
+  /* the computer's column head (TX-REC desk .tph): TEXT, the layer's name, and Done with its tick and its word */
+  function tx2Head(l) {
+    const h = elc('div', 'te-tx2-head');
+    const n = elc('span', 'te-tx2-n');
+    n.textContent = (l && l.name) || 'Text';   // his layer's name: text, never markup
+    const d = elc('button', 'te-tx2-done', '<span>' + TX2_ICO.check + 'Done</span>');
+    d.type = 'button'; d.setAttribute('aria-label', 'Done');
+    d.addEventListener('click', commit);
+    h.append(elc('span', 'te-tx2-k', 'Text'), n, d);
+    return h;
+  }
+  /* the field row: the field holds the words, and on a caption track Cue n / N (CQ2), with the previous cue, the next and a new one
+     either side of it. The same buttons and the same label as today's strip, moved: their own handlers come with them. */
+  function tx2Dock() {
+    if (!dock || !input) return;
+    const fld = elc('div', 'te-fld');
+    const lbl = cueNav ? cueNav.querySelector('.te-cue-lbl') : null;
+    const b = cueNav ? cueNav.querySelectorAll('.te-cue-btn') : [];
+    fld.appendChild(input);
+    if (lbl) fld.appendChild(lbl);
+    dock.textContent = '';
+    if (b.length === 3) {
+      [[b[0], TX2_ICO.prev, 'Previous cue'], [b[1], TX2_ICO.next, 'Next cue'], [b[2], TX2_ICO.add, 'New cue after this one']].forEach(x => { x[0].innerHTML = x[1]; x[0].setAttribute('aria-label', x[2]); });
+      dock.append(b[0], fld, b[1], b[2]);
+      cueNav = dock;   // updateCueNav finds the label inside the field
+    } else dock.appendChild(fld);
+    /* the keys stay up through a tap on a cue button (the strip's own guard, now the row's), and a tap on the field's edge types in it */
+    const keep = e => {
+      if (e.target === input) return;
+      e.preventDefault();
+      if (fld.contains(e.target)) { try { input.focus(); } catch (_) {} }
+    };
+    dock.addEventListener('pointerdown', keep);
+    dock.addEventListener('mousedown', keep);
+    input.addEventListener('focus', () => { if (drawer) { tx2DropDrawer(); onViewport(); } });   // the keys come back: the drawer goes
+  }
+  function tx2DropDrawer() {
+    if (!drawer) return;
+    if (drawer.parentElement) drawer.parentElement.removeChild(drawer);
+    drawer = null;
+    if (!tx2Col) tx2Body = null;
+    if (panel) panel.classList.remove('te-tx2-open');
+    const aa = bar && bar.querySelector('.te-extras');
+    if (aa) { aa.classList.remove('on'); aa.setAttribute('aria-expanded', 'false'); }
+  }
+  function tx2DrawerOpen(tab) {
+    if (!tx2 || !panel || isDesktop()) return;
+    if (tab) tx2Tab = tab;
+    if (!drawer) {
+      drawer = elc('div', 'te-tx2-drawer');
+      drawer.setAttribute('role', 'group'); drawer.setAttribute('aria-label', 'Text options');
+      /* the Aa sheet's own focus guard: a tap on a button keeps everything where it is, but a range, a select or a field takes the finger */
+      drawer.addEventListener('pointerdown', e => {
+        const t = e.target;
+        if (t && t.closest && t.closest('input, select, textarea')) return;
+        e.preventDefault();
+      });
+      panel.appendChild(drawer);
+      tx2Body = drawer;
+      tx2Build(drawer);
+    }
+    drawer.dataset.tab = tx2Tab;
+    panel.classList.add('te-tx2-open');
+    if (input && document.activeElement === input) input.blur();   // the keys go down; the drawer takes their place
+    tx2Sync();
+    onViewport();
+  }
+  function tx2DrawerClose() {
+    tx2DropDrawer();
+    if (input) { try { input.focus(); } catch (_) {} }   // in the tap's own call: iOS brings the keys back only then
+    onViewport();
+  }
+  /* a phone's Aa, Font, Size and colour buttons: true when the drawer took the tap. Aa opens it on the tab it was left on and
+     closes it; the other three open it on Font (font, size, alignment and colour are all there) and close it from Font. */
+  function tx2Tap(kind) {
+    if (!tx2 || !panel || isDesktop()) return false;
+    if (pop) closePop();
+    if (kind === 'extras') { if (drawer) tx2DrawerClose(); else tx2DrawerOpen(null); return true; }
+    if (drawer && tx2Tab === 'font') { tx2DrawerClose(); return true; }
+    tx2DrawerOpen('font');
+    return true;
+  }
+  function tx2Show(tab) {
+    tx2Tab = tab;
+    if (!drawer) return;
+    drawer.dataset.tab = tab;
+    drawer.scrollTop = 0;
+    tx2Sync();
+  }
+  function tx2Tabs() {
+    const row = elc('div', 'te-tx2-tabs');
+    row.setAttribute('role', 'tablist'); row.setAttribute('aria-label', 'Text options');
+    [['font', 'Font'], ['style', 'Style'], ['animate', 'Animate'], ['captions', 'Captions']].forEach(t => {
+      const b = elc('button', 'te-tx2-tab', t[1]);
+      b.type = 'button'; b.dataset.tab = t[0]; b.setAttribute('role', 'tab');
+      b.addEventListener('click', () => tx2Show(t[0]));
+      row.appendChild(b);
+    });
+    return row;
+  }
+  function tx2Sec(tab, name) {
+    const s = elc('div', 'te-tx2-sec');
+    s.dataset.tx2Tab = tab;
+    s.appendChild(elc('span', 'te-tx2-lbl', name));   // the column's small capitals; on a phone the tab says it
+    return s;
+  }
+  /* the sections, each tagged with its tab: Font (built here, as TF2 draws it), then Style, Animate and Captions, today's rows from
+     buildTextExtras sorted by where they start: the Animate row (its preset list), then the first captions part and all after it */
+  function tx2Build(host) {
+    const l = layer(); if (!l || !host) return;
+    const top = host.scrollTop;
+    host.textContent = '';
+    if (host === drawer) host.appendChild(tx2Tabs());
+    const font = tx2Sec('font', 'Font');
+    tx2Faces(font);
+    tx2SizeRow(font);
+    tx2Colours(font);
+    host.appendChild(font);
+    if (FM._textExtras) {
+      const tmp = document.createElement('div');
+      FM._textExtras(l, tmp, tx2Rebuild);   // a control that changes the rows (Animate's preset) builds these sections again
+      const sec = { style: tx2Sec('style', 'Style'), animate: tx2Sec('animate', 'Animate'), captions: tx2Sec('captions', 'Captions') };
+      let tab = 'style';
+      Array.from(tmp.children).forEach(ch => {
+        if (tab === 'style' && ch.querySelector && ch.querySelector('select option[value="fade-up"]')) tab = 'animate';
+        if (/(^|\s)cap-/.test(String(ch.className || ''))) tab = 'captions';
+        sec[tab].appendChild(ch);
+      });
+      tx2By(sec.animate);
+      tx2Cards(sec.style); tx2Cards(sec.animate);
+      host.append(sec.style, sec.animate, sec.captions);
+    }
+    if (host === drawer) host.dataset.tab = tx2Tab;
+    host.scrollTop = top;
+    tx2Sync();
+  }
+  function tx2Rebuild() { if (tx2Body && tx2Body.isConnected) tx2Build(tx2Body); }
+  /* Style's Spacing, Line height and Curve, and Animate's Duration in, Stagger and Fade out, as TF-REC desk's .dv3: three value cards in
+     one row, each its name, its number and the ruler made narrow. The rows are today's own (rangeRow: the same tickStrip, the same box
+     you type in), only gathered under one wrapper; text-compose.css lays them out as cards on a phone and from 1100 px, and on the card
+     too narrow for three (701 to 1099 px) the wrapper is not drawn at all, so the rows stack as they always have. Only a set of exactly
+     three is gathered: any other count stays stacked */
+  function tx2Cards(sec) {
+    const rows = Array.from(sec.children).filter(ch => ch.classList && ch.classList.contains('prop-wrap') && ch.querySelector(':scope > .prop-row--scrub > .fx-scrub'));
+    if (rows.length !== 3) return;
+    const g = elc('div', 'te-tx2-dv3');
+    sec.insertBefore(g, rows[0]);
+    rows.forEach(r => { r.classList.add('te-tx2-card'); g.appendChild(r); });
+  }
+  /* By as TF2 draws it (TF-REC desk): Character, Word and Line as three segments, the chosen one a paper chip in Dark and an ink chip
+     in Light (the logger, 5 Dec). The app has exactly those three units, so no list is needed. The segments drive today's own By list
+     (its value, then its own change), which stays in the row unseen, so what By does is still decided in one place */
+  function tx2By(sec) {
+    const opt = sec.querySelector('select option[value="word"]'), sel = opt && opt.parentNode;
+    if (!sel || sel.tagName !== 'SELECT' || !sel.parentNode) return;
+    const seg = elc('div', 'te-tx2-by');
+    seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'By');
+    Array.from(sel.options).forEach(o => {
+      const b = elc('button', 'te-tx2-byb');
+      b.type = 'button'; b.dataset.v = o.value; b.textContent = o.textContent; b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => {
+        if (sel.value !== o.value) { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+        tx2Sync();
+      });
+      seg.appendChild(b);
+    });
+    sel.classList.add('te-tx2-gone'); sel.setAttribute('aria-hidden', 'true'); sel.tabIndex = -1;
+    sel.parentNode.classList.add('te-tx2-byrow');
+    sel.parentNode.appendChild(seg);
+  }
+  /* the computer's captions box (CQ-REC desk .cbg): Caption background, a 44 px row with its switch under the list; the layer's own
+     captionBg (the plate the compositor draws behind a caption), the same setting as the Caption background row of buildTextExtras */
+  function tx2CapBg(box) {
+    const b = elc('button', 'te-tx2-cbg', '<span class="te-tx2-cbg-t">Caption background</span><span class="te-tx2-tg" aria-hidden="true"></span>');
+    b.type = 'button'; b.setAttribute('role', 'switch');
+    b.addEventListener('click', () => {
+      const ly = layer(); if (!ly) return;
+      ly.captionBg = !ly.captionBg;
+      FM.requestRender();
+      if (FM.history) FM.history.commit();
+      tx2Sync();
+    });
+    box.appendChild(b);
+  }
+  function tx2Faces(sec) {
+    const strip = elc('div', 'te-tx2-fonts');
+    strip.setAttribute('role', 'radiogroup'); strip.setAttribute('aria-label', 'Font');
+    const add = (css, name) => {
+      const b = elc('button', 'te-tx2-face');
+      b.type = 'button'; b.dataset.css = css; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', name);
+      const ab = elc('span', 'te-tx2-abc'); ab.textContent = 'Abc'; ab.style.fontFamily = css;
+      const nm = elc('span', 'te-tx2-nm'); nm.textContent = name;   // an imported font's name is his: text, never markup
+      b.append(ab, nm);
+      b.addEventListener('click', () => { const ly = layer(); if (!ly) return; ly.fontFamily = css; FM.requestRender(); updateBarLabels(); });
+      strip.appendChild(b);
+    };
+    // Settings, Show system fonts: off = only the fonts he imported (as buildFontRail)
+    const showSystem = !FM.settings || FM.settings.get('systemFonts') !== false;
+    if (showSystem) FONTS.forEach(css => add(css, css.split(',')[0].trim()));
+    (FM.fonts ? FM.fonts.list() : []).forEach(f => add(f.css, f.name));
+    const imp = elc('button', 'te-tx2-face te-tx2-imp', TX2_ICO.add + '<span class="te-tx2-nm">Import</span>');
+    imp.type = 'button'; imp.setAttribute('aria-label', 'Import a font');
+    imp.addEventListener('click', () => { if (!FM.fonts) return; FM.fonts.pick(rec => { const ly = layer(); if (!ly || !rec) return; ly.fontFamily = rec.css; FM.requestRender(); updateBarLabels(); tx2Rebuild(); }); });
+    strip.appendChild(imp);
+    sec.appendChild(strip);
+    // the chosen face in view where the strip scrolls sideways (a phone), without scrolling anything else
+    requestAnimationFrame(() => {
+      const on = strip.querySelector('.te-tx2-face.on');
+      if (on && strip.scrollWidth > strip.clientWidth + 1) strip.scrollLeft = Math.max(0, on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2);
+    });
+  }
+  /* Size as TF2 draws it, a drag value: a tick ruler dragged sideways under the vermilion notch (dragged left, the bigger numbers
+     come under it), the arrow keys a point (Shift, ten); then the alignment's three */
+  function tx2SizeRow(sec) {
+    const row = elc('div', 'te-tx2-r2');
+    const dv = elc('div', 'te-tx2-dv', '<span class="te-tx2-dl">Size</span><span class="te-tx2-dn"><b></b><small>pt</small></span><span class="te-tx2-rl"></span><i class="te-tx2-dm"></i>');
+    dv.tabIndex = 0;
+    dv.setAttribute('role', 'slider'); dv.setAttribute('aria-label', 'Size'); dv.setAttribute('aria-valuemin', '8'); dv.setAttribute('aria-valuemax', '400');
+    const set = v => { const ly = layer(); if (!ly) return; ly.fontSize = Math.max(8, Math.min(400, Math.round(v))); FM.requestRender(); updateBarLabels(); };
+    let pid = null, x0 = 0, v0 = 0;
+    dv.addEventListener('pointerdown', e => {
+      const ly = layer(); if (!ly) return;
+      pid = e.pointerId; x0 = e.clientX; v0 = Math.round(ly.fontSize || 96);
+      try { dv.setPointerCapture(pid); } catch (_) {}
+      dv.classList.add('on');
+    });
+    dv.addEventListener('pointermove', e => { if (e.pointerId === pid) set(v0 - (e.clientX - x0) / TX2_PX_PT); });
+    const end = e => { if (e.pointerId !== pid) return; pid = null; dv.classList.remove('on'); };
+    dv.addEventListener('pointerup', end);
+    dv.addEventListener('pointercancel', end);
+    dv.addEventListener('keydown', e => {
+      const d = (e.key === 'ArrowRight' || e.key === 'ArrowUp') ? 1 : (e.key === 'ArrowLeft' || e.key === 'ArrowDown') ? -1 : 0;
+      const ly = layer(); if (!d || !ly) return;
+      e.preventDefault(); e.stopPropagation();
+      set((ly.fontSize || 96) + d * (e.shiftKey ? 10 : 1));
+    });
+    const seg = elc('div', 'te-tx2-seg');
+    seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Alignment');
+    [['left', 'Align left'], ['center', 'Align centre'], ['right', 'Align right']].forEach(a => {
+      const b = elc('button', '', ALIGN_ICON[a[0]]);
+      b.type = 'button'; b.dataset.align = a[0]; b.setAttribute('role', 'radio'); b.setAttribute('aria-label', a[1]);
+      b.addEventListener('click', () => { const ly = layer(); if (!ly) return; ly.align = a[0]; FM.requestRender(); updateBarLabels(); });
+      seg.appendChild(b);
+    });
+    row.append(dv, seg);
+    sec.appendChild(row);
+  }
+  /* TF2's colours: seven swatches, 44 px buttons round 28 px dots, and the value; a tap on the value opens today's whole colour picker
+     under the row (any colour, the eyedropper) and closes it */
+  function tx2Colours(sec) {
+    sec.appendChild(elc('span', 'te-tx2-lbl', 'Colour'));
+    const row = elc('div', 'te-tx2-sw');
+    row.setAttribute('role', 'radiogroup'); row.setAttribute('aria-label', 'Colour');
+    TX2_SW.forEach(c => {
+      const b = elc('button', 'te-tx2-swt');
+      b.type = 'button'; b.dataset.c = c; b.style.setProperty('--c', c); b.setAttribute('role', 'radio'); b.setAttribute('aria-label', 'Colour ' + c);
+      b.addEventListener('click', () => { const ly = layer(); if (!ly || !FM._fillSet) return; FM._fillSet(ly, c); FM.requestRender(); updateBarLabels(); });
+      row.appendChild(b);
+    });
+    const hex = elc('button', 'te-tx2-hex');
+    hex.type = 'button'; hex.setAttribute('aria-label', 'Colour value'); hex.setAttribute('aria-expanded', 'false');
+    hex.addEventListener('click', () => {
+      const open = sec.querySelector(':scope > .te-tx2-more');
+      if (open) { open.remove(); hex.setAttribute('aria-expanded', 'false'); return; }
+      if (!FM._colorField || !FM._fillGet || !FM._fillSet) return;
+      const wrap = elc('div', 'te-tx2-more');
+      // the layer read FRESH on each read and write, as buildColorPop does: an undo swaps FM.scene.layers under an open picker
+      wrap.appendChild(FM._colorField(() => { const c = layer(); return c ? FM._fillGet(c) : '#ffffff'; }, v => { const c = layer(); if (c) FM._fillSet(c, v); }));
+      wrap.addEventListener('input', updateBarLabels);
+      wrap.addEventListener('click', () => setTimeout(updateBarLabels, 0));
+      sec.appendChild(wrap);
+      hex.setAttribute('aria-expanded', 'true');
+    });
+    row.appendChild(hex);
+    sec.appendChild(row);
+  }
+  /* everything the sections and the tools row show, from the layer as it is now */
+  function tx2Sync() {
+    const l = layer(); if (!l) return;
+    if (bar) {
+      const fb = bar.querySelector('.te-font'), sb = bar.querySelector('.te-size'), aa = bar.querySelector('.te-extras');
+      if (fb) fb.setAttribute('aria-label', 'Font: ' + fontLabel(l.fontFamily));
+      if (sb) sb.setAttribute('aria-label', 'Size: ' + Math.round(l.fontSize || 96) + ' pt');
+      if (aa) { aa.classList.toggle('on', !!drawer); aa.setAttribute('aria-expanded', String(!!drawer)); }
+    }
+    const cb = panel && panel.querySelector('.te-tx2-cbg');   // the computer's captions box: Caption background's switch
+    if (cb) cb.setAttribute('aria-checked', String(!!l.captionBg));
+    const host = tx2Body; if (!host) return;
+    const unit = (l.textAnim && l.textAnim.unit) || 'char';
+    host.querySelectorAll('.te-tx2-byb').forEach(b => { const on = b.dataset.v === unit; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    const fam = l.fontFamily || FONTS[0];
+    host.querySelectorAll('.te-tx2-face[data-css]').forEach(b => { const on = b.dataset.css === fam; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    const v = Math.round(l.fontSize || 96), dv = host.querySelector('.te-tx2-dv');
+    if (dv) {
+      const n = dv.querySelector('.te-tx2-dn > b'); if (n) n.textContent = String(v);
+      dv.setAttribute('aria-valuenow', String(v)); dv.setAttribute('aria-valuetext', v + ' pt');
+      dv.style.setProperty('--ro', ((((-v * TX2_PX_PT) % 35) + 35) % 35) + 'px');   // the ticks move with the value, as the finger does
+    }
+    const a = l.align || 'left';
+    host.querySelectorAll('.te-tx2-seg > button').forEach(b => { const on = b.dataset.align === a; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    let f = FM._fillGet ? String(FM._fillGet(l) || '').trim().toLowerCase() : '';
+    if (/^#[0-9a-f]{3}$/.test(f)) f = '#' + f[1] + f[1] + f[2] + f[2] + f[3] + f[3];
+    const hx = /^#[0-9a-f]{6}$/.test(f) ? f : '';
+    host.querySelectorAll('.te-tx2-swt').forEach(b => { const on = !!hx && b.dataset.c === hx; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    const hb = host.querySelector('.te-tx2-hex'); if (hb) hb.textContent = hx ? hx.toUpperCase() : '—';
+    host.querySelectorAll('.te-tx2-tab').forEach(b => { const on = b.dataset.tab === tx2Tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  }
+  /* A PHONE: with the one flag on (FM.textEdit.tx2DockOnKeys), the dock's foot on the keys' top edge, or on the screen's foot under the
+     drawer that took their place; with it off, #439's place, the two rows under the visible top edge, and the drawer alone in the keys'
+     place. The picture between them with the takeover's own clamps (MIN_PREVIEW survives) and its own border-box invariant (#stage's
+     height is its grid track's, so neither padding feeds back on itself) */
+  function tx2LayoutPhone(m) {
+    if (!panel) return;
+    if (tx2Col) tx2ColSet(false);
+    const onKeys = FM.textEdit.tx2DockOnKeys !== false && m.has;   // no visualViewport: the keys cannot be measured, so the top place
+    panel.classList.toggle('te-tx2-top', !onKeys);
+    if (!drawer && m.fixedBottom > 150) kbSeen = Math.round(m.fixedBottom);   // the keys' height, while they are up
+    const dh = drawer ? Math.round(kbSeen > 150 ? kbSeen : Math.min(291, Math.max(220, m.layoutH * 0.345))) : 0;
+    if (drawer) drawer.style.height = dh + 'px';
+    /* the foot: the keys' top edge (the visible window's foot, in layout y); with the drawer open, the screen's own foot, so nothing
+       moves while the keys slide away under the drawer (a field INSIDE the drawer that brings the keys up puts the drawer on them
+       instead, so that field is never under them) */
+    const inDrawer = !!drawer && drawer.contains(document.activeElement);
+    const foot = (drawer && !inDrawer) ? m.layoutH : m.bottom;
+    panel.classList.toggle('te-tx2-foot', onKeys && !drawer && m.fixedBottom < 40);   // no keys up: the dock keeps clear of the home bar
+    panel.style.left = ''; panel.style.width = ''; panel.style.height = ''; panel.style.bottom = 'auto';
+    let above = 0, below = 0;   // what stands over the picture from the visible top, and under it from the foot
+    if (onKeys) {
+      below = Math.round(panel.getBoundingClientRect().height);   // the dock, with the drawer as its third row
+      panel.style.top = Math.round(foot - below) + 'px';
+    } else {
+      panel.style.top = Math.round(m.top) + 'px';
+      if (drawer) { drawer.style.top = Math.round(foot - dh) + 'px'; below = dh; }   // fixed on its own: not part of the dock's height
+      above = Math.round(panel.getBoundingClientRect().height);
+    }
+    FM.screen.unscroll();
+    const stage = document.getElementById('stage');
+    if (stage) {
+      const r = stage.getBoundingClientRect();
+      const topPad = Math.min(FM.screen.padTop(r, above + 12, m), Math.max(0, r.height - MIN_PREVIEW));
+      const room = Math.max(0, r.height - topPad - MIN_PREVIEW);
+      stage.style.paddingTop = topPad + 'px';
+      stage.style.paddingBottom = Math.min(Math.max(0, Math.round(r.bottom - (foot - below - 12))), room) + 'px';
+    }
+  }
+  /* A COMPUTER: the column wants the S70 card up (FM.inspector._full: a text chosen in the Full editor under the look, 701 px and up),
+     and a session that is not a caption track's (that one keeps #984's captions box, which is the same card's box) */
+  function tx2CardUp() { return !!(FM.inspector && FM.inspector._full && FM.inspector._full.on && FM.inspector._full.on()); }
+  /* the card's box AT REST, for #984's captions box (capDockRect), which takes the card's box. With nothing chosen, Add, Captions chooses
+     the new track and the card slides in from the left (inspector.js fullSlide, 320 ms); the stage's resize laid the box out on the
+     slide's first frame and nothing measured it again, so the box stood off the window's left edge (the run phase's picture at 1280 x 800:
+     its left at -329 px, the card's own box then 341 px short of its place). The slide's own move is taken back: the box stands where
+     the card comes to rest, from its first frame */
+  function tx2CardRest(col, r) {
+    const sliding = !!(col.getAnimations && col.getAnimations().some(a => a.id === 'insp-full-panel' && a.playState !== 'finished' && a.playState !== 'idle'));
+    const t = sliding ? getComputedStyle(col).transform : 'none';
+    if (!t || t === 'none') return r;
+    let x = null;
+    try { x = new DOMMatrixReadOnly(t); } catch (e) { return r; }
+    if (!x.is2D || x.a !== 1 || x.b !== 0 || x.c !== 0 || x.d !== 1) return r;   // only a plain move is taken back
+    return { left: r.left - x.e, right: r.right - x.e, top: r.top - x.f, bottom: r.bottom - x.f, width: r.width, height: r.height };
+  }
+  function tx2ColWanted() { return !!(tx2 && active && !active.cap && isDesktop() && tx2CardUp()); }
+  function tx2LayoutCol() {
+    const want = tx2ColWanted();
+    if (want !== tx2Col) tx2ColSet(want);
+    if (!want) return false;
+    leaveCapDock();
+    panel.classList.remove('te-docked');
+    panel.style.left = ''; panel.style.top = ''; panel.style.width = ''; panel.style.height = ''; panel.style.bottom = '';
+    const stage = document.getElementById('stage');
+    if (stage) { stage.style.paddingTop = ''; stage.style.paddingBottom = ''; }   // the picture keeps every pixel: the column is beside it
+    return true;
+  }
+  function tx2ColSet(on) {
+    tx2Col = on;
+    if (!panel) return;
+    panel.classList.toggle('te-txcol', on);
+    document.body.classList.toggle('te-txcol-open', on);
+    const old = panel.querySelector(':scope > .te-tx2-col');
+    if (old) old.remove();
+    if (on) {
+      tx2DropDrawer();
+      const col = elc('div', 'te-tx2-col');
+      col.setAttribute('role', 'group'); col.setAttribute('aria-label', 'Text options');
+      panel.appendChild(col);
+      tx2Body = col;
+      tx2Build(col);
+    } else if (!drawer) tx2Body = null;
+  }
+
   FM.textEdit = {
     isActive() { return !!active; },
     layerId() { return active ? active.layerId : null; },
+    /* #1255 TX2 · THE ONE FLAG for where a phone's dock stands (the logger, 5 Dec). true: on the keys, as TX2 draws it. false: under
+       the top edge, where #439 put the field because iOS draws its own strips (the up / down / done bar, the predictive row) over the
+       band above the keys, where no script can see them. If his iPhone shows either over the dock, this one word is the fix. Read at
+       every layout, so a change takes effect at the next one. */
+    tx2DockOnKeys: true,
     start(layerId, opts) {
       opts = opts || {};
       const l = FM.scene.layers.find(x => x.id === layerId);
@@ -889,6 +1347,8 @@ window.FM = window.FM || {};
       // bottom edges. On desktop it is the card that holds them as two rows.
       panel = elc('div', 'te-panel');
       document.body.appendChild(panel);
+      tx2 = tx2Mode();   // #1255 TX2: the new look's composer, by the editor's mode (the look on, in the Full editor), at every entry
+      if (tx2) panel.classList.add('te-tx2');
 
       // ---- top toolbar: Colour · Align · Font · Size · Aa · Done ----
       bar = elc('div', 'te-bar');
@@ -906,12 +1366,14 @@ window.FM = window.FM || {};
          first; if that is not what he meant it is one word here. Recorded in REQUESTS 440 either way.
          Nothing else moves: Done stays in the far corner, which is where every commit in this app is. */
       bar.append(colorBtn, alignBtn, fontBtn, sizeBtn, extrasBtn, doneBtn);
+      if (tx2) { tx2Dress(colorBtn, alignBtn, fontBtn, sizeBtn, extrasBtn, doneBtn); panel.appendChild(tx2Head(l)); }   // #1255 TX2: as drawn; the computer's column head
       panel.appendChild(bar);
       alignBtn.addEventListener('click', () => { closePop(); cycleAlign(); });
-      fontBtn.addEventListener('click', () => openPop('font', buildFontRail, fontBtn));
-      sizeBtn.addEventListener('click', () => openPop('size', buildSizePop, sizeBtn));
-      colorBtn.addEventListener('click', () => openPop('color', buildColorPop, colorBtn));
-      extrasBtn.addEventListener('click', () => openPop('extras', buildExtrasPop, extrasBtn));
+      // #1255 TX2: on a phone Font, Size, the colour and Aa open the style drawer in the keys' place (tx2Tap); otherwise today's sheets
+      fontBtn.addEventListener('click', () => { if (!tx2Tap('font')) openPop('font', buildFontRail, fontBtn); });
+      sizeBtn.addEventListener('click', () => { if (!tx2Tap('size')) openPop('size', buildSizePop, sizeBtn); });
+      colorBtn.addEventListener('click', () => { if (!tx2Tap('color')) openPop('color', buildColorPop, colorBtn); });
+      extrasBtn.addEventListener('click', () => { if (!tx2Tap('extras')) openPop('extras', buildExtrasPop, extrasBtn); });
       // Guard so tapping a bar button doesn't blur the field and dismiss the keyboard mid-edit.
       // POINTERDOWN as well as mousedown: on iOS the blur is already under way by the time a synthetic
       // mousedown arrives, so guarding only that let every tap on Align / Font / Size / Colour close
@@ -968,6 +1430,8 @@ window.FM = window.FM || {};
         // redrawing then would move the row out from under it.
         panel.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') refreshCaps(); });
       }
+      if (tx2) tx2Dock();   // #1255 TX2 / CQ2: the field row (the field, with Cue n / N inside it on a caption track)
+      if (tx2 && capsBox) tx2CapBg(capsBox);   // …and the computer's captions box ends with Caption background (CQ-REC desk)
       input.addEventListener('input', onInput);
       input.addEventListener('keydown', e => {
         e.stopPropagation();
@@ -1004,6 +1468,9 @@ window.FM = window.FM || {};
       updateBarLabels();
       updateCueNav();
       onViewport();
+      /* #1255 TX2 on a computer: Add, Text chooses the new layer in the same task, and the S70 card answers that choice in a microtask
+         (inspector.js fullAsk), after this layout ran; once it is up the column takes its place (the stage's own resize also asks) */
+      if (tx2) Promise.resolve().then(() => { if (active && tx2 && isDesktop() && tx2ColWanted() !== tx2Col) onViewport(); });
       input.focus();
       if (opts.selectAll) input.select();
       else { const n = input.value.length; try { input.setSelectionRange(n, n); } catch (_) {} }
@@ -1051,6 +1518,7 @@ window.FM = window.FM || {};
       updateBarLabels();
       updateCueNav();
       refreshCaps();   // #984: every caption is a new object after a restore — the box's rows must be the restored ones
+      if (tx2) tx2Rebuild();   // #1255 TX2: its Style / Animate rows hold the layer object, and a restore made every layer new
     },
     // The Aa sheet's caption list changed (✕, a new Start or End, + Add cue, Detect speech): the n / N label follows.
     cuesChanged() {

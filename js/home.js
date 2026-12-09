@@ -4179,6 +4179,7 @@ window.FM = window.FM || {};
     dlg.querySelectorAll('.hm-bg-sw').forEach(b => { const on = b.dataset.bg === npBg; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     const s = npCompute();
     npEl('hm-new-size').textContent = s.w + ' × ' + s.h + '  ·  ' + npFps() + ' fps';
+    npK3Sync();   // #1255 K3: the new look's sheet follows every change (nothing while the look is off)
   }
   /* Canvas presets saved in the editor (queue 183) offered here, which is the only place they are
      actually worth anything — the point of saving a canvas setup is starting the NEXT project from
@@ -4252,6 +4253,13 @@ window.FM = window.FM || {};
     return a;
   }
   const npBox = (l, t, w, h, r) => ({ left: l + 'px', top: t + 'px', width: w + 'px', height: h + 'px', borderRadius: r });
+  /* #1255 K3, THE LOGGER'S RULING (8 Dec): ON A COMPUTER THE + STAYS STILL. The +'s turn below was drawn for the round + that rests
+     centred at the foot (translateX(-50%) is its resting place, so it turns where it stands into an ×). Under the new look a
+     computer's + is the word pill in Home's bar instead (tools/look/layout/pc-home.css: a key in the bar's grid, not fixed), and the
+     same frames tipped the whole "+ New project" over and slid it left by half its width while the dialog was up; K-REC-dark-desk
+     draws it still. So only a + fixed at the foot turns (a phone's, and every + with the look off); the pill keeps its box and its
+     transform, and the ring still pulses out from it. Read from the + as it is laid out, never from the screen's width. */
+  function npOrbTurns(orb) { return getComputedStyle(orb).position === 'fixed'; }
   function npFxC(f, dlg, card) {
     const O = f.O;
     const ox = O.left + O.width / 2, oy = O.top + O.height / 2;
@@ -4282,12 +4290,19 @@ window.FM = window.FM || {};
     ring.setAttribute('aria-hidden', 'true');
     ring.style.cssText = 'position:fixed;pointer-events:none;border-radius:50%;z-index:211;padding:3px;box-sizing:border-box;background:' + f.orbPaint +
       ';-webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;filter:drop-shadow(0 0 10px rgba(127,212,255,.7));';
+    /* #1255 K3, THE LOGGER'S RULING (8 Dec): UNDER THE NEW LOOK THE RING IS THE +'S OWN COLOUR. The paint above is the +'s
+       background image (the orb's gradient), and the look's + is a flat colour with no image, so under the look the ring was a
+       transparent line on every device and only the dim's circle showed. So there its line is the +'s colour as laid out, read
+       as the ring starts (Dark, Light and any later theme follow), with no glow: the look draws none, only flat colour and
+       hairlines. The 3 px line, the timing and the fade are #947's own; with the look off this line does nothing (the orb's
+       gradient and its glow, as before). */
+    if (lookOn()) { ring.style.background = getComputedStyle(f.orb).backgroundColor; ring.style.filter = 'none'; }
     document.body.appendChild(ring);
     f.nodes.push(ring);
     const R = rad => npBox(ox - rad, oy - rad, rad * 2, rad * 2, '50%');
     f.anims.push(npKf(ring, [Object.assign(R(29), { opacity: 1 }), Object.assign(R(far * .62), { opacity: .9, offset: .45 }), Object.assign(R(far), { opacity: 0, offset: .62 }), Object.assign(R(far), { opacity: 0 })], 'ring', { easing: 'cubic-bezier(.3,0,.2,1)' }));
     f.anims.push(npKf(card, [{ opacity: 0, transform: 'translateY(90px) scale(.92)' }, { opacity: 0, transform: 'translateY(90px) scale(.92)', offset: .22 }, { opacity: 1, transform: 'translateY(-8px) scale(1.01)', offset: .7 }, { opacity: 1, transform: 'none' }], 'card', { easing: 'cubic-bezier(.3,0,.3,1)' }));
-    f.orbAnims = [npKf(f.orb, [{ transform: 'translateX(-50%) rotate(0deg)' }, { transform: 'translateX(-50%) rotate(135deg)', offset: .5 }, { transform: 'translateX(-50%) rotate(135deg)' }], 'button', { easing: 'cubic-bezier(.3,0,.2,1)' })];
+    f.orbAnims = npOrbTurns(f.orb) ? [npKf(f.orb, [{ transform: 'translateX(-50%) rotate(0deg)' }, { transform: 'translateX(-50%) rotate(135deg)', offset: .5 }, { transform: 'translateX(-50%) rotate(135deg)' }], 'button', { easing: 'cubic-bezier(.3,0,.2,1)' })] : [];
     npFxStagger(f, card, .45);
   }
   function npEntrance(dlg, orb, O) {
@@ -4306,6 +4321,153 @@ window.FM = window.FM || {};
     const dlg = document.getElementById('hm-dialog');
     if (dlg && !dlg.classList.contains('hidden')) dlg.classList.add('hidden');
     if (dlg) FM.modalFocus(dlg, null);
+  }
+
+  /* ═══ #1255 K3: NEW PROJECT AS ONE SHORT SHEET, IN THE NEW LOOK (his pick, 1255-PICKS.md row 101, FINAL: "K3 is good.") ═══════
+     Boards: create/K3-dark-phone, create/K-REC-light-phone, create/K-REC-dark-desk, create/K-REC-light-desk. ONLY while the look is
+     on (lookOn()), built each time the dialog opens and taken away again whenever it is hidden (any route: Create, Cancel, the ×,
+     Escape, the backdrop, Home closing) or the look goes off, so with the look off the dialog is today's to the element.
+     ON A PHONE (up to 700 px) a sheet from the bottom: the handle; Cancel and the title in a 52 px head; the canvas's own shape (a
+     72 x 96 preview on the chosen ground) beside the name and the Canvas line; the six aspect tiles in ONE row that scrolls sideways
+     (the Custom tile keeps "Auto adjusts", his 15:28); then ONE line that folds size, rate and background ("Size, rate, background"
+     over what is chosen) with Change; and at the foot the Simple or Full switch beside Create. ON A COMPUTER a 480 px dialog in the
+     middle: the title and an × in a 60 px head, the same body, and at its foot the switch, Esc, Cancel and Create; Escape, Cancel and
+     the × close it (Escape is today's own: dlgEsc). Change opens every option as today: Resolution and Frame rate as rows of buttons
+     that set the same selects (so npUpdate and Create read them as before), Custom… for any other rate, and Background's swatches.
+     It opens on 60 fps under the look (a project made with the look off keeps today's default, the rate he last used).
+     NOTHING OF TODAY'S MOVES BUT THE TWO ROWS OF ASPECT TILES, which go into one scrolling row while the sheet is up and back after:
+     the title, Cancel, Create and the Editor switch keep their places in the page, and tools/look/layout/home-create.css lays them
+     out. Its words are fixed strings and the selects' own option names (textContent); nothing he typed goes in. */
+  let np3 = null;   // the sheet's own parts while it is up: { card, rows, nodes, open, pvIn, chips, sum, sumV, sumCh, res, fps, fpsB }
+  function np3Build() {
+    const card = document.querySelector('#hm-dialog > .hm-dlg-card'), scroll = card && card.querySelector(':scope > .hm-dlg-scroll');
+    const acts = card && card.querySelector(':scope > .hm-dlg-actions'), cancel = npEl('hm-cancel'), res = npEl('hm-new-res'), fsel = npEl('hm-new-fps');
+    const rows = scroll ? Array.prototype.slice.call(scroll.querySelectorAll(':scope > .hm-aspects')) : [];
+    const resRow = npEl('hm-new-res-row'), fRow = fsel && fsel.closest('.hm-fld');
+    if (!card || !scroll || !acts || !cancel || !res || !fsel || !rows.length || !resRow || !fRow || fRow.parentNode !== scroll) return;
+    const o = np3 = { card: card, rows: rows, nodes: [], open: false };
+    const add = (n, parent, before) => { parent.insertBefore(n, before || null); o.nodes.push(n); return n; };
+    const hide = n => { n.setAttribute('aria-hidden', 'true'); return n; };
+    card.classList.add('np3');
+    add(hide(el('span', 'np3-grab')), card, card.firstChild);                       // a phone's handle
+    const x = el('button', 'np3-x'); x.type = 'button'; x.setAttribute('aria-label', 'Cancel');   // a computer's ×
+    x.appendChild(hxSvg(['M7 7l10 10M17 7 7 17'], 'np3-ic'));
+    x.addEventListener('click', npDismiss);
+    add(x, card, scroll);
+    const esc = hide(el('span', 'np3-esc')); esc.appendChild(el('kbd', null, 'Esc'));   // a computer's reminder that Escape closes it
+    add(esc, acts, cancel);
+    const pv = hide(el('span', 'np3-pv')); o.pvIn = pv.appendChild(el('i'));
+    add(pv, scroll, scroll.firstChild);
+    const chips = o.chips = el('div', 'np3-chips');
+    chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Aspect ratio');
+    add(chips, scroll, rows[0]);
+    rows.forEach(r => chips.appendChild(r));
+    const sum = o.sum = el('button', 'np3-sum'); sum.type = 'button'; sum.setAttribute('aria-expanded', 'false');
+    const tx = el('span', 'np3-tx'); tx.appendChild(el('span', 'np3-k', 'Size, rate, background')); o.sumV = tx.appendChild(el('span', 'np3-v'));
+    const ch = el('span', 'np3-ch'); o.sumCh = ch.appendChild(el('span', null, 'Change')); ch.appendChild(hxSvg(['M7 10l5 5 5-5'], 'np3-ic'));
+    sum.append(tx, ch);
+    sum.addEventListener('click', () => np3Fold(!o.open));
+    add(sum, scroll, resRow);
+    const pick = (sel, v) => { sel.value = v; sel.dispatchEvent(new Event('change')); };   // the select's own change: npUpdate, as a pick there
+    const segOf = (label, cls) => { const s = el('div', cls); s.setAttribute('role', 'group'); s.setAttribute('aria-label', label); return s; };
+    o.res = el('div', 'np3-row np3-res');
+    o.res.appendChild(el('div', 'np3-fl', 'Resolution'));
+    const rs = o.res.appendChild(segOf('Resolution', 'np3-seg'));
+    Array.prototype.forEach.call(res.options, op => {
+      const b = el('button'); b.type = 'button'; b.dataset.v = op.value;
+      b.setAttribute('aria-label', op.textContent);   // its full name for a screen reader, whichever form the row draws
+      b.appendChild(np3ResName(op.textContent));
+      b.addEventListener('click', () => pick(res, op.value));
+      rs.appendChild(b);
+    });
+    add(o.res, scroll, resRow);
+    o.fps = el('div', 'np3-row np3-fps');
+    const fl = o.fps.appendChild(el('div', 'np3-fl')); fl.appendChild(el('span', null, 'Frame rate')); o.fpsB = fl.appendChild(el('b'));
+    const fr = o.fps.appendChild(el('div', 'np3-fpsrow')), fs = fr.appendChild(segOf('Frame rate', 'np3-seg'));
+    Array.prototype.forEach.call(fsel.options, op => {
+      const b = el('button', op.value === 'custom' ? 'np3-cus' : null, op.value === 'custom' ? op.textContent : op.value); b.type = 'button'; b.dataset.v = op.value;
+      if (op.value !== 'custom') b.setAttribute('aria-label', op.textContent);
+      b.addEventListener('click', () => pick(fsel, op.value));
+      (op.value === 'custom' ? fr : fs).appendChild(b);
+    });
+    add(o.fps, scroll, fRow);
+  }
+  /* Resolution's name in pieces a narrow row can stack (the logger's ruling, 8 Dec): today's "1080p (FHD)" is the size, a space and
+     its tier in brackets. home-create.css draws it as the one line it is, or, where the row has no room for that line with the
+     chosen ring 4 px clear of it, as the size over its tier with the brackets put away. Only the option's own words, by textContent. */
+  function np3ResName(t) {
+    const m = /^(\S+)\s+\((.+)\)$/.exec(t), n = el('span', 'np3-rn');
+    if (!m) { n.textContent = t; return n; }
+    const tier = el('span', 'np3-rt');
+    tier.append(el('span', 'np3-rp', '('), m[2], el('span', 'np3-rp', ')'));
+    n.append(el('span', 'np3-rz', m[1]), ' ', tier);
+    return n;
+  }
+  function np3Fold(open) {
+    const o = np3;
+    if (!o) return;
+    o.open = !!open;
+    o.card.classList.toggle('np3-open', o.open);
+    o.sum.setAttribute('aria-expanded', o.open ? 'true' : 'false');
+    o.sumCh.textContent = o.open ? 'Less' : 'Change';
+  }
+  function np3Off() {
+    const o = np3;
+    if (!o) return;
+    np3 = null;
+    const scroll = o.chips.parentNode;
+    if (scroll) o.rows.forEach(r => scroll.insertBefore(r, o.chips));   // the tiles' two rows back where they were
+    o.nodes.forEach(n => { if (n.parentNode) n.parentNode.removeChild(n); });
+    o.card.classList.remove('np3', 'np3-open');
+  }
+  /* Background's name on the folded line: the swatch's own title (Black, White, Green screen, Transparent), else the colour he chose */
+  function np3BgName() {
+    const sw = Array.prototype.find.call(document.querySelectorAll('#hm-dialog .hm-bg-sw'), b => b.dataset.bg === npBg);
+    return sw ? (sw.getAttribute('title') || '') : String(npBg).toUpperCase();
+  }
+  /* After every npUpdate: the preview's shape and ground, the folded line, and which button of each row is the chosen one */
+  function npK3Sync() {
+    const o = np3;
+    if (!o) return;
+    const s = npCompute(), res = npEl('hm-new-res'), fsel = npEl('hm-new-fps'), custom = npAspect === 'custom';
+    const k = Math.min(56 / s.w, 78 / s.h);   // the canvas's shape inside 56 x 78, in the 72 x 96 frame
+    o.pvIn.style.width = Math.max(2, Math.round(s.w * k)) + 'px';
+    o.pvIn.style.height = Math.max(2, Math.round(s.h * k)) + 'px';
+    o.pvIn.style.background = /^#[0-9a-f]{6}$/i.test(npBg) ? npBg : '';
+    o.pvIn.classList.toggle('np3-none', npBg === 'none');
+    const shown = sel => { const op = sel.options[sel.selectedIndex]; return op ? op.textContent : ''; };
+    const rate = fsel.value === 'custom' ? npFps() + ' fps' : (shown(fsel) || npFps() + ' fps');
+    o.sumV.textContent = [custom ? s.w + ' × ' + s.h : shown(res), rate, np3BgName()].join(' · ');
+    o.fpsB.textContent = rate;
+    o.res.classList.toggle('np3-hide', custom);   // Custom asks for a width and height instead, as today (#hm-new-custom-size)
+    o.res.querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === res.value ? 'true' : 'false'));
+    o.fps.querySelectorAll('button[data-v]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === fsel.value ? 'true' : 'false'));
+  }
+  /* The dialog is up: the chosen tile scrolled into the row's view, clear of its fade (a phone's row is wider than the sheet) */
+  function np3Reveal() {
+    const o = np3, c = o && o.chips, a = c && c.querySelector('.hm-aspect.active');
+    if (!a || c.scrollWidth <= c.clientWidth + 1) return;
+    const room = c.clientWidth - 36;
+    if (a.offsetLeft + a.offsetWidth > c.scrollLeft + room) c.scrollLeft = a.offsetLeft + a.offsetWidth - room;
+    else if (a.offsetLeft < c.scrollLeft) c.scrollLeft = a.offsetLeft;
+  }
+  /* newProjectDialog, before its npUpdate: K3 under the look (and on 60 fps), today's dialog without it */
+  function npK3Open(fsel, fnum) {
+    np3Off();
+    if (!lookOn()) return;
+    fsel.value = String(NP_FPS); fnum.value = NP_FPS;
+    np3Build();
+    np3Fold(false);
+  }
+  /* init: whatever hides the dialog takes the sheet's parts away; the look going off while it is up does too */
+  function npK3Wire() {
+    const d = npEl('hm-dialog');
+    if (!d) return;
+    if (window.MutationObserver) new MutationObserver(() => {
+      if (!np3) return;
+      if (d.classList.contains('hidden')) np3Off(); else np3Reveal();
+    }).observe(d, { attributes: true, attributeFilter: ['class'] });
+    window.addEventListener('fm-look', () => { if (np3 && !lookOn()) np3Off(); });
   }
 
   /* queue 991 — THE SUGGESTED NAME GETS OUT OF HIS WAY. Ezra, 29 Sep: *"On mobile when naming a project you have to delete
@@ -4353,6 +4515,7 @@ window.FM = window.FM || {};
     input.value = 'Project ' + nth;
     npDefaultName = input.value;       // queue 991: what an empty name means, and what the empty field shows
     input.placeholder = npDefaultName;
+    npK3Open(fsel, fnum);   // #1255 K3: under the new look, the short sheet on 60 fps; with it off, today's dialog as it was
     npUpdate();
     dlg.classList.remove('hidden');
     npEntrance(dlg, orb, orbRect);   // queue 947: the +'s own entrance, the ripple he picked
@@ -4521,6 +4684,7 @@ window.FM = window.FM || {};
         const d = document.getElementById('hm-dialog');
         if (npFx && d && d.classList.contains('hidden')) npFxClear();
       }).observe(document.getElementById('hm-dialog'), { attributes: true, attributeFilter: ['class'] });
+      npK3Wire();   // #1255 K3: the new look's sheet is taken away whenever the dialog is hidden
       // new-project dialog wiring
       const dlg = document.getElementById('hm-dialog');
       dlg.querySelectorAll('.hm-aspect').forEach(b => b.addEventListener('click', () => { npAspect = b.dataset.aspect; npUpdate(); }));

@@ -535,6 +535,234 @@ window.FM = window.FM || {};
     // desktop parity: right-click = presets (and block the OS menu the mobile hold would trigger)
     elm.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!elm._lpFired) { elm._lpFired = true; openPresets(reg); } });
   }
+
+  /* #1255 M5, PRESS AND HOLD AN EFFECT (PICKS row 158, FINAL: "m5 is good but that should be when u hold on an effect"; boards
+     menu/M5-{dark,light}-phone; on a computer Q19's default, "hover plays the preview and a click adds"). ONLY while the new look is
+     on, in the browser's sheet (a phone) or B4r's panel (a computer); with the look off nothing here runs and today's hold opens the
+     presets, a tap picks.
+       - A PHONE: hold a tile (or a New card) for 360 ms and the canvas plays it, through the browser's own preview (the picks so far
+         and this one, the layer looping from its start, the whole frame); the stage says Trying <name> (no line explains the
+         gesture: rule 14, 23 Nov, came after the board, and the gesture is taught by its lesson step, #1291); over the sheet's scrim
+         its card comes up: the tile's own picture, larger, with its number and the favourite star on it (the browser's Faves' own,
+         B1r), its name, what it does, how many settings, and Presets and Add <name> led by the app's plus. Let go on the tile or the
+         card and it is added (after any picks, as one step, the way a preset row tapped with picks lands); let go on Presets and its
+         presets open; on the star and it is a favourite (or no longer one), nothing added; let go anywhere else and nothing changes:
+         the preview goes back to the picks. It starts before today's 420 ms hold, which would have opened the presets: that one
+         stands down while this is up (openPresets' first line). The number is the effect's place in its category as that page lists
+         it (the board's 41 is Halation's place in Colouring). Beside how many settings, the board's second meta (its Works on the
+         whole layer) says which layers the effect works on, built from the registry (m5Reach, below; the logger's call of 8 Dec).
+       - A COMPUTER (Q19): pointing at a tile for 250 ms plays it on the canvas the same way, the stage says Trying <name>, and
+         moving off puts the picks' preview back. A click still PICKS it, as today's panel does, and not Q19's "a click adds": M3 and
+         B4r draw a picked tile and the add bar on a computer (rows 157 and 161, both shipped, and the 1255 effects test holds the
+         pick), so the click first ends the hover (m5Settle) and the tile is picked once; the bar adds the picks.
+     Every word goes in by textContent. */
+  const M5_HOLD_MS = 360, M5_HOVER_MS = 250, M5_SLOP = 10;
+  const M5_PLUS = 'M12 5v14M5 12h14';   // the app's own plus: app.js's ICON_PLUS and home.js's SIDE_IC.add draw this same path
+  let _m5 = null;   // the hold or the hover in progress: { kind, id, reg, elm, was (the picks before it), card, scrim, stage, raf }
+  function m5Look() { const look = (FM.newLook && FM.newLook.on) ? FM.newLook.on() : ''; return look === 'cutline' || look === 'light'; }
+  function m5Desk() { return !!(root && root.classList.contains('fxb-b4r')); }
+  function m5Up() { return !!(root && root.isConnected && !root.classList.contains('hidden')); }
+  /* the visible stage: the preview's own area, above the sheet on a phone */
+  function m5Stage(reg, kind) {
+    const box = el('div', 'fxb-m5-stage'); box.setAttribute('aria-hidden', 'true');
+    const live = el('span', 'fxb-m5-live'); live.appendChild(el('i', null)); live.appendChild(document.createTextNode('Trying ' + reg.label));
+    box.appendChild(live);
+    box.dataset.kind = kind;
+    const m = document.getElementById('main') || document.getElementById('preview');
+    const r = m ? m.getBoundingClientRect() : { left: 0, top: 0, width: window.innerWidth, bottom: window.innerHeight };
+    let bottom = r.bottom;
+    if (!m5Desk() && root) { const t = root.getBoundingClientRect().top; if (t > r.top && t < bottom) bottom = t; }
+    box.style.left = r.left + 'px'; box.style.top = r.top + 'px'; box.style.width = r.width + 'px'; box.style.height = Math.max(0, bottom - r.top) + 'px';
+    document.body.appendChild(box);
+    return box;
+  }
+  /* the app's plus, drawn as the board draws Add's (menu/M5-*-phone .ad .ic: 18 px, a 2.2 stroke in the button's own ink; the
+     look's effects.css sizes it, these attributes only keep it a plus without the look) */
+  function m5Plus() {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('class', 'fxb-m5-plus'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false');
+    s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2.2'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
+    p.setAttribute('d', M5_PLUS); s.appendChild(p);
+    return s;
+  }
+  /* THE CARD'S SECOND META: which layers the effect works on, true for every effect (the design check of 8 Dec). The truth is the gate
+     every add path asks, FM.fxRegistry.supportsLayer (appliesTo, the adjustment gate, the three a group cannot take), put to each kind
+     of layer an effect can go on; a camera or a controller takes none at all (the add path's own toast says so), so neither is asked.
+     Each answer has its line, in the add path's own names for the kinds (its toasts: a text layer, a video or image layer, adjustment
+     layers); an answer with no line draws nothing rather than claim more, and the 1255 M6r card test sweeps every effect, so a new gate
+     cannot slip past unworded. Every line starts Works on, so the five read as one family (the logger, 8 Dec). The three's words are
+     the logger's pick, measured in Chrome on Time Echo's card at 390 (the look's Newsreader at 12 px, its optical size following the
+     size): 297.2 px beside its 10 settings, of the row's 316; with layers on the end they came to 327.1 and took two lines. */
+  const M5_KINDS = ['video', 'image', 'text', 'caption', 'shape', 'group', 'adjustment'];
+  const M5_REACH = {
+    'video image text caption shape group adjustment': 'Works on any layer',
+    'video image text caption shape group': 'Works on all but adjustment layers',
+    'video image text caption shape': 'Works on all but groups and adjustments',
+    'text': 'Works on text layers',
+    'video image': 'Works on video and image layers'
+  };
+  function m5Reach(reg) {
+    const on = M5_KINDS.filter(k => FM.fxRegistry.supportsLayer(reg.id, { type: k })).join(' ');
+    return Object.prototype.hasOwnProperty.call(M5_REACH, on) ? M5_REACH[on] : '';
+  }
+  /* a layer that takes no effect at all (a camera, a controller: supportsLayer refuses them every effect) gets no line on the card,
+     which closes up with the settings alone on their row: Works on any layer would read as a promise the add then refuses (the
+     logger's call of 8 Dec; why a controller shows an Effects page at all is #1315) */
+  function m5NoFx(layer) { return !!layer && !FM.fxRegistry.all().some(r => FM.fxRegistry.supportsLayer(r.id, layer)); }
+  function m5Card(elm, reg) {
+    const scrim = el('div', 'fxb-m5-scrim'); scrim.setAttribute('aria-hidden', 'true');
+    const card = el('div', 'fxb-m5-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', reg.label);
+    const big = el('div', 'fxb-m5-big'), cv = el('canvas', 'fxb-m5-cv');
+    big.appendChild(cv); card.appendChild(big);
+    /* its number on the picture, as the board draws it (menu/M5-*-phone .big .no): the effect's place in its category as that page
+       lists it, the list the page draws its tiles from and its banner counts (the board's 41 is Halation's place in Colouring) */
+    const at = FM.fxRegistry.byCategory(reg.category).findIndex(r => r && r.id === reg.id);
+    if (at >= 0) { const no = el('span', 'fxb-m5-no', String(at + 1).padStart(2, '0')); no.setAttribute('aria-hidden', 'true'); big.appendChild(no); }
+    /* the favourite star, the same favourites as the browser's Faves (B1r): a lift on it stars or unstars the effect */
+    const fav = isFav(reg.id), st = el('button', 'fxb-m5-star' + (fav ? ' on' : ''), '★'); st.type = 'button'; st.dataset.m5 = 'star';
+    st.setAttribute('aria-label', fav ? 'Remove ' + reg.label + ' from favourites' : 'Favourite ' + reg.label);
+    big.appendChild(st);
+    const bd = el('div', 'fxb-m5-bd');
+    bd.appendChild(el('span', 'fxb-m5-nm', reg.label));
+    if (reg.desc) bd.appendChild(el('span', 'fxb-m5-ds', reg.desc));
+    /* the board's meta row (.mt2): how many settings, then which layers it works on, 10 px apart on one line (no line while the
+       browser adds to a layer that takes no effect, m5NoFx) */
+    const n = (reg.params || []).length, reach = m5NoFx(_layer) ? '' : m5Reach(reg);
+    if (n || reach) {
+      const mt = el('span', 'fxb-m5-mt');
+      if (n) mt.appendChild(el('span', 'fxb-m5-mtn', n === 1 ? '1 setting' : n + ' settings'));
+      if (reach) mt.appendChild(el('span', 'fxb-m5-reach', reach));
+      bd.appendChild(mt);
+    }
+    const acts = el('div', 'fxb-m5-acts');
+    if (FM.effectPresets) { const ps = el('button', 'fxb-m5-ps', 'Presets'); ps.type = 'button'; ps.dataset.m5 = 'presets'; acts.appendChild(ps); }
+    /* Add leads with the app's plus, 7 px before its words (the board's .ad); the words are their own span, so a long name takes a
+       second line rather than being cut */
+    const ad = el('button', 'fxb-m5-ad'); ad.type = 'button'; ad.dataset.m5 = 'add';
+    ad.appendChild(m5Plus()); ad.appendChild(el('span', 'fxb-m5-adw', 'Add ' + reg.label));
+    acts.appendChild(ad); bd.appendChild(acts); card.appendChild(bd);
+    root.appendChild(scrim); root.appendChild(card);
+    return { card: card, scrim: scrim, cv: cv, src: elm.querySelector('.fxb-thumb-cv') };
+  }
+  /* each frame while it is up: the card's picture is the tile's live one, drawn to cover; and a browser closed under it takes it
+     away without touching the picks (close() has already cleared them) */
+  function m5Tick() {
+    const h = _m5; if (!h) return;
+    if (!m5Up()) { m5Drop(); return; }
+    if (!h.elm.isConnected) { m5End('cancel'); return; }   // its tile was rebuilt (a star, a search): the picks go back too, no phantom pick
+    if (h.cv && h.src && h.src.width > 0 && h.src.height > 0) {
+      try {
+        const dpr = window.devicePixelRatio || 1, w = Math.max(1, Math.round(h.cv.clientWidth * dpr)), hh = Math.max(1, Math.round(h.cv.clientHeight * dpr));
+        if (h.cv.width !== w) h.cv.width = w;
+        if (h.cv.height !== hh) h.cv.height = hh;
+        const sw = h.src.width, sh = h.src.height, k = Math.max(w / sw, hh / sh), cw = w / k, ch = hh / k;
+        h.cv.getContext('2d').drawImage(h.src, (sw - cw) / 2, (sh - ch) / 2, cw, ch, 0, 0, w, hh);
+      } catch (e) { /* a picture that cannot be copied leaves the card's ground */ }
+    }
+    h.raf = requestAnimationFrame(m5Tick);
+  }
+  function m5Visuals(h) {
+    if (h.raf) cancelAnimationFrame(h.raf);
+    [h.card, h.scrim, h.stage].forEach(n => { if (n && n.parentNode) n.parentNode.removeChild(n); });
+    (h.frozen || []).forEach(f => { f[0].style.overflow = f[1]; });
+    if (h.elm) h.elm.classList.remove('fxb-m5-src');
+  }
+  function m5Drop() { const h = _m5; _m5 = null; if (h) m5Visuals(h); }   // the browser went: the visuals only
+  function m5Begin(kind, elm, reg) {
+    if (_m5) m5End('cancel');
+    if (!m5Up() || !reg || !FM.fxRegistry.get(reg.id)) return;
+    const h = { kind: kind, id: reg.id, reg: reg, elm: elm, was: _picked.slice(), card: null, scrim: null, stage: null, cv: null, src: null, raf: 0 };
+    _m5 = h;
+    if (_picked.indexOf(reg.id) < 0) _picked.push(reg.id);   // the browser's preview, with this one on top of the picks
+    try { restartPreview(); } catch (e) {}
+    elm.classList.add('fxb-m5-src');
+    h.stage = m5Stage(reg, kind);
+    if (kind === 'hold') {
+      Object.assign(h, m5Card(elm, reg));
+      /* the grid and the New row under the finger hold still while it slides to the card (each scroller's own overflow, put back
+         by m5Visuals; its scroll position is kept) */
+      h.frozen = [];
+      for (let n = elm.parentElement; n && n !== document.body; n = n.parentElement) {
+        const cs = getComputedStyle(n);
+        if (/(auto|scroll)/.test(cs.overflowX + ' ' + cs.overflowY)) { h.frozen.push([n, n.style.overflow]); n.style.overflow = 'hidden'; }
+        if (n === root) break;
+      }
+    }
+    h.raf = requestAnimationFrame(m5Tick);
+  }
+  function m5End(how) {
+    const h = _m5; if (!h) return;
+    _m5 = null;
+    m5Visuals(h);
+    _picked = h.was;
+    paintPicks();   // a tile born while it was up (a star, a search) was drawn with it picked: every tile says the picks again
+    if (how === 'add') { commitPicks(h.was.indexOf(h.id) >= 0 ? undefined : { id: h.id }); return; }   // already picked: added once
+    try { restartPreview(); } catch (e) {}
+    if (how === 'presets') openPresets(h.reg);
+    /* the star: the same favourite the browser's star keeps, its tile's own star told at once */
+    if (how === 'star') { const on = toggleFav(h.id), ts = h.elm.querySelector('.fxb-star'); if (ts) ts.classList.toggle('on', on); }
+  }
+  /* what a lift at (x, y) means: a card button says itself; the card or the held tile adds; anything else cancels */
+  function m5Where(x, y) {
+    const h = _m5; if (!h) return 'cancel';
+    const at = document.elementFromPoint(x, y);
+    const b = (at && at.closest) ? at.closest('[data-m5]') : null;
+    if (b && h.card && h.card.contains(b)) return b.dataset.m5;
+    if (at && ((h.card && h.card.contains(at)) || h.elm.contains(at))) return 'add';
+    return 'cancel';
+  }
+  function m5Track(x, y) {
+    const h = _m5; if (!h || !h.card) return;
+    const w = m5Where(x, y);
+    h.card.querySelectorAll('[data-m5]').forEach(b => b.classList.toggle('hot', b.dataset.m5 === w));   // .hot: under the finger (the star's .on is its favourite)
+    h.card.classList.toggle('off', w === 'cancel');
+  }
+  /* a computer (Q19): a click picks the tile as today's panel does. The hover put the tile on top of the picks for its preview, so
+     the hover goes back to the picks first, and the click then picks it once instead of taking it off again (guardedAdd asks) */
+  function m5Settle() { if (_m5 && _m5.kind === 'hover') m5End('cancel'); }
+  function m5Attach(elm, reg) {
+    if (!elm || !reg || PSEUDO[reg.id]) return;
+    let timer = 0, x0 = 0, y0 = 0, pid = null, hov = 0;
+    const clear = () => { if (timer) { clearTimeout(timer); timer = 0; } };
+    const mine = kind => !!(_m5 && _m5.elm === elm && _m5.kind === kind);
+    elm.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'mouse' || (e.button && e.button !== 0) || !m5Look() || m5Desk() || !sheetMode()) return;
+      if (e.target && e.target.closest && e.target.closest('.fxb-star')) return;   // holding the star is the star's
+      x0 = e.clientX; y0 = e.clientY; pid = e.pointerId; clear();
+      timer = setTimeout(() => { timer = 0; if (pid != null && elm.isConnected) m5Begin('hold', elm, reg); }, M5_HOLD_MS);
+    });
+    elm.addEventListener('pointermove', e => {
+      if (e.pointerId !== pid) return;
+      if (timer && (Math.abs(e.clientX - x0) > M5_SLOP || Math.abs(e.clientY - y0) > M5_SLOP)) { clear(); pid = null; return; }   // a scroll is not a hold
+      if (mine('hold')) m5Track(e.clientX, e.clientY);
+    });
+    elm.addEventListener('pointerup', e => {
+      if (e.pointerId !== pid) return;
+      clear(); pid = null;
+      if (!mine('hold')) return;
+      elm._lpFired = true;                                  // the click this lift makes must not also pick it
+      m5End(m5Where(e.clientX, e.clientY));
+    });
+    /* a page that takes the touch for a scroll (the finger slid toward Presets) cancels the pointer, not the hold: from there the
+       finger is followed by its touch events, all passive (a blocking listener on every tile would make each scroll of the grid
+       wait for the page), and the lift is read from its touchend; the scrollers under it are held still by m5Begin */
+    elm.addEventListener('pointercancel', e => { if (e.pointerId !== pid) return; clear(); pid = null; if (mine('hold')) _m5.touch = true; });
+    elm.addEventListener('touchmove', e => { const t = e.touches && e.touches[0]; if (t && mine('hold') && _m5.touch) m5Track(t.clientX, t.clientY); }, { passive: true });
+    elm.addEventListener('touchend', e => { const t = e.changedTouches && e.changedTouches[0]; if (!t || !mine('hold') || !_m5.touch) return; elm._lpFired = true; m5End(m5Where(t.clientX, t.clientY)); }, { passive: true });
+    elm.addEventListener('touchcancel', () => { if (mine('hold')) m5End('cancel'); }, { passive: true });
+    elm.addEventListener('pointerenter', e => {
+      if (e.pointerType !== 'mouse' || !m5Look() || !m5Desk()) return;
+      clearTimeout(hov);
+      hov = setTimeout(() => { hov = 0; if (elm.isConnected && m5Up() && !mine('hover')) m5Begin('hover', elm, reg); }, M5_HOVER_MS);   // leaving first clears this timer
+    });
+    elm.addEventListener('pointerleave', () => { clearTimeout(hov); hov = 0; if (mine('hover')) m5End('cancel'); });
+  }
+  FM._fxM5 = { state: function () { return _m5 ? { kind: _m5.kind, id: _m5.id } : null; }, begin: function (kind, elm, id) { const reg = FM.fxRegistry.get(id); if (reg) m5Begin(kind, elm, reg); }, end: function (how) { m5End(how); }, where: function (x, y) { return m5Where(x, y); } };   // suite seams for the 1255 M5 tests
+  /* …and two more, for the CONTROLs of the review's fixes (58b363132): drop() is what a rebuilt tile used to get (the visuals only,
+     the hover's pick kept), commit(tail) is the add path itself, so a test can hand it the tail the old hold always passed */
+  FM._fxM5.drop = function () { m5Drop(); };
+  FM._fxM5.commit = function (tail) { commitPicks(tail); };
+  FM._fxM5.reach = function (id) { const reg = FM.fxRegistry.get(id); return reg ? m5Reach(reg) : ''; };   // the card's second meta for any effect, so the suite sweeps them all
   /* ---- MULTI-SELECT (queue 277) -------------------------------------------------------------
    * Ezra: "when you tap on an effect it doesn't just add it selects it… you can select as many
    * effects as you want so you can just go and like select a bunch of effects every time you select
@@ -793,6 +1021,7 @@ window.FM = window.FM || {};
     paintPick(elm);                        // …and born wearing its number if it is already picked (queue 690, see paintPick)
     return () => {
       if (elm._lpFired) { elm._lpFired = false; return; }
+      m5Settle();   // #1255 M5 (Q19): a hover up goes back to the picks first, so the click below picks the tile once, as today's panel does
       if (sheetMode()) { togglePick(id); return; }
       addEffect(id);
     };
@@ -924,6 +1153,7 @@ window.FM = window.FM || {};
   // depth-tracked pause of the featured auto-scroll).
   FM._fxOpenPresets = function (reg) { return openPresets(reg); };   // suite seam (queue 407)
   function openPresets(reg) {
+    if (_m5) { if (_m5.kind === 'hold') return; m5End('cancel'); }   // #1255 M5: today's hold stands down while M5's is up (its card holds Presets)
     if (!FM.effectPresets) return;
     const view = el('div', 'fxb-catview');
     _catDepth++; stopAuto();
@@ -1343,6 +1573,7 @@ window.FM = window.FM || {};
     wrap.appendChild(starFor(reg.id, onStarChange));
     wrap.addEventListener('click', guardedAdd(wrap, reg.id));
     attachLongPress(wrap, reg);   // hold (or right-click) → preset sheet
+    m5Attach(wrap, reg);          // #1255 M5: under the look, hold = the big preview (a phone); point = the preview (a computer)
     return wrap;
   }
 
@@ -1371,6 +1602,7 @@ window.FM = window.FM || {};
       card.appendChild(starFor(reg.id, rerenderPaged));   // the featured row had no ★ at all, so the newest effects — which lead FX_FEATURED — were exactly the ones you could not favourite (#62)
       card.addEventListener('click', guardedAdd(card, reg.id));
       attachLongPress(card, reg);
+      m5Attach(card, reg);   // #1255 M5, as the tiles
       row.appendChild(card);
     });
     // pause auto-scroll while he is using it, and for a while after (queue 931 — see FM.carouselPause below)

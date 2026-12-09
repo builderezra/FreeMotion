@@ -85,3 +85,10 @@ html:root[data-ui="light"][data-theme] { --n-first-nt: #f9e9e0; }
 html:root[data-ui="light"][data-theme] { --n-rw-dot: .85; }
 /* the computer's inspector card (S70 B, tools/look/layout/inspector.css): IS3 light desk's .lp shadow */
 html:root[data-ui="light"][data-theme] { --n-card-shadow: 0 18px 40px -20px rgba(60, 40, 20, .4); }
+/* the export sheet, its progress and the finished card (MXD2 / MXP2, tools/look/layout/export.css): the light boards' warning amber,
+   the progress track (the third ink 75 in 100 over the first surface, 3:1 on the paper, rule 12), the hover wash (the first ink at 6
+   in 100), and the editor's own top strip on a phone (the generated editor edge), for the sheet that dims nothing */
+html:root[data-ui="light"][data-theme] { --n-warn: #8f6400; --n-track: #91897e; --n-hov: rgba(30, 26, 21, .06); --n-edge-editor: #f8f4eb; }
+/* New project as K3 (tools/look/layout/home-create.css): the light boards' deep shadow under the sheet and the dialog, and the
+   dialog's ring (the hairline, not the strong one, as K-REC-light-desk draws it) */
+html:root[data-ui="light"][data-theme] { --n-shadow-3: 0 28px 60px -18px rgba(60, 40, 20, .4); --n-dlg-ring: #ddd3c3; }

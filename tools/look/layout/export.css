@@ -1,0 +1,376 @@
+/* tools/look/layout/export.css: THE EXPORT SHEET, ITS PROGRESS AND THE FINISHED CARD, IN THE NEW LOOK (#1255; 1255-PICKS.md rows
+   281 to 283, all FINAL, phone and computer; REQUESTS.md #1284 folded in).
+   HIS WORDS (23 Nov about 21:26, rule 15): "why does it say you'll get? ... I don't think it needs to say what to make either. And
+   more options can just be more options." and "Export progress overlay could probably be a bit cleaner looking."
+   MXD2, THE SHEET UNDER THE PREVIEW (boards menus2/MXD2-dark-phone, MXD-REC-light-phone, MXD-REC-dark-desk, MXD-REC-light-desk).
+   On a phone it rises in the timeline's place while the preview shrinks above it: the editor's grid gives its bottom row exactly the
+   sheet's height and the stage takes what is left, so the picture re-fits above the sheet (the stage's own resize watcher does it)
+   and nothing is dimmed (no scrim: the preview is the picture, so the card's own thumbnail is not drawn). The sheet is the first
+   surface under the strong hairline with 18 px top corners and a grab line; its head is the result said once, plainly ("0:19 ·
+   about 24 MB", 19 px at 600, js/export-card.js writes it from the card's own numbers) with the close button at its right; then the
+   five kinds in one well (the chosen one a soft chip with the strong hairline, never vermilion), Size, Smoothness, Quality and Part
+   as 2 x 2 tiles (the name 12 px in the third ink over the value 16 px at 600), More options saying just that, and the Export key
+   (the vermilion key with its corner cut 12 px and its drawing, the size not said again on it). A tile still opens its list in place,
+   under its own row of tiles and across the sheet, as today's row did. No "You'll get", no "What to make", no explaining line under
+   the kinds (rule 14; a line that reports a refusal stays). On a computer it is a panel docked on the right, the full height of the
+   window: the editor gives up that width so the preview re-centres in what is left, and nothing floats or dims. Its head row is
+   Export, the result and the close button (so the close button never sits on a kind again: #1284); then the kinds, every choice
+   shown inline (Size and Part as chips, Smoothness and Quality as a segmented row, js/export-card.js builds them, look on only),
+   More options as a plain row, and the Export key pinned at the foot. The top bar's own Export key steps aside while it is open.
+   MXP2, YOUR VIDEO, FILLING (boards menus2/MXP2-dark-phone, MXP-REC-light-phone, MXP-REC-dark-desk, MXP-REC-light-desk). No card:
+   the editor fades back behind the ground colour, and on it your frame, Exporting with the percent, one bar you can clearly see (3:1
+   on the ground, rule 12) in vermilion, the exporter's own stage words in the third ink, and Cancel in the hairline. A phone stacks
+   them; a computer puts the frame on the left and a large percent on the right, with Esc beside Cancel (Esc presses Cancel).
+   THE FINISHED CARD (export-ready, no board: rule 4, today's layout in the new colours). The card is the first surface in the strong
+   hairline with 16 px corners on the look's scrim (no blur, rule 43); the poster on the stage colour; the file's name in the first
+   ink and its facts in the third, a lost soundtrack in the warning amber as today; Save the vermilion key with the look's cut corner
+   (rule 41: it is the do-it key), and Discard worded and outlined in the rose (rule 42: it throws the file away).
+   ONLY THE LOOK, ONLY THE FULL EDITOR (the logger's X1, round 2): every rule below is under html[data-ui] AND on a surface marked
+   data-n-full. js/export-card.js marks the sheet, the progress and the finished card when each opens, with the question the shape
+   page asks (FM._fullLook, js/inspector.js: the look on, in the Full editor), so the other editor's one-tap Export, which shares the
+   progress and the finished card, keeps today's drawing until its own window. With the look off nothing here applies, and the
+   elements js/export-card.js adds stay hidden by their own hidden attribute. Nothing here reaches the export itself.
+   ONE MOVE (X2): the picture's re-fit rides the sheet's rise and fall on the sheet's clock (js/export-card.js); the layout holds
+   from the sheet through the export it starts, so nothing under the progress is laid out while the file is being made. */
+
+/* ---------- MXD2, every width ---------- */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card { box-sizing: border-box; background: var(--n-s1); background-image: none; color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x { width: 44px; height: 44px; border-radius: 10px; background: var(--n-s1); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x svg { width: 20px; height: 20px; stroke-width: 1.8px; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x:focus-visible { outline: 2px solid var(--n-focus); outline-offset: -2px; }
+/* the head: no picture (the preview is the picture), no "You'll get", the result said once */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] :is(.xa-thumb, .xa-kick, .xa-big, .xa-small, .xa-lbl) { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-left { position: static; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-head { display: block; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-sum { min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res[hidden] { display: flex; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res { align-items: center; min-width: 0; color: var(--n-t1); font-family: var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-only { margin: 8px 0 0; background: color-mix(in srgb, var(--n-warn) 16%, transparent); color: var(--n-warn); }
+/* the five kinds in one well; the chosen one a soft chip with the strong hairline */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kinds { gap: 3px; padding: 3px; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s2); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind { height: 54px; gap: 5px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-family: var(--font-ui); font-size: 12px; font-weight: 500; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind > svg { width: 21px; height: 21px; stroke-width: 1.6px; color: inherit; }
+/* the chosen kind's drawing and word in the chip's own ink: Light paints the drawing and the word of every chosen segment white, for
+   its ink chip (rule 41), and this chip is the board's soft one (the run phase's pictures: a white Video on the Light chip) */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind.on :is(svg, svg *, span) { color: inherit; stroke: currentColor; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind:focus-visible { outline: 2px solid var(--n-focus); outline-offset: -2px; }
+/* the GIF kind's word as every export board draws it: stroked letters in the icon's own stroke, in the board's wider frame (the
+   filled shapes of v18.74 and the text step aside; the stroked letters keep the shapes' class, so the frame-clearance sweep reads them) */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind > svg > .xa-gif-word:not(.xa-gif-stroke) { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind > svg > .xa-gif-stroke { display: inline; fill: none; stroke: currentColor; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind[data-kind="gif"] > svg > rect { x: 2.5px; width: 19px; }
+/* no explaining line under the kinds (rule 14); the one that says why Export is greyed stays */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-note { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full]:has(#exp-go:disabled) .xa-note:not(.hidden) { display: block; margin: 10px 2px 0; color: var(--n-warn); font-size: 13px; font-weight: 500; line-height: 1.35; }
+/* the rows' values: one run each, the one the boards draw (Size's dimensions, the others' first word); the lists keep every word */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .v { font-size: 0; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .v > span.xa-nw { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-g-size .xa-row .v > b { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-g-size .xa-row .v > span.xa-nw { display: inline; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .k { color: var(--n-t3); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .c { color: var(--n-t3); }
+/* a row's list, opened in place */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-list { border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s2); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt { color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt .n { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt .t2, html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-lnote { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rad { border-color: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt.on .xa-rad { border-color: var(--n-t1); background: radial-gradient(circle, var(--n-t1) 0 4px, transparent 4.5px); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rec { background: var(--n-accent-soft); color: var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt:focus-visible, html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row:focus-visible,
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more:focus-visible { outline: 2px solid var(--n-focus); outline-offset: -2px; }
+/* the exact boxes, under their own row */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows .field.xa-sub { border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s2); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows .field.xa-sub > span:first-child { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows .field.xa-sub .exp-custom input { height: 36px; border: 1px solid var(--n-line-strong); border-radius: 8px; background: var(--n-s1); color: var(--n-t1); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows .field.xa-sub .exp-x { color: var(--n-t3); }
+/* See-through: a switch that is on is vermilion (rule 41) */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-sw { border-color: var(--n-line-strong); background: var(--n-s3); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] :is(.xa-sw[aria-checked="true"], .xa-row[aria-checked="true"] .xa-sw-i) { border-color: var(--n-accent); background: var(--n-accent); }
+/* More options: just the words (rule 15); "1 on" stays, in the warning amber */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-more-s { display: none; }
+/* rule 14 (the logger's X5 and round 3): state, results and errors stay; judgements about an option go; the facts are in the one
+   result line. The open lists' small lines are trimmed by js/export-card.js (each keeps only its pixels or its rate, a greyed choice
+   says its state); here the lines that go whole: the Part list's footnote, the line under each name in More options and its
+   Technical details line. See-through's line stays (it says what the option makes, or, greyed, Only for GIF and Frames). A choice's
+   line left empty by the trim takes no room. */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-lnote { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-mrow .s { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-m-alpha-s { display: block; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-tech { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt .t2:empty { display: none; }
+/* the Part row's state in its short form (js/export-card.js writes it as a name and a length: Whole video · 0:19, Your marks · 0:06,
+   Selected clip · 0:04, No marks set · 0:19, Nothing selected). A phone's tile is ONE value, the name alone (the logger on d42a4ca81,
+   A: the head's result line carries the length, and a tile carrying it ran to two lines, over the other tiles' 62 px); a computer's
+   row shows the length, or the state when there is none */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-g-part .xa-row .v > :is(.xa-sep, span.xa-nw) { display: none; }
+/* the fall (js/export-card.js: the close button, Escape or a tap outside): the sheet goes back on the rise's own clock while the
+   editor has its size back with the picture riding (the grid and width rules below let go at its start); no tap lands on the way */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full][data-n-fall] { pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more { color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more .k { font-weight: 500; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more .c { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-on1 { color: var(--n-warn); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-mrow .k { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-mrow .s, html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-tech { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-tech b { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-set,
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-pick { border: 1px solid var(--n-line-strong); background: var(--n-s1); color: var(--n-t1); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] :is(.xa-set.on, .xa-pick.btn-accent) { border-color: var(--n-warn); background: var(--n-s1); color: var(--n-warn); }
+/* the foot: the silent-export warning, then the Export key, its words alone (the result is said once, in the head) */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card > .dialog-actions.xa-foot { background: var(--n-s1); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-foot .export-warn { border-color: color-mix(in srgb, var(--n-warn) 55%, transparent); background: color-mix(in srgb, var(--n-warn) 12%, transparent); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-foot .export-warn b { color: var(--n-warn); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go { display: flex; align-items: center; justify-content: center; gap: 9px; box-sizing: border-box; width: 100%; height: 50px; min-height: 50px;
+  margin: 0; padding: 0 16px; border: 0; border-radius: 10px; background: var(--n-accent); background-image: none; color: var(--n-on-accent); box-shadow: none; filter: none;
+  font-family: var(--font-ui); font-size: 16px; font-weight: 700; line-height: 1; letter-spacing: .005em; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go::before { content: ''; flex: none; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4.5M7.5 9 12 4.5 16.5 9'/%3E%3Cpath d='M5 13.5v5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-5'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4.5M7.5 9 12 4.5 16.5 9'/%3E%3Cpath d='M5 13.5v5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go .xa-go-s { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:disabled { opacity: .45; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+
+/* ---------- MXD2 on a phone: the sheet in the timeline's place ---------- */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] { --xs-h: min(calc(400px + max(16px, env(safe-area-inset-bottom, 0px))), calc(100svh - 52px - env(safe-area-inset-top, 0px) - 160px)); }
+  /* the editor's grid: the bar, the stage taking what is left, and a bottom row exactly the sheet's height (the timeline under it).
+     It holds on through the export the sheet starts (the progress, opaque over it), so nothing under the progress is laid out again
+     while the file is being made; the sheet's fall (data-n-fall) gives the grid back at its start, the picture riding back */
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app,
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) > #app { grid-template-rows: auto minmax(0, 1fr) var(--xs-h); }
+  /* a sheet that was up when Export was tapped (a layer's settings, the Add sheet, an effects sheet) waits under the export sheet,
+     unseen, and comes back as it was: a taller one would otherwise show between the picture and the export sheet */
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) :is(#inspector-panel, #add-sheet, #fx-browser, #afx-browser),
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) :is(#inspector-panel, #add-sheet, #fx-browser, #afx-browser) { visibility: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] { align-items: flex-end; justify-content: stretch; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card { position: relative; display: flex; flex-direction: column; width: 100%; max-width: none; height: var(--xs-h);
+    max-height: none; margin: 0; padding: 8px 14px 0; border: 0; border-top: 1px solid var(--n-line-strong); border-radius: 18px 18px 0 0; box-shadow: var(--n-sheet-shadow);
+    overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; animation: xs-n-rise 280ms cubic-bezier(.22, .8, .3, 1) both; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card::before { content: ''; flex: none; display: block; width: 36px; height: 4px; margin: 0 auto; border-radius: 2px; background: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x { position: sticky; top: 6px; z-index: 3; flex: none; margin: 6px -6px -44px auto; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res { flex: none; min-height: 44px; padding: 0 50px 0 4px; font-size: 19px; font-weight: 600; line-height: 1.1; letter-spacing: -.005em; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res b { font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-body { flex: 1 0 auto; margin-top: 10px; }
+  /* Size, Smoothness, Quality and Part as 2 x 2 tiles; an open list (or an exact box) takes the sheet's width under its row of tiles */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 8px; margin-top: 10px;
+    border: 0; border-radius: 0; background: none; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-grp:not(.hidden) { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row { position: relative; box-sizing: border-box; flex-direction: column; align-items: flex-start; justify-content: center; gap: 7px; min-width: 0;
+    min-height: 62px; padding: 8px 30px 8px 14px; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .k { flex: none; font-size: 12px; font-weight: 500; line-height: 1.15; letter-spacing: .01em; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .v { flex: none; text-align: left; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .v > :is(b, span.xa-nw, .xa-sep) { color: var(--n-t1); font-family: var(--font-ui); font-size: 16px; font-weight: 600; line-height: 1.1; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .c { position: absolute; right: 10px; top: 50%; margin-top: -8px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row[aria-expanded="true"] { border-color: var(--n-line-strong); background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row[aria-expanded="true"] .c { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .xa-sw-i { position: absolute; right: 10px; top: 50%; margin-top: -13px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row[role="switch"] { padding-right: 62px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] :is(.xa-list, .xa-rows .field.xa-sub) { grid-column: 1 / -1; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more { min-height: 48px; margin-top: 10px; padding: 0 10px 0 14px; border: 1px solid var(--n-line); border-radius: 12px; background: none; font-size: 14.5px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more[aria-expanded="true"] { border-style: solid; border-radius: 12px 12px 0 0; background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-morebody { border: 1px solid var(--n-line); border-top: 0; border-radius: 0 0 12px 12px; background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card > .dialog-actions.xa-foot { position: sticky; bottom: 0; z-index: 2; flex: none; margin: 14px -14px 0; padding: 0 14px max(16px, env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -12px 16px -8px var(--n-s1); }
+  /* the strip over the sheet's preview on an iPhone is the editor's own (nothing is dimmed); under the progress it is the ground */
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden)):not(:has(> #canvas-dialog:not(.hidden), > #export-overlay:not(.hidden), > #export-ready:not(.hidden))) > .fm-edge[data-edge="editor-export-dim"] { background-color: var(--n-edge-editor); }
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)):not(:has(> #export-ready:not(.hidden))) > .fm-edge[data-edge="editor-export-dim"] { background-color: var(--n-bg); }
+}
+
+/* ---------- MXD2 on a computer: a panel docked on the right, the full height of the window ---------- */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] { --xd-w: min(460px, 46vw); }
+  /* the editor gives up the panel's width while it is docked and on through the export it starts (as the phone's grid above) */
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app,
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) > #app { width: calc(100% - var(--ipf-w, 0px) - var(--xd-w)); }
+  /* and the picture stands beside the inspector's column, as it stands beside the full-height panel when a layer is chosen (S70,
+     js/inspector.js): with nothing chosen the Add card rises over the stage's lower left (its row's align-self: end), and a stage
+     narrowed by the panel would centre the picture under that card (the run phase's pictures, 1280 x 800 and 1440 x 900). The
+     stage keeps its whole width, so its ground still runs over that column to the window's left edge as the boards draw it, and
+     only what it centres moves clear of the column (a stage in a column of its own left the page's colour above the card) */
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app > #main > #stage,
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) > #app > #main > #stage { box-sizing: border-box; padding-left: var(--insp-w, 0px); }
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) #btn-export { visibility: hidden; }
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden)) > .pop-tail { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] { align-items: stretch; justify-content: flex-end; padding: 0; }
+  /* js/popfrom.js still hangs today's card off the top bar's Export key: it caps the card's height and scroll inline to the room
+     beside that key, and moves it by its transform. The docked panel is the window's height and does not move, so the cap and the
+     scroll are overruled here (!important, over the inline style) and the transform is none; its tail and the lifted key step aside. */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 64px minmax(0, 1fr) auto; column-gap: 10px;
+    width: var(--xd-w); max-width: none; height: 100%; max-height: none !important; margin: 0; padding: 0; border: 0; border-left: 1px solid var(--n-line-strong); border-radius: 0; box-shadow: none;
+    overflow: hidden !important; transform: none; animation: xs-n-dock 240ms cubic-bezier(.22, .8, .3, 1) both; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-ttl[hidden] { display: block; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-ttl { grid-area: 1 / 1; align-self: center; margin-left: 24px; color: var(--n-t1); font-family: var(--font-ui); font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res { grid-area: 1 / 2; align-self: center; color: var(--n-t2); font-size: 14px; font-weight: 400; line-height: 1.2; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res b { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x { grid-area: 1 / 3; align-self: center; position: static; top: auto; margin: 0 12px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-body { grid-area: 2 / 1 / 3 / 4; display: block; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 24px 0; border-top: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kinds { margin-bottom: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind { height: 62px; }
+  /* each choice a row: its name and its value over the choices themselves, a hairline under it */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows { margin: 0; border: 0; border-radius: 0; background: none; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-grp:not(.hidden) { display: flex; flex-direction: column; gap: 11px; padding: 16px 0; border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-grp:not(.hidden) ~ .xa-grp:not(.hidden) { border-top: 0; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row { align-items: baseline; justify-content: space-between; gap: 10px; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; cursor: default; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row[role="switch"] { align-items: center; cursor: pointer; pointer-events: auto; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row[role="switch"] .v { margin-left: auto; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .k { flex: 1 1 auto; color: var(--n-t1); font-size: 14px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .v { flex: none; text-align: right; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .v > :is(b, span.xa-nw) { color: var(--n-t3); font-family: var(--font-ui); font-size: 13px; font-weight: 400; line-height: 1; white-space: nowrap; }
+  /* Part's value is its length here, as the desk board writes it (its chips already say which part) */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-g-part .xa-row .v > :is(b, .xa-sep) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-g-part .xa-row .v > b:only-child { display: inline; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-g-part .xa-row .v > span.xa-nw { display: inline; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .c { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-list { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows .field.xa-sub { margin: 0; }
+  /* the choices inline (js/export-card.js builds them): chips, or a segmented row */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl[hidden] { display: flex; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl.xa-chips { flex-wrap: wrap; gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl.xa-seg { flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid var(--n-line); border-radius: 10px; background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; margin: 0; color: var(--n-t2); background: transparent;
+    font-family: var(--font-ui); font-size: 13.5px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+    transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out; }
+  /* 11 px a side, so the five Size chips are one row wherever the panel is its full 460 px, from 1000 px wide (the logger on
+     d42a4ca81, C: at 13 Exact size… went to a row of its own); the type is never shrunk for it, and a narrower panel wraps whole chips */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch { height: 34px; padding: 0 11px; border: 1px solid var(--n-line); border-radius: 999px; }
+  /* equal shares of the row, never narrower than a word: on a narrow panel a long row wraps rather than cutting a value */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-seg > .xa-ch { flex: 1 1 0; min-width: max-content; height: 36px; padding: 0 6px; border: 0; border-radius: 7px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch.on { background: var(--n-s3); color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch.on { border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-seg > .xa-ch.on { box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch:disabled { opacity: .45; cursor: default; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch:focus-visible { outline: 2px solid var(--n-focus); outline-offset: -2px; }
+  /* More options, a plain row */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more { min-height: 52px; margin: 0; padding: 0 4px 0 0; border: 0; border-bottom: 1px solid var(--n-line); border-radius: 0; background: none; font-size: 14.5px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more[aria-expanded="true"] { border-style: solid; border-radius: 0; background: none; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-morebody { padding: 4px 0 12px; border: 0; border-bottom: 1px solid var(--n-line); border-radius: 0; background: none; }
+  /* Export pinned at the foot */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card > .dialog-actions.xa-foot { grid-area: 3 / 1 / 4 / 4; position: static; margin: 0; padding: 16px 24px 20px; border-top: 1px solid var(--n-line); box-shadow: none; }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x:hover { background: var(--n-hov); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind:not(.on):hover { background: var(--n-hov); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch:not(.on):not(:disabled):hover { background: var(--n-hov); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch:not(.on):not(:disabled):hover { border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more:hover, html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt:not(:disabled):hover { background: var(--n-hov); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+/* ---------- MXP2: your video, filling ---------- */
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] { background: var(--n-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .export-card { box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 12px; width: 240px; max-width: calc(100vw - 32px);
+  max-height: none; overflow: visible; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--n-t1); font-family: var(--font-ui); animation: xs-n-fade 220ms ease-out both; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pic.on { display: flex; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pic { grid-column: 1 / -1; justify-content: center; margin: 0 0 18px; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pic > canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: 300px; border-radius: 6px; box-shadow: 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .export-title { grid-column: 1; margin: 0; color: var(--n-t1); font-size: 16px; font-weight: 600; line-height: 1.2; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pct[hidden] { display: block; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pct { grid-column: 2; justify-self: end; color: var(--n-t1); font-size: 15px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-status-visual { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .progress { grid-column: 1 / -1; height: 6px; margin: 12px 0 0; border-radius: 3px; background: var(--n-track); }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-bar { border-radius: 3px; background: var(--n-accent); background-image: none; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-stat[hidden] { display: block; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-stat { grid-column: 1 / -1; min-height: 16px; margin-top: 10px; color: var(--n-t3); font-size: 13px; font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-stat.xp-warn { color: var(--n-warn); font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-note:not(.hidden) { order: 1; grid-column: 1 / -1; max-width: none; margin: 10px 0 0; color: var(--n-t2); font-size: 13px; text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-note.export-note-warn { color: var(--n-warn); }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-cancel { order: 2; grid-column: 1 / -1; justify-self: center; box-sizing: border-box; min-width: 120px; height: 44px; margin: 26px 0 0; padding: 0 18px; justify-content: center; text-align: center;
+  border: 1px solid var(--n-line-strong); border-radius: 10px; background: transparent; background-image: none; color: var(--n-t1); box-shadow: none; filter: none;
+  font-family: var(--font-ui); font-size: 14.5px; font-weight: 600; line-height: 1; transition: background-color 140ms ease-out, border-color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-cancel:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+@media (min-width: 701px) {
+  /* the frame on the left and the words in one column beside it, the column's middle on the frame's middle and Cancel about 35 px
+     under the counts line (the logger on d42a4ca81, B). An empty flexible row over the column and one under it take what the frame is
+     taller by, half each, so the column's own rows keep their own heights: the frame spanning the column's rows grew each of them, and
+     the column ran down from the frame's top with Cancel far under the words */
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .export-card { grid-template-columns: auto 360px; grid-template-rows: 1fr repeat(6, auto) 1fr; align-items: start; column-gap: 56px; width: auto; max-width: calc(100vw - 48px); }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .export-card:not(:has(> .xp-pic.on)) { column-gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pic { grid-column: 1; grid-row: 1 / -1; align-self: center; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pic > canvas { max-width: 320px; max-height: 400px; border-radius: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .export-title { grid-column: 2; grid-row: 2; font-size: 18px; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-pct { grid-column: 2; grid-row: 3; justify-self: start; margin-top: 14px; font-size: 56px; letter-spacing: -.02em; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .progress { grid-column: 2; grid-row: 4; height: 8px; margin-top: 20px; border-radius: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-bar { border-radius: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-stat { grid-column: 2; grid-row: 5; margin-top: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-note:not(.hidden) { grid-column: 2; grid-row: 6; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-cancel { grid-column: 2; grid-row: 7; justify-self: start; margin-top: 35px; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-esc[hidden] { display: block; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-esc { grid-column: 2; grid-row: 7; align-self: end; justify-self: start; margin: 0 0 14px 132px; color: var(--n-t3); font-size: 13px; line-height: 16px; }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-cancel:hover { background: var(--n-hov); border-color: var(--n-t3); }
+}
+/* #1293: the exporter's real counts under the bar, as MXP2 draws them (js/export-card.js reads them off the exporter, never writes):
+   Frame 262 of 570 at the left and 0:09 of 0:19 at the right, in the stage words' ink and size, the stage words under them. Before the
+   first frame the row holds its one line with nothing in it, so the centred progress does not jump when the counts first come (the
+   logger's LOW on exp1: it grew by that line then); an export with no frames shows its time alone. A long pair wraps rather than
+   being cut. */
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt[hidden] { display: flex; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt { grid-column: 1 / -1; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; row-gap: 2px; margin-top: 10px;
+  color: var(--n-t3); font-size: 13px; font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt { min-height: 1.2em; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt.xp-none { visibility: hidden; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt > span { white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt > span:empty { display: none; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt + .xp-stat { margin-top: 6px; }
+@media (min-width: 701px) {
+  /* on MXD2's column (a flexible row over it and one under it, and your frame spanning every row): the counts take the row under the
+     bar, so the stage words, the note, and Cancel with Esc each move one row down, and the column has one auto row more */
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .export-card { grid-template-rows: 1fr repeat(7, auto) 1fr; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-cnt { grid-column: 2; grid-row: 5; margin-top: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-stat { grid-row: 6; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-note:not(.hidden) { grid-row: 7; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-cancel { grid-row: 8; }
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .xp-esc { grid-row: 8; }
+}
+/* THE COLON ROUND (the logger's ruling on exp1, 8 Dec): each warning in the note is a block of its own that breaks after its colon,
+   its headline (Exporting with NO SOUND:) on a line of its own and its reason (3 audio clips could not be read) under it, balanced
+   within itself, on a phone and on a computer; a line with no colon (1 clip had no usable audio. The rest are in the file) one balanced
+   block, as it was. js/export-card.js puts each line of the exporter's words in these pieces, letter for letter; the newline between
+   two lines and the space after a colon stay in the text and take no room here (pre-line would make that newline an empty line). */
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-note:has(> .xp-say) { white-space: normal; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-note > .xp-say { display: block; text-wrap: balance; }
+html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] #export-note > .xp-say > .xp-say-head { display: block; }
+
+/* ---------- the finished card: today's layout in the new colours ---------- */
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] { background: var(--n-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .export-card { border: 1px solid var(--n-line-strong); border-radius: 16px; background: var(--n-s1); background-image: none; box-shadow: var(--n-menu-shadow); color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .export-title { color: var(--n-t1); font-size: 18px; font-weight: 600; line-height: 1.15; letter-spacing: -.005em; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .xr-preview { border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-stage); }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .xr-name { color: var(--n-t1); font-size: 14px; font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .xr-meta { color: var(--n-t3); font-size: 12.5px; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .xr-meta.xr-nosound { color: var(--n-warn); font-weight: 600; }
+/* a sound made as WAV in M4A's place, said once as a result under the facts (js/export-card.js reads it off the card's own line) */
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .xr-res[hidden]:not(:empty) { display: block; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .xr-res { margin: -10px 0 16px; color: var(--n-t1); font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] .export-card > .dialog-actions { gap: 10px; background: var(--n-s1); box-shadow: 0 -12px 16px -8px var(--n-s1); }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] :is(#xr-discard, #xr-save) { box-sizing: border-box; min-width: 104px; height: 44px; padding: 0 18px; justify-content: center; text-align: center; border-radius: 10px; background-image: none; box-shadow: none; filter: none;
+  font-family: var(--font-ui); font-size: 14.5px; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-discard { border: 1px solid var(--n-danger); background: transparent; color: var(--n-danger); font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-save { min-width: 120px; border: 0; background: var(--n-accent); color: var(--n-on-accent); font-weight: 700; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] :is(#xr-discard, #xr-save):focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-discard:hover { background: color-mix(in srgb, var(--n-danger) 10%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-save:not(:disabled):hover { filter: brightness(1.08); }
+}
+
+/* less motion asked for: everything here only fades */
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card,
+  html:root[data-ui="LOOK"][data-theme] #export-overlay[data-n-full] .export-card { animation: xs-n-fade 200ms ease-out both; }
+}
+@keyframes xs-n-rise { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes xs-n-dock { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+@keyframes xs-n-fade { from { opacity: 0; } to { opacity: 1; } }
+/* the fall: the phone's sheet back down, the computer's panel back out, each on its rise's own time and ease */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full][data-n-fall] .export-card.xa-card { animation: xs-n-fall 280ms cubic-bezier(.22, .8, .3, 1) both; }
+}
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full][data-n-fall] .export-card.xa-card { animation: xs-n-undock 240ms cubic-bezier(.22, .8, .3, 1) both; }
+}
+@keyframes xs-n-fall { from { transform: none; } to { transform: translateY(100%); } }
+@keyframes xs-n-undock { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }

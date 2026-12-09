@@ -1,0 +1,266 @@
+/* tools/look/layout/text-compose.css: #1255 TX2, TF2 AND CQ2, THE TEXT COMPOSER IN THE NEW LOOK (1255-PICKS.md 3.9, rows 219, 220 with
+   193, and 223; boards text/TX2-dark-phone, TX-REC-{light-phone,dark-desk,light-desk}, TF2-dark-phone, TF-REC-*, CQ2-dark-phone,
+   CQ-REC-*). Every rule is for the panel js/text-edit.js marks .te-tx2, which it builds only under the look and only in the Full
+   editor (by the editor's mode, at every way in: its TX2 block says how), so today's composer, the Simple editor's included, is
+   untouched. With THE ONE FLAG off (FM.textEdit.tx2DockOnKeys = false) the phone's dock hangs from the top edge instead (.te-tx2-top).
+     - A PHONE: ONE dock on the keys, 106 px: the chrome with the strong hairline over its top and 14 px top corners; 5 px, the tools row
+       (44: the colour, the alignment, the font and the size as soft pills with a drawn caret, Aa, and Done, a 50 x 36 vermilion tab
+       with its corner cut), 4 px, the field row (46: the field, 44 tall, 12 px corners in the strong hairline, the words 16 px; on a
+       caption track Cue n / N inside it, 12 px at 600 in the third ink, with the previous, next and new-cue keys round it), 6 px.
+       The drawer (Aa) is the dock's third row, edge to edge at the keys' height (js/text-edit.js sets it): the first surface with a
+       hairline over it, 12 px in; the four tabs (34 px pills, the open one the third surface in the strong hairline); Font: the faces
+       (76 x 58 cards, Abc 22 px and the name 11 px, the chosen one ringed in vermilion), Size (a 56 px drag value: its name, its number,
+       a tick ruler and the notch) beside the alignment's three (40 x 50 in a hairline well), then the seven colours (28 px dots in 44 px
+       keys) and the value.
+     - A COMPUTER: the column in the S70 card's place (TX-REC desk .tp): that card's inset, surface, hairline, corners and shadow; the
+       head (56: TEXT in small capitals, the name 16 px at 600, Done with its tick and its word); the field (72, the vermilion hairline
+       inside); then every section open, scrolling: FONT's faces four across (50 px), Size and the alignment, COLOUR, STYLE, ANIMATE,
+       CAPTIONS, each under its small capitals, 16 px apart. A caption track's captions box (#984, which is the same card's box) wears
+       the card's frame with the dock's two rows on top (CQ-REC desk). With the card not up (the effects browser in its place), the
+       floating card of today holds the dock's two rows.
+   Style, Animate and Captions are today's rows, painted by the look as everywhere else; here only their place, the two labels a
+   section's own name repeats (Style, Animate) go, Bold and Italic and the Animate list wear the board's shapes, By is the board's
+   three segments, the three numbers of Style and of Animate are the board's three value cards in one row (the stacked rows where the
+   card is too narrow for three), and Use as caption track is centred. The captions box ends with the board's Caption background row.
+   NO RULE HERE NAMES ANYTHING OF THE SIMPLE EDITOR'S (the lock). */
+
+@keyframes te-tx2-up { from { transform: translateY(100%); } to { transform: none; } }
+@keyframes te-tx2-down { from { transform: translateY(-100%); } to { transform: none; } }
+@keyframes te-tx2-pin { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes te-tx2-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ═══ the dock's two rows, every width (a phone's dock, the computer's captions box and its floating card) ═══ */
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-tx2-head { display: none; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar { position: static; top: auto; left: auto; right: auto; z-index: auto; box-sizing: border-box; display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; flex: none; height: 44px; min-height: 0; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-btn { box-sizing: border-box; display: flex; align-items: center; justify-content: center; gap: 5px; flex: none; width: auto; height: 44px; min-height: 44px; min-width: 44px; max-width: none; margin: 0; padding: 0 9px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; filter: none; color: var(--n-t1); font-family: var(--font-ui, inherit); font-size: 15px; font-weight: 600; line-height: 1; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > :is(.te-font, .te-size) { background: var(--n-seg); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-font { flex: 0 1 auto; min-width: 0; justify-content: flex-start; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar .te-font-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar .te-size-lbl { font-weight: 600; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar .te-size-unit { display: inline; font-size: 12px; font-weight: 500; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar .te-chev { flex: none; width: 14px; height: 14px; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-color { padding: 0 11px; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-color .te-swatch { display: block; width: 22px; height: 22px; border: 0; border-radius: 6px; box-shadow: 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-align { padding: 0; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-align svg { width: 21px; height: 21px; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-extras { padding: 0; font-size: 16px; letter-spacing: -.01em; }
+/* Aa while its drawer is open (and a pill while today's sheet is open from it on a computer): the board's .aa.on */
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-btn.on { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-done { width: 54px; min-width: 54px; margin-left: auto; padding: 0; background: transparent; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-done > .te-done-in { display: grid; place-items: center; width: 50px; height: 36px; background: var(--n-accent); color: var(--n-on-accent); border-radius: 6px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-done svg { width: 21px; height: 21px; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-dock { position: static; top: auto; bottom: auto; left: auto; right: auto; z-index: auto; box-sizing: border-box; display: flex; align-items: center; gap: 2px; flex: none; height: 46px; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 .te-fld { box-sizing: border-box; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px 0 14px; background: var(--n-seg); border: 1px solid var(--n-line-strong); border-radius: 12px; cursor: text; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 .te-fld > #te-input { box-sizing: border-box; flex: 1 1 auto; min-width: 0; width: auto; height: 42px; min-height: 0; max-height: none; margin: 0; padding: 10px 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; outline: none; resize: none; overflow-y: auto; color: var(--n-t1); caret-color: var(--n-accent); font-family: var(--font-ui, inherit); font-size: 16px; font-weight: 400; line-height: 22px; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 .te-fld > #te-input::placeholder { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 .te-fld > .te-cue-lbl { flex: none; font-size: 12px; font-weight: 600; line-height: 1; color: var(--n-t3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-dock > .te-cue-btn { box-sizing: border-box; display: grid; place-items: center; flex: none; width: 44px; height: 44px; min-height: 0; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 9px; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-dock > .te-cue-add { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-dock > .te-cue-btn > svg { width: 20px; height: 20px; }
+
+/* ═══ the option sections: TF2's tabs in the drawer, every one at once in the column ═══ */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-drawer > .te-tx2-sec { display: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-drawer[data-tab="font"] > .te-tx2-sec[data-tx2-tab="font"],
+html:root[data-ui="LOOK"][data-theme] .te-tx2-drawer[data-tab="style"] > .te-tx2-sec[data-tx2-tab="style"],
+html:root[data-ui="LOOK"][data-theme] .te-tx2-drawer[data-tab="animate"] > .te-tx2-sec[data-tx2-tab="animate"],
+html:root[data-ui="LOOK"][data-theme] .te-tx2-drawer[data-tab="captions"] > .te-tx2-sec[data-tx2-tab="captions"] { display: block; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-drawer .te-tx2-lbl { display: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-tabs { display: flex; gap: 6px; margin: 0 0 12px; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-tab { box-sizing: border-box; display: flex; align-items: center; height: 34px; min-height: 0; margin: 0; padding: 0 14px; background: transparent; border: 0; border-radius: 999px; box-shadow: none; color: var(--n-t2); font-family: var(--font-ui, inherit); font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-tab.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+/* a section's own name is its tab (the drawer) or its small capitals (the column): the rows' repeat of it goes */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec .cap-title { display: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec:is([data-tx2-tab="style"], [data-tx2-tab="animate"]) > .prop-row:first-of-type > label { display: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec .prop-row { margin: 6px 0; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec[data-tx2-tab="captions"] > .cap-make:first-of-type { margin-top: 4px; }
+/* Use as caption track centred, as TX-REC desk's .btnl draws it */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec[data-tx2-tab="captions"] > .cap-make { justify-content: center; text-align: center; }
+/* Style's Bold and Italic as TF-REC desk's .bi keys (44 x 38, the strong hairline, the pressed one on the third surface); the numbers
+   under them are the value cards below (today's ruler rows, the app's one ruler, tickStrip) */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec[data-tx2-tab="style"] > .prop-row:first-of-type > .seg { display: flex; gap: 6px; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec[data-tx2-tab="style"] > .prop-row:first-of-type > .seg > .seg-btn { box-sizing: border-box; flex: none; display: grid; place-items: center; width: 44px; height: 38px; min-height: 0; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font-size: 17px; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec[data-tx2-tab="style"] > .prop-row:first-of-type > .seg > .seg-btn.on { background: var(--n-s3); }
+/* Animate's choice as TF-REC desk's .selx: a 40 px row the section's width, the strong hairline, its words 14 px at 500, a drawn caret;
+   By the same, beside its word */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec[data-tx2-tab="animate"] > .prop-row > select { -webkit-appearance: none; appearance: none; box-sizing: border-box; flex: 1 1 auto; min-width: 0; width: 100%; height: 40px; margin: 0; padding: 0 34px 0 12px; background-color: var(--n-s1); background-image: linear-gradient(45deg, transparent 50%, var(--n-t2) 50%), linear-gradient(135deg, var(--n-t2) 50%, transparent 50%); background-size: 5px 5px, 5px 5px; background-position: right 17px center, right 12px center; background-repeat: no-repeat; border: 0; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font-family: var(--font-ui, inherit); font-size: 14px; font-weight: 500; line-height: 1; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec[data-tx2-tab="animate"] > .prop-row:first-of-type { display: flex; }
+/* By as TF-REC desk draws it: its word (13.5 px at 500, the second ink, 30 px), then Character, Word and Line as three segments in one
+   hairline well, 36 px; the chosen one a paper chip in Dark and an ink chip in Light (the first ink, its words on the ground). Today's
+   By list stays in the row, unseen: the segments drive it */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec .te-tx2-gone { display: none !important; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec > .prop-row.te-tx2-byrow { display: flex; align-items: center; gap: 10px; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sec > .prop-row.te-tx2-byrow > label { display: block; flex: none; width: 30px; margin: 0; font-family: var(--font-ui, inherit); font-size: 13.5px; font-weight: 500; line-height: 1; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-by { display: flex; flex: 1 1 auto; min-width: 0; gap: 2px; padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-byb { box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 36px; min-height: 0; margin: 0; padding: 0 4px; background: transparent; border: 0; border-radius: 7px; box-shadow: none; color: var(--n-t2); font-family: var(--font-ui, inherit); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-byb.on { background: var(--n-t1); color: var(--n-bg); }
+/* Font: the faces */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-fonts { position: relative; display: flex; gap: 8px; margin: 0 -12px 0 0; padding: 2px 12px 2px 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-fonts::-webkit-scrollbar { display: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-face { box-sizing: border-box; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; width: 76px; height: 58px; min-height: 0; margin: 0; padding: 0; background: var(--n-s2); border: 0; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-face.on { box-shadow: inset 0 0 0 1px var(--n-line), 0 0 0 1.5px var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-abc { font-size: 22px; font-weight: 400; line-height: 1; white-space: nowrap; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-nm { max-width: 66px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui, inherit); font-size: 11px; font-weight: 500; line-height: 1; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-face.on > .te-tx2-nm { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-face.te-tx2-imp { background: transparent; box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-face.te-tx2-imp > svg { width: 20px; height: 20px; color: var(--n-t2); }
+/* Font: Size, a drag value (a tick ruler you drag sideways; the vermilion notch is the value), beside the alignment's three */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-r2 { display: flex; align-items: stretch; gap: 8px; margin-top: 12px; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dv { position: relative; box-sizing: border-box; flex: 1 1 0; min-width: 0; height: 56px; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); overflow: hidden; outline: none; touch-action: none; cursor: ew-resize; -webkit-user-select: none; user-select: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dv:focus-visible { box-shadow: inset 0 0 0 1px var(--n-line), 0 0 0 2px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dl { position: absolute; left: 11px; top: 10px; font-family: var(--font-ui, inherit); font-size: 12px; font-weight: 500; line-height: 1; color: var(--n-t2); white-space: nowrap; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dn { position: absolute; right: 11px; top: 8px; font-family: var(--font-ui, inherit); font-size: 15px; line-height: 1; color: var(--n-t1); font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dn > b { font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dn > small { margin-left: 2px; font-size: 11px; font-weight: 500; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-rl { position: absolute; left: 0; right: 0; bottom: 7px; height: 12px; background-image: repeating-linear-gradient(90deg, var(--n-dial-track) 0 1px, transparent 1px 7px); background-size: 100% 6px; background-repeat: no-repeat; background-position: var(--ro, 3px) 100%; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-rl::before { content: ''; position: absolute; inset: 0; background-image: repeating-linear-gradient(90deg, var(--n-dial-track) 0 1px, transparent 1px 35px); background-size: 100% 12px; background-repeat: no-repeat; background-position: var(--ro, 3px) 100%; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dm { position: absolute; left: 50%; bottom: 5px; width: 2px; height: 17px; margin-left: -1px; border-radius: 1px; background: var(--n-accent); pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dm::before { content: ''; position: absolute; left: -3px; top: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-seg { display: flex; flex: none; gap: 2px; padding: 2px; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-seg > button { box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 50px; min-height: 0; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 7px; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-seg > button.on { background: var(--n-s3); color: var(--n-t1); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-seg > button > svg { width: 20px; height: 20px; }
+/* Font: the colours, 28 px dots in 44 px keys (a 38 px pitch, each key sharing 3 px with its neighbour), and the value */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-sw { display: flex; align-items: center; gap: 0; height: 40px; margin-top: 10px; padding-left: 4px; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-swt { position: relative; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 0; margin: -2px -3px; padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-swt::before { content: ''; position: absolute; left: 8px; top: 8px; width: 28px; height: 28px; border-radius: 7px; background: var(--c); box-shadow: inset 0 0 0 1px var(--n-sw-line); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-swt.on::before { box-shadow: inset 0 0 0 1px rgba(20, 17, 13, .3), 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-hex { box-sizing: border-box; display: flex; align-items: center; height: 30px; min-height: 0; margin: 0 0 0 auto; padding: 0 10px; background: transparent; border: 0; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t2); font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 12.5px; font-weight: 500; line-height: 1; letter-spacing: .02em; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] .te-tx2-more { margin-top: 10px; }
+/* Style's Spacing, Line height and Curve, and Animate's Duration in, Stagger and Fade out, as TF-REC desk's .dv3 (js/text-edit.js
+   tx2Cards gathers each three rows under one wrapper): three value cards in one row, 6 px apart, each 64 px on the second surface in
+   the hairline with 9 px corners; its name at the top left (12 px at 500 in the second ink), its number under it (the box you type in,
+   16 px at 600 in the first ink, so a phone does not zoom on it), and today's ruler made narrow at its right: 48 % of the card, 8 px
+   in, the ticks 12 and 6 px tall on its foot and the vermilion notch with its triangle at its middle. On a phone and from 1232 px; on
+   the card too narrow for three with every name whole (701 to 1231 px, 246 to 300 px inside) the wrapper draws no box and the rows
+   stack as today, so a name is never cut (the logger's pick on the design check of 67f25aad5). The name sits 10 px in and 5 px from the
+   edge, a pixel closer than the board each side: Duration in (s) is 82.9 px in the look's face at 12 px (measured from
+   fonts/newsreader-latin.woff2, the optical size at 12; about 81.1 with the letter-spacing), and the card is 96.2 px at 1232, 99.7 at
+   1280 */
+html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 { display: contents; }
+@media (max-width: 700px), (min-width: 1232px) {
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card { position: relative; box-sizing: border-box; min-width: 0; margin: 0; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub { position: relative; display: block; height: 64px; margin: 0; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub > label { position: absolute; left: 10px; right: 5px; top: 8px; width: auto; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui, inherit); font-size: 12px; font-weight: 500; line-height: 14px; letter-spacing: -.01em; color: var(--n-t2); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub > .fx-scrub { position: absolute; top: 0; bottom: 0; right: 8px; left: auto; width: 48%; height: auto; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-ticks { top: auto; bottom: 6px; height: 12px; background-image: repeating-linear-gradient(90deg, var(--n-dial-track) 0 1px, transparent 1px 35px), repeating-linear-gradient(90deg, var(--n-dial-track) 0 1px, transparent 1px 7px); background-size: auto 12px, auto 6px; background-position: 0 100%, 0 100%; background-repeat: repeat-x; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-mark { top: 0; bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-mark.end { top: -3px; bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-notch { top: auto; bottom: 5px; height: 17px; background: var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-notch::before { content: ''; position: absolute; left: -3px; top: -4px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub > input.fx-scrub-val { position: absolute; left: 7px; top: 23px; z-index: 1; box-sizing: border-box; width: calc(76% - 24px); height: 24px; min-height: 0; margin: 0; padding: 0 3px; background: transparent; border: 0; border-radius: 5px; box-shadow: none; outline: none; color: var(--n-t1); font-family: var(--font-ui, inherit); font-size: 16px; font-weight: 600; line-height: 24px; text-align: left; font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub > input.fx-scrub-val:focus { background: var(--n-field); box-shadow: inset 0 0 0 1px var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .fx-dead-tag { max-width: calc(100% - 12px); white-space: normal; }
+}
+@media (min-width: 1232px) and (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card { transition: background-color 140ms ease-out, box-shadow 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card:hover { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+}
+/* By over Character, Word and Line where the numbers stack (701 to 1231 px), as the stacked rows' names sit over their rulers: its word
+   on a 30 px line (a stacked row's first line, its number box's height) and the segments 8 px under it, the section's whole width, so
+   Character is whole in the 246 px card (the logger's design check of 9761d21bb: beside By it read Charac... at 900). The board's words
+   and sizes stay: By 13.5 px at 500, the segments 13 px at 600 and 36 px tall. At 1232 px and over, and on a phone, By stays beside
+   them as TF-REC desk draws it */
+@media (min-width: 701px) and (max-width: 1231px) {
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col > .te-tx2-sec > .prop-row.te-tx2-byrow { flex-direction: column; align-items: stretch; gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col > .te-tx2-sec > .prop-row.te-tx2-byrow > label { width: auto; line-height: 30px; }
+}
+
+/* ═══ A PHONE: the dock on the keys, and the drawer in their place ═══ */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 { position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 80; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px; width: auto; margin: 0; padding: 5px 10px 6px; background: var(--n-s1); border: 0; border-top: 1px solid var(--n-line-strong); border-radius: 14px 14px 0 0; box-shadow: none; color: var(--n-t1); font-family: var(--font-ui, inherit); animation: te-tx2-up 260ms cubic-bezier(.38, .7, .125, 1) both; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-tx2-drawer { box-sizing: border-box; flex: none; margin: 2px -10px -6px; padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--n-s1); border-top: 1px solid var(--n-line); overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-caps { display: none; }
+  /* no keys up and no drawer (the keys dismissed, a keyboard on a cable): the dock on the screen's foot keeps clear of the home bar */
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-tx2-foot { padding-bottom: calc(6px + env(safe-area-inset-bottom)); }
+  /* THE ONE FLAG off (FM.textEdit.tx2DockOnKeys = false): #439's place. The same two rows hang from the top edge (clear of the notch,
+     as today's toolbar is), the hairline and the 14 px corners on their foot; the drawer stands alone in the keys' place on the screen's
+     foot (js/text-edit.js sets its top), with the strong hairline over it */
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-tx2-top { padding-top: max(5px, calc(env(safe-area-inset-top) + var(--fm-sharp-top, 0px))); border-top: 0; border-bottom: 1px solid var(--n-line-strong); border-radius: 0 0 14px 14px; animation-name: te-tx2-down; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-tx2-top > .te-tx2-drawer { position: fixed; left: 0; right: 0; bottom: auto; z-index: 80; width: auto; margin: 0; border-top: 1px solid var(--n-line-strong); }
+}
+
+/* ═══ A COMPUTER: the full-height column in the S70 card's place; the captions box and the floating card with the dock's rows ═══ */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2:not(.te-txcol) { box-sizing: border-box; gap: 4px; padding: 5px 10px 6px; }
+  /* the captions box is sized by js/text-edit.js to the card's own box exactly: border-box, so its frame is the card's */
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock { box-sizing: border-box; gap: 4px; padding: 0 14px 14px; background: var(--n-s1); border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-card-shadow); scroll-padding-top: 62px; }
+  /* the tools row stays on top while the list scrolls under it (#984's own sticky row), 12 px in from the card's top */
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-bar { position: sticky; top: 0; z-index: 2; box-sizing: border-box; height: 56px; margin: 0; padding: 12px 0 0; background: var(--n-s1); border: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-caps { display: block; flex: 0 0 auto; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-caps > .cap-title { display: block; margin: 12px 0 8px; }
+  /* the field row as CQ-REC desk draws it (.frow): the cue keys 36 px wide, 8 px between the words and Cue n / N, and the words on ONE
+     line (the board's .fld .tx): a long caption runs on sideways under the caret rather than wrapping into a second line that the 44 px
+     field cuts in half, which it did at 1280 (the run phase's picture: First caption on two lines, the second one cut) */
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-dock > .te-cue-btn { width: 36px; min-width: 36px; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock .te-fld { gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock .te-fld > #te-input { white-space: pre; overflow-x: auto; scrollbar-width: none; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock .te-fld > #te-input::-webkit-scrollbar { display: none; }
+  /* Caption background as CQ-REC desk's .cbg: a 44 px row, its words 15 px at 500 in the first ink, the no-glow switch at its end (on:
+     vermilion with the white knob at the right; off: the track's outline with its knob at the left) */
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock .te-tx2-cbg { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; height: 44px; min-height: 0; margin: 4px 0 0; padding: 0 6px 0 12px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; color: var(--n-t1); font-family: var(--font-ui, inherit); font-size: 15px; font-weight: 500; line-height: 1; text-align: left; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-cbg > .te-tx2-tg { position: relative; flex: none; width: 42px; height: 26px; border-radius: 13px; background: transparent; box-shadow: inset 0 0 0 1.5px var(--n-dial-track); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-cbg > .te-tx2-tg::after { content: ''; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--n-dial-track); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-cbg[aria-checked="true"] > .te-tx2-tg { background: var(--n-accent); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-cbg[aria-checked="true"] > .te-tx2-tg::after { left: auto; right: 3px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol { position: fixed; inset: 12px auto 12px 12px; z-index: 80; box-sizing: border-box; display: flex; flex-direction: column; gap: 0; width: calc(var(--ipf-w, 400px) - 24px); height: auto; min-height: 0; max-height: none; margin: 0; padding: 0; background: var(--n-s1); border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-card-shadow); overflow: hidden; color: var(--n-t1); font-family: var(--font-ui, inherit); animation: te-tx2-pin 220ms cubic-bezier(.2, .8, .2, 1) both; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol > .te-bar { display: none; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol > .te-tx2-head { display: flex; align-items: center; gap: 10px; flex: none; height: 56px; padding: 0 10px 0 14px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-head > .te-tx2-k { flex: none; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-head > .te-tx2-n { flex: 1 1 auto; min-width: 0; font-size: 16px; font-weight: 600; line-height: 1.1; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-head > .te-tx2-done { display: flex; align-items: center; flex: none; height: 44px; min-height: 0; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-head > .te-tx2-done > span { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 16px 0 12px; background: var(--n-accent); color: var(--n-on-accent); font-family: var(--font-ui, inherit); font-size: 13.5px; font-weight: 700; line-height: 1; border-radius: 6px; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); transition: filter 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-head > .te-tx2-done svg { width: 18px; height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol > .te-dock { display: block; height: auto; margin: 0 14px; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol .te-fld { align-items: flex-start; height: 72px; padding: 12px 13px; background: var(--n-s2); border: 0; border-radius: 9px; box-shadow: inset 0 0 0 1px var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol .te-fld > #te-input { height: 100%; padding: 0; line-height: 1.35; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol > .te-tx2-col { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 18px 14px 14px; scrollbar-width: thin; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col > .te-tx2-sec { margin: 0 0 16px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-lbl { display: block; margin: 0 0 8px; font-family: var(--font-ui, inherit); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-fonts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-face { width: auto; height: 50px; gap: 4px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-abc { font-size: 19px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-nm { max-width: 72px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-r2 { margin: 16px 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-sw { margin-top: 0; }
+  /* the colours in s70's card width: the seven keys share what the value leaves them, the board's 38 px pitch at most and 30 at least
+     (the dot's ring still clear of its neighbour), so at 1280 the row and its value fit on one line as TX-REC desk draws it (the
+     card's inside is 311 px there, the board's row 343); on a card too narrow even for that (a window under about 1100 px) the value
+     goes under the keys, never past the card's edge */
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-sw { flex-wrap: wrap; row-gap: 4px; height: auto; min-height: 40px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-swt { flex: 1 1 0; min-width: 30px; max-width: 38px; width: auto; height: 40px; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-swt::before { left: 50%; top: 6px; margin-left: -14px; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-col .te-tx2-hex { flex: none; margin-left: auto; }
+  /* a mouse: one soft step, 140 ms, on every control (the desk boards) */
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 button { transition: background-color 140ms ease-out, box-shadow 140ms ease-out, color 140ms ease-out, filter 140ms ease-out; }
+}
+/* a computer window under 1440 px, where the card is under its full 400 px (276 px from 701 to 983, 341 at 1280): the captions box's
+   tools row tightens (6 px in each key, the size's unit dropped, as #984's own box drops it) and still holds all six. At 1280 the full
+   keys left the font 42 px of its 72 and its name read I... (the run phase's picture); tightened, its whole name shows from about
+   1200 px up, and on a narrower window the name is cut before a key is lost */
+@media (min-width: 701px) and (max-width: 1439px) {
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-bar > .te-btn { min-width: 40px; padding: 0 6px; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-bar .te-size-unit { display: none; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-bar > .te-done { width: 48px; min-width: 48px; padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock > .te-bar > .te-done > .te-done-in { width: 44px; }
+}
+@media (min-width: 701px) and (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-btn:not(.te-done):not(.on):hover,
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-dock > .te-cue-btn:hover { background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2 > .te-bar > .te-done:hover > .te-done-in,
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-head > .te-tx2-done:hover > span { filter: brightness(1.09) saturate(1.05); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-face:hover { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-face.on:hover { box-shadow: inset 0 0 0 1px var(--n-line-strong), 0 0 0 1.5px var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv:hover { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-seg > button:not(.on):hover,
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-tab:not(.on):hover { background: var(--n-chip); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-hex:hover { background: var(--n-chip); box-shadow: inset 0 0 0 1px var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-byb:not(.on):hover { background: var(--n-chip); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-capdock .te-tx2-cbg:hover { background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-swt:not(.on):hover::before { box-shadow: inset 0 0 0 1px rgba(20, 17, 13, .3), 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-line-strong); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2,
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-tx2-top,
+  html:root[data-ui="LOOK"][data-theme] .te-panel.te-tx2.te-txcol { animation: te-tx2-fade 160ms ease-out both; }
+}

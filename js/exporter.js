@@ -227,7 +227,7 @@ window.FM = window.FM || {};
     console.warn('[export] ' + _staleSeeks.length + ' frame(s) were rendered before the video reached the '
       + 'right position, so they repeat the frame before them:\n  · ' + _staleSeeks.join('\n  · '));
     if (FM.toast) FM.toast(_staleSeeks.length + ' frame' + (_staleSeeks.length === 1 ? '' : 's')
-      + ' could not be read from the video in time and repeat the frame before — see the console', 6000);
+      + ' could not be read from the video in time and repeat the frame before (see the console)', 6000);
   }
 
   /* THE EXPORT OWNS EVERY CLIP'S ELEMENT FROM ITS FIRST FRAME TO ITS LAST (queue 690).
@@ -395,13 +395,31 @@ window.FM = window.FM || {};
    * APPENDS rather than replaces: several of these can fire in one export (a dropped clip AND no AAC),
    * and "the last one wins" is how you lose the first. De-duplicated, because the mixer can report the
    * same thing twice. */
-  function exportSay(msg) {
+  /* #1294: A REPEAT IS FOUND BY ITS KEY, NEVER BY ITS WORDS. Both writers of the node (exportSay, exportInfo below) keep what is
+   * already said and add a line once. They used to find a repeat by reading the WORDS back, so a warning whose words changed between
+   * two raises (a count that moved, the new look's plain words) showed twice. Each line now carries the key its site gives (the
+   * audio-loss reason, the name FM._audioTrackDropped and the report already use), kept on the node beside the text written here,
+   * and a raise of a key already said rewrites that line in place with its newest words. The record holds only while the node still
+   * shows exactly what was written here: a clear (run(), js/app.js, the suite) or any other write starts afresh, the node's own lines
+   * read back with their words as their keys, so a caller that passes words alone is de-duplicated exactly as before. */
+  function noteLine(el, key, text) {
+    if (!text) return;
+    const r = el._fmNoteKeys;
+    const lines = (r && r.text === el.textContent) ? r.lines.slice()
+      : (el.textContent ? el.textContent.split('\n').filter(Boolean) : []).map(function (t) { return { key: t, text: t }; });
+    let at = -1;
+    lines.forEach(function (l, i) { if (at < 0 && l.key === key) at = i; });
+    if (at < 0) lines.push({ key: key, text: text }); else lines[at] = { key: key, text: text };
+    el.textContent = lines.map(function (l) { return l.text; }).join('\n');
+    el._fmNoteKeys = { text: el.textContent, lines: lines };
+  }
+  /* #1294: THE WORDS ARE PLAIN AT EVERY SITE (rule 16: no dashes), on the card and in the toast alike, with the look on or off and
+   * in either editor: the keys made it safe to change them. NO SOUND and WITHOUT SOUND stay in capitals (#215, his own ask). */
+  function exportSay(msg, key) {
     try {
       const el = document.getElementById('export-note');
       if (!el) return;
-      const have = el.textContent ? el.textContent.split('\n').filter(Boolean) : [];
-      if (have.indexOf(msg) < 0) have.push(msg);
-      el.textContent = have.join('\n');
+      noteLine(el, key || msg, msg);
       el.classList.remove('hidden');
       el.classList.add('export-note-warn');
     } catch (e) {}
@@ -418,13 +436,11 @@ window.FM = window.FM || {};
    * Kept here, beside exportSay, so the two writers of that node cannot drift apart again: same append,
    * same de-duplication, and the one difference that matters — news is not a warning, so this never
    * adds export-note-warn. If a warning IS present the card stays amber, because something is wrong. */
-  function exportInfo(msg) {
+  function exportInfo(msg, key) {
     try {
       const el = document.getElementById('export-note');
       if (!el || !msg) return;
-      const have = el.textContent ? el.textContent.split('\n').filter(Boolean) : [];
-      if (have.indexOf(msg) < 0) have.push(msg);
-      el.textContent = have.join('\n');
+      noteLine(el, key || msg, msg);
       el.classList.remove('hidden');
     } catch (e) {}
   }
@@ -818,8 +834,8 @@ window.FM = window.FM || {};
     if (dropped.length) {
       console.warn('[export] ' + dropped.length + ' layer(s) contributed no audio:\n  · ' + dropped.join('\n  · '));
       const _msg = any
-        ? dropped.length + ' clip' + (dropped.length === 1 ? '' : 's') + ' had no usable audio — the rest are in the file'
-        : 'Exporting with NO SOUND — ' + dropped.length + ' audio clip' + (dropped.length === 1 ? '' : 's') + ' could not be read';
+        ? dropped.length + ' clip' + (dropped.length === 1 ? '' : 's') + ' had no usable audio. The rest are in the file'
+        : 'Exporting with NO SOUND: ' + dropped.length + ' audio clip' + (dropped.length === 1 ? '' : 's') + ' could not be read';
       /* ⚠️ v14.35 — THIS WAS THE LAST PATH THAT REACHED THE END SAYING NOTHING, and it is the worst of
        * the six because it is indistinguishable from normal. Every audio clip failed to decode, so no
        * flag was set anywhere: the ready card fell through to "no soundtrack", which is the exact
@@ -828,8 +844,8 @@ window.FM = window.FM || {};
        * a very good candidate for what he actually saw, and it is why this entry could not be closed.
        * The reasons only ever survived in the console, which is not a place a phone has. */
       if (!any) FM._audioTrackDropped = 'all-unreadable';
-      exportSay(_msg);
-      if (FM.toast) FM.toast(_msg + (any ? ' — see the console' : ' (see the console)'), 5200);
+      exportSay(_msg, any ? 'clips-unread' : 'all-unreadable');
+      if (FM.toast) FM.toast(_msg + ' (see the console)', 5200);
     }
     /* AND THE LAST SILENT REASON OF ALL: nothing was dropped, nothing was broken, and every clip that
      * could contribute was hidden or solo-suppressed. Reported only when the export ends up with NO
@@ -847,8 +863,8 @@ window.FM = window.FM || {};
     if (!any && suppressedHere.length) {
       console.warn('[export] the soundtrack is empty because these layers are hidden or solo-suppressed:\n  · ' + suppressedHere.join('\n  · '));
       FM._audioTrackDropped = 'all-suppressed';
-      const _sup = 'Exporting with NO SOUND — ' + suppressedHere.length + ' audio clip' + (suppressedHere.length === 1 ? ' is' : 's are') + ' hidden or muted by solo';
-      exportSay(_sup);
+      const _sup = 'Exporting with NO SOUND: ' + suppressedHere.length + ' audio clip' + (suppressedHere.length === 1 ? ' is' : 's are') + ' hidden or muted by solo';
+      exportSay(_sup, 'all-suppressed');
       if (FM.toast) FM.toast(_sup, 5600);
     }
     FM._lastAudioDrops = dropped;   // the suite reads this rather than scraping toasts
@@ -916,8 +932,8 @@ window.FM = window.FM || {};
     if (peak <= 0.0001) {
       console.warn('[export] the mix rendered but is pure silence — every contributing clip is muted or at zero volume');
       FM._audioTrackDropped = 'mix-silent';
-      exportSay('Exporting with NO SOUND — every audio clip is muted or at zero volume');
-      if (FM.toast) FM.toast('Exporting with NO SOUND — every audio clip is muted or at zero volume', 5600);
+      exportSay('Exporting with NO SOUND: every audio clip is muted or at zero volume', 'mix-silent');
+      if (FM.toast) FM.toast('Exporting with NO SOUND: every audio clip is muted or at zero volume', 5600);
     }
     return { audioBuffer: rendered, sampleRate, channels };
   }
@@ -1866,6 +1882,17 @@ window.FM = window.FM || {};
      card (js/export-card.js) reads the same number to say so, and grey Export, before he taps it. */
   const FRAMES_MAX = 900;
 
+  /* #1293: THE PROGRESS'S REAL COUNTS, PUBLISHED READ ONLY. Each frame loop notes the frame it has just made, the total and the rate,
+   * beside the progress call it already makes; FM.exporter.progress() hands back a fresh copy (the frame, the frames, the time made
+   * and the length, in seconds), or null before a loop's first frame. Nothing in here reads these numbers back and nothing outside
+   * can write them: they are what the export reports, never what it does. Cleared when each export starts and when it ends. */
+  let tallyFrame = 0, tallyFrames = 0, tallyFps = 0;
+  function tally(frame, frames, fps) { tallyFrame = frame; tallyFrames = frames; tallyFps = fps; }
+  function progressNow() {
+    if (!(tallyFrames > 0 && tallyFps > 0)) return null;
+    return { frame: tallyFrame, frames: tallyFrames, time: tallyFrame / tallyFps, length: tallyFrames / tallyFps };
+  }
+
   FM.exporter = {
     prepareCaches,
     releaseGifCopies,   // #860 hunt #6 F3: a caller of prepareCaches alone (the suite) frees the GIF copies it made
@@ -1892,6 +1919,7 @@ window.FM = window.FM || {};
     encodeM4A,
     aacSupported,
     FRAMES_MAX,
+    progress: progressNow,   // #1293: the frame and time counts, read only (a fresh copy on each call)
     async run(opts) {
       endAudition();   // queue 916 — see endAudition
       if (typeof VideoEncoder === 'undefined' || typeof window.Mp4Muxer === 'undefined') {
@@ -1924,6 +1952,7 @@ window.FM = window.FM || {};
       const totalFrames = Math.max(1, Math.round((end - start) * fps));
       FM._exportCancel = false;
       resetSeekWatch();
+      tally(0, 0, 0);   // #1293: no counts until this export's first frame
       /* ⚠️ v14.35 — AND THE REPORT COULD LIE, WHICH MATTERS MORE THAN ANY OF THE MESSAGES, BECAUSE THE
        * REPORT IS THE ARTIFACT THIS ENTRY SAYS DECIDES THE CASE. `FM._audioTrackDropped` had no
        * per-run reset. Its only clear is inside `if (mix)` and is guarded `!== 'mix-silent'`, so:
@@ -2022,8 +2051,8 @@ window.FM = window.FM || {};
       catch (e) {
         console.warn('[export] the soundtrack could not be built — exporting video only', e);
         FM._audioTrackDropped = 'mix-failed';
-        exportSay('The soundtrack could not be built — exporting WITHOUT SOUND');
-        if (FM.toast) FM.toast('The soundtrack could not be built — exporting WITHOUT SOUND', 6000);
+        exportSay('Exporting WITHOUT SOUND: the soundtrack could not be built', 'mix-failed');
+        if (FM.toast) FM.toast('Exporting WITHOUT SOUND: the soundtrack could not be built', 6000);
         mix = null;
       }
       if (FM._exportCancel) throw new Error('CANCELLED');   // queue 916 — tapped while the mix rendered
@@ -2053,8 +2082,8 @@ window.FM = window.FM || {};
         if (!audioOK) {
           console.warn('AAC audio encoding unavailable in this browser — exporting video only');
           FM._audioTrackDropped = 'aac-unavailable';
-          exportSay('This browser cannot encode AAC — exporting WITHOUT SOUND');
-          if (FM.toast) FM.toast('This browser cannot encode AAC — exporting WITHOUT SOUND', 6000);
+          exportSay('Exporting WITHOUT SOUND: this browser cannot encode AAC', 'aac-unavailable');
+          if (FM.toast) FM.toast('Exporting WITHOUT SOUND: this browser cannot encode AAC', 6000);
           mix = null;
         /* ⚠️ …but do NOT wipe a loss the MIXER already reported. This line clears the flag on the happy
            path, and it runs AFTER buildAudioMix — so a mix that rendered pure silence (`mix-silent`,
@@ -2105,8 +2134,8 @@ window.FM = window.FM || {};
           FM._audioTrackDropped = 'encode-failed';
           // v14.35: toast-only until now, so on a phone this one was painted under the overlay and
           // never seen — the very failure #215 is about, on one of the six paths that can cause it.
-          exportSay('The soundtrack failed to encode — exporting WITHOUT SOUND');
-          if (FM.toast) FM.toast('The soundtrack failed to encode — exporting WITHOUT SOUND', 6000);
+          exportSay('Exporting WITHOUT SOUND: the soundtrack failed to encode', 'encode-failed');
+          if (FM.toast) FM.toast('Exporting WITHOUT SOUND: the soundtrack failed to encode', 6000);
           mix = null; audioChunks = null;
         }
         /* AX2: AN ENCODER THAT SAYS NOTHING IS NOT A SOUNDTRACK. The throw above is the only way this path knew it had failed; an
@@ -2118,8 +2147,8 @@ window.FM = window.FM || {};
         if (mix && audioChunks && !audioChunks.length) {
           console.warn('[export] the audio encoder produced no chunks at all — exporting video only');
           FM._audioTrackDropped = 'encode-empty';
-          exportSay('The soundtrack came out empty — exporting WITHOUT SOUND');
-          if (FM.toast) FM.toast('The soundtrack came out empty — exporting WITHOUT SOUND', 6000);
+          exportSay('Exporting WITHOUT SOUND: the soundtrack came out empty', 'encode-empty');
+          if (FM.toast) FM.toast('Exporting WITHOUT SOUND: the soundtrack came out empty', 6000);
           mix = null; audioChunks = null;
         }
         if (mix && audioChunks) {
@@ -2274,6 +2303,7 @@ window.FM = window.FM || {};
         // backgrounded tab clamps setTimeout ~84x (211 ticks/s -> 2.5/s) and turns a 60-frame MP4
         // from 239ms into 3900ms; MessageChannel is not throttled. runGif already did this. (#47)
         await nextTick();
+        tally(f + 1, totalFrames, fps);   // #1293: what the progress call below reports, as counts
         if (opts.onProgress) opts.onProgress((f + 1) / totalFrames, mix ? 'audio + video' : 'video');
       }
 
@@ -2324,8 +2354,8 @@ window.FM = window.FM || {};
         if (fileAac.ok === false) {
           console.warn('[export] the finished file’s audio track cannot be decoded: ' + fileAacLine(fileAac));
           FM._audioTrackDropped = 'track-undecodable';
-          exportSay('The audio track in the file cannot be played — this file has NO SOUND');
-          if (FM.toast) FM.toast('The audio track in the file cannot be played — this file has NO SOUND', 6000);
+          exportSay('This file has NO SOUND: its audio track cannot be played', 'track-undecodable');
+          if (FM.toast) FM.toast('This file has NO SOUND: its audio track cannot be played', 6000);
         }
       }
       const trackBad = !!(fileAac && fileAac.ok === false);
@@ -2417,6 +2447,7 @@ window.FM = window.FM || {};
       }
       delivered = true;
       } finally {
+        tally(0, 0, 0);   // #1293: the counts end with the export, whichever way it ends
         // Free the full-res export frame caches (built by prepareCaches) on success, cancel, OR error so
         // a heavy reversed/slow clip doesn't keep multiple GB resident and OOM mobile Safari. Preview
         // re-decodes a lightweight downscaled cache on the next scrub/play. (#3) …and the full-size GIF copies (#860 hunt #6 F3).
@@ -2473,6 +2504,7 @@ window.FM = window.FM || {};
       const totalFrames = Math.max(1, Math.round((end - start) * fps));
       FM._exportCancel = false;
       resetSeekWatch();
+      tally(0, 0, 0);   // #1293: no counts until this export's first frame
 
       const projCanvas = document.createElement('canvas');
       projCanvas.width = P.width; projCanvas.height = P.height;
@@ -2525,6 +2557,7 @@ window.FM = window.FM || {};
           }
           const data = outCtx.getImageData(0, 0, outW, outH).data;
           gif.addFrame(data, (csAt(f + 1) - csAt(f)) * 10);   // streaming: encoder appends this frame now, retains no pixels
+          tally(f + 1, totalFrames, fps);   // #1293: what the progress call below reports, as counts
           if (opts.onProgress) opts.onProgress((f + 1) / totalFrames, 'gif');
           await nextTick();   // yield so the Cancel tap can land between frames (throttle-proof — see nextTick)
         }
@@ -2539,6 +2572,7 @@ window.FM = window.FM || {};
         } else await deliver(blob, name);
         return { thinned: memLoss };
       } finally {
+        tally(0, 0, 0);   // #1293: the counts end with the export, whichever way it ends
         if (releaseVideos) releaseVideos();   // queue 690
         FM._exportTransparent = false;
         freeExportCaches(exportCaches);   // the clips' caches and the GIF copies (#860 hunt #6 F3), as the video export's finally
@@ -2574,6 +2608,7 @@ window.FM = window.FM || {};
       }
       FM._exportCancel = false;
       resetSeekWatch();
+      tally(0, 0, 0);   // #1293: no counts until this export's first frame
 
       const projCanvas = document.createElement('canvas');
       projCanvas.width = P.width; projCanvas.height = P.height;
@@ -2620,6 +2655,7 @@ window.FM = window.FM || {};
           const buf = new Uint8Array(await blob.arrayBuffer());
           const idx = String(f).padStart(4, '0');
           zip.add(base + '_' + idx + '.png', buf);
+          tally(f + 1, totalFrames, fps);   // #1293: what the progress call below reports, as counts
           if (opts.onProgress) opts.onProgress((f + 1) / totalFrames, 'frames');
         }
         const zipBlob = zip.finish();
@@ -2633,6 +2669,7 @@ window.FM = window.FM || {};
         } else await deliver(zipBlob, name);
         return { thinned: memLoss };
       } finally {
+        tally(0, 0, 0);   // #1293: the counts end with the export, whichever way it ends
         if (releaseVideos) releaseVideos();   // queue 690
         FM._exportTransparent = false;
         freeExportCaches(exportCaches);   // the clips' caches and the GIF copies (#860 hunt #6 F3), as the video export's finally

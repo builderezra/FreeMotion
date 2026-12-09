@@ -128,6 +128,9 @@ window.FM = window.FM || {};
         // mid-drag with .fx-dragging and a translateY still on it, and _fxReorderAt never stamped, so
         // the v5.56 400ms tap-guard could not possibly help). Drag past a third of the sheet's height
         // — which the top row must, to clear an open editor — and the drop deselected the layer.
+        // #1255 M6r: the effect ruler's hit layer sits BESIDE .fx-scrub (a sibling in its grid cell), so the list below misses it and a
+        // drag that turns downward for the fine rate was taken by the sheet (and a flick deselected): it keeps its own drag too.
+        if (!onGrab && e.target.closest && e.target.closest('.fx-m6r-hit')) return;
         if (!onGrab && e.target.closest && e.target.closest('.mt-trackpad, .mt-dial-ring, .mt-scrub, .mt-vbox-val, .fx-scrub, .fx-grip, .es-canvas, .ge-canvas, .cw-canvas, input, textarea, select')) return;
         active = true; claimed = false; pid = e.pointerId;
         startY = lastY = e.clientY; startX = e.clientX; lastT = e.timeStamp; vy = 0;

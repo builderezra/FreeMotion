@@ -1929,6 +1929,324 @@ window.FM = window.FM || {};
     return row;
   }
 
+  /* #1255 M6r, THE RULER'S HAND (PICKS row 162, FINAL; Q10's default: "as tuned in v2; on PC the Ruler with hover, scroll wheel and
+     click-drag"; the feel is prototype v2, polish/proto/value-drag/index.html). ONLY while the new look is on (frameLook()), an
+     effect's value row keeps everything fxScrubber built, today's ruler included (tickStrip: the one tape, notches, marks and centre
+     line every ruler in the inspector draws, s70's rows too), and this lays the prototype's hand over it: a layer the ruler's size,
+     in the row and not inside the strip, takes the pointer, so tickStrip's own drag never runs here and none of its lines change.
+     The value is written as fxScrubber writes it (setProp, the box, the tape, a render, fx-range-set) and a gesture's end commits
+     as its release does (afterFx while animated, else one history step).
+       - THE DRAG: a pixel moves the value by how fast the pointer moves (x0.25 slow, x1 at 0.3 px/ms, x4 from 1.5 px/ms, the tape
+         under the finger at x1); under x0.6 it lands on tenths where the row has a unit (62.3 %, one decimal shown) and on whole
+         steps where it has none (a count never takes a tenth); a finger away from the strip still slows it (today's stops); let go
+         mid-swipe and it glides a short way (friction .947 a frame; never out of a slow or fine drag, never under reduced motion);
+         the default and zero hold for 10 px when passed slowly; a phone ticks under the finger at them and at the walls.
+       - A TOUCH is a scroll until it has gone 6 px sideways (today's lock), and one finger drives it.
+       - THE WHEEL while pointing at it (a computer): one step a notch, Shift ten, Alt a tenth; a wheel that was scrolling the panel
+         keeps scrolling it for 300 ms; a sideways trackpad swipe pushes it like a drag; one undo step a burst.
+       - TYPING: a double-click (a computer) or a second quick tap (a phone) puts the focus in today's number box with its number
+         chosen, as a tap on the box does.
+       - THE KEYBOARD on the ruler: the arrows a step (Shift ten, Alt a tenth), Page Up and Down ten, Home and End the ends, Enter
+         or F2 types; one undo step a burst.
+       - while it is held, gliding or turned the row is .fx-m6r-on (the ring), and it is .fx-m6r (the board's row) all the time;
+         tools/look/layout/effects.css draws both. With the look off this is never called and the row is today's to the element. */
+  const M6R = {
+    curve: [[0, 0.25], [0.05, 0.25], [0.30, 1], [1.50, 4], [2.50, 4]],   // pointer speed px/ms -> gain (v2's CURVE)
+    fineGain: 0.6, tau: 60, lock: 6, detentPx: 10, detentMaxSpeed: 1.0, latchMs: 300, burstMs: 400, tapMs: 350, tapPx: 24,
+    glide: { minTouch: 0.6, minMouse: 0.25, win: 100, rest: 80, maxV: 3.2, fric: 0.947, stop: 0.004, maxGain: 3 }
+  };
+  function m6rGain(v) {
+    const C = M6R.curve;
+    if (v <= C[1][0]) return C[1][1];
+    for (let i = 1; i < C.length - 1; i++) { const a = C[i], b = C[i + 1]; if (v <= b[0]) return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); }
+    return C[C.length - 1][1];
+  }
+  /* the grid a slow drag lands on: a tenth of the step where the row has a unit and a whole step, else the row's own step */
+  function m6rFine(p) { const s = +p.step; return (s >= 1 && p.unit) ? s / 10 : (s > 0 ? s : 1); }
+  let _m6rWheelAt = -1e9, _m6rLatched = false;
+  function m6rLatch() {   // the wheel latch: when a wheel last scrolled anything that is not a ruler (installed with the first ruler)
+    if (_m6rLatched) return;
+    _m6rLatched = true;
+    window.addEventListener('wheel', function (e) { const t = e.target; if (!(t && t.closest && t.closest('.fx-m6r-hit'))) _m6rWheelAt = performance.now(); }, { capture: true, passive: true });
+  }
+  function fxRulerV2(row, fx, p, layer) {
+    if (!frameLook() || !row || !fx || !fx.params || !p) return row;
+    const strip = row.querySelector(':scope > .fx-scrub'), box = row.querySelector(':scope > .fx-scrub-val');
+    if (!strip || !box || typeof strip._sync !== 'function' || row.querySelector(':scope > .fx-m6r-hit')) return row;
+    m6rLatch();
+    row.classList.add('fx-m6r');
+    const step = +p.step > 0 ? +p.step : 1, fine = m6rFine(p);
+    const q = +strip.dataset.q > 0 ? +strip.dataset.q : step;
+    const unitPx = q / TICK;                                   // value per screen px at x1: the tape moves with the finger
+    const prec = step >= 1 ? 0 : (step >= 0.1 ? 1 : (step >= 0.01 ? 2 : 3));
+    const gap = p.offUntil > 0 ? p.offUntil : 0;
+    const fallback = p.legacy != null ? p.legacy : p.default;
+    const followed = p.follows ? () => { const c = fx.params[p.follows]; const v = c == null ? NaN : FM.evalProp(c, FM.time); return isFinite(v) ? v * (p.followScale || 1) : fallback; } : null;
+    const read = () => { const c = fx.params[p.key]; const v = FM.isAnimated(c) ? FM.evalProp(c, FM.time) : (typeof c === 'number' ? c : (followed ? followed() : fallback)); return (typeof v === 'number' && isFinite(v)) ? v : (p.min || 0); };
+    const shown = v => {
+      if (gap && v === 0) return 'Off';
+      const off = Math.abs(v / step - Math.round(v / step)) > 1e-6;   // a tenth between two steps shows its decimal
+      return v.toFixed(off ? prec + 1 : prec) + (p.unit || '');
+    };
+    const clampV = v => Math.max(p.min, Math.min(p.max, v));
+    const snapTo = (v, grid) => Math.round(clampV(p.min + Math.round((v - p.min) / grid) * grid) * 1e6) / 1e6;
+    const hit = el('div', 'fx-m6r-hit');
+    hit.tabIndex = 0;
+    hit.setAttribute('role', 'slider');
+    hit.setAttribute('aria-label', p.label || p.key);
+    hit.setAttribute('aria-valuemin', String(p.min)); hit.setAttribute('aria-valuemax', String(p.max));
+    const say = v => { hit.setAttribute('aria-valuenow', String(v)); hit.setAttribute('aria-valuetext', shown(v)); };
+    let val = read(), cur = val, dirty = false, last = null;
+    box.value = shown(val); say(val);
+    const ez = row.querySelector(':scope > .fx-ease');
+    if (ez && !FM.isAnimated(fx.params[p.key])) ez.classList.add('fx-m6r-ez-off');   // the board's quiet curve until there is a keyframe
+    const write = v => {
+      if (gap) v = offGapSnap(gap, v, last != null ? last : read());
+      if (v === last) return;
+      last = v; val = v; dirty = true;
+      FM.setProp(fx.params, p.key, v, FM.time);
+      box.value = shown(v); say(v);
+      strip._sync(v);
+      FM.requestRender();
+      row.dispatchEvent(new CustomEvent('fx-range-set'));   // a slider that follows this one re-reads it, as fxScrubber's apply does
+    };
+    const release = () => {
+      last = null;
+      if (!dirty) return;
+      dirty = false;
+      if (FM.isAnimated(fx.params[p.key])) afterFx(); else commitH();   // fxScrubber's release
+    };
+    const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    let drag = null, pend = null, raf = 0, gliding = false, glideGain = 1, hold = 0, holdDir = 0, grid0 = 0;   // grid0: the grid the stroke last landed on
+    let burst = 0, busy = false, wAcc = 0, lastType = '', tapAt = 0, tapX = 0, justDragged = false;
+    const detents = [];
+    [p.default, 0].forEach(d => { if (typeof d === 'number' && d > p.min && d < p.max && detents.indexOf(d) < 0) detents.push(d); });
+    const lit = () => row.classList.toggle('fx-m6r-on', !!(drag || gliding || busy));
+    const buzz = () => { if ((lastType === 'touch' || lastType === 'pen') && navigator.vibrate) { try { navigator.vibrate(6); } catch (e) {} } };
+    // dpx: screen px along the ruler, signed so that positive raises the value
+    const apply = (dpx, speed, rate, src) => {
+      const g = src === 'glide' ? glideGain : (src === 'pad' ? 1 : m6rGain(speed) * rate);
+      const isFine = src !== 'glide' && g < M6R.fineGain, grid = isFine ? fine : step;
+      /* a stroke that slows from whole steps to tenths (or speeds up) goes on from the number on show: the running value behind a
+         whole step can sit half a step away from it (52.6 shows as 53), and a tenth more must be 53.1, not 52.7 */
+      if (grid !== grid0) { if (grid0 && last != null) cur = last; grid0 = grid; }
+      if (hold > 0 && src === 'drag') {
+        if (dpx && Math.sign(dpx) !== holdDir) hold = 0;
+        else { const use = Math.min(hold, Math.abs(dpx)); hold -= use; dpx -= Math.sign(dpx) * use; if (hold > 0 || !dpx) return true; }
+      }
+      const before = cur;
+      let next = clampV(before + dpx * g * unitPx);
+      if (src === 'drag' && speed < M6R.detentMaxSpeed) {
+        for (let i = 0; i < detents.length; i++) {
+          const d = detents[i];
+          if ((before - d) * (next - d) < 0 || (next === d && before !== d)) { next = d; hold = M6R.detentPx; holdDir = Math.sign(dpx); buzz(); break; }
+        }
+      }
+      if (next !== before && (next === p.min || next === p.max)) buzz();
+      cur = next;
+      let w = snapTo(next, grid);
+      if (last != null && (w - last) * dpx < 0) w = last;   // and a coarser grid never shows a number back past the one on show, against the stroke
+      write(w);
+      return next !== before;
+    };
+    const settle = () => { cur = val; lit(); release(); };
+    const stopGlide = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } if (gliding) { gliding = false; settle(); } };
+    const startGlide = (v0, mouse) => {
+      const G = M6R.glide;
+      if (calm()) return false;
+      let v = Math.max(-G.maxV, Math.min(G.maxV, v0 || 0));
+      if (Math.abs(v) < (mouse ? G.minMouse : G.minTouch)) return false;
+      glideGain = Math.min(G.maxGain, m6rGain(Math.abs(v)));
+      gliding = true;
+      let t = performance.now();
+      const frame = now => {
+        if (!hit.isConnected) { raf = 0; gliding = false; release(); return; }   // the panel was rebuilt under it: keep what it reached
+        const dt = Math.max(0, Math.min(48, now - t)); t = Math.max(t, now);   // a frame's own time can be a hair before the release's
+        if (!dt) { raf = requestAnimationFrame(frame); return; }
+        v *= Math.pow(G.fric, dt / 16.67);
+        const alive = apply(-v * dt, Math.abs(v), 1, 'glide');
+        if (alive && Math.abs(v) > G.stop) raf = requestAnimationFrame(frame);
+        else { raf = 0; gliding = false; settle(); }
+      };
+      raf = requestAnimationFrame(frame);
+      return true;
+    };
+    const begin = (e, from) => {
+      const x = from ? from.x : e.clientX, t0 = from ? from.t : e.timeStamp;
+      stopGlide();
+      val = read(); cur = val; hold = 0; last = null;
+      drag = { id: e.pointerId, type: e.pointerType, x: x, t: t0, v: 0, fine: false, trail: [{ x: x, t: t0 }], moved: 0 };
+      try { hit.setPointerCapture(e.pointerId); } catch (err) {}
+      lit();
+    };
+    const move = e => {
+      const d = drag, G = M6R.glide;
+      const evs = (e.getCoalescedEvents && e.getCoalescedEvents().length) ? e.getCoalescedEvents() : [e];
+      for (let i = 0; i < evs.length; i++) {
+        const ce = evs[i], x = ce.clientX;
+        const t = ce.timeStamp > d.t ? ce.timeStamp : d.t + 1;
+        const dt = Math.max(1, Math.min(100, t - d.t)), dx = x - d.x;
+        d.v += (Math.abs(dx) / dt - d.v) * (1 - Math.exp(-dt / M6R.tau));
+        d.x = x; d.t = t;
+        if (!dx) continue;
+        d.moved += Math.abs(dx);
+        d.trail.push({ x: x, t: t });
+        while (d.trail.length > 2 && d.trail[1].t <= t - G.win) d.trail.shift();
+        const rate = fineRate(ce.clientY, strip);
+        d.fine = rate < 1 || m6rGain(d.v) * rate < M6R.fineGain;
+        apply(-dx, d.v, rate, 'drag');   // push the tape: drag left to raise, as today's ruler
+      }
+    };
+    const releaseV = e => {
+      const G = M6R.glide, tr = drag.trail, lastS = tr[tr.length - 1];
+      if (e.timeStamp - lastS.t > G.rest) return 0;              // parked before letting go: no glide
+      let i = tr.length - 1;
+      while (i > 0 && tr[i - 1].t >= lastS.t - G.win) i--;
+      if (i === tr.length - 1 && i > 0) i--;
+      const dt = lastS.t - tr[i].t;
+      return dt >= 8 ? (lastS.x - tr[i].x) / dt : 0;
+    };
+    const end = (e, cancelled) => {
+      const d = drag; if (!d) return;
+      const v0 = cancelled ? 0 : releaseV(e);
+      justDragged = d.moved >= 3;
+      drag = null;
+      try { hit.releasePointerCapture(d.id); } catch (err) {}
+      if (!cancelled && !d.fine && startGlide(v0, d.type === 'mouse')) { lit(); return; }
+      settle();
+    };
+    const openType = () => { stopGlide(); try { box.focus({ preventScroll: true }); box.select(); } catch (err) {} };
+    // a wheel burst or a run of key presses is one undo step, written once it has been still for a moment
+    const touchBurst = () => { busy = true; lit(); clearTimeout(burst); burst = setTimeout(() => { busy = false; wAcc = 0; settle(); }, M6R.burstMs); };
+    hit.addEventListener('pointerdown', e => {
+      if (drag || pend) { if (e.pointerId !== (drag ? drag.id : pend.id)) e.preventDefault(); return; }   // one finger drives it
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      justDragged = false; lastType = e.pointerType;
+      stopGlide();
+      if (e.pointerType === 'mouse') { e.preventDefault(); try { hit.focus({ preventScroll: true }); } catch (err) {} begin(e); return; }
+      pend = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp };
+    });
+    hit.addEventListener('pointermove', e => {
+      if (pend && e.pointerId === pend.id) {
+        const dx = e.clientX - pend.x, dy = e.clientY - pend.y;
+        if (Math.abs(dx) < M6R.lock && Math.abs(dy) < M6R.lock) return;
+        const pd = pend; pend = null;
+        if (Math.abs(dy) > Math.abs(dx)) return;                 // a scroll: the panel has it
+        begin(e, pd);                                            // measured from where the finger landed
+      }
+      if (!drag || e.pointerId !== drag.id) return;
+      if (e.pointerType === 'mouse' && e.buttons === 0) { end(e); return; }
+      move(e);
+    });
+    hit.addEventListener('pointerup', e => { if (pend && e.pointerId === pend.id) { pend = null; return; } if (drag && e.pointerId === drag.id) end(e); });
+    hit.addEventListener('pointercancel', e => { if (pend && e.pointerId === pend.id) pend = null; if (drag && e.pointerId === drag.id) end(e, true); });
+    hit.addEventListener('lostpointercapture', e => { if (e.target === hit && drag && e.pointerId === drag.id) end(e); });
+    /* no blocking touchmove listener (the prototype had one): the hand's touch-action is pan-y, as today's ruler's, so a sideways
+       drag is never a scroll, and a listener that could cancel would make every scroll that starts on a ruler wait for the page */
+    hit.addEventListener('contextmenu', e => { if (drag) e.preventDefault(); });
+    hit.addEventListener('dblclick', e => { e.preventDefault(); openType(); });
+    // a second quick tap types on a phone too (no dblclick there); on click, so it is the tap that may raise the keyboard
+    hit.addEventListener('click', e => {
+      if (lastType === 'mouse' || justDragged) { justDragged = false; return; }
+      if (e.timeStamp - tapAt < M6R.tapMs && Math.abs(e.clientX - tapX) < M6R.tapPx) { tapAt = 0; openType(); }
+      else { tapAt = e.timeStamp; tapX = e.clientX; }
+    });
+    hit.addEventListener('wheel', e => {
+      if (document.activeElement === box) return;
+      const now = performance.now();
+      if (now - _m6rWheelAt < M6R.latchMs) { _m6rWheelAt = now; return; }   // still scrolling the panel: let it
+      e.preventDefault();
+      stopGlide();
+      if (!busy) { val = read(); cur = val; last = null; }
+      const k = e.deltaMode === 1 ? 16 : (e.deltaMode === 2 ? 400 : 1);
+      let dx = e.deltaX * k, dy = e.deltaY * k;
+      if (e.shiftKey && Math.abs(dx) > Math.abs(dy)) { dy = dx; dx = 0; }   // Shift+wheel arrives as deltaX on Windows and macOS
+      if (Math.abs(dy) >= Math.abs(dx)) {
+        let n;
+        if (e.deltaMode === 1) n = Math.max(1, Math.round(Math.abs(dy) / 48));
+        else if (Math.abs(dy) >= 50) n = Math.max(1, Math.round(Math.abs(dy) / 100));   // a mouse wheel's notch
+        else { wAcc += Math.abs(dy) * Math.sign(-dy); const whole = Math.trunc(wAcc / 20); wAcc -= whole * 20; n = Math.abs(whole); if (!n) { touchBurst(); return; } dy = -whole; }
+        const size = e.shiftKey ? step * 10 : (e.altKey ? fine : step);
+        write(snapTo(val - Math.sign(dy) * n * size, fine));
+        cur = val;
+      } else apply(dx, 0.3, 1, 'pad');                          // a sideways trackpad swipe pushes it like a drag
+      touchBurst();
+    }, { passive: false });
+    hit.addEventListener('keydown', e => {
+      const s = e.shiftKey ? step * 10 : (e.altKey ? fine : step);
+      if (!busy) { val = read(); cur = val; last = null; }
+      let v = null;
+      switch (e.key) {
+        case 'ArrowRight': case 'ArrowUp': v = val + s; break;
+        case 'ArrowLeft': case 'ArrowDown': v = val - s; break;
+        case 'PageUp': v = val + step * 10; break;
+        case 'PageDown': v = val - step * 10; break;
+        case 'Home': v = p.min; break;
+        case 'End': v = p.max; break;
+        case 'Enter': case 'F2': e.preventDefault(); e.stopPropagation(); openType(); return;
+        default: return;
+      }
+      e.preventDefault(); e.stopPropagation();   // a key the ruler used is the ruler's: the app's shortcuts (nudge, Home / End) never see it
+      write(snapTo(v, fine)); cur = val;
+      touchBurst();
+    });
+    row.appendChild(hit);
+    /* suite seam: one stroke through the same arithmetic a pointer drives (synthetic pointers cannot be captured, queue 455's note),
+       then the release; and what the row would land on */
+    row._m6r = {
+      hit: hit, fine: fine, unitPx: unitPx, shown: shown,
+      stroke: (dpx, speed, rate) => { if (!drag && !gliding && !busy) { val = read(); cur = val; last = null; hold = 0; } return apply(dpx, speed, rate || 1, 'drag'); },
+      settle: () => settle()
+    };
+    return row;
+  }
+  FM._m6r = { gain: m6rGain, fine: m6rFine, M6R: M6R };   // suite seam: the feel's numbers, read by the 1255 M6r tests
+
+  /* #1255 M6r, THE PHONE'S FOLD ROW (M6r-{dark,light}-phone .fold; the logger's call of 5 Dec: the way back to the category and its
+     siblings without reopening the browser). Under the new look on a phone, an open effect on the layer's own stack starts with one
+     row: Back to <its category> (the browser opened on that category) and the category's minis, the open effect and its nearest
+     siblings in the browser's order (eight at most, a strip that scrolls sideways), each the browser's own live picture
+     (FM.fxBrowser.thumbFor), 52 x 40; one already on the layer is ringed in the vermilion ink with the check on its corner. A tap on
+     one on the layer opens it here; on one that is not, adds it by the browser's one add path (FM.fxBrowser.addTo: the same push,
+     the same recents, the same landing on its controls). A computer draws the browser's own column instead (#1289), so nothing is
+     built there. Every word goes in by textContent; the drawings are fixed strings. */
+  const FOLD_ICO = {
+    back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>'
+  };
+  function fxFoldM6r(row, layer, fx, reg) {
+    if (!frameLook() || !row || !layer || !fx || !reg || !reg.category || !FM.fxBrowser || !FM.fxBrowser.thumbFor || !FM.fxBrowser.addTo) return;
+    if (window.matchMedia && !window.matchMedia('(max-width: 700px)').matches) return;
+    const cat = (FM.fxRegistry.categories() || []).filter(c => c.key === reg.category)[0];
+    const sibs = (FM.fxRegistry.byCategory(reg.category) || []).filter(r => r && !r.hidden);
+    const at = sibs.findIndex(r => r.type === fx.type);
+    if (!cat || at < 0 || sibs.length < 2) return;
+    const n = Math.min(8, sibs.length), from = Math.max(0, Math.min(at - 1, sibs.length - n));
+    const fold = el('div', 'fx-m6r-fold');
+    const back = el('button', 'fx-m6r-back'); back.type = 'button'; back.setAttribute('aria-label', 'Back to ' + cat.label);
+    back.insertAdjacentHTML('afterbegin', FOLD_ICO.back);
+    const words = el('span', 'fx-m6r-back-t'); words.appendChild(el('span', null, 'Back to')); words.appendChild(el('b', null, cat.label));
+    back.appendChild(words);
+    back.addEventListener('click', () => { FM.fxBrowser.open(layer); if (FM.fxBrowser._openCategory) { try { FM.fxBrowser._openCategory(reg.category); } catch (e) {} } });
+    fold.appendChild(back);
+    const strip = el('div', 'fx-m6r-minis'); strip.setAttribute('role', 'group'); strip.setAttribute('aria-label', cat.label + ' effects');
+    sibs.slice(from, from + n).forEach(r => {
+      const mine = (layer.effects || []).filter(e => e && e.type === r.type)[0] || null;
+      const b = el('button', 'fx-m6r-mini' + (mine ? ' on' : '')); b.type = 'button'; b.dataset.fxid = r.type; b.setAttribute('aria-label', r.label);
+      b.setAttribute('aria-pressed', mine ? 'true' : 'false');
+      const t = FM.fxBrowser.thumbFor(r.type); if (t) b.appendChild(t);
+      if (mine) { const ck = el('span', 'fx-m6r-ck'); ck.innerHTML = FOLD_ICO.check; b.appendChild(ck); }
+      b.addEventListener('click', () => {
+        const now = (layer.effects || []).filter(e => e && e.type === r.type)[0];
+        if (now) { (layer.effects || []).forEach(e => { e._expanded = (e === now); }); kfNavSync(); FM.inspector.refresh(); return; }
+        FM.fxBrowser.addTo(layer, r.type);
+      });
+      strip.appendChild(b);
+    });
+    fold.appendChild(strip);
+    row.insertBefore(fold, row.firstChild);
+  }
+
   // Segmented control (e.g. Mirror direction) — no slider, no keyframe.
   // A tick box for a param that switches a whole behaviour on, rather than picking between two equal
   // options. `note` explains what it does to the controls under it — which is the point of using a
@@ -2640,6 +2958,11 @@ window.FM = window.FM || {};
       const del = el('button', 'fx-icon-btn fx-del'); del.title = 'Delete effect'; del.innerHTML = svgIcon('M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13');
       del.addEventListener('click', () => { listOf().splice(idx, 1); after(); });
       head.appendChild(more); head.appendChild(del);
+      /* #1255 M6r: the boards' open effect carries its Hide beside More (M6r-*-phone and -desk .fxh); only under the look */
+      if (frameLook()) { const eye = eyeButton(off, 'Effect'); eye.classList.add('fx-m6r-eye'); eye.addEventListener('click', () => { fx.enabled = !(fx.enabled !== false); afterFx(); }); head.insertBefore(eye, more); }
+      /* …and the Full editor's open effect is marked, so on a computer Export hides only there (Simple keeps its Export); the mode
+         test is shapeIA2rOn's (not Simple, the look on) */
+      if (shapeIA2rOn()) row.classList.add('fx-m6r-full');   // #1255 M6r, a visual effect
     } else {
       /* A HIDDEN EFFECT LOOKS HIDDEN (queue 224). Ezra: "when you press the eye button on a layer and
          it puts a cross through it, changing what it looks like, you should also make it so it does
@@ -2678,6 +3001,7 @@ window.FM = window.FM || {};
         if (FM.fxRegistry.rowShown && !FM.fxRegistry.rowShown(fx, p)) return;   // #482 15.5: only the set Levels' Channel picks
         if (p.type === 'range') {
           const row = fxScrubber(fx, p, layer, idx);
+          fxRulerV2(row, fx, p, layer);   // #1255 M6r: under the look, prototype v2's hand on today's ruler (nothing with the look off)
           rangeRows[p.key] = row; gatedRows[p.key] = row;
           const leadR = p.follows && rangeRows[p.follows];
           if (leadR && row._resync) leadR.addEventListener('fx-range-set', row._resync);
@@ -2775,6 +3099,7 @@ window.FM = window.FM || {};
     row.appendChild(delBg);
     row.appendChild(wrap);
     row._wrap = wrap; row._delBg = delBg;
+    if (expanded && !isBox && (layer.effects || []).indexOf(fx) >= 0) fxFoldM6r(row, layer, fx, reg);   // #1255 M6r: a phone's fold row over an open effect on the layer's own stack (the Effects page hands rows its merged stack, so not !stack); nothing with the look off
     attachFxGestures(row, head, layer, fx, idx, stack);   // swipe-left = delete · press-hold + drag = reorder
     return row;
   }
@@ -3702,6 +4027,9 @@ window.FM = window.FM || {};
       const del = el('button', 'fx-icon-btn fx-del'); del.title = 'Delete effect'; del.innerHTML = svgIcon('M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13');
       del.addEventListener('click', () => { layer.audioFx.splice(idx, 1); afterAudioFx(); });
       head.appendChild(more); head.appendChild(del);
+      /* #1255 M6r: the open effect's Hide beside More, as the visual rows (only under the look) */
+      if (frameLook()) { const eye = eyeButton(off, 'Effect'); eye.classList.add('fx-m6r-eye'); eye.addEventListener('click', () => { fx.enabled = !(fx.enabled !== false); afterAudioFx(); }); head.insertBefore(eye, more); }
+      if (shapeIA2rOn()) row.classList.add('fx-m6r-full');   // #1255 M6r, an audio effect: the Full editor's open effect, as the visual rows
     } else {
       const eye = eyeButton(off, 'Effect');   // queue 754: the same struck-through glyph the visual rows wear when off
       eye.addEventListener('click', () => { fx.enabled = !(fx.enabled !== false); afterAudioFx(); });
@@ -3728,6 +4056,7 @@ window.FM = window.FM || {};
         else if (ap.type === 'toggle') row = fxToggle(fx, ap, afterAudioFx);
         else {
           row = fxScrubber(fx, ap, layer, idx);
+          fxRulerV2(row, fx, ap, layer);   // #1255 M6r: under the look, prototype v2's hand on today's ruler (nothing with the look off)
           // A `rebuild` SLIDER (a voice count, a stereo phase) asks the same as each value lands: sync() rebuilds only if the
           // value really moved the signature, so dragging within one whole voice rebuilds nothing.
           if (p.rebuild) row.addEventListener('fx-range-set', () => { if (FM.reconcileAudio) FM.reconcileAudio(); });
@@ -7514,6 +7843,9 @@ window.FM = window.FM || {};
     }
   }
   FM._textExtras = buildTextExtras;
+  /* #1255 TX2 (js/text-edit.js): the text composer asks the same question as the shape page above (shapeIA2rOn): the new look on, in
+     the Full editor. Called, never copied, so the two can never give different answers. */
+  FM._fullLook = shapeIA2rOn;
 
   // ===== CAMERA OPTIONS — Camera View · Focus Blur · Fog =====
   // Three sub-screens behind one card, the way Move & Transform holds its modes: a rail of icons and

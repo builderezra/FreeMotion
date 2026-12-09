@@ -585,3 +585,549 @@
 
   FM.exportCard = { sync: sync, opened: opened, closed: closed };
 })();
+
+/* ===== #1255 MXD2, MXP2 AND THE FINISHED CARD, IN THE FULL EDITOR UNDER THE NEW LOOK (1255-PICKS.md rows 281 to 283; #1284) =====
+ * His words, 23 Nov about 21:26: "why does it say you'll get? ... I don't think it needs to say what to make either. And more options
+ * can just be more options." and "Export progress overlay could probably be a bit cleaner looking." He took the recommended boards:
+ * MXD2 (menus2/MXD2-dark-phone, MXD-REC-{light-phone,dark-desk,light-desk}) and MXP2 (menus2/MXP2-dark-phone,
+ * MXP-REC-{light-phone,dark-desk,light-desk}). The drawing is CSS (tools/look/layout/export.css); this part adds only what those
+ * boards draw and the markup does not hold.
+ * BY THE EDITOR'S MODE (the logger's X1, round 2). Each surface decides when it opens, with the question the shape page and the text
+ * composer ask (FM._fullLook, js/inspector.js: the new look on, in the Full editor), and marks itself data-n-full; the stylesheet
+ * draws only a marked surface, and everything below acts only on one. So the other editor's one-tap Export, which shares the
+ * progress and the finished card, keeps today's drawing until its own window. With the look off nothing here is on the screen: each
+ * piece is made hidden (the GIF's letters with the SVG display attribute) and only the look's stylesheet shows it.
+ *   - the sheet's one result line ("0:19 · about 24 MB"): the length and the size the card above already wrote into #xa-big and
+ *     #xa-small, said once (the Export key drops its own copy), and on a computer the word Export before it;
+ *   - on a computer every choice inline, as the desk board draws it: Size, Sound file and Part as chips, Smoothness and Quality as a
+ *     segmented row. A chip writes the same control the row's list writes (its value, then the change event the card and js/app.js
+ *     already listen for), so the export reads exactly what it read before. Smoothness shows the project's own rate as one of its
+ *     numbers and writes Same as project for it, as the board's 30 does;
+ *   - the GIF kind's word as every export board draws it: stroked letters in the icon's own stroke (#1284's note);
+ *   - rule 14 (X5, the logger's round 3: state, results and errors stay; judgements about an option go; rule 16, no dashes): in a
+ *     row's open list a choice's small line keeps only what it makes (its pixels, its rate), and a greyed choice says its state
+ *     (Nothing selected); the facts the lines under the kinds used to give are in the one result line (a GIF's real size and rate,
+ *     how many frames go in the ZIP, Sound only with its format); the Part tile keeps its state in short (Whole video · 0:19,
+ *     Nothing selected); See-through says what it makes, or greyed, Only for GIF and Frames; Exact fps has its range as the box's
+ *     placeholder; and the finished card says a WAV made in M4A's place as a result (Saved as WAV: this browser can’t make M4A);
+ *   - ONE MOVE ON THE SHEET'S CLOCK (X2): the sheet rises in 280 ms on a phone (the panel docks in 240 on a computer) and the
+ *     picture's re-fit rides it: the stage's new size is committed in the step, its pan and zoom kept, and each part of the picture
+ *     is drawn from its old box to its new by one transform over the sheet's own time and ease (the s70 hug's family), so nothing is
+ *     laid out per frame. The close button, Escape and a tap outside start the same move backwards: the sheet falls while the editor
+ *     has its size back, the picture riding, and the dialog closes at the end. Less motion asked for: no move, the step at once;
+ *   - the progress: your frame (the picture the card drew when it opened, copied; nothing is rendered while the export runs), the
+ *     percent the bar already carries (aria-valuenow), the exporter's own stage words without their percent, and Esc, which presses
+ *     Cancel.
+ * THE INTERFACE ONLY: nothing here reads or writes the exporter, the encoder, the frames or the sound, and the editor's layout holds
+ * (the stylesheet) from the sheet through the export it starts, so nothing under the progress is laid out while the file is made.
+ * Text only ever as textContent. */
+(function () {
+  'use strict';
+  const FM = window.FM = window.FM || {};
+  const $ = function (id) { return document.getElementById(id); };
+  const NS = 'http://www.w3.org/2000/svg';
+  // the Full editor under the new look: the shape page's own question (js/inspector.js), asked, never copied
+  function fullLook() { return !!(FM._fullLook && FM._fullLook()); }
+  function shown(el) { return !!el && !el.classList.contains('hidden'); }
+  function marked(el) { return !!el && el.hasAttribute('data-n-full'); }
+  function mark(el) { const on = fullLook(); if (el) el.toggleAttribute('data-n-full', on); return on; }
+  function card() { return document.querySelector('#export-dialog .xa-card'); }
+  function kindNow() { const k = document.querySelector('#export-dialog .xa-kind.on'); return (k && k.dataset.kind) || 'video'; }
+  function made(tag, cls) { const e = document.createElement(tag); e.className = cls; e.hidden = true; return e; }
+  const DESK = window.matchMedia ? window.matchMedia('(min-width: 701px)') : null;
+  function calm() { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
+
+  /* ---------- the sheet's head: the result, said once ---------- */
+  /* The board: "the result said once, plainly". The ONE line carries the facts of what will be made, each from the card's own numbers
+     in #xa-big and #xa-small (the lines under the kinds that used to say them are gone, rule 14): a video, its length and about how
+     big; a GIF, its length, its real size and rate (the card has applied the GIF's 640 px and 50 fps already); a picture, its size, PNG
+     and the time it is taken at; sound, Sound only, the file's format and its length; frames, the length and how many PNGs go in the
+     one ZIP (or the card's own words when there are more than a ZIP holds). The length (a picture's size) in bold. */
+  function framesWords(run) { const m = /^(\d+) PNGs in a ZIP$/.exec(run || ''); return m ? m[1] + ' frames as PNGs in one ZIP' : (run || ''); }
+  function resultLine() {
+    const c = card(), x = $('exp-cancel');
+    if (!c || !x || x.parentNode !== c) return;
+    let res = c.querySelector(':scope > .xa-res');
+    if (!res) {
+      const ttl = made('div', 'xa-ttl');
+      ttl.textContent = 'Export';
+      ttl.setAttribute('aria-hidden', 'true');   // the dialog is already named Export (#export-dialog-title)
+      res = made('div', 'xa-res');
+      c.insertBefore(res, x.nextSibling);
+      c.insertBefore(ttl, res);
+    }
+    const big = $('xa-big'), small = $('xa-small'), k = kindNow();
+    const at = big ? big.textContent.split(' · ').slice(1).join(' · ') : '';         // the length, or "at 0:04" for a picture
+    const runs = small ? Array.prototype.map.call(small.children, function (e) { return e.textContent; }) : [];
+    const last = runs.length ? runs[runs.length - 1] : '';
+    let parts;
+    if (k === 'gif') parts = [[at], runs[0], runs[1]];
+    else if (k === 'picture') parts = [[runs[0]], 'PNG', at];
+    else if (k === 'sound') parts = ['Sound only', runs[0], [at]];
+    else if (k === 'frames') parts = [[at], framesWords(last)];
+    else parts = [[at], last];
+    res.textContent = '';
+    /* one inner span holds the whole line, so the flex row has a single item and the spaces round each dot are kept (the logger's
+       review, 7 Dec: each <b> as its own flex item trimmed them, "0:04· 12 MB") */
+    const line = document.createElement('span');
+    parts.filter(function (p) { return Array.isArray(p) ? !!p[0] : !!p; }).forEach(function (p, i) {
+      if (i) line.appendChild(document.createTextNode(' · '));
+      if (Array.isArray(p)) { const b = document.createElement('b'); b.textContent = p[0]; line.appendChild(b); }
+      else line.appendChild(document.createTextNode(p));
+    });
+    res.appendChild(line);
+  }
+
+  /* ---------- the GIF kind's word, stroked as the boards draw it ---------- */
+  function gifLetters() {
+    const svg = document.querySelector('#export-dialog .xa-kind[data-kind="gif"] > svg');
+    if (!svg || svg.querySelector('.xa-gif-stroke')) return;
+    const p = document.createElementNS(NS, 'path');
+    p.setAttribute('class', 'xa-gif-word xa-gif-stroke');
+    p.setAttribute('d', 'M10 9.3H8a1.8 1.8 0 0 0-1.8 1.8v1.8A1.8 1.8 0 0 0 8 14.7h.3a1.7 1.7 0 0 0 1.7-1.7v-.9H8.4M12.6 9.3v5.4M15.3 14.7V9.3h3.1M15.3 12h2.5');
+    p.setAttribute('fill', 'none');
+    p.setAttribute('display', 'none');
+    svg.appendChild(p);
+  }
+
+  /* ---------- rule 14: what a choice makes stays, the advice goes ---------- */
+  /* A choice's small line is runs joined by ' · '. A run stays only when it says what the choice makes: its pixels (1080×1920) or its
+     rate (30 fps). Why a choice is greyed stays as a state, in the state's own words (Nothing selected). The Recommended mark and the
+     size or length at the right are never touched. Rewritten on every redraw, as the card fills its open list afresh each time. */
+  const MAKES = [/^\d+×\d+$/, /^\d+(?:\.\d+)? fps$/];
+  const STATE = { 'select a clip first': 'Nothing selected' }, SAID = ['Nothing selected'];
+  function hints() {
+    document.querySelectorAll('#export-dialog .xa-list .xa-opt .t2 > .h').forEach(function (h) {
+      const was = (h.textContent || '').trim();
+      if (STATE[was]) { h.textContent = STATE[was]; return; }
+      if (SAID.indexOf(was) >= 0) return;
+      const keep = was.split(' · ').map(function (r) { return r.trim(); }).filter(function (r) { return MAKES.some(function (rx) { return rx.test(r); }); });
+      if (keep.length) h.textContent = keep.join(' · ');
+      else h.remove();
+    });
+  }
+  /* More options: See-through's line says what it makes (Clear wherever nothing is drawn), or, greyed, the state in plain words */
+  const ALPHA_OFF = 'Only for GIF and Frames';
+  function moreWords() {
+    const s = $('xa-m-alpha-s'), sw = $('xa-alpha-sw');
+    if (s && sw && sw.disabled && s.textContent !== ALPHA_OFF) s.textContent = ALPHA_OFF;
+  }
+  /* The Part tile keeps its state, in its short form (the board's tile is one value; rule 14 keeps state): Whole video, Your marks,
+     Selected clip, No marks set, Nothing selected. Written from the card's own row (its name and its length), as elements, so the
+     stylesheet can show the name alone on a phone's tile (the logger on d42a4ca81, A: the head's result line carries the length) and
+     the length on a computer's row. Only the tile says Your marks: the list and the computer's chips keep Between your marks. */
+  const NO_MARKS = /^not set, so the whole video · /;
+  const TILE = { 'Between your marks': 'Your marks' };
+  function partTile() {
+    const v = document.querySelector('#xa-g-part > .xa-row .v');
+    const b = v && v.querySelector(':scope > b');
+    if (!b) return;
+    const s = v.querySelector(':scope > span.xa-nw');
+    let name = b.textContent, len = s ? s.textContent : '';
+    if (name === 'Selected clip' && len === 'nothing selected') { name = 'Nothing selected'; len = ''; }
+    else if (name === 'Between your marks' && NO_MARKS.test(len)) { name = 'No marks set'; len = len.replace(NO_MARKS, ''); }
+    else if (TILE[name]) name = TILE[name];
+    v.textContent = '';
+    const nb = document.createElement('b');
+    nb.textContent = name;
+    v.appendChild(nb);
+    if (!len) return;
+    const sep = document.createElement('span');
+    sep.className = 'xa-sep';
+    sep.textContent = ' · ';
+    v.appendChild(sep);
+    const ns = document.createElement('span');
+    ns.className = 'xa-nw';
+    ns.textContent = len;
+    v.appendChild(ns);
+  }
+  /* Exact fps: no line under it; the box clamps 1 to 120 and says so as its placeholder (only a placeholder this code put on is taken off) */
+  function placeholder(on) {
+    const b = $('exp-fps-num');
+    if (!b) return;
+    if (on) { if (!b.hasAttribute('placeholder')) { b.setAttribute('placeholder', '1 to 120'); b.dataset.xaPh = '1'; } }
+    else if (b.dataset.xaPh) { b.removeAttribute('placeholder'); delete b.dataset.xaPh; }
+  }
+  /* The finished card says, as a result, a sound that came out WAV when M4A was asked for (what the export already reported, read off
+     the card's own line, never asked of the exporter), and the facts line keeps no dash (rule 16) */
+  const FELL = [[', as this browser cannot encode M4A', 'Saved as WAV: this browser can’t make M4A'], [', as the M4A encode failed', 'Saved as WAV: the M4A could not be made']];
+  /* …and the facts line breaks only at its dots, each fact whole (the logger on d42a4ca81, D: 30 fps · no / soundtrack broke inside a
+     fact): the spaces inside a fact, and the one before each dot, become no-break spaces. A fact longer than WHOLE (why a sound was
+     dropped, the clips thinned to fit memory) keeps its own spaces, so it can never run off the card's edge as one unbroken run. */
+  const WHOLE = 32;
+  function wholeFacts(t) {
+    return t.split(' · ').map(function (f) { return f.length <= WHOLE ? f.replace(/ /g, ' ') : f; }).join(' · ');
+  }
+  function readyWords() {
+    const meta = $('xr-meta');
+    if (!meta || !meta.parentNode) return;
+    let t = meta.textContent || '', saved = '';
+    FELL.forEach(function (f) { if (t.indexOf(f[0]) >= 0) { t = t.replace(f[0], ''); saved = f[1]; } });
+    t = t.replace(/\s+[—–]\s+/g, ': ');
+    t = wholeFacts(t);
+    if (t !== meta.textContent) meta.textContent = t;
+    let res = meta.parentNode.querySelector(':scope > .xr-res');
+    if (!res) { res = made('div', 'xr-res'); meta.parentNode.insertBefore(res, meta.nextSibling); }
+    res.textContent = saved;
+  }
+
+  /* ---------- on a computer, every choice inline ---------- */
+  const QNAME = { '0.18': 'Best', '0.1': 'Balanced', '0.05': 'Smallest' };
+  const PART = { whole: 'Whole video', loop: 'Between your marks', clip: 'Selected clip' };
+  const SEG = { fps: 1, quality: 1 };
+  function rate(n) { return String(Math.round(n * 100) / 100); }
+  function options(id) { const s = $(id); return s ? Array.prototype.slice.call(s.options) : []; }
+  function valueOf(id) { const s = $(id); return s ? s.value : ''; }
+  function write(id, v) {
+    const e = $(id);
+    if (!e || e.value === v) return;
+    e.value = v;
+    e.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  function focusSoon(id) {
+    Promise.resolve().then(function () {
+      const e = $(id);
+      if (!e || !e.getClientRects().length) return;
+      try { e.focus({ preventScroll: true }); } catch (x) { e.focus(); }
+      try { e.select(); } catch (x) {}
+    });
+  }
+  function choices(k) {
+    const P = FM.scene && FM.scene.project, kind = kindNow(), out = [];
+    if (!P) return out;
+    if (k === 'size') {
+      const cur = valueOf('exp-res');
+      options('exp-res').forEach(function (o) {
+        if (o.value === 'custom') return;
+        const s = parseFloat(o.value) || 1, p = /^(\d+p)\b/.exec(o.textContent || '');
+        out.push({ t: s === 1 ? P.width + '×' + P.height : (p ? p[1] : o.textContent), on: cur === o.value || (kind === 'picture' && cur === 'custom' && s === 1),
+          go: function () { write('exp-res', o.value); } });
+      });
+      if (kind !== 'picture') out.push({ t: 'Exact size…', on: cur === 'custom', go: function () { write('exp-res', 'custom'); focusSoon('exp-cw'); } });
+    } else if (k === 'fps') {
+      const cur = valueOf('exp-fps'), pf = P.fps || 30, rungs = [];
+      options('exp-fps').forEach(function (o) { if (o.value !== 'project' && o.value !== 'custom') rungs.push({ n: parseFloat(o.value) || 30, v: o.value }); });
+      const own = rungs.filter(function (r) { return Math.abs(r.n - pf) < 0.005; })[0];
+      if (!own) rungs.push({ n: pf, v: 'project' });
+      rungs.sort(function (a, b) { return a.n - b.n; });
+      rungs.forEach(function (r) {
+        const mine = r.v === 'project' || r === own;
+        out.push({ t: rate(r.n), on: cur === r.v || (mine && cur === 'project'), go: function () { write('exp-fps', mine ? 'project' : r.v); } });
+      });
+      out.push({ t: 'Exact…', on: cur === 'custom', go: function () { write('exp-fps', 'custom'); focusSoon('exp-fps-num'); } });
+    } else if (k === 'quality') {
+      const cur = valueOf('exp-quality');
+      options('exp-quality').forEach(function (o) { out.push({ t: QNAME[o.value] || o.textContent, on: cur === o.value, go: function () { write('exp-quality', o.value); } }); });
+    } else if (k === 'sound') {
+      const cur = valueOf('exp-format');
+      out.push({ t: 'WAV', on: cur === 'audio', go: function () { write('exp-format', 'audio'); } });
+      out.push({ t: 'M4A', on: cur === 'audiom4a', go: function () { write('exp-format', 'audiom4a'); } });
+    } else if (k === 'part') {
+      const cur = valueOf('exp-range'), marks = !!(FM.hasLoopRegion && FM.hasLoopRegion());
+      options('exp-range').forEach(function (o) {
+        out.push({ t: PART[o.value] || o.textContent, on: cur === o.value, dis: !!o.disabled || (o.value === 'loop' && !marks), go: function () { write('exp-range', o.value); } });
+      });
+    }
+    return out;
+  }
+  function inline() {
+    ['size', 'fps', 'quality', 'sound', 'part'].forEach(function (k) {
+      const g = $('xa-g-' + k), row = g && g.querySelector(':scope > .xa-row');
+      if (!row) return;
+      let box = g.querySelector(':scope > .xa-inl');
+      if (!box) {
+        box = made('div', 'xa-inl ' + (SEG[k] ? 'xa-seg' : 'xa-chips'));
+        box.setAttribute('role', 'radiogroup');
+        const name = row.querySelector('.k');
+        box.setAttribute('aria-label', name ? name.textContent : k);
+        g.insertBefore(box, row.nextSibling);
+      }
+      // a chip that had the keyboard keeps it through the redraw a pick sets off (unless the pick moved it on, to a box)
+      const a = document.activeElement, at = (a && a.parentNode === box) ? Array.prototype.indexOf.call(box.children, a) : -1;
+      box.textContent = '';
+      choices(k).forEach(function (it) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'xa-ch' + (it.on ? ' on' : '');
+        b.setAttribute('role', 'radio');
+        b.setAttribute('aria-checked', it.on ? 'true' : 'false');
+        b.textContent = it.t;
+        if (it.dis) b.disabled = true;
+        b.addEventListener('click', function () { if (!b.disabled) it.go(); });
+        box.appendChild(b);
+      });
+      if (at >= 0 && box.children[at]) { try { box.children[at].focus({ preventScroll: true }); } catch (x) {} }
+    });
+  }
+  /* On a computer a row is only the name and value over its inline choices (the stylesheet lets no pointer through to it), so it
+     leaves the Tab order there; on a phone, in the other editor or with the look off, it is today's button again. Only a tabindex
+     this code put on is ever taken off. */
+  function rowsTab() {
+    const inert = fullLook() && marked($('export-dialog')) && !!(DESK && DESK.matches);
+    document.querySelectorAll('#export-dialog .xa-row[data-list]').forEach(function (b) {
+      if (inert) { if (!b.hasAttribute('tabindex')) { b.setAttribute('tabindex', '-1'); b.dataset.xaTab = '1'; } }
+      else if (b.dataset.xaTab) { b.removeAttribute('tabindex'); delete b.dataset.xaTab; }
+    });
+  }
+  // after every redraw of the card (it rewrites #xa-small on each), once its own sync is done
+  function onCard() {
+    const dlg = $('export-dialog');
+    if (!shown(dlg) || !marked(dlg) || !fullLook()) return;
+    resultLine();
+    gifLetters();
+    inline();
+    hints();
+    moreWords();
+    partTile();
+    placeholder(true);
+    rowsTab();
+  }
+
+  /* ---------- X2: one move on the sheet's clock ---------- */
+  const EASE = 'cubic-bezier(.22, .8, .3, 1)';   // the sheet's rise and the panel's dock (tools/look/layout/export.css)
+  function moveMs() { return DESK && DESK.matches ? 240 : 280; }
+  function picBox() { const pv = $('preview'); return pv ? pv.getBoundingClientRect() : null; }
+  // the stage's new size committed now, its pan and zoom put back (the s70 hug's re-fit)
+  function refit() {
+    const vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
+    try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
+    if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
+    try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
+  }
+  /* each part of the picture (#canvas-wrap's children with no transform of their own) drawn from its old box R0 to its new by one
+     transform over the sheet's time and ease; the wrap's own transform (the pan and zoom) is never touched. Returns the new box. */
+  let rides = [];
+  function rideStop() { const a = rides; rides = []; a.forEach(function (x) { try { x.cancel(); } catch (e) {} }); }
+  function ride(r0) {
+    rideStop();
+    const cw = $('canvas-wrap'), pv = $('preview');
+    if (!cw || !pv) return null;
+    const r1 = pv.getBoundingClientRect();
+    if (!r0 || !pv.animate || document.hidden || calm() || !(r1.width > 0 && r0.width > 0)) return r1;
+    const s = r0.width / r1.width, vs = (FM.viewport && FM.viewport.scale) || 1;
+    const tx = (r0.left - r1.left) / vs, ty = (r0.top - r1.top) / vs;
+    if (Math.abs(s - 1) < 0.002 && Math.abs(tx) < 0.5 && Math.abs(ty) < 0.5) return r1;
+    const px = pv.offsetLeft, py = pv.offsetTop, ms = moveMs();
+    Array.prototype.forEach.call(cw.children, function (ch) {
+      if (!ch.animate || getComputedStyle(ch).transform !== 'none') return;
+      const o = (px - ch.offsetLeft) + 'px ' + (py - ch.offsetTop) + 'px';
+      const a = ch.animate([{ transformOrigin: o, transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ')' }, { transformOrigin: o, transform: 'none' }], { duration: ms, easing: EASE });
+      a.id = 'xs-ride';
+      rides.push(a);
+      a.finished.then(function () { rides = rides.filter(function (y) { return y !== a; }); }, function () {});
+    });
+    return r1;
+  }
+  /* the fall: the close button, Escape or a tap outside, while the sheet is up in the Full editor under the look. The grid (or the
+     width) is let go at once and the picture rides back while the sheet goes down; the dialog closes when the move is over, through
+     its own close button, so everything today's close does still happens, in today's order. */
+  let falling = 0, letGo = false, fell = false, openBox = null;
+  function closing(dlg) { return shown(dlg) && marked(dlg) && fullLook() && !calm(); }
+  function fall() {
+    const dlg = $('export-dialog'), x = $('exp-cancel');
+    if (!dlg || !x || falling) return;
+    const r0 = picBox();
+    dlg.setAttribute('data-n-fall', '');
+    refit();
+    ride(r0);
+    falling = setTimeout(function () {
+      falling = 0;
+      if (shown(dlg)) { fell = true; letGo = true; try { x.click(); } finally { letGo = false; } }
+      dlg.removeAttribute('data-n-fall');
+    }, moveMs());
+  }
+
+  /* ---------- MXP2: the progress ---------- */
+  let lastClose = 0, lastProj = null, lastKind = '';
+  function prog() {
+    const ov = $('export-overlay'), c = ov && ov.querySelector('.export-card'), bar = $('export-bar'), st = $('export-status-visual');
+    if (!c || !bar || !st) return null;
+    let pic = c.querySelector(':scope > .xp-pic');
+    if (!pic) {
+      pic = made('div', 'xp-pic');
+      pic.setAttribute('aria-hidden', 'true');
+      pic.appendChild(document.createElement('canvas'));
+      c.insertBefore(pic, c.firstChild);
+      const pct = made('div', 'xp-pct'), stat = made('div', 'xp-stat'), esc = made('span', 'xp-esc');
+      pct.setAttribute('aria-hidden', 'true');   // the bar says its value, and #export-status speaks the progress
+      stat.setAttribute('aria-hidden', 'true');
+      esc.setAttribute('aria-hidden', 'true');
+      esc.textContent = 'Esc';
+      const title = c.querySelector(':scope > .export-title'), track = c.querySelector(':scope > .progress');
+      c.insertBefore(pct, title ? title.nextSibling : null);
+      c.insertBefore(stat, track ? track.nextSibling : null);
+      c.appendChild(esc);
+    }
+    return { pic: pic, pct: c.querySelector(':scope > .xp-pct'), stat: c.querySelector(':scope > .xp-stat'), bar: bar, st: st };
+  }
+  function progOn() { const ov = $('export-overlay'); return marked(ov) && fullLook(); }
+  function percent() {
+    const p = progOn() && prog();
+    if (!p) return;
+    const v = parseInt(p.bar.getAttribute('aria-valuenow'), 10);
+    p.pct.textContent = (isFinite(v) ? Math.max(0, Math.min(100, v)) : 0) + '%';
+  }
+  function stage() {
+    const p = progOn() && prog();
+    if (!p) return;
+    p.stat.textContent = (p.st.textContent || '').replace(/\s*\d+\s*%\s*$/, '').trim();
+    p.stat.classList.toggle('xp-warn', p.st.classList.contains('export-status-warn'));
+  }
+  // your frame: the card's own picture of this project, drawn when it opened, if that was this export's card
+  function picture() {
+    const p = progOn() && prog();
+    if (!p) return;
+    const src = $('xa-pic'), cv = p.pic.firstChild;
+    const fresh = !!(src && src.width > 2 && src.height > 2 && lastKind !== 'sound' && FM.scene && FM.scene.project === lastProj && Date.now() - lastClose < 30000);
+    p.pic.classList.toggle('on', fresh);
+    if (!fresh || !cv) return;
+    cv.width = src.width; cv.height = src.height;
+    const g = cv.getContext('2d');
+    if (!g) return;
+    g.clearRect(0, 0, cv.width, cv.height);
+    try { g.drawImage(src, 0, 0); } catch (e) { p.pic.classList.remove('on'); }
+  }
+  /* #1293: the exporter's real counts, as MXP2 draws them under the bar: Frame 262 of 570 at the left and 0:09 of 0:19 at the right.
+     Read off FM.exporter.progress() (a fresh copy on each call, null before the first frame; nothing here writes to the exporter)
+     whenever the bar moves, which the exporter's own progress call does once a frame, and written only when the words change. An
+     export with no frames shows its time only; before the first frame the row is empty (xp-none), and the stylesheet holds its
+     line so nothing moves when the counts first come. */
+  function mss(s) { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); }
+  function counts() {
+    const p = progOn() && prog();
+    if (!p) return;
+    const c = p.stat.parentNode;
+    let row = c.querySelector(':scope > .xp-cnt');
+    if (!row) {
+      row = made('div', 'xp-cnt');
+      row.setAttribute('aria-hidden', 'true');   // the bar says its value, and #export-status speaks the progress
+      row.appendChild(document.createElement('span'));
+      row.appendChild(document.createElement('span'));
+      c.insertBefore(row, p.stat);
+    }
+    let n = null;
+    try { n = FM.exporter && FM.exporter.progress ? FM.exporter.progress() : null; } catch (e) { n = null; }
+    const fr = n && n.frames > 0 ? 'Frame ' + n.frame + ' of ' + n.frames : '';
+    const tm = n && n.length > 0 ? mss(n.time) + ' of ' + mss(n.length) : '';
+    if (row.children[0].textContent !== fr) row.children[0].textContent = fr;
+    if (row.children[1].textContent !== tm) row.children[1].textContent = tm;
+    row.classList.toggle('xp-none', !fr && !tm);
+  }
+  /* THE COLON ROUND (the logger's ruling on exp1, 8 Dec about 15:00): under the look, in the Full editor's progress only, each warning
+     in the note breaks after its colon, Exporting with NO SOUND: on a line of its own and 3 audio clips could not be read under it, on
+     a phone and on a computer, and a reason that still wraps is balanced within itself. The note was one pre-line block balanced as a
+     whole, which broke a phrase (1 audio / clip, every / audio clip, its / audio track, this / browser on a phone; 3 / audio clips on a
+     computer). The exporter writes the note's words (js/exporter.js, unchanged); once they are written, each line is put back as
+     pieces holding the same letters, so the note's text, which the exporter reads back to keep each line by its key, is exactly what
+     it wrote: a span per line, and in a line with a colon its headline up to and including the colon, the space, and its reason (the
+     stylesheet breaks after the headline). A line with no colon (1 clip had no usable audio. The rest are in the file; the resume
+     sentence) stays one piece. Only on a marked progress: with the look off, in the other editor and anywhere else the note stays the
+     exporter's one text node. Text only as textContent. */
+  function sayPieces() {
+    const n = $('export-note');
+    if (!n || n.firstElementChild || !/\S/.test(n.textContent) || !progOn()) return;
+    const text = n.textContent;
+    n.textContent = '';
+    text.split('\n').forEach(function (l, i) {
+      if (i) n.appendChild(document.createTextNode('\n'));
+      if (!l) return;
+      const line = document.createElement('span'), at = l.indexOf(': ');
+      line.className = 'xp-say';
+      if (at > 0) {
+        const head = document.createElement('span'), why = document.createElement('span');
+        head.className = 'xp-say-head'; why.className = 'xp-say-why';
+        head.textContent = l.slice(0, at + 1); why.textContent = l.slice(at + 2);
+        line.appendChild(head); line.appendChild(document.createTextNode(' ')); line.appendChild(why);
+      } else line.textContent = l;
+      n.appendChild(line);
+    });
+  }
+
+  function init() {
+    if (!window.MutationObserver) return;
+    const small = $('xa-small'), dlg = $('export-dialog'), ov = $('export-overlay'), rd = $('export-ready'), bar = $('export-bar'), st = $('export-status-visual');
+    /* the sheet first, so it is marked (and has risen) before the card's own redraw is read */
+    if (dlg) {
+      let was = shown(dlg);
+      new MutationObserver(function () {
+        const now = shown(dlg);
+        if (now && !was) {
+          const r0 = picBox();
+          if (mark(dlg)) { refit(); openBox = ride(r0) || picBox(); onCard(); }
+          else placeholder(false);
+        } else if (was && !now) {
+          if (falling) { clearTimeout(falling); falling = 0; }
+          dlg.removeAttribute('data-n-fall');
+          const after = fell; fell = false;
+          if (marked(dlg)) {
+            lastClose = Date.now(); lastProj = FM.scene && FM.scene.project; lastKind = kindNow();
+            /* closed by its own Export: with a progress coming up the layout holds under it (the stylesheet), so nothing moves now;
+               with none (a picture, a sound), the picture rides back from where the sheet had it, after this task's own work */
+            if (!after && !shown(ov) && openBox) { const r0 = openBox; requestAnimationFrame(function () { if (!shown(dlg)) { refit(); ride(r0); } }); }
+          }
+          openBox = null;
+          /* a closed sheet keeps no mark, so the next open measures the picture where it stands before the sheet takes its room (the
+             run phase: a mark left from the last open let the stylesheet move the picture before this observer measured it, and
+             every open after the first made no move) */
+          dlg.removeAttribute('data-n-full');
+        }
+        was = now;
+      }).observe(dlg, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (small) new MutationObserver(onCard).observe(small, { childList: true, subtree: true, characterData: true });
+    if (ov) {
+      let up = shown(ov);
+      new MutationObserver(function () {
+        const now = shown(ov);
+        if (now && !up && mark(ov)) { picture(); percent(); stage(); }
+        /* the progress went away (done, cancelled or failed): the stage grew back under it, so fit the picture to it again (the
+           logger's review, 7 Dec: else it stays soft, or pinned small when zoomed, until the next play, scrub or resize) */
+        if (!now && up && marked(ov)) requestAnimationFrame(refit);
+        up = now;
+      }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (rd) {
+      let up = shown(rd);
+      new MutationObserver(function () { const now = shown(rd); if (now && !up && mark(rd)) readyWords(); up = now; }).observe(rd, { attributes: true, attributeFilter: ['class'] });
+    }
+    if (bar) new MutationObserver(percent).observe(bar, { attributes: true, attributeFilter: ['aria-valuenow'] });
+    // #1293: the counts, each time the bar moves, and afresh when the progress comes up (after the observer above has marked it)
+    if (bar) new MutationObserver(counts).observe(bar, { attributes: true, attributeFilter: ['aria-valuenow'] });
+    if (ov) new MutationObserver(function () { if (shown(ov)) counts(); }).observe(ov, { attributes: true, attributeFilter: ['class'] });
+    if (st) new MutationObserver(stage).observe(st, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
+    // the colon round: the note's lines put in pieces each time the exporter (or anything) writes it
+    const note = $('export-note');
+    if (note) new MutationObserver(sayPieces).observe(note, { childList: true, subtree: true, characterData: true });
+    // the look switched on or off while the sheet is up: it is marked again, and the rows go back in the Tab order when it is not
+    new MutationObserver(function () { if (shown(dlg)) mark(dlg); rowsTab(); if (!fullLook()) placeholder(false); onCard(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui'] });
+    if (DESK) { const again = function () { rowsTab(); }; if (DESK.addEventListener) DESK.addEventListener('change', again); else if (DESK.addListener) DESK.addListener(again); }
+    // the fall starts from the sheet's own close button (a tap outside presses it too)
+    document.addEventListener('click', function (e) {
+      if (letGo) return;
+      const t = e.target;
+      if (!t || !t.closest || !t.closest('#exp-cancel') || !closing($('export-dialog'))) return;
+      e.preventDefault();
+      e.stopPropagation();
+      fall();
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // MXP2: Esc presses Cancel while the progress is up
+      const o = $('export-overlay');
+      if (shown(o)) {
+        const x = $('export-cancel');
+        if (progOn() && x) { e.preventDefault(); e.stopPropagation(); x.click(); }
+        return;
+      }
+      // the sheet: Escape falls as the close button does, unless a menu or a notepad card over it answers first
+      const d = $('export-dialog');
+      if (!closing(d)) return;
+      if (FM.contextMenu && FM.contextMenu.isOpen && FM.contextMenu.isOpen()) return;
+      if (document.querySelector('.np-scrim:not(.np-closing)')) return;
+      e.preventDefault();
+      fall();
+    }, true);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
