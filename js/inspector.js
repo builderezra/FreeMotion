@@ -1979,14 +1979,19 @@ window.FM = window.FM || {};
     const q = +strip.dataset.q > 0 ? +strip.dataset.q : step;
     const unitPx = q / TICK;                                   // value per screen px at x1: the tape moves with the finger
     const prec = step >= 1 ? 0 : (step >= 0.1 ? 1 : (step >= 0.01 ? 2 : 3));
+    /* #1326 b, round 3 (the logger's call of 9 Dec): the box shows the decimals the slow drag reaches (its grid, `fine`: 299.9px on a
+       whole step with a unit, a half on Crossover's 5 % step) and never more, so a value the drag cannot land on (between two
+       keyframes, or one a followed row takes) shows rounded to them: -19.05dB as -19.1dB */
+    const dec = Math.max(prec, fine >= 1 ? 0 : (fine >= 0.1 ? 1 : (fine >= 0.01 ? 2 : 3)));
     const gap = p.offUntil > 0 ? p.offUntil : 0;
     const fallback = p.legacy != null ? p.legacy : p.default;
     const followed = p.follows ? () => { const c = fx.params[p.follows]; const v = c == null ? NaN : FM.evalProp(c, FM.time); return isFinite(v) ? v * (p.followScale || 1) : fallback; } : null;
     const read = () => { const c = fx.params[p.key]; const v = FM.isAnimated(c) ? FM.evalProp(c, FM.time) : (typeof c === 'number' ? c : (followed ? followed() : fallback)); return (typeof v === 'number' && isFinite(v)) ? v : (p.min || 0); };
     const shown = v => {
-      if (gap && v === 0) return 'Off';
-      const off = Math.abs(v / step - Math.round(v / step)) > 1e-6;   // a tenth between two steps shows its decimal
-      return v.toFixed(off ? prec + 1 : prec) + (p.unit || '');
+      const r = +v.toFixed(dec);
+      if (gap && r === 0) return 'Off';
+      const off = Math.abs(r / step - Math.round(r / step)) > 1e-6;   // a tenth between two steps shows its decimal
+      return r.toFixed(off ? dec : prec) + (p.unit || '');
     };
     const clampV = v => Math.max(p.min, Math.min(p.max, v));
     const snapTo = (v, grid) => Math.round(clampV(p.min + Math.round((v - p.min) / grid) * grid) * 1e6) / 1e6;
@@ -1998,6 +2003,16 @@ window.FM = window.FM || {};
     const say = v => { hit.setAttribute('aria-valuenow', String(v)); hit.setAttribute('aria-valuetext', shown(v)); };
     let val = read(), cur = val, dirty = false, last = null;
     box.value = shown(val); say(val);
+    /* #1326 b, one width per card: the longest text this row can show, at its range's ends and one slow drag step inside each (its
+       least, its greatest, and `fine` in from either: 299.9px), as the box writes them (a row without both ends: the value it holds
+       now); m6rColumn sizes every box of the card for its longest row */
+    const ends = (Number.isFinite(p.min) && Number.isFinite(p.max)) ? [p.min, p.max, p.max - fine, p.min + fine].map(shown) : [shown(val)];
+    const widest = ends.reduce((a, s) => (s.length > a.length ? s : a), '');
+    /* …and every text the box shows is this row's: today's row writes it too (a typed value, one it could not read, a followed
+       row's), so this writes it again after, in the decimals above */
+    box.addEventListener('change', () => { const v = read(); box.value = shown(v); say(v); });
+    const resync = row._resync;
+    if (resync) row._resync = () => { resync(); if (fx.params[p.key] == null) { const v = read(); box.value = shown(v); say(v); } };
     const ez = row.querySelector(':scope > .fx-ease');
     if (ez && !FM.isAnimated(fx.params[p.key])) ez.classList.add('fx-m6r-ez-off');   // the board's quiet curve until there is a keyframe
     const write = v => {
@@ -2194,11 +2209,26 @@ window.FM = window.FM || {};
     /* suite seam: one stroke through the same arithmetic a pointer drives (synthetic pointers cannot be captured, queue 455's note),
        then the release; and what the row would land on */
     row._m6r = {
-      hit: hit, fine: fine, unitPx: unitPx, shown: shown,
+      hit: hit, fine: fine, unitPx: unitPx, shown: shown, widest: widest,
       stroke: (dpx, speed, rate) => { if (!drag && !gliding && !busy) { val = read(); cur = val; last = null; hold = 0; } return apply(dpx, speed, rate || 1, 'drag'); },
       settle: () => settle()
     };
     return row;
+  }
+  /* #1326 b, ONE WIDTH PER CARD (the logger's call of 9 Dec). Every value box of an open effect is as wide as the longest value any
+     of its settings can show: for each setting the longest of its least, its greatest and one slow drag step in from each, as its
+     box writes them (fxRulerV2's `widest`; a setting without range ends counts the value it holds; the box rounds anything else to
+     the decimals the drag reaches, so nothing it shows is longer). The open row (the card) carries that count of characters
+     as --fx-m6r-ch, and tools/look/layout/effects.css makes each box that many of its own monospaced figures plus its padding and
+     its edges, never under the board's 72 px (62 on a computer). So the curves and the boxes stand in one column down the card,
+     a box does not change width while its value is dragged, and Safari draws the same column as Chrome. Only the card's own rows
+     count (a filter's children are cards of their own). Under the look only: with it off no row is .fx-m6r and the card carries
+     nothing. */
+  function m6rColumn(card, body) {
+    if (!frameLook() || !card || !body) return;
+    let n = 0;
+    body.querySelectorAll(':scope > .fx-scrub-row.fx-m6r').forEach(r => { if (r._m6r) n = Math.max(n, r._m6r.widest.length); });
+    if (n > 0) card.style.setProperty('--fx-m6r-ch', String(n));
   }
   FM._m6r = { gain: m6rGain, fine: m6rFine, M6R: M6R };   // suite seam: the feel's numbers, read by the 1255 M6r tests
 
@@ -3094,6 +3124,7 @@ window.FM = window.FM || {};
         body.appendChild(el('div', 'insp-hint fx-noop-hint',
           'This is on, but it changes nothing on this layer at these settings' + (why ? ' — ' + why : '') + '.'));
       }
+      m6rColumn(row, body);   // #1326 b: one width for every value box of this open effect (under the look only)
       wrap.appendChild(body);
     }
     row.appendChild(delBg);
@@ -3644,10 +3675,166 @@ window.FM = window.FM || {};
     l2.appendChild(clear); l2.appendChild(go); l2.appendChild(all);
     bar.appendChild(l1); bar.appendChild(l2);
     s.appendChild(bar);
+    if (shapeIA2rOn()) fltMfl2(s, top, browse, favs.length > 0, { strength: atStrength, restart: restartFilterPreview });   // #1255 MFL2: under the look, the Full editor's tab as its boards draw it (with this build's own Strength and preview, which the hover needs)
     if (_fltQuery) paintSearch();   // a rebuild (a star tap) while he was searching keeps the results
     setTimeout(paintFilterPicks, 0);   // after the section is in the DOM
     return s;
   }
+
+  /* #1255 MFL2, THE FILTERS TAB IN THE NEW LOOK (1255-PICKS.md row 165: "Section chips and one grid; Strength is a visible drag
+     ruler"; his pick by his own rule for the rows he did not name; boards menus2/MFL2-dark-phone and MFL-REC-{light-phone,
+     dark-desk,light-desk}). Only in the Full editor with the look on (shapeIA2rOn): today's tab is built first, every control and
+     every path of it as it was (the picks and their numbers, the preview on his canvas, Strength, the hold to compare, Add to
+     all, the stars, the search, a held tile's delete), and this reshapes what it drew. tools/look/layout/search-filters.css
+     paints it:
+       - the search field and Empty filter share the first row, Empty filter with the drawn plus where the typed one was;
+       - under them the sections as chips (Favourites first with its star, then his own filters, then the library's), each with
+         its count. A chip jumps to its section, and the chip of the section in view is the chosen one (the paper chip in Dark
+         and the ink chip in Light, rule 41). The chips ride the row that stays at the top with the field, and go while the
+         search shows its matches (they are one of the rows the search stands in for);
+       - every section one grid, three across: no sideways rows, so no dots and no arrows. Its title carries its count.
+     With the look off, or in the Simple editor, none of this runs and the tab is today's. */
+  const MFL2_PLUS = '<svg class="flt-plus" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  const MFL2_STAR = '<svg class="flt-chip-star" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 4.2l2.35 4.77 5.26.77-3.8 3.71.9 5.24L12 16.2l-4.71 2.48.9-5.24-3.8-3.7 5.26-.78z"/></svg>';
+  function fltMfl2(s, top, browse, hasFavs, live) {
+    s.classList.add('flt-mfl2');
+    if (_fltHover) fltHoverEnd();   // a rebuild under the pointer: nothing stays previewed by a tile that is gone
+    const nm = top.querySelector('.flt-empty > .flt-name');
+    if (nm) { nm.textContent = 'Empty filter'; nm.insertAdjacentHTML('afterbegin', MFL2_PLUS); }   // a fixed drawing, never his data
+    /* "hover previews a look" (MFL-REC desk): with a mouse, the look under the pointer on his canvas, alone, at the bar's Strength,
+       with the board's Previewing tag on the stage; leaving the tile puts back what the picks preview */
+    s.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse') return;
+      const t = e.target && e.target.closest ? e.target.closest('.flt-tile[data-fltid]') : null;
+      if (!t || !s.contains(t) || (_fltHover && _fltHover.id === t.dataset.fltid)) return;
+      const tn = t.querySelector('.flt-name');
+      fltHoverStart(s, t.dataset.fltid, tn ? tn.textContent : '', live);   // LIVE: this tab's Strength and its picks' preview (filtersSection's own)
+    });
+    s.addEventListener('pointerout', e => {
+      if (e.pointerType !== 'mouse' || !_fltHover) return;
+      const t = e.target && e.target.closest ? e.target.closest('.flt-tile[data-fltid]') : null;
+      const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest('.flt-tile[data-fltid]') : null;
+      if (t && to !== t) fltHoverEnd();
+    });
+    /* a click on a tile picks it: the hover's lone preview and its tag give way to what the picks preview (the logger's review, 7 Dec) */
+    s.addEventListener('click', e => { if (_fltHover && e.target.closest && e.target.closest('.flt-tile')) fltHoverEnd(); });
+    const chips = el('div', 'flt-chips');
+    chips.setAttribute('role', 'group');
+    chips.setAttribute('aria-label', 'Sections');
+    const secs = [];
+    [].slice.call(s.children).forEach(lab => {
+      const rail = lab.nextElementSibling;
+      if (!lab.classList.contains('insp-sub-label') || !rail || !rail.classList.contains('flt-rail')) return;
+      const n = rail.querySelectorAll('.flt-tile').length;
+      lab.dataset.n = String(n);   // the title's count (drawn by the stylesheet, so the title's own words are unchanged)
+      const b = el('button', 'flt-chip');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      if (hasFavs && !secs.length) { b.classList.add('fav'); b.insertAdjacentHTML('afterbegin', MFL2_STAR); }
+      b.appendChild(document.createTextNode(lab.textContent));
+      b.appendChild(el('span', 'flt-chip-n', String(n)));
+      b.addEventListener('click', () => fltJump(lab, top));
+      chips.appendChild(b);
+      secs.push({ lab: lab, chip: b });
+    });
+    if (!secs.length) return;
+    top.appendChild(chips);
+    browse.push(chips);
+    /* the chip of the section in view: the last whose title has reached the foot of the row that stays at the top. A section he
+       jumped to that the list cannot bring up that far (the last ones) stays the chosen one while its title shows, until he
+       scrolls by hand. */
+    let sc = null;
+    const spy = () => {
+      if (!s.isConnected) return;
+      const line = top.getBoundingClientRect().bottom + 8;
+      let cur = secs[0];
+      secs.forEach(x => { if (x.lab.getClientRects().length && x.lab.getBoundingClientRect().top <= line) cur = x; });
+      const w = top._fltWant ? secs.filter(x => x.lab === top._fltWant)[0] : null;
+      if (w && sc) { const r = w.lab.getBoundingClientRect(); if (r.top >= line - 12 && r.top < sc.getBoundingClientRect().bottom) cur = w; }
+      secs.forEach(x => { const on = x === cur; x.chip.classList.toggle('on', on); x.chip.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      // …kept in view in a row of chips that scrolls sideways (a phone)
+      const cr = cur.chip.getBoundingClientRect(), rr = chips.getBoundingClientRect();
+      if (chips.scrollWidth > chips.clientWidth + 1 && rr.width > 0) {
+        if (cr.left < rr.left) chips.scrollLeft -= rr.left - cr.left;
+        else if (cr.right > rr.right) chips.scrollLeft += cr.right - rr.right;
+      }
+    };
+    s._fltSpy = top._fltSpy = spy;   // the chosen chip read again now (a jump, and the suite), without waiting for a scroll
+    setTimeout(() => {
+      if (!s.isConnected) return;
+      sc = fltScroller(s);
+      if (sc && !_fltWired.has(sc)) {
+        _fltWired.add(sc);
+        sc.addEventListener('scroll', fltSpyIn, { passive: true });
+        sc.addEventListener('wheel', fltDropIn, { passive: true });
+        sc.addEventListener('touchstart', fltDropIn, { passive: true });
+      }
+      spy();
+    }, 0);
+  }
+  /* The scroll box's own listeners, added once per box (the sheet on a phone, the card on a computer) and holding no tab: each finds
+     the tab in the box as it is now. When every tab added its own, the box kept each one it had ever scrolled, with all its pictures
+     (a run under the look on 9 Dec: test 690 found 468 of 545 thumbnails alive after six looks). */
+  const _fltWired = new WeakSet();
+  function fltSpyIn() { const t = this.querySelector('.flt-mfl2 .flt-top'); if (t && t._fltSpy) t._fltSpy(); }
+  function fltDropIn() { const t = this.querySelector('.flt-mfl2 .flt-top'); if (t) t._fltWant = null; }
+  /* the look a mouse is over, previewed alone (MFL2 on a computer). Only the preview moves (FM._fxPreview, the picks' own path, read
+     by the compositor and never written to the project), so nothing is added and nothing is kept; the tag says what the canvas
+     shows, as the hold to compare's does. Ended by leaving the tile, by a rebuild of the tab, or by the tab going away. */
+  /* LIVE is the tab's own { strength, restart } (atStrength and restartFilterPreview live inside filtersSection, which hands them
+     to fltMfl2): held only while the hover runs, so no closed tab is kept by it */
+  let _fltHover = null;   // { id, tag, iv, live } while a look is previewed by the pointer
+  function fltHoverEnd() {
+    const h = _fltHover;
+    _fltHover = null;
+    if (!h) return;
+    clearInterval(h.iv);
+    if (h.tag) h.tag.remove();
+    if (h.live) h.live.restart();   // what the picks preview, or nothing
+  }
+  function fltHoverStart(sec, id, name, live) {
+    const layer = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
+    if (!layer || !live || !FM.filters || !FM.filters.makeInstance || !FM.fxRegistry.fitToLayer) return;
+    const box = FM.filters.makeInstance(id, layer.start || 0), fitted = box ? FM.fxRegistry.fitToLayer(box, layer) : null;
+    if (!fitted) return;   // a look that suits nothing here previews as nothing, as Add refuses it
+    if (_fltHover) { clearInterval(_fltHover.iv); if (_fltHover.tag) _fltHover.tag.remove(); }
+    _fltHover = { id: id, tag: null, live: live, iv: setInterval(() => { if (!sec.isConnected) fltHoverEnd(); }, 300) };
+    FM._fxPreview = { id: layer.id, list: [live.strength(fitted)] };
+    if (FM.requestRender) FM.requestRender();
+    const st = document.getElementById('stage') || document.getElementById('preview');
+    if (!st) return;
+    const r = st.getBoundingClientRect(), tag = el('div', 'flt-pvw');
+    tag.appendChild(el('span', 'flt-pvw-dot'));
+    tag.appendChild(document.createTextNode('Previewing '));
+    tag.appendChild(el('b', null, name));   // the look's name as text, never markup
+    tag.style.left = Math.round(r.left + r.width / 2) + 'px';
+    tag.style.top = Math.round(r.bottom - 8) + 'px';
+    document.body.appendChild(tag);
+    _fltHover.tag = tag;
+  }
+  FM._fltHover = function () { return _fltHover ? _fltHover.id : null; };   // suite seam
+  // the box the tab scrolls in: the sheet on a phone, the card on a computer
+  function fltScroller(n) {
+    for (let p = n.parentElement; p; p = p.parentElement) {
+      const oy = getComputedStyle(p).overflowY;
+      if (oy === 'auto' || oy === 'scroll') return p;
+    }
+    return document.scrollingElement || null;
+  }
+  /* A chip's jump: its section's title to just under the row that stays at the top (where that row comes to rest), in one smooth
+     move, or at once under reduced motion */
+  function fltJump(lab, top) {
+    const sc = fltScroller(lab);
+    if (!sc) return;
+    const st = parseFloat(getComputedStyle(top).top);
+    const pin = sc.getBoundingClientRect().top + (isFinite(st) ? st : 0) + top.offsetHeight;
+    const y = Math.max(0, sc.scrollTop + lab.getBoundingClientRect().top - pin - 6);
+    const still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    top._fltWant = lab;
+    if (sc.scrollTo) sc.scrollTo({ top: y, behavior: still ? 'auto' : 'smooth' }); else sc.scrollTop = y;
+    if (top._fltSpy) top._fltSpy();
+  }
+  FM._fltJump = fltJump;   // suite seam
 
   /* THE ◐ — HOLD TO SEE THE ORIGINAL (#482 batch 4.2). Down shows the layer with every filter gone (FM.fxCompareFor in the
      compositor — a view-only override, never in an export or history); up brings them back. On the Filters bar and on an
@@ -4093,6 +4280,7 @@ window.FM = window.FM || {};
       if (!reg.params.length) body.appendChild(el('div', 'insp-hint', 'No adjustable parameters.'));
       // One plain line about how the effect behaves, under its sliders (#482 3.5: Pitch Shift's late copy, hunt C20).
       if (reg.hint) body.appendChild(el('div', 'insp-hint afx-hint', reg.hint));
+      m6rColumn(row, body);   // #1326 b: one width for every value box of this open effect, as the visual rows (under the look only)
       wrap.appendChild(body);
     }
     row.appendChild(delBg);

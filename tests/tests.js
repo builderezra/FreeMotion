@@ -231634,11 +231634,15 @@
       const H = home1255, R = m6r1255.row('Distance');
       if (!R || !R.row.classList.contains('fx-m6r') || !R.hit || !R.strip || !R.box || !R.label) { into.push(who + 'the open Drop Shadow has no M6r row for Distance'); return; }
       const rr = R.row.getBoundingClientRect(), sr = R.strip.getBoundingClientRect(), br = R.box.getBoundingClientRect(), lr = R.label.getBoundingClientRect(), hr = R.hit.getBoundingClientRect();
-      const er = R.ease ? R.ease.getBoundingClientRect() : null, rulerH = pc ? 30 : 40, boxH = pc ? 26 : 32, boxW = pc ? 62 : 72;
+      const er = R.ease ? R.ease.getBoundingClientRect() : null, rulerH = pc ? 30 : 40, boxH = pc ? 26 : 32;
+      /* #1326 b, round 3 (the logger's call of 9 Dec, the departure accepted): the box is as wide as the card's longest value, Distance's
+         299.9px (a slow drag's tenth), with its padding and its edges, never under the board's 72 (62 on a computer): 85.4 px wide here
+         (72.7 on a computer) in the suite's monospaced face, no longer the board's 72 × 32 (62 × 26) */
+      const bs = getComputedStyle(R.box), boxW = Math.max(pc ? 62 : 72, fit1326.textW(R.box, '299.9px') + parseFloat(bs.paddingLeft) + parseFloat(bs.paddingRight) + parseFloat(bs.borderLeftWidth) + parseFloat(bs.borderRightWidth));
       const mid = function (r) { return (r.top + r.bottom) / 2; };
       if (!er || !(lr.right <= er.left + 0.5) || !(er.right <= br.left + 0.5) || Math.abs(mid(lr) - mid(br)) > 4 || Math.abs(mid(er) - mid(br)) > 4)
         into.push(who + 'the head is not the name, then the curve, then the number on one row (name ' + H.px(lr) + ', curve ' + (er ? H.px(er) : 'none') + ', number ' + H.px(br) + ')');
-      if (Math.abs(br.right - rr.right) > 1 || Math.abs(br.height - boxH) > 0.5 || Math.abs(br.width - boxW) > 0.5) into.push(who + 'the number’s box is ' + H.px(br) + ', not ' + boxW + ' × ' + boxH + ' at the row’s right end ' + H.px(rr));
+      if (Math.abs(br.right - rr.right) > 1 || Math.abs(br.height - boxH) > 0.5 || Math.abs(br.width - boxW) > 0.5) into.push(who + 'the number’s box is ' + H.px(br) + ', not ' + boxW.toFixed(1) + ' × ' + boxH + ' at the row’s right end ' + H.px(rr));
       if (!(sr.top >= br.bottom - 0.5) || Math.abs(sr.left - rr.left) > 1 || Math.abs(sr.right - rr.right) > 1 || Math.abs(sr.height - rulerH) > 0.5) into.push(who + 'the ruler is ' + H.px(sr) + ', not ' + rulerH + ' px tall under the head across the row ' + H.px(rr));
       if (Math.abs(hr.left - sr.left) > 0.5 || Math.abs(hr.top - sr.top) > 0.5 || Math.abs(hr.width - sr.width) > 0.5 || Math.abs(hr.height - sr.height) > 0.5) into.push(who + 'the hand is ' + H.px(hr) + ', not laid over the ruler ' + H.px(sr));
       const n = R.strip.querySelector(':scope > .fx-scrub-notch'), ns = n ? getComputedStyle(n) : null, pt = n ? getComputedStyle(n, '::before') : null;
@@ -231663,7 +231667,7 @@
     shutBrowser: async function () { try { if (FM.fxBrowser && FM.fxBrowser.close) FM.fxBrowser.close(); } catch (e) {} await sleep(200); }
   };
 
-  test('1255 M6r · under the new look, in Dark and in Light, on a 390 × 844 and a 440 × 956 phone and at 1280 × 800 and 1440 × 900, an open effect’s value row is the board’s ruler row: the name, the curve and the number on one row over a ruler the row’s width (40 px tall on a phone, 30 on a computer) on the second surface in the hairline with the vermilion centre line and its point, the number’s box 72 × 32 (62 × 26 on a computer) at the row’s right end, and the hand laid exactly over the ruler (CONTROL: the look off leaves today’s row with no hand, and today’s row put back under the look fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+  test('1255 M6r · under the new look, in Dark and in Light, on a 390 × 844 and a 440 × 956 phone and at 1280 × 800 and 1440 × 900, an open effect’s value row is the board’s ruler row: the name, the curve and the number on one row over a ruler the row’s width (40 px tall on a phone, 30 on a computer) on the second surface in the hairline with the vermilion centre line and its point, the number’s box 32 px tall (26 on a computer) and as wide as the card’s longest value, Distance’s 299.9px, with its padding and edges, at the row’s right end, and the hand laid exactly over the ruler (CONTROL: the look off leaves today’s row with no hand, and today’s row put back under the look fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
     const E = editor1255, H = home1255, M = m6r1255, bad = [], was = await E.enter(), o = { layer: null };
     try {
       for (const size of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
@@ -232704,6 +232708,409 @@
       for (const L of [o.layer, o.audio]) { try { if (L) { const i = FM.scene.layers.findIndex(function (l) { return l.id === L.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {} }
       try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
       await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1326 (b) · M6r'S VALUE BOX NEVER CUTS ITS VALUE ═══════════════════════════════════════════════════════════════════════════
+   * His words: (b) m6r's 62 px value box cuts audio values (-24.0dB shows -24.0c, 30.0dB shows 30.0dE): at least 62 px, growing to its
+   * whole value. tools/look/layout/effects.css drew .fx-scrub-row.fx-m6r > .fx-scrub-val a FIXED 72 px on a phone and 62 px on a
+   * computer. An open Compressor's Threshold reads -24.0dB and its Knee 30.0dB at their defaults (step 0.5: one decimal, unit dB), seven
+   * and six monospaced characters, and the fixed box's room inside its padding (54 px at 16 px on a phone, 42 px at 12.5 px on a
+   * computer) holds about five and a half.
+   * This FAILS on 52aca4970's effects.css: its fixed box leaves -24.0dB's text wider than the room (the field scrolls: scrollWidth over
+   * clientWidth), so the probe reports the cut at both sizes in both looks. The CONTROL puts that fixed box back on the same Threshold
+   * row (an inline width of 62 / 72 px, no growth) and demands that the probe see the cut, so it measures the cut and not a guess. Only
+   * -24.0dB is demanded of the CONTROL: whether 30.0dB's six characters overflow the old box depends on the machine's monospace face.
+   * The Compressor's Output (0.0dB, five characters) is read too. Round 1 ran this green; round 2 (one width per card, the next test)
+   * sizes Output's box like every other box of the card, so its old check that a short value keeps the board's box is gone: the
+   * least is held by round 3's test of it below (an open Grayscale, whose longest value 0.98 fits it). */
+  const fit1326 = {
+    /* the width of TEXT (with none, the box's value) in the box's own face, in px */
+    textW: function (box, text) {
+      const cs = getComputedStyle(box), s = document.createElement('span');
+      ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'fontStretch', 'fontVariantNumeric', 'fontFeatureSettings', 'fontKerning', 'letterSpacing', 'wordSpacing', 'textTransform'].forEach(function (k) { s.style[k] = cs[k]; });
+      s.style.position = 'fixed'; s.style.left = '-9999px'; s.style.top = '0'; s.style.visibility = 'hidden'; s.style.whiteSpace = 'pre'; s.style.padding = '0'; s.style.border = '0';
+      s.textContent = text == null ? box.value : text;
+      document.body.appendChild(s);
+      try { return s.getBoundingClientRect().width; } finally { s.remove(); }
+    },
+    /* the open audio effect's value row LABEL must show WANT whole, its box at least LEAST px wide and inside the row, the curve before
+       it and the ruler under the head the row's width; every miss goes into INTO. Returns whether the value was cut. */
+    probe: function (label, want, least, who, into) {
+      const H = home1255, R = m6r1255.row(label);
+      if (!R || !R.row.classList.contains('fx-m6r') || !R.box || !R.strip) { into.push(who + 'the open Compressor has no M6r row for ' + label); return { found: false, cut: false }; }
+      const box = R.box, cs = getComputedStyle(box), br = box.getBoundingClientRect(), rr = R.row.getBoundingClientRect(), sr = R.strip.getBoundingClientRect();
+      const room = br.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+      const need = fit1326.textW(box), cut = box.scrollWidth > box.clientWidth + 1 || need > room + 0.5;
+      if (box.value !== want) into.push(who + label + '’s box reads ' + box.value + ', not ' + want);
+      if (!(br.width >= least - 0.5)) into.push(who + label + '’s box is ' + br.width.toFixed(1) + ' px wide, under its least ' + least);
+      if (cut) into.push(who + label + '’s box cuts ' + box.value + ': its text is ' + need.toFixed(1) + ' px in ' + room.toFixed(1) + ' px of room (scrollWidth ' + box.scrollWidth + ', clientWidth ' + box.clientWidth + ')');
+      if (br.left < rr.left - 0.5 || br.right > rr.right + 1) into.push(who + label + '’s box ' + H.px(br) + ' is pushed out of its row ' + H.px(rr));
+      const er = R.ease ? R.ease.getBoundingClientRect() : null, lr = R.label ? R.label.getBoundingClientRect() : null;
+      if (er && er.right > br.left + 0.5) into.push(who + label + '’s curve ' + H.px(er) + ' runs into its box ' + H.px(br));
+      if (lr && lr.right > (er ? er.left : br.left) + 0.5) into.push(who + label + '’s name ' + H.px(lr) + ' runs into ' + (er ? 'its curve ' + H.px(er) : 'its box ' + H.px(br)));
+      if (Math.abs(sr.left - rr.left) > 1 || Math.abs(sr.right - rr.right) > 1 || !(sr.top >= br.bottom - 0.5)) into.push(who + 'the ruler under ' + label + ' is ' + H.px(sr) + ', not the row’s width ' + H.px(rr) + ' under the head');
+      return { found: true, cut: cut };
+    }
+  };
+
+  test('1326 · m6r’s value box never cuts its value: under the new look at 1280 × 800 and on a 390 × 844 phone, in Dark and in Light, an open Compressor’s Threshold box shows the whole -24.0dB, its Knee box the whole 30.0dB and its Output box the whole 0.0dB, each box at least 62 px wide (72 on a phone) inside the row, the curve before it and the ruler under the head the row’s width (CONTROL: today’s fixed 62 px box, 72 on a phone, put back on the Threshold row cuts -24.0dB)', { item: '1326', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, F = fit1326, bad = [], was = await E.enter(), o = { audio: null };
+    try {
+      /* a video layer of its own with a Compressor open on its audio effects, as the M6r head test opens one */
+      o.audio = FM.makeLayer('video', { name: 'Value box probe 1326' }); o.audio.start = 0; o.audio.duration = 4;
+      const c = FM.audioFxRegistry.makeInstance('compressor');
+      if (!c) throw new Error('setup: the audio registry made no Compressor');
+      c._expanded = true; o.audio.audioFx = [c];
+      FM.scene.layers.push(o.audio); FM.selectMode = false; FM.selectLayer(o.audio.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      for (const size of [[1280, 800], [390, 844]]) {
+        const least = size[0] > 700 ? 62 : 72;
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            (o.audio.audioFx || []).forEach(function (f) { f._expanded = f.type === 'compressor'; });
+            FM.inspector.openCategory('audiofx'); FM.inspector.refresh(); await sleep(300);
+            if (FM.inspector._full) FM.inspector._full.settle();
+            await sleep(50);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            F.probe('Threshold', '-24.0dB', least, who, bad);
+            F.probe('Knee', '30.0dB', least, who, bad);
+            F.probe('Output', '0.0dB', least, who, bad);
+            /* CONTROL: today's fixed box (an inline width of its least, no growth) put back on the same Threshold row shows the cut */
+            const R = M.row('Threshold');
+            if (!R || !R.box) throw new Error('setup: ' + who + 'no Threshold row to put the fixed box back on');
+            const ctl = [];
+            let seen = null;
+            R.box.style.width = least + 'px'; R.box.style.setProperty('field-sizing', 'fixed');
+            try { await sleep(40); seen = F.probe('Threshold', '-24.0dB', least, '', ctl); } finally { R.box.style.width = ''; R.box.style.removeProperty('field-sizing'); }
+            if (!seen || !seen.cut) throw new Error('CONTROL: ' + who + 'today’s fixed ' + least + ' px box put back on Threshold shows the whole ' + R.box.value + ', so the probe cannot see the cut');
+          }
+        });
+      }
+    } finally {
+      try { if (o.audio) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.audio.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1326 (b), ROUNDS 2 AND 3 · ONE WIDTH PER CARD (the logger's calls of 9 Dec) ═══════════════════════════════════════════════
+   * Round 2, its words: size every box of a card for the widest value each of its settings can show, never under 72 on a phone or 62
+   * on a computer. The board draws one neat column (every curve at the same x, every box the same width), and nothing should move
+   * while he drags: round 1's box, sized to its own value, is 85.4 px for seven characters at 390 and 75.8 for six, so its edge and its
+   * curve jumped when a drag took Threshold from -10.0dB to -9.5dB. js/inspector.js m6rColumn puts the card's count of characters on
+   * the open row (--fx-m6r-ch) and tools/look/layout/effects.css sizes every box of the card from it.
+   * Round 3, its words: count the widest value a row can SHOW and keep the slow drag's tenths: the longest of format(min),
+   * format(max), format(max - fine) and format(min + fine) at the decimals the slow drag reaches, and any other value the box shows
+   * rounded to those decimals (a keyframed value between two keys: -19.05dB shows as -19.1dB), so nothing it shows is longer than the
+   * box and nothing moves while dragging. fine is the code's own (m6rFine): a tenth of the step where the row has a unit and a whole
+   * step (0.1 on Distance, a half on Teal & Orange's Crossover, whose step is 5 %), else the step.
+   * An open Compressor's longest values are Threshold's -60.0dB and Output's -24.0dB, seven characters, more than the least holds at
+   * either size, so the count decides the width there; Drop Shadow's is Distance's 299.9px, seven too (85.4 px on a phone, 72.7 on a
+   * computer, past the board's 72 / 62: the departure the logger accepted); Teal & Orange's is Crossover's 199.5%, six; Grayscale's
+   * 0.98 fits the least, so its box holds the least. The drags are the ruler's own arithmetic (row._m6r.stroke, under a mouse held on
+   * the hand as the 1255 M6r feel test holds it). Every width is checked both ways: it holds the longest value, and it is no wider than
+   * that value with the box's padding and edges. Written code only, not yet run. */
+  const col1326 = {
+    card: function () { return document.querySelector('#inspector .fx-row.fx-open'); },
+    /* the open card's own value rows: each one's box and curve, and the texts its box writes at its range's ends and one slow drag
+       step in from each */
+    rows: function () {
+      const k = col1326.card(), body = k && k.querySelector(':scope > .fx-swipe-wrap > .fx-ed-body');
+      return (body ? Array.from(body.querySelectorAll(':scope > .fx-scrub-row')) : []).map(function (r) {
+        const q = function (s) { return r.querySelector(':scope > ' + s); };
+        const l = q('.fx-scrub-label'), hit = q('.fx-m6r-hit'), m = r._m6r;
+        const lo = hit ? +hit.getAttribute('aria-valuemin') : NaN, hi = hit ? +hit.getAttribute('aria-valuemax') : NaN;
+        const ends = (m && hit && isFinite(lo) && isFinite(hi)) ? [lo, hi, hi - m.fine, lo + m.fine].map(m.shown) : [];
+        return { row: r, m6r: r.classList.contains('fx-m6r'), label: l ? String(l.textContent || '').trim() : '', box: q('.fx-scrub-val'), ease: q('.fx-ease'), ends: ends };
+      });
+    },
+    /* a shape layer of its own (made once, into O) with the visual effect TYPE, alone, open on its Effects page */
+    open: async function (o, type) {
+      const fx = FM.fxRegistry.makeInstance(type);
+      if (!fx) throw new Error('setup: the registry made no ' + type);
+      fx._expanded = true; o.fx = fx;
+      if (!o.layer) { o.layer = hb2Layer('Value box probe 1326', 0, 4); FM.scene.layers.push(o.layer); }
+      o.layer.effects = [fx];
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      await m6r1255.page(o);
+    },
+    /* whether BOX shows its whole text: that text in the box's own face against the room inside its padding and edges */
+    whole: function (box) {
+      const cs = getComputedStyle(box), br = box.getBoundingClientRect();
+      const room = br.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+      const need = fit1326.textW(box);
+      return { ok: !(box.scrollWidth > box.clientWidth + 1 || need > room + 0.5), need: need, room: room };
+    },
+    /* the column as drawn: each row's box x and width and its curve's x */
+    read: function () {
+      return col1326.rows().map(function (x) {
+        const b = x.box ? x.box.getBoundingClientRect() : null, e = x.ease ? x.ease.getBoundingClientRect() : null;
+        return { label: x.label, bx: b ? b.left : NaN, bw: b ? b.width : NaN, ex: e ? e.left : NaN };
+      });
+    },
+    /* the open effect WHAT's N value rows are the board's, their boxes one width at one x, their curves at one x, and that width
+       exactly what the longest text any of them can show needs (in the boxes' own face, with a box's padding and edges), never under
+       LEAST; every miss goes into INTO. Returns the column, what the longest text needs and that text, or null when the rows are not
+       there to read */
+    probe: function (who, into, least, what, n) {
+      const xs = col1326.rows();
+      if (xs.length < n || xs.some(function (x) { return !x.m6r || !x.box || !x.ease || x.ends.length !== 4; })) { into.push(who + 'the open ' + what + '’s value rows are not ' + n + ' rows of the board each with its box, its curve and its hand (' + xs.map(function (x) { return x.label; }).join(', ') + ')'); return null; }
+      const c = col1326.read(), span = function (k) { const v = c.map(function (r) { return r[k]; }); return Math.max.apply(null, v) - Math.min.apply(null, v); };
+      const list = function (k) { return c.map(function (r) { return r.label + ' ' + r[k].toFixed(1); }).join(', '); };
+      if (!(span('bw') <= 0.5)) into.push(who + 'the boxes are not one width: ' + list('bw'));
+      if (!(span('bx') <= 0.5)) into.push(who + 'the boxes do not start at one x: ' + list('bx'));
+      if (!(span('ex') <= 0.5)) into.push(who + 'the curves are not at one x: ' + list('ex'));
+      const b0 = xs[0].box, cs = getComputedStyle(b0), w0 = b0.getBoundingClientRect().width;
+      const edges = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+      let need = 0, at = '';
+      xs.forEach(function (x) { x.ends.forEach(function (s) { const w = fit1326.textW(b0, s); if (w > need) { need = w; at = s; } }); });
+      const want = Math.max(least, need + edges);
+      if (need > w0 - edges + 0.5) into.push(who + 'the boxes are ' + w0.toFixed(1) + ' px wide, ' + (w0 - edges).toFixed(1) + ' px of room, too narrow for ' + at + ' (' + need.toFixed(1) + ' px)');
+      else if (Math.abs(w0 - want) > 1) into.push(who + 'the boxes are ' + w0.toFixed(1) + ' px wide, not the ' + want.toFixed(1) + ' px the longest value (' + at + ') needs with the padding and the edges, never under ' + least);
+      if (!(w0 >= least - 0.5)) into.push(who + 'the boxes are ' + w0.toFixed(1) + ' px wide, under the least ' + least);
+      return { col: c, fill: need + edges, at: at };
+    },
+    /* each row's box x and width and its curve's x against BASE, within 0.5 px; a row's first move goes into SEEN, by its name */
+    moved: function (base, now, when, seen) {
+      now.forEach(function (r, i) {
+        const b = base[i];
+        if (!b || seen[r.label]) return;
+        if (Math.abs(r.bx - b.bx) > 0.5 || Math.abs(r.bw - b.bw) > 0.5 || Math.abs(r.ex - b.ex) > 0.5)
+          seen[r.label] = r.label + '’s box went from x ' + b.bx.toFixed(1) + ', ' + b.bw.toFixed(1) + ' px wide, to x ' + r.bx.toFixed(1) + ', ' + r.bw.toFixed(1) + ' px wide and its curve from x ' + b.ex.toFixed(1) + ' to ' + r.ex.toFixed(1) + ' ' + when;
+      });
+    },
+    /* one held stroke on row LABEL's ruler: N moves of DV each in the row's own units, at SPEED px/ms (0.3: x1, landing on the row's
+       step; 0.02: x0.25, a slow drag landing on its fine grid), the column read against BASE after every move and after the release
+       (a row's first move goes into SEEN); EACH, when given, is handed the box and the move's index after every move. Returns what the
+       box says at the end */
+    hold: async function (label, n, dv, speed, base, seen, each) {
+      const R = m6r1255.row(label);
+      if (!R || !R.hit || !R.box || !R.row._m6r) throw new Error('setup: the ' + label + ' row has no hand to drag');
+      const m = R.row._m6r, hr = R.hit.getBoundingClientRect(), g = FM._m6r.gain(speed);
+      const Pm = function (type) { R.hit.dispatchEvent(new PointerEvent(type, { pointerId: 86, pointerType: 'mouse', isPrimary: true, bubbles: true, cancelable: true, clientX: hr.left + hr.width / 2, clientY: hr.top + hr.height / 2, button: 0, buttons: type === 'pointerup' ? 0 : 1 })); };
+      Pm('pointerdown');
+      try {
+        for (let k = 0; k < n; k++) {
+          m.stroke(dv / (g * m.unitPx), speed, 1);
+          col1326.moved(base, col1326.read(), 'at ' + R.box.value + ' during the drag', seen);
+          if (each) each(R.box, k);
+        }
+      } finally { Pm('pointerup'); }
+      await sleep(80);
+      col1326.moved(base, col1326.read(), 'after the drag let go at ' + R.box.value, seen);
+      return R.box.value;
+    },
+    /* Threshold from -24.0dB to -6.0dB by its ruler, half a decibel a move at x1 */
+    drag: function (base, seen) { return col1326.hold('Threshold', 36, 0.5, 0.3, base, seen); }
+  };
+
+  /* Round 2's test: Threshold from -24.0dB to -6.0dB half a decibel a move, the column read after every move, after the release and
+     with the panel built again, where a count taken from the values on show and not from the ranges is seen (at -6.0dB they are six
+     characters). CONTROLS: with the look off the card carries no count and no row is the board's; each box sized to its own value (an
+     inline width auto and field sizing to its content, round 1's drawing) moves the column in the same drag. */
+  test('1326 · m6r’s value boxes stand in one column per card: under the new look on a 390 × 844 phone and at 1280 × 800, in Dark and in Light, every value box of an open Compressor is one width at one x and every curve is at one x, the width exactly what the longest value its settings can show needs (Threshold’s -60.0dB), never under 72 px (62 on a computer), and Threshold dragged by its ruler from -24.0dB to -6.0dB moves no box and no curve, during the drag, after it and with the panel built again (CONTROL: the look off gives the card no width of its own, and each box sized to its own value moves the column in the same drag)', { item: '1326', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, C = col1326, bad = [], was = await E.enter(), o = { audio: null, c: null };
+    /* the Compressor open on the audio effects page with Threshold at its default, the panel built (the build sizes the card) */
+    const page = async function () {
+      o.c.params.threshold = -24;
+      (o.audio.audioFx || []).forEach(function (f) { f._expanded = f.type === 'compressor'; });
+      FM.inspector.openCategory('audiofx'); FM.inspector.refresh(); await sleep(300);
+      if (FM.inspector._full) FM.inspector._full.settle();
+      await sleep(50);
+    };
+    try {
+      /* a video layer of its own with a Compressor open on its audio effects, as test 1326 above opens one */
+      o.audio = FM.makeLayer('video', { name: 'Column probe 1326' }); o.audio.start = 0; o.audio.duration = 4;
+      o.c = FM.audioFxRegistry.makeInstance('compressor');
+      if (!o.c) throw new Error('setup: the audio registry made no Compressor');
+      o.c._expanded = true; o.audio.audioFx = [o.c];
+      FM.scene.layers.push(o.audio); FM.selectMode = false; FM.selectLayer(o.audio.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      for (const size of [[390, 844], [1280, 800]]) {
+        const least = size[0] > 700 ? 62 : 72;
+        await atSize921(size[0], size[1], async function () {
+          /* CONTROL 1: with the look off the card carries no count and no row is the board's, so none of this reaches today's rows */
+          await H.setLook(''); await sleep(150); await page();
+          const k0 = C.card();
+          if (!k0) throw new Error('setup: with the look off no Compressor is open at ' + size[0]);
+          if (k0.style.getPropertyValue('--fx-m6r-ch') !== '' || k0.querySelector('.fx-scrub-row.fx-m6r')) throw new Error('CONTROL: with the look off the open Compressor carries a count of ' + (k0.style.getPropertyValue('--fx-m6r-ch') || 'none') + ' or a row of the board at ' + size[0]);
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150); await page();
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            const p0 = C.probe(who + 'with Threshold at -24.0dB, ', bad, least, 'Compressor', 7);
+            if (!p0) continue;
+            if (!(p0.fill > least + 0.5)) throw new Error('setup: ' + who + 'the Compressor’s longest value ' + p0.at + ' fits the least ' + least + ' px, so the count decides nothing here');
+            const seen = {};
+            const left = await C.drag(p0.col, seen);
+            const v = FM.evalProp(o.c.params.threshold, FM.time);
+            if (left !== '-6.0dB' || Math.abs(v + 6) > 1e-9) bad.push(who + 'the drag left Threshold at ' + left + ' (' + v + '), not -6.0dB');
+            FM.inspector.refresh(); await sleep(300);
+            if (FM.inspector._full) FM.inspector._full.settle();
+            await sleep(50);
+            const p1 = C.probe(who + 'with the panel built again at -6.0dB, ', bad, least, 'Compressor', 7);
+            if (p1) C.moved(p0.col, p1.col, 'with the panel built again at -6.0dB', seen);
+            Object.keys(seen).forEach(function (k) { bad.push(who + seen[k]); });
+          }
+          /* CONTROL 2: each box sized to its own value moves the column in the same drag, so the probe sees a box that moves */
+          await page();
+          const xs = C.rows();
+          if (!xs.length) throw new Error('setup: no value rows for the CONTROL at ' + size[0]);
+          const ctl = {};
+          xs.forEach(function (x) { if (x.box) { x.box.style.width = 'auto'; x.box.style.setProperty('field-sizing', 'content'); } });
+          try { await sleep(40); await C.drag(C.read(), ctl); }
+          finally { xs.forEach(function (x) { if (x.box) { x.box.style.width = ''; x.box.style.removeProperty('field-sizing'); } }); }
+          if (!Object.keys(ctl).length) throw new Error('CONTROL: each box sized to its own value kept the column still through the drag at ' + size[0] + ', so the probe cannot see a box that moves');
+        });
+      }
+    } finally {
+      try { if (o.audio) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.audio.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Round 3 · the tenths a slow drag reaches. Drop Shadow's Distance (0 to 300 px, a whole step with a unit) lands on tenths when
+     dragged slowly, so its card is as wide as 299.9px: three slow tenths up from 18px (its default) and one down from 300px, each shown
+     whole with its decimal, no box and no curve of the card moving; and a value typed that cannot be read puts the box back at the
+     tenth it holds (today's row writes 18px there, and the row writes it again in its own decimals). CONTROL: the board's fixed 72 px
+     box (62 on a computer) put back on every row cuts 299.9px, so the probe sees a cut. */
+  test('1326 · m6r’s value boxes hold the tenths a slow drag reaches: under the new look on a 390 × 844 phone and at 1280 × 800, in Dark and in Light, an open Drop Shadow’s value boxes are one width at one x and its curves at one x, as wide as its longest value, Distance’s 299.9px, never under 72 px (62 on a computer); Distance slowly dragged by its ruler from 18px to 18.3px and from 300px to 299.9px shows 18.1px, 18.2px, 18.3px and 299.9px whole and moves no box and no curve, and a value typed that cannot be read puts back the tenth it holds (CONTROL: the board’s fixed 72 px box, 62 on a computer, cuts 299.9px)', { item: '1326', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, C = col1326, M = m6r1255, bad = [], was = await E.enter(), o = { layer: null, fx: null };
+    try {
+      await C.open(o, 'dropshadow');
+      for (const size of [[390, 844], [1280, 800]]) {
+        const least = size[0] > 700 ? 62 : 72;
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', seen = {};
+            /* after move k the box must say WANT[k], whole */
+            const each = function (want) {
+              return function (box, k) {
+                const w = C.whole(box);
+                if (box.value !== want[k]) bad.push(who + 'a slow tenth showed ' + box.value + ', not ' + want[k]);
+                else if (!w.ok) bad.push(who + 'the box cuts ' + box.value + ': ' + w.need.toFixed(1) + ' px in ' + w.room.toFixed(1) + ' px of room');
+              };
+            };
+            o.fx.params.distance = 18; await M.page(o);
+            const p0 = C.probe(who + 'with Distance at 18px, ', bad, least, 'Drop Shadow', 6);
+            if (!p0) continue;
+            if (p0.at !== '299.9px') bad.push(who + 'the longest value of the open Drop Shadow is ' + p0.at + ', not Distance’s 299.9px');
+            await C.hold('Distance', 3, 0.1, 0.02, p0.col, seen, each(['18.1px', '18.2px', '18.3px']));
+            /* a value typed that cannot be read: the box goes back to the 18.3px it holds */
+            const R = M.row('Distance');
+            if (!R || !R.box) throw new Error('setup: ' + who + 'no Distance box to type into');
+            R.box.value = 'x'; R.box.dispatchEvent(new Event('change', { bubbles: true })); await sleep(40);
+            if (R.box.value !== '18.3px') bad.push(who + 'a value typed that cannot be read left the box at ' + R.box.value + ', not the 18.3px it holds');
+            o.fx.params.distance = 300; await M.page(o);
+            const p1 = C.probe(who + 'with Distance at 300px, ', bad, least, 'Drop Shadow', 6);
+            if (p1) {
+              C.moved(p0.col, p1.col, 'at 300px', seen);
+              await C.hold('Distance', 1, -0.1, 0.02, p0.col, seen, each(['299.9px']));
+            }
+            Object.keys(seen).forEach(function (k) { bad.push(who + seen[k]); });
+            /* CONTROL: the board's fixed box put back on every row cuts 299.9px, so the probe sees a cut */
+            const R2 = M.row('Distance'), xs = C.rows();
+            if (!R2 || !R2.box || R2.box.value !== '299.9px') throw new Error('setup: ' + who + 'Distance is not at 299.9px for the CONTROL');
+            let w = null;
+            xs.forEach(function (x) { if (x.box) x.box.style.width = least + 'px'; });
+            try { await sleep(40); w = C.whole(R2.box); } finally { xs.forEach(function (x) { if (x.box) x.box.style.width = ''; }); }
+            if (!w || w.ok) throw new Error('CONTROL: ' + who + 'the board’s fixed ' + least + ' px box shows the whole 299.9px, so the probe cannot see a cut');
+          }
+        });
+      }
+    } finally {
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Round 3 · a keyframed value between two keys. Threshold keyframed from -20.0dB to -19.0dB, straight between them, read at 0.37 s:
+     -19.63dB, a value no drag lands on (its step and its slow drag's grid are both half a decibel, one decimal). Round 2's box showed
+     one decimal more than the step there, -19.63dB, eight characters in a box of seven; round 3 rounds it to the decimals the drag
+     reaches, -19.6dB. CONTROL: the same box given the two decimals cuts them, so the probe sees what showing them would do. */
+  test('1326 · m6r’s value box rounds a keyframed value to the decimals a drag reaches: under the new look on a 390 × 844 phone and at 1280 × 800, in Dark and in Light, an open Compressor’s Threshold keyframed from -20.0dB to -19.0dB and read between the two keys shows -19.6dB, one decimal, whole in a box the width of the card’s column (CONTROL: the same box given the value’s two decimals, -19.63dB, cuts it)', { item: '1326', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, C = col1326, M = m6r1255, bad = [], was = await E.enter(), o = { audio: null, c: null }, t0 = FM.time;
+    try {
+      o.audio = FM.makeLayer('video', { name: 'Keyframe probe 1326' }); o.audio.start = 0; o.audio.duration = 4;
+      o.c = FM.audioFxRegistry.makeInstance('compressor');
+      if (!o.c) throw new Error('setup: the audio registry made no Compressor');
+      o.c._expanded = true; o.audio.audioFx = [o.c];
+      o.c.params.threshold = { kf: [{ t: 0, v: -20, e: 'linear' }, { t: 1, v: -19, e: 'linear' }] };
+      FM.scene.layers.push(o.audio); FM.selectMode = false; FM.selectLayer(o.audio.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      for (const size of [[390, 844], [1280, 800]]) {
+        const least = size[0] > 700 ? 62 : 72;
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.time = 0.37; o.c._expanded = true;
+            FM.inspector.openCategory('audiofx'); FM.inspector.refresh(); await sleep(300);
+            if (FM.inspector._full) FM.inspector._full.settle();
+            await sleep(50);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            const v = FM.evalProp(o.c.params.threshold, FM.time);
+            if (!(Math.abs(v + 19.63) < 1e-6)) throw new Error('setup: ' + who + 'Threshold reads ' + v + ' at ' + FM.time + ' s, not -19.63 between its two keys');
+            C.probe(who + 'with Threshold keyframed, ', bad, least, 'Compressor', 7);
+            const R = M.row('Threshold');
+            if (!R || !R.box) { bad.push(who + 'the open Compressor has no Threshold row'); continue; }
+            const w = C.whole(R.box);
+            if (R.box.value !== '-19.6dB') bad.push(who + 'Threshold between its keys shows ' + R.box.value + ', not -19.6dB, the one decimal a drag lands on');
+            else if (!w.ok) bad.push(who + 'Threshold’s box cuts -19.6dB: ' + w.need.toFixed(1) + ' px in ' + w.room.toFixed(1) + ' px of room');
+            /* CONTROL: the value's two decimals in the same box are cut */
+            const kept = R.box.value;
+            let c2 = null;
+            R.box.value = '-19.63dB';
+            try { c2 = C.whole(R.box); } finally { R.box.value = kept; }
+            if (!c2 || c2.ok) throw new Error('CONTROL: ' + who + 'the box shows the whole -19.63dB, so the probe cannot see two decimals cut');
+          }
+        });
+      }
+    } finally {
+      try { FM.time = t0; } catch (e) {}
+      try { if (o.audio) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.audio.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Round 3 · the least. An open Grayscale's one setting runs 0.00 to 1.00 (four characters), which fits the board's box, so its box
+     is exactly 72 × 32 on a phone and 62 × 26 on a computer: the least, which no other test here holds now that Drop Shadow's tenths
+     widen its card. Teal & Orange, the board's own card, is read beside it: its longest value is Crossover's 199.5% (its step is 5 %,
+     so a slow drag lands on halves), six characters, so its column is 75.8 px wide on a phone (65.2 on a computer), past the board's
+     72 / 62 (the logger counted 99.9%, five: Crossover runs to 200%, so a step in from it is six by either count, 199.5% or 199.9%).
+     CONTROL: the least taken off the Grayscale box (an inline --m6r-least of 0) gives a narrower box, so the probe sees the least. */
+  test('1326 · m6r’s value boxes keep the board’s least: under the new look on a 390 × 844 phone and at 1280 × 800, in Dark and in Light, an open Grayscale, whose longest value 0.98 fits the least, has its box exactly 72 × 32 (62 × 26 on a computer), and an open Teal & Orange is one column as wide as its longest value, Crossover’s 199.5% (a slow drag on its 5 % step lands on halves), never under the least (CONTROL: the least taken off the Grayscale box gives a narrower box)', { item: '1326', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, C = col1326, bad = [], was = await E.enter(), o = { layer: null, fx: null };
+    try {
+      for (const size of [[390, 844], [1280, 800]]) {
+        const pc = size[0] > 700, least = pc ? 62 : 72, boxH = pc ? 26 : 32;
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await C.open(o, 'tealorange');
+            const t = C.probe(who + 'with Teal & Orange open, ', bad, least, 'Teal & Orange', 7);
+            if (t && t.at !== '199.5%') bad.push(who + 'the longest value of the open Teal & Orange is ' + t.at + ', not Crossover’s 199.5%');
+            await C.open(o, 'grayscale');
+            const g = C.probe(who + 'with Grayscale open, ', bad, least, 'Grayscale', 1), R = C.rows()[0];
+            if (!g || !R || !R.box) continue;
+            if (!(g.fill < least - 0.5)) throw new Error('setup: ' + who + 'Grayscale’s longest value ' + g.at + ' needs ' + g.fill.toFixed(1) + ' px, not under the least ' + least);
+            const br = R.box.getBoundingClientRect();
+            if (Math.abs(br.width - least) > 0.5 || Math.abs(br.height - boxH) > 0.5) bad.push(who + 'Grayscale’s box is ' + H.px(br) + ', not the board’s ' + least + ' × ' + boxH);
+            /* CONTROL: the least taken off the box gives a narrower box, so the probe sees the least */
+            let w = null;
+            R.box.style.setProperty('--m6r-least', '0px');
+            try { await sleep(40); w = R.box.getBoundingClientRect().width; } finally { R.box.style.removeProperty('--m6r-least'); }
+            if (!(w < least - 0.5)) throw new Error('CONTROL: ' + who + 'with no least Grayscale’s box is still ' + (w == null ? 'unread' : w.toFixed(1)) + ' px wide, so the probe cannot see the least');
+          }
+        });
+      }
+    } finally {
+      await inspector1255.shut(o); await E.leave(was);
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });
@@ -234274,6 +234681,532 @@
         FM.tutorials.close();
       }); });
     } finally { await T.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 MES2 AND MFL2 · THE EFFECTS SEARCH AND THE FILTERS TAB IN THE NEW LOOK (1255-PICKS.md rows 164 and 165; js/fx-browser.js
+   * mes2Field and mes2Results, js/inspector.js fltMfl2, tools/look/layout/search-filters.css) ════════════════════════════════════════
+   * Read in the Full editor on a 390 × 844 and a 440 × 956 phone and at 1280 × 800 and 1440 × 900, in Dark and in Light. In each test the
+   * look off fails the probe, and so does the old drawing put back under the look; the Simple editor keeps both surfaces as they are. */
+  const mes2T = {
+    SOFT: { cutline: 'rgba(255, 90, 54, 0.16)', light: 'rgba(198, 60, 27, 0.16)' },
+    SIZES: [[390, 844], [440, 956], [1280, 800], [1440, 900]],
+    /* a word whose matches span three categories or more, found in the registry rather than assumed (the board's glow first) */
+    word: function () {
+      const words = ['glow', 'blur', 'light', 'colour', 'edge', 'shadow'];
+      for (const w of words) {
+        const ids = FM._fxSearchMatch(w), cats = new Set(ids.map(function (id) { const r = FM.fxRegistry.get(id); return r ? r.category : '?'; }));
+        if (ids.length >= 4 && cats.size >= 3) return w;
+      }
+      throw new Error('setup: none of ' + words.join(', ') + ' finds effects in three categories');
+    },
+    /* what the search must show for WORD: each id with its category, and Mask (Keying's) when the word finds it */
+    want: function (word) {
+      const out = {}, n = word.toLowerCase();
+      FM._fxSearchMatch(word).forEach(function (id) { const r = FM.fxRegistry.get(id); out[id] = r ? r.category : '?'; });
+      if ('mask'.indexOf(n) >= 0 || n.indexOf('mask') >= 0) out._mask = 'matte';
+      return out;
+    },
+    /* the field shown (a phone's search button) and WORD typed in it */
+    type: async function (root, word) {
+      const si = root.querySelector('.fxb-search-input');
+      if (!si) throw new Error('setup: the effects browser has no search field');
+      if (si.classList.contains('hidden') && !root.classList.contains('fxb-b4r')) {
+        const b = root.querySelector('.fxb-top .fxb-search-btn');
+        if (!b) throw new Error('setup: the effects sheet has no search button');
+        b.click(); await sleep(150);
+      }
+      si.value = word; si.dispatchEvent(new Event('input', { bubbles: true })); await sleep(450);
+      return si;
+    },
+    /* the box a tab scrolls in, and its scroll position once a smooth move has ended (at most two seconds) */
+    scroller: function (n) { for (let p = n && n.parentElement; p; p = p.parentElement) { const oy = getComputedStyle(p).overflowY; if (oy === 'auto' || oy === 'scroll') return p; } return null; },
+    settle: async function (sc) {
+      let last = -1;
+      for (let i = 0; i < 25; i++) { await sleep(80); const y = sc ? sc.scrollTop : 0; if (Math.abs(y - last) < 0.5) return y; last = y; }
+      return last;
+    },
+  };
+
+  test('1255 MES2 · under the new look in the Full editor on a 390 × 844 and a 440 × 956 phone and in the effects panel at 1280 × 800 and 1440 × 900, in Dark and in Light, the effects search is MES2’s: every match of the word under its own category, the category with the most matches first, each titled in small capitals with its count; above them the chips All and each category with its count, the chosen one the paper chip in Dark and the ink chip in Light, a chip narrowing the matches to its category and All bringing them back; the field 44 px with the drawn magnifier inside it at its left and, once there are words, the clear button inside it at its right (with the count of matches on a computer), which empties it (CONTROL: the look off, and the one grid put back under the look, fail the probe)', { item: '1255', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, F = effects1255, T = mes2T, bad = [], was = await E.enter(), keep = hb2Keep(['fm.fx.recents']);
+    const o = { layer: null, root: null }, word = T.word();
+    const probe = function (root, lk, who, into) {
+      const say = function (s) { into.push(who + s); }, ink = F.INK[lk] || F.INK.cutline, want = T.want(word), ids = Object.keys(want);
+      const phone = !root.classList.contains('fxb-b4r');
+      const box = root.querySelector('.fxb-scroll .fxb-sgrouped');
+      if (!box) { say('the matches for ' + word + ' are one grid, not grouped by category'); return; }
+      const cats = FM.fxRegistry.categories() || [], nameOf = function (k) { const c = cats.filter(function (x) { return x.key === k; })[0]; return c ? c.label : k; };
+      const groups = Array.from(box.querySelectorAll(':scope > .fxb-sgroup')), seen = {}, counts = [];
+      groups.forEach(function (g) {
+        const cat = g.dataset.cat, label = nameOf(cat), h = g.querySelector(':scope > .fxb-sgroup-h'), n = h && h.querySelector(':scope > .fxb-sgroup-n');
+        const tiles = Array.from(g.querySelectorAll(':scope > .fxb-grid > .fxb-tile'));
+        counts.push(tiles.length);
+        if (!h || !n || !h.firstChild || h.firstChild.textContent.trim() !== label || n.textContent.trim() !== String(tiles.length)) say('the ' + label + ' group is titled ' + E.q(h ? h.textContent.trim() : 'nothing') + ', not ' + label + ' with its ' + tiles.length);
+        else { const hs = getComputedStyle(h); if (hs.fontSize !== '11px' || hs.fontWeight !== '600' || hs.textTransform !== 'uppercase' || hs.color !== ink.t3) say('the ' + label + ' title is ' + hs.fontSize + ' at ' + hs.fontWeight + ', ' + hs.textTransform + ', in ' + hs.color + ', not 11 px capitals at 600 in the third ink'); }
+        tiles.forEach(function (t) {
+          const id = t.dataset.fxid;
+          if (seen[id]) say(E.q(id) + ' shows twice');
+          seen[id] = true;
+          if (want[id] !== cat) say(E.q(id) + ' sits under ' + label + (want[id] ? ', not under its own ' + nameOf(want[id]) : ', and the word does not find it'));
+        });
+      });
+      ids.forEach(function (id) { if (!seen[id]) say('the match ' + E.q(id) + ' is missing'); });
+      for (let i = 1; i < counts.length; i++) if (counts[i] > counts[i - 1]) { say('the groups are not the most matches first (' + counts.join(', ') + ')'); break; }
+      /* the chips: All with every match, then each category in the groups' order with its count; the chosen one paper or ink */
+      const chips = Array.from(box.querySelectorAll(':scope > .fxb-schips .fxb-schip'));
+      const words = function (c) { return c && c.firstChild ? c.firstChild.textContent.trim() : ''; };
+      const num = function (c) { const k = c && c.querySelector('.fxb-schip-n'); return k ? k.textContent.trim() : ''; };
+      if (words(chips[0]) !== 'All' || num(chips[0]) !== String(ids.length)) say('the first chip reads ' + E.q(chips[0] ? chips[0].textContent.trim() : 'nothing') + ', not All with ' + ids.length);
+      if (chips.length !== groups.length + 1) say(chips.length + ' chips for ' + groups.length + ' groups');
+      groups.forEach(function (g, i) { const c = chips[i + 1]; if (!c || c.dataset.cat !== g.dataset.cat || words(c) !== nameOf(g.dataset.cat) || num(c) !== String(counts[i])) say('chip ' + (i + 2) + ' reads ' + E.q(c ? c.textContent.trim() : 'nothing') + ', not ' + nameOf(g.dataset.cat) + ' with ' + counts[i]); });
+      const on = chips.filter(function (c) { return c.classList.contains('on'); });
+      if (on.length !== 1 || on[0] !== chips[0]) say(on.length + ' chip(s) chosen, not All alone');
+      else { const cs = getComputedStyle(on[0]); if (cs.backgroundColor !== ink.t1 || cs.color !== ink.bg) say('the chosen chip is ' + cs.color + ' on ' + cs.backgroundColor + ', not the ' + (lk === 'light' ? 'ink' : 'paper') + ' chip, never vermilion'); }
+      chips.slice(1).forEach(function (c) { const r = c.getBoundingClientRect(), cs = getComputedStyle(c); if (!H.near(r.height, 32) || cs.borderTopColor !== ink.strong || cs.backgroundColor !== F.CLEAR) say('the chip ' + E.q(words(c)) + ' is ' + H.px(r) + ' on ' + cs.backgroundColor + ' in a ' + cs.borderTopColor + ' edge, not a clear 32 px pill in the strong hairline'); });
+      /* the field: 44 px, the drawn magnifier inside it at its left, the clear button inside it at its right (and the count on a computer) */
+      const si = root.querySelector('.fxb-search-input'), ov = root.querySelector(':scope > .fxb-sover'), fr = si.getBoundingClientRect();
+      const ico = ov && ov.querySelector('.fxb-sover-ico'), x = ov && ov.querySelector('.fxb-sover-x'), cnt = ov && ov.querySelector('.fxb-sover-n');
+      const inside = function (e) { if (!e || !e.getClientRects().length) return false; const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= fr.left - 0.5 && r.right <= fr.right + 0.5 && r.top >= fr.top - 0.5 && r.bottom <= fr.bottom + 0.5; };
+      if (!H.near(fr.height, 44, 1)) say('the field is ' + H.px(fr) + ', not 44 px tall');
+      if (!inside(ico) || ico.getBoundingClientRect().left - fr.left > 16) say('the magnifier is ' + (inside(ico) ? 'at ' + H.px(ico.getBoundingClientRect()) : 'not drawn inside the field') + ', not inside it at its left');
+      if (!inside(x) || fr.right - x.getBoundingClientRect().right > 8) say('the clear button is ' + (inside(x) ? 'at ' + H.px(x.getBoundingClientRect()) : 'not shown inside the field') + ', not inside it at its right');
+      if (!phone && (!inside(cnt) || cnt.textContent.trim() !== ids.length + ' effects')) say('the field’s count reads ' + E.q(cnt ? cnt.textContent.trim() : 'nothing') + ', not ' + ids.length + ' effects inside it');
+      if (phone) { const b = root.querySelector('.fxb-top .fxb-search-btn'), bg = b ? getComputedStyle(b).backgroundColor : '(none)'; if (bg !== T.SOFT[lk]) say('the search button is ' + bg + ' with the field up, not the board’s soft vermilion disc'); }
+    };
+    /* a chip narrows the matches to its category, and All brings them all back */
+    const narrow = async function (root, lk, who, into) {
+      const ink = F.INK[lk], box = root.querySelector('.fxb-scroll .fxb-sgrouped'), chips = box ? Array.from(box.querySelectorAll('.fxb-schip')) : [];
+      if (chips.length < 3) { into.push(who + 'only ' + chips.length + ' chip(s), nothing to narrow'); return; }
+      const c = chips[2], cat = c.dataset.cat, n = Number((c.querySelector('.fxb-schip-n') || {}).textContent);
+      c.click(); await sleep(350);
+      const gs = Array.from(root.querySelectorAll('.fxb-scroll .fxb-sgrouped > .fxb-sgroup')), k = gs.length === 1 ? gs[0].querySelectorAll(':scope > .fxb-grid > .fxb-tile').length : -1;
+      if (gs.length !== 1 || gs[0].dataset.cat !== cat || k !== n) into.push(who + 'the ' + cat + ' chip shows ' + gs.length + ' group(s) and ' + k + ' tiles, not its own ' + n);
+      const on = root.querySelector('.fxb-scroll .fxb-schip.on');
+      if (!on || on.dataset.cat !== cat || getComputedStyle(on).backgroundColor !== ink.t1) into.push(who + 'the chip narrowed to is not the chosen one');
+      const all = root.querySelector('.fxb-scroll .fxb-schip[data-cat=""]');
+      if (all) { all.click(); await sleep(350); }
+      const back = root.querySelectorAll('.fxb-scroll .fxb-sgrouped > .fxb-sgroup').length;
+      if (back !== chips.length - 1) into.push(who + 'All brought back ' + back + ' group(s), not ' + (chips.length - 1));
+    };
+    try {
+      for (const size of T.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390) {
+            /* CONTROL · the look off: today's one grid, and the probe fails it */
+            await H.setLook(''); await sleep(150);
+            await F.open(o); await T.type(o.root, word);
+            const off = []; probe(o.root, 'cutline', '', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe passes today’s one grid as MES2’s');
+            if (o.root.querySelector(':scope > .fxb-sover')) throw new Error('CONTROL: with the look off the field still carries the look’s drawing');
+            await F.shut(o);
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            await F.open(o);
+            if ((size[0] > 700) !== o.root.classList.contains('fxb-b4r')) throw new Error('setup: ' + who + 'the browser opened as ' + (o.root.classList.contains('fxb-b4r') ? 'the computer’s panel' : 'the phone’s sheet'));
+            const si = await T.type(o.root, word);
+            probe(o.root, lk, who, bad);
+            await narrow(o.root, lk, who, bad);
+            /* the clear button empties the field, and the browser's first page comes back */
+            const x = o.root.querySelector(':scope > .fxb-sover .fxb-sover-x');
+            if (!x || !x.getClientRects().length) bad.push(who + 'no clear button to press');
+            else {
+              x.click(); await sleep(350);
+              const left = o.root.querySelector('.fxb-scroll .fxb-sgrouped');
+              if (si.value !== '' || left || !o.root.querySelector('.fxb-scroll .fxb-cats')) bad.push(who + 'the clear button left ' + E.q(si.value) + (left ? ' and the matches' : '') + ' instead of the first page');
+            }
+            if (size[0] === 390 && lk === 'cutline') {
+              /* CONTROL · the one grid put back under the look (the Full editor's test answering no): the probe fails it */
+              const real = FM._fullLook;
+              FM._fullLook = function () { return false; };
+              try {
+                await T.type(o.root, word);
+                const old = []; probe(o.root, lk, '', old);
+                if (!old.length) throw new Error('CONTROL: with the one grid put back under the look the probe passes it as MES2’s');
+              } finally { FM._fullLook = real; }
+            }
+            await F.shut(o);
+          }
+        });
+      }
+    } finally { try { await F.shut(o); } catch (e) {} hb2Restore(keep); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 MFL2 · under the new look in the Full editor on a 390 × 844 and a 440 × 956 phone and on the inspector card at 1280 × 800 and 1440 × 900, in Dark and in Light, the Filters tab is MFL2’s: the search and Empty filter one row of 44 px with Empty filter’s plus drawn; under them a chip for every section with its count, Favourites first with its star drawn in the support yellow, one chosen as the paper chip in Dark and the ink chip in Light; a chip brings its section’s title to just under that row and becomes the chosen one, and scrolling by hand chooses the section in view; every section one grid three across with its count by its title, each name whole and each star drawn; and with a look picked, its number on its picture’s corner and Strength a 40 px drag ruler in the hairline with its vermilion needle and head; and on a computer a mouse over a look previews it alone, with the Previewing tag over the stage’s foot, until it leaves (CONTROL: the look off, and the sideways rows put back under the look, fail the probe)', { item: '1255', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, F = effects1255, T = mes2T, bad = [], was = await E.enter(), keep = hb2Keep(['fm.filterFaves']);
+    const secOf = function () { return document.querySelector('#inspector .insp-section.flt-mfl2'); };
+    const labsOf = function (sec) { return Array.from(sec.children).filter(function (n) { return n.classList.contains('insp-sub-label') && n.nextElementSibling && n.nextElementSibling.classList.contains('flt-rail'); }); };
+    const probe = function (lk, who, into) {
+      const say = function (s) { into.push(who + s); }, ink = F.INK[lk] || F.INK.cutline, sec = secOf();
+      if (!sec) { say('the Filters tab is today’s, not MFL2’s'); return; }
+      const top = sec.querySelector(':scope > .flt-top'), srch = top && top.querySelector(':scope > .flt-search'), empty = top && top.querySelector(':scope > .flt-empty'), chips = top && top.querySelector(':scope > .flt-chips');
+      if (!srch || !empty || !chips) { say('its top row lacks ' + [['the search', srch], ['Empty filter', empty], ['the chips', chips]].filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; }).join(', ')); return; }
+      const rs = srch.getBoundingClientRect(), re = empty.getBoundingClientRect(), rc = chips.getBoundingClientRect();
+      if (!H.near(rs.height, 44, 1) || !H.near(re.height, 44, 1) || Math.abs(rs.top - re.top) > 1 || !(re.left >= rs.right - 0.5)) say('the search ' + H.px(rs) + ' and Empty filter ' + H.px(re) + ' are not one row of 44 px');
+      if (!(rc.top >= Math.max(rs.bottom, re.bottom) - 0.5)) say('the chips at ' + H.px(rc) + ' are not under that row');
+      if (!empty.querySelector('svg') || /\+/.test(empty.textContent)) say('Empty filter’s plus is ' + (empty.querySelector('svg') ? 'drawn and typed too' : 'typed, not drawn'));
+      const labs = labsOf(sec), cs = Array.from(chips.querySelectorAll(':scope > .flt-chip'));
+      if (labs.length < 3 || cs.length !== labs.length) say(cs.length + ' chips for ' + labs.length + ' sections');
+      labs.forEach(function (lab, i) {
+        const c = cs[i], n = lab.nextElementSibling.querySelectorAll('.flt-tile').length, cn = c && c.querySelector(':scope > .flt-chip-n'), name = lab.textContent.trim();
+        const said = c ? Array.from(c.childNodes).filter(function (k) { return k.nodeType === 3; }).map(function (k) { return k.textContent; }).join('').trim() : '';
+        if (!c || !cn || said !== name || cn.textContent.trim() !== String(n)) say('chip ' + (i + 1) + ' reads ' + E.q(c ? c.textContent.trim() : 'nothing') + ', not ' + name + ' with ' + n);
+        if (lab.dataset.n !== String(n) || getComputedStyle(lab, '::after').content === 'none') say('the ' + name + ' title carries no count of its ' + n);
+        const ls = getComputedStyle(lab);
+        if (ls.fontSize !== '15px' || ls.fontWeight !== '600' || ls.textTransform !== 'none' || ls.color !== ink.t1) say('the ' + name + ' title is ' + ls.fontSize + ' at ' + ls.fontWeight + ', ' + ls.textTransform + ', in ' + ls.color + ', not 15 px at 600 in the first ink');
+        const g = lab.nextElementSibling.querySelector('.flt-grid'), gs = g ? getComputedStyle(g) : null, cols = gs ? String(gs.gridTemplateColumns).split(' ').filter(Boolean).length : 0;
+        /* sideways: the grid scrolls on x, or a tile lies past its edge. (A star's touch box reaching 6 px past the last column, into the
+           gap or the card's margin, is no row that scrolls: the run of 9 Dec read it as one. The tab's own box is read for that, below.) */
+        const gr = g ? g.getBoundingClientRect() : null, past = g ? Array.from(g.children).filter(function (t) { return t.getBoundingClientRect().right > gr.right + 1; }).length : 0;
+        const rolls = !!g && /auto|scroll/.test(gs.overflowX) && g.scrollWidth > g.clientWidth + 1;
+        if (!g || gs.display !== 'grid' || cols !== 3 || past || rolls) say('the ' + name + ' section is ' + (gs ? gs.display + ' with ' + cols + ' column(s)' + (rolls ? ', scrolling sideways' : '') + (past ? ', ' + past + ' tile(s) past its edge' : '') : 'missing') + ', not one grid three across');
+      });
+      const tabBox = T.scroller(sec);
+      if (tabBox && tabBox.scrollWidth > tabBox.clientWidth + 1) say('the tab’s box scrolls sideways (' + tabBox.scrollWidth + ' px in ' + tabBox.clientWidth + ')');
+      const fav = cs[0], favInk = fav ? getComputedStyle(fav).color : '';
+      if (!fav || !fav.classList.contains('fav') || !fav.querySelector('svg') || favInk !== (fav.classList.contains('on') ? ink.bg : E.INK[lk].support)) say('the first chip is not Favourites with its star drawn in the support yellow (its ink ' + favInk + ')');
+      const on = cs.filter(function (c) { return c.classList.contains('on'); });
+      if (on.length !== 1) say(on.length + ' chips chosen, not one');
+      else { const st = getComputedStyle(on[0]); if (st.backgroundColor !== ink.t1 || st.color !== ink.bg) say('the chosen chip is ' + st.color + ' on ' + st.backgroundColor + ', not the ' + (lk === 'light' ? 'ink' : 'paper') + ' chip, never vermilion'); }
+      /* the tiles: each name whole (a second line where one is not enough), the star drawn over the unpainted typed one */
+      const tiles = Array.from(sec.querySelectorAll(':scope > .flt-rail .flt-grid > .flt-tile')).filter(function (t) { return t.getClientRects().length; });
+      if (!tiles.length) say('no filter tile is drawn');
+      tiles.forEach(function (t) { const nm = t.querySelector(':scope > .flt-name'); if (!nm || nm.scrollWidth > nm.clientWidth + 1 || nm.scrollHeight > nm.clientHeight + 1 || getComputedStyle(nm).textOverflow === 'ellipsis') say(E.q(nm ? nm.textContent.trim() : '?') + ' is cut'); });
+      const fv = tiles[0] && tiles[0].querySelector(':scope > .flt-fave'), fb = fv ? getComputedStyle(fv, '::before') : null;
+      if (!fb || fb.content === 'none' || E.mask(fb).indexOf('svg') < 0 || getComputedStyle(fv).webkitTextFillColor !== F.CLEAR) say('a tile’s star is ' + (fb ? 'masked ' + E.q(E.mask(fb)).slice(0, 30) : 'missing') + ', not drawn over its unpainted typed star');
+    };
+    /* a chip's jump, back to the first, and the section in view chosen when he scrolls by hand */
+    const jump = async function (lk, who, into) {
+      const sec = secOf();
+      if (!sec) { into.push(who + 'no MFL2 tab to jump in'); return; }
+      const top = sec.querySelector(':scope > .flt-top'), cs = Array.from(top.querySelectorAll(':scope > .flt-chips > .flt-chip')), labs = labsOf(sec), sc = T.scroller(sec);
+      if (cs.length < 4 || !sc) { into.push(who + (sc ? 'too few chips to jump' : 'the tab has no box that scrolls')); return; }
+      cs[2].click(); await T.settle(sc); await sleep(320);
+      const lr = labs[2].getBoundingClientRect(), tr = top.getBoundingClientRect();
+      if (!(lr.top >= tr.bottom - 1 && lr.top <= tr.bottom + 16)) into.push(who + 'the ' + labs[2].textContent.trim() + ' chip brought its title to ' + lr.top.toFixed(1) + ', not just under the row at the top, whose foot is at ' + tr.bottom.toFixed(1));
+      if (!cs[2].classList.contains('on')) into.push(who + 'the chip jumped to is not the chosen one');
+      const favInk = getComputedStyle(cs[0]).color;
+      if (!cs[0].classList.contains('on') && favInk !== E.INK[lk].support) into.push(who + 'the Favourites chip, not chosen, is ' + favInk + ', not the support yellow');
+      cs[0].click(); await T.settle(sc); await sleep(320);
+      if (!cs[0].classList.contains('on')) into.push(who + 'back at the first section its chip is not the chosen one');
+      /* by hand: the fourth section's title brought under the row (where that row rests once it stays at the top), no chip pressed */
+      sc.dispatchEvent(new Event('wheel'));
+      const st = parseFloat(getComputedStyle(top).top), pin = sc.getBoundingClientRect().top + (isFinite(st) ? st : 0) + top.offsetHeight;
+      sc.scrollTop += labs[3].getBoundingClientRect().top - pin - 2;
+      await sleep(400);
+      if (!cs[3].classList.contains('on')) into.push(who + 'scrolled by hand to ' + labs[3].textContent.trim() + ', its chip is not the chosen one (' + E.q((cs.filter(function (c) { return c.classList.contains('on'); })[0] || { textContent: 'none' }).textContent.trim()) + ' is)');
+      sc.scrollTop = 0; await sleep(400);
+    };
+    /* a look picked: its number on its picture's corner, and Strength the drag ruler with its needle and head; Clear after */
+    const pickBar = async function (lk, who, into) {
+      const ink = F.INK[lk], sec = secOf(), tile = sec && sec.querySelector(':scope > .flt-rail .flt-tile[data-fltid]');
+      if (!tile) { into.push(who + 'no filter tile to pick'); return; }
+      tile.click(); await sleep(350);
+      const line = sec.querySelector('.flt-commit:not(.hidden) .flt-str-line'), strip = line && line.querySelector(':scope > .fx-scrub'), notch = strip && strip.querySelector(':scope > .fx-scrub-notch');
+      if (!strip || !notch) into.push(who + 'picking a look shows no Strength ruler');
+      else {
+        const r = strip.getBoundingClientRect(), ss = getComputedStyle(strip), ns = getComputedStyle(notch), nb = getComputedStyle(notch, '::before');
+        if (!H.near(r.height, 40, 1) || ss.borderTopLeftRadius !== '9px' || ss.borderTopColor !== ink.line) into.push(who + 'Strength’s ruler is ' + H.px(r) + ' with ' + ss.borderTopLeftRadius + ' corners in a ' + ss.borderTopColor + ' edge, not 40 px with 9 px corners in the hairline');
+        if (ns.backgroundColor !== ink.accent || nb.content === 'none' || String(nb.clipPath).indexOf('polygon') !== 0) into.push(who + 'Strength’s needle is ' + ns.backgroundColor + (nb.content === 'none' ? ' with no head' : ' with its head clipped ' + E.q(nb.clipPath).slice(0, 30)) + ', not the vermilion needle with its head');
+      }
+      const pick = tile.querySelector(':scope > .fxb-pick'), th = tile.querySelector(':scope > .flt-thumb');
+      if (!pick || !th) into.push(who + 'the picked look shows no number');
+      else {
+        const pr = pick.getBoundingClientRect(), hr = th.getBoundingClientRect(), pb = getComputedStyle(pick).backgroundColor;
+        if (Math.abs(pr.left - hr.left) > 1.5 || Math.abs(pr.top - hr.top) > 1.5 || pb !== ink.accent) into.push(who + 'the picked look’s number is at ' + H.px(pr) + ' in ' + pb + ', not the vermilion tab on its picture’s corner at ' + H.px(hr));
+      }
+      const clr = sec.querySelector('.flt-commit .fxb-commit-clear');
+      if (clr) { clr.click(); await sleep(250); }
+    };
+    /* on a computer: a mouse over a look previews it alone with the stage's tag, and leaving it puts back nothing (no picks) */
+    const hover = async function (who, into) {
+      const sec = secOf(), tile = sec && sec.querySelector(':scope > .flt-rail .flt-tile[data-fltid="tealorange"]');
+      if (!tile) { into.push(who + 'no Teal & Orange tile to hover'); return; }
+      const name = ((tile.querySelector(':scope > .flt-name') || {}).textContent || '').trim();
+      if (FM._fxPreview) into.push(who + 'setup: a preview is already up before the mouse comes');
+      tile.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); await sleep(150);
+      const pv = FM._fxPreview, tag = document.querySelector('body > .flt-pvw'), st = document.getElementById('stage');
+      if (!pv || !pv.list || pv.list.length !== 1 || pv.list[0].fid !== 'tealorange') into.push(who + 'the mouse over ' + E.q(name) + ' previews ' + (pv && pv.list ? pv.list.map(function (b) { return b.fid || b.type; }).join(', ') : 'nothing') + ', not that look alone');
+      if (!tag || tag.textContent.replace(/\s+/g, ' ').trim() !== 'Previewing ' + name) into.push(who + 'the stage’s tag reads ' + E.q(tag ? tag.textContent.trim() : 'nothing') + ', not Previewing ' + name);
+      else if (st) {
+        const tr = tag.getBoundingClientRect(), sr = st.getBoundingClientRect();
+        if (tr.left < sr.left || tr.right > sr.right || tr.bottom > sr.bottom - 7 || tr.bottom < sr.bottom - 12 || Math.abs((tr.left + tr.right) / 2 - (sr.left + sr.right) / 2) > 1.5) into.push(who + 'the tag at ' + H.px(tr) + ' is not centred over the stage’s foot at ' + H.px(sr));
+      }
+      tile.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: document.body })); await sleep(150);
+      if (FM._fxPreview || document.querySelector('body > .flt-pvw')) into.push(who + 'leaving the look left ' + (FM._fxPreview ? 'its preview on the canvas' : 'the tag on the stage'));
+    };
+    try {
+      if (!FM.filters.get('tealorange')) throw new Error('setup: the library has no Teal & Orange to star');
+      try { localStorage.setItem('fm.filterFaves', JSON.stringify(['tealorange'])); } catch (e) {}
+      for (const size of T.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390) {
+            /* CONTROL · the look off: today's tab, and the probe fails it */
+            await H.setLook(''); await sleep(150);
+            await filtersTab482(async function () {
+              const off = []; probe('cutline', '', off);
+              if (!off.length) throw new Error('CONTROL: with the look off the probe passes today’s Filters tab as MFL2’s');
+            });
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            await filtersTab482(async function () {
+              if (FM.inspector._full) FM.inspector._full.settle();
+              await sleep(120);
+              probe(lk, who, bad);
+              await jump(lk, who, bad);
+              await pickBar(lk, who, bad);
+              if (size[0] > 700) await hover(who, bad);
+              if (size[0] === 390 && lk === 'cutline') {
+                /* CONTROL · today's sideways rows put back under the look: the probe fails them */
+                const st = document.createElement('style'), old = [];
+                st.textContent = '#inspector .flt-mfl2 .flt-grid { display: flex !important; overflow-x: auto !important; } #inspector .flt-mfl2 .flt-grid > .flt-tile { flex: 0 0 auto !important; width: calc((100% - 30px) / 4) !important; }';
+                document.head.appendChild(st);
+                try { await sleep(60); probe(lk, '', old); } finally { st.remove(); }
+                if (!old.length) throw new Error('CONTROL: with the sideways rows put back under the look the probe passes them as MFL2’s');
+              }
+            });
+          }
+        });
+      }
+    } finally { hb2Restore(keep); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 MFL2 · in the Simple editor under the new look on a phone the Filters tab stays today’s and the effects search today’s one grid: both surfaces are shared, and MES2 and MFL2 are the Full editor’s (CONTROL: the same reads in the Full editor find MFL2’s tab and MES2’s groups)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, T = mes2T, was = await E.enter(), word = T.word();
+    let probeLayer = null;
+    const read = async function (layer) {
+      FM.inspector.openCategory('effects'); await sleep(250);
+      FM.inspector.openFxTab('filters'); await sleep(450);
+      const tab = !!document.querySelector('#inspector .flt-top'), mfl2 = !!document.querySelector('#inspector .insp-section.flt-mfl2');
+      let grouped = null;
+      if (layer) {
+        FM.fxBrowser.open(layer); await sleep(600);
+        const root = document.getElementById('fx-browser');
+        try { await T.type(root, word); grouped = !!root.querySelector('.fxb-scroll .fxb-sgrouped'); } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(200); }
+      }
+      return { tab: tab, mfl2: mfl2, grouped: grouped };
+    };
+    try {
+      await H.setLook('cutline'); await sleep(150);
+      await atPhoneWidth(async function () {
+        await s4InSimple(async function (v) {
+          const r = await read(FM.layerById(FM.scene, v.c2.id));
+          if (!r.tab) throw new Error('setup: in the Simple editor the Filters tab did not open');
+          if (r.grouped === null) throw new Error('setup: in the Simple editor there was no clip to search the effects for');
+          if (r.mfl2) throw new Error('in the Simple editor under the look the Filters tab is MFL2’s: a change to a surface Simple shares');
+          if (r.grouped) throw new Error('in the Simple editor under the look the effects search is grouped as MES2: a change to a surface Simple shares');
+        });
+        /* CONTROL · the Full editor, the same look and width: MFL2's tab and MES2's groups */
+        probeLayer = hb2Layer('MFL2 Simple probe 1255', 0, 4);
+        FM.scene.layers.push(probeLayer); FM.selectLayer(probeLayer.id); FM.refreshAll(); await sleep(300);
+        const f = await read(FM.layerById(FM.scene, probeLayer.id));
+        if (!f.mfl2 || !f.grouped) throw new Error('CONTROL: in the Full editor under the look ' + (!f.mfl2 ? 'the Filters tab is not MFL2’s' : 'the effects search is not grouped') + ', so the reads cannot tell the two editors apart');
+      });
+    } finally {
+      try { if (FM.inspector && FM.inspector.back) FM.inspector.back(); } catch (e) {}
+      try { if (probeLayer) { const i = FM.scene.layers.indexOf(probeLayer); if (i >= 0) FM.scene.layers.splice(i, 1); FM.selectLayer(null); FM.refreshAll(); } } catch (e) {}
+      await E.leave(was);
+    }
+  });
+
+  /* The logger's review of 7 Dec (js/inspector.js fltMfl2, the section's click listener): a click on the look the mouse is over picked
+     it and swapped the canvas to the picks, but left the Previewing tag up and the pointer's lone preview running underneath. */
+  test('1255 MFL2 · on a computer under the new look at 1280 × 800 and 1440 × 900, in Dark and in Light, a click on the look the mouse is over picks it and ends that look’s lone preview and its Previewing tag: the canvas then shows the picks in the order he picked them and no tag is left on the stage, and the mouse moving on to another look previews that one alone again (CONTROL: the look off, and the click kept from the tab as before the logger’s review of 7 Dec, fail the probe)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), keep = hb2Keep(['fm.filterFaves']);
+    const tileOf = function (id) { return document.querySelector('#inspector .insp-section > .flt-rail .flt-tile[data-fltid="' + id + '"]'); };
+    const shown = function () { const p = FM._fxPreview; return p && p.list ? p.list.map(function (b) { return b.fid || b.type; }).join(', ') : ''; };
+    const tags = function () { return Array.from(document.querySelectorAll('body > .flt-pvw')); };
+    const over = function (t) { t.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); };
+    const out = function (t) { t.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse', relatedTarget: document.body })); };
+    /* Bleach Bypass picked first; the mouse over Teal & Orange previews it alone with its tag; a click on it picks it second, and then
+       no tag is up, nothing is previewed by the pointer and the canvas shows the picks, Bleach Bypass then Teal & Orange; the mouse
+       moving on to Moonlight previews that one alone, and leaving it brings the picks back. Nothing is left picked or previewed. */
+    const probe = async function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const a = tileOf('tealorange'), b = tileOf('bleach'), c = tileOf('moonlight');
+      if (!a || !b || !c) throw new Error('setup: ' + who + 'the Filters tab lacks Teal & Orange, Bleach Bypass or Moonlight');
+      try {
+        b.click(); await sleep(200);
+        if (shown() !== 'bleach') throw new Error('setup: ' + who + 'picking Bleach Bypass previews ' + E.q(shown() || 'nothing'));
+        over(a); await sleep(150);
+        if (shown() !== 'tealorange' || tags().length !== 1) say('the mouse over Teal & Orange previews ' + E.q(shown() || 'nothing') + ' with ' + tags().length + ' tag(s), not that look alone with its tag');
+        a.click(); await sleep(250);
+        const num = a.querySelector(':scope > .fxb-pick');
+        if (!a.classList.contains('is-picked') || !num || num.textContent.trim() !== '2') say('the click on Teal & Orange did not pick it second (its number ' + E.q(num ? num.textContent.trim() : 'none') + ')');
+        if (tags().length) say('the click on Teal & Orange left the stage’s tag up, reading ' + E.q(tags()[0].textContent.replace(/\s+/g, ' ').trim()));
+        if (FM._fltHover && FM._fltHover()) say('the click on Teal & Orange left the pointer’s lone preview of ' + FM._fltHover() + ' running');
+        if (shown() !== 'bleach, tealorange') say('after the click the canvas previews ' + E.q(shown() || 'nothing') + ', not the picks Bleach Bypass then Teal & Orange');
+        out(a); over(c); await sleep(150);
+        if (shown() !== 'moonlight' || tags().length !== 1) say('the mouse moving on to Moonlight previews ' + E.q(shown() || 'nothing') + ' with ' + tags().length + ' tag(s), not that look alone with its tag');
+        out(c); await sleep(150);
+        if (shown() !== 'bleach, tealorange' || tags().length) say('leaving Moonlight the canvas previews ' + E.q(shown() || 'nothing') + (tags().length ? ' with the tag still up' : '') + ', not the picks again');
+      } finally {
+        out(a); out(c);
+        const clr = document.querySelector('#inspector .flt-commit .fxb-commit-clear');
+        if (clr) { clr.click(); await sleep(200); }
+        tags().forEach(function (t) { t.remove(); });
+      }
+    };
+    try {
+      try { localStorage.setItem('fm.filterFaves', '[]'); } catch (e) {}
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 1280) {
+            /* CONTROL · the look off: today's tab previews nothing under the mouse, and the probe fails it */
+            await H.setLook(''); await sleep(150);
+            await filtersTab482(async function () {
+              const off = []; await probe('', off);
+              if (!off.length) throw new Error('CONTROL: with the look off the probe passes today’s Filters tab, so it cannot tell MFL2’s hover from none');
+            });
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            await filtersTab482(async function () {
+              if (FM.inspector._full) FM.inspector._full.settle();
+              await sleep(120);
+              if (!document.querySelector('#inspector .insp-section.flt-mfl2')) throw new Error('setup: ' + who + 'the Filters tab is not MFL2’s');
+              await probe(who, bad);
+              if (size[0] === 1280 && lk === 'cutline') {
+                /* CONTROL · the click kept from the tab, as before the review: the tag and the lone preview outlive the click */
+                const a = tileOf('tealorange'), stop = function (e) { e.stopPropagation(); }, old = [];
+                if (!a) throw new Error('setup: no Teal & Orange tile for the control');
+                a.addEventListener('click', stop);
+                try { await probe('', old); } finally { a.removeEventListener('click', stop); }
+                if (!old.length) throw new Error('CONTROL: with the click kept from the tab the probe passes, so it cannot see the hover outlive a click');
+              }
+            });
+          }
+        });
+      }
+    } finally { document.querySelectorAll('body > .flt-pvw').forEach(function (t) { t.remove(); }); hb2Restore(keep); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* The run of 9 Dec under the look: test 690 (look off in the suite) found 468 of 545 thumbnails alive after six looks, because each
+     MFL2 tab added its own listeners to the box it scrolls in (the phone's sheet, which stays), and those held the tab and all its
+     pictures. The box now has one set of listeners that hold no tab (js/inspector.js fltSpyIn). Read with the driver's real garbage
+     collection (hf2Gc). The last tab built may stay: the tab's own preview seam (FM._filterPreviewStack, today's) keeps it. */
+  test('1255 MFL2 · a Filters tab built again or left behind is given back under the new look, in the Full editor on a 390 × 844 phone and at 1280 × 800: after six builds of the tab and a full garbage collection at most the last one is still held, never each one with all its pictures (CONTROL: a listener holding each tab on the box it scrolls in, as each tab added before the run of 9 Dec, keeps all six)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, was = await E.enter(), bad = [];
+    /* the tab built N times over (Visual, then Filters again), each build remembered weakly, then left for Visual */
+    const build = async function (n, hold) {
+      const refs = [];
+      for (let i = 0; i < n; i++) {
+        FM.inspector.openFxTab('visual'); await sleep(200);
+        FM.inspector.openFxTab('filters'); await sleep(350);
+        const sec = document.querySelector('#inspector .insp-section.flt-mfl2');
+        if (!sec) throw new Error('setup: build ' + (i + 1) + ' of the Filters tab is not MFL2’s');
+        refs.push(new WeakRef(sec));
+        if (hold) { const sc = mes2T.scroller(sec); if (!sc) throw new Error('setup: the tab has no box that scrolls'); const f = function () { void sec; }; sc.addEventListener('scroll', f); hold.push([sc, f]); }
+      }
+      FM.inspector.openFxTab('visual'); await sleep(300);
+      return refs;
+    };
+    const alive = function (refs) { return refs.filter(function (r) { return !!r.deref(); }).length; };
+    try {
+      await H.setLook('cutline'); await sleep(150);
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          const who = 'at ' + size[0] + ' × ' + size[1] + ': ';
+          await filtersTab482(async function () {
+            await hf2Gc('the Filters tab before its builds');
+            const refs = await build(6, null);
+            await hf2Gc('the Filters tab after its builds');
+            const n = alive(refs);
+            if (n > 1) bad.push(who + n + ' of the 6 Filters tabs built are still held after a full garbage collection, each with all its pictures');
+            if (size[0] === 390) {
+              /* CONTROL · each tab held by a listener on the box it scrolls in, as before: all six stay */
+              const hold = [];
+              try {
+                const refs2 = await build(6, hold);
+                await hf2Gc('the Filters tabs the control holds');
+                if (alive(refs2) < 6) throw new Error('CONTROL: with each tab held by a listener on its box only ' + alive(refs2) + ' of 6 stay after the collection, so the probe cannot see a tab kept alive');
+              } finally { hold.forEach(function (x) { x[0].removeEventListener('scroll', x[1]); }); }
+            }
+          });
+        });
+      }
+    } finally { await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* The run of 9 Dec saw the computer's Filters add bar stop 16 px over the card's foot (today's sticky bar inside the card's 16 px
+     padding), with tiles scrolling by in the strip under it. The logger's call (9 Dec): flush with the card's foot, under the look on
+     a computer only (tools/look/layout/search-filters.css, the computer block: its offset while it rides the scroll, its margin and
+     the tab's own 18 px gap taken away at the end of the list). A tile counts as showing below the bar only by the part of it inside
+     the card. At the end of the list the card's scroll length is a whole number of pixels, so there the bar may sit up to a pixel
+     off the foot (the first run read 18 px less 0.1 to 0.3); a 16 or 18 px lift is what that reading catches. */
+  test('1255 MFL2 · on the computer’s card under the new look at 1280 × 800 and 1440 × 900, in Dark and in Light, the Filters add bar meets the card’s foot: with tiles scrolled under it its foot is the card’s within half a pixel and no tile shows below it, and scrolled to the end of the list it is still there (CONTROL: today’s offset put back, the bar 16 px over the foot, fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), keep = hb2Keep(['fm.filterFaves']);
+    const at = function (sc, y) { sc.scrollTo({ top: y, behavior: 'instant' }); return sleep(120); };
+    /* Teal & Orange picked (the bar up); the card scrolled so a tile far down runs under the bar and across the card's foot; then
+       scrolled to the end of the list */
+    const probe = async function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const sec = document.querySelector('#inspector .insp-section.flt-mfl2');
+      if (!sec) throw new Error('setup: ' + who + 'the Filters tab is not MFL2’s');
+      const sc = mes2T.scroller(sec), bar = sec.querySelector('.flt-commit');
+      if (!sc || !bar || bar.classList.contains('hidden') || !bar.getClientRects().length) throw new Error('setup: ' + who + 'no add bar up on the card');
+      const foot = function () { return sc.getBoundingClientRect().top + sc.clientTop + sc.clientHeight; };
+      const tiles = Array.from(sec.querySelectorAll('.flt-rail .flt-tile'));
+      const read = function (when, tol) {
+        const b = bar.getBoundingClientRect(), f = foot(), d = f - b.bottom;
+        if (Math.abs(d) > tol) say(when + ' the bar’s foot is ' + Math.abs(d).toFixed(1) + ' px ' + (d > 0 ? 'over' : 'past') + ' the card’s foot');
+        const shows = tiles.filter(function (t) { const r = t.getBoundingClientRect(); return r.height > 0 && Math.min(r.bottom, f) - Math.max(r.top, b.bottom) > 0.5; });
+        if (shows.length) say(when + ' ' + shows.length + ' tile(s) show below the bar');
+      };
+      try {
+        await at(sc, 0);
+        const f0 = foot(), y0 = sc.scrollTop;
+        const t = tiles.filter(function (x) { return x.getBoundingClientRect().top > f0 + 200; })[0];
+        if (!t) throw new Error('setup: ' + who + 'no tile far enough down the card to scroll under the bar');
+        await at(sc, y0 + t.getBoundingClientRect().top - (f0 - 40));
+        const tr = t.getBoundingClientRect(), br = bar.getBoundingClientRect();
+        if (!(tr.top < br.bottom && tr.bottom > foot())) throw new Error('setup: ' + who + 'the tile does not run under the bar and across the card’s foot (tile ' + Math.round(tr.top) + ' to ' + Math.round(tr.bottom) + ', bar ' + Math.round(br.top) + ' to ' + Math.round(br.bottom) + ', foot ' + Math.round(foot()) + ')');
+        read('with tiles under it,', 0.5);
+        await at(sc, sc.scrollHeight);
+        if (sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1) throw new Error('setup: ' + who + 'the card did not scroll to its end');
+        read('scrolled to the end of the list,', 1);
+      } finally { await at(sc, 0); }
+    };
+    try {
+      try { localStorage.setItem('fm.filterFaves', '[]'); } catch (e) {}
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            await filtersTab482(async function () {
+              if (FM.inspector._full) FM.inspector._full.settle();
+              await sleep(120);
+              const a = document.querySelector('#inspector .insp-section.flt-mfl2 .flt-tile[data-fltid="tealorange"]');
+              if (!a) throw new Error('setup: ' + who + 'no Teal & Orange tile on the card');
+              a.click(); await sleep(250);
+              try {
+                await probe(who, bad);
+                if (size[0] === 1280 && lk === 'cutline') {
+                  /* CONTROL · today's offset put back (the bar's own bottom and margin): 16 px over the foot, tiles under it */
+                  const bar = document.querySelector('#inspector .flt-mfl2 .flt-commit'), old = [];
+                  bar.style.setProperty('bottom', '0px'); bar.style.setProperty('margin-bottom', '0px');
+                  try { await probe('', old); } finally { bar.style.removeProperty('bottom'); bar.style.removeProperty('margin-bottom'); }
+                  if (!old.length) throw new Error('CONTROL: with today’s offset put back the probe passes, so it cannot see the bar stop over the card’s foot');
+                }
+              } finally {
+                const clr = document.querySelector('#inspector .flt-commit .fxb-commit-clear');
+                if (clr) { clr.click(); await sleep(150); }
+              }
+            });
+          }
+        });
+      }
+    } finally { hb2Restore(keep); await E.leave(was); }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 })();

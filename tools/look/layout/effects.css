@@ -258,7 +258,9 @@ html:root[data-ui="LOOK"][data-theme] .fx-scrub-val { background: var(--n-field)
      - the head: the keyframe diamond (s70's drawing), the name 14.5 px at 500 in the first ink (two lines rather than cut), the curve
        (quiet, the third ink at .45, until there is a keyframe) and the number in its box at the right, 32 px tall and 72 wide, 13 px
        monospaced figures, right-aligned, the second surface in the hairline: a 36 px row on a phone; on a computer the desk card's
-       (.cardx) 30 px row, the box 26 px and 62 wide at 12.5 px;
+       (.cardx) 30 px row, the box 26 px and 62 wide at 12.5 px; those widths are the box's LEAST (#1326 b): every box of an open
+       effect is as wide as the longest value its settings can show (the Compressor's -60.0dB), so the name gives way, no value's
+       end is cut off, and the curves and the boxes stand in one column that does not move while a value is dragged;
      - the ruler under it, the row's width: 40 px on a phone, 30 px on a computer, 9 px corners, the second surface in the hairline;
        its notches 16 and 10 px tall (14 and 8 on a computer), the fine ones the third ink 78 in 100 into the surface; the default,
        the middle and zero 2 px lines in the second ink, the walls in the first; the centre line vermilion with its point at the top;
@@ -277,11 +279,19 @@ html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-label { g
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease { grid-area: ez; box-sizing: border-box; width: 40px; height: 44px; margin: -4px 0; padding: 0; border-radius: 9px; background: transparent; color: var(--n-t2); }
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease > svg { width: 18px; height: 18px; }
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease.fx-m6r-ez-off { color: var(--n-t3); opacity: .45; }
-html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { grid-area: vv; box-sizing: border-box; width: 72px; height: 32px; margin: 0; padding: 0 10px; border: 1px solid var(--n-line); border-radius: 6px; background: var(--n-s2); color: var(--n-t1); font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; text-align: right; }
+/* …ONE WIDTH PER CARD (#1326 b; the logger's call of 9 Dec: the fixed 62 px box showed -24.0dB as -24.0c and 30.0dB as 30.0dE, and
+   a box sized to its own value moved the curve whenever a drag changed its number of figures). js/inspector.js m6rColumn puts on
+   the open effect the count of characters in the longest value any of its settings can show (--fx-m6r-ch: for each setting the
+   longest of its least, its greatest and one slow drag step in from each as the box writes them, 299.9px on Drop Shadow's
+   Distance; the box rounds any other value to the decimals the drag reaches), and every box of that card is that many of its own
+   figures (1ch: in a monospaced face every character's width) plus its padding (--m6r-pad, each side) and its two 1 px edges,
+   never under the board's width (--m6r-least: 72 px, 62 on a computer). Its column is auto, so the name gives way and the ruler under the head
+   keeps the row's width. A card that carries no count keeps the board's box. */
+html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { --m6r-least: 72px; --m6r-pad: 10px; grid-area: vv; box-sizing: border-box; width: max(var(--m6r-least), calc(var(--fx-m6r-ch, 0) * 1ch + 2 * var(--m6r-pad) + 2px)); height: 32px; margin: 0; padding: 0 var(--m6r-pad); border: 1px solid var(--n-line); border-radius: 6px; background: var(--n-s2); color: var(--n-t1); font: 500 13px/1 ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; text-align: right; }
 /* …on a phone its figures are 16 px, not the board's 13: an iPhone zooms the whole page into any field set smaller (the codebase's
    16 px floor), and tapping the number to type is half of this row */
 @media (max-width: 700px) {
-  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { font-size: 16px; padding: 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { --m6r-pad: 8px; font-size: 16px; }
 }
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .flt-cmp { grid-area: cmp; margin-left: 6px; }
 html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > :not(.fx-kf, .fx-kf-spacer, .fx-scrub-label, .fx-ease, .fx-scrub-val, .flt-cmp, .fx-scrub, .fx-m6r-hit) { grid-column: 1 / -1; justify-self: start; margin-left: 0; }   /* a row's pill (Only used when...) on a line of its own under the ruler */
@@ -337,7 +347,7 @@ html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini:focus-visible, html:root[data
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-kf-spacer { width: 22px; }
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-label { font-size: 13.5px; }
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease { width: 30px; height: 30px; margin: 0; }
-  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { width: 62px; height: 26px; padding: 0 9px; font-size: 12.5px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val { --m6r-least: 62px; --m6r-pad: 9px; height: 26px; font-size: 12.5px; }
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > :is(.fx-scrub, .fx-m6r-hit) { height: 30px; }
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub > .fx-scrub-ticks { background-size: auto 14px, auto 8px; }
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub .fx-scrub-mark { top: 8px; bottom: 8px; }

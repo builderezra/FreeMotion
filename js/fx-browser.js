@@ -2207,6 +2207,7 @@ window.FM = window.FM || {};
   FM._fxSearchMatch = function (q) { return searchMatches(q).map(r => r.type); };   // suite seam (#954): the ids a search shows, in order
 
   function buildSearchResults(q) {
+    if (mes2On()) return mes2Results(q);   // #1255 MES2: under the look, the Full editor's matches grouped by category (below)
     const grid = el('div', 'fxb-grid fxb-search-grid');
     const needle = q.toLowerCase();
     if ('mask'.indexOf(needle) >= 0 || needle.indexOf('mask') >= 0) grid.appendChild(maskTile());   // the pseudo-entry is searchable too
@@ -2216,6 +2217,94 @@ window.FM = window.FM || {};
     if (!grid.children.length) grid.appendChild(el('div', 'fxb-empty', 'No effects match “' + q + '”'));
     return grid;
   }
+
+  /* #1255 MES2, THE EFFECTS SEARCH IN THE NEW LOOK (1255-PICKS.md row 164: "Grouped by category; a chip that is on is a soft fill";
+     his pick by his own rule for the rows he did not name; boards menus2/MES2-dark-phone and MES-REC-{light-phone,dark-desk,
+     light-desk}). Only in the Full editor with the look on (FM._fullLook, js/inspector.js); tools/look/layout/search-filters.css
+     paints it. The matches are today's (searchMatches, the one rule, and Mask by its own name), drawn under their categories, the
+     category with the most matches first, each with its title and its count. Above them a row of chips, All and then each
+     category with its count, narrows the matches to one category; the chosen chip is the paper chip in Dark and the ink chip in
+     Light (rule 41: the board's soft vermilion chip is overruled, as the inspector's chosen options are). Every tile is today's
+     (tile, maskTile), so a pick, its number, the preview, the star and a held tile's presets are today's. The field keeps its
+     place and its listeners: mes2Field lays the board's magnifier, the count of matches (on a computer) and the clear button over
+     it, in a row of their own right after it, and marks the browser so the stylesheet can draw it. With the look off, or in the
+     Simple editor, the search is today's one grid. */
+  let _mes2Cat = null;   // the category the chips narrowed the matches to (null: All); forgotten with the words
+  function mes2On() { return !!(FM._fullLook && FM._fullLook()); }
+  const MES2_ICO = '<svg class="fxb-sover-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>';
+  const MES2_X = '<span class="fxb-sover-disc"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></span>';
+  function mes2Field(q) {
+    if (!root || !searchInput) return;
+    const on = mes2On();
+    root.classList.toggle('fxb-mes2', on);
+    root.classList.toggle('fxb-mes2-q', on && !!q);
+    if (!q) _mes2Cat = null;
+    let over = root.querySelector(':scope > .fxb-sover');
+    if (!on) { if (over) over.remove(); return; }
+    if (!over) {
+      over = el('div', 'fxb-sover');
+      over.hidden = true;   // shown only by the look's stylesheet: with the look off it can never be drawn
+      over.insertAdjacentHTML('afterbegin', MES2_ICO);   // fixed drawings, never his data
+      over.appendChild(el('span', 'fxb-sover-n'));
+      const x = el('button', 'fxb-sover-x');
+      x.type = 'button';
+      x.title = 'Clear the search';
+      x.setAttribute('aria-label', 'Clear the search');
+      x.insertAdjacentHTML('afterbegin', MES2_X);
+      x.addEventListener('click', () => { searchInput.value = ''; rebuild(); searchInput.focus(); });
+      over.appendChild(x);
+    }
+    if (searchInput.nextElementSibling !== over) searchInput.insertAdjacentElement('afterend', over);
+    if (!q) over.querySelector('.fxb-sover-n').textContent = '';
+  }
+  function mes2Results(q) {
+    const box = el('div', 'fxb-search-grid fxb-sgrouped');
+    const needle = q.toLowerCase(), regs = searchMatches(q);
+    const mask = 'mask'.indexOf(needle) >= 0 || needle.indexOf('mask') >= 0;   // the pseudo entry, as today's grid finds it
+    const count = {};
+    regs.forEach(r => { count[r.category] = (count[r.category] || 0) + 1; });
+    if (mask) count.matte = (count.matte || 0) + 1;
+    const total = regs.length + (mask ? 1 : 0);
+    const said = root && root.querySelector(':scope > .fxb-sover > .fxb-sover-n');
+    if (said) said.textContent = total === 1 ? '1 effect' : total + ' effects';
+    if (!total) { box.appendChild(el('div', 'fxb-empty', 'No effects match “' + q + '”')); return box; }
+    const cats = (FM.fxRegistry.categories() || []).filter(c => count[c.key]);
+    Object.keys(count).forEach(k => { if (!cats.some(c => c.key === k)) cats.push({ key: k, label: k }); });   // a category the list does not name keeps its matches
+    cats.sort((a, b) => count[b.key] - count[a.key]);   // the most matches first; a tie keeps the list's own order
+    if (_mes2Cat && !count[_mes2Cat]) _mes2Cat = null;
+    const chips = el('div', 'fxb-schips'), row = el('div', 'fxb-schips-row');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Narrow to a category');
+    const chip = (key, label, n) => {
+      const on = key === _mes2Cat;
+      const b = el('button', 'fxb-schip' + (on ? ' on' : ''), label);
+      b.type = 'button';
+      b.dataset.cat = key || '';
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.appendChild(el('span', 'fxb-schip-n', String(n)));
+      b.addEventListener('click', () => { if (_mes2Cat === key) return; _mes2Cat = key; rebuild(); if (scrollEl) scrollEl.scrollTop = 0; });
+      row.appendChild(b);
+    };
+    chip(null, 'All', total);
+    cats.forEach(c => chip(c.key, c.label, count[c.key]));
+    chips.appendChild(row);
+    box.appendChild(chips);
+    cats.forEach(c => {
+      if (_mes2Cat && c.key !== _mes2Cat) return;
+      const g = el('div', 'fxb-sgroup');
+      g.dataset.cat = c.key;
+      const h = el('div', 'fxb-sec-title fxb-sgroup-h', c.label);
+      h.appendChild(el('span', 'fxb-sgroup-n', String(count[c.key])));
+      g.appendChild(h);
+      const grid = el('div', 'fxb-grid');
+      if (c.key === 'matte' && mask) grid.appendChild(maskTile());   // Mask leads its home category, as on its page
+      regs.forEach(r => { if (r.category === c.key) grid.appendChild(tile(r, null)); });
+      g.appendChild(grid);
+      box.appendChild(g);
+    });
+    return box;
+  }
+  FM._fxMes2Cat = function (key) { if (key !== undefined) { _mes2Cat = key || null; rebuild(); } return _mes2Cat; };   // suite seam
 
   /* The Visual/Audio switch that leads the browser (queue 45). Ezra: "put a toggle at the top that
    * switches from showing you either the normal effects or audio ones." The two browsers are separate
@@ -2281,6 +2370,7 @@ window.FM = window.FM || {};
       }
     }
     const q = (searchInput.value || '').trim();
+    mes2Field(q);   // #1255 MES2: the field's drawing and its clear button under the look (none with it off)
     if (q) { scrollEl.appendChild(buildSearchResults(q)); stopAuto(); return; }
     const feat = buildFeatured();
     scrollEl.appendChild(feat.sec);
