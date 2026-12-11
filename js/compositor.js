@@ -31615,6 +31615,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   FM._endInstantTime = endInstantTime;   // suite seam: the real rule, not a copy of it
 
   FM.renderScene = function (ctx, scene, t) {
+    if (FM.integrateFrame) FM.integrateFrame();   // #1344: each frame drawn reads its key lists afresh (FM.integrateProp's memo of them lasts one frame)
     /* ⚠️ SHOW THE ORDER YOU ARE DRAGGING TOWARDS (queue 502). Ezra: "when dragging a layer it doesn't
        live update." He is right, and it is by design rather than by accident: a reorder is DEFERRED —
        the timeline holds off every rebuild while the finger is down (a rebuild would destroy the

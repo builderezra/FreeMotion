@@ -797,3 +797,19 @@ Two hand audits on 22 Aug, run because he said *"you did not meet every task i b
 ⚠️ **Both lists are now PARTLY STALE and must be re-checked against the code before being worked** —
 e.g. they name #141's custom export frame-rate as "never built", and it shipped at v11.55 as #141b
 (verified in `index.html`). Treat every line in them as a lead, not a fact.
+
+# Part 3 — rules added after the tidy, with his words as he gave them
+
+## 11 Dec 2026 — Picking a model for subtasks
+
+His request: *"add a short rule to this project's CLAUDE.md so you use usage more efficiently. Please look it over, adjust
+the wording if needed, then add it"*. CLAUDE.md carries it reworded to one line per rule, with three things made explicit:
+reviews and refuter passes stay on the main model, the logger's pace still decides whether any agent starts, and what a
+cheaper agent hands back is checked. His text, word for word:
+
+> ## Picking a model for subtasks
+> - Keep doing anything hard yourself on the main model: debugging, design decisions, anything touching several files' logic, or anything you're unsure about.
+> - Hand a job to a cheaper, faster subagent model only when it is obviously simple AND big enough to be worth it: bulk mechanical edits, renames across many files, searching or summarising lots of files, boilerplate.
+> - Don't delegate tiny one-step edits. Starting a subagent has its own overhead (it has to read context again), so for a quick edit, just do it.
+> - Don't spend time deliberating over this. If it isn't obvious within a moment that a job is simple, keep it on the main model.
+> - If a delegated job comes back wrong, redo it on the main model rather than retrying cheaply.

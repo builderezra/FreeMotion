@@ -237467,4 +237467,769 @@
     } finally { A.shut(); await E.leave(was); }
     if (bad.length) throw new Error(bad.join(' · '));
   });
+  // ── 1344 ──
+  /* ═══ #1344 — FM.integrateProp ALWAYS ENDS, AND evalProp HALVES A LONG KEY LIST (js/scene.js). WRITTEN WITHOUT A BROWSER (the
+   * lane's code turn, `node --check` only): the numbers below were measured in node on the lane's scene.js and on v18.77's
+   * (64fca41f8), not in Chrome. Two keys 1e-300 apart on Cycle (80 bytes, kept by the load sanitiser) hung v18.77 on every frame of
+   * a clip not starting at 0 wherever an effect integrates its rate from the clip's start (Wiggle's Speed): the pass loop's c0 was
+   * past 2^53, where c0 + 1 === c0. Integrated from 0 (Starfield's Drift, Auto-Wah's Rate) it ended at the wrong distance (2769 px
+   * for 3000, 41.72 cycles for 40.5), and 720 keys on Cycle took v18.77 3.6 to 7 s a frame. Every integral that could hang runs
+   * FIRST in a Worker that is terminated at its bound, and the app is handed such a keyframe only after the Worker saw it end.
+   * THE REVERTED SIDE MUST FAIL HERE, NOT CRASH (prove, 11 Dec: v18.78's source with these tests, in one page, killed the renderer
+   * with a fatal signal in a DedicatedWorker at 2.9 GB, so all twelve read NORUN). Two reasons, both measured in this Chrome: a
+   * Worker busy in a loop runs on for 2000 ms after Worker.terminate() (3 of 3 runs), so a timed-out job still costs a core and
+   * its memory beside the next; and where v18.77's loop sticks on a pass inside the range (the 2^53 inputs) it pushes four cuts a
+   * step, without end. So: in the Worker every array stops at 2^23 items with an error (worker1344's guard; nothing below needs a
+   * tenth of that), and the first job that does not end ends its test there with that reason (h1344.need), so nothing after it
+   * runs. old1344 is v18.77's evalProp and integrateProp, word for word: the control these tests compare with. ═══ */
+
+  /* v18.77's evalProp and integrateProp (js/scene.js at 64fca41f8), word for word but for where their helpers come from: the scan
+     from the first key, and the pass loop that counts with c++. Self-contained, so the Worker below can carry its source. */
+  function old1344(FM) {
+    const hasOwn = (o, k) => !!o && Object.prototype.hasOwnProperty.call(o, k);
+    const EASES = FM.EASES, bezierAt = FM.bezierAt, isAnimated = FM.isAnimated, loopTime = FM.loopKfTime;
+    function hexRGBk(c) { c = String(c || '#000000').replace('#', ''); if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2]; const n = parseInt(c, 16); return isNaN(n) ? [0, 0, 0] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+    function lerpHexKf(a, b, f) {
+      const A = hexRGBk(a), B = hexRGBk(b);
+      const h = i => { const x = Math.max(0, Math.min(255, Math.round(A[i] + (B[i] - A[i]) * f))); return (x < 16 ? '0' : '') + x.toString(16); };
+      return '#' + h(0) + h(1) + h(2);
+    }
+    function evalProp(p, t) {
+      if (!isAnimated(p)) return (typeof p === 'number' || typeof p === 'string') ? p : (p || 0);
+      const kf = p.kf;
+      if (!kf.length) return 0;
+      if (p.loopMode && p.loopMode !== 'none') t = loopTime(p, t);
+      if (t <= kf[0].t) return kf[0].v;
+      const last = kf[kf.length - 1];
+      if (t >= last.t) return last.v;
+      for (let i = 0; i < kf.length - 1; i++) {
+        const a = kf[i], b = kf[i + 1];
+        if (t >= a.t && t <= b.t) {
+          if (b.e === 'hold') return (t >= b.t) ? b.v : a.v;
+          const span = b.t - a.t;
+          let f = span <= 0 ? 1 : (t - a.t) / span;
+          const _ez = FM.easeApply ? FM.easeApply(b.ez, f) : null;
+          if (_ez != null) f = _ez;
+          else if (b.bez) f = bezierAt(b.bez[0], b.bez[1], b.bez[2], b.bez[3], f);
+          else if (hasOwn(EASES, b.e)) f = EASES[b.e](f);
+          else if (hasOwn(FM.EASE_PRESETS, b.e)) { const z = FM.EASE_PRESETS[b.e]; f = bezierAt(z[0], z[1], z[2], z[3], f); }
+          if (typeof a.v === 'string' || typeof b.v === 'string') return lerpHexKf(a.v, b.v, f);
+          const mo = a.to, mi = b.ti;
+          if (mo != null || mi != null) {
+            const o = Number.isFinite(mo) ? mo : null, n = Number.isFinite(mi) ? mi : null;
+            if (o != null || n != null) {
+              const f2 = f * f, f3 = f2 * f;
+              return (2 * f3 - 3 * f2 + 1) * a.v + (f3 - 2 * f2 + f) * 3 * (o || 0)
+                   + (3 * f2 - 2 * f3) * b.v + (f3 - f2) * 3 * (n || 0);
+            }
+          }
+          return a.v + (b.v - a.v) * f;
+        }
+      }
+      return last.v;
+    }
+    const GL3 = [[-Math.sqrt(0.6), 5 / 9], [0, 8 / 9], [Math.sqrt(0.6), 5 / 9]];
+    function integrateProp(props, t0, t1, f) {
+      if (!Array.isArray(props)) props = [props];
+      if (!f) { const p0 = props[0]; f = function (tau) { return evalProp(p0, tau); }; }
+      if (!(isFinite(t0) && isFinite(t1)) || t1 === t0) return 0;
+      let sign = 1;
+      if (t1 < t0) { const s = t0; t0 = t1; t1 = s; sign = -1; }
+      const cuts = [t0, t1];
+      const cut = function (x) { if (x > t0 && x < t1) cuts.push(x); };
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (!isAnimated(p) || !p.kf.length) continue;
+        const kf = p.kf;
+        for (let j = 0; j < kf.length; j++) cut(kf[j].t);
+        if (p.loopMode && p.loopMode !== 'none' && kf.length >= 2) {
+          const lo = kf[0].t, hi = kf[kf.length - 1].t, span = hi - lo;
+          if (span > 0 && t1 > hi) {
+            const c0 = Math.max(1, Math.floor((t0 - lo) / span)), c1 = Math.min(Math.floor((t1 - lo) / span), c0 + 400);
+            for (let c = c0; c <= c1; c++) {
+              const base = lo + c * span;
+              for (let j = 0; j < kf.length; j++) { cut(base + (kf[j].t - lo)); cut(base + (hi - kf[j].t)); }
+            }
+          }
+        }
+      }
+      cuts.sort(function (a, b) { return a - b; });
+      let sum = 0;
+      for (let i = 0; i + 1 < cuts.length; i++) {
+        const a = cuts[i], b = cuts[i + 1];
+        if (!(b > a)) continue;
+        const r = (b - a) / 8;
+        for (let k = 0; k < 4; k++) {
+          const m = a + r * (2 * k + 1);
+          for (let g = 0; g < 3; g++) sum += GL3[g][1] * r * f(m + GL3[g][0] * r);
+        }
+      }
+      return sign * sum;
+    }
+    return { evalProp: evalProp, integrateProp: integrateProp };
+  }
+  /* The Worker's whole program: load the app's own js/scene.js (so the reverted side runs ITS integral, not a copy), then run one
+     integral, or one from t0 to each end in t1s, and say what it came to and how long it took. */
+  function worker1344(old) {
+    self.window = self;
+    let O = null;
+    /* THE GUARD: no array here grows past 2^23 items. v18.77's loop stuck on a pass inside the range pushes four cuts a step, and a
+       Worker runs on 2 s after terminate(), long enough to reach V8's largest array, which is fatal to the whole renderer. The
+       largest array any job below makes is 432001 keys. Installed once: the node harness runs this program again for each job. */
+    const push0 = Array.prototype.push;
+    if (push0.h1344 !== true) {
+      const LIMIT = 8388608;
+      const push = function push() {
+        if (this.length >= LIMIT) throw new RangeError('1344 guard: an array reached ' + LIMIT + ' items, so the integral is not ending within its bound');
+        return push0.apply(this, arguments);
+      };
+      push.h1344 = true;
+      Object.defineProperty(Array.prototype, 'push', { value: push, writable: true, configurable: true, enumerable: false });
+    }
+    /* a list made here, not sent (432001 keys cost more to send than to integrate): n keys, `per` a second from 0, a and b in turn
+       (ramp: a rising to b), on loop mode lm; shuffle: in an order of its own; swap: [i, j], those two keys trade places; hole: the
+       index that holds null */
+    const make = function (m) {
+      const kf = [];
+      for (let i = 0; i < m.n; i++) kf.push({ t: i / m.per, v: m.ramp ? m.a + (m.b - m.a) * i / (m.n - 1) : (i % 2 ? m.b : m.a), e: 'linear' });
+      let r = 1344;
+      if (m.shuffle) for (let i = kf.length - 1; i > 0; i--) { r = (r * 1103515245 + 12345) & 0x7fffffff; const j = r % (i + 1), x = kf[i]; kf[i] = kf[j]; kf[j] = x; }
+      if (m.swap) { const x = kf[m.swap[0]]; kf[m.swap[0]] = kf[m.swap[1]]; kf[m.swap[1]] = x; }
+      if (m.hole != null) kf[m.hole] = null;
+      const p = { kf: kf };
+      if (m.lm) p.loopMode = m.lm;
+      return p;
+    };
+    self.onmessage = function (e) {
+      const d = e.data;
+      try {
+        if (d.scene) { importScripts(d.scene); O = old(self.FM); postMessage({ ready: true }); return; }
+        const E = d.old ? O.evalProp : self.FM.evalProp, I = d.old ? O.integrateProp : self.FM.integrateProp, cl = d.clamp, p = d.make ? make(d.make) : d.p;
+        const g = cl ? function (u) { const k = E(p, u); return (typeof k !== 'number' || !isFinite(k)) ? cl[2] : (k < cl[0] ? cl[0] : (k > cl[1] ? cl[1] : k)); }
+          : d.sum ? function (u) { let v = 0; for (let i = 0; i < p.length; i++) v += E(p[i], u); return v; } : undefined;
+        const n = [];
+        let calls = 0;
+        const f = !d.count ? g : function (u) { calls++; return g ? g(u) : E(p, u); };
+        const one = function (t0, t1) { calls = 0; const v = I(p, t0, t1, f); n.push(calls); return v; };
+        if (d.frame && self.FM.integrateFrame) self.FM.integrateFrame();
+        const s = performance.now(), v = d.pairs ? d.pairs.map(function (q) { return one(q[0], q[1]); }) : d.t1s ? d.t1s.map(function (t1) { return one(d.t0, t1); }) : one(d.t0, d.t1);
+        postMessage({ ok: true, v: v, ms: performance.now() - s, calls: d.count ? (d.pairs || d.t1s ? n : n[0]) : undefined });
+      } catch (err) { postMessage({ ok: false, why: String((err && err.message) || err) }); }
+    };
+  }
+  const h1344 = {
+    BOUND: 1000,   // ms one integral may take: the lane's slowest input here took 75 ms in node, v18.77 3.6 to 7 s on 720 keys
+    url: '',
+    /* One integral in a fresh Worker on the app's own js/scene.js. job: { p, t0, t1, clamp: [lo, hi, fallback] (the rate the way
+       the effect reads it; absent, the prop's own value), old: true for v18.77's loop }; or t1s, a list of ends (v is then a list);
+       sum: p is a list of props and the integrand their sum; make: the list made in the Worker (worker1344) in place of p;
+       pairs: a list of [t0, t1], each integrated in turn (v is then a list); frame: FM.integrateFrame first, so the calls are one
+       frame's; count: the integrand's calls are counted (calls: a number, or a list beside v's).
+       Resolves { ok: true, v, ms, calls }, or { ok: false, why }, why 'timeout' once the integral has run `ms` (default BOUND)
+       without ending, or the guard's words once an array reached 2^23 items. The Worker is terminated then; Chrome lets a busy one
+       run on 2 s more, so a test stops at its first job that does not end (need). */
+    run(job, ms) {
+      const tag = Array.prototype.filter.call(document.scripts, s => /\/js\/scene\.js(\?|$)/.test(s.src || ''))[0];
+      if (!tag || !tag.src) return Promise.resolve({ ok: false, why: 'setup: the app frame has no js/scene.js script for the Worker to load' });
+      if (!h1344.url) h1344.url = URL.createObjectURL(new Blob(['(' + worker1344.toString() + ')(' + old1344.toString() + ');'], { type: 'text/javascript' }));
+      return new Promise(function (resolve) {
+        const w = new Worker(h1344.url);
+        let timer = 0, done = false;
+        const end = function (r) { if (done) return; done = true; clearTimeout(timer); w.terminate(); resolve(r); };
+        timer = setTimeout(function () { end({ ok: false, why: 'the Worker did not load js/scene.js within 15 s' }); }, 15000);
+        w.onerror = function (e) { if (e && e.preventDefault) e.preventDefault(); end({ ok: false, why: 'the Worker failed: ' + ((e && e.message) || 'no message') }); };
+        w.onmessage = function (e) {
+          if (e.data && e.data.ready) { clearTimeout(timer); timer = setTimeout(function () { end({ ok: false, why: 'timeout' }); }, ms == null ? h1344.BOUND : ms); w.postMessage(job); return; }
+          end(e.data);
+        };
+        w.postMessage({ scene: tag.src });
+      });
+    },
+    /* why a job did not end, as words (ms: its bound, BOUND when absent) */
+    why: (r, ms) => !r ? 'no answer' : r.why === 'timeout' ? 'did not end within ' + (ms == null ? h1344.BOUND : ms) + ' ms' : String(r.why),
+    /* r, when the integral ended; else the test ends here, with that reason, and nothing after it runs: on v18.77 the next job (or
+       an in-page case) could be the next that does not end, beside this one's Worker, which runs on 2 s */
+    need(r, what, ms) {
+      if (r && r.ok) return r;
+      throw new Error(what + ': ' + h1344.why(r, ms) + ' (the rest of this test is skipped)');
+    },
+    /* '' when the integral ended within the bound and within tol of want, else what went wrong, as words */
+    miss(r, want, tol) {
+      if (!r || !r.ok) return h1344.why(r);
+      if (!(r.ms <= h1344.BOUND)) return 'took ' + Math.round(r.ms) + ' ms';
+      if (!(Math.abs(r.v - want) <= tol)) return 'came to ' + r.v + ', not ' + want;
+      return '';
+    },
+    /* v18.77 blew the bound: it did not end, ended late, or ended more than tol from want */
+    blew(r, want, tol) { return !r.ok || !(r.ms <= h1344.BOUND) || !(Math.abs(r.v - want) <= tol); },
+    said: r => r.ok ? r.v + ' in ' + Math.round(r.ms) + ' ms' : r.why,
+    keys: p => (p && Array.isArray(p.kf)) ? p.kf.length + ' keys at ' + p.kf.slice(0, 3).map(k => k.t).join(', ') + (p.loopMode ? ' on ' + p.loopMode : ' not looped') : 'no keyframes (' + typeof p + ')',
+  };
+  const two1344 = (a, b, dt, lm) => ({ kf: [{ t: 0, v: a, e: 'linear' }, { t: dt, v: b, e: 'linear' }], loopMode: lm });
+  const alt1344 = (n, T, a, b, lm) => { const p = { kf: Array.from({ length: n }, (_, i) => ({ t: T * i / (n - 1), v: i % 2 ? b : a, e: 'linear' })) }; if (lm) p.loopMode = lm; return p; };
+  const same1344 = (a, b) => a === b || (a !== a && b !== b);
+  const rnd1344 = seed => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+  const EASE1344 = ['linear', 'easeIn', 'easeOut', 'easeInOut', 'hold', 'bounce', 'elastic', 'overshoot', 'anticipate', 'toString', undefined];
+
+  test('1344 evalProp halves a long key list only inside integrateProp, on a list the integral’s one pass found in time order, and reads there what the old scan reads under Object.is, on 17 to 300 random keys with ties, holds and eases; a direct read is the old scan, out of order, past a null key, and after an integrand that threw', { item: '1344', budgetMs: 60000 }, function () {
+    const O = old1344(FM), bad = [];
+    /* within(p, fn): fn runs at the first call of the integrand of an integral of p, where p's list is halved if the integral's one
+       pass found it in time order */
+    const within = (p, fn) => { let ran = 0; FM.integrateProp(p, 0, 1, () => { if (!ran++) fn(); return 0; }); if (!ran) throw new Error('setup: the integral of ' + h1344.keys(p) + ' never called its integrand'); };
+    /* 1. IT HALVES THERE, AND ONLY THERE. 5000 keys read at 9.99 s: inside an integral of them the lane reads 18 (node); read
+       directly they are scanned, as v18.77 scanned them: 9992 reads. */
+    const big = alt1344(5000, 10, 0, 300).kf;
+    let reads = 0, inner = -1, v = null;
+    const spy = { kf: new Proxy(big, { get: function (tg, k) { if (typeof k === 'string' && /^\d+$/.test(k)) reads++; return tg[k]; } }) };
+    within(spy, () => { reads = 0; v = FM.evalProp(spy, 9.99); inner = reads; });
+    const was = O.evalProp({ kf: big }, 9.99);
+    if (inner >= 60) throw new Error('inside an integral of 5000 keys evalProp read ' + inner + ' of them to find 9.99 s: it walks the list from the first key, so a rate’s integral over 720 keys costs about 6 x 720^2 reads a frame');
+    if (!Object.is(v, was)) throw new Error('the halved read of 5000 keys at 9.99 s is ' + v + ', the old scan’s ' + was);
+    reads = 0;
+    const direct = FM.evalProp(spy, 9.99);
+    if (reads < 5000) throw new Error('a direct read of 5000 keys at 9.99 s read only ' + reads + ' of them: it searched, and on a list out of time order a search finds another segment than the scan, and throws on a key that is not an object');
+    if (!Object.is(direct, was)) throw new Error('a direct read of 5000 keys at 9.99 s is ' + direct + ', the old scan’s ' + was);
+    /* 2. THE OLD SCAN’S VALUE THERE, UNDER Object.is: 400 sorted random lists of 17 to 300 keys on a grid of eighths of a second, so
+       many keys share a time; every ease, holds, custom curves, tangents, colours and the three loop modes; each read inside an
+       integral of its list at every key, just either side of it, between keys, outside the range and at NaN. A tie is a read at
+       a time two keys share with different values: the scan takes the first segment that ends there. */
+    const rnd = rnd1344(1344), MODES = [undefined, 'none', 'cycle', 'pingpong'];
+    let n = 0, ties = 0;
+    const check = (p, t, what) => {
+      n++;
+      const a = FM.evalProp(p, t), b = O.evalProp(p, t);
+      if (!Object.is(a, b) && bad.length < 6) bad.push(what + ' read at ' + t + ' s: ' + a + ', the old scan ' + b);
+    };
+    for (let s = 0; s < 400; s++) {
+      const len = 17 + Math.floor(rnd() * 284), colour = rnd() < 0.15, kf = [];
+      for (let i = 0; i < len; i++) {
+        const k = { t: Math.round(rnd() * 40) / 8 - 1, v: colour ? '#' + ('00000' + Math.floor(rnd() * 0xffffff).toString(16)).slice(-6) : Math.round(rnd() * 2000 - 1000) / 7, e: EASE1344[Math.floor(rnd() * EASE1344.length)] };
+        if (!colour && rnd() < 0.2) k.bez = [rnd(), rnd() * 2 - 0.5, rnd(), rnd() * 2 - 0.5];
+        if (!colour && rnd() < 0.15) { k.to = rnd() * 50 - 25; k.ti = rnd() * 50 - 25; }
+        kf.push(k);
+      }
+      kf.sort((a, b) => a.t - b.t);
+      const p = { kf: kf }, lm = MODES[Math.floor(rnd() * 4)];
+      if (lm) p.loopMode = lm;
+      const probes = [-1e9, 1e9, NaN];
+      kf.forEach((k, i) => { probes.push(k.t, k.t - 1e-9, k.t + 1e-9, k.t + 0.03); if (i > 0 && i + 1 < kf.length && kf[i + 1].t === k.t && kf[i + 1].v !== k.v) ties++; });
+      for (let i = 0; i < 20; i++) probes.push(rnd() * 14 - 3);
+      within(p, () => probes.forEach(t => check(p, t, len + ' random keys' + (lm ? ' on ' + lm : ''))));
+    }
+    /* the edges, inside an integral too: every key at one time; a run of one time at the start, in the middle and at the end; 17 keys */
+    [Array(20).fill(0), [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 3, 4], [0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2],
+      [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 16, 16, 16], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]].forEach(ts => {
+      ['linear', 'hold', 'easeInOut'].forEach(e => {
+        const p = { kf: ts.map((t, i) => ({ t: t, v: i * 3 + 1, e: e })) };
+        within(p, () => { for (let t = -1; t <= 17; t += 0.25) check(p, t, ts.length + ' edge keys (' + e + ')'); });
+      });
+    });
+    /* 3. OUT OF ORDER, AND PAST A KEY THAT IS NOT AN OBJECT, THE SCAN’S READ: 18 keys at [0, 10, 1, 11, …, 25] read at 5 s are the
+       segment 0 to 10 (5; a search finds 1 to 11, 24), read directly and inside an integral of them, and 21 keys with null at
+       index 10, where a search over them looks first, read at 5 s directly, with no throw. */
+    const disorder = { kf: [0, 10, 1, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].map((t, i) => ({ t: t, v: i * 10, e: 'linear' })) };
+    const holed = { kf: Array.from({ length: 21 }, (_, i) => i === 10 ? null : { t: i, v: i * 10, e: 'linear' }) };
+    const scanned = (what, p, t) => {
+      let a;
+      try { a = FM.evalProp(p, t); } catch (e) { bad.push(what + ' threw ' + ((e && e.message) || e)); return; }
+      const b = O.evalProp(p, t);
+      if (!Object.is(a, b)) bad.push(what + ' at ' + t + ' s is ' + a + ', the old scan ' + b);
+    };
+    if (!Object.is(O.evalProp(disorder, 5), 5) || !Object.is(O.evalProp(holed, 5), 50)) throw new Error('CONTROL: the old scan reads the list out of order at 5 s as ' + O.evalProp(disorder, 5) + ' (not 5) or the list with a null as ' + O.evalProp(holed, 5) + ' (not 50)');
+    scanned('a direct read of 18 keys out of order', disorder, 5);
+    within(disorder, () => scanned('a read of 18 keys out of order inside an integral of them', disorder, 5));
+    scanned('a direct read of 21 keys with null at index 10', holed, 5);
+    /* 4. AFTER AN INTEGRAND THAT THREW, A DIRECT READ IS STILL THE OLD SCAN: the 18 keys out of order integrated from 0 to 9 s (the
+       loop) and, on Cycle, to 1e300 s (the capped path, whose reads inside go to their sorted, cleaned copy: 15.56 at 5 s, which
+       the integrand checks at its first call), each by an integrand that throws at its third; then read directly at 5 s and
+       between their keys, as the old scan reads them. */
+    [[disorder, 9, 5], [{ kf: disorder.kf, loopMode: 'cycle' }, 1e300, 15.56]].forEach(([p, t1, there]) => {
+      let calls = 0, inside = null, threw = false;
+      try { FM.integrateProp(p, 0, t1, u => { if (calls++ === 0) inside = FM.evalProp(disorder, 5); if (calls === 3) throw new Error('the 1344 integrand'); return FM.evalProp(p, u); }); }
+      catch (e) { threw = !!e && e.message === 'the 1344 integrand'; }
+      if (!threw) throw new Error('CONTROL: the integral of 18 keys out of order to ' + t1 + ' s did not throw its integrand’s error');
+      if (t1 < 10 ? !Object.is(inside, there) : !(Math.abs(inside - there) < 0.01)) bad.push('inside the integral of 18 keys out of order ' + (t1 < 10 ? 'to 9 s (the loop) they read ' + inside + ' at 5 s, the old scan 5' : 'on Cycle to 1e300 s (the capped path) they read ' + inside + ' at 5 s, not their cleaned copy’s 15.56'));
+      [5, 0.5, 10.5, 24.5].forEach(t => scanned('a direct read of 18 keys out of order after an integrand threw on the way to ' + t1 + ' s', disorder, t));
+    });
+    if (bad.length) throw new Error('evalProp no longer reads what the old scan read: ' + bad.join(' · '));
+    if (n < 100000) throw new Error('CONTROL: only ' + n + ' reads were compared');
+    if (ties < 200) throw new Error('CONTROL: only ' + ties + ' random key pairs share a time with different values, so the ties above are barely read');
+  });
+
+  test('1344 integrateProp ends within its bound on two keys 1e-300 apart and on 82, 720 or 5000 keys, on Cycle and Ping-pong, from any start, and is the old loop bit for bit within its cut cap, past 400 passes too', { item: '1344', budgetMs: 120000 }, async function () {
+    const O = old1344(FM), bad = [];
+    /* CONTROLS: v18.77's loop never ends on two keys 1e-300 apart on Cycle from 1 s; and past 400 passes it takes the rest as one
+       piece, which reads 0.05 s on Cycle to 77.7 s as 13575 where 1554 periods of 7.5 are 11655 (node). The lane keeps that piece
+       wherever the loop can cut its passes (his projects render it today; its accuracy is #1345), so the long loops below must
+       read it bit for bit. */
+    const hang = await h1344.run({ p: two1344(0, 300, 1e-300, 'cycle'), t0: 1, t1: 1.5, old: true });
+    if (hang.ok) throw new Error('CONTROL: v18.77’s loop ended on two keys 1e-300 apart on Cycle from 1 s (' + h1344.said(hang) + '), so this test cannot see the hang');
+    const lump = O.integrateProp(two1344(0, 300, 0.05, 'cycle'), 0, 77.7);
+    if (!(Math.abs(lump - 11655) >= 100)) throw new Error('CONTROL: v18.77’s loop reads 0.05 s on Cycle to 77.7 s as ' + lump + ', not about 13575, so the long loops below do not reach the piece it takes past 400 passes');
+    /* PAST THE LOOP'S LIMITS, WITHIN THE BOUND AND AT THE RIGHT VALUE: a pass index a double cannot count (from 1 s, or the pass
+       t1 falls in from 0), or more cuts than the cap (82 keys over 401 passes from 0.5 s: 65807 cuts, which the loop with its one
+       last piece reads as 62881.6, in node) */
+    const cases = [
+      ['two keys 0 and 300 1e-300 apart on Cycle, from 1 s to 1.5 s', { p: two1344(0, 300, 1e-300, 'cycle'), t0: 1, t1: 1.5 }, 75, 1e-9],
+      ['the same on Ping-pong', { p: two1344(0, 300, 1e-300, 'pingpong'), t0: 1, t1: 1.5 }, 75, 1e-9],
+      ['the same backwards, from 1.5 s to 1 s', { p: two1344(0, 300, 1e-300, 'cycle'), t0: 1.5, t1: 1 }, -75, 1e-9],
+      ['a Wiggle Speed of 0.1 and 20 1e-300 apart on Cycle, from 1 s to 1.25 s', { p: two1344(0.1, 20, 1e-300, 'cycle'), t0: 1, t1: 1.25 }, 2.5125, 1e-9],
+      ['an Auto-Wah Rate of 0.1 and 8 1e-300 apart on Cycle, held to 0.1 to 8 Hz, from 0 to 10 s', { p: two1344(0.1, 8, 1e-300, 'cycle'), t0: 0, t1: 10, clamp: [0.1, 8, 2] }, 40.5, 1e-9],
+      ['two keys 0.05 s apart on Cycle from 1e15 s, a pass index past 2^53', { p: two1344(0, 300, 0.05, 'cycle'), t0: 1e15, t1: 1e15 + 0.5 }, 75, 1e-6],
+      ['82 keys on a 1 s Cycle from 0.5 s to 420.5 s, one key more than one prop keeps the loop with', { p: alt1344(82, 1, 0, 300, 'cycle'), t0: 0.5, t1: 420.5 }, 63000, 1e-6],
+      ['720 keys on Cycle to 20 s', { p: alt1344(720, 0.05, 0, 300, 'cycle'), t0: 0, t1: 20 }, 3000, 1e-6],
+      ['720 keys on Ping-pong to 20 s', { p: alt1344(720, 0.05, 0, 300, 'pingpong'), t0: 0, t1: 20 }, 3000, 1e-6],
+      ['5000 keys on Cycle to 20 s', { p: alt1344(5000, 0.05, 0, 300, 'cycle'), t0: 0, t1: 20 }, 3000, 1e-6],
+    ];
+    for (const [what, job, want, tol] of cases) { const m = h1344.miss(h1344.need(await h1344.run(job), what), want, tol); if (m) bad.push(what + ': ' + m); }
+    /* WITHIN ITS CUT CAP IT IS v18.77's LOOP, BIT FOR BIT, past 400 passes too, the piece it takes past them included. First 1500
+       ordinary integrals (2 to 21 keys on a grid of eighths, a span of at least half a second when it loops, to at most 28 s: at
+       most 58 passes and a few thousand cuts) under three integrands: the prop's own value, a clamp, and a product of two props. */
+    const rnd = rnd1344(913), MODES = [undefined, 'none', 'cycle', 'pingpong'];
+    const ordinary = () => {
+      const len = 2 + Math.floor(rnd() * 20), kf = [];
+      for (let i = 0; i < len; i++) { const k = { t: Math.round(rnd() * 40) / 8 - 1, v: Math.round(rnd() * 2000 - 1000) / 7, e: EASE1344[Math.floor(rnd() * EASE1344.length)] }; if (rnd() < 0.2) k.bez = [rnd(), rnd() * 2 - 0.5, rnd(), rnd() * 2 - 0.5]; kf.push(k); }
+      kf.sort((a, b) => a.t - b.t);
+      const p = { kf: kf }, lm = MODES[Math.floor(rnd() * 4)];
+      if (lm && kf[kf.length - 1].t - kf[0].t >= 0.5) p.loopMode = lm;
+      return p;
+    };
+    /* the integrand: 0 the prop's own value, 1 a clamp, 2 a product of two props; the lane's and v18.77's */
+    const fns = (k, p, q) => k === 0 ? [undefined, undefined] : k === 1 ? [u => Math.max(0, FM.evalProp(p, u)), u => Math.max(0, O.evalProp(p, u))]
+      : [u => FM.evalProp(p, u) * Math.cos(FM.evalProp(q, u)), u => O.evalProp(p, u) * Math.cos(O.evalProp(q, u))];
+    const same = (what, props, t0, t1, f) => {
+      const a = FM.integrateProp(props, t0, t1, f[0]), b = O.integrateProp(props, t0, t1, f[1]);
+      if (!same1344(a, b) && bad.length < 12) bad.push(what + ' from ' + t0 + ' to ' + t1 + ' s (' + h1344.keys(Array.isArray(props) ? props[0] : props) + ') is ' + a + ', the old loop ' + b);
+    };
+    for (let s = 0; s < 1500; s++) {
+      const p = ordinary(), q = ordinary(), k = s % 3;
+      const t0 = Math.round((rnd() * 8 - 2) * 100) / 100, t1 = Math.round((rnd() * 30 - 2) * 100) / 100;
+      same('an ordinary integral', k === 2 ? [p, q] : p, t0, t1, fns(k, p, q));
+    }
+    /* Then the long loops, past 400 passes, where the loop takes the rest as one piece: 0.05 s on Cycle to 77.7 s; 10 keys on
+       Cycle over 2000 passes and over 20000 (it cuts 401 of them, about 8000 cuts, where counting every pass would put them past
+       the cap); a 1 s Cycle over a 7-minute clip with 2, 20, 40, 64 and 81 keys (81: the most one prop keeps the loop with), on
+       Ping-pong, from a late start, and a product of two 20-key props; and 60 random loops of 2 to 12 keys and a span of 0.05 to
+       1 s over 402 to 4000 passes, under the three integrands. */
+    const P20 = alt1344(20, 1, 0, 300, 'cycle'), Q20 = alt1344(20, 1, 0, 3, 'pingpong');
+    const longs = [
+      ['0.05 s on Cycle to 77.7 s', [two1344(0, 300, 0.05, 'cycle')], 0, 77.7],
+      ['10 keys on Cycle over 2000 passes', [alt1344(10, 0.25, 0, 300, 'cycle')], 0, 500],
+      ['10 keys on Cycle over 20000 passes', [alt1344(10, 0.02, 0, 300, 'cycle')], 0, 400],
+      ['a 1 s Cycle over a 7-minute clip', [two1344(0, 300, 1, 'cycle')], 0, 420],
+      ['20 keys on a 1 s Cycle over 7 minutes', [P20], 0, 420],
+      ['20 keys on a 1 s Ping-pong over 7 minutes', [alt1344(20, 1, 0, 300, 'pingpong')], 0, 420],
+      ['40 keys on a 1 s Cycle over 7 minutes', [alt1344(40, 1, 0, 300, 'cycle')], 0, 420],
+      ['64 keys on a 1 s Cycle over 7 minutes', [alt1344(64, 1, 0, 300, 'cycle')], 0, 420],
+      ['81 keys on a 1 s Cycle over 7 minutes', [alt1344(81, 1, 0, 300, 'cycle')], 0, 420],
+      ['10 keys on a 1 s Cycle from a late start', [alt1344(10, 1, 0, 300, 'cycle')], 100.3, 520.7],
+      ['a product of two 20-key props over 7 minutes', [P20, Q20], 0, 420],
+    ];
+    for (const [what, props, t0, t1] of longs) {
+      const kf = props[0].kf, lo = kf[0].t, span = kf[kf.length - 1].t - lo;
+      if (!(Math.floor((t1 - lo) / span) > Math.max(1, Math.floor((t0 - lo) / span)) + 400)) throw new Error('CONTROL: ' + what + ' is not past 400 passes, so it does not reach the piece the loop takes past them');
+      same('a long loop, ' + what + ',', props.length > 1 ? props : props[0], t0, t1, fns(props.length > 1 ? 2 : 0, props[0], props[1]));
+    }
+    let past = 0;
+    for (let s = 0; s < 60; s++) {
+      const len = 2 + Math.floor(rnd() * 11), span = Math.round(1 + rnd() * 19) / 20, kf = [];
+      for (let i = 0; i < len; i++) {
+        const k = { t: i === 0 ? 0 : i === len - 1 ? span : Math.round(rnd() * 64) * span / 64, v: Math.round(rnd() * 2000 - 1000) / 7, e: EASE1344[Math.floor(rnd() * EASE1344.length)] };
+        if (rnd() < 0.2) k.bez = [rnd(), rnd() * 2 - 0.5, rnd(), rnd() * 2 - 0.5];
+        kf.push(k);
+      }
+      kf.sort((a, b) => a.t - b.t);
+      const p = { kf: kf, loopMode: rnd() < 0.5 ? 'cycle' : 'pingpong' }, q = ordinary(), k = s % 3;
+      const t0 = Math.round((rnd() * 40 - 2) * 100) / 100, t1 = Math.round((t0 + span * (402 + Math.floor(rnd() * 3600))) * 100) / 100;
+      if (Math.floor(t1 / span) > Math.max(1, Math.floor(t0 / span)) + 400) past++;
+      same('a random long loop', k === 2 ? [p, q] : p, t0, t1, fns(k, p, q));
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    if (past < 50) throw new Error('CONTROL: only ' + past + ' of the 60 random long loops are past 400 passes, so they barely reach the piece the loop takes past them');
+    /* CONTROL: the loop reads the 82-key case above another way, so its value tells which way it went (past the cut cap) */
+    const looped = O.integrateProp(alt1344(82, 1, 0, 300, 'cycle'), 0.5, 420.5);
+    if (!(Math.abs(looped - 63000) > 1)) throw new Error('CONTROL: the old loop reads 82 keys on a 1 s Cycle from 0.5 s to 420.5 s as ' + looped + ', within 1 of 63000, so that case cannot tell the capped path from the loop');
+  });
+
+  test('1344 integrateProp ends where the passes of a loop reach 2^53 and c++ sticks: keys 1e-15 s apart from 9.007199254740792 s over 64 frames, keys 2^-50 s apart from 8.000000000000002 s, and the capped path cutting passes 2^53 + 2 to 2^53 + 302; the loop to pass 2^53 - 1, the capped path from pass 2^53', { item: '1344', budgetMs: 60000 }, async function () {
+    /* From 2^53 a double steps by 2, so c++ sticks (2^53 + 1 rounds to 2^53, 2^53 + 5 to 2^53 + 4), while x + 1 > x holds for every
+       x below 2^53 and for half of those up to 2^54. The round-1 guard tested x + 1 > x at c0 and at the pass t1 falls in, so a loop
+       from just below 2^53, or from 2^53 + 2, still spun. No control runs that guard or v18.77 on these: both spin pushing four cuts
+       a step (the pass they stick on lies inside the range), about 210 MB in 150 ms in node, until the Worker's guard stops them at
+       2^23 cuts; on v18.77's source the first job ends this test (need). Each job here has a 150 ms bound; the lane takes at most
+       2 ms for each, cold (node). */
+    const bad = [], MS = 150, E = 2 ** -50, A = 9.007199254740792, B = 8 + 2 ** -49, P302 = 8 + 151 * 2 ** -49;
+    const frames = Array.from({ length: 64 }, (_, k) => A + (k + 1) / 30);
+    const c0 = Math.floor(A / 1e-15);
+    if (!(c0 >= 2 ** 53 - 400 && c0 < 2 ** 53)) throw new Error('CONTROL: 9.007199254740792 s is pass ' + c0 + ' of keys 1e-15 s apart, not within 400 passes below 2^53, so the loop does not step onto 2^53');
+    const through = frames.filter(t1 => { const c1 = Math.floor(t1 / 1e-15); return c1 >= 2 ** 53 && c1 + 1 > c1; }).length;
+    if (through < 16) throw new Error('CONTROL: only ' + through + ' of the 64 frames end in a pass past 2^53 with x + 1 > x, so they barely reach what the round-1 guard let through');
+    if (Math.floor(B / E) !== 2 ** 53 + 2 || Math.floor(P302 / E) !== 2 ** 53 + 302) throw new Error('CONTROL: 8.000000000000002 s is not pass 2^53 + 2 of keys 2^-50 s apart, or 8 + 151 x 2^-49 s not pass 2^53 + 302');
+    const each = (what, r, t0, ends) => {
+      h1344.need(r, what, MS);
+      ends.forEach((t1, k) => { const want = 150 * (t1 - t0); if (!(Math.abs(r.v[k] - want) <= 1e-9) && bad.length < 8) bad.push(what + ', to ' + t1 + ' s: ' + r.v[k] + ', not ' + want); });
+    };
+    /* 1. keys 0 and 300 1e-15 s apart on Cycle, from 9.007199254740792 s (about 200 passes below 2^53) to each of the next 64
+       frames: their average, 150 a second */
+    each('keys 1e-15 s apart on Cycle from 9.007199254740792 s', await h1344.run({ p: two1344(0, 300, 1e-15, 'cycle'), t0: A, t1s: frames }, MS), A, frames);
+    /* 2. keys 0 and 300 2^-50 s apart on Cycle, from 8.000000000000002 s (pass 2^53 + 2) to pass 2^53 + 302 and to 32 frames */
+    const ends = [P302].concat(Array.from({ length: 32 }, (_, k) => B + (k + 1) / 30));
+    each('keys 2^-50 s apart on Cycle from 8.000000000000002 s', await h1344.run({ p: two1344(0, 300, E, 'cycle'), t0: B, t1s: ends }, MS), B, ends);
+    /* 3. THE CAPPED PATH'S OWN PASS CUTS: the same keys beside a prop whose key at 100 s is the latest, from pass 2^53 + 2 to
+       2^53 + 302, where integrateCapped cuts the passes of a loop that ends before the latest key (passCuts) */
+    const r3 = h1344.need(await h1344.run({ p: [two1344(0, 300, E, 'cycle'), { kf: [{ t: 0, v: 0, e: 'linear' }, { t: 100, v: 1, e: 'linear' }] }], t0: B, t1: P302 }, MS), 'the capped path cutting passes 2^53 + 2 to 2^53 + 302', MS);
+    if (!(Math.abs(r3.v) <= 300 * (P302 - B))) bad.push('the capped path cutting passes 2^53 + 2 to 2^53 + 302 came to ' + r3.v + ', more than 300 a second');
+    /* 4. THE LAST PASS A DOUBLE COUNTS, the same keys 2^-50 s apart: from pass 2^53 - 301 to 8 - 2^-50 s, where t1 falls in pass
+       2^53 - 1 (Number.MAX_SAFE_INTEGER), the loop takes it: v18.77's value under Object.is (near 8 a double has no room inside a
+       pass, so neither reads 150 a second there) and its integrand read thousands of times (3612 in node); to 8 s, pass 2^53, the
+       capped path takes it: a few dozen reads, 150 a second; and from pass 2^53 - 201 to pass 2^53 + 2, where v18.77 steps onto
+       2^53 and sticks, it ends at 150 a second too. */
+    const L0 = 8 - 301 * E, L1 = 8 - E, C0 = 8 - 201 * E, k2 = two1344(0, 300, E, 'cycle');
+    if (Math.floor(L0 / E) !== 2 ** 53 - 301 || Math.floor(L1 / E) !== Number.MAX_SAFE_INTEGER || Math.floor(8 / E) !== 2 ** 53 || Math.floor(C0 / E) !== 2 ** 53 - 201) throw new Error('CONTROL: 8 - 301 x 2^-50, 8 - 2^-50, 8 and 8 - 201 x 2^-50 s are not passes 2^53 - 301, 2^53 - 1, 2^53 and 2^53 - 201 of keys 2^-50 s apart');
+    const edge = h1344.need(await h1344.run({ p: k2, t0: L0, t1: L1, count: true }, MS), 'from pass 2^53 - 301 to pass 2^53 - 1', MS), edgeOld = await h1344.run({ p: k2, t0: L0, t1: L1, old: true }, MS);
+    if (!edgeOld.ok) throw new Error('CONTROL: v18.77 did not end from pass 2^53 - 301 to pass 2^53 - 1 (' + h1344.why(edgeOld, MS) + '), so it cannot show the loop’s value there');
+    if (!Object.is(edge.v, edgeOld.v) || !(edge.calls >= 3000)) bad.push('from pass 2^53 - 301 to pass 2^53 - 1 it came to ' + edge.v + ' in ' + edge.calls + ' reads of its integrand, not the loop’s ' + edgeOld.v + ' in thousands');
+    for (const [what, t0, t1] of [['from pass 2^53 - 301 to pass 2^53', L0, 8], ['from pass 2^53 - 201 to pass 2^53 + 2', C0, B]]) {
+      const r = h1344.need(await h1344.run({ p: k2, t0: t0, t1: t1, count: true }, MS), what, MS), want = 150 * (t1 - t0);
+      if (!(Math.abs(r.v - want) <= 1e-9 * want) || !(r.calls < 3000)) bad.push(what + ' it came to ' + r.v + ' in ' + r.calls + ' reads of its integrand, not the capped path’s ' + want + ' in a few dozen');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1344 integrateProp reads a key list out of time order as v18.77 read it while its scan stays within a bound, up to the bound itself and inside another integral too, and past that through a sorted, cleaned copy within its time bound, a null key and a short list included', { item: '1344', budgetMs: 60000 }, async function () {
+    const O = old1344(FM), bad = [];
+    /* 1. WITHIN THE BOUND, v18.77’s VALUE UNDER Object.is: 18 keys at [0, 10, 1, 11, …, 25] and 30 keys in a shuffled order,
+       unlooped, on Cycle and on Ping-pong, forwards and back, inside their keys, across them and over their passes. A scan of such a
+       list stays within the bound: at most 401 passes of 30 keys, 24092 cuts. */
+    const rnd = rnd1344(1338), lists = [];
+    [undefined, 'cycle', 'pingpong'].forEach(lm => {
+      const d = { kf: [0, 10, 1, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25].map((t, i) => ({ t: t, v: i * 10, e: 'linear' })) }, s = alt1344(30, 2, 0, 300);
+      for (let i = s.kf.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)), x = s.kf[i]; s.kf[i] = s.kf[j]; s.kf[j] = x; }
+      if (lm) { d.loopMode = lm; s.loopMode = lm; }
+      lists.push(['18 keys at [0, 10, 1, 11, …, 25]' + (lm ? ' on ' + lm : ''), d], ['30 keys in a shuffled order' + (lm ? ' on ' + lm : ''), s]);
+    });
+    let n = 0;
+    for (const [what, p] of lists) for (const [t0, t1] of [[0, 30], [2.5, 7.25], [40, 3], [0.5, 120.5], [0, 600]]) {
+      n++;
+      const a = FM.integrateProp(p, t0, t1), b = O.integrateProp(p, t0, t1);
+      if (!Object.is(a, b) && bad.length < 8) bad.push(what + ' from ' + t0 + ' to ' + t1 + ' s is ' + a + ', v18.77’s ' + b);
+    }
+    if (n < 30) throw new Error('CONTROL: only ' + n + ' integrals were compared');
+    /* 2. PAST THE BOUND, A SORTED, CLEANED COPY, WITHIN THE TIME BOUND. Made in the Worker: 20000 keys a tenth of a second apart,
+       in order but for the last two, unlooped, from 0 to their last (v18.77 walks about half of them for each of 240000 reads,
+       some 2.4 billion steps; their sorted copy, 0 and 300 in turn, is 150 a second); 5000 keys in a shuffled order on a 1 s
+       Cycle from 0.5 s to 420.5 s, past the cut cap (63000); and 5000 keys in order with null at index 2500, on the same Cycle,
+       which v18.77’s loop throws on (the copy without the null holds 300 across the gap, about 0.06 more a period). */
+    const jobs = [
+      ['20000 keys in order but for the last two, from 0 to 1999.9 s', { make: { n: 20000, per: 10, a: 0, b: 300, swap: [19998, 19999] }, t0: 0, t1: 1999.9 }, 299985, 1e-6],
+      ['5000 keys in a shuffled order on a 1 s Cycle from 0.5 s to 420.5 s', { make: { n: 5000, per: 4999, a: 0, b: 300, lm: 'cycle', shuffle: true }, t0: 0.5, t1: 420.5 }, 63000, 1e-6],
+      ['5000 keys with null at index 2500 on a 1 s Cycle from 0.5 s to 420.5 s', { make: { n: 5000, per: 4999, a: 0, b: 300, lm: 'cycle', hole: 2500 }, t0: 0.5, t1: 420.5 }, 63025.2, 0.5],
+    ];
+    const old = await h1344.run(Object.assign({ old: true }, jobs[0][1]));
+    if (old.ok) throw new Error('CONTROL: v18.77 integrated ' + jobs[0][0] + ' within the bound (' + h1344.said(old) + '), so this test cannot see what its scan costs');
+    const oldHole = await h1344.run(Object.assign({ old: true }, jobs[2][1]));
+    if (oldHole.ok || oldHole.why === 'timeout') throw new Error('CONTROL: v18.77 did not throw on ' + jobs[2][0] + ' (' + h1344.said(oldHole) + '), so its loop never reads the null');
+    for (const [what, job, want, tol] of jobs) { const m = h1344.miss(h1344.need(await h1344.run(job), what), want, tol); if (m) bad.push(what + ': ' + m); }
+    /* 3. A CALL INSIDE ANOTHER READS ITS OWN LISTS. The 18 keys out of order on Cycle to 1e300 s (capped: their cleaned copy) by an
+       integrand that first integrates them unlooped from 0 to 30 s (the loop, which cuts at their own times): v18.77's value,
+       read from the list itself, not from the outer call's copy. And an integral of them from 0 to 30 s whose integrand first
+       integrates them on Cycle to 1e300 s (capped): once that call is back, they are read as v18.77 reads them. */
+    const d18 = lists[0][1], d18c = { kf: d18.kf, loopMode: 'cycle' }, want30 = O.integrateProp(d18, 0, 30);
+    let inner = null, ran = false;
+    FM.integrateProp(d18c, 0, 1e300, u => { if (inner === null) inner = FM.integrateProp(d18, 0, 30); return FM.evalProp(d18c, u); });
+    if (!Object.is(inner, want30)) bad.push('18 keys out of order from 0 to 30 s, integrated inside a capped integral of them, come to ' + inner + ', v18.77’s ' + want30);
+    const outer = FM.integrateProp(d18, 0, 30, u => { if (!ran) { ran = true; FM.integrateProp(d18c, 0, 1e300); } return FM.evalProp(d18, u); });
+    if (!Object.is(outer, want30)) bad.push('18 keys out of order from 0 to 30 s come to ' + outer + ' once a capped integral of them ran inside, v18.77’s ' + want30);
+    /* 4. THE BOUND ITSELF: n cuts x len keys out of order may be IP_SCAN, 2^20. Keys a second apart, 0 and 300 in turn, the ones at
+       5 s and 6 s trading places and the one at 5 s worth 9000: 65536 of them from 0.5 s to 14.5 s are 14 keys inside, 16 cuts,
+       16 x 65536 = 2^20, scanned (v18.77's value under Object.is); 61681 from 0.5 s to 15.5 s are 17 cuts, 17 x 61681 = 2^20 + 1,
+       read through the cleaned copy (the value of their sorted copy, about 6675 above v18.77's). */
+    if (16 * 65536 !== 2 ** 20 || 17 * 61681 !== 2 ** 20 + 1) throw new Error('CONTROL: 16 x 65536 is not 2^20 or 17 x 61681 not 2^20 + 1');
+    const swapped = n => { const kf = Array.from({ length: n }, (_, i) => ({ t: i, v: i === 5 ? 9000 : i % 2 ? 300 : 0, e: 'linear' })), x = kf[5]; kf[5] = kf[6]; kf[6] = x; return { kf: kf }; };
+    const at = swapped(65536), past = swapped(61681), sorted = { kf: past.kf.slice().sort((a, b) => a.t - b.t) };
+    const atV = FM.integrateProp(at, 0.5, 14.5), atOld = O.integrateProp(at, 0.5, 14.5);
+    if (!Object.is(atV, atOld)) bad.push('65536 keys out of order from 0.5 s to 14.5 s (16 x 65536 = 2^20) come to ' + atV + ', not v18.77’s ' + atOld);
+    const pastV = FM.integrateProp(past, 0.5, 15.5), pastOld = O.integrateProp(past, 0.5, 15.5), pastSorted = FM.integrateProp(sorted, 0.5, 15.5);
+    if (!(Math.abs(pastOld - pastSorted) > 1000)) throw new Error('CONTROL: v18.77 reads 61681 keys out of order as ' + pastOld + ' and their sorted copy as ' + pastSorted + ', so their values do not tell scanned from cleaned');
+    if (!(Math.abs(pastV - pastSorted) <= 1e-9 * Math.abs(pastSorted))) bad.push('61681 keys out of order from 0.5 s to 15.5 s (17 x 61681 = 2^20 + 1) come to ' + pastV + ', not their sorted copy’s ' + pastSorted + ' (v18.77 ' + pastOld + ')');
+    /* 5. A SHORT LIST, OUT OF ORDER OR WITH A TIME THAT IS A STRING, PAST WHAT THE LOOP CAN COUNT: 5 keys on Cycle at [0, 0.5,
+       0.25, 0.75, 1], and the same with the first time the string '0', from 0 to 1e300 s, in the Worker: each ends with a finite
+       value, its cleaned copy's (the keys with a finite time, sorted) under Object.is. */
+    const short = ts => ({ kf: ts.map((t, i) => ({ t: t, v: [0, 300, 100, 50, 0][i], e: 'linear' })), loopMode: 'cycle' });
+    for (const [what, p] of [['5 keys on Cycle at [0, 0.5, 0.25, 0.75, 1]', short([0, 0.5, 0.25, 0.75, 1])], ['5 keys on Cycle whose first time is the string 0', short(['0', 0.5, 0.25, 0.75, 1])]]) {
+      const clean = { kf: p.kf.filter(k => Number.isFinite(k.t)).sort((a, b) => a.t - b.t), loopMode: 'cycle' };
+      const r = h1344.need(await h1344.run({ p: p, t0: 0, t1: 1e300 }), what + ' from 0 to 1e300 s'), c = await h1344.run({ p: clean, t0: 0, t1: 1e300 });
+      if (!c.ok || !isFinite(c.v)) throw new Error('CONTROL: the cleaned copy of ' + what + ' from 0 to 1e300 s came to ' + h1344.said(c));
+      if (!Object.is(r.v, c.v)) bad.push(what + ' from 0 to 1e300 s came to ' + r.v + ', not its cleaned copy’s ' + c.v);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1344 a rate integrated from 0 does not jump where the capped path takes over from the loop: 82 keys on a 1 s Cycle at 400 s, each frame the exact integral to 1e-12 and its whole count the exact count; two 41-key Cycles of 1 s and 1.1 s summed from 437 s to 445 s, within 0.5 of it; an 81-key Cycle beside an 81-key Ping-pong, within 1e-9 of it', { item: '1344', budgetMs: 60000 }, async function () {
+    const p = alt1344(82, 1, 0, 300, 'cycle'), bad = [];
+    /* the exact integral from 0 to t: 150 a period, and in the last one the whole segments before x (150/81 each) and the part of
+       the one x falls in, rising from 0 (an even segment) or falling from 300 (an odd one) */
+    const exact = t => { const c = Math.floor(t), x = t - c, s = Math.floor(81 * x), u = 81 * x - s; return 150 * c + 150 / 81 * (s + (s % 2 ? 2 * u - u * u : u * u)); };
+    /* from 0, the 399 passes that end before 400 s are 65519 cuts, within the cap: the loop; 400 passes are 65683, the capped path */
+    let checked = 0;
+    for (let k = 11994; k <= 12005; k++) {
+      const t = k / 30, E = exact(t);
+      let calls = 0;
+      const I = FM.integrateProp(p, 0, t, u => { calls++; return FM.evalProp(p, u); }), C = FM.integrateCount(p, 0, t);
+      if (t < 400 && calls < 300000) throw new Error('CONTROL: the integral to ' + t + ' s called its integrand ' + calls + ' times, so it did not take the loop there, and these frames do not cross where one takes over from the other');
+      if (t >= 400 && calls > 30000) throw new Error('the integral to ' + t + ' s called its integrand ' + calls + ' times: past the 65536 cuts the loop keeps it is to take the capped path, at most 30000 reads a frame');
+      if (!(Math.abs(I - E) <= 1e-12 * E)) bad.push('the integral to ' + t + ' s is ' + I + ', the exact one ' + E);
+      const fr = E - Math.floor(E);
+      if (fr > 1e-6 && fr < 1 - 1e-6) { checked++; if (C !== Math.floor(E)) bad.push('the whole count to ' + t + ' s is ' + C + ', the exact one ' + Math.floor(E)); }
+    }
+    if (checked < 8) throw new Error('CONTROL: only ' + checked + ' of the 12 frames have an exact integral clear of a whole number, so the count is barely compared');
+    /* the exact integral from 0 to t of keys from 0, linear between them, on Cycle or Ping-pong (a backward pass is the whole pass
+       less the part of it still ahead) */
+    const exactLoop = (q, t) => {
+      const kf = q.kf, span = kf[kf.length - 1].t;
+      const upTo = x => { let s = 0; for (let j = 0; j + 1 < kf.length && kf[j].t < x; j++) { const a = kf[j], b = kf[j + 1], e = Math.min(x, b.t); s += (e - a.t) * (2 * a.v + (b.v - a.v) * (e - a.t) / (b.t - a.t)) / 2; } return s; };
+      const G = upTo(span), c = Math.floor(t / span), x = t - c * span;
+      return c * G + (q.loopMode === 'pingpong' && c % 2 === 1 ? G - upTo(span - x) : upTo(x));
+    };
+    /* 2. TWO LOOPS THAT DO NOT KEEP TIME WITH EACH OTHER (Snow's Speed and Wind, Bokeh's drift and angle): 41 keys on a 1 s Cycle
+       and 41 on a 1.1 s one, 50 + 40 sin of their place, summed, from 0 to frames from 437 s to 445 s. Near 437.8 s their 401
+       passes each come to more cuts than the cap, and the capped path takes over: it cuts each loop's passes as the loop does (to
+       402 s and 442.2 s, the rest one piece), so each frame is within 0.5 of the exact integral (v18.77's loop is within 0.055 of
+       it there, in node) and each step from one frame to the next within 0.1 of the exact step. Round 2 of this lane dropped both
+       loops' passes past 400 and took 1.1 s to 445 s as one piece: 6327 off at 445 s. */
+    const sine = span => ({ kf: Array.from({ length: 41 }, (_, j) => ({ t: span * j / 40, v: 50 + 40 * Math.sin(2 * Math.PI * j / 40), e: 'linear' })), loopMode: 'cycle' });
+    const two = [sine(1), sine(1.1)], ks = [];
+    for (let k = 13110; k <= 13350; k += 10) ks.push(k);
+    [13131, 13132, 13133, 13134, 13135, 13136, 13265, 13266, 13267, 13268].forEach(k => { if (ks.indexOf(k) < 0) ks.push(k); });
+    ks.sort((x, y) => x - y);
+    /* the cuts the loop makes from 0 to t on loops of `keys` keys from 0 with these spans: its ends, the keys inside, and both
+       cuts of every key on each of the first 401 passes */
+    const cutsTo = (t, keys, spans) => 2 + spans.length * (keys - 1) + spans.reduce((s, sp) => s + Math.min(Math.floor(t / sp), 401) * 2 * keys, 0);
+    if (!(cutsTo(437, 41, [1, 1.1]) <= 65536 && cutsTo(445, 41, [1, 1.1]) > 65536)) throw new Error('CONTROL: from 0 to 437 s the two Cycles come to ' + cutsTo(437, 41, [1, 1.1]) + ' cuts and to 445 s ' + cutsTo(445, 41, [1, 1.1]) + ', so these frames do not cross the cap where the capped path takes over');
+    const ends = ks.map(k => k / 30), r2 = h1344.need(await h1344.run({ p: two, sum: true, t0: 0, t1s: ends }, 30000), 'two Cycles of 1 s and 1.1 s summed from 0 to frames from 437 s to 445 s', 30000);
+    const ex = ends.map(t => exactLoop(two[0], t) + exactLoop(two[1], t));
+    ends.forEach((t, i) => {
+      if (!(Math.abs(r2.v[i] - ex[i]) <= 0.5) && bad.length < 8) bad.push('two Cycles summed to ' + t + ' s come to ' + r2.v[i] + ', the exact ' + ex[i]);
+      if (i && ks[i] === ks[i - 1] + 1 && !(Math.abs((r2.v[i] - r2.v[i - 1]) - (ex[i] - ex[i - 1])) <= 0.1) && bad.length < 8) bad.push('two Cycles summed step from ' + ends[i - 1] + ' s to ' + t + ' s by ' + (r2.v[i] - r2.v[i - 1]) + ', the exact step ' + (ex[i] - ex[i - 1]));
+    });
+    /* 3. A PING-PONG BESIDE A CYCLE: 81 keys at the squares of even steps (so a backward pass's cuts fall apart from a forward
+       one's) on a 1 s Cycle and on a 1.1 s Ping-pong, 0 and 300 in turn, summed, to 250, 325 and 400 s, past the cap: the capped
+       path cuts every pass of each, the Ping-pong's backward ones at their mirror, so every piece is a straight line and each
+       integral is exact to 1e-9 of it. */
+    const sqk = (T, lm) => { const q = alt1344(81, T, 0, 300, lm); q.kf.forEach((k, i) => { k.t = T * (i / 80) ** 2; }); return q; };
+    const pair = [sqk(1, 'cycle'), sqk(1.1, 'pingpong')], at3 = [250, 325, 400];
+    if (!(cutsTo(250, 81, [1, 1.1]) > 65536)) throw new Error('CONTROL: from 0 to 250 s the Cycle and the Ping-pong come to ' + cutsTo(250, 81, [1, 1.1]) + ' cuts, within the cap, so the loop takes them, not the capped path');
+    const r3 = h1344.need(await h1344.run({ p: pair, sum: true, t0: 0, t1s: at3 }, 30000), 'a Cycle beside a Ping-pong summed to 250, 325 and 400 s', 30000);
+    at3.forEach((t, i) => { const w = exactLoop(pair[0], t) + exactLoop(pair[1], t); if (!(Math.abs(r3.v[i] - w) <= 1e-9 * w)) bad.push('a Cycle beside a Ping-pong summed to ' + t + ' s comes to ' + r3.v[i] + ', the exact ' + w); });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1344 integrateProp ends well within its bound on three 81-key Cycles summed in one call, at the most cuts the loop keeps and past them, and on 432001 keys in order, end to end and in 6000 short calls of one frame', { item: '1344', budgetMs: 60000 }, async function () {
+    const O = old1344(FM), bad = [], WELL = h1344.BOUND / 2;
+    /* three 81-key Cycles of 1, 1.1 and 1.3 s, their keys at the squares of even steps (so a pass's mirrored cuts fall apart from its
+       own), summed: to 150 s their passes come to 65204 cuts, the loop at nearly its cap, three reads a call (v18.77's value, bit
+       for bit); to 400 s each alone is within the cap and the three together nearly three times it, so capped; to 420 s, past
+       400 passes of the 1 s one, capped too. 432001 keys a frame apart at 30 fps, four hours, rising from 0 to 300: from 0 to
+       their end (capped) and from 100 to 2000 s (the loop, 57001 cuts). Each took at most 207 ms in a fresh node process (the two
+       20000-key Cycles below; the loop to 150 s 155 ms, v18.77 309 ms; on the 432001 keys v18.77 did not end in 20 s); WELL is
+       half the bound. */
+    const sq = (T, b) => { const p = alt1344(81, T, 0, b, 'cycle'); p.kf.forEach((k, i) => { k.t = T * (i / 80) ** 2; }); return p; };
+    const three = [sq(1, 300), sq(1.1, 200), sq(1.3, 100)];
+    const loop = O.integrateProp(three, 0, 150, u => O.evalProp(three[0], u) + O.evalProp(three[1], u) + O.evalProp(three[2], u));
+    const ramp = { n: 432001, per: 30, a: 0, b: 300, ramp: true };
+    const jobs = [
+      ['three 81-key Cycles summed from 0 to 150 s', { p: three, sum: true, t0: 0, t1: 150 }, loop, 0],
+      ['three 81-key Cycles summed from 0 to 400 s', { p: three, sum: true, t0: 0, t1: 400 }, null],
+      ['three 81-key Cycles summed from 0 to 420 s', { p: three, sum: true, t0: 0, t1: 420 }, null],
+      ['432001 keys in order from 0 to 14400 s', { make: ramp, t0: 0, t1: 14400 }, 2160000, 1e-6],
+      ['432001 keys in order from 100 to 2000 s', { make: ramp, t0: 100, t1: 2000 }, 41562.5, 1e-6],
+      /* two 20000-key Cycles of 1 s and 1.1 s summed to 450 s: their 401 passes are 8 million cuts each, so the capped path cuts
+         only the passes that fit each loop's share of 131072 cuts */
+      ['two 20000-key Cycles of 1 s and 1.1 s summed from 0 to 450 s', { p: [alt1344(20000, 1, 0, 300, 'cycle'), alt1344(20000, 1.1, 0, 300, 'cycle')], sum: true, t0: 0, t1: 450 }, null],
+    ];
+    for (const [what, job, want, tol] of jobs) {
+      const r = h1344.need(await h1344.run(job), what);
+      if (!(r.ms <= WELL)) bad.push(what + ': took ' + Math.round(r.ms) + ' ms, not well within the bound (' + WELL + ' ms)');
+      if (want === null ? !isFinite(r.v) : !(Math.abs(r.v - want) <= tol)) bad.push(what + ': came to ' + r.v + (want === null ? '' : ', not ' + want));
+    }
+    /* 6000 SHORT CALLS IN ONE FRAME on the same 432001 keys (Particles' Newton steps make thousands of short integrals a frame): a
+       thirtieth of a second each, spread over the four hours, within WELL together. The pass over the list is made once a frame
+       (the memo) and the keys inside each call are found by halving, so a call costs microseconds; walked on every call, the
+       6000 come to about 8 billion key reads. Each is the exact integral of the ramp, t/48 a second: (b^2 - a^2)/96. */
+    const pairs = Array.from({ length: 6000 }, (_, k) => { const a = 14400 * (k + 0.5) / 6000; return [a, a + 1 / 30]; });
+    const r6 = h1344.need(await h1344.run({ make: ramp, pairs: pairs, frame: true }), '6000 short calls on 432001 keys in one frame');
+    if (!(r6.ms <= WELL)) bad.push('6000 short calls on 432001 keys in one frame took ' + Math.round(r6.ms) + ' ms, not well within the bound (' + WELL + ' ms)');
+    let off = 0;
+    pairs.forEach(([a, b], k) => { const w = (b * b - a * a) / 96; if (!(Math.abs(r6.v[k] - w) <= 1e-9 * w) && off++ < 3) bad.push('the short call from ' + a + ' s to ' + b + ' s came to ' + r6.v[k] + ', not ' + w); });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* A list of 5000 keys over 10 s, in order, read through a proxy that counts the keys read, and an integral of a stretch of it
+     with one key inside: the integral and how many keys it read. The first integral of a frame walks the list (the memo's pass);
+     another in the same frame reads a few hundred. */
+  function counted1344() {
+    const L = alt1344(5000, 10, 0, 300).kf;
+    let reads = 0;
+    const p = { kf: new Proxy(L, { get: function (tg, k) { if (typeof k === 'string' && /^\d+$/.test(k)) reads++; return tg[k]; } }) };
+    return { L: L, walk: () => { reads = 0; const v = FM.integrateProp(p, 2.0001, 2.0019); return [v, reads]; } };
+  }
+  /* FM.integrateFrame where the source has one. v18.77 has none, and the frame tests read what its integrals DO there (each call
+     walks the whole list), rather than fail on the missing name. */
+  const frame1344 = () => { if (typeof FM.integrateFrame === 'function') FM.integrateFrame(); };
+
+  test('1344 integrateProp keeps what it learns of a key list for one frame: a long list is walked once a frame, not once a call, and a key moved or replaced in place between two frames, or two tasks, is read as it now is', { item: '1344', budgetMs: 60000 }, async function () {
+    const O = old1344(FM), bad = [];
+    /* 1. ONE WALK A FRAME, AND A KEY DRAGGED IN PLACE READ AT THE NEXT. The first integral of a frame (FM.integrateFrame, which
+       FM.renderScene calls) walks the 5000 keys, the second over the same stretch does not. Then the key at 0.02 s is dragged in
+       place to 2.001 s and set to 1e6, which puts the list out of order there; the next frame's integral walks it again and is a
+       fresh copy's value, and v18.77's, under Object.is (the frame before's verdict, in order, would halve it and miss the key:
+       about 0.27, not about 900). */
+    const C = counted1344(), L = C.L;
+    frame1344();
+    const [, first] = C.walk(), [a1, second] = C.walk();
+    if (first < 5000) throw new Error('CONTROL: the first integral of a frame read ' + first + ' of 5000 keys, so it did not walk them');
+    if (second >= 5000) bad.push('a second integral of the same stretch in one frame read ' + second + ' of 5000 keys: the list is walked on every call, not once a frame');
+    L[10].t = 2.001; L[10].v = 1e6;
+    frame1344();
+    const [a2, third] = C.walk(), fresh = FM.integrateProp({ kf: L.slice() }, 2.0001, 2.0019), live = O.integrateProp({ kf: L }, 2.0001, 2.0019);
+    if (!(Math.abs(fresh - a1) > 100)) throw new Error('CONTROL: dragging the key at 0.02 s to 2.001 s moves the integral only from ' + a1 + ' to ' + fresh + ', so a stale read would not show');
+    if (third < 5000) bad.push('the first integral of the next frame read ' + third + ' of 5000 keys: it did not walk the edited list again');
+    if (!Object.is(a2, fresh) || !Object.is(a2, live)) bad.push('after a key was dragged in place, the next frame integrates ' + a2 + ', a fresh copy of the list ' + fresh + ', v18.77 ' + live);
+    /* what part 1 found ends the test here: part 2's control reads the capped path, which v18.77 does not have */
+    if (bad.length) throw new Error(bad.join(' · '));
+    /* 2. A CLEANED COPY IS MADE AGAIN AT THE NEXT FRAME. 40 keys a second apart on Cycle, out of order where the ones at 5 s and 6 s
+       trade places, to 1e18 s (the capped path, which reads their sorted, cleaned copy, kept for the frame); then, as a
+       collaborator's edit does, a new key object worth 5000 takes the place of the one at 20 s: the next frame's integral is a
+       fresh copy's under Object.is, not the old key's. */
+    const dirty40 = () => { const q = alt1344(40, 39, 0, 300, 'cycle'), x = q.kf[5]; q.kf[5] = q.kf[6]; q.kf[6] = x; return q; };
+    const D = dirty40();
+    frame1344();
+    const b1 = FM.integrateProp(D, 0, 1e18);
+    D.kf[20] = { t: 20, v: 5000, e: 'linear' };
+    frame1344();
+    const b2 = FM.integrateProp(D, 0, 1e18), bf = FM.integrateProp({ kf: D.kf.slice(), loopMode: 'cycle' }, 0, 1e18);
+    if (!(Math.abs(bf - b1) > 1e-3 * Math.abs(b1))) throw new Error('CONTROL: the new key at 20 s moves the integral of 40 keys to 1e18 s only from ' + b1 + ' to ' + bf + ', so a stale copy would not show');
+    if (!Object.is(b2, bf)) bad.push('after a key was replaced in place, the next frame integrates 40 keys on Cycle to 1e18 s as ' + b2 + ', a fresh copy of the list ' + bf + ' (the frame before: ' + b1 + ')');
+    /* 3. AND AT THE NEXT TASK WITH NO FRAME BETWEEN (a reader outside FM.renderScene): the same with 40 other keys, the key replaced
+       and then a wait for the next task, after which the integral is a fresh copy's under Object.is. */
+    const D2 = dirty40(), c1 = FM.integrateProp(D2, 0, 1e18);
+    D2.kf[20] = { t: 20, v: 5000, e: 'linear' };
+    await new Promise(r => setTimeout(r, 0));
+    const c2 = FM.integrateProp(D2, 0, 1e18), cf = FM.integrateProp({ kf: D2.kf.slice(), loopMode: 'cycle' }, 0, 1e18);
+    if (!Object.is(c2, cf)) bad.push('after a key was replaced in place, the next task integrates 40 keys on Cycle to 1e18 s as ' + c2 + ', a fresh copy of the list ' + cf + ' (the task before: ' + c1 + ')');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1344 Starfield with a keyframed Drift X of two keys 1e-300 apart or of 720 keys on Cycle draws within its bound the sky a steady drift of their average speed draws', { item: '1344', budgetMs: 60000 }, async function () {
+    const T = 20, want = 3000, steady = b11Sf({ driftx: 150 }, T);   // 150 px/s for 20 s: 3000 px, the average of both keyframes
+    const worst = (a, b) => { let w = 0; for (let i = 0; i < a.length; i++) { const d = Math.abs(a[i] - b[i]); if (d > w) w = d; } return w; };
+    for (const [what, kf] of [['two Drift X keys of 0 and 300 px/s 1e-300 apart on Cycle', two1344(0, 300, 1e-300, 'cycle')], ['720 Drift X keys between 0 and 300 px/s over 0.05 s on Cycle', alt1344(720, 0.05, 0, 300, 'cycle')]]) {
+      /* CONTROL: v18.77 drifts the stars the wrong distance (80 bytes: 2769 px, in node) or does not finish in the bound (720 keys:
+         about 7 s), and its distance draws another sky */
+      const old = await h1344.run({ p: kf, t0: 0, t1: T, old: true });
+      if (!h1344.blew(old, want, 1)) throw new Error('CONTROL: v18.77 drifts ' + what + ' ' + h1344.said(old) + ', so this test cannot see the fix');
+      if (old.ok && Math.abs(old.v - want) > 1 && worst(b11Sf({ driftx: old.v / T }, T), steady) <= 1) throw new Error('CONTROL: v18.77’s distance (' + old.v + ' px) draws the same sky, so the picture check below sees nothing');
+      /* the distance the kernel asks for (FM.integrateProp(driftx, 0, t), js/compositor.js Starfield), in the Worker first */
+      const m = h1344.miss(await h1344.run({ p: kf, t0: 0, t1: T }), want, 1e-6);
+      if (m) throw new Error(what + ': the distance the stars drift in 20 s ' + m + ' (3000 px within the bound is right)');
+      const s = performance.now(), d = b11Sf({ driftx: kf }, T), ms = performance.now() - s;
+      if (ms > h1344.BOUND) throw new Error(what + ': the 160 x 120 Starfield frame at 20 s took ' + Math.round(ms) + ' ms');
+      const w = worst(d, steady);
+      if (w > 1) throw new Error(what + ': the sky at 20 s is not the one a steady 150 px/s drift draws (a channel differs by ' + w + ')');
+    }
+  });
+
+  test('1344 Auto-Wah with a keyframed Rate of two keys 1e-300 apart or of 720 keys on Cycle renders within its bound, its sweep starting where the Rate carried it', { item: '1344', budgetMs: 60000 }, async function () {
+    need966b48();
+    for (const [what, kf, from, want] of [['two Rate keys of 0.1 and 8 Hz 1e-300 apart on Cycle, from 10 s', two1344(0.1, 8, 1e-300, 'cycle'), 10, 40.5], ['720 Rate keys between 0.1 and 8 Hz over 0.05 s on Cycle, from 20 s', alt1344(720, 0.05, 0.1, 8, 'cycle'), 20, 81]]) {
+      /* the cycles the sweep starts at: FM.integrateProp(rate, 0, start, valueAt), the rate held to 0.1 to 8 Hz (js/audio-fx.js
+         Auto-Wah cycOf). CONTROL: v18.77 starts it at the wrong phase (80 bytes: 41.72 cycles, in node) or does not finish in the
+         bound (720 keys: about 7 s). */
+      const job = { p: kf, t0: 0, t1: from, clamp: [0.1, 8, 2] };
+      const old = await h1344.run(Object.assign({ old: true }, job));
+      if (!h1344.blew(old, want, 0.01)) throw new Error('CONTROL: v18.77 starts ' + what + ' at ' + h1344.said(old) + ' cycles, so this test cannot see the fix');
+      const m = h1344.miss(await h1344.run(job), want, 1e-6);
+      if (m) throw new Error(what + ': the cycles the sweep starts at ' + m + ' (' + want + ' within the bound is right)');
+      const s = performance.now();
+      const y = await render966b48(b7Fx('autowah', { rate: kf }), B3_SIGNALS.noise, 0.25, { from: from });
+      const ms = performance.now() - s;
+      if (ms > 2 * h1344.BOUND) throw new Error(what + ': a quarter second of Auto-Wah took ' + Math.round(ms) + ' ms to render');
+      let loud = 0;
+      for (let i = 0; i < y.length; i++) { if (!isFinite(y[i])) throw new Error(what + ': sample ' + i + ' of the render is ' + y[i]); if (Math.abs(y[i]) > 1e-3) loud++; }
+      if (loud < y.length / 4) throw new Error(what + ': the render is all but silent (' + loud + ' of ' + y.length + ' samples above -60 dB)');
+    }
+  });
+
+  /* The clip both of the last two draw: a 40 x 30 box in the middle of a 320 x 240 frame, from 1 s, with the 690 Wiggle test's
+     Amount 70, Vertical amount 50 and Pattern 7. Where it is at 1.25 s, against the same clip on a steady Speed. */
+  const box1344 = (speed, dur) => { const L = FM.makeLayer('shape', { name: 'W1344', shape: 'rect', x: 160, y: 120, shapeW: 40, shapeH: 30, fill: '#ffffff' }); L.start = 1; L.duration = dur; L.effects = [Object.assign(_986fx('wiggle', { amount: 70, amounty: 50, seed: 7, speed: speed }), { uid: 'h1344wig' })]; return L; };
+  function placed1344(layer, what) {
+    const s = performance.now(), here = at482b([layer], 1.25, null, 320, 240), ms = performance.now() - s;
+    if (ms > h1344.BOUND) throw new Error(what + ': the clip at 1.25 s took ' + Math.round(ms) + ' ms to draw');
+    if (!here.n) throw new Error(what + ': nothing of the clip was drawn at 1.25 s');
+    const steadyAt = v => { const L = jclone921(layer); L.effects.filter(e => e && e.type === 'wiggle')[0].params.speed = v; return at482b([L], 1.25, null, 320, 240); };
+    const avg = steadyAt(10.05), slow = steadyAt(0.1), dist = (a, b) => Math.hypot(a.cx - b.cx, a.cy - b.cy);
+    if (dist(avg, slow) < 1) throw new Error('CONTROL: a steady Speed of 0.1 draws the clip where 10.05 does, so the place check sees nothing');
+    if (dist(here, avg) > 0.5) throw new Error(what + ': the clip is drawn ' + dist(here, avg).toFixed(2) + ' px from where a steady Speed of 10.05 (their average) draws it');
+  }
+
+  test('1344 a guest’s Wiggle whose Speed is two keys 1e-300 apart on Cycle reaches the host as sent, and the host draws the clip at 1.25 s within its bound where a steady Speed of their average draws it', { item: '1344', budgetMs: 90000 }, async function () {
+    const speed = two1344(0.1, 20, 1e-300, 'cycle');
+    /* FIRST, IN A WORKER: the integral the host's frame at 1.25 s takes (Wiggle: FM.integrateProp(speed, t - tl, t), from the clip's
+       start at 1 s). v18.77 never ends it, and a host running it would hang the suite, so on v18.77 nothing is sent. */
+    const m = h1344.miss(await h1344.run({ p: speed, t0: 1, t1: 1.25 }), 2.5125, 1e-9);
+    if (m) throw new Error('the Wiggle Speed’s integral from 1 s to 1.25 s ' + m + ' (2.5125 within the bound is right), so the guest’s edit is not sent');
+    const L = box1344(10.05, 2);
+    L.effects = [];
+    await withCollab921([L], async function (c) {
+      const g = c.addGuest();
+      g.doc.layers[0].effects = [jclone921(box1344(speed, 2).effects[0])];
+      g.G.tick('full');
+      g.loop.settle();
+      const host = FM.scene.layers[0], got = (host.effects || []).filter(e => e && e.type === 'wiggle')[0];
+      if (!got) throw new Error('the guest’s Wiggle did not reach the host (the host’s effects: ' + (host.effects || []).map(e => e && e.type).join(', ') + ')');
+      const sp = got.params.speed;
+      if (!FM.isAnimated(sp) || sp.loopMode !== 'cycle' || sp.kf.length !== 2 || sp.kf[1].t !== 1e-300) throw new Error('CONTROL: the host holds a Speed of ' + h1344.keys(sp) + ', not the two keys 1e-300 apart on Cycle the guest sent, so nothing here reaches the integral');
+      const again = h1344.miss(await h1344.run({ p: jclone921(sp), t0: 1, t1: 1.25 }), 2.5125, 1e-9);
+      if (again) throw new Error('the host’s copy of the Speed ' + again);
+      placed1344(host, 'the host');
+    });
+  });
+
+  test('1344 a project file whose Wiggle Speed is two keys 1e-300 apart on Cycle imports with them, and the clip draws at 1.25 s within its bound where a steady Speed of their average draws it', { item: '1344', budgetMs: 90000 }, async function () {
+    const speed = two1344(0.1, 20, 1e-300, 'cycle');
+    /* FIRST, IN A WORKER, as the guest test does: on v18.77 the file is never opened */
+    const m = h1344.miss(await h1344.run({ p: speed, t0: 1, t1: 1.25 }), 2.5125, 1e-9);
+    if (m) throw new Error('the file’s Wiggle Speed from 1 s to 1.25 s ' + m + ' (2.5125 within the bound is right), so the file is not imported');
+    if (!FM.projects || !FM.storage || !FM.storage.importObject) throw new Error('setup: FM.projects or FM.storage.importObject is not reachable');
+    const file = { app: 'freemotion', project: { name: 'FX1344 import', width: 320, height: 240, duration: 5, fps: 30 }, layers: [JSON.parse(JSON.stringify(box1344(speed, 3)))], media: {} };
+    const prior = FM.projects.currentId(), wasHome = !!(FM.home && FM.home.isOpen && FM.home.isOpen()), made = [];
+    try {
+      if (!(await FM.storage.importObject(file, null, { quiet: true, confirmed: true }))) throw new Error('setup: the project file was refused');
+      made.push(FM.projects.currentId());
+      const layer = FM.scene.layers.filter(l => l && l.name === 'W1344')[0];
+      const got = layer && (layer.effects || []).filter(e => e && e.type === 'wiggle')[0], sp = got && got.params.speed;
+      if (!sp || !FM.isAnimated(sp) || sp.loopMode !== 'cycle' || sp.kf.length !== 2 || sp.kf[1].t !== 1e-300) throw new Error('CONTROL: the imported Wiggle has a Speed of ' + h1344.keys(sp) + ', not the two keys 1e-300 apart on Cycle in the file, so nothing here reaches the integral');
+      const again = h1344.miss(await h1344.run({ p: JSON.parse(JSON.stringify(sp)), t0: 1, t1: 1.25 }), 2.5125, 1e-9);
+      if (again) throw new Error('the imported Speed ' + again);
+      placed1344(layer, 'the imported clip');
+    } finally {
+      await hfCleanup(made, prior, wasHome);
+    }
+  });
+
+  test('1344 each frame FM.renderScene draws starts a new frame for integrateProp: a long list is walked once a frame drawn, and a key dragged in place between two frames drawn is read as it now is', { item: '1344', budgetMs: 30000 }, function () {
+    const O = old1344(FM), C = counted1344(), L = C.L, cv = document.createElement('canvas');
+    cv.width = 32; cv.height = 24;
+    const g = cv.getContext('2d'), draw = () => FM.renderScene(g, { project: { width: 32, height: 24, fps: 30, duration: 1, background: '#000000' }, layers: [], selectedId: null, selectedIds: [] }, 0);
+    draw();
+    const [, first] = C.walk(), [a1, second] = C.walk();
+    if (first < 5000) throw new Error('CONTROL: within one frame drawn the first integral read ' + first + ' of 5000 keys, so it did not walk them');
+    if (second >= 5000) throw new Error('within one frame drawn a second integral of the same stretch read ' + second + ' of 5000 keys: the list is walked on every call, not once a frame drawn');
+    L[10].t = 2.001; L[10].v = 1e6;
+    draw();
+    const [a2, third] = C.walk(), live = O.integrateProp({ kf: L }, 2.0001, 2.0019);
+    if (third < 5000 || !Object.is(a2, live)) throw new Error('after a key was dragged in place and a frame drawn, the integral read ' + third + ' of 5000 keys and came to ' + a2 + ', v18.77 ' + live + ' (before the drag ' + a1 + '): FM.renderScene did not start a new frame');
+  });
+  // ── end 1344 ──
 })();

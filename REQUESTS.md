@@ -1,8 +1,10 @@
 # Ezra's requests — the running list
 
-> ## 📌 WHAT I NEED FROM YOU — updated 11 Dec at v18.78
+> ## 📌 WHAT I NEED FROM YOU — updated 11 Dec at v18.79
 >
-> **State:** v18.78 — **Three more pieces of the new look: sound effects as pads, recording your voice on the timeline, and the audio react graph; and an open effect's buttons stay in their row on every computer.** With Settings › New look (preview) on, in the Full editor: Sound effects opens as pads three across, each drawn with its sound's shape; tap one to hear it, star it, change its options, then Add. Record voice is one bar on the timeline, your take growing in a Voice lane where it lands, then Retake or Add to timeline. Audio react is a graph you drag (the Threshold, and the quiet and loud ends) with the reaction drawn over your sound. On a computer an open effect's Hide, More and bin now stay in its row at every width (from 720 to 1099 px they were pushed out). With the look off, or in the Simple editor, the app is today's. Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first. **Still yours to do:** take down the old v2.83 copy in your other repo (Claude-game-2 → the FreeMotion folder → ••• → Delete directory → Commit changes). **From you, most useful first:** **open FreeMotion cold from your Home Screen on your iPhone and say if the intro still lags, and if an empty project's clapper lid still gets cut off as it lifts (#1231, #1232)**; play a project on your iPhone where a clip has an effect on its sound, for a minute, then paste Settings → Reports → Your last playback (#663); export something short with sound on your iPhone, save it and play it in Photos: is there sound? (#215); open a project on your iPhone and paste Settings → Reports → Your last project open, or say it is smooth (#508); if a video has landed with no picture, paste Settings → Reports → A clip with no picture (#129); play a slideshow of about 20 photos once and say if the app reloads (#1057); and go through the 26 Sep question page in your other Claude account, or say it is out of date (#956). **One question that had gone missing since August:** should the finished requests move out of this file into a second one, or stay here? I would leave the file whole (#352).
+> **State:** v18.79 — **A keyframe can no longer freeze the app.** Two keyframes a hair apart on a looping setting that moves something over time (Cycle or Ping-pong on a drift, a spin or a speed) could make the app work on one frame forever, and a project holding one froze on every device that opened it. Now that work always ends, and every normal project draws exactly as before: it was checked frame by frame against v18.78 on 55 effects. Nothing to do on your side. Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first. **Still yours to do:** take down the old v2.83 copy in your other repo (Claude-game-2 → the FreeMotion folder → ••• → Delete directory → Commit changes). **From you, most useful first:** **open FreeMotion cold from your Home Screen on your iPhone and say if the intro still lags, and if an empty project's clapper lid still gets cut off as it lifts (#1231, #1232)**; play a project on your iPhone where a clip has an effect on its sound, for a minute, then paste Settings → Reports → Your last playback (#663); export something short with sound on your iPhone, save it and play it in Photos: is there sound? (#215); open a project on your iPhone and paste Settings → Reports → Your last project open, or say it is smooth (#508); if a video has landed with no picture, paste Settings → Reports → A clip with no picture (#129); play a slideshow of about 20 photos once and say if the app reloads (#1057); and go through the 26 Sep question page in your other Claude account, or say it is out of date (#956). **One question that had gone missing since August:** should the finished requests move out of this file into a second one, or stay here? I would leave the file whole (#352).
+>
+> v18.78 — **Three more pieces of the new look: sound effects as pads, recording your voice on the timeline, and the audio react graph; and an open effect's buttons stay in their row on every computer.** With Settings › New look (preview) on, in the Full editor: Sound effects opens as pads three across, each drawn with its sound's shape; tap one to hear it, star it, change its options, then Add. Record voice is one bar on the timeline, your take growing in a Voice lane where it lands, then Retake or Add to timeline. Audio react is a graph you drag (the Threshold, and the quiet and loud ends) with the reaction drawn over your sound. On a computer an open effect's Hide, More and bin now stay in its row at every width (from 720 to 1099 px they were pushed out). With the look off, or in the Simple editor, the app is today's. Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first.
 >
 > v18.77 — **Two more pieces of the new look: searching the effects, and the Filters tab; and an effect's number boxes never cut a value.** With Settings › New look (preview) on, in the Full editor: what you type in the effects search shows its matches under their categories, with a chip for each category to narrow them; the Filters tab has chips that jump to a section, three looks across with a drawn star, and Strength as a ruler you drag (on a computer, point at a look to see it on your picture); an open effect's number boxes are one width down its card and every value is whole (Compressor's -24.0dB no longer shows -24.0c). With the look off, or in the Simple editor, the app is today's. Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first.
 >
@@ -42691,7 +42693,121 @@ re-opened #480, which I had marked done and had not fixed.
       **STATUS: 🟢 READY — nothing is stopping this**
       In scene.js (~209-210), the loop-mode cut runs `for (c = c0; c <= c1; c++)`; once c0 passes 2^53, `c0 + 400 === c0` and the loop never ends. Example: keys {t:0,v:0} and {t:1e-300,v:400} with loopMode 'cycle' on a clip starting at 1 s. The sanitiser keeps it (storage.js ~1523, ~1540), and it arrives through an imported file, ONE live-session op (it would hang every device in the session), undo or paste. ~20 callers on v18.77: Starfield drift/twinkle/speed, Clouds, Rays spin, Iridescence, Blink, the edge glow's rainbow, track speed, the audio Rate, plus #1175's Bokeh and ASCII Binary. The cost is also quadratic: every evalProp scans from the first key, ~6n² steps per keyed rate per frame, ~4800n² with a loop mode.
       BUILD (lane hang1, ships ALONE right after r70b and before #1175; rides r70b only if green before aud3 is): integrateProp always ends. The old loop is kept exactly for normal inputs, and an analytic/capped path is taken only past a cap. The key lookup is a binary search that picks the same segment as the linear scan, ties included. TESTS: Starfield's keyframed drift and the audio Rate with the 1e-300 keys + Cycle and 720 keys + Cycle render within a bound, run in a Worker with a timeout (CONTROL: v18.77 hangs or blows the bound); the same through a live op and an imported file; main-vs-lane renders bit-identical on the existing integrateProp tests and 482 9.3; mutation-prove each guard; then the same read-only refuter tries to break the fix.
+      ✅ **SHIPPED IN v18.79 (11 Dec):** FM.integrateProp always ends. v18.78's loop runs unchanged while its pass count is a safe integer and its cuts stay under 65536, so every normal project draws bit for bit as before (195 of 195 stable cases: 55 keyed-rate effects plain, Cycle and Ping-pong, 482 9.3's beds, Auto-Wah and the scheduled audio automation); past that a capped path cuts every loop's first 401 passes and sums the rest in bounded pieces; a key list out of time order is read as v18.78 read it within a bound and through a sorted copy past it; what it learns of a list lives one frame. Lane hang1 (three rounds, two refuter passes, the logger's reads), shipped alone. Left open only for the queue order (#980 comes first): a later release may tick it, as a hunt finding SHIPPED IN an older release.
 - [ ] **1345 — a looped speed-like setting is integrated wrongly past 400 loops: the rest is lumped into one piece, so a 0.05 s Cycle read 13575 at 77.7 s where the true value is 11655 (hunt LOW #1345)** (11 Dec 2026, the loop; found while building #1344; not his words)
       **STATUS: 🟢 READY — nothing is stopping this**
       FM.integrateProp (scene.js) runs up to 400 whole loops piece by piece, then integrates everything after as one piece. That's fine for a smooth rate, but wrong for a wiggle, so drift, spin or speed driven by a short Cycle drifts away from the true path after 400 loops (20 s for a 0.05 s loop). #1344 keeps this exactly, so his existing renders don't change in an urgent fix.
       BUILD: sum whole periods exactly (head + n × one period + tail, as #1344's capped path does) for every loop count. It CHANGES how long looped drifts and spins look after 400 loops, so show him a before/after of a Starfield drift and a Rays spin and let him pick. TESTS: the integral matches the piece-by-piece sum to 1e-9 at 399, 400, 401 and 10,000 loops; mutation-prove.
+      📍 **11 Dec (v18.79):** #1344 shipped with v18.78's loop kept bit for bit, so the lump past 400 passes is still there below 65536 cuts. When this is built, test (e) of the 1344 set pins the loop's own value at pass 2^53−1 (0, where the exact answer is 4e-11) and needs a RE-PINS line.
+- [ ] **1346 — A test pass of v18.77 live (new look Dark), six findings** (11 Dec 2026, 12:38 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):**
+      Just so you know, a test pass of Free Motion v18.77 (new look Dark, on the live GitHub Pages site) found these. Some may already be known or tied to features that aren't finished yet; if so, ignore them and we'll recheck after those land.
+
+      1. Effects hover preview (computer): resting the mouse on a tile in the effects New row without moving, the row keeps auto-scrolling under the cursor, so the preview flips between Title Warp and Laser Beam. A click could hit the wrong effect. Scrolling stops on click/scroll/key but not on hover.
+      2. Audio messages hidden (phone): Effects > Audio > + Add Audio Effect > Voice > Save this stack as a voice, on a clip with no audio effects. "This clip has no audio effects on yet" sits behind the audio sheet and isn't visible. Likely the same for "Saved…" and "only works on a clip with sound".
+      3. Opening a project at phone width, then widening to computer width without reload: Back, Export and Settings disappear until reload. May not be new.
+      4. (low) Units mismatch: Candy Strength shows 50% in Filters tab but 0.50 on the effect card; Pitch Shift Mix shows 1.00 while its tip says 100%.
+      5. (low) First tile in effects New row and audio Featured row opens half cut off at the left edge.
+      6. (low) Mouse at phone width: hover does nothing, and holding a tile opens the old presets page instead of the new preview.
+
+      Not covered: iPhone touch hold, Home Screen install, real export download, audio playback, lesson 7.
+
+      **Logger's plan (not his words):** read against the tree while v18.78 ships (v18.78 does not touch js/fx-browser.js or
+      js/audio-fx-browser.js). Five are new; #6 is already queued.
+
+      1. **NEW: a resting mouse holds the New row.** `FM.carouselPause` (js/fx-browser.js ~2406, shared with the audio Featured
+         row at js/audio-fx-browser.js:599) holds the strip for a press, a drag, a wheel and a key (#931, v16.93), never for a
+         mouse resting on it, so the strip slides under the pointer and Q19's hover preview changes effect. Change: in
+         carouselPause, `pointerenter`/`pointermove` with `pointerType === 'mouse'` holds the strip like a press; `pointerleave`
+         releases it into the usual CAROUSEL_PAUSE_MS. Test (1280, look on, a real mouse through tests/_cdp.py's REAL-INPUT
+         channel): park on the first New card, wait 600 ms: scrollLeft unchanged and the preview still names that card; move
+         off: it moves again after the pause. The same on the audio Featured row. Mutation: drop the hover hold, CAUGHT.
+      2. **NEW: toasts hidden under the audio sheet (phone).** js/audio-fx-browser.js:516 ("This clip has no audio effects on
+         yet…") and the "Saved…" and "only works on a clip with sound" toasts beside it call FM.toast (js/app.js:1701). #toast
+         is lifted over each overlay by a `body … #toast { z-index }` rule (styles.css 3850, 3854, 4296, 7877, 12469-12476,
+         queue 930's pattern) and the audio-effects browser has none, so at 390 its sheet paints over the toast. Change: the
+         same rule for the audio browser's root (its z-index + 1), under both looks; check the effects browser the same way
+         (js/fx-browser.js:447 toasts "A filter can't hold another filter"). Test (390x844, look on, Dark and Light): a clip
+         with no audio effects, Voice, "Save this stack as a voice": elementFromPoint at the toast's centre is inside #toast;
+         the same for the other two toasts. Mutation: drop the rule, CAUGHT.
+      3. **NEW (maybe old): widening a phone-width project loses Back, Export and Settings.** Likely cause, confirm first: the
+         computer row (js/app.js ~9044 and ~9144: #btn-back into #t-home, #btn-settings and #btn-export into the far group) is
+         built only from refreshAll, and only when the window is already 701 px or wider. Narrowing tears it down (#405), but
+         nothing rebuilds it on widening, so the three stay in the hidden phone bar until something calls refreshAll or he
+         reloads. Change: build and tear down on the 701 px media query's `change` event, both ways. Test: open a project at
+         390, widen to 1280 (CDP device metrics), next frame: #btn-back, #btn-export and #btn-settings each have a non-zero box
+         inside #transport; narrow back: the phone bar's back button shows. Both looks.
+      4. **NEW (low): one unit for a 0-1 amount.** The effect card's value box (js/inspector.js ~1905, `shown()`) prints the
+         raw value (0.50, 1.00) where the Filters tab (js/inspector.js ~3742, v18.77) and the tips say 50% and 100%. My call:
+         percent everywhere, as his boards draw the Filters tab (PICKS row 165). Candy Strength reads 50% on the card and the
+         tab, Pitch Shift Mix reads 100%, and typing 50 or 50% sets 0.50. Decide it by a flag on the param's definition
+         (js/fx-registry.js; Pitch Shift at js/audio-fx.js:2756), never by guessing from the range; the tips that already say %
+         mark the first set. Test (1280): Candy on a layer, card "50%" equals tab "50%"; type 25: value 0.25 and both read 25%;
+         Pitch Shift Mix reads 100%. Mutation: the card's old formatter, CAUGHT.
+      5. **NEW (low): the first card opens cut off.** js/fx-browser.js ~1587 (New) and js/audio-fx-browser.js ~584 (Featured);
+         v16.79 item 13 added the edge fade for a similar report. Check first which it is: (a) the strip has already moved when
+         it opens (the tick starts at once, 1.2 px every 30 ms), or (b) the look's left fade covers the first card at
+         scrollLeft 0. Change: (a) open at 0 and hold the tick for its first ~3 s; (b) fade the left edge only once the strip
+         has moved. Compare with the board (PICKS row 164). Test (390 and 1280, both browsers): within 500 ms of opening, the
+         first card's left edge sits at or right of the strip's content edge, unfaded.
+      6. **KNOWN: #1323** (hunt LOW, 8 Dec, open) is exactly this: a mouse under 701 px gets no hover in the effects sheet and a
+         hold opens the presets. Nothing new to file; recheck when #1323 lands.
+
+      Not covered (his list): iPhone touch hold, Home Screen install, real export download, audio playback, lesson 7. Nothing
+      to build; a later test pass takes them. Fixes 1, 2 and 5 change what the look shows: send the logger the lane for a
+      picture check before it lands.
+- [ ] **1347 — On the computer, the timeline's drag handle, the inspector card and the layer menu** (11 Dec 2026, 14:42 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim), about 14:42:**
+      with the PC version, I realized you've got it so that the timeline can go up and down, but the little drag handle is in a weird spot. And also you've got it so if you drag the timeline up really high, it pushes the inspector menu up, but I thought you've made it so the inspector menu isn't supposed to move. But also, I think maybe the way the inspector menu works, because you've got it so big, it doesn't really leave enough room for it to look good alongside with the canvas. So either we're going to have to go back to it being adjustable where you can move it up and down and it just has to look good at every level, like every height, or you're going to have to think of something else, because right now this is dog shit.
+
+      **About 14:43:**
+      And also the way that the menu looks when you have it selected, the way that you've got it set up. So when you select a layer and then it pops up on the left side, that is also kind of bad because you make it expand up and take the whole side of the screen just for it to not even use up all the space. And I understand for when you maybe open up another menu, but most of the menus don't even use up all the space, so they don't even need to be taking up all that room. I mean, some of them do, so it's fine. You can probably just make it so that you open up, like you tap on a layer, and then it just replaces the inspector, like the add menu. So it's still small, but then when you go into something like the effects menu or just any of the sub menus, it then expands up and pushes everything to the side, if that makes sense.
+
+      **About 14:45 (after his export message, the next entry):**
+      this is all about pc ver btw
+
+      **Logger's plan (not his words):** computer widths only (701 px and up); the phone does not change.
+      What the 1280x800 shots show (v18.75 and v18.76): the Add menu card is 365 x 512 at the bottom left (top at y 288) while the timeline band is 280 tall (top at y 520), so 232 px of card covers the picture's lower left, and the card rides up with every drag of the line. The grab pill (44 x 3, on hover) is centred over the timeline panel only, which starts right of the card, so it is nowhere near the picture's centre. A selected layer opens the full-height left card even for its category grid. The logger re-measures all of this on live v18.78 before drawing.
+      Recommended, PL1 "One line" (boards to draw; he picks):
+      1. The small card (the Add menu, and now the layer's menu) sits IN the band: its top always level with the timeline's top. One straight line runs across the whole window, so the card never covers the picture and the picture gets the full width above the line. It stays a separate card with its own corners and a gap (his T4r "disconnected" pick), only level with the timeline.
+      2. The grab pill sits on that line, centred under the picture (it follows the picture when a left panel pushes it aside); the whole line is grabbable; hover shows the pill.
+      3. Dragging the line moves the card and the timeline together, and the card's insides are built for every height (his "look good at every level"): tall (420 and up) today's tiles with their section words; middle (300 to 420) the same tiles without section words; short (220 to 300) compact tiles, icon and word on one line, three across. The line stops at 220 for the band and about 240 for the picture, so nothing is ever squashed or cut.
+      4. Tap a layer: its category grid replaces the Add menu in the same card, same size, same place (his words). Deselect: the Add menu comes back.
+      5. Sub-menus that need the room (Effects, Filters, Presets, Sound effects, Mixing, Outline & Shadows, Easing) expand up into the full-height left panel and push the picture and the timeline aside in one 320 ms move (MO1); Back shrinks it again. The small ones (Speed, Volume, Position & scale, Colouring, Gradient, Captions) open inside the small card, so nothing takes room it does not use ("most of the menus don't even use up all the space").
+      Also drawn: PL2 = his words exactly (every sub-menu expands); PL3 = the card beside the picture and the timeline full width under both (the picture loses width all the time; not recommended).
+      Tests (1280x800 and 1920x1080, both looks, Dark and Light; mutation each): (a) Add menu open: the card's top equals the timeline's top (1 px) at the default height and at both stops of the line, and elementFromPoint across the picture's box never lands in the card; (b) the pill's centre x equals the picture's centre x (2 px), also with a left panel open; (c) after a layer tap the category grid sits in the same card rect (1 px) and no full-height panel exists; (d) Speed opens inside the card (rect unchanged); Effects opens the full-height panel and the picture's centre moves right; Back restores the card's rect; (e) at the 220 stop every tile is wholly inside the card, nothing clipped, no scrollbar on the grid.
+      A #1255 UI lane: it lands only with design-check/<lane>.ok against the board he picks (390x844 and 440x956 checked unchanged; PC Dark and Light).
+- [ ] **1348 — On the computer, Export opens its own screen** (11 Dec 2026, 14:44 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim), about 14:44:**
+      Also, the export menu, how it pops up on PC, I don't really like as well, because it kind of feels busy how it pops up but doesn't like cover everything else. I feel like it should just like open up a new menu that's separate, so it's not heaps of stuff on screen where it's like just the export menu on screen, because you can't even touch any of the other stuff anyway, so what's the point in having it all on screen?
+
+      **About 14:45:**
+      this is all about pc ver btw
+
+      **Logger's plan (not his words):** computer widths only (701 px and up); the phone keeps MXD2's sheet.
+      Today on the computer (1280x800 shot, v18.75): the export panel is a 460 px column on the right while the picture, the transport, the timeline and the Add menu card all stay on screen, untouchable.
+      Recommended, PX1 "Its own screen, two columns" (boards to draw; he picks):
+      1. Export replaces the whole editor: nothing of the editor shows behind or around it. A Back arrow at the top left (and Esc) returns to the editor exactly as it was: same selection, same timeline scroll and zoom, same playhead.
+      2. Left: the video itself, big, with its length and size under it. Right: MXD2's settings as they are (Video, GIF, Picture, Sound, Frames; Size; Smoothness; Quality; Part; More options), the Export button at the bottom right.
+      3. The progress (MXP2, your frame filling, with the percent) and the finished card (Save) happen on this same screen, in the left column, so nothing pops over anything.
+      4. The same for Simple's export (SEXr) on the computer.
+      Also drawn: PX2 = one centred column (a small picture on top, the settings under it, about 560 px wide).
+      Tests (1280x800 and 1920x1080, both looks, Dark and Light; mutation each): (a) opening Export: elementFromPoint at the four corners and the centre all land inside the export screen, and the stage, the timeline and the Add menu are not hit-testable; (b) Back and Esc each return to the editor with the same selected layer, timeline scrollLeft and playhead time; (c) a full export runs from this screen and its progress and finished card show inside it; (d) at 390x844 the MXD2 sheet is unchanged.
+      A #1255 UI lane: it lands only with design-check/<lane>.ok against the board he picks.
+- [ ] **1349 — The Add menu's Media row loses Sample clip** (11 Dec 2026, 14:47 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim), about 14:47:**
+      get rid of the sample clip button and just make it so that the import media and ask and edit buttons are just next to each other. Nice and simple, nice and clean.
+
+      **Logger's plan (not his words):** the Add menu's Media tab opens with one row of three: Import media, Sample clip, Ask & edit (js/addmenu.js:604, the A2r Media tab, the same on the phone and the computer).
+      1. Sample clip goes. Import media and Ask & edit share the row as two equal halves: same height, same gap, same order. Both layouts: his words came during his computer pass, but it is one row shared by both, and keeping them the same is his own rule (the logger's call; he can say if the phone should keep it). If the empty editor (Q8) shows a Sample clip start, it goes too, for the same reason.
+      2. FM.addSampleClip stays for tests and lessons; any lesson or tip that points at the Sample clip button is re-pointed at Import media. Its colour and icon entries (addmenu.js 447 and 869) go with the button.
+      Tests (390x844 and 1280x800; mutation): the Media row holds exactly two buttons, "Import media" then "Ask & edit", widths equal within 1 px, both wholly inside the card; no "Sample clip" text anywhere in the Add menu.
+      No board needed (a removal); the logger checks the lane's pictures in both looks.
+- [ ] **1350 — Chorus, Flanger and Phaser render different bytes from one run to the next, on v18.78 too, so their sound cannot be checked byte for byte (hunt LOW #1350)** (11 Dec 2026, the loop, found by #1344's bit-for-bit renders)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      Rendering the same clip twice gives a different hash each time for these three (Chorus flips between the same two hashes on each tree); their scheduled automation is identical, and none of them uses FM.integrateProp. Harmless to hear, but an export of the same project is not the same file twice, and any byte-exact test on them would be flaky.
+      BUILD: find the source (a random start phase, a clock read, or the offline render's scheduling), decide whether it is meant; if not, seed it from the clip so a render is the same every time. Test: render each twice, equal hashes; mutation: the old source back, CAUGHT.

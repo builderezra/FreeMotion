@@ -107,13 +107,15 @@ window.FM = window.FM || {};
   /* bughunt5 #13: this was inline in evalProp, so nothing else could use it, and the mask path (FM.evalMaskPath, js/masks.js)
      and a drawing's keyframed points (FM.evalShapeSubs, js/compositor.js) froze on their last key while the Loop menu, which
      writes loopMode on both, looped everything else on the layer. ONE copy now, read by all three. */
-  function loopTime(p, t) {
-    const kf = p.kf;
-    if (p.loopMode && p.loopMode !== 'none' && kf.length >= 2) {
+  function loopTime(p, t) { return loopAt(p.kf, p.loopMode, t); }
+  /* #1344: the same for a list and a loop mode, so evalProp loops the sorted copy FM.integrateProp reads in place of a list
+     without a new prop object for each read */
+  function loopAt(kf, mode, t) {
+    if (mode && mode !== 'none' && kf.length >= 2) {
       const lo = kf[0].t, hi = kf[kf.length - 1].t, span = hi - lo;
       if (span > 0 && t > hi) {
         let off = (t - lo) % span;
-        if (p.loopMode === 'pingpong' && Math.floor((t - lo) / span) % 2 === 1) off = span - off;
+        if (mode === 'pingpong' && Math.floor((t - lo) / span) % 2 === 1) off = span - off;
         t = lo + off;
       }
     }
@@ -121,16 +123,37 @@ window.FM = window.FM || {};
   }
   FM.loopKfTime = loopTime;
 
+  /* #1344: INSIDE AN INTEGRAL, A LONG LIST IS HALVED, NOT WALKED. evalProp's scan below starts at the first keyframe on every
+     call, and a rate's integral calls it twelve times for each piece between two keys (FM.integrateProp), so 720 keys cost about
+     6 x 720^2 reads a frame, and a looped track many times that. While FM.integrateProp runs, a list longer than KF_SCAN that its
+     one pass found in time order this frame (every key an object with a finite t, none earlier than the key before it; ipMemo)
+     is in IP_OK, and on it the scan STARTS at the segment a binary search finds: the first one whose end is at or past t, which on such
+     a list is the very segment the scan stopped at, ties and duplicate times included, so it returns the same value, bit for bit,
+     at once. Every other read is the scan as it always was: every direct call (a list out of order there, or a key that is not an
+     object past the segment the scan stops at, reads as it always read and never throws where it never threw), a list of
+     KF_SCAN keys or fewer, and a list the pass did not find in order. IP_CLEAN maps such a list to the sorted, cleaned copy
+     FM.integrateProp reads instead where scanning it would cost too much, or on its capped path (see there); a call inside
+     another starts with none, so it reads its own lists as they are. */
+  const KF_SCAN = 16;
+  let IP_OK = null, IP_CLEAN = null;
+
   function evalProp(p, t) {
     if (!isAnimated(p)) return (typeof p === 'number' || typeof p === 'string') ? p : (p || 0);
-    const kf = p.kf;
+    let kf = p.kf;
+    if (IP_CLEAN !== null) { const c = IP_CLEAN.get(kf); if (c !== undefined) kf = c; }
     if (!kf.length) return 0;
     /* The fast path (19 Oct, the PM's perf check on #13): only a looping prop pays the call; every other prop reads `t` as before. */
-    if (p.loopMode && p.loopMode !== 'none') t = loopTime(p, t);
+    if (p.loopMode && p.loopMode !== 'none') t = loopAt(kf, p.loopMode, t);
     if (t <= kf[0].t) return kf[0].v;
     const last = kf[kf.length - 1];
     if (t >= last.t) return last.v;
-    for (let i = 0; i < kf.length - 1; i++) {
+    let i0 = 0;
+    if (IP_OK !== null && kf.length > KF_SCAN && IP_OK.has(kf)) {
+      let bl = 0, bh = kf.length - 2;
+      while (bl < bh) { const m = (bl + bh) >> 1; if (kf[m + 1].t >= t) bh = m; else bl = m + 1; }
+      i0 = bl;
+    }
+    for (let i = i0; i < kf.length - 1; i++) {
       const a = kf[i], b = kf[i + 1];
       if (t >= a.t && t <= b.t) {
         if (b.e === 'hold') return (t >= b.t) ? b.v : a.v;   // AT the hold keyframe the step has happened — returning a.v made snap-to-keyframe land on the OLD value
@@ -188,19 +211,245 @@ window.FM = window.FM || {};
    * keyframe has already stepped. `f` defaults to the prop's own value. Callers keep their old rate × time for an
    * UNANIMATED rate, so a constant speed renders byte-identically. */
   const GL3 = [[-Math.sqrt(0.6), 5 / 9], [0, 8 / 9], [Math.sqrt(0.6), 5 / 9]];
+  /* #1344: THE INTEGRAL ALWAYS ENDS. The loop in FM.integrateProp cuts every pass of a looped track from c0, the pass t0 falls in,
+     with `c++`. Two keys 1e-300 apart on Cycle (80 bytes, which the load sanitiser keeps, so an imported file or a collaborator's
+     live edit brings them in) put c0 past 2^53 for any t0 after the first pass, where c0 + 1 === c0, so the loop never ended:
+     Wiggle, Swing and every effect that integrates its rate from the clip's start (t - tl) hung on each frame of a clip not
+     starting at 0. And 720 keys on Cycle cost about 4800 x 720^2 steps a frame. The loop is kept EXACTLY as it was (its cuts,
+     their order, its sum, bit for bit, and past 400 passes its one last piece too: that piece's accuracy is #1345) for every
+     input it can count and cut within IP_CUTS. Only the rest takes integrateCapped: a pass the loop would step that is not a safe
+     integer, or more than IP_CUTS cuts over the passes the loop cuts (at most 401), or a list out of time order that would cost
+     the scan more than 12 x IP_SCAN key reads (FM.integrateProp). THE PASSES: the loop steps c from c0 to min(c1, c0 + 400), c1 the
+     pass t1 falls in, and c++ ends only below 2^53: from there it can stick (2^53 + 1 rounds to 2^53, 2^53 + 5 to 2^53 + 4),
+     while x + 1 > x still holds for half the integers up to 2^54, so testing x + 1 > x let c0 = 2^53 - 201 or 2^53 + 2 spin for
+     ever. The loop is taken only while c1 is at most Number.MAX_SAFE_INTEGER (not a number fails): c0 is at most the larger of 1
+     and c1, so c0 is finite and every pass the loop steps, its last one included, is a safe integer. Testing c1 itself, not the
+     last pass, keeps a pass t1 falls in that a double cannot count on the capped path too, where its periods are counted or
+     averaged (two keys 1e-300 apart on Cycle from 0: the loop's one last piece reads an Auto-Wah Rate's 40.5 cycles as 41.72).
+     IP_CUTS: the loop costs about a microsecond a cut in a fresh node process (64 ms for one 81-key Cycle over 401 passes,
+     65044 cuts; 145 ms for three 81-key Cycles summed at 65204), well within the tests' 1000 ms bound, so one looped prop of up
+     to 81 keys keeps the loop however many passes it has. IP_PIECES bounds the pieces integrateCapped takes: as many as the loop
+     may, so where it takes over from the loop it cuts where the loop cut and does not jump. IP_SCAN bounds n x len, a scan of
+     len keys at each of the 12 reads of n cuts. */
+  const IP_PASSES = 400, IP_CUTS = 65536, IP_PIECES = 65536, IP_SCAN = 1048576;
+  /* a key's time; one that is not an object has none, so counting a corrupt list never throws (the loop itself throws on it
+     where v18.77 threw) */
+  const keyT = function (k) { return (k === null || k === undefined) ? NaN : k.t; };
+  /* on a list in time order (one found so, or a sorted, cleaned copy): how many keys lie before x, or at it too (at). The keys
+     inside (t0, t1) are those from keysBefore(kf, t0, true) up to keysBefore(kf, t1, false), found by halving, not walking. */
+  function keysBefore(kf, x, at) {
+    let lo = 0, hi = kf.length;
+    while (lo < hi) { const m = (lo + hi) >>> 1, y = kf[m].t; if (y < x || (at && y === x)) lo = m + 1; else hi = m; }
+    return lo;
+  }
+  /* the cuts the loop in FM.integrateProp would make: its two ends, every key inside (counted by halving on a list this call
+     found in order), and both cuts of every key on each pass it steps. Infinity when the pass t1 falls in is not a safe integer;
+     it stops counting once past IP_CUTS. */
+  function cutCount(props, t0, t1) {
+    let n = 2;
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (!isAnimated(p) || !p.kf.length) continue;
+      const kf = p.kf;
+      if (IP_OK !== null && IP_OK.has(kf)) n += keysBefore(kf, t1, false) - keysBefore(kf, t0, true);
+      else for (let j = 0; j < kf.length; j++) { const x = keyT(kf[j]); if (x > t0 && x < t1) n++; }
+      if (p.loopMode && p.loopMode !== 'none' && kf.length >= 2) {
+        const lo = keyT(kf[0]), hi = keyT(kf[kf.length - 1]), span = hi - lo;
+        if (span > 0 && t1 > hi) {
+          const c0 = Math.max(1, Math.floor((t0 - lo) / span)), c1 = Math.floor((t1 - lo) / span);
+          if (!(c1 <= Number.MAX_SAFE_INTEGER)) return Infinity;
+          const cm = Math.min(c1, c0 + IP_PASSES);
+          if (cm >= c0) n += (cm - c0 + 1) * 2 * kf.length;
+        }
+      }
+      if (n > IP_CUTS) return n;
+    }
+    return n;
+  }
+  /* ONE pass over a list, once a frame (ipMemo): is every key an object with a finite t, none earlier than the key before it?
+     Only such a list is halved (evalProp). */
+  function inOrder(kf) {
+    let prev = -Infinity;
+    for (let j = 0; j < kf.length; j++) {
+      const k = kf[j];
+      if (k === null || typeof k !== 'object' || !(Number.isFinite(k.t) && k.t >= prev)) return false;
+      prev = k.t;
+    }
+    return true;
+  }
+  /* a sorted, cleaned copy of a list out of order: its keys that are objects with a finite t, by time (a tie keeps their order) */
+  function cleanKf(kf) {
+    const c = [];
+    for (let j = 0; j < kf.length; j++) { const k = kf[j]; if (k !== null && typeof k === 'object' && Number.isFinite(k.t)) c.push(k); }
+    return c.sort(function (a, b) { return a.t - b.t; });
+  }
+  /* ONE FRAME'S MEMO. A frame reads the same lists again and again (Particles' Newton steps make thousands of short integrals of
+     one rate), so the verdict of the pass over a list longer than KF_SCAN (m.ok) and its sorted, cleaned copy (m.c, made when the
+     capped path first needs it) are kept, keyed by the list, for ONE frame: FM.renderScene starts a new one (FM.integrateFrame),
+     and so does the end of the task the memo was written in (a microtask). A key edited in place (a drag, sortKeyframes, undo, a
+     collaborator's edit), which the memo cannot see, is so read as edited from the next frame drawn, and by a reader outside a
+     frame from its next task. A memo whose list has another length, or another first or last key, is made again at once. */
+  const IP_MEMO = new WeakMap();
+  let IP_FRAME = 0, IP_TICK = false;
+  function ipNext() { IP_TICK = false; IP_FRAME++; }
+  function ipMemo(kf) {
+    const n = kf.length;
+    let m = IP_MEMO.get(kf);
+    if (m === undefined || m.f !== IP_FRAME || m.n !== n || m.a !== kf[0] || m.z !== kf[n - 1]) {
+      m = { f: IP_FRAME, n: n, a: kf[0], z: kf[n - 1], ok: inOrder(kf), c: null };
+      IP_MEMO.set(kf, m);
+      if (!IP_TICK) { IP_TICK = true; if (typeof queueMicrotask === 'function') queueMicrotask(ipNext); else Promise.resolve().then(ipNext); }
+    }
+    return m;
+  }
+  FM.integrateFrame = function () { IP_FRAME++; };
+  /* one piece [a, b]: the loop's own four sub-pieces and three Gauss-Legendre points, in its order */
+  function glPiece(f, a, b) {
+    const r = (b - a) / 8;
+    let s = 0;
+    for (let k = 0; k < 4; k++) {
+      const m = a + r * (2 * k + 1);
+      for (let g = 0; g < 3; g++) s += GL3[g][1] * r * f(m + GL3[g][0] * r);
+    }
+    return s;
+  }
+  /* [a, b] cut at the points of xs inside it, never more than IP_PIECES pieces (past that, every k-th cut) */
+  function glCuts(f, a, b, xs) {
+    if (!(b > a)) return 0;
+    const inn = [];
+    for (let i = 0; i < xs.length; i++) { const x = xs[i]; if (x > a && x < b) inn.push(x); }
+    inn.sort(function (x, y) { return x - y; });
+    const step = Math.max(1, Math.ceil(inn.length / (IP_PIECES - 1)));
+    let s = 0, prev = a;
+    for (let i = step - 1; i < inn.length; i += step) { const x = inn[i]; if (x > prev) { s += glPiece(f, prev, x); prev = x; } }
+    return s + glPiece(f, prev, b);
+  }
+  /* THE PASSES OF LOOP M between `from` and `to`, as the loop cuts them: from c0, the pass `from` falls in, to the pass `to`
+     falls in or c0 + IP_PASSES, whichever comes first (past it the rest is one piece, as the loop takes it), each cut where its
+     keys fall (a Ping-pong pass that runs backwards at their mirror), at most `room` cuts in all (past that, the passes that
+     fit), and only while c steps safe integers: that last pass at most Number.MAX_SAFE_INTEGER, not a number failing. */
+  function passCuts(xs, M, from, to, room) {
+    const c0 = Math.max(1, Math.floor((from - M.lo) / M.span));
+    let cm = Math.min(Math.floor((to - M.lo) / M.span), c0 + IP_PASSES);
+    if (!(cm <= Number.MAX_SAFE_INTEGER)) return;
+    const per = Math.ceil(M.kf.length / M.step);
+    if ((cm - c0 + 1) * per > room) cm = c0 - 1 + Math.floor(room / per);
+    for (let c = c0; c <= cm; c++) {
+      const base = M.lo + c * M.span, back = M.pp && c % 2 === 1;
+      for (let j = 0; j < M.kf.length; j += M.step) xs.push(back ? base + (M.hi - M.kf[j].t) : base + (M.kf[j].t - M.lo));
+    }
+  }
+  /* WHOLE PERIODS, COUNTED (past every key, where f repeats). On [a, b], once every prop is past its last key T, the loops that
+     share one start, span and mode repeat f every P (the span, twice it for Ping-pong): the partial period at each end is cut at
+     its keys, and the whole ones between are their count x one period's integral. Past what a double can count (2^52 periods, or a
+     period with no room in it at b), it is the period's average x (b - a), the period taken on the first one past T where it has
+     room, or else on the keys' own range. */
+  function periodic(f, a, b, loops, T) {
+    const L = loops[0], lo = L.lo, span = L.span, P = L.pp ? 2 * span : span;
+    const offs = [];
+    for (let i = 0; i < loops.length; i++) {
+      const M = loops[i];
+      for (let j = 0; j < M.kf.length; j += M.step) { offs.push(M.kf[j].t - lo); if (M.pp) offs.push(span + (M.hi - M.kf[j].t)); }
+    }
+    const at = function (B) { return offs.map(function (o) { return B + o; }); };
+    const ka = Math.ceil((a - lo) / P), kb = Math.floor((b - lo) / P), Ba = lo + ka * P, Bb = lo + kb * P;
+    if ((b - lo) / P < 4503599627370496 && Ba + P > Ba && Bb + P > Bb) {
+      if (kb < ka) return glCuts(f, a, b, at(Ba - P));
+      let s = glCuts(f, a, Ba, at(Ba - P)) + glCuts(f, Bb, b, at(Bb));
+      if (kb > ka) s += (kb - ka) * glCuts(f, Ba, Ba + P, at(Ba));
+      return s;
+    }
+    const BT = lo + Math.ceil((T - lo) / P) * P;
+    const I = (BT + P > BT && BT + P < Infinity) ? glCuts(f, BT, BT + P, at(BT)) : glCuts(f, lo, lo + P, at(lo));
+    return I / P * (b - a);
+  }
+  /* The capped path: [t0, T], T the latest key of any prop, cut at the keys (and at the passes of a loop that ends sooner); past
+     T a constant, one loop's periods (periodic), or loops that do not keep time with each other, each cut at its passes as the
+     loop cuts them (passCuts), each within an even share of 2 x IP_PIECES cuts. Every list here is in time order with a finite
+     time on every key (FM.integrateProp hands it a sorted, cleaned copy of any other, a short one too), so its keys inside are
+     found by halving and its last key is its latest; every list it cuts is bounded, so it ends whatever the keys hold. A span
+     that is not a finite positive number is no loop. */
+  function integrateCapped(props, t0, t1, f) {
+    let T = -Infinity;
+    const xs = [], loops = [];
+    for (let i = 0; i < props.length; i++) {
+      const p = props[i];
+      if (!isAnimated(p) || !p.kf.length) continue;
+      const kf = p.kf, n = kf.length, lo = kf[0].t, hi = kf[n - 1].t, span = hi - lo;
+      if (hi > T) T = hi;
+      for (let j = keysBefore(kf, t0, true), e = keysBefore(kf, t1, false); j < e; j++) xs.push(kf[j].t);
+      if (p.loopMode && p.loopMode !== 'none' && n >= 2 && span > 0 && 2 * span < Infinity) loops.push({ kf: kf, step: Math.max(1, Math.ceil(n / IP_PIECES)), lo: lo, hi: hi, span: span, pp: p.loopMode === 'pingpong' });
+    }
+    const room = Math.floor(2 * IP_PIECES / Math.max(1, loops.length));
+    let sum = 0;
+    const aEnd = Math.min(t1, T);
+    if (aEnd > t0) {
+      for (let i = 0; i < loops.length; i++) if (aEnd > loops[i].hi) passCuts(xs, loops[i], Math.max(t0, loops[i].hi), aEnd, room);
+      sum += glCuts(f, t0, aEnd, xs);
+    }
+    const a = Math.max(t0, T);
+    if (t1 > a) {
+      const L = loops[0];
+      if (!L) sum += glPiece(f, a, t1);
+      else if (loops.every(function (M) { return M.lo === L.lo && M.span === L.span && M.pp === L.pp; })) sum += periodic(f, a, t1, loops, T);
+      else {
+        const ys = [];
+        for (let i = 0; i < loops.length; i++) passCuts(ys, loops[i], a, t1, room);
+        sum += glCuts(f, a, t1, ys);
+      }
+    }
+    return sum;
+  }
   FM.integrateProp = function (props, t0, t1, f) {
     if (!Array.isArray(props)) props = [props];
     if (!f) { const p0 = props[0]; f = function (tau) { return evalProp(p0, tau); }; }
     if (!(isFinite(t0) && isFinite(t1)) || t1 === t0) return 0;
     let sign = 1;
     if (t1 < t0) { const s = t0; t0 = t1; t1 = s; sign = -1; }
+    /* ONE pass over each list longer than KF_SCAN, once a frame (ipMemo). One in time order is halved while this call runs (IP_OK,
+       which keeps the lists of a call this one runs inside). One out of order is scanned as v18.77 scanned it while that stays
+       within IP_SCAN (n cuts x its length); past that, and wherever the call is capped anyway, every list out of order, a short
+       one too, is read through its sorted, cleaned copy (IP_CLEAN) on the capped path: bounded, and not v18.77's value, which a
+       corrupt list need not keep. A call inside another starts with no copies, so it reads its own lists as they are. */
+    const okWas = IP_OK, cleanWas = IP_CLEAN;
+    let dirty = false, scan = 0;
+    try {
+      IP_CLEAN = null;
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (!isAnimated(p) || p.kf.length <= KF_SCAN) continue;
+        if (ipMemo(p.kf).ok) { if (IP_OK === okWas) IP_OK = new Set(okWas); IP_OK.add(p.kf); }
+        else { dirty = true; scan += p.kf.length; }
+      }
+      const n = cutCount(props, t0, t1);
+      if (n <= IP_CUTS && !(dirty && n * scan > IP_SCAN)) return sign * integrateLoop(props, t0, t1, f);
+      const cp = props.slice();
+      for (let i = 0; i < props.length; i++) {
+        const p = props[i];
+        if (!isAnimated(p) || !p.kf.length) continue;
+        const kf = p.kf, m = kf.length > KF_SCAN ? ipMemo(kf) : null;
+        if (m !== null ? m.ok : inOrder(kf)) continue;
+        const c = m === null ? cleanKf(kf) : m.c !== null ? m.c : (m.c = cleanKf(kf));
+        if (IP_CLEAN === null) IP_CLEAN = new Map();
+        IP_CLEAN.set(kf, c);
+        if (c.length > KF_SCAN) { if (IP_OK === okWas) IP_OK = new Set(okWas); IP_OK.add(c); }
+        cp[i] = { kf: c, loopMode: p.loopMode };
+      }
+      return sign * integrateCapped(cp, t0, t1, f);
+    } finally { IP_OK = okWas; IP_CLEAN = cleanWas; }
+  };
+  /* v18.77's loop, word for word but that the keys inside (t0, t1) of a list this call found in order are found by halving (the
+     same cuts, in the same order): every key inside, every pass of a loop from c0 cut at its keys (capped at 400 passes past c0,
+     the rest one piece), each piece in four sub-pieces of three Gauss-Legendre points */
+  function integrateLoop(props, t0, t1, f) {
     const cuts = [t0, t1];
     const cut = function (x) { if (x > t0 && x < t1) cuts.push(x); };
     for (let i = 0; i < props.length; i++) {
       const p = props[i];
       if (!isAnimated(p) || !p.kf.length) continue;
       const kf = p.kf;
-      for (let j = 0; j < kf.length; j++) cut(kf[j].t);
+      if (IP_OK !== null && IP_OK.has(kf)) for (let j = keysBefore(kf, t0, true), e = keysBefore(kf, t1, false); j < e; j++) cuts.push(kf[j].t);
+      else for (let j = 0; j < kf.length; j++) cut(kf[j].t);
       if (p.loopMode && p.loopMode !== 'none' && kf.length >= 2) {
         const lo = kf[0].t, hi = kf[kf.length - 1].t, span = hi - lo;
         if (span > 0 && t1 > hi) {
@@ -225,8 +474,8 @@ window.FM = window.FM || {};
         for (let g = 0; g < 3; g++) sum += GL3[g][1] * r * f(m + GL3[g][0] * r);
       }
     }
-    return sign * sum;
-  };
+    return sum;
+  }
   /* A WHOLE COUNT of what a rate has carried — the frame / step / re-roll index an effect picks from ∫ rate (land-b3 F1,
    * queue 482). Gauss-Legendre returns n − 1e-15 about as often as n + 1e-15 when the true integral is the whole number n,
    * so a bare Math.floor dropped a frame on exact boundaries: Speed 24 keyed in a 24 fps project gave 18.999999999999996

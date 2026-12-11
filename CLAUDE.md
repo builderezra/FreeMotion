@@ -123,3 +123,14 @@ Add to the gates below rather than adding paragraphs here.
 - The logger paces his weekly allowance. When he says pause ("pause, I'm gaming" too), when either weekly window reaches 97 %,
   or when the logger says the pace needs it: delete the loop cron and start nothing new (LOOP.md rule 8b). Resume on his
   word; a stop at a week's end resumes at the reset.
+
+## Picking a model for subtasks
+
+- **Hard work stays on the main model** (his ask, 11 Dec): debugging, design decisions, logic that spans files, reviews and
+  refuter passes, anything you are unsure of. Never hand it to a cheaper model.
+- **A cheaper, faster model** (the agent's `model`: sonnet or haiku) **only for a job that is obviously simple AND big**: bulk
+  mechanical edits, renames across many files, searching or summarising many files, boilerplate. The logger's pace still
+  decides whether any agent starts at all.
+- **Never delegate a tiny one-step edit**: a new agent must load its context first, so just do it. Don't deliberate: a job
+  that is not obviously simple at a glance stays on the main model. Check what comes back; if it is wrong, redo it on the
+  main model, never a cheaper retry.
