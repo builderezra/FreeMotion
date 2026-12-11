@@ -448,6 +448,7 @@ window.FM = window.FM || {};
      wants this sheet gone should call this. */
   function closeSheet(root) {
     if (!root) return;
+    if (root._ar2Shut) { const s = root._ar2Shut; root._ar2Shut = null; s(); }   // #1255 MAR2: its loop, its panel's place, Export back
     if (root._arKeyHandler) { window.removeEventListener('keydown', root._arKeyHandler, true); root._arKeyHandler = null; }
     if (root.parentNode) root.parentNode.removeChild(root);
   }
@@ -495,6 +496,7 @@ window.FM = window.FM || {};
       return { attack: 0.005 + st.smoothing * 0.055, release: 0.03 + st.smoothing * 0.37 };
     }
     (function initRange() { const r = defRange(st.prop); st.min = r[0]; st.max = r[1]; })();
+    if (FM._fullLook && FM._fullLook()) { ar2Sheet(layer, st, targetLayer, metaOf, defRange, smoothingTimes); return; }   // #1255 MAR2, graph first
 
     // ---- DOM ----
     const root = document.createElement('div');
@@ -731,6 +733,544 @@ window.FM = window.FM || {};
       }, 160);
     }
     recompute();   // kick immediately — the 160ms debounce gives the sheet time to lay out before draw() reads its width (rAF gets paused when the pane is backgrounded)
+  }
+
+  /* ═══ #1255 MAR2: GRAPH FIRST (1255-PICKS row 177, the recommended by his default rule after "the audio react sheet is kind of like,
+     I don't know. It's not the best ... I don't like how the lines on the sliders are invisible" and "the version on computer doesn't
+     even look like it was designed for computer", 23 Nov; boards menus2/MAR2-dark-phone and MAR-REC-{light-phone,dark-desk,light-desk})
+     ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+     ONLY UNDER THE NEW LOOK IN THE FULL EDITOR (FM._fullLook); openSheet's state (the band, Sensitivity, Smoothing, Threshold, the
+     target, the property and its range) and its bake are the ones used here, and today's sheet stays for the look off.
+     THE GRAPH IS THE CONTROL. Its curve is the reaction: the clip's loudness in the chosen band (FM.audioEnvelope at Sensitivity 1 and
+     no Threshold, the thin line, times Sensitivity) and what moves (the vermilion ink over its soft fill: the same gate and rescale
+     audioEnvelope applies, so the curve is what Apply bakes). Under the dashed Threshold line nothing moves; the Threshold key on the
+     curve's right edge drags it. On the left edge the range: the loud value at the top and the quiet value at the bottom, each a chip
+     to drag up or down or to tap and type. The playhead crosses it where it is in the clip. Under it the three drag rulers with their
+     tracks in sight (rule 12), then the target layer and the property, then Cancel and Apply. No line of explanation (rule 14).
+     ON A PHONE a sheet from the bottom with its grab line, its height its content's, never over the top bar.
+     ON A COMPUTER a wide left panel (B4r's place and one step, FM.fxB4r: the boards' 790 of a 1440 screen) designed for it: the band,
+     the sound itself and the reaction on one time axis in the wide column, the rulers, the target and the property in the right one,
+     Cancel and Apply at the foot. Export hides while it is open (the desk board). */
+  const AR2_ICO = {
+    x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    ud: '<path d="M8.5 9 12 5.5 15.5 9M8.5 15l3.5 3.5 3.5-3.5"/>',
+    caret: '<path d="M7 10l5 5 5-5"/>',
+    tick: '<path d="M5 12.5l4.3 4.3L19 7.2"/>',
+  };
+  const AR2_STAGE_MIN = 150;   // a phone's stage under the sheet is never smaller (the board's is 179 at 390 x 844); the sheet then scrolls
+  /* the form MAR2 takes: a computer's left panel where B4r's panel can be (701 px and up, the look on, the editor on screen), else a phone's
+     sheet. Read when the sheet opens, and again on every resize of the window while it is up (ar2Sheet's reform) */
+  function ar2Desk() { return !!(window.matchMedia && window.matchMedia('(min-width: 701px)').matches && FM.fxB4r && FM.fxB4r.wanted && FM.fxB4r.wanted()); }
+  /* a list as the app's own menu hung from its box (D1): the options in their groups (each group's name over its items when there are
+     two or more), the chosen one ticked; a pick sets the list and sends its change */
+  function ar2Menu(box, sel) {
+    const items = [], kids = Array.from(sel.children), groups = kids.filter(g => g.tagName === 'OPTGROUP').length;
+    const tick = on => { const s = document.createElement('span'); s.className = 'ctx-ic ar2-mtick'; if (on) s.innerHTML = ar2Svg('tick'); return s; };
+    kids.forEach(g => {
+      const opts = g.tagName === 'OPTGROUP' ? Array.from(g.children) : [g];
+      if (g.tagName === 'OPTGROUP' && groups > 1) { const h = document.createElement('div'); h.className = 'ar2-mhead'; h.textContent = g.label; items.push({ headEl: h }); }
+      opts.forEach(o => items.push({ label: o.textContent, iconEl: tick(o.value === sel.value), action: () => {
+        if (sel.value === o.value) return;
+        sel.value = o.value; sel.dispatchEvent(new Event('change'));
+      } }));
+    });
+    /* hung from the box he sees: on a computer that is the button itself (its name stands above it), on a phone the whole 54 px box with
+       the name inside it, not the button, which there is only the value's line, so the menu opened over the box's own name (the logger's
+       review, round 3) */
+    const r = (box.closest('#ar-sheet.ar2-desk') ? box : (box.closest('.ar2-ddw') || box)).getBoundingClientRect();
+    /* …and exactly as wide as that box, its edges on the box's (the logger's call, 11 Dec: D1's own 212 px stood wider than a phone's
+       175 px box); a long name wraps inside it */
+    FM.contextMenu.show(r.left, r.bottom + 6, items, { from: r, opener: box, fit: true });
+  }
+  function ar2Svg(k, cls) { return '<svg class="ar2-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + AR2_ICO[k] + '</svg>'; }
+  function ar2El(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function ar2Clock(s) { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = Math.round(s - m * 60); return r === 60 ? (m + 1) + ':00' : m + ':' + (r < 10 ? '0' : '') + r; }
+  const AR2_NS = 'http://www.w3.org/2000/svg';
+  function ar2Path(svg, cls) { const p = document.createElementNS(AR2_NS, cls === 'gt' ? 'rect' : cls === 'gpd' ? 'circle' : 'path'); p.setAttribute('class', cls); svg.appendChild(p); return p; }
+
+  function ar2Sheet(layer, st, targetLayer, metaOf, defRange, smoothingTimes) {
+    const scene = FM.scene;
+    const desk = ar2Desk();
+    const at0 = layer.start || 0, dur = Math.max(0.001, layer.duration || 0);
+    let raw = null, sound = null, busy = false, raf = 0, lastT = null, ro = null, fitNeed = -1, natH = 0, roomCss = '';
+
+    const root = ar2El('div', 'ar2' + (desk ? ' ar2-desk' : ''));
+    root.id = 'ar-sheet';
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Audio to keyframes');
+    // a list's menu open over the sheet (D1) has the keys and the tap outside it: they close the menu, not the sheet
+    const menuUp = () => { const m = document.getElementById('ctx-menu'); return !!m && !m.classList.contains('hidden'); };
+    root.addEventListener('pointerdown', e => { if (e.target === root && !menuUp()) closeSheet(root); });
+    // …and once the menu has had them they stop at the document, so the editor's keys stay off while the sheet is up
+    const menuKeys = e => { if (menuUp() && document.getElementById('ctx-menu').contains(e.target)) e.stopPropagation(); };
+    document.addEventListener('keydown', menuKeys);
+    root._arKeyHandler = e => {
+      if (menuUp() && document.getElementById('ctx-menu').contains(e.target)) return;
+      if (e.key === 'Escape') { closeSheet(root); return; }
+      // the Threshold key's arrows, here: this listener keeps every key from the target below it (the editor's keys stay off)
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target && e.target.classList && e.target.classList.contains('ar2-thh') && root.contains(e.target)) {
+        e.preventDefault(); e.stopPropagation();
+        setFloor(Math.round(Math.max(0, Math.min(0.8, st.floor + (e.key === 'ArrowUp' ? 0.01 : -0.01))) * 100) / 100);
+        return;
+      }
+      const editing = root.contains(e.target) && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '');
+      if (!editing) e.stopPropagation();   // the editor's keys stay off while it is up, as today's sheet keeps them
+    };
+    window.addEventListener('keydown', root._arKeyHandler, true);
+    /* a press inside the card goes on to the document (the root's own handler closes only for a press on the root itself): the app's
+       menu (js/contextmenu.js) reads presses there to close a list's menu and to know its box's next tap opens it again */
+    const card = ar2El('div', 'ar2-card');
+    root.appendChild(card);
+
+    // ---- the header: the title (the button's own name), the clip the sound comes from, close ----
+    const head = ar2El('div', 'ar2-head');
+    head.appendChild(ar2El('i', 'ar2-grab'));
+    head.appendChild(ar2El('span', 'ar2-title', 'Audio → keyframes'));
+    const src = ar2El('span', 'ar2-src');
+    const srcDot = ar2El('i');
+    try { const c = FM._clipColorOf ? FM._clipColorOf(layer) : ''; if (c) srcDot.style.background = c; } catch (e) {}
+    src.append(srcDot, ar2El('span', null, layer.name || 'Clip'));
+    head.appendChild(src);
+    head.appendChild(ar2El('span', 'ar2-sp'));
+    const xBtn = ar2El('button', 'ar2-ib ar2-x'); xBtn.type = 'button'; xBtn.setAttribute('aria-label', 'Close'); xBtn.innerHTML = ar2Svg('x');
+    xBtn.addEventListener('click', () => closeSheet(root));
+    head.appendChild(xBtn);
+
+    // ---- the band ----
+    const bandRow = ar2El('div', 'ar2-band');
+    bandRow.appendChild(ar2El('span', 'ar2-lbl', 'Band'));
+    const seg = ar2El('div', 'ar2-seg'); seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Band');
+    ['overall', 'bass', 'mid', 'treble'].forEach(b => {
+      const btn = ar2El('button', b === st.band ? 'on' : '', b[0].toUpperCase() + b.slice(1));
+      btn.type = 'button'; btn.dataset.band = b; btn.setAttribute('aria-pressed', b === st.band ? 'true' : 'false');
+      btn.addEventListener('click', () => {
+        st.band = b;
+        Array.from(seg.children).forEach(n => { const on = n.dataset.band === b; n.classList.toggle('on', on); n.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+        recompute();
+      });
+      seg.appendChild(btn);
+    });
+    bandRow.appendChild(seg);
+
+    // ---- the sound (a computer's wide column): the clip's loudness as bars, on the reaction's time axis ----
+    const soundBlk = ar2El('div', 'ar2-blk ar2-sound');
+    const sLbl = ar2El('div', 'ar2-lbl', 'Sound');
+    sLbl.appendChild(ar2El('b', null, (layer.name || 'Clip') + ' · ' + ar2Clock(dur)));
+    const wcard = ar2El('div', 'ar2-wcard');
+    const wsvg = document.createElementNS(AR2_NS, 'svg'); wsvg.setAttribute('class', 'ar2-wv'); wsvg.setAttribute('preserveAspectRatio', 'none'); wsvg.setAttribute('aria-hidden', 'true');
+    const wph = ar2El('i', 'ar2-wph');
+    wcard.append(wsvg, wph);
+    soundBlk.append(sLbl, wcard);
+
+    // ---- the reaction: the y axis (the range) and the plot ----
+    const graphBlk = ar2El('div', 'ar2-blk ar2-reaction');
+    const gLbl = ar2El('div', 'ar2-lbl', 'Reaction'), gWho = ar2El('b');
+    gLbl.appendChild(gWho);
+    const gcard = ar2El('div', 'ar2-graph');
+    const yax = ar2El('div', 'ar2-yax');
+    const plot = ar2El('div', 'ar2-plot');
+    gcard.append(yax, plot);
+    const tax = ar2El('div', 'ar2-tax');
+    [0, 0.25, 0.5, 0.75, 1].forEach(f => tax.appendChild(ar2El('span', null, ar2Clock(f * dur))));
+    graphBlk.append(gLbl, gcard, tax);
+    const svg = document.createElementNS(AR2_NS, 'svg'); svg.setAttribute('class', 'ar2-gr'); svg.setAttribute('aria-hidden', 'true');
+    plot.appendChild(svg);
+    const P = {};
+    ['gg1', 'gg2', 'gg3'].forEach(k => { P[k] = ar2Path(svg, 'gg'); });
+    P.gb = ar2Path(svg, 'gb'); P.graw = ar2Path(svg, 'graw'); P.gt = ar2Path(svg, 'gt'); P.gtl = ar2Path(svg, 'gtl');
+    P.ga = ar2Path(svg, 'ga'); P.gl = ar2Path(svg, 'gl'); P.gph = ar2Path(svg, 'gph'); P.gpd = ar2Path(svg, 'gpd');
+    const msg = ar2El('div', 'ar2-msg');
+    plot.appendChild(msg);
+
+    // the range's two chips on the axis: drag up or down, or tap and type
+    function unitOf() { return metaOf(st.prop).unit || ''; }
+    function fmtV(v) { const u = unitOf(), n = Math.round(v * 100) / 100; return n + (u === '%' || u === '°' || !u ? u : ' ' + u); }
+    function stepOf() { const m = metaOf(st.prop); if (m.schema && m.schema.step) return m.schema.step; if (m.schema) return Math.max(0.01, (m.schema.max - m.schema.min) / 200); return 1; }
+    function chip(which, label) {
+      const box = ar2El('span', 'ar2-chip ar2-chip-' + which);   // not a label: a label's click would hand a drag's end to the field
+      box.setAttribute('aria-label', label);
+      const inp = ar2El('input', 'ar2-chip-in'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.setAttribute('aria-label', label);
+      box.appendChild(inp);
+      box.insertAdjacentHTML('beforeend', ar2Svg('ud'));
+      const get = () => (which === 'max' ? st.max : st.min), put = v => { if (which === 'max') st.max = v; else st.min = v; paintRange(); drawGraph(); };
+      let drag = null;
+      box.addEventListener('pointerdown', e => {
+        if (document.activeElement === inp) return;   // typing: the field has the pointer
+        e.preventDefault();
+        drag = { id: e.pointerId, y: e.clientY, v: get(), moved: false };
+        try { box.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      box.addEventListener('pointermove', e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const dy = drag.y - e.clientY;
+        if (!drag.moved && Math.abs(dy) < 4) return;
+        drag.moved = true;
+        const s = stepOf();
+        put(Math.round((drag.v + Math.round(dy / 3) * s) / s) * s);
+      });
+      const up = e => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const tap = !drag.moved && e.type === 'pointerup'; drag = null;
+        if (tap) { inp.focus(); inp.select(); }
+      };
+      box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
+      inp.addEventListener('change', () => { const v = parseFloat(String(inp.value).replace(/[^0-9.+-]/g, '')); if (isFinite(v)) put(v); else paintRange(); });
+      inp.addEventListener('keydown', e => {
+        if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+        else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); put(get() + (e.key === 'ArrowUp' ? 1 : -1) * stepOf()); }
+      });
+      inp.addEventListener('blur', paintRange);
+      return { box: box, inp: inp };
+    }
+    const loud = chip('max', 'Range loud'), quiet = chip('min', 'Range quiet');
+    /* the range's name on one line, Range (the logger's call, 11 Dec): Loud and Quiet already stand at the axis's two ends, and the
+       board's second line, (quiet → loud), wrapped in the 86 px column */
+    yax.append(ar2El('span', 'ar2-glab ar2-glab-top', 'Loud'), loud.box, ar2El('span', 'ar2-yl', 'Range'), quiet.box, ar2El('span', 'ar2-glab ar2-glab-bot', 'Quiet'));
+    function paintRange() {
+      if (document.activeElement !== loud.inp) loud.inp.value = fmtV(st.max);
+      if (document.activeElement !== quiet.inp) quiet.inp.value = fmtV(st.min);
+      const t = targetLayer(), m = metaOf(st.prop);
+      gWho.textContent = (t.name || t.type || 'Layer') + ' · ' + m.label;
+    }
+
+    // the Threshold key on the curve's right edge
+    const thh = ar2El('span', 'ar2-thh');
+    thh.setAttribute('role', 'slider'); thh.tabIndex = 0; thh.setAttribute('aria-label', 'Threshold'); thh.setAttribute('aria-valuemin', '0'); thh.setAttribute('aria-valuemax', '80');
+    const thhV = ar2El('b');
+    thh.append(document.createTextNode('Threshold '), thhV);
+    thh.insertAdjacentHTML('beforeend', ar2Svg('ud', 'ar2-ic-s'));
+    plot.appendChild(thh);
+    let thDrag = null;
+    thh.addEventListener('pointerdown', e => { e.preventDefault(); thDrag = e.pointerId; try { thh.setPointerCapture(e.pointerId); } catch (err) {} });
+    thh.addEventListener('pointermove', e => {
+      if (thDrag !== e.pointerId) return;
+      const r = plot.getBoundingClientRect(), H = r.height, v = ((H - 10) - (e.clientY - r.top)) / Math.max(1, H - 20);
+      setFloor(Math.round(Math.max(0, Math.min(0.8, v)) * 100) / 100);
+    });
+    const thUp = e => { if (thDrag === e.pointerId) thDrag = null; };
+    thh.addEventListener('pointerup', thUp); thh.addEventListener('pointercancel', thUp);   // its arrow keys: root._arKeyHandler above
+
+    // ---- the three drag rulers (rule 12: their tracks in sight; the app's own M6r control) ----
+    const rulers = ar2El('div', 'ar2-rulers');
+    function ruler(label, o) {
+      const row = ar2El('div', 'ar2-irow');
+      row.appendChild(ar2El('span', 'ar2-irl', label));
+      const val = ar2El('input', 'ar2-val'); val.type = 'text'; val.setAttribute('aria-label', label); val.value = o.say(o.read());
+      let strip;
+      if (FM._tickStrip) strip = FM._tickStrip({ min: o.min, max: o.max, step: o.step, unit: o.unit, dflt: o.dflt, q: 0, read: o.read, apply: v => { o.set(v); val.value = o.say(v); }, release: () => {} });
+      else {
+        strip = ar2El('input', 'ar2-range'); strip.type = 'range'; strip.min = o.min; strip.max = o.max; strip.step = o.step; strip.value = o.read();
+        strip.setAttribute('aria-label', label);
+        strip.addEventListener('input', () => { const v = parseFloat(strip.value); o.set(v); val.value = o.say(v); });
+      }
+      strip.classList.add('ar2-strip');
+      val.addEventListener('change', () => {
+        let v = parseFloat(String(val.value).replace(/[^0-9.+-]/g, ''));
+        if (!isFinite(v)) v = /off/i.test(val.value) ? o.min : o.read();
+        v = Math.max(o.min, Math.min(o.max, Math.round(v / o.step) * o.step));
+        o.set(v); val.value = o.say(v);
+        if (strip._sync) strip._sync(v); else strip.value = v;
+      });
+      val.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); val.blur(); } });
+      row.append(strip, val);
+      rulers.appendChild(row);
+      return { row: row, val: val, strip: strip, o: o };
+    }
+    const rGain = ruler('Sensitivity', { min: 0.5, max: 4, step: 0.1, unit: '', dflt: 1, read: () => st.gain, set: v => { st.gain = Math.round(v * 10) / 10; drawGraph(); }, say: v => '×' + (+v).toFixed(1) });
+    const rSmooth = ruler('Smoothing', { min: 0, max: 100, step: 1, unit: '%', dflt: 40, read: () => Math.round(st.smoothing * 100), set: v => { st.smoothing = Math.round(v) / 100; recompute(); }, say: v => Math.round(v) + '%' });
+    const rFloor = ruler('Threshold', { min: 0, max: 80, step: 1, unit: '%', dflt: 0, read: () => Math.round(st.floor * 100), set: v => { st.floor = Math.round(v) / 100; drawGraph(); }, say: v => (v <= 0 ? 'Off' : Math.round(v) + '%') });
+    function setFloor(v) {
+      st.floor = v;
+      rFloor.val.value = rFloor.o.say(Math.round(v * 100));
+      if (rFloor.strip._sync) rFloor.strip._sync(Math.round(v * 100)); else rFloor.strip.value = Math.round(v * 100);
+      drawGraph();
+    }
+
+    /* ---- the target layer and the property: today's lists, in a box that names the choice ----
+       The box opens the app's own menu, hung from it (D1, FM.contextMenu with the box's rect and the box), not the system's picker
+       (the logger's call, round 2): its items are the list's options in their groups, the chosen one ticked with a drawn tick; a pick
+       sets the list and sends its change, so today's handlers below do the rest. The list itself is kept, out of sight, as the store. */
+    function ddBox(key) {
+      const w = ar2El('div', 'ar2-ddw');
+      w.appendChild(ar2El('span', 'ar2-k', key));
+      const box = ar2El('button', 'ar2-dd'), v = ar2El('span', 'ar2-v'), sel = ar2El('select', 'ar2-sel');
+      box.type = 'button'; box.setAttribute('aria-haspopup', 'menu');
+      sel.setAttribute('aria-label', key); sel.hidden = true; sel.tabIndex = -1;
+      box.append(v);
+      box.insertAdjacentHTML('beforeend', ar2Svg('caret'));
+      w.append(box, sel);
+      box.addEventListener('click', () => { if (FM.contextMenu) ar2Menu(box, sel); });
+      return { w: w, v: v, sel: sel, box: box };
+    }
+    const tgt = ddBox('Target layer'), prop = ddBox('Property');
+    scene.layers.forEach(l => {
+      const o = document.createElement('option');
+      o.value = l.id;
+      const nm = l.name || l.type || 'Layer';
+      o.textContent = nm + (isAudioOnly(l) && !/\(audio\)\s*$/.test(nm) ? ' (audio)' : '');
+      if (l.id === st.targetId) o.selected = true;
+      tgt.sel.appendChild(o);
+    });
+    function propOptions() {
+      const sel = prop.sel;
+      sel.textContent = '';
+      const addOpt = (parent, value, label) => { const o = document.createElement('option'); o.value = value; o.textContent = label; if (value === st.prop) o.selected = true; parent.appendChild(o); };
+      const base = document.createElement('optgroup'); base.label = 'Transform';
+      Object.keys(PROP_META).forEach(p => addOpt(base, p, PROP_META[p].label));
+      sel.appendChild(base);
+      FM.eachFx(targetLayer(), (eff, path, parent) => {
+        if (eff.enabled === false || (parent && parent.enabled === false)) return;
+        const reg = FM.fxRegistry && FM.fxRegistry.get(eff.type);
+        const controls = ((reg && reg.params) || []).filter(p => p.keyframable && p.type === 'range' && !p.retired);
+        if (!controls.length) return;
+        const g = document.createElement('optgroup');
+        const own = (reg && reg.label) || eff.type, preg = parent && FM.fxRegistry && FM.fxRegistry.get(parent.type);
+        g.label = parent ? (((preg && preg.label) || parent.type) + ' › ' + own) : own;
+        controls.forEach(c => addOpt(g, FM.fxAddr(path, c.key, 'fx', ':'), c.label));
+        sel.appendChild(g);
+      });
+      if (parseFxProp(st.prop) && !Array.from(sel.options).some(o => o.value === st.prop)) { st.prop = 'scale'; sel.value = 'scale'; }
+    }
+    function paintDD() {
+      const t = targetLayer();
+      tgt.v.textContent = '';
+      const dot = ar2El('i', 'ar2-sw');
+      try { const c = FM._clipColorOf ? FM._clipColorOf(t) : ''; if (c) dot.style.background = c; } catch (e) {}
+      tgt.v.append(dot, document.createTextNode(t.name || t.type || 'Layer'));
+      prop.v.textContent = metaOf(st.prop).label;
+      tgt.box.setAttribute('aria-label', 'Target layer: ' + (t.name || t.type || 'Layer'));
+      prop.box.setAttribute('aria-label', 'Property: ' + metaOf(st.prop).label);
+    }
+    function resetRange() { const r = defRange(st.prop); st.min = r[0]; st.max = r[1]; paintRange(); paintDD(); drawGraph(); }
+    propOptions();
+    tgt.sel.addEventListener('change', () => { st.targetId = tgt.sel.value; propOptions(); resetRange(); });
+    prop.sel.addEventListener('change', () => { st.prop = prop.sel.value; resetRange(); });
+
+    // ---- Cancel and Apply ----
+    const foot = ar2El('div', 'ar2-foot');
+    const cancel = ar2El('button', 'ar2-btn', 'Cancel'); cancel.type = 'button';
+    cancel.addEventListener('click', () => closeSheet(root));
+    const apply = ar2El('button', 'ar2-btn ar2-pri', 'Apply'); apply.type = 'button';
+    apply.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      const meta = metaOf(st.prop);
+      apply.disabled = true; apply.textContent = 'Applying…';
+      const times = smoothingTimes();
+      const n = await FM.audioReact.bake(layer, {
+        band: st.band, gain: st.gain, attack: times.attack, release: times.release, floor: st.floor,
+        targetLayerId: st.targetId, prop: st.prop,
+        outMin: meta.toStore(st.min), outMax: meta.toStore(st.max),
+      });
+      closeSheet(root);
+      if (!n && FM.toast) FM.toast('Nothing baked');
+    });
+    foot.append(cancel, apply);
+
+    // ---- laid out: a phone's sheet, or a computer's two columns ----
+    card.appendChild(head);
+    if (desk) {
+      const cols = ar2El('div', 'ar2-cols'), c1 = ar2El('div', 'ar2-col'), c2 = ar2El('div', 'ar2-col ar2-col2');
+      c1.append(bandRow, soundBlk, graphBlk);
+      c2.append(rulers, ar2El('i', 'ar2-rule'), tgt.w, prop.w);
+      cols.append(c1, c2);
+      card.append(cols, foot);
+    } else {
+      const body = ar2El('div', 'ar2-body'), targets = ar2El('div', 'ar2-targets');
+      targets.append(tgt.w, prop.w);
+      body.append(bandRow, graphBlk, rulers, targets);
+      card.append(body, foot);
+    }
+    paintRange(); paintDD();
+    document.body.appendChild(root);
+    window.addEventListener('resize', reform);   // first of this sheet's resize listeners: a sheet built again takes the phone's own off before it runs
+    if (desk) { document.body.classList.add('ar2-open'); FM.fxB4r.on(card); }
+    else {
+      // never over the top bar: the sheet's room is from the top bar's foot down
+      const bar = document.getElementById('topbar-m') || document.getElementById('topbar');
+      const top = bar ? Math.max(0, Math.round(bar.getBoundingClientRect().bottom)) : 0;
+      roomCss = 'calc(100% - ' + top + 'px)';
+      card.style.setProperty('--ar2-room', roomCss);
+      stageFit();
+      window.addEventListener('resize', stageReflow);
+    }
+    /* #1255 MAR2 ON A PHONE, THE PICTURE WHOLE ABOVE THE SHEET (the logger's call, round 2; MAR2-dark-phone draws the stage 179 px
+       over its sheet). S70's move belongs to the inspector's docked sheet (js/mobile.js hugDock measures that sheet and lays it), so
+       this sheet sets the stage band itself: under body.ar2-hug the second row of #app (#main, the stage) is --ar2-stage-h
+       (tools/look/layout/audio-tools.css), the room from the stage's top to this sheet's top with the sheet at its own height, and
+       never under AR2_STAGE_MIN (the sheet's body then scrolls); the canvas re-fit in the same task with its pan and zoom put back.
+       Only ever smaller: a sheet short enough to leave the stage its own height leaves it alone. It is put back on close, and
+       nothing of it is saved: his timeline's height (fm_tl_h, --tl-h, --stage-h) is never written. (natH and fitNeed are declared at
+       the top of ar2Sheet: stageFit runs above this point.) */
+    function stageFit() {
+      if (desk || !root.parentNode) return;
+      const app = document.getElementById('app'), main = document.getElementById('main');
+      if (!app || !main) return;
+      const hugged = document.body.classList.contains('ar2-hug');
+      if (!hugged) natH = main.getBoundingClientRect().height;   // the stage's own height, before this sheet set one
+      const H = document.documentElement.clientHeight, sTop = Math.round(main.getBoundingClientRect().top);
+      const mh = card.style.maxHeight; card.style.maxHeight = 'none';
+      const need = Math.ceil(card.getBoundingClientRect().height);
+      card.style.maxHeight = mh;
+      fitNeed = need;
+      let S = Math.floor(H - sTop - need);
+      // the sheet's own room, from the top bar's foot down, unless the floor below takes some of it (set again on every fit)
+      const room = S < AR2_STAGE_MIN && natH > AR2_STAGE_MIN ? Math.max(120, H - sTop - AR2_STAGE_MIN) + 'px' : roomCss;
+      if (card.style.getPropertyValue('--ar2-room') !== room) card.style.setProperty('--ar2-room', room);
+      // the picture already stands whole above the sheet, or the stage is already no taller than the floor: it is left as it is
+      if (S >= natH - 0.5 || natH <= AR2_STAGE_MIN) { stageUnhug(); return; }
+      if (S < AR2_STAGE_MIN) S = AR2_STAGE_MIN;
+      if (hugged && app.style.getPropertyValue('--ar2-stage-h') === S + 'px') return;
+      const vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
+      document.body.classList.add('ar2-hug');
+      app.style.setProperty('--ar2-stage-h', S + 'px');
+      stageRefit(keep);
+    }
+    function stageUnhug() {
+      if (!document.body.classList.contains('ar2-hug')) return;
+      const vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null, app = document.getElementById('app');
+      document.body.classList.remove('ar2-hug');
+      if (app) app.style.removeProperty('--ar2-stage-h');
+      stageRefit(keep);
+    }
+    function stageRefit(keep) {
+      try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
+      const vp = FM.viewport;
+      if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
+      try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
+    }
+    // a new window size gives the stage a new height of its own: read it again with the band off, then fit
+    function stageReflow() { stageUnhug(); stageFit(); }
+    function stageBack() {
+      window.removeEventListener('resize', stageReflow);
+      const was = document.body.classList.contains('ar2-hug');
+      stageUnhug();
+      /* the inspector's docked sheet (the way in: a clip's Volume card) may have been laid against the smaller stage while this sheet
+         was up (a refresh or a resize docks it again): with the stage its own height it is docked once more, by its own code */
+      if (was && document.body.classList.contains('m-editing') && FM._dockSheet) FM._dockSheet();
+    }
+    /* #1255 MAR2 ACROSS 701 PX (the logger's review, round 3). The form is chosen when the sheet opens, so a panel whose window then
+       crossed to a phone's width (a phone turned upright with it up, a window made narrow) stood 790 px wide at the left of a smaller
+       window with Close, Cancel and Apply off the screen, and a phone's sheet that crossed the other way stayed a phone's sheet on a
+       computer. On every resize the form is read again, and when it no longer matches the window this sheet is shut as Cancel shuts it
+       and built again in the other form from the same settings: st holds every one of them (the band, the three rulers, the target, the
+       property and the range), so nothing he set is lost, and building a sheet costs no more than opening one. Not while Apply is
+       baking: that sheet closes itself when the bake is done, and its card is never wider than the window meanwhile (audio-tools.css). */
+    function reform() {
+      if (busy || !root.parentNode || ar2Desk() === desk) return;
+      closeSheet(root);
+      ar2Sheet(layer, st, targetLayer, metaOf, defRange, smoothingTimes);
+    }
+
+    // ---- the graph, drawn from the envelope's numbers ----
+    function yOf(v, H) { return (H - 10) - v * (H - 20); }
+    function drawGraph() {
+      const W = Math.max(1, Math.round(plot.clientWidth)), H = Math.max(1, Math.round(plot.clientHeight));
+      svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      [0.75, 0.5, 0.25].forEach((f, i) => P['gg' + (i + 1)].setAttribute('d', 'M0 ' + yOf(f, H).toFixed(1) + ' H' + W));
+      P.gb.setAttribute('d', 'M0 ' + yOf(0, H).toFixed(1) + ' H' + W);
+      const fl = st.floor, yt = yOf(fl, H), y0 = yOf(0, H);
+      P.gt.setAttribute('x', '0'); P.gt.setAttribute('width', String(W));
+      P.gt.setAttribute('y', yt.toFixed(1)); P.gt.setAttribute('height', Math.max(0, y0 - yt).toFixed(1));
+      P.gt.style.display = P.gtl.style.display = fl > 0 ? '' : 'none';
+      P.gtl.setAttribute('d', 'M0 ' + yt.toFixed(1) + ' H' + W);
+      thh.style.top = yt.toFixed(1) + 'px';
+      thhV.textContent = fl > 0 ? Math.round(fl * 100) + '%' : 'Off';
+      thh.setAttribute('aria-valuenow', String(Math.round(fl * 100))); thh.setAttribute('aria-valuetext', thhV.textContent);
+      if (!raw || !raw.length) { ['graw', 'ga', 'gl'].forEach(k => P[k].setAttribute('d', '')); drawHead(true); return; }
+      // one point per pixel at most: the loudest moment in each, so a beat is never lost between two points
+      const n = raw.length, cols = Math.min(W, n), pre = new Array(cols);
+      for (let c = 0; c < cols; c++) {
+        let m = 0;
+        for (let i = Math.floor(c * n / cols), z = Math.max(i + 1, Math.floor((c + 1) * n / cols)); i < z && i < n; i++) if (raw[i] > m) m = raw[i];
+        pre[c] = Math.min(1, m * st.gain);
+      }
+      const post = pre.map(v => (fl > 0 ? Math.max(0, Math.min(1, (v - fl) / Math.max(1e-6, 1 - fl))) : v));
+      const xOf = c => (cols < 2 ? 0 : c / (cols - 1) * W);
+      let dr = '', dl = '';
+      for (let c = 0; c < cols; c++) {
+        const x = xOf(c).toFixed(1);
+        dr += (c ? ' L' : 'M') + x + ' ' + yOf(pre[c], H).toFixed(1);
+        dl += (c ? ' L' : 'M') + x + ' ' + yOf(post[c], H).toFixed(1);
+      }
+      P.graw.setAttribute('d', dr); P.gl.setAttribute('d', dl);
+      P.ga.setAttribute('d', 'M0 ' + y0.toFixed(1) + ' L' + dl.slice(1) + ' L' + W + ' ' + y0.toFixed(1) + ' Z');
+      P._post = post;
+      drawHead(true);
+    }
+    // where the playhead is in the clip: the line, and the dot on the curve
+    function drawHead(force) {
+      const t = FM.time || 0;
+      if (!force && t === lastT) return;
+      lastT = t;
+      const W = Math.max(1, plot.clientWidth), H = Math.max(1, plot.clientHeight), f = (t - at0) / dur, inside = f >= 0 && f <= 1;
+      P.gph.style.display = P.gpd.style.display = inside ? '' : 'none';
+      wph.style.display = inside ? '' : 'none';
+      if (!inside) return;
+      const x = (f * W).toFixed(1), post = P._post;
+      P.gph.setAttribute('d', 'M' + x + ' 0 V' + H);
+      const v = post && post.length ? post[Math.min(post.length - 1, Math.round(f * (post.length - 1)))] : 0;
+      P.gpd.setAttribute('cx', x); P.gpd.setAttribute('cy', yOf(v, H).toFixed(1)); P.gpd.setAttribute('r', '4');
+      wph.style.left = 'calc(10px + (100% - 20px) * ' + f.toFixed(4) + ')';   // inside the card's 10 px sides, where its bars are
+    }
+    // the sound's bars (a computer's wide column), from its overall loudness
+    function drawSound() {
+      if (!desk) return;
+      const W = Math.max(1, Math.round(wcard.clientWidth - 20)), H = 64, n = sound ? sound.length : 0, bars = Math.max(1, Math.floor(W / 3.4));
+      wsvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+      wsvg.textContent = '';
+      for (let b = 0; b < bars; b++) {
+        let m = 0;
+        if (n) for (let i = Math.floor(b * n / bars), z = Math.max(i + 1, Math.floor((b + 1) * n / bars)); i < z && i < n; i++) if (sound[i] > m) m = sound[i];
+        const h = Math.max(2, m * (H - 4)), r = document.createElementNS(AR2_NS, 'rect');
+        r.setAttribute('x', (b * W / bars).toFixed(1)); r.setAttribute('y', ((H - h) / 2).toFixed(1)); r.setAttribute('width', '2'); r.setAttribute('height', h.toFixed(1)); r.setAttribute('rx', '1');
+        wsvg.appendChild(r);
+      }
+    }
+    // the loudness in the band at this Smoothing, at Sensitivity 1 and no Threshold: those two are drawn from it at once
+    function recompute() {
+      clearTimeout(st.debounce);
+      msg.textContent = raw ? '' : 'Decoding…';
+      const id = ++st.reqId;
+      st.debounce = setTimeout(async () => {
+        const times = smoothingTimes();
+        let env = null;
+        try { env = await FM.audioEnvelope(layer, { band: st.band, gain: 1, attack: times.attack, release: times.release, floor: 0 }); } catch (e) { env = null; }
+        if (id !== st.reqId || !root.parentNode) return;
+        if (!env) { msg.textContent = 'This clip has no audio'; raw = null; drawGraph(); return; }
+        msg.textContent = '';
+        raw = env.values;
+        drawGraph();
+      }, 160);
+    }
+    if (desk) {
+      FM.audioEnvelope(layer, { band: 'overall', gain: 1, attack: 0.005, release: 0.03, floor: 0 }).then(env => {
+        if (!root.parentNode || !env) return;
+        sound = env.values; drawSound();
+      }, () => {});
+    }
+    if (window.ResizeObserver) {
+      // the sheet's height changes with what it holds (a name on a second line): a phone's stage follows it
+      ro = new ResizeObserver(() => { drawGraph(); drawSound(); if (!desk && Math.abs(card.getBoundingClientRect().height - fitNeed) > 2) stageFit(); });
+      ro.observe(plot); if (desk) ro.observe(wcard); else ro.observe(card);
+    }
+    const frame = () => {
+      raf = requestAnimationFrame(frame);
+      if (!(FM._fullLook && FM._fullLook())) { closeSheet(root); return; }   // the look turned off, or the Simple editor: not this sheet's
+      drawHead(false);
+    };
+    raf = requestAnimationFrame(frame);
+    root._ar2Shut = () => {
+      if (raf) cancelAnimationFrame(raf); raf = 0;
+      clearTimeout(st.debounce); st.reqId++;
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', reform);
+      document.removeEventListener('keydown', menuKeys);
+      if (menuUp() && FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide();   // a list's menu goes with its sheet
+      if (desk) { document.body.classList.remove('ar2-open'); if (FM.fxB4r && FM.fxB4r.off) FM.fxB4r.off(card); }
+      else stageBack();   // the stage its own height again, the canvas re-fit with its pan and zoom kept
+    };
+    drawGraph();
+    recompute();
   }
 
   // ---- tiny UI helpers --------------------------------------------------------------------------

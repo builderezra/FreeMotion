@@ -92,3 +92,5 @@ html:root[data-ui="light"][data-theme] { --n-warn: #8f6400; --n-track: #91897e; 
 /* New project as K3 (tools/look/layout/home-create.css): the light boards' deep shadow under the sheet and the dialog, and the
    dialog's ring (the hairline, not the strong one, as K-REC-light-desk draws it) */
 html:root[data-ui="light"][data-theme] { --n-shadow-3: 0 28px 60px -18px rgba(60, 40, 20, .4); --n-dlg-ring: #ddd3c3; }
+/* a voice take on its lane while it records (MRV2, tools/look/layout/audio-tools.css): the audio layer's colour and the bars' ink on it */
+html:root[data-ui="light"][data-theme] { --n-take: #e67b9a; --n-take-ink: rgba(20, 17, 13, .55); }

@@ -110,6 +110,41 @@ if [ "$FROM_FILE" = "0" ]; then
            echo "   Pass the message with: tools/ship.sh -F <file>   (nothing interprets it then)"; exit 2;;
   esac
 fi
+# ─── THE RULES FILES HAVE A CAP (#1327, 9 Dec) ───────────────────────────────────────────────────────────────────────────
+# His words, 9 Dec: "Have you got a system to keep all of the rules and stuff and check from going out of control again?"
+# Every chat and every agent loads CLAUDE.md, and the loop works from LOOP.md. They had grown to 39389 and 24791 bytes, a
+# story beside every rule, when #1321 (v18.76) moved the stories into tools/RULES-HISTORY.md. Keeping them short is a thing
+# to remember, so it is a gate: a release is refused while either file is over its cap. tools/RULES-HISTORY.md and
+# tests/TESTING-NOTES.md are not counted: they are read only when needed. The two caps live here and nowhere else
+# (tools/test-ship-bg.sh reads them from these two lines). Asked before the fetch, the proof and every suite: a refusal
+# here costs nothing.
+CAP_CLAUDE_MD=15000
+CAP_LOOP_MD=12500
+_OVERCAP=""
+# The logger's LOW (9 Dec): ONE rules file deleted is refused, so a release cannot slip past the caps by losing a file; BOTH absent
+# is skipped (tools/test-port.sh's ship.sh fixtures carry neither).
+if [ -f CLAUDE.md ] && [ ! -f LOOP.md ]; then _RGONE=LOOP.md; elif [ ! -f CLAUDE.md ] && [ -f LOOP.md ]; then _RGONE=CLAUDE.md; else _RGONE=""; fi
+if [ -n "$_RGONE" ]; then
+  echo "❌ $_RGONE is missing: a release never ships without its rules file. Put it back (git checkout HEAD -- $_RGONE), then ship again."
+  _WHY="$_RGONE is missing"
+  exit 1
+fi
+for _rf in "CLAUDE.md $CAP_CLAUDE_MD" "LOOP.md $CAP_LOOP_MD"; do
+  read -r _rname _rcap <<<"$_rf"
+  [ -f "$_rname" ] || continue      # a file that is not there is over no cap (tools/test-port.sh's ship.sh fixtures carry neither)
+  _rsize="$(wc -c < "$_rname" | tr -d ' ')"
+  case "$_rsize" in ''|*[!0-9]*) echo "❌ could not measure $_rname (wc -c) — not shipping on a guess."; _WHY="could not measure $_rname"; exit 1;; esac
+  if [ "$_rsize" -gt "$_rcap" ]; then
+    echo "❌ $_rname is $_rsize bytes, over its $_rcap cap: move the story behind the newest rules into tools/RULES-HISTORY.md, word for word, keep one line per rule here, then ship again."
+    _OVERCAP="$_OVERCAP, $_rname $_rsize > $_rcap"
+  fi
+done
+if [ -n "$_OVERCAP" ]; then
+  echo "   When a cap trips, also re-read the rules against his newest decisions: a size check cannot see two rules that contradict each other."
+  echo "   Nothing is committed or pushed."
+  _WHY="a rules file is over its cap (${_OVERCAP#, }) — move the story into tools/RULES-HISTORY.md"
+  exit 1
+fi
 [ -f .mutation-in-progress ] && { echo "❌ a mutation check is still in progress — refusing to ship a mutated tree"; exit 1; }
 # ⚠️ A SHIP RUNS ON main (6 Oct, the PM's port review). It commits on whatever branch is checked out and then pushes `main`:
 # from a work branch it would run ~90 minutes of suites, commit there, push whatever LOCAL main holds (its unpushed

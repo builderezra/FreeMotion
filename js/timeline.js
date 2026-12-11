@@ -319,12 +319,50 @@ window.FM = window.FM || {};
     return parseInt(getComputedStyle(src).getPropertyValue('--head-w'), 10) || HEAD_W;
   }
   FM._tlHeadW = readHeadW;   // suite seam: the measured column, to check against the clip geometry
-  function recomputePad() {
-    const L = panelLeft();
-    document.documentElement.style.setProperty('--tl-panel-left', L + 'px');
-    PAD = Math.max(0, window.innerWidth / 2 - L - HEAD_W);
+  /* #1255 AUD3, THE LOGGER'S CALL (11 Dec): THE LINE LEAVES THE SCREEN'S MIDDLE ONLY WHERE THAT MIDDLE IS NOT AT LEAST LINE_IN
+     PAST THE LEFT EDGE OF THE LANES ON SCREEN, AND THEN IT STANDS IN THE MIDDLE OF THOSE LANES. His v4.97 feel stays: the line stays
+     put and the lanes move under it. But a left panel under the look on a computer (body.fxb-b4r-open: Sound effects, Audio react,
+     the effects and the elements browsers) moves #app right by its own width, and the screen's middle then fell on the track heads
+     or under the panel itself while PAD, which cannot go below 0, left the current time elsewhere: measured on 25c05548c at 1280,
+     Sound effects put the line at 641 over the heads with the time at 693, Audio react put it behind its 704 px panel with the time
+     at 808. The inspector's column does the same on a narrow computer (its 300 px and the 104 px heads pass the middle below 808
+     px, so the line stood on the heads 44 px left of the time at 720), and a middle only just past the heads put the knob on
+     their edge (16 px past them at 840). So where the screen's middle is less than LINE_IN past the left edge of the lanes he can
+     see, the line stands in the middle of those lanes (the timeline's own width less the head column) and PAD puts the current
+     time under it, clear of the panel and the heads. Anywhere else, a panel up or not (the effects browser at 1280 leaves the
+     middle well inside), nothing changes: the screen's middle. Only the left edge is asked: every panel that moves the lanes
+     opens on their left, so the lanes run to the window's right edge, far past the middle. The same one measurement feeds both
+     consumers, as --tl-panel-left does: --tl-line-x is the line's place inside the panel, removed whenever it is the screen's
+     middle, so styles.css falls back to today's 50vw.
+     …and the place is this timeline's to choose only while its own lanes are drawn: under another timeline drawn over them (this
+     one's lanes hidden, visibility), the line keeps the screen's middle that timeline measures its own time from, checked again
+     after every rebuild, whichever timeline drew (lineGuard, below fireRebuilt). */
+  const LINE_IN = 32;   // px the screen's middle must be past the lanes' left edge for the line to stay there
+  function lanesDrawn() { return !!timelineEl && getComputedStyle(timelineEl).visibility !== 'hidden'; }
+  function lineMid(L) {
+    const half = window.innerWidth / 2;
+    if (!lanesDrawn()) return half;
+    if (half >= L + HEAD_W + LINE_IN) return half;
+    return Math.round(L + HEAD_W + laneViewW() / 2);
   }
-  // NOTE: #tl-centerline is pinned ENTIRELY in CSS (left: 50vw). JS never positions it, so it
+  function recomputePad() {
+    const L = panelLeft(), mid = lineMid(L), root = document.documentElement.style;
+    root.setProperty('--tl-panel-left', L + 'px');
+    if (mid !== window.innerWidth / 2) root.setProperty('--tl-line-x', (mid - L) + 'px');
+    else root.removeProperty('--tl-line-x');
+    lineIn(mid !== window.innerWidth / 2);
+    PAD = Math.max(0, mid - L - HEAD_W);
+  }
+  /* …AND A LINE IN THE LANES BEGINS UNDER THE FAR RUN'S BAND (979). On a computer whose transport row hangs its far run in a band
+     under the row (styles.css: at 1226 px and under, or .t-band past it) that band holds the line's top, the far run at its right
+     end, and the middle of the lanes falls on its buttons: measured, the disc stood on the version chip at 1280 with Sound
+     effects up (a click there updates the app) and on the cog, the notes or help from 701 to 869 px beside the inspector. So a
+     line in the lanes is marked .tl-in-lanes and styles.css starts it under the band, where the lanes' ruler starts, its disc
+     clear of every button; a line at the screen's middle stands in the band as before, where nothing sits. */
+  function lineIn(on) { const cl = document.getElementById('tl-centerline'); if (cl) cl.classList.toggle('tl-in-lanes', on); }
+  function lineGuard() { if (!lanesDrawn()) { document.documentElement.style.removeProperty('--tl-line-x'); lineIn(false); } }
+  // NOTE: #tl-centerline is pinned ENTIRELY in CSS (left: 50vw, or --tl-line-x from recomputePad above while the screen's middle
+  // is not LINE_IN past the lanes' left edge, written only on a recompute like --tl-panel-left). JS never positions it per frame, so it
   // physically cannot move — reading getBoundingClientRect per-frame was what let it drift on real
   // iOS (URL-bar collapse shifts the viewport mid-drag). JS only scrolls the content under the line.
   function showSnap(t) { if (snaplineEl) { snaplineEl.style.left = (HEAD_W + PAD + t * pxPerSec()) + 'px'; snaplineEl.classList.remove('hidden'); } }
@@ -726,6 +764,7 @@ window.FM = window.FM || {};
   function fireRebuilt() {
     for (let i = 0; i < rebuiltFns.length; i++) { try { rebuiltFns[i](); } catch (e) { try { console.warn('[timeline] an onRebuilt listener threw', e); } catch (_) {} } }
   }
+  rebuiltFns.push(lineGuard);   // #1255 AUD3: the line's place leaves with this timeline's lanes (recomputePad's note)
 
   // Snap a proposed clip start so the clip's start OR end lands on 0 / playhead / another clip edge.
   // Returns { v: snapped start, snapped: bool, guide: alignment time for the guide line }.

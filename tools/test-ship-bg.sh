@@ -169,6 +169,78 @@ for _ in $(seq 1 40); do [ -s stub-took ] && break; sleep 0.25; done
   && ok "a takeover mutex left by a kill is cleared after 5 s, and the dead lock is taken over" || bad "stale mutex: took=$(cat stub-took 2>/dev/null) dir=$( [ -d .ship-in-progress.takeover ] && echo left || echo gone) — $(head -c 200 "$TMP/stalemutex")"
 kill_took; rm -rf .ship-in-progress .ship-in-progress.takeover .last-ship
 
+echo "── 4d. the REAL ship.sh refuses while CLAUDE.md or LOOP.md is over its cap, and lets exactly the cap through (#1327) ──"
+# Copies of the two rules files, each padded with one comment line to the size under test; the file not under test sits at,
+# or one byte under, its own cap. The caps are read from ship.sh's own two lines (they live there and nowhere else). The
+# real ship.sh runs in a folder that is no git repo and holds .mutation-in-progress: the gate right after the cap check
+# stops it either way, so nothing past that gate can run here, even with the cap check gone. A 70000-byte
+# tools/RULES-HISTORY.md and tests/TESTING-NOTES.md sit beside them: read only when needed, never counted.
+K="$TMP/caps"; mkdir -p "$K/.claude/ship" "$K/tools" "$K/tests"; touch "$K/.mutation-in-progress"
+echo '<span class="ver">v1.3</span>' > "$K/index.html"; echo "v1.3 — the release being shipped" > "$K/.claude/ship/msg.txt"
+for f in tools/RULES-HISTORY.md tests/TESTING-NOTES.md; do head -c 70000 /dev/zero | tr '\0' x > "$K/$f"; done
+CAP_C="$(sed -n 's/^CAP_CLAUDE_MD=\([0-9][0-9]*\)$/\1/p' "$REPO/tools/ship.sh" | head -1)"
+CAP_L="$(sed -n 's/^CAP_LOOP_MD=\([0-9][0-9]*\)$/\1/p' "$REPO/tools/ship.sh" | head -1)"
+MUTGATE='a mutation check is still in progress'
+pad_copy() {   # $1 a rules file, $2 its copy, $3 the bytes the copy must have: the file as it is, then one comment line
+  local have pad
+  cp "$1" "$2"; [ -z "$(tail -c 1 "$2")" ] || echo >> "$2"       # the pad is a line of its own
+  have="$(wc -c < "$2" | tr -d ' ')"; pad=$(( $3 - have - 10 ))    # "<!-- " + the pad + " -->" + its newline
+  # a file already within a line of that size (or over it) is cut to fit: the gate counts bytes, not words
+  [ "$pad" -ge 0 ] || { head -c $(( $3 - 11 )) "$1" > "$2"; echo >> "$2"; pad=0; }
+  printf '<!-- %s -->\n' "$(printf '%*s' "$pad" '' | tr ' ' x)" >> "$2"
+}
+cap_ship() {   # $1 CLAUDE.md's bytes, $2 LOOP.md's bytes → out, rc, last (the real ship.sh, run in $K)
+  local sizes
+  pad_copy "$REPO/CLAUDE.md" "$K/CLAUDE.md" "$1"; pad_copy "$REPO/LOOP.md" "$K/LOOP.md" "$2"; rm -f "$K/.last-ship"
+  sizes="$(wc -c < "$K/CLAUDE.md" | tr -d ' ') $(wc -c < "$K/LOOP.md" | tr -d ' ')"
+  [ "$sizes" = "$1 $2" ] || bad "the fixture is not the size under test: CLAUDE.md and LOOP.md are $sizes bytes, not $1 $2"
+  out="$(cd "$K" && FM_SHIP_ALLOW_NON_MAC=1 bash "$REPO/tools/ship.sh" -F .claude/ship/msg.txt 2>&1)"; rc=$?
+  last="$(cat "$K/.last-ship" 2>/dev/null)"
+}
+cap_refused() {   # $1 the file over its cap, $2 its bytes, $3 its cap, $4 the other file (at its own cap: never named)
+  [ "$rc" = 1 ] || return 1
+  grep -qxF "❌ $1 is $2 bytes, over its $3 cap: move the story behind the newest rules into tools/RULES-HISTORY.md, word for word, keep one line per rule here, then ship again." <<<"$out" || return 1
+  grep -qxF '   When a cap trips, also re-read the rules against his newest decisions: a size check cannot see two rules that contradict each other.' <<<"$out" || return 1
+  ! grep -qF "❌ $4 is" <<<"$out" && ! grep -qF "$MUTGATE" <<<"$out" || return 1
+  case "$last" in "REFUSED rc=1 "*"$1 $2 > $3"*) ;; *) return 1 ;; esac
+  [ ! -f "$K/.ship-in-progress" ]
+}
+cap_passed() { ! grep -qF ' cap: move the story' <<<"$out" && grep -qF "$MUTGATE" <<<"$out" && [ ! -f "$K/.ship-in-progress" ]; }
+if [ -z "$CAP_C" ] || [ -z "$CAP_L" ]; then
+  bad "ship.sh has no CAP_CLAUDE_MD=<bytes> or CAP_LOOP_MD=<bytes> line (read '$CAP_C', '$CAP_L') — its rules-file cap check is gone or renamed"
+else
+  cap_ship $((CAP_C + 1)) "$CAP_L"
+  cap_refused CLAUDE.md $((CAP_C + 1)) "$CAP_C" LOOP.md && ok "CLAUDE.md at $((CAP_C + 1)) bytes → refused (exit 1) in the plan's words, before the next gate; .last-ship says why" \
+    || bad "CLAUDE.md at $((CAP_C + 1)) bytes (LOOP.md at its $CAP_L): rc=$rc .last-ship='$last' — $(head -4 <<<"$out")"
+  cap_ship "$CAP_C" $((CAP_L - 1))
+  cap_passed && ok "CLAUDE.md at exactly $CAP_C bytes → the cap check lets it on (the next gate stops it here); RULES-HISTORY.md and TESTING-NOTES.md not counted" \
+    || bad "CLAUDE.md at exactly $CAP_C bytes: rc=$rc — $(head -4 <<<"$out")"
+  cap_ship "$CAP_C" $((CAP_L + 1))
+  cap_refused LOOP.md $((CAP_L + 1)) "$CAP_L" CLAUDE.md && ok "LOOP.md at $((CAP_L + 1)) bytes → refused (exit 1) in the plan's words, before the next gate; .last-ship says why" \
+    || bad "LOOP.md at $((CAP_L + 1)) bytes (CLAUDE.md at its $CAP_C): rc=$rc .last-ship='$last' — $(head -4 <<<"$out")"
+  cap_ship $((CAP_C - 1)) "$CAP_L"
+  cap_passed && ok "LOOP.md at exactly $CAP_L bytes → the cap check lets it on (the next gate stops it here); RULES-HISTORY.md and TESTING-NOTES.md not counted" \
+    || bad "LOOP.md at exactly $CAP_L bytes: rc=$rc — $(head -4 <<<"$out")"
+  # the logger's LOW: one rules file deleted is refused; both absent (test-port.sh's fixtures) is let on
+  pad_copy "$REPO/CLAUDE.md" "$K/CLAUDE.md" "$CAP_C"; rm -f "$K/LOOP.md" "$K/.last-ship"
+  out="$(cd "$K" && FM_SHIP_ALLOW_NON_MAC=1 bash "$REPO/tools/ship.sh" -F .claude/ship/msg.txt 2>&1)"; rc=$?; last="$(cat "$K/.last-ship" 2>/dev/null)"
+  if [ "$rc" = 1 ] && grep -qxF '❌ LOOP.md is missing: a release never ships without its rules file. Put it back (git checkout HEAD -- LOOP.md), then ship again.' <<<"$out" \
+     && ! grep -qF "$MUTGATE" <<<"$out" && [ "${last#REFUSED rc=1 }" != "$last" ] && grep -qF 'LOOP.md is missing' <<<"$last" && [ ! -f "$K/.ship-in-progress" ]; then
+    ok "LOOP.md deleted (CLAUDE.md here) → refused (exit 1) before the next gate; .last-ship says why"
+  else bad "LOOP.md deleted (CLAUDE.md here): rc=$rc .last-ship='$last' — $(head -4 <<<"$out")"; fi
+  pad_copy "$REPO/LOOP.md" "$K/LOOP.md" "$CAP_L"; rm -f "$K/CLAUDE.md" "$K/.last-ship"
+  out="$(cd "$K" && FM_SHIP_ALLOW_NON_MAC=1 bash "$REPO/tools/ship.sh" -F .claude/ship/msg.txt 2>&1)"; rc=$?; last="$(cat "$K/.last-ship" 2>/dev/null)"
+  if [ "$rc" = 1 ] && grep -qxF '❌ CLAUDE.md is missing: a release never ships without its rules file. Put it back (git checkout HEAD -- CLAUDE.md), then ship again.' <<<"$out" \
+     && ! grep -qF "$MUTGATE" <<<"$out" && [ "${last#REFUSED rc=1 }" != "$last" ] && grep -qF 'CLAUDE.md is missing' <<<"$last" && [ ! -f "$K/.ship-in-progress" ]; then
+    ok "CLAUDE.md deleted (LOOP.md here) → refused (exit 1) before the next gate; .last-ship says why"
+  else bad "CLAUDE.md deleted (LOOP.md here): rc=$rc .last-ship='$last' — $(head -4 <<<"$out")"; fi
+  rm -f "$K/CLAUDE.md" "$K/LOOP.md" "$K/.last-ship"
+  out="$(cd "$K" && FM_SHIP_ALLOW_NON_MAC=1 bash "$REPO/tools/ship.sh" -F .claude/ship/msg.txt 2>&1)"; rc=$?
+  if ! grep -qF ' is missing: a release never ships' <<<"$out" && grep -qF "$MUTGATE" <<<"$out"; then
+    ok "both rules files absent (test-port.sh's fixtures) → the check lets it on (the next gate stops it here)"
+  else bad "both rules files absent: rc=$rc — $(head -4 <<<"$out")"; fi
+fi
+
 echo "── 5. a ship that refuses at once is reported as refused (exit 1), not as launched ──"
 touch stub-refuse
 out="$(tools/ship-bg.sh 2>&1)"; rc=$?; never0 $rc

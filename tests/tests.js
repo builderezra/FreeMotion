@@ -232555,29 +232555,37 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* ═══ #1255 r69 · AN OPEN EFFECT'S HEAD KEEPS HIDE, MORE AND THE BIN IN ITS ROW (the logger's call on the m6r bin, r69 phase A) ═══
-   * At 1280 the desk card's 20 px name, Gaussian Blur's tag (always first) and the Hide beside More came to more than the head holds:
-   * the bin sat 31.4 px past its row, under the panel's edge, where a click could not reach it. tools/look/layout/effects.css (from
-   * 1100 px) pins Hear, Hide, More and the bin to the head's right end and the grip and the chevron to its left end, and the middle
-   * between holds the name, wrapping by word, with the tag on its own line under it when the two cannot share one. The probe reads
-   * the open head: each control inside its row, whole, and the top thing at its middle; the name and the tag clear of every control;
-   * a visual effect's name in whole words; the tag beside the name on its one line or on its own line under the name. An audio head
-   * (Compressor open over Reverb) is read for its controls only: with Hear its middle is 38 px narrower, so one long word (Compressor
-   * at 1280 with a grip) breaks there rather than run under a control, which r69's report names for the logger. */
-  const m6h1255 = {
-    heads: function () {
-      return Array.from(document.querySelectorAll('#inspector .fx-row.fx-open')).filter(function (r) { return r.getClientRects().length > 0; }).map(function (row) {
-        const head = row.querySelector(':scope > .fx-swipe-wrap > .fx-head'), q = function (s) { return head ? head.querySelector(':scope > ' + s) : null; };
-        return { row: row, head: head, name: q('.fx-name'), tag: q('.fx-first-tag') || q('.fx-dead-tag'),
-          parts: { grip: q('.fx-grip'), chevron: q('.fx-disc'), Hear: q('.fx-hear'), Hide: q('.fx-m6r-eye'), More: q('.fx-icon-btn[title=More]'), bin: q('.fx-del') } };
+  /* ═══ #1326 a + #1325 · M6R3: AN OPEN EFFECT'S HEAD ON A COMPUTER, OPTION A+C (the logger's call of 9 Dec) ═══════════════════════
+   * His reports: on a computer an open effect's name broke inside a word (Compress|or at 1280, #1326 a), and from 720 to 1099 px its
+   * controls were pushed out of the row (#1325). js/inspector.js marks the Full editor's open effect on a computer .fx-m6r3 and sizes
+   * its name (m6r3Fit); tools/look/layout/effects.css lays the head out by the card's own width, a container query: from 200 px of
+   * card one line at the board's 34 px pitch (the chevron a 34 px square 2 px in, 22 px after the grip; Hide, More and the bin 34 px
+   * wide edge to edge, the bin 4 px in), the name the largest whole size from the card's own (20 px) down to 12 at which its longest
+   * word fits between the chevron and Hide; under 200 px, or when not even 12 px holds that word there, option B's two lines: the
+   * chevron and the name on the first, the grip, the tag, Hide, More and the bin under them. An audio effect's Hear is the first row of
+   * its settings, a pill with its word. These replace r69's test of the head (its controls in its row at 1280 and 1440): r69's rule
+   * now holds for the Simple editor only, and the first test's CONTROL puts r69's head back to see Compressor broken as he saw it.
+   * The probe reads what is drawn, never the marks: a word is broken when its letters lie on two lines (a Range over the name's text,
+   * as the drawings' states.js reads it); the size it demands is its own measure, each whole size from the card's own down to 12 tried
+   * in place against the room the board's numbers leave (the one line: the head less 36 px at its left, 56 after a grip, and 106 at
+   * its right; B's line: the head less 52), for the width the card was fitted at (the card's _m6r3 seam: a card grown by no more than
+   * 20 px, a scrollbar's width, keeps its size; one that shrank is fitted again). */
+  const m6r3T = {
+    SIZES: [[720, 800], [900, 800], [1100, 800], [1280, 800], [1440, 900]],
+    /* the one open card in the panel (not a copy sliding out, not a child inside an open filter) and its parts */
+    open: function () {
+      const rows = Array.from(document.querySelectorAll('#inspector .fx-row.fx-open')).filter(function (r) {
+        return !r.closest('.insp-full-ghost') && !(r.parentElement && r.parentElement.closest('.fx-row.fx-open')) && r.getClientRects().length > 0;
       });
+      if (rows.length !== 1) return { count: rows.length };
+      const row = rows[0], head = row.querySelector(':scope > .fx-swipe-wrap > .fx-head'), q = function (s) { return head ? head.querySelector(':scope > ' + s) : null; };
+      return { row: row, head: head, name: q('.fx-name'), tag: q('.fx-first-tag') || q('.fx-dead-tag'), body: row.querySelector(':scope > .fx-swipe-wrap > .fx-ed-body'),
+        hear: row.querySelector(':scope > .fx-swipe-wrap .fx-hear'),
+        parts: { grip: q('.fx-grip'), chevron: q('.fx-disc'), Hide: q('.fx-m6r-eye'), More: q('.fx-icon-btn[title=More]'), bin: q('.fx-del') } };
     },
-    /* the lines an element's text is drawn on, and the words of its text drawn across two */
-    lines: function (el) {
-      const rg = document.createRange(), ys = []; rg.selectNodeContents(el);
-      Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0.5 && r.height > 0.5; }).forEach(function (r) { if (!ys.some(function (y) { return Math.abs(y - r.top) < 3; })) ys.push(r.top); });
-      return ys.length;
-    },
+    /* the drawn boxes of EL's text, one for each line it lies on */
+    text: function (el) { const rg = document.createRange(); rg.selectNodeContents(el); return Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0.5 && r.height > 0.5; }); },
+    /* the words of EL's text whose letters lie on two lines */
     broken: function (el) {
       const t = el && el.firstChild, out = [], re = /\S+/g; let m;
       if (!t || t.nodeType !== 3) return out;
@@ -232588,124 +232596,479 @@
       }
       return out;
     },
-    /* every miss of the rule in the panel's one open head goes into INTO, each line starting with WHO; WORDS: its name's words read
-       too; WANT: the name it must be */
-    lay: function (who, into, words, want) {
-      const H = home1255, hs = m6h1255.heads(), say = function (s) { into.push(who + s); };
-      if (hs.length !== 1) { say(hs.length + ' open effects in the panel, not one'); return null; }
-      const h = hs[0], rr = h.row.getBoundingClientRect();
-      if (!h.head || !h.name) { say('the open effect has no head or no name'); return null; }
-      const nm = hb2Say(String(h.name.textContent || '').trim()), boxes = [];
-      if (want && nm !== want) say('the open effect is ' + nm + ', not ' + want);
-      ['grip', 'chevron', 'Hear', 'Hide', 'More', 'bin'].forEach(function (k) {
-        const e = h.parts[k];
-        if (!e) { if (k !== 'grip' && k !== 'Hear') say(nm + '’s head has no ' + k); return; }
-        const b = e.getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-        boxes.push([k, b]);
-        if (!(b.left >= rr.left - 0.5 && b.right <= rr.right + 0.5 && b.top >= rr.top - 0.5 && b.bottom <= rr.bottom + 0.5)) say(nm + '’s ' + k + ' is ' + H.px(b) + ', not inside its row ' + H.px(rr) + ' (' + (b.right - rr.right).toFixed(1) + ' px past its right end)');
-        if (k !== 'grip' && k !== 'chevron' && !(b.width >= 31.5 && b.height >= 31.5)) say(nm + '’s ' + k + ' is ' + b.width.toFixed(1) + ' × ' + b.height.toFixed(1) + ', shrunk from 32 × 32');
-        if (!(at && (at === e || e.contains(at)))) say(nm + '’s ' + k + ' is not the top thing at its middle (' + (at ? hb2Say(at.tagName + ' ' + String(at.className && at.className.baseVal !== undefined ? at.className.baseVal : at.className)).slice(0, 48) : 'nothing') + ' is)');
-      });
-      const clear = function (what, r) {
-        boxes.forEach(function (kb) { const b = kb[1]; if (r.left < b.right - 0.5 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5) say(nm + '’s ' + what + ' ' + H.px(r) + ' runs under its ' + kb[0] + ' ' + H.px(b)); });
-        if (!(r.left >= rr.left - 0.5 && r.right <= rr.right + 0.5)) say(nm + '’s ' + what + ' ' + H.px(r) + ' is not inside its row ' + H.px(rr));
-      };
-      /* Hear, Hide, More and the bin on one line at the head's right end, as a row placed them: 6 px apart, the bin 8 px in; every
-         control with the head's 9 px above and below it, so the head keeps the height the buttons gave it */
-      const hr = h.head.getBoundingClientRect(), mid = function (b) { return (b.top + b.bottom) / 2; };
-      const ends = boxes.filter(function (kb) { return kb[0] === 'Hear' || kb[0] === 'Hide' || kb[0] === 'More' || kb[0] === 'bin'; });
-      ends.forEach(function (kb, i) {
-        const b = kb[1];
-        if (i > 0 && !(Math.abs(b.left - ends[i - 1][1].right - 6) <= 1 && Math.abs(mid(b) - mid(ends[i - 1][1])) <= 1)) say(nm + '’s ' + kb[0] + ' ' + H.px(b) + ' is not 6 px after its ' + ends[i - 1][0] + ' ' + H.px(ends[i - 1][1]) + ' on the same line');
-        if (kb[0] === 'bin' && !(Math.abs(hr.right - b.right - 8) <= 1)) say(nm + '’s bin ends ' + (hr.right - b.right).toFixed(1) + ' px short of its head’s right end, not 8');
-      });
-      boxes.forEach(function (kb) { const b = kb[1]; if (!(b.top - hr.top >= 8.5 && hr.bottom - b.bottom >= 8.5)) say(nm + '’s ' + kb[0] + ' ' + H.px(b) + ' has ' + (b.top - hr.top).toFixed(1) + ' and ' + (hr.bottom - b.bottom).toFixed(1) + ' px of its head ' + H.px(hr) + ' above and below it, not the 9 px padding'); });
-      const nr = h.name.getBoundingClientRect();
-      clear('name', nr);
-      /* …and the words (the name, and the tag under it) centred on the controls' line */
-      const tb = h.tag ? h.tag.getBoundingClientRect() : null, low = tb ? Math.max(nr.bottom, tb.bottom) : nr.bottom;
-      if (ends.length && !(Math.abs((nr.top + low) / 2 - mid(ends[0][1])) <= 1)) say(nm + '’s words run from ' + nr.top.toFixed(1) + ' to ' + low.toFixed(1) + ', not centred on its controls’ line at ' + mid(ends[0][1]).toFixed(1));
-      if (words) { const br = m6h1255.broken(h.name); if (br.length) say(nm + '’s name breaks inside ' + br.map(hb2Say).join(', ')); }
-      if (h.tag) {
-        const tr = h.tag.getBoundingClientRect(), one = m6h1255.lines(h.name) === 1;
-        clear('tag', tr);
-        const beside = one && Math.abs((tr.top + tr.bottom) / 2 - (nr.top + nr.bottom) / 2) <= 3 && tr.left >= nr.right - 0.5;
-        const under = tr.top >= nr.bottom - 0.5 && Math.abs(tr.left - nr.left) <= 1;
-        if (!beside && !under) say(nm + '’s tag ' + H.px(tr) + ' is neither beside the name on its one line nor on its own line under the name ' + H.px(nr));
+    /* the widest word of EL's text at PX px, measured where it is drawn, on one line; EL is put back as it was */
+    widest: function (el, px) {
+      const t = el && el.firstChild;
+      if (!t || t.nodeType !== 3) return 0;
+      const fs = el.style.fontSize, ws = el.style.whiteSpace, rg = document.createRange(), re = /\S+/g; let m, most = 0;
+      el.style.whiteSpace = 'nowrap'; el.style.fontSize = px + 'px';
+      try { while ((m = re.exec(t.data))) { rg.setStart(t, m.index); rg.setEnd(t, m.index + m[0].length); most = Math.max(most, rg.getBoundingClientRect().width); } }
+      finally { el.style.fontSize = fs; el.style.whiteSpace = ws; }
+      return most;
+    },
+    /* the size EL has without its fit: its card's own */
+    own: function (el) { const fs = el.style.fontSize; el.style.fontSize = ''; try { return Math.round(parseFloat(getComputedStyle(el).fontSize)); } finally { el.style.fontSize = fs; } },
+    /* the largest whole size from TOP down to 12 at which EL's longest word fits ROOM px; 0 when none does */
+    best: function (el, top, room) { for (let px = top; px >= 12; px--) if (m6r3T.widest(el, px) + 0.1 <= room) return px; return 0; },
+    /* the panel built and its open card fitted for the width it has (the fit runs as the panel is built, and again a frame after the
+       card's width changes), its head and its Hear brought into view (the middle of whatever scrolls them, clear of a sticky title);
+       returns the open card */
+    settle: async function () {
+      if (FM.inspector._full && FM.inspector._full.settle) FM.inspector._full.settle();
+      const end = Date.now() + 1500;
+      for (;;) {
+        await Promise.race([new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }), sleep(150)]);
+        const h = m6r3T.open(), st = h.row && h.row._m6r3, w = h.head ? h.head.getBoundingClientRect().width : 0;
+        if (!h.row || !h.row.classList.contains('fx-m6r3') || (st && st.w <= w + 0.5 && st.w >= w - 20.5) || Date.now() > end) break;
+        await sleep(40);
       }
-      return h;
-    },
-    /* CONTROL: today's m6r head put back, the r69 rule taken out of every sheet the page holds; PUT puts it back */
-    pull: function () {
-      const out = [];
-      Array.from(document.styleSheets).forEach(function (s) {
-        let rules = null; try { rules = s.cssRules; } catch (e) { return; }
-        for (let i = rules.length - 1; i >= 0; i--) {
-          const r = rules[i], t = r.cssText || '';
-          if (r.type === 4 && /\.fx-head:has\(>\s*\.fx-m6r-eye\)/.test(t)) { out.push({ s: s, i: i, t: t }); s.deleteRule(i); }
+      const seen = function (e) {
+        if (!e) return true;
+        const r = e.getBoundingClientRect();
+        if (r.top < 0 || r.bottom > innerHeight) return false;
+        for (let p = e.parentElement; p; p = p.parentElement) {
+          if (/(auto|scroll|hidden)/.test(getComputedStyle(p).overflowY)) { const b = p.getBoundingClientRect(); if (r.top < b.top - 0.5 || r.bottom > b.bottom + 0.5) return false; }
         }
-      });
-      return out;
+        return true;
+      };
+      const h = m6r3T.open();
+      if (h.head && (!seen(h.head) || !seen(h.hear))) { h.head.scrollIntoView({ block: 'center' }); await sleep(120); }
+      return m6r3T.open();
     },
-    put: function (out) { out.slice().reverse().forEach(function (x) { try { x.s.insertRule(x.t, x.i); } catch (e) {} }); }
+    /* every miss of the head's rules in the open card H goes into INTO, each line starting with WHO; AUDIO: its Hear is read too.
+       Returns how the head is drawn: 'one' (the name between the chevron and Hide, on their line), 'two' (the name over its controls)
+       or '' (neither) */
+    check: function (who, into, h, audio) {
+      const H = home1255, T = m6r3T, say = function (s) { into.push(who + s); };
+      if (!h.row || !h.head || !h.name) { say('the open effect has no head or no name'); return ''; }
+      const nm = hb2Say(String(h.name.textContent || '').trim()), hr = h.head.getBoundingClientRect(), cr = h.row.getBoundingClientRect(), B = {};
+      const mid = function (b) { return (b.top + b.bottom) / 2; };
+      const over = function (a, b) { return a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5; };
+      const inside = function (b, r) { return b.left >= r.left - 0.5 && b.right <= r.right + 0.5 && b.top >= r.top - 0.5 && b.bottom <= r.bottom + 0.5; };
+      const onTop = function (e, b) {
+        const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        return at && (at === e || e.contains(at)) ? '' : (at ? hb2Say(at.tagName + ' ' + String(at.className && at.className.baseVal !== undefined ? at.className.baseVal : at.className)).slice(0, 48) : 'nothing');
+      };
+      /* every control inside the head, whole, and the top thing at its middle */
+      ['grip', 'chevron', 'Hide', 'More', 'bin'].forEach(function (k) {
+        const e = h.parts[k];
+        if (!e) { if (k !== 'grip') say(nm + '’s head has no ' + k); return; }
+        const b = e.getBoundingClientRect(), t = onTop(e, b);
+        B[k] = b;
+        if (!(b.width > 1 && inside(b, hr))) say(nm + '’s ' + k + ' is ' + H.px(b) + ', not inside its head ' + H.px(hr) + ' (' + (b.right - hr.right).toFixed(1) + ' px past its right end)');
+        if (t) say(nm + '’s ' + k + ' is not the top thing at its middle (' + t + ' is)');
+      });
+      if (!(hr.left >= cr.left - 0.5 && hr.right <= cr.right + 0.5)) say(nm + '’s head ' + H.px(hr) + ' is not inside its card ' + H.px(cr));
+      /* the words whole, inside the head and clear of every control (each line of letters as wide as it is drawn, as tall as its box) */
+      [['name', h.name]].concat(h.tag ? [['tag', h.tag]] : []).forEach(function (w) {
+        const br = T.broken(w[1]), wb = w[1].getBoundingClientRect();
+        if (br.length) say(nm + '’s ' + w[0] + ' breaks inside ' + br.map(hb2Say).join(', '));
+        T.text(w[1]).forEach(function (r0) {
+          const r = { left: r0.left, right: r0.right, top: Math.max(r0.top, wb.top), bottom: Math.min(r0.bottom, wb.bottom) };
+          r.width = r.right - r.left; r.height = r.bottom - r.top;
+          if (!inside(r, hr)) say(nm + '’s ' + w[0] + ' is drawn at ' + H.px(r) + ', not inside its head ' + H.px(hr));
+          Object.keys(B).forEach(function (k) { if (over(r, B[k])) say(nm + '’s ' + w[0] + ' ' + H.px(r) + ' runs under its ' + k + ' ' + H.px(B[k])); });
+        });
+      });
+      /* the name's size: a whole size, never under 12 */
+      const fs = parseFloat(getComputedStyle(h.name).fontSize);
+      if (!(fs >= 11.95)) say(nm + '’s name is ' + fs + ' px, under 12');
+      if (Math.abs(fs - Math.round(fs)) > 0.01) say(nm + '’s name is ' + fs + ' px, not a whole size');
+      /* how it is drawn */
+      const nr = h.name.getBoundingClientRect(), hd = B.Hide, ch = B.chevron;
+      let lines = '';
+      if (hd && ch && Math.abs(mid(hd) - mid(ch)) <= 1 && hd.top < nr.bottom - 0.5 && hd.bottom > nr.top + 0.5 && nr.left >= ch.right - 0.5 && nr.right <= hd.left + 0.5) lines = 'one';
+      else if (hd && hd.top >= nr.bottom - 0.5) lines = 'two';
+      /* …and how it must be: one line when its longest word fits between the chevron and Hide at 12 px or more, at the largest such
+         whole size; else the name over its controls, at the largest whole size its own line holds */
+      const st = h.row._m6r3, fw = st && st.w > 0 ? st.w : hr.width, grip = !!h.parts.grip, own = T.own(h.name);
+      if (!st) say(nm + '’s card was never fitted to its width');
+      else if (!(st.w <= hr.width + 0.5 && st.w >= hr.width - 20.5)) say(nm + '’s name was fitted for a head ' + st.w.toFixed(1) + ' px wide, and the head is ' + hr.width.toFixed(1));
+      const room1 = fw - (grip ? 56 : 36) - 106, room2 = fw - 52;
+      const p1 = hr.width >= 200 ? T.best(h.name, own, room1) : 0, want = p1 ? 'one' : 'two', px = p1 || T.best(h.name, own, room2) || 12;
+      const said = { one: 'one line', two: 'its name over its controls', '': 'neither one line nor its name over its controls' };
+      if (lines !== want) say(nm + '’s head is ' + said[lines] + '; its longest word is ' + T.widest(h.name, 12).toFixed(1) + ' px at 12 px with ' + room1.toFixed(1) + ' px between the chevron and Hide on a head ' + hr.width.toFixed(1) + ' px wide, so it must be ' + said[want]);
+      if (Math.abs(fs - px) > 0.01) say(nm + '’s name is ' + fs + ' px; the largest whole size from its own ' + own + ' px down to 12 at which its longest word fits ' + (want === 'one' ? 'between the chevron and Hide (' + room1.toFixed(1) : 'its own line (' + room2.toFixed(1)) + ' px) is ' + px);
+      if (lines === 'one') {
+        /* the board's one line: the chevron a 34 px square 2 px in (22 after the grip), Hide, More and the bin 34 px wide edge to edge,
+           the bin 4 px in, every control and the words centred on the head */
+        if (ch && !(Math.abs(ch.width - 34) <= 0.5 && Math.abs(ch.height - 34) <= 0.5)) say(nm + '’s chevron is ' + ch.width.toFixed(1) + ' × ' + ch.height.toFixed(1) + ', not the board’s 34 px square');
+        if (ch && Math.abs(ch.left - hr.left - (grip ? 22 : 2)) > 0.5) say(nm + '’s chevron starts ' + (ch.left - hr.left).toFixed(1) + ' px into its head, not ' + (grip ? 22 : 2));
+        ['Hide', 'More', 'bin'].forEach(function (k) { const b = B[k]; if (b && Math.abs(b.width - 34) > 0.5) say(nm + '’s ' + k + ' is ' + b.width.toFixed(1) + ' px wide, not the board’s 34 px pitch'); });
+        if (B.Hide && B.More && Math.abs(B.More.left - B.Hide.right) > 0.5) say(nm + '’s More starts ' + (B.More.left - B.Hide.right).toFixed(1) + ' px after its Hide, not edge to edge');
+        if (B.More && B.bin && Math.abs(B.bin.left - B.More.right) > 0.5) say(nm + '’s bin starts ' + (B.bin.left - B.More.right).toFixed(1) + ' px after its More, not edge to edge');
+        if (B.bin && Math.abs(hr.right - B.bin.right - 4) > 0.5) say(nm + '’s bin ends ' + (hr.right - B.bin.right).toFixed(1) + ' px short of its head’s right end, not 4');
+        ['chevron', 'Hide', 'More', 'bin'].forEach(function (k) { const b = B[k]; if (b && Math.abs(mid(b) - mid(hr)) > 1) say(nm + '’s ' + k + ' ' + H.px(b) + ' is not centred on its head ' + H.px(hr)); });
+        const tb = h.tag ? h.tag.getBoundingClientRect() : null, t0 = tb ? Math.min(nr.top, tb.top) : nr.top, t1 = tb ? Math.max(nr.bottom, tb.bottom) : nr.bottom;
+        if (hd && Math.abs((t0 + t1) / 2 - mid(hd)) > 1) say(nm + '’s words run from ' + t0.toFixed(1) + ' to ' + t1.toFixed(1) + ', not centred on its controls’ line at ' + mid(hd).toFixed(1));
+      } else if (lines === 'two') {
+        /* B's lines: the chevron on the name's line, More and the bin on Hide's line under the name */
+        if (ch && !(ch.bottom > nr.top + 0.5 && ch.top < nr.bottom - 0.5)) say(nm + '’s chevron ' + H.px(ch) + ' is not on its name’s line ' + H.px(nr));
+        ['More', 'bin'].forEach(function (k) {
+          const b = B[k];
+          if (b && hd && Math.abs(mid(b) - mid(hd)) > 1) say(nm + '’s ' + k + ' ' + H.px(b) + ' is not on its Hide’s line ' + H.px(hd));
+          if (b && b.top < nr.bottom - 0.5) say(nm + '’s ' + k + ' ' + H.px(b) + ' is not under its name ' + H.px(nr));
+        });
+      }
+      if (audio) {
+        /* Hear: the first row of the settings, inside the card under its head, the top thing at its middle, reading Hear */
+        const first = h.body ? h.body.firstElementChild : null;
+        if (h.head.querySelector(':scope > .fx-hear')) say(nm + '’s Hear is in its head');
+        if (!h.hear || !first || !first.contains(h.hear)) say(nm + '’s Hear is not the first row of its settings');
+        else {
+          const b = h.hear.getBoundingClientRect(), t = onTop(h.hear, b), word = String(h.hear.textContent || '').trim();
+          if (!(b.width > 1 && b.left >= cr.left - 0.5 && b.right <= cr.right + 0.5 && b.top >= hr.bottom - 0.5 && b.bottom <= cr.bottom + 0.5)) say(nm + '’s Hear ' + H.px(b) + ' is not inside its card ' + H.px(cr) + ' under its head');
+          if (t) say(nm + '’s Hear is not the top thing at its middle (' + t + ' is)');
+          if (word !== 'Hear') say(nm + '’s Hear reads ' + hb2Say(word) + ', not Hear');
+        }
+      }
+      return lines;
+    }
   };
 
-  test('1255 M6r · an open effect’s head keeps Hide, More and the bin in its row: under the new look at 1280 × 800 and 1440 × 900, in Dark and in Light, with Gaussian Blur open (its tag always first, the longest head) and then Drop Shadow open on a shape, the grip, the chevron, Hide, More and the bin each sit inside the open row, whole, and are the top thing at their middle, the name and the tag clear of every control, the name in whole words and the tag beside it on its one line or on its own line under it; an audio effect’s open head (Compressor over Reverb) keeps Hear, Hide, More and the bin in its row too (CONTROL: today’s m6r head put back at 1280 fails the probe, and with the look off the head has no Hide and the rule is not drawn)', { item: '1255', budgetMs: 150000 }, async function () {
-    const E = editor1255, H = home1255, M = m6h1255, bad = [], was = await E.enter(), o = { layer: null, audio: null };
-    const pick = async function (type) {
-      o.layer.effects.forEach(function (f) { f._expanded = f.type === type; });
-      FM.inspector.openCategory('effects'); FM.inspector.refresh(); await sleep(250);
-      if (FM.inspector._full) FM.inspector._full.settle();
-      await sleep(50);
+  test('1326 · m6r3 · an open effect’s head never breaks a word and keeps every control in its row: under the new look at 720, 900, 1100, 1280 and 1440 px wide, in Dark and in Light, with Compressor (over Reverb), Displacement Map, Gaussian Blur and the library’s longest name (found: the longest label the browser offers) each open in the Full editor, no word of its name or its tag lies on two lines, the grip, the chevron, Hide, More and the bin are inside the head, whole and the top thing at their middle, the words clear of them, the name a whole size never under 12 px, the largest from its own down to 12 at which its longest word fits the line it has, and from 200 px of card the head is one line at the board’s 34 px pitch, at 1280 and 1440 every one of them; Compressor’s Hear is the first row of its settings (CONTROL: today’s head put back on Compressor at 1280 draws Compressor broken inside its word; with the look off the head is as it was; the Simple editor’s open effect is not laid out by its card)', { item: '1326', budgetMs: 240000 }, async function () {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null, audio: null };
+    const choose = async function (L) { FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(200); };
+    const show = async function (L, type, audio) {
+      (audio ? L.audioFx : L.effects).forEach(function (f) { f._expanded = f.type === type; });
+      FM.inspector.openCategory(audio ? 'audiofx' : 'effects'); FM.inspector.refresh(); await sleep(250);
+      return T.settle();
     };
     try {
-      o.layer = hb2Layer('M6r head probe 1255', 0, 4);
-      const blur = FM.fxRegistry.makeInstance('blur'), shadow = FM.fxRegistry.makeInstance('dropshadow');
-      if (!blur || !shadow) throw new Error('setup: the registry made no Gaussian Blur or no Drop Shadow');
-      o.layer.effects = [blur, shadow];
-      FM.scene.layers.push(o.layer); FM.refreshAll();
-      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
-      for (const size of [[1280, 800], [1440, 900]]) {
+      /* the library's longest name: the longest label of every effect the browser offers, a picture's or a sound's */
+      const lib = FM.fxRegistry.all().map(function (e) { return { id: e.id, label: e.label, audio: false }; })
+        .concat(FM.audioFxRegistry.all().map(function (d) { return { id: d.type, label: d.label, audio: true }; }));
+      const longest = lib.reduce(function (a, b) { return b.label.length > a.label.length ? b : a; });
+      const vis = [['displacemap', 'Displacement Map'], ['blur', 'Gaussian Blur']].concat(longest.audio ? [] : [[longest.id, longest.label]]);
+      const aud = [['compressor', 'Compressor']].concat(longest.audio ? [[longest.id, longest.label]] : []);
+      o.layer = hb2Layer('M6r3 head probe 1326', 0, 4);
+      o.layer.effects = vis.map(function (v) { return FM.fxRegistry.makeInstance(v[0]); });
+      o.audio = FM.makeLayer('video', { name: 'M6r3 audio head probe 1326' }); o.audio.start = 0; o.audio.duration = 4;
+      o.audio.audioFx = aud.map(function (a) { return FM.audioFxRegistry.makeInstance(a[0]); }).concat([FM.audioFxRegistry.makeInstance('reverb')]);
+      if (o.layer.effects.some(function (f) { return !f; }) || o.audio.audioFx.some(function (f) { return !f; })) throw new Error('setup: a registry made no effect for one of ' + vis.concat(aud).map(function (v) { return v[1]; }).join(', ') + ' and Reverb');
+      FM.scene.layers.push(o.layer, o.audio); FM.refreshAll();
+      for (const size of T.SIZES) {
         await atSize921(size[0], size[1], async function () {
           for (const lk of ['cutline', 'light']) {
             await H.setLook(lk); await sleep(150);
-            for (const f of [['blur', 'Gaussian Blur'], ['dropshadow', 'Drop Shadow']]) {
-              await pick(f[0]);
-              M.lay(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', ' + f[1] + ' open: ', bad, true, f[1]);
+            for (const L of [o.layer, o.audio]) {
+              const audio = L === o.audio;
+              await choose(L);
+              for (const f of (audio ? aud : vis)) {
+                const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', ' + hb2Say(f[1]) + ' open: ', h = await show(L, f[0], audio);
+                if (!h.row) { bad.push(who + h.count + ' open effects in the panel, not one'); continue; }
+                const nm = String(h.name ? h.name.textContent : '').trim();
+                if (nm !== f[1]) bad.push(who + 'the open effect is ' + hb2Say(nm) + ', not ' + hb2Say(f[1]));
+                const lines = T.check(who, bad, h, audio);
+                if (size[0] >= 1280 && lines !== 'one') bad.push(who + 'the head is not one line');
+              }
             }
           }
-          if (size[0] !== 1280) return;
-          /* CONTROL: today's m6r head (the rule taken out of the sheet) at 1280 in Dark with Gaussian Blur open fails the probe */
-          await H.setLook('cutline'); await sleep(150); await pick('blur');
-          const taken = M.pull(), old = [];
-          try {
-            if (!taken.length) throw new Error('setup: the look’s sheet holds no rule keeping the open head’s controls in its row, so there is nothing to take out');
-            await sleep(60); M.lay('', old, true, 'Gaussian Blur');
-          } finally { M.put(taken); }
-          await sleep(60);
-          if (!old.length) throw new Error('CONTROL: with today’s m6r head put back at 1280 the probe passes Gaussian Blur’s open head');
-          /* CONTROL: the look off, no Hide in the head and its bin in the head's own flow */
-          await H.setLook(''); await sleep(150); await pick('blur');
-          const h = M.heads()[0], pos = h && h.parts.bin ? getComputedStyle(h.parts.bin).position : 'none';
-          if (!h || h.parts.Hide || pos !== 'static') throw new Error('CONTROL: with the look off at 1280 the open head ' + (!h ? 'is not there' : (h.parts.Hide ? 'has the Hide' : 'has its bin ' + pos + ', not in its flow')));
         });
       }
-      /* an audio effect's open head: Compressor open over Reverb on a video layer of its own, the panel on its audio effects, in Dark */
-      o.audio = FM.makeLayer('video', { name: 'M6r audio head probe 1255' }); o.audio.start = 0; o.audio.duration = 4;
-      o.audio.audioFx = ['compressor', 'reverb'].map(function (id) { return FM.audioFxRegistry.makeInstance(id); }).filter(Boolean);
-      if (o.audio.audioFx.length !== 2) throw new Error('setup: the audio registry made ' + o.audio.audioFx.length + ' of Compressor and Reverb');
-      o.audio.audioFx[0]._expanded = true;
-      FM.scene.layers.push(o.audio); FM.selectMode = false; FM.selectLayer(o.audio.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
-      for (const size of [[1280, 800], [1440, 900]]) {
-        await atSize921(size[0], size[1], async function () {
-          await H.setLook('cutline'); await sleep(150);
-          FM.inspector.openCategory('audiofx'); FM.inspector.refresh(); await sleep(300);
-          const h = M.lay('Dark at ' + size[0] + ' × ' + size[1] + ', Compressor open: ', bad, false, 'Compressor');
-          if (h && !h.parts.Hear) bad.push('Dark at ' + size[0] + ' × ' + size[1] + ': Compressor’s open head has no Hear');
+      await atSize921(1280, 800, async function () {
+        /* CONTROL: today's head put back on the open Compressor in Dark (the mark taken off, the name at its own size, Hear back in the
+           head before Hide with its word gone, its row taken out): the probe sees Compressor broken inside its word, as he reported */
+        await H.setLook('cutline'); await sleep(150); await choose(o.audio);
+        const h = await show(o.audio, 'compressor', true), hear = h.row ? h.row.querySelector('.fx-hear-row > .fx-hear') : null;
+        if (!h.row || !hear || !h.parts.Hide) throw new Error('setup: Dark at 1280 × 800: the open Compressor has ' + (!h.row ? 'no card' : (!hear ? 'no Hear in its settings' : 'no Hide')) + ', so today’s head cannot be put back');
+        h.row.classList.remove('fx-m6r3', 'fx-m6r3-own'); h.name.style.fontSize = '';
+        const word = hear.querySelector('.fx-hear-w'), hrow = hear.parentNode;
+        if (word) word.remove();
+        h.head.insertBefore(hear, h.parts.Hide); hrow.remove();
+        await sleep(80);
+        const br = T.broken(h.name);
+        FM.inspector.refresh(); await T.settle();
+        if (br.indexOf('Compressor') < 0) throw new Error('CONTROL: today’s head put back on Compressor at 1280 × 800 draws it whole' + (br.length ? ' (' + br.map(hb2Say).join(', ') + ' broken)' : '') + ', so the probe cannot see the break he reported');
+        /* CONTROL: with the look off the head is as it was: not laid out by its card (no container, no size of its own), no Hide, the
+           bin in the head's own flow, and Compressor's Hear in its head, its mark alone */
+        await H.setLook(''); await sleep(150);
+        const asWas = function (hh, what) {
+          const why = !hh.row ? 'is not there' : (hh.row.classList.contains('fx-m6r3') ? 'is marked to follow its card' : (getComputedStyle(hh.row).containerType !== 'normal' ? 'is a container'
+            : (hh.name && hh.name.style.fontSize ? 'has its name sized ' + hh.name.style.fontSize : (hh.parts.Hide ? 'has the Hide' : (hh.parts.bin && getComputedStyle(hh.parts.bin).position !== 'static' ? 'has its bin out of the head’s flow' : '')))));
+          if (why) throw new Error('CONTROL: with the look off at 1280 × 800 the open ' + what + ' ' + why);
+          return hh;
+        };
+        const hc = asWas(await show(o.audio, 'compressor', true), 'Compressor'), ih = hc.head.querySelector(':scope > .fx-hear');
+        if (!ih || String(ih.textContent || '').trim() || (hc.body && hc.body.querySelector('.fx-hear-row'))) throw new Error('CONTROL: with the look off at 1280 × 800 the open Compressor’s Hear is ' + (!ih ? 'not in its head' : 'not its mark alone in its head'));
+        await choose(o.layer);
+        asWas(await show(o.layer, 'blur', false), 'Gaussian Blur');
+        /* …and the Simple editor's open effect under the look is not laid out by its card (r69's head is its own) */
+        await H.setLook('cutline'); await sleep(150);
+        await s4InSimple(async function (v) {
+          const fx = FM.fxRegistry.makeInstance('dropshadow'); fx._expanded = true; v.c2.effects = [fx];
+          const card = s4Card('Effects');
+          if (card) card.click(); else FM.inspector.openCategory('effects');
+          FM.inspector.refresh(); await v.sleep(300);
+          const rs = document.querySelector('#inspector .fx-row.fx-open'), ns = rs ? rs.querySelector(':scope > .fx-swipe-wrap > .fx-head > .fx-name') : null;
+          if (!rs) throw new Error('setup: Dark at 1280 × 800: no effect opened in the Simple editor’s inspector');
+          if (rs.classList.contains('fx-m6r3') || getComputedStyle(rs).containerType !== 'normal' || (ns && ns.style.fontSize)) bad.push('Dark at 1280 × 800, the Simple editor: its open Drop Shadow is laid out by its card');
         });
-      }
+      });
     } finally {
       for (const L of [o.layer, o.audio]) { try { if (L) { const i = FM.scene.layers.findIndex(function (l) { return l.id === L.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {} }
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1326 · m6r3 · a name no size down to 12 px can hold on the head’s one line takes the line to itself: under the new look at 720, 900, 1100, 1280 and 1440 px wide, in Dark and in Light, an open filter of his own named one long made up word (wider at 12 px than the room between the chevron and Hide, narrower than the line beside the chevron) is drawn as option B’s two lines, its name over its controls, the word whole on its line at the largest whole size from its own down to 12 px that line holds, never under 12, every control inside the head (CONTROL: the same filter named Glow is one line, and with the look off its card is not laid out by its width)', { item: '1326', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null };
+    const SRC = 'Grandmothersoldsuperwidecinematicfilmlookwithwarmhalationandgentlegrainfromthecountrysideatduskandmore';
+    try {
+      const box = FM.fxRegistry.makeInstance('filter'), kid = FM.fxRegistry.makeInstance('tint');
+      if (!box || !kid) throw new Error('setup: the registry made no filter or no Tint');
+      box.name = 'Glow'; box.effects = [kid]; box._expanded = true;
+      o.layer = hb2Layer('M6r3 long name probe 1326', 0, 4); o.layer.effects = [box];
+      FM.scene.layers.push(o.layer); FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      const build = async function () { FM.inspector.openCategory('effects'); FM.inspector.refresh(); await sleep(250); return T.settle(); };
+      for (const size of T.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            box.name = 'Glow';
+            let h = await build();
+            if (!h.row || !h.name || !h.name.firstChild) throw new Error('setup: ' + who + 'the open filter has no card or no name');
+            /* CONTROL: named Glow it is one line */
+            const c = [];
+            if (T.check('', c, h) !== 'one') bad.push('CONTROL: ' + who + 'the filter named Glow is not one line' + (c.length ? ' (' + c.join(' · ') + ')' : ''));
+            /* the made up word: the shortest run of SRC whose width at 12 px, measured in the name where it is drawn, is more than 1.04
+               times the one line's room (the board's numbers: the head less 36 and 106 px; no grip, the filter is alone on its layer) */
+            const hw = h.head.getBoundingClientRect().width, room1 = hw - 36 - 106, t = h.name.firstChild, keep = t.data;
+            let word = '';
+            try { for (let n = 6; n <= SRC.length && !word; n++) { t.data = SRC.slice(0, n); if (T.widest(h.name, 12) > room1 * 1.04) word = SRC.slice(0, n); } }
+            finally { t.data = keep; }
+            if (!word) throw new Error('setup: ' + who + 'no run of the made up word is wider than ' + (room1 * 1.04).toFixed(1) + ' px at 12 px');
+            box.name = word;
+            h = await build();
+            const w12 = h.name ? T.widest(h.name, 12) : 0, hw2 = h.head ? h.head.getBoundingClientRect().width : hw, r1 = hw2 - 36 - 106, r2 = hw2 - 52;
+            if (!(w12 > r1 + 0.1 && w12 + 0.1 <= r2)) throw new Error('setup: ' + who + 'the made up word is ' + w12.toFixed(1) + ' px at 12 px, not between the one line’s room ' + r1.toFixed(1) + ' and its own line’s ' + r2.toFixed(1));
+            if (T.check(who + 'the filter named ' + word + ': ', bad, h) !== 'two') bad.push(who + 'the filter named ' + word + ' is not its name over its controls');
+          }
+        });
+      }
+      /* CONTROL: with the look off the filter's card is not laid out by its width */
+      await atSize921(1280, 800, async function () {
+        await H.setLook(''); await sleep(150);
+        const h = await build();
+        if (!h.row || h.row.classList.contains('fx-m6r3') || getComputedStyle(h.row).containerType !== 'normal' || (h.name && h.name.style.fontSize)) throw new Error('CONTROL: with the look off at 1280 × 800 the open filter’s card is laid out by its width');
+      });
+    } finally {
+      try { if (o.layer) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.layer.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1326 · m6r3 · the head follows its card’s own width, not the window’s: under the new look at 1440 × 900, in Dark and in Light, with the window as it was, an open Tint’s card held at 190 px by its own style draws its name over its controls, whole, every control inside the head, and an open Displacement Map’s card held 8 px narrower than its name’s longest word needs at its own size on the one line has its name fitted again, a whole size smaller, still one line at the board’s pitch (CONTROL: each card at its own width is one line, and with the look off a card held at 190 px is no container and keeps its name’s size)', { item: '1326', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { a: null, b: null };
+    try {
+      const tint = FM.fxRegistry.makeInstance('tint'), disp = FM.fxRegistry.makeInstance('displacemap');
+      if (!tint || !disp) throw new Error('setup: the registry made no Tint or no Displacement Map');
+      tint._expanded = true; disp._expanded = true;
+      o.a = hb2Layer('M6r3 card width probe 1326', 0, 4); o.a.effects = [tint];
+      o.b = hb2Layer('M6r3 card fit probe 1326', 0, 4); o.b.effects = [disp];
+      FM.scene.layers.push(o.a, o.b);
+      const show = async function (L) { FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(200); FM.inspector.openCategory('effects'); FM.inspector.refresh(); await sleep(250); return T.settle(); };
+      const hold = async function (h, px) { h.row.style.width = px + 'px'; await sleep(80); return T.settle(); };
+      await atSize921(1440, 900, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          const who = E.who(lk) + ' at 1440 × 900, ', iw = window.innerWidth;
+          let h = await show(o.a);
+          if (!h.row) throw new Error('setup: ' + who + 'no open Tint');
+          if (T.check(who + 'Tint at its own width: ', bad, h) !== 'one') bad.push('CONTROL: ' + who + 'Tint at its own width is not one line');
+          h = await hold(h, 190);
+          const w = h.row ? h.row.getBoundingClientRect().width : 0;
+          if (Math.abs(w - 190) > 0.5 || window.innerWidth !== iw) throw new Error('setup: ' + who + 'Tint’s card is ' + w.toFixed(1) + ' px in a window ' + window.innerWidth + ' px wide, not held at 190 in the window as it was');
+          if (T.check(who + 'Tint’s card held at 190 px: ', bad, h) !== 'two') bad.push(who + 'Tint’s card held at 190 px is not its name over its controls');
+          h.row.style.width = '';
+          h = await show(o.b);
+          if (!h.row || !h.name) throw new Error('setup: ' + who + 'no open Displacement Map');
+          if (T.check(who + 'Displacement Map at its own width: ', bad, h) !== 'one') bad.push('CONTROL: ' + who + 'Displacement Map at its own width is not one line');
+          /* held 8 px narrower than the one line needs for its longest word at its own size: the word, the 36 and 106 px of ends, and the
+             card's own edges */
+          const cs = getComputedStyle(h.row), own = T.own(h.name), need = T.widest(h.name, own), size0 = parseFloat(getComputedStyle(h.name).fontSize);
+          const px = Math.ceil(need + 36 + 106 + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth) - 8);
+          h = await hold(h, px);
+          if (!h.row || Math.abs(h.row.getBoundingClientRect().width - px) > 0.5 || window.innerWidth !== iw) throw new Error('setup: ' + who + 'Displacement Map’s card is not held at ' + px + ' px in the window as it was');
+          if (T.check(who + 'Displacement Map’s card held at ' + px + ' px: ', bad, h) !== 'one') bad.push(who + 'Displacement Map’s card held at ' + px + ' px is not one line');
+          const now = parseFloat(getComputedStyle(h.name).fontSize);
+          if (!(now < size0 - 0.5)) bad.push(who + 'Displacement Map’s name is still ' + now + ' px with its card held at ' + px + ' px, where its longest word needs ' + need.toFixed(1) + ' px at ' + own);
+          h.row.style.width = '';
+        }
+      });
+      /* CONTROL: with the look off a card held at 190 px is no container, and its name keeps its size */
+      await atSize921(1440, 900, async function () {
+        await H.setLook(''); await sleep(150);
+        let h = await show(o.a);
+        const fs0 = h.name ? getComputedStyle(h.name).fontSize : '';
+        if (!h.row) throw new Error('setup: with the look off at 1440 × 900 no open Tint');
+        h = await hold(h, 190);
+        const why = !h.row ? 'is not there' : (getComputedStyle(h.row).containerType !== 'normal' ? 'is a container' : (h.row.classList.contains('fx-m6r3') ? 'is marked to follow its card'
+          : (getComputedStyle(h.name).fontSize !== fs0 || h.name.style.fontSize ? 'has its name sized ' + getComputedStyle(h.name).fontSize + ', not ' + fs0 : '')));
+        if (h.row) h.row.style.width = '';
+        if (why) throw new Error('CONTROL: with the look off at 1440 × 900 Tint’s card held at 190 px ' + why);
+      });
+    } finally {
+      for (const L of [o.a, o.b]) { try { if (L) { const i = FM.scene.layers.findIndex(function (l) { return l.id === L.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {} }
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1326 · m6r3 · Hear is the first row of an open audio effect’s settings: under the new look at 1280 × 800, in Dark and in Light, an open Compressor’s Hear is a 28 px pill over its settings, not in its head, reading Hear; a click on it plays the song through the effect and it reads Stop, lit; a click on Stop stops it and it reads Hear again (CONTROL: with the look off Hear is in the head, its mark alone)', { item: '1326', budgetMs: 90000 }, async function () {
+    /* isolation: b3OpenAudioFx makes a song with a media record of its own; isoKeep puts back what it found */
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), saved = FM.scene, reg = FM.audioFxRegistry;
+    try {
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          const who = E.who(lk) + ' at 1280 × 800: ';
+          await b3OpenAudioFx([reg.makeInstance('compressor'), reg.makeInstance('reverb')], 0);
+          /* the pill: the first row of the settings, not in the head, 28 px tall with round ends, inside the card under its head, the top
+             thing at its middle, reading WORD, lit while it plays */
+          const pill = function (h, word, lit) {
+            if (!h.row || !h.hear || !h.head) { bad.push(who + 'the open Compressor has no Hear'); return false; }
+            const first = h.body ? h.body.firstElementChild : null, b = h.hear.getBoundingClientRect(), cs = getComputedStyle(h.hear), cr = h.row.getBoundingClientRect(), hr = h.head.getBoundingClientRect();
+            const at = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2), said = String(h.hear.textContent || '').trim();
+            if (h.head.querySelector(':scope > .fx-hear')) bad.push(who + 'Hear is in the head');
+            if (!first || !first.contains(h.hear)) bad.push(who + 'Hear is not the first row of the settings');
+            if (said !== word) bad.push(who + 'Hear reads ' + hb2Say(said) + ', not ' + word);
+            if (h.hear.classList.contains('on') !== lit) bad.push(who + 'Hear is ' + (lit ? 'not lit' : 'lit') + ' while it reads ' + hb2Say(said));
+            if (!(Math.abs(b.height - 28) <= 0.5 && parseFloat(cs.borderTopLeftRadius) >= b.height / 2 - 0.5)) bad.push(who + 'Hear is ' + H.px(b) + ' with ' + cs.borderTopLeftRadius + ' corners, not a 28 px pill');
+            if (!(b.left >= cr.left - 0.5 && b.right <= cr.right + 0.5 && b.top >= hr.bottom - 0.5)) bad.push(who + 'Hear ' + H.px(b) + ' is not inside its card ' + H.px(cr) + ' under its head');
+            if (!(at && (at === h.hear || h.hear.contains(at)))) bad.push(who + 'Hear is not the top thing at its middle');
+            return true;
+          };
+          let h = await T.settle();
+          if (!pill(h, 'Hear', false)) continue;
+          h.hear.click();
+          let on = false;
+          for (let i = 0; i < 30 && !on; i++) { await sleep(80); on = !!FM.audioFxLive.auditioning(); }
+          if (!on) { bad.push(who + 'a click on Hear played nothing'); continue; }
+          h = await T.settle();
+          if (!pill(h, 'Stop', true)) continue;
+          h.hear.click();
+          let off = false;
+          for (let i = 0; i < 30 && !off; i++) { await sleep(80); off = !FM.audioFxLive.auditioning(); }
+          if (!off) bad.push(who + 'a click on Stop left it playing');
+          h = await T.settle(); pill(h, 'Hear', false);
+          try { FM.audioFxLive.stopAudition(); } catch (e) {}
+        }
+        /* CONTROL: with the look off Hear is in the head, its mark alone, with no row of its own */
+        await H.setLook(''); await sleep(150);
+        await b3OpenAudioFx([reg.makeInstance('compressor'), reg.makeInstance('reverb')], 0);
+        const h = await T.settle(), ih = h.head ? h.head.querySelector(':scope > .fx-hear') : null;
+        if (!ih || String(ih.textContent || '').trim() || (h.body && h.body.querySelector('.fx-hear-row'))) throw new Error('CONTROL: with the look off at 1280 × 800 the open Compressor’s Hear is ' + (!ih ? 'not in its head' : 'not its mark alone in its head'));
+      });
+    } finally {
+      try { FM.audioFxLive.stopAudition(); } catch (e) {}
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  test('1326 · m6r3 · an open card built again six times keeps one observer of its width: under the new look at 1280 × 800, in Dark, the Full editor’s open Gaussian Blur with the panel built again six times leaves exactly one live observer of a card’s width, on the open card on the page, every card built away released (CONTROL: with the look off the six builds observe no card)', { item: '1326', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null }, RO = window.ResizeObserver, made = [];
+    /* every observer made while the panel is built again: whether it observed a card, what it observes now, whether it was let go */
+    class Counted extends RO {
+      constructor(cb) { super(cb); this.card = false; this.seen = []; this.off = false; made.push(this); }
+      observe(t, opt) { if (t && t.classList && t.classList.contains('fx-row')) this.card = true; this.seen.push(t); return super.observe(t, opt); }
+      unobserve(t) { this.seen = this.seen.filter(function (x) { return x !== t; }); return super.unobserve(t); }
+      disconnect() { this.off = true; this.seen = []; return super.disconnect(); }
+    }
+    try {
+      const blur = FM.fxRegistry.makeInstance('blur');
+      if (!blur) throw new Error('setup: the registry made no Gaussian Blur');
+      blur._expanded = true;
+      o.layer = hb2Layer('M6r3 observer probe 1326', 0, 4); o.layer.effects = [blur];
+      FM.scene.layers.push(o.layer); FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(200);
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['', 'cutline']) {
+          await H.setLook(lk); await sleep(150);
+          FM.inspector.openCategory('effects'); FM.inspector.refresh(); await sleep(250); await T.settle();
+          made.length = 0; window.ResizeObserver = Counted;
+          try { for (let i = 0; i < 6; i++) { FM.inspector.refresh(); await sleep(150); } await T.settle(); await sleep(300); }
+          finally { window.ResizeObserver = RO; }
+          const h = T.open(), all = made.filter(function (m) { return m.card; }), live = all.filter(function (m) { return !m.off; });
+          if (!lk) { if (all.length) throw new Error('CONTROL: with the look off at 1280 × 800 the six builds made ' + all.length + ' observers of a card'); continue; }
+          if (!h.row) { bad.push('Dark at 1280 × 800: no open card after six builds'); continue; }
+          if (all.length < 6) throw new Error('setup: Dark at 1280 × 800: six builds made ' + all.length + ' observers of a card, so the open card was not built six times');
+          const gone = live.filter(function (m) { return !m.seen.some(function (t) { return t.isConnected; }); }).length;
+          if (live.length !== 1 || live[0].seen.indexOf(h.row) < 0) bad.push('Dark at 1280 × 800: after six builds ' + live.length + ' observers of a card are live, ' + gone + ' of them on cards no longer on the page, not one on the open card');
+        }
+      });
+    } finally {
+      window.ResizeObserver = RO;
+      try { if (o.layer) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.layer.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1326 a's review (11 Dec): a card that was not on the page when the microtask after its build ran was never watched, so a panel
+     put on the page later kept its open card's name at the card's own size. The probe builds the panel and, in the same task, takes
+     its open card off the page before that microtask runs, then puts it back where it was two frames later. */
+  test('1326 · m6r3 · a card not on the page when its panel is built is fitted once it is put there: under the new look at 720 × 800 and 1280 × 800, in Dark, the Full editor’s open Displacement Map, its card taken off the page as the panel is built and put back two frames later, is fitted to the width it is drawn at, its name whole, a whole size never under 12 px, the largest from its own down to 12 at which its longest word fits the line it has, every control inside its head, and fitted again when its card is then held at 190 px, its name over its controls (CONTROL: off the page the card is not fitted; with the look off the card taken off and put back is no container and its name has no size of its own)', { item: '1326', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null };
+    /* the panel built again, its open card taken off the page in the same task and put back where it was two frames later; returns
+       the card and whether it was fitted while it was off the page */
+    const away = async function (who) {
+      FM.inspector.refresh();
+      const h = T.open();
+      if (!h.row) throw new Error('setup: ' + who + h.count + ' open effects in the panel as it is built, not one');
+      const card = h.row, name = h.name, spot = document.createComment('');
+      card.replaceWith(spot);
+      await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+      await sleep(80);
+      const fitted = !!card._m6r3 || !!(name && name.style.fontSize);
+      if (!spot.isConnected) throw new Error('setup: ' + who + 'the panel was built again while its open card was off the page');
+      spot.replaceWith(card);
+      return { card: card, fitted: fitted };
+    };
+    try {
+      const disp = FM.fxRegistry.makeInstance('displacemap');
+      if (!disp) throw new Error('setup: the registry made no Displacement Map');
+      disp._expanded = true;
+      o.layer = hb2Layer('M6r3 off the page probe 1326', 0, 4); o.layer.effects = [disp];
+      FM.scene.layers.push(o.layer); FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(200);
+      for (const size of [[720, 800], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          const who = E.who('cutline') + ' at ' + size[0] + ' × ' + size[1] + ': ';
+          FM.inspector.openCategory('effects'); await sleep(250); await T.settle();
+          const a = await away(who);
+          if (a.fitted) throw new Error('CONTROL: ' + who + 'the open Displacement Map was fitted while its card was off the page, so the card was on the page when its panel was built');
+          let h = await T.settle();
+          if (h.row !== a.card) throw new Error('setup: ' + who + 'the open card in the panel is not the card put back');
+          T.check(who + 'the card put back on the page: ', bad, h);
+          h.row.style.width = '190px'; await sleep(80);
+          h = await T.settle();
+          if (!h.row || Math.abs(h.row.getBoundingClientRect().width - 190) > 0.5) throw new Error('setup: ' + who + 'the card put back is not held at 190 px');
+          if (T.check(who + 'the card put back, held at 190 px: ', bad, h) !== 'two') bad.push(who + 'the card put back, held at 190 px, is not its name over its controls');
+          h.row.style.width = '';
+        });
+      }
+      /* CONTROL: with the look off the card taken off the page and put back is no container, and its name has no size of its own */
+      await atSize921(1280, 800, async function () {
+        await H.setLook(''); await sleep(150);
+        FM.inspector.openCategory('effects'); await sleep(250); await T.settle();
+        const a = await away('with the look off at 1280 × 800: '), h = await T.settle();
+        const why = h.row !== a.card ? 'is not the card in the panel' : (h.row.classList.contains('fx-m6r3') ? 'is marked to follow its card' : (getComputedStyle(h.row).containerType !== 'normal' ? 'is a container'
+          : (h.name && h.name.style.fontSize ? 'has its name sized ' + h.name.style.fontSize : '')));
+        if (why) throw new Error('CONTROL: with the look off at 1280 × 800 the open Displacement Map taken off the page and put back ' + why);
+      });
+    } finally {
+      try { if (o.layer) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.layer.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
       try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
       await E.leave(was);
     }
@@ -235207,6 +235570,1901 @@
         });
       }
     } finally { hb2Restore(keep); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 AUD3: THE SOUND PADS (MSX2), RECORD ON THE TIMELINE (MRV2) AND THE AUDIO REACT GRAPH (MAR2), 1255-PICKS rows 175 to 177 ═══
+   * Each is built only under the look in the Full editor (FM._fullLook). Every test reads the surface at the boards' sizes in Dark
+   * and in Light, and carries two CONTROLS: the look off opens today's sheet (which the probe must tell apart), and today's drawing
+   * put back under the look by a stylesheet must fail the probe. The last test reads the Simple editor, which keeps today's. */
+  const aud1255 = {
+    INK: {
+      cutline: { s1: 'rgb(27, 26, 24)', s2: 'rgb(35, 33, 32)', t1: 'rgb(245, 240, 232)', accent: 'rgb(255, 90, 54)', dial: 'rgb(110, 102, 93)' },
+      light: { s1: 'rgb(255, 252, 246)', s2: 'rgb(248, 243, 234)', t1: 'rgb(30, 26, 21)', accent: 'rgb(198, 60, 27)', dial: 'rgb(155, 143, 128)' },
+    },
+    seen: function (n) { return !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden'; },
+    // the layout viewport a fixed box is laid in (innerWidth / innerHeight can lag a frame behind a resized test frame)
+    vw: function () { return document.documentElement.clientWidth; },
+    vh: function () { return document.documentElement.clientHeight; },
+    // the first section with at least N pads (a Favourites section from an earlier test may hold fewer)
+    grid: function (S, n) { return Array.from(S.querySelectorAll('.msx-pads')).find(function (g) { return g.children.length >= n; }) || null; },
+    near: function (a, b, tol) { return Math.abs(a - b) <= (tol == null ? 1 : tol); },
+    css: function (text) { const st = document.createElement('style'); st.textContent = text; document.head.appendChild(st); return st; },
+    until: async function (cond, ms, what) { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) throw new Error('setup: ' + what + ' never came'); await sleep(40); } },
+    // a key pressed with nothing focused: it starts at the body, so a window listener in the capture phase can keep it from the editor
+    key: function (k) { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k === ' ' ? 'Space' : k, bubbles: true, cancelable: true })); },
+    // a clip whose sound is four seconds of beats (a loud 80 ms every half second over a quiet bed), held on its media record
+    beatLayer: function (name) {
+      const L = FM.makeLayer('video', { name: name, duration: 4 });
+      const sr = 22050, n = sr * 4, ab = new AudioBuffer({ length: n, sampleRate: sr, numberOfChannels: 1 }), d = ab.getChannelData(0);
+      for (let i = 0; i < n; i++) { const t = i / sr; d[i] = Math.sin(2 * Math.PI * 110 * t) * ((t % 0.5) < 0.08 ? 0.8 : 0.05); }
+      FM.media.set(L.id, { kind: 'video', el: document.createElement('video'), width: 0, height: 0, duration: 4, audioBuffer: ab });
+      return L;
+    },
+    shut: function () {
+      try { if (FM.sfx) FM.sfx.close(); } catch (e) {}
+      try { if (FM.closeAudioReactSheet) FM.closeAudioReactSheet(); } catch (e) {}
+      try { if (FM.voiceRec && FM.voiceRec.isOpen()) FM.voiceRec.close(); } catch (e) {}
+      try { if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); } catch (e) {}
+    },
+  };
+
+  /* MSX2 on a phone (menus2/MSX2-dark-phone, MSX-REC-light-phone) */
+  test('1255 AUD3 · Sound effects on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, is MSX2’s sheet of sound pads: from the sheet line to the foot with its grab, the title with the count of every sound, a chip for each category, the pads three across at least 92 px tall each with its whole name, its sixteen bars and its length, and a tap on a pad plays it and fills the dock with its name, star, options and Add (CONTROL: the look off opens today’s sheet, and today’s rows put back under the look fail the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const probe = function (who, ink, into) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('msx-sheet');
+      if (!S) { say('Sound effects opened no pad sheet'); return; }
+      const r = S.getBoundingClientRect(), line = FM.mobile && FM.mobile.sheetLine ? FM.mobile.sheetLine() : 0;
+      if (line > 0 && !A.near(r.top, line, 1.5)) say('the sheet starts at ' + r.top.toFixed(1) + ', not at the sheet line ' + line);
+      if (!A.near(r.bottom, A.vh(), 1.5) || !A.near(r.left, 0, 0.5) || !A.near(r.right, A.vw(), 0.5)) say('the sheet is ' + H.px(r) + ', not the full width down to the foot');
+      if (getComputedStyle(S).backgroundColor !== ink.s1) say('the sheet is ' + getComputedStyle(S).backgroundColor + ', not the first surface');
+      const g = S.querySelector('.msx-grab'), gr = g && g.getBoundingClientRect();
+      if (!gr || !A.near(gr.width, 36) || !A.near(gr.height, 4)) say('no 36 by 4 grab line');
+      /* at its opening, before a pad is tapped, the pads fill the dock's place: no dock, and no band of nothing at the foot */
+      const dk = S.querySelector('.msx-dock'), ls = S.querySelector('.msx-list');
+      if (A.seen(dk) || !ls || !A.near(ls.getBoundingClientRect().bottom, r.bottom, 1)) say('at its opening the pads do not reach the foot (' + (A.seen(dk) ? 'a dock shows' : 'the list ends at ' + (ls ? ls.getBoundingClientRect().bottom.toFixed(1) : 'nothing')) + ')');
+      const t = S.querySelector('.msx-title'), c = S.querySelector('.msx-count');
+      if (!t || !/^Sound effects/.test(t.textContent) || !c || c.textContent !== String(FM.sfx.list().length)) say('the title is ' + E.q(t ? t.textContent : 'none') + ', not Sound effects with the count of every sound');
+      const chips = Array.from(S.querySelectorAll('.msx-chip')), want = FM.sfx.categories().length + (FM.sfx.favs().length ? 1 : 0);
+      if (chips.length !== want || !A.seen(chips[0]) || !A.near(chips[0].getBoundingClientRect().height, 34)) say(chips.length + ' chips (want ' + want + ', 34 px tall, in sight)');
+      const grid = A.grid(S, 4), ps = grid ? Array.from(grid.children) : [];
+      if (ps.length < 4) { say('no section has four pads to read three across'); return; }
+      const R = ps.slice(0, 4).map(function (p) { return p.getBoundingClientRect(); });
+      if (!A.near(R[0].top, R[1].top) || !A.near(R[1].top, R[2].top) || !(R[0].right <= R[1].left) || !(R[1].right <= R[2].left) || !(R[3].top >= R[0].bottom)) say('the pads are not three across (' + R.map(H.px).join(' | ') + ')');
+      Array.from(S.querySelectorAll('.msx-pad')).forEach(function (p, i) {
+        const n = p.querySelector('.msx-pn'), pr = p.getBoundingClientRect();
+        if (pr.height < 91.5) say('pad ' + i + ' is ' + pr.height.toFixed(1) + ' px tall');
+        if (!n || n.scrollWidth > n.clientWidth + 1 || p.scrollHeight > p.clientHeight + 1 || getComputedStyle(n).textOverflow === 'ellipsis') say('the name ' + E.q(n ? n.textContent : '?') + ' is cut');
+        if (p.querySelectorAll('.msx-wv rect').length !== 16) say('pad ' + i + ' has ' + p.querySelectorAll('.msx-wv rect').length + ' bars, not 16');
+        const du = p.querySelector('.msx-du');
+        if (!du || !/^\d+(\.\d+)?s$/.test(du.textContent)) say('pad ' + i + ' says its length as ' + E.q(du ? du.textContent : 'nothing'));
+      });
+      if (getComputedStyle(ps[0]).backgroundColor !== ink.s2) say('a pad is ' + getComputedStyle(ps[0]).backgroundColor + ', not the second surface');
+    };
+    const tap = async function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      /* a sound long enough to still be playing when it is read (0.8 s or more), with a number among its options */
+      const S = document.getElementById('msx-sheet'), p = S && Array.from(S.querySelectorAll('.msx-pad')).find(function (x) { const d = FM.sfx.byId(x.dataset.sfxid); return d && d.dur >= 0.8 && FM.sfx.drawerFor(d).some(function (r) { return !r.c.values; }); }), def = p && FM.sfx.byId(p.dataset.sfxid);
+      if (!def) { say('no pad of a sound of 0.8 s or more with a number option to tap'); return; }
+      p.click(); await sleep(120);
+      if (FM.sfx.previewing() !== def.id) say('a tap on ' + def.name + ' did not play it (playing: ' + FM.sfx.previewing() + ')');
+      if (!p.classList.contains('on')) say('the pad being heard does not wear its ring');
+      const dock = S.querySelector('.msx-dock'), nm = dock && dock.querySelector('.msx-who > b'), add = dock && dock.querySelector('.msx-add');
+      if (!A.seen(dock) || !nm || nm.textContent !== def.name || !A.seen(add) || add.textContent !== 'Add') say('the dock does not show ' + def.name + ' with Add');
+      const more = dock && dock.querySelector('.msx-more');
+      if (more) { more.click(); await sleep(80); }
+      const opts = dock && dock.querySelector('.msx-opts');
+      if (!A.seen(opts) || !opts.querySelector('.msx-opt')) say('the options key opens no drawer of options');
+      else if (FM.sfx.drawerFor(def).some(function (r) { return !r.c.values; }) && !A.seen(opts.querySelector('.fx-scrub'))) say('a number option has no drag ruler');
+      p.click(); await sleep(80);
+      if (FM.sfx.previewing()) say('a second tap on the pad being heard did not stop it');
+    };
+    try {
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.sfx.open(); await sleep(450);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            probe(who, A.INK[lk], bad);
+            await tap(who, bad);
+            A.shut(); await sleep(120);
+          }
+          if (size[0] !== 390) return;
+          /* CONTROL · the look off opens today's sheet, and the probe reads it as not the pads */
+          await H.setLook(''); await sleep(150);
+          FM.sfx.open(); await sleep(350);
+          const off = [], today = !!document.querySelector('.sfx-card') && !document.getElementById('msx-sheet');
+          probe('', A.INK.cutline, off);
+          A.shut(); await sleep(120);
+          if (!today) throw new Error('CONTROL: with the look off Sound effects did not open today’s sheet');
+          if (!off.length) throw new Error('CONTROL: with the look off the probe still reads MSX2’s pads, so it cannot tell the two apart');
+          /* CONTROL · today's rows put back under the look: one sound to a line */
+          await H.setLook('cutline'); await sleep(150);
+          FM.sfx.open(); await sleep(450);
+          const st = A.css('#msx-sheet .msx-pads { display: block !important; } #msx-sheet .msx-pad { min-height: 44px !important; height: 44px !important; }'), old = [];
+          try { await sleep(60); probe('', A.INK.cutline, old); } finally { st.remove(); A.shut(); await sleep(120); }
+          if (!old.length) throw new Error('CONTROL: with today’s rows put back the probe finds nothing wrong');
+        });
+      }
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MSX2 keeps every function of today's sheet (rule 1): search, the star, the options, Reset and Add, through today's own code */
+  test('1255 AUD3 · the sound pads on a 390 × 844 phone in Dark keep today’s functions: the search key finds sounds as pads, the dock’s star puts a sound in Favourites first and takes it out, Pitch typed in the options drawer shortens the sound’s length on its pad and in the dock and marks the options key, Reset puts it back, and Add hands the timeline the sound with its options in its name (CONTROL: the look off opens today’s sheet, and the dock with no star fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const FAV = 'fm.sfx.fav', fav0 = localStorage.getItem(FAV);
+    const d1 = Object.getOwnPropertyDescriptor(FM, 'loadVideoFile'), d2 = Object.getOwnPropertyDescriptor(FM, 'addMediaLayer'), got = [];
+    const def = FM.sfx.byId('whoosh');
+    const len = function (o) { const s = FM.sfx.picked(def, o), dd = s.def.dur; return dd.toFixed(2).replace(/0$/, '') + 's'; };
+    const star = function (into) {
+      const S = document.getElementById('msx-sheet'), b = S && S.querySelector('.msx-dock .msx-star');
+      if (!A.seen(b)) { into.push('the dock has no star'); return null; }
+      return b;
+    };
+    try {
+      if (!def) throw new Error('setup: the Whoosh sound is gone from the catalogue');
+      localStorage.removeItem(FAV);
+      await atSize921(390, 844, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        FM.sfx.open(); await sleep(450);
+        const S = document.getElementById('msx-sheet');
+        if (!S) throw new Error('setup: Sound effects opened no pad sheet');
+        /* search */
+        S.querySelector('.msx-qbtn').click(); await sleep(80);
+        const q = S.querySelector('.msx-q');
+        if (!A.seen(q) || document.activeElement !== q) bad.push('the search key does not open a focused field');
+        q.value = 'whoosh'; q.dispatchEvent(new Event('input')); await sleep(120);
+        const want = FM.sfx.search('whoosh').map(function (d) { return d.id; }).sort().join(','), shown = Array.from(S.querySelectorAll('.msx-pad')).map(function (p) { return p.dataset.sfxid; }).sort().join(',');
+        if (!want || shown !== want) bad.push('searching whoosh shows ' + E.q(shown) + ', not ' + E.q(want));
+        q.value = ''; q.dispatchEvent(new Event('input')); await sleep(120);
+        /* the star */
+        const pad = S.querySelector('.msx-pad[data-sfxid="whoosh"]');
+        pad.click(); await sleep(150); FM.sfx.stopPreview();
+        const st0 = star(bad);
+        if (st0) {
+          st0.click(); await sleep(150);
+          const chip0 = S.querySelector('.msx-chip'), sec0 = S.querySelector('.msx-sec'), first = S.querySelector('.msx-pads .msx-pad');
+          if (!FM.sfx.isFav('whoosh') || !chip0 || chip0.textContent !== 'Favourites' || !sec0 || !/^Favourites/.test(sec0.textContent) || !first || first.dataset.sfxid !== 'whoosh' || !first.querySelector('.msx-fs')) bad.push('the star did not put Whoosh in Favourites first, with its chip and its marked pad');
+          star(bad).click(); await sleep(150);
+          if (FM.sfx.isFav('whoosh') || (S.querySelector('.msx-chip') || {}).textContent === 'Favourites') bad.push('a second press of the star left Whoosh in Favourites');
+        }
+        /* the options: Pitch typed, then Reset */
+        S.querySelector('.msx-dock .msx-more').click(); await sleep(100);
+        const reset0 = S.querySelector('.msx-reset');
+        if (!A.seen(reset0) || !reset0.disabled) bad.push('with no option changed Reset is not in the drawer, dimmed and inert');
+        const pitch = Array.from(S.querySelectorAll('.msx-oval')).find(function (i) { return i.getAttribute('aria-label') === 'Pitch'; });
+        if (!pitch) bad.push('the options drawer has no Pitch value');
+        else {
+          pitch.value = '3'; pitch.dispatchEvent(new Event('change')); await sleep(100);
+          const p2 = S.querySelector('.msx-pad[data-sfxid="whoosh"] .msx-du'), sub = S.querySelector('.msx-dock .msx-who > span'), more = S.querySelector('.msx-dock .msx-more');
+          if (!p2 || p2.textContent !== len({ pitch: 3 }) || !sub || sub.textContent.indexOf(len({ pitch: 3 })) !== 0 || !more.classList.contains('changed')) bad.push('Pitch +3 reads ' + E.q(p2 ? p2.textContent : '?') + ' and ' + E.q(sub ? sub.textContent : '?') + ', not ' + len({ pitch: 3 }) + ' with the options key marked');
+          const reset = S.querySelector('.msx-reset');
+          if (!A.seen(reset) || reset.disabled) bad.push('no Reset to press with an option set');
+          else {
+            reset.click(); await sleep(100);
+            if (S.querySelector('.msx-pad[data-sfxid="whoosh"] .msx-du').textContent !== len(null) || S.querySelector('.msx-dock .msx-more').classList.contains('changed')) bad.push('Reset did not put Whoosh back to ' + len(null));
+          }
+          /* Add, with Pitch +3: the clip is named for the sound with its options (today's add, its file and its name) */
+          const pitch2 = Array.from(S.querySelectorAll('.msx-oval')).find(function (i) { return i.getAttribute('aria-label') === 'Pitch'; });
+          pitch2.value = '3'; pitch2.dispatchEvent(new Event('change')); await sleep(80);
+          FM.loadVideoFile = async function (file) { got.push(file.name); return { name: file.name, duration: 1 }; };
+          FM.addMediaLayer = function () {};
+          S.querySelector('.msx-add').click();
+          await A.until(function () { return got.length > 0 && !document.getElementById('msx-sheet'); }, 8000, 'Add to hand over the sound and close the sheet');
+          const name = FM.sfx.picked(def, { pitch: 3 }).def.name + '.wav';
+          if (got[0] !== name) bad.push('Add handed over ' + E.q(got[0]) + ', not ' + E.q(name));
+        }
+        A.shut(); await sleep(100);
+        /* CONTROL · the look off opens today's sheet */
+        await H.setLook(''); await sleep(150);
+        FM.sfx.open(); await sleep(350);
+        const today = !!document.querySelector('.sfx-card') && !document.getElementById('msx-sheet');
+        A.shut(); await sleep(100);
+        if (!today) throw new Error('CONTROL: with the look off Sound effects did not open today’s sheet');
+        /* CONTROL · the dock with no star: the probe must miss it */
+        await H.setLook('cutline'); await sleep(150);
+        FM.sfx.open(); await sleep(450);
+        document.querySelector('#msx-sheet .msx-pad').click(); await sleep(120); FM.sfx.stopPreview();
+        const stl = A.css('#msx-sheet .msx-dock .msx-star { display: none !important; }'), old = [];
+        try { star(old); } finally { stl.remove(); A.shut(); await sleep(100); }
+        if (!old.length) throw new Error('CONTROL: with no star in the dock the probe still finds one');
+      });
+    } finally {
+      if (d1) Object.defineProperty(FM, 'loadVideoFile', d1); else delete FM.loadVideoFile;
+      if (d2) Object.defineProperty(FM, 'addMediaLayer', d2); else delete FM.addMediaLayer;
+      try { if (fav0 == null) localStorage.removeItem(FAV); else localStorage.setItem(FAV, fav0); } catch (e) {}
+      A.shut(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MSX2 on a computer (menus2/MSX-REC-dark-desk, MSX-REC-light-desk) */
+  test('1255 AUD3 · Sound effects at 1280 × 800 and 1440 × 900, in Dark and in Light, is MSX2’s left panel: the full height at the left, 46 in 100 of the window between 460 and 660 px with the stage moved right by as much, the search field in the header, the category rail, the pads three across at least 100 px tall, the options open in the dock with their drag ruler, and Esc closes it and gives the stage its place back (CONTROL: the look off opens today’s sheet, and the panel with no rail fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const app = function () { return parseFloat(getComputedStyle(document.getElementById('app')).marginLeft) || 0; };
+    const probe = function (who, ink, into) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('msx-sheet');
+      if (!S || !S.classList.contains('fxb-b4r')) { say('Sound effects opened no left panel'); return; }
+      const W = A.vw(), r = S.getBoundingClientRect(), want = Math.max(460, Math.min(660, W * 0.46));
+      if (!A.near(r.left, 0, 0.5) || !A.near(r.top, 0, 0.5) || !A.near(r.height, A.vh(), 1.5) || !A.near(r.width, want, 1.5)) say('the panel is ' + H.px(r) + ', not ' + want.toFixed(1) + ' px wide the full height at the left');
+      if (!A.near(app(), r.width, 1.5)) say('the stage moved right by ' + app().toFixed(1) + ', not the panel’s ' + r.width.toFixed(1));
+      if (getComputedStyle(S).backgroundColor !== ink.s1) say('the panel is ' + getComputedStyle(S).backgroundColor + ', not the first surface');
+      const find = S.querySelector('.msx-find'), rail = S.querySelector('.msx-rail');
+      if (!A.seen(find) || A.seen(S.querySelector('.msx-qbtn')) || A.seen(S.querySelector('.msx-chips'))) say('the search is not a field in the header, or the phone’s key and chips show');
+      const rw = Math.max(150, Math.min(184, W * 0.128)), btns = rail ? rail.querySelectorAll('.msx-rl') : [];
+      if (!A.seen(rail) || !A.near(rail.getBoundingClientRect().width, rw, 1.5) || btns.length !== FM.sfx.categories().length + (FM.sfx.favs().length ? 1 : 0)) say('no ' + rw.toFixed(1) + ' px rail with a button for each category');
+      const ps = Array.from((A.grid(S, 3) || { children: [] }).children).slice(0, 3).map(function (p) { return p.getBoundingClientRect(); });
+      if (ps.length < 3 || !A.near(ps[0].top, ps[2].top) || !(ps[0].right <= ps[1].left) || ps.some(function (b) { return b.height < 99.5; })) say('the pads are not three across at least 100 px tall');
+      /* at its opening, before a pad is clicked, the pads fill the dock's place: no dock, and no band of nothing at the foot */
+      const dk = S.querySelector('.msx-dock'), ls = S.querySelector('.msx-list');
+      if (A.seen(dk) || !ls || !A.near(ls.getBoundingClientRect().bottom, r.bottom, 1)) say('at its opening the pads do not reach the foot');
+    };
+    try {
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const m0 = app();
+            FM.sfx.open(); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            probe(who, A.INK[lk], bad);
+            const S = document.getElementById('msx-sheet'), p = S && Array.from(S.querySelectorAll('.msx-pad')).find(function (x) { const d = FM.sfx.byId(x.dataset.sfxid); return d && FM.sfx.drawerFor(d).some(function (r) { return r.key === 'pitch'; }); });
+            if (p) {
+              p.click(); await sleep(150);
+              const opts = S.querySelector('.msx-opts'), reset = S.querySelector('.msx-reset');
+              if (!A.seen(opts) || getComputedStyle(opts).display !== 'grid' || !A.seen(opts.querySelector('.fx-scrub'))) bad.push(who + 'the dock does not hold its options open with a drag ruler');
+              if (!reset || reset.parentNode !== S.querySelector('.msx-dtop') || reset.nextElementSibling !== S.querySelector('.msx-add') || !A.seen(reset) || !reset.disabled || !(parseFloat(getComputedStyle(reset).opacity) <= 0.5))
+                bad.push(who + 'Reset is not beside Add, in sight, dimmed and inert while nothing is changed');
+              FM.sfx.stopPreview();
+            } else bad.push(who + 'no pad of a sound with a Pitch');
+            A.key('Escape'); await sleep(200); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+            if (document.getElementById('msx-sheet') || !A.near(app(), m0, 1)) bad.push(who + 'Esc left the panel or the stage where they were (the stage at ' + app().toFixed(1) + ', before ' + m0.toFixed(1) + ')');
+            A.shut(); await sleep(100);
+            if (lk !== 'cutline') continue;
+            /* the look turned off while the panel is up: it goes, and the stage has its place back */
+            FM.sfx.open(); await sleep(400); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+            await H.setLook(''); await sleep(250); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+            if (document.getElementById('msx-sheet') || document.body.classList.contains('fxb-b4r-open')) bad.push(who + 'with the look turned off the panel, or its place, stays');
+            A.shut(); await sleep(100);
+          }
+          if (size[0] !== 1280) return;
+          /* CONTROL · the look off: today's sheet */
+          await H.setLook(''); await sleep(150);
+          FM.sfx.open(); await sleep(350);
+          const off = [];
+          probe('', A.INK.cutline, off);
+          A.shut(); await sleep(120);
+          if (!off.length) throw new Error('CONTROL: with the look off the probe reads a left panel');
+          /* CONTROL · the panel with no rail */
+          await H.setLook('cutline'); await sleep(150);
+          FM.sfx.open(); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+          const st = A.css('#msx-sheet .msx-rail { display: none !important; }'), old = [];
+          try { await sleep(60); probe('', A.INK.cutline, old); } finally { st.remove(); A.shut(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: with no rail the probe finds nothing wrong');
+        });
+      }
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MRV2 on a phone (menus2/MRV2-dark-phone, MRV-REC-light-phone) */
+  test('1255 AUD3 · Record voice on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, is MRV2’s recorder on the timeline: its bar exactly where the add-layer row is with the row grown to its height, Discard, the time and the 44 px vermilion key, no privacy line or how-to; recording, the take grows on the Voice lane from the playhead with its end marked; after it, play, the scrub on a track in sight, Cancel, Retake, Add to timeline and the take dashed with Lands at on it; Cancel puts the row back (CONTROL: the look off opens today’s panel, and the panel left where it was fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const row = function () { return document.querySelector('#tl-tracks .tl-addrow'); };
+    const idle = function (who, ink, into) {
+      const say = function (s) { into.push(who + s); };
+      const ov = document.getElementById('vr-overlay'), card = ov && ov.querySelector('.vr-card'), r0 = row();
+      if (!ov || !ov.classList.contains('vr2') || !card) { say('Record voice is not on the timeline'); return; }
+      const c = card.getBoundingClientRect(), tl = document.getElementById('timeline'), t = tl.getBoundingClientRect();
+      if (!r0) { say('there is no add-layer row'); return; }
+      const rr = r0.getBoundingClientRect();
+      if (!A.near(c.top, rr.top, 1) || !A.near(rr.height, c.height, 1.5)) say('the recorder is at ' + H.px(c) + ' over the add row at ' + H.px(rr) + ', not in its place with the row grown to it');
+      if (!A.near(c.left, t.left, 1) || !A.near(c.width, tl.clientWidth, 1.5)) say('the recorder is ' + H.px(c) + ', not the timeline’s width ' + tl.clientWidth);
+      const bar = card.querySelector('.vr2-bar'), rec = card.querySelector('.vr-rec'), cancel = card.querySelector('.vr-actions:not(.vr-actions--primary) > .vr-btn'), time = card.querySelector('.vr-time');
+      if (!bar || bar.getBoundingClientRect().height < 55.5) say('the bar is not 56 px');
+      const kr = rec && rec.getBoundingClientRect();
+      if (!kr || !A.near(kr.width, 44) || !A.near(kr.height, 44) || getComputedStyle(rec).backgroundColor !== ink.accent) say('the record key is not the 44 px vermilion key');
+      if (!A.seen(cancel) || !A.seen(time) || !(cancel.getBoundingClientRect().right <= time.getBoundingClientRect().left)) say('Discard and the time are not on the bar in that order');
+      ['.vr-privacy', '.vr-lands', '.vr-status', '.vr-top'].forEach(function (s) { if (A.seen(card.querySelector(s))) say(s + ' still shows (rule 14)'); });
+      if (getComputedStyle(bar).backgroundColor !== ink.s2 && getComputedStyle(card).backgroundColor !== ink.s2) say('the bar is not the second surface');
+    };
+    const go = async function (who, ink) {
+      const say = function (s) { bad.push(who + s); };
+      const h0 = row() ? row().getBoundingClientRect().height : 0;
+      FM.voiceRec.open();
+      const pend = FM.voiceRec._micPending && FM.voiceRec._micPending(); if (pend) await pend;
+      await vrWait(function () { return FM.voiceRec._state() === 'idle' && FM.voiceRec.micLive(); }, 8000, 'the fake mic');
+      await sleep(250);
+      idle(who, ink, bad);
+      vrEl('#vr-overlay .vr-rec').click();
+      await vrWait(function () { return FM.voiceRec._state() === 'recording'; }, 4000, 'the take to start');
+      await sleep(900);
+      const card = vrEl('#vr-overlay .vr-card'), take = card.querySelector('.vr2-take'), trk = card.querySelector('.vr2-trk'), wedge = card.querySelector('.vr2-wedge');
+      const inner = document.getElementById('tl-inner'), x0 = inner.getBoundingClientRect().left + FM.timeline.timeToX(FM.time) - trk.getBoundingClientRect().left;
+      const tk = take.getBoundingClientRect(), tr = trk.getBoundingClientRect();
+      if (!A.seen(card.querySelector('.vr2-dot'))) say('no red dot while it records');
+      if (!A.seen(take) || tk.width < 4 || !A.near(tk.left - tr.left, x0, 2)) say('the take is ' + H.px(tk) + ', not growing from the playhead at ' + x0.toFixed(1) + ' in the lane');
+      if (!A.seen(wedge) || !A.near(wedge.getBoundingClientRect().left + 1.5, tk.right, 2.5)) say('the growing end is not marked');
+      vrEl('#vr-overlay .vr-rec').click();
+      await vrWait(function () { return FM.voiceRec._state() === 'review'; }, 5000, 'the take to end');
+      await sleep(250);
+      const play = card.querySelector('.vr-playrow'), btns = Array.from(card.querySelectorAll('.vr-btn')).filter(A.seen).map(function (b) { return b.textContent; });
+      if (!A.seen(play) || ['Cancel', 'Retake', 'Add to timeline'].some(function (w) { return btns.indexOf(w) < 0; })) say('after the take the bar shows ' + E.q(btns.join(', ')) + (A.seen(play) ? '' : ' and no play row'));
+      const track = getComputedStyle(card.querySelector('.vr-playbar'), '::before');
+      if (track.backgroundColor !== ink.dial || parseFloat(track.height) !== 4) say('the scrub’s track is ' + track.backgroundColor + ' ' + track.height + ', not the 4 px track in sight');
+      const tn = card.querySelector('.vr2-tn');
+      if (!take.classList.contains('vr2-ghost') || !A.seen(tn) || !/^Lands at \d+:\d\d\.\d$/.test(tn.textContent)) say('the take is not dashed with Lands at on it (' + E.q(tn ? tn.textContent : 'none') + ')');
+      if (getComputedStyle(card.querySelector('.vr-btn--add')).backgroundColor !== ink.accent) say('Add to timeline is not the vermilion key');
+      Array.from(card.querySelectorAll('.vr-btn')).filter(function (b) { return b.textContent === 'Cancel' && A.seen(b); })[0].click();
+      await sleep(250);
+      if (FM.voiceRec.isOpen() || document.body.classList.contains('vr2-open') || (row() && !A.near(row().getBoundingClientRect().height, h0, 1))) say('Cancel left the recorder or the grown row behind');
+      if (vrLive().length) say('the mic is still live after Cancel');
+    };
+    try {
+      await withFakeMic(async function () {
+        for (const size of [[390, 844], [440, 956]]) {
+          await atSize921(size[0], size[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await sleep(150);
+              await go(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', A.INK[lk]);
+            }
+            if (size[0] !== 390) return;
+            /* CONTROL · the look off: today's panel in the middle of the screen */
+            await H.setLook(''); await sleep(150);
+            FM.voiceRec.open(); await sleep(400);
+            const off = [];
+            idle('', A.INK.cutline, off);
+            FM.voiceRec.close(); await sleep(150);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe reads the recorder on the timeline');
+            /* CONTROL · the panel left where today's is, under the look */
+            await H.setLook('cutline'); await sleep(150);
+            FM.voiceRec.open(); await sleep(400);
+            const st = A.css('#vr-overlay.vr2 .vr-card { position: static !important; margin: 18vh auto 0 !important; }'), old = [];
+            try { await sleep(60); idle('', A.INK.cutline, old); } finally { st.remove(); FM.voiceRec.close(); await sleep(150); }
+            if (!old.length) throw new Error('CONTROL: with the panel where today’s is the probe finds nothing wrong');
+          });
+        }
+      });
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MRV2 keeps today's functions: the bar's keys are today's own, so Discard, Retake and Add do what they always did */
+  test('1255 AUD3 · Record voice on the timeline on a 390 × 844 phone in Dark keeps today’s functions: Discard during a take throws it away and lets the mic go, Retake after a take records again, and Add to timeline hands the take to today’s add as a voice file of its length (CONTROL: the look off opens today’s panel, and the bar with no Add fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const d0 = Object.getOwnPropertyDescriptor(FM.voiceRec, 'addFile'), got = [];
+    const key = function (word) { return Array.from(document.querySelectorAll('#vr-overlay .vr-btn')).find(function (b) { return b.textContent === word && A.seen(b); }); };
+    const armed = async function () {
+      const pend = FM.voiceRec._micPending && FM.voiceRec._micPending(); if (pend) await pend;
+      await vrWait(function () { return FM.voiceRec._state() === 'idle' && FM.voiceRec.micLive(); }, 8000, 'the fake mic');
+    };
+    const take = async function (ms) {
+      vrEl('#vr-overlay .vr-rec').click();
+      await vrWait(function () { return FM.voiceRec._state() === 'recording'; }, 4000, 'the take to start');
+      await sleep(ms);
+    };
+    const addProbe = function (into) { if (!key('Add to timeline')) into.push('after a take there is no Add to timeline in the bar'); };
+    try {
+      await withFakeMic(async function () {
+        await atSize921(390, 844, async function () {
+          await H.setLook('cutline'); await sleep(150);
+          /* Discard during a take */
+          FM.voiceRec.open(); await armed(); await sleep(200);
+          if (!document.getElementById('vr-overlay').classList.contains('vr2')) throw new Error('setup: Record voice is not on the timeline');
+          await take(500);
+          const discard = key('Discard');
+          if (!discard) bad.push('no Discard while it records');
+          else {
+            discard.click(); await sleep(250);
+            if (FM.voiceRec.isOpen() || vrLive().length) bad.push('Discard left the recorder open (' + FM.voiceRec._state() + ') or the mic live');
+          }
+          /* Retake after a take, then Add */
+          FM.voiceRec.open(); await armed(); await sleep(200);
+          await take(700);
+          vrEl('#vr-overlay .vr-rec').click();
+          await vrWait(function () { return FM.voiceRec._state() === 'review'; }, 5000, 'the take to end');
+          const retake = key('Retake');
+          if (!retake) bad.push('no Retake after a take');
+          else {
+            retake.click(); await armed(); await sleep(150);
+            await take(600);
+            vrEl('#vr-overlay .vr-rec').click();
+            await vrWait(function () { return FM.voiceRec._state() === 'review'; }, 5000, 'the second take to end');
+          }
+          addProbe(bad);
+          FM.voiceRec.addFile = async function (file, secs) { got.push({ name: file.name, secs: secs }); return { duration: secs }; };
+          const add = key('Add to timeline');
+          if (add) {
+            add.click();
+            await A.until(function () { return got.length > 0; }, 5000, 'Add to timeline to hand over the take');
+            if (!/^Voice \d\d-\d\d-\d\d\.(webm|m4a|ogg|wav)$/.test(got[0].name) || !(got[0].secs > 0.3)) bad.push('Add to timeline handed over ' + E.q(got[0].name) + ' of ' + got[0].secs + ' s');
+            await sleep(150);
+            if (FM.voiceRec.isOpen()) bad.push('the recorder stayed open after Add to timeline');
+          }
+          if (d0) Object.defineProperty(FM.voiceRec, 'addFile', d0);
+          /* CONTROL · the look off opens today's panel */
+          await H.setLook(''); await sleep(150);
+          FM.voiceRec.open(); await sleep(400);
+          const today = !document.getElementById('vr-overlay').classList.contains('vr2');
+          FM.voiceRec.close(); await sleep(150);
+          if (!today) throw new Error('CONTROL: with the look off Record voice is still on the timeline');
+          /* CONTROL · the bar with no Add: the probe must miss it */
+          await H.setLook('cutline'); await sleep(150);
+          FM.voiceRec.open(); await armed(); await sleep(150);
+          await take(500);
+          vrEl('#vr-overlay .vr-rec').click();
+          await vrWait(function () { return FM.voiceRec._state() === 'review'; }, 5000, 'the control take to end');
+          const st = A.css('#vr-overlay.vr2 .vr-btn--add { display: none !important; }'), old = [];
+          try { addProbe(old); } finally { st.remove(); FM.voiceRec.close(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: with no Add in the bar the probe still finds one');
+        });
+      });
+    } finally {
+      if (d0) Object.defineProperty(FM.voiceRec, 'addFile', d0);
+      A.shut(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MRV2 on a computer (menus2/MRV-REC-dark-desk, MRV-REC-light-desk) */
+  test('1255 AUD3 · Record voice at 1280 × 800 and 1440 × 900, in Dark and in Light, is MRV2’s recorder in the timeline card: the bar 8 px in from the timeline’s edge at the add row, Discard, the time, the 150 px level and the key that says Record, then Stop and Recording while it records; Space starts and stops the take (CONTROL: the look off opens today’s panel, and the bar with no level fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const probe = function (who, ink, into) {
+      const say = function (s) { into.push(who + s); };
+      const ov = document.getElementById('vr-overlay'), card = ov && ov.querySelector('.vr-card'), r0 = document.querySelector('#tl-tracks .tl-addrow');
+      if (!ov || !ov.classList.contains('vr2') || !card || !r0) { say('Record voice is not in the timeline card'); return; }
+      const c = card.getBoundingClientRect(), t = document.getElementById('timeline').getBoundingClientRect(), rr = r0.getBoundingClientRect();
+      if (!A.near(c.left, t.left + 8, 1) || !A.near(c.top, rr.top, 1)) say('the recorder is at ' + H.px(c) + ', not 8 px in at the add row ' + H.px(rr));
+      const bar = card.querySelector('.vr2-bar'), meter = card.querySelector('.vr-meter'), word = card.querySelector('.vr2-word');
+      if (!bar || bar.getBoundingClientRect().height < 45.5 || getComputedStyle(bar).backgroundColor !== ink.s2) say('the bar is not the 46 px card on the second surface');
+      if (!A.seen(meter) || !A.near(meter.getBoundingClientRect().width, 150, 1)) say('no 150 px level in the bar');
+      if (!A.seen(word) || word.textContent !== 'Record') say('the key says ' + E.q(word ? word.textContent : 'nothing') + ', not Record');
+    };
+    try {
+      await withFakeMic(async function () {
+        for (const size of [[1280, 800], [1440, 900]]) {
+          await atSize921(size[0], size[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await sleep(150);
+              const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+              FM.voiceRec.open();
+              const pend = FM.voiceRec._micPending && FM.voiceRec._micPending(); if (pend) await pend;
+              await vrWait(function () { return FM.voiceRec._state() === 'idle' && FM.voiceRec.micLive(); }, 8000, 'the fake mic');
+              await sleep(250);
+              probe(who, A.INK[lk], bad);
+              A.key(' ');
+              await vrWait(function () { return FM.voiceRec._state() === 'recording'; }, 4000, 'Space to start the take');
+              await sleep(700);
+              const card = vrEl('#vr-overlay .vr-card'), word = card.querySelector('.vr2-word'), stat = card.querySelector('.vr2-stat');
+              if (!word || word.textContent !== 'Stop' || !A.seen(stat) || stat.textContent !== 'Recording') bad.push(who + 'while it records the key says ' + E.q(word ? word.textContent : '') + ' and the bar ' + E.q(stat ? stat.textContent : ''));
+              /* a held Space: its repeats must not stop the take it started */
+              document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat: true, bubbles: true, cancelable: true }));
+              await sleep(300);
+              if (FM.voiceRec._state() !== 'recording') bad.push(who + 'a held Space’s repeat stopped the take (' + FM.voiceRec._state() + ')');
+              A.key(' ');
+              await vrWait(function () { return FM.voiceRec._state() === 'review'; }, 5000, 'Space to stop the take');
+              if (lk === 'cutline') {
+                /* the look turned off while the take waits: today's panel, its controls back in today's order, the row its own height */
+                await H.setLook(''); await sleep(250);
+                const ov = document.getElementById('vr-overlay'), kids = Array.from(ov.querySelector('.vr-card').children).map(function (n) { return n.className.split(' ')[0]; });
+                if (ov.classList.contains('vr2') || document.body.classList.contains('vr2-open') || ov.querySelector('.vr2-bar') || kids.indexOf('vr-msg') !== kids.indexOf('vr-privacy') + 1 || kids[kids.length - 1] !== 'vr-actions')
+                  bad.push(who + 'with the look turned off the recorder is not today’s panel (' + kids.join(' ') + ')');
+                await H.setLook('cutline'); await sleep(150);
+              }
+              FM.voiceRec.close(); await sleep(200);
+            }
+            if (size[0] !== 1280) return;
+            /* CONTROL · the look off */
+            await H.setLook(''); await sleep(150);
+            FM.voiceRec.open(); await sleep(400);
+            const off = []; probe('', A.INK.cutline, off); FM.voiceRec.close(); await sleep(150);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe reads the recorder in the timeline card');
+            /* CONTROL · the bar with no level */
+            await H.setLook('cutline'); await sleep(150);
+            FM.voiceRec.open(); await sleep(500);
+            const st = A.css('#vr-overlay.vr2 .vr2-bar > .vr-meter { display: none !important; }'), old = [];
+            try { await sleep(60); probe('', A.INK.cutline, old); } finally { st.remove(); FM.voiceRec.close(); await sleep(150); }
+            if (!old.length) throw new Error('CONTROL: with no level in the bar the probe finds nothing wrong');
+          });
+        }
+      });
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MAR2 on a phone (menus2/MAR2-dark-phone, MAR-REC-light-phone) */
+  test('1255 AUD3 · Audio react on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, is MAR2’s graph first: a sheet from the foot never over the top bar, the 152 px graph with the range’s quiet and loud chips on its 86 px axis and the reaction drawn from the clip’s beats, the band a row of four with the chosen one the paper chip in Dark and the ink chip in Light, Sensitivity, Smoothing and Threshold as drag rulers with their typed values, a typed Threshold drawing its dashed line and moving its key on the curve, no line of explanation and no slider (CONTROL: the look off opens today’s sheet, and the 74 px strip with no axis put back fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const probe = async function (who, ink, into) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('ar-sheet'), card = S && S.querySelector('.ar2-card');
+      if (!card) { say('Audio react opened no graph-first sheet'); return; }
+      const c = card.getBoundingClientRect(), bar = document.getElementById('topbar-m');
+      if (!A.near(c.bottom, A.vh(), 1.5) || !A.near(c.left, 0, 0.5) || !A.near(c.width, A.vw(), 1) || (bar && c.top < bar.getBoundingClientRect().bottom - 1)) say('the sheet is ' + H.px(c) + ', not from the foot under the top bar');
+      const g = card.querySelector('.ar2-graph'), y = card.querySelector('.ar2-yax');
+      if (!g || !A.near(g.getBoundingClientRect().height, 152, 1) || !A.seen(y) || !A.near(y.getBoundingClientRect().width, 86, 1)) { say('no 152 px graph with its 86 px axis'); return; }
+      const hi = card.querySelector('.ar2-chip-max .ar2-chip-in'), lo = card.querySelector('.ar2-chip-min .ar2-chip-in');
+      if (!A.seen(hi) || !A.seen(lo) || hi.value !== '140%' || lo.value !== '100%') say('the range’s chips read ' + E.q(hi ? hi.value : '?') + ' and ' + E.q(lo ? lo.value : '?') + ', not 140% and 100%');
+      try { await A.until(function () { const p = card.querySelector('.ar2-gr .gl'); return p && (p.getAttribute('d') || '').split('L').length > 10; }, 6000, 'the reaction curve'); }
+      catch (e) { say('the reaction is never drawn from the clip’s sound'); }
+      const on = card.querySelector('.ar2-seg > button.on');
+      if (card.querySelectorAll('.ar2-seg > button').length !== 4 || !on || on.textContent !== 'Overall' || getComputedStyle(on).backgroundColor !== ink.t1) say('the band is not four with Overall the ' + (ink === A.INK.light ? 'ink' : 'paper') + ' chip (' + (on ? getComputedStyle(on).backgroundColor : 'none') + ')');
+      const rows = Array.from(card.querySelectorAll('.ar2-irow'));
+      const vals = rows.map(function (r) { return r.querySelector('.ar2-val') ? r.querySelector('.ar2-val').value : '?'; });
+      if (rows.length !== 3 || rows.some(function (r) { const s = r.querySelector('.fx-scrub'); return !A.seen(s) || !A.near(s.getBoundingClientRect().height, 34, 1); }) || vals.join('|') !== '×1.0|40%|Off') say('the rulers are not three 34 px drag rulers reading ×1.0, 40% and Off (' + E.q(vals.join(', ')) + ')');
+      if (card.querySelector('.ar-hint') || card.querySelector('input[type="range"]')) say('a line of explanation or a slider is still on the sheet');
+      if (getComputedStyle(card.querySelector('.ar2-pri')).backgroundColor !== ink.accent) say('Apply is not the vermilion key');
+    };
+    const threshold = async function (who) {
+      const card = document.querySelector('#ar-sheet .ar2-card'), row = card && Array.from(card.querySelectorAll('.ar2-irow')).find(function (r) { return /Threshold/.test(r.textContent); });
+      if (!row) { bad.push(who + 'no Threshold row'); return; }
+      const v = row.querySelector('.ar2-val'); v.value = '20'; v.dispatchEvent(new Event('change')); await sleep(80);
+      const plot = card.querySelector('.ar2-plot'), H0 = plot.clientHeight, want = (H0 - 10) - 0.2 * (H0 - 20);
+      const line = card.querySelector('.ar2-gr .gtl'), d = line && line.getAttribute('d') || '', m = /^M0 ([\d.]+) H/.exec(d);
+      const thh = card.querySelector('.ar2-thh'), tr = thh.getBoundingClientRect(), pr = plot.getBoundingClientRect();
+      if (!A.seen(line) || !m || !A.near(parseFloat(m[1]), want, 1)) bad.push(who + 'a Threshold of 20% draws its line at ' + (m ? m[1] : 'nothing') + ', not ' + want.toFixed(1));
+      if (!A.near((tr.top + tr.bottom) / 2 - pr.top, want, 1.5) || !/20%/.test(thh.textContent)) bad.push(who + 'the Threshold key is not on its line saying 20%');
+      thh.focus(); thh.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', code: 'ArrowUp', bubbles: true, cancelable: true })); await sleep(60);
+      if (!/21%/.test(thh.textContent) || v.value !== '21%') bad.push(who + 'the up arrow on the Threshold key gives ' + E.q(thh.textContent) + ' and ' + E.q(v.value) + ', not 21%');
+    };
+    try {
+      o.logo = hb2Layer('AUD3 react target', 0, 4); o.song = A.beatLayer('AUD3 beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.audioReact.openSheet(o.song); await sleep(450);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await probe(who, A.INK[lk], bad);
+            await threshold(who);
+            A.shut(); await sleep(120);
+          }
+          if (size[0] !== 390) return;
+          /* CONTROL · the look off */
+          await H.setLook(''); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(350);
+          const off = [], today = !!document.querySelector('#ar-sheet .ar-card');
+          await probe('', A.INK.cutline, off);
+          A.shut(); await sleep(120);
+          if (!today) throw new Error('CONTROL: with the look off Audio react did not open today’s sheet');
+          if (!off.length) throw new Error('CONTROL: with the look off the probe reads the graph-first sheet');
+          /* CONTROL · today's strip put back: 74 px and no axis */
+          await H.setLook('cutline'); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(450);
+          const st = A.css('#ar-sheet.ar2 .ar2-graph { height: 74px !important; } #ar-sheet.ar2 .ar2-yax { display: none !important; }'), old = [];
+          try { await sleep(60); await probe('', A.INK.cutline, old); } finally { st.remove(); A.shut(); await sleep(120); }
+          if (!old.length) throw new Error('CONTROL: with today’s strip put back the probe finds nothing wrong');
+        });
+      }
+    } finally {
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MAR2 on a phone, round 2 (the logger's calls): the whole picture above the sheet as MAR2-dark-phone draws it, and the two lists as
+     the app's own menu hung from their boxes (D1) rather than the system's picker */
+  test('1255 AUD3 · Audio react on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, stands the whole picture above its sheet, the stage shrunk to the room the sheet leaves and given back exactly when it closes with nothing of it saved, and opens Property as the app’s menu hung from its box, the chosen one ticked and a pick setting it (CONTROL: the look off leaves the stage alone, and the stage kept at its own height under the sheet fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const mainH = function () { const m = document.getElementById('main'); return m ? m.getBoundingClientRect().height : 0; };
+    const kept = function () { let tl = null; try { tl = localStorage.getItem('fm_tl_h'); } catch (e) {} const app = document.getElementById('app'); return [tl, document.documentElement.style.getPropertyValue('--tl-h'), app ? app.style.getPropertyValue('--stage-h') : ''].join('|'); };
+    /* the picture whole between the top bar and the sheet; the stage, when the sheet needed it smaller, ending at the sheet's top, and
+       otherwise its own height (h0): it is only ever made smaller */
+    const whole = function (who, into, h0) {
+      const say = function (s) { into.push(who + s); };
+      const card = document.querySelector('#ar-sheet .ar2-card'), pv = document.getElementById('preview'), main = document.getElementById('main'), bar = document.getElementById('topbar-m');
+      if (!card || !pv || !main) { say('no graph-first sheet over a picture'); return; }
+      const c = card.getBoundingClientRect(), p = pv.getBoundingClientRect(), m = main.getBoundingClientRect();
+      if (!(p.bottom <= c.top + 0.5) || (bar && p.top < bar.getBoundingClientRect().bottom - 0.5)) say('the picture ' + H.px(p) + ' is not whole between the top bar and the sheet at ' + c.top.toFixed(1));
+      if (document.body.classList.contains('ar2-hug')) { if (!A.near(m.bottom, c.top, 1.5) || !(m.height < h0 - 1)) say('the stage ends at ' + m.bottom.toFixed(1) + ' (' + m.height.toFixed(1) + ' tall), not smaller and at the sheet’s top ' + c.top.toFixed(1)); }
+      else if (!A.near(m.height, h0, 1) || !(m.bottom <= c.top + 1)) say('with no stage band the stage is ' + m.height.toFixed(1) + ' (its own ' + h0.toFixed(1) + ') and ends at ' + m.bottom.toFixed(1) + ' under the sheet at ' + c.top.toFixed(1));
+    };
+    const press = function (el) { el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 31, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 })); };
+    const menu = async function (who, ink) {
+      const say = function (s) { bad.push(who + s); };
+      const card = document.querySelector('#ar-sheet .ar2-card'), boxes = card ? card.querySelectorAll('.ar2-dd') : [], sel = card ? card.querySelectorAll('.ar2-sel')[1] : null;
+      if (boxes.length !== 2 || !sel || boxes[1].tagName !== 'BUTTON' || A.seen(sel)) { say('Target and Property are not two boxes that open a menu'); return; }
+      boxes[1].click(); await sleep(150);
+      const m = document.getElementById('ctx-menu'), items = m ? Array.from(m.querySelectorAll('.ctx-item')) : [];
+      const want = Array.from(sel.options).map(function (op) { return op.textContent; }), got = items.map(function (it) { return it.textContent.trim(); });
+      if (!m || m.classList.contains('hidden') || !m.classList.contains('ctx-pt') || !boxes[1].classList.contains('ctx-opener')) say('Property opened no menu hung from its box');
+      else if (got.join('|') !== want.join('|')) say('the menu holds ' + E.q(got.join(', ')) + ', not the list’s ' + E.q(want.join(', ')));
+      else {
+        const ticked = items.filter(function (it) { return it.querySelector('.ar2-mtick svg'); }).map(function (it) { return it.textContent.trim(); });
+        if (ticked.join('|') !== 'Scale') say('the ticked item is ' + E.q(ticked.join(', ')) + ', not Scale alone');
+        const tk = m.querySelector('.ar2-mtick');
+        if (!tk || getComputedStyle(tk).color !== ink.t1) say('the tick is ' + (tk ? getComputedStyle(tk).color : 'missing') + ', not the first ink ' + ink.t1);
+        const op = items.find(function (it) { return it.textContent.trim() === 'Opacity'; });
+        if (op) { op.click(); await sleep(120); }
+        const hi = card.querySelector('.ar2-chip-max .ar2-chip-in'), lo = card.querySelector('.ar2-chip-min .ar2-chip-in');
+        if (!op || !/Opacity/.test(boxes[1].textContent) || sel.value !== 'opacity' || hi.value !== '100%' || lo.value !== '40%' || !m.classList.contains('hidden')) say('picking Opacity left ' + E.q(boxes[1].textContent) + ' with ' + E.q(hi.value + ' / ' + lo.value));
+        /* a press outside closes the menu, and the box's next press and tap open it again (the box's press reaches the menu's code) */
+        boxes[1].click(); await sleep(150);
+        press(document.getElementById('main')); await sleep(80);
+        if (!m.classList.contains('hidden')) say('a press outside the menu did not close it');
+        press(boxes[1]); boxes[1].click(); await sleep(150);
+        if (m.classList.contains('hidden')) say('after a press outside closed it, the next tap on the box did not open the menu again');
+      }
+      if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide();
+    };
+    try {
+      o.logo = hb2Layer('AUD3 stage target', 0, 4); o.song = A.beatLayer('AUD3 stage beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(200);
+            const h0 = mainH(), k0 = kept(), who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            FM.audioReact.openSheet(o.song); await sleep(500);
+            whole(who, bad, h0);
+            if (size[0] === 390 && !document.body.classList.contains('ar2-hug')) bad.push(who + 'on the board’s own phone the stage was not made smaller for the sheet');
+            await menu(who, A.INK[lk]);
+            A.shut(); await sleep(200);
+            const app = document.getElementById('app');
+            if (document.body.classList.contains('ar2-hug') || (app && app.style.getPropertyValue('--ar2-stage-h')) || !A.near(mainH(), h0, 1) || kept() !== k0)
+              bad.push(who + 'after the close the stage is ' + mainH().toFixed(1) + ' (before ' + h0.toFixed(1) + ') or a height was kept (' + E.q(kept()) + ' against ' + E.q(k0) + ')');
+          }
+          if (size[0] !== 390) return;
+          /* CONTROL · the look off: today's sheet, and the stage left as it is */
+          await H.setLook(''); await sleep(200);
+          const h1 = mainH();
+          FM.audioReact.openSheet(o.song); await sleep(400);
+          const off = [], still = A.near(mainH(), h1, 1) && !document.body.classList.contains('ar2-hug');
+          whole('', off, h1);
+          A.shut(); await sleep(150);
+          if (!still) throw new Error('CONTROL: with the look off the stage moved under today’s sheet');
+          if (!off.length) throw new Error('CONTROL: with the look off the probe reads the picture whole above a graph-first sheet');
+          /* CONTROL · the stage kept at its own height under the sheet: the probe must see the picture under it */
+          await H.setLook('cutline'); await sleep(200);
+          const h2 = mainH();
+          FM.audioReact.openSheet(o.song); await sleep(500);
+          const st = A.css('body.ar2-hug #app#app { grid-template-rows: auto var(--stage-h) 1fr !important; }'), old = [];
+          try { if (FM.resizeCanvas) FM.resizeCanvas(); await sleep(120); whole('', old, h2); } finally { st.remove(); A.shut(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: with the stage at its own height the probe still finds the picture whole above the sheet');
+        });
+      }
+    } finally {
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MAR2 keeps today's functions: every choice on the graph-first sheet reaches today's bake */
+  test('1255 AUD3 · the audio react graph on a 390 × 844 phone in Dark keeps today’s functions: the band, Sensitivity, Smoothing, Threshold, the target, the property and the range typed in its chips all reach Apply, which bakes them as today’s sheet does and closes, and Cancel bakes nothing (CONTROL: the look off opens today’s sheet, and the graph with no range chips fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const d0 = Object.getOwnPropertyDescriptor(FM.audioReact, 'bake'), calls = [];
+    const type = function (el, v) { el.value = String(v); el.dispatchEvent(new Event('change')); };
+    const chips = function (into) { const c = document.querySelectorAll('#ar-sheet .ar2-chip'); if (c.length !== 2 || !Array.from(c).every(A.seen)) into.push('the range’s two chips are not on the graph'); };
+    try {
+      o.logo = hb2Layer('AUD3 bake target', 0, 4); o.song = A.beatLayer('AUD3 bake beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      FM.audioReact.bake = async function (layer, opts) { calls.push({ layer: layer, opts: opts }); return 7; };
+      await atSize921(390, 844, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        FM.audioReact.openSheet(o.song); await sleep(450);
+        const card = document.querySelector('#ar-sheet .ar2-card');
+        if (!card) throw new Error('setup: Audio react opened no graph-first sheet');
+        chips(bad);
+        Array.from(card.querySelectorAll('.ar2-seg > button')).find(function (b) { return b.textContent === 'Bass'; }).click(); await sleep(60);
+        /* the target: the clip itself, which is never the one the sheet aims at when it opens (that is the picture on top), picked in
+           the box's own menu (D1) as a finger picks it; the property set to Scale the same way */
+        const pickIn = async function (box, starts) {
+          box.click(); await sleep(150);
+          const it = Array.from(document.querySelectorAll('#ctx-menu .ctx-item')).find(function (x) { return x.textContent.trim().indexOf(starts) === 0; });
+          if (!it) { bad.push('the menu of ' + E.q(box.getAttribute('aria-label')) + ' has no ' + E.q(starts)); if (FM.contextMenu) FM.contextMenu.hide(); return; }
+          it.click(); await sleep(100);
+        };
+        const boxes = card.querySelectorAll('.ar2-dd');
+        await pickIn(boxes[0], o.song.name);
+        await pickIn(boxes[1], 'Scale');
+        const row = function (w) { return Array.from(card.querySelectorAll('.ar2-irow')).find(function (r) { return r.textContent.indexOf(w) >= 0; }).querySelector('.ar2-val'); };
+        type(row('Sensitivity'), 2); type(row('Smoothing'), 60); type(row('Threshold'), 10); await sleep(60);
+        type(card.querySelector('.ar2-chip-max .ar2-chip-in'), 150); type(card.querySelector('.ar2-chip-min .ar2-chip-in'), 90); await sleep(60);
+        card.querySelector('.ar2-pri').click();
+        await A.until(function () { return calls.length > 0; }, 4000, 'Apply to bake');
+        const c = calls[0], p = c.opts || {}, near = function (a, b) { return Math.abs(a - b) < 1e-6; };
+        if (c.layer !== o.song || p.band !== 'bass' || !near(p.gain, 2) || !near(p.floor, 0.1) || !near(p.attack, 0.005 + 0.6 * 0.055) || !near(p.release, 0.03 + 0.6 * 0.37) || p.targetLayerId !== o.song.id || p.prop !== 'scale' || !near(p.outMin, 0.9) || !near(p.outMax, 1.5))
+          bad.push('Apply baked ' + E.q(JSON.stringify(p)) + ' from ' + E.q(c.layer && c.layer.name));
+        await sleep(150);
+        if (document.getElementById('ar-sheet')) bad.push('the sheet stayed after Apply');
+        /* Cancel bakes nothing */
+        FM.audioReact.openSheet(o.song); await sleep(400);
+        const cancel = Array.from(document.querySelectorAll('#ar-sheet .ar2-btn')).find(function (b) { return b.textContent === 'Cancel'; });
+        if (!cancel) bad.push('no Cancel');
+        else { cancel.click(); await sleep(150); if (calls.length !== 1 || document.getElementById('ar-sheet')) bad.push('Cancel baked or stayed'); }
+        /* CONTROL · the look off opens today's sheet */
+        await H.setLook(''); await sleep(150);
+        FM.audioReact.openSheet(o.song); await sleep(350);
+        const today = !!document.querySelector('#ar-sheet .ar-card');
+        A.shut(); await sleep(100);
+        if (!today) throw new Error('CONTROL: with the look off Audio react did not open today’s sheet');
+        /* CONTROL · the graph with no range chips: the probe must miss them */
+        await H.setLook('cutline'); await sleep(150);
+        FM.audioReact.openSheet(o.song); await sleep(400);
+        const st = A.css('#ar-sheet.ar2 .ar2-chip { display: none !important; }'), old = [];
+        try { chips(old); } finally { st.remove(); A.shut(); await sleep(100); }
+        if (!old.length) throw new Error('CONTROL: with no range chips the probe still finds them');
+      });
+    } finally {
+      if (d0) Object.defineProperty(FM.audioReact, 'bake', d0);
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MAR2 on a computer (menus2/MAR-REC-dark-desk, MAR-REC-light-desk) */
+  test('1255 AUD3 · Audio react at 1280 × 800 and 1440 × 900, in Dark and in Light, is MAR2’s wide left panel: the full height at the left, 55 in 100 of the window between 560 and 790 px with the stage moved right by as much, Export hidden while it is up, the sound’s bars and the reaction graph in the wide column on one time axis to the clip’s end, the rulers and the two lists in the right column, and Esc closes it and gives the stage and Export back (CONTROL: the look off opens today’s sheet, and today’s centred card fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const app = function () { return parseFloat(getComputedStyle(document.getElementById('app')).marginLeft) || 0; };
+    const exp = function () { return A.seen(document.getElementById('btn-export')); };
+    const probe = async function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const card = document.querySelector('#ar-sheet .ar2-card');
+      if (!card) { say('Audio react opened no panel'); return; }
+      const W = A.vw(), c = card.getBoundingClientRect(), want = Math.max(560, Math.min(790, W * 0.55));
+      if (!A.near(c.left, 0, 0.5) || !A.near(c.top, 0, 0.5) || !A.near(c.height, A.vh(), 1.5) || !A.near(c.width, want, 1.5)) say('the panel is ' + H.px(c) + ', not ' + want.toFixed(1) + ' px wide the full height at the left');
+      if (!A.near(app(), c.width, 1.5)) say('the stage moved right by ' + app().toFixed(1) + ', not ' + c.width.toFixed(1));
+      if (exp()) say('Export still shows while the panel is up');
+      const col2 = card.querySelector('.ar2-col2'), cw = Math.max(260, Math.min(300, W * 0.208));
+      if (!A.seen(col2) || !A.near(col2.getBoundingClientRect().width, cw, 1.5) || col2.querySelectorAll('.ar2-irow').length !== 3 || col2.querySelectorAll('.ar2-sel').length !== 2) say('the right column is not ' + cw.toFixed(1) + ' px with the three rulers and the two lists');
+      try { await A.until(function () { const rs = Array.from(card.querySelectorAll('.ar2-wv rect')); return rs.length >= 20 && rs.some(function (r) { return parseFloat(r.getAttribute('height')) > 10; }); }, 6000, 'the sound’s bars'); }
+      catch (e) { say('the sound is never drawn as bars of its beats'); }
+      const g = card.querySelector('.ar2-graph'), tax = Array.from(card.querySelectorAll('.ar2-tax > span')).map(function (s) { return s.textContent; });
+      if (!g || g.getBoundingClientRect().height < 219.5 || tax.length !== 5 || tax[0] !== '0:00' || tax[4] !== '0:04') say('the reaction is not a tall graph on the time axis 0:00 to 0:04 (' + E.q(tax.join(' ')) + ')');
+    };
+    try {
+      o.logo = hb2Layer('AUD3 react target', 0, 4); o.song = A.beatLayer('AUD3 beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const m0 = app(), e0 = exp();
+            FM.audioReact.openSheet(o.song); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await probe(who, bad);
+            A.key('Escape'); await sleep(200); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+            if (document.querySelector('#ar-sheet .ar2-card') || !A.near(app(), m0, 1) || exp() !== e0) bad.push(who + 'Esc left the panel, the stage or Export where they were');
+            A.shut(); await sleep(100);
+            if (lk !== 'cutline') continue;
+            /* the look turned off while the panel is up: it goes, with its place and its hold on Export and the keys */
+            FM.audioReact.openSheet(o.song); await sleep(400); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+            await H.setLook(''); await sleep(250); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+            if (document.getElementById('ar-sheet') || document.body.classList.contains('ar2-open') || document.body.classList.contains('fxb-b4r-open')) bad.push(who + 'with the look turned off the panel, or its place, stays');
+            A.shut(); await sleep(100);
+          }
+          if (size[0] !== 1280) return;
+          /* CONTROL · the look off */
+          await H.setLook(''); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(350);
+          const off = []; await probe('', off); A.shut(); await sleep(120);
+          if (!off.length) throw new Error('CONTROL: with the look off the probe reads the wide panel');
+          /* CONTROL · today's centred card under the look */
+          await H.setLook('cutline'); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+          const st = A.css('#ar-sheet.ar2 .ar2-card { position: static !important; width: 460px !important; margin: auto !important; }'), old = [];
+          try { await sleep(60); await probe('', old); } finally { st.remove(); A.shut(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: with today’s centred card the probe finds nothing wrong');
+        });
+      }
+    } finally {
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MAR2 across 701 px, round 3 (the logger's review): a panel opened on a computer whose window is then made narrow, as a phone turned
+     upright with the panel up, is built again as the phone's sheet with every setting kept, and made wide again it is the panel again */
+  test('1255 AUD3 · Audio react open as the wide panel at 1280 × 800, in Dark and in Light, with the window then made 600 × 800 is built again as the phone’s sheet, whole on the screen with Close, Cancel and Apply in reach, the panel’s place given back and the band, the rulers, the property and the range kept, and made 1280 × 800 again it is the wide panel once more; while Apply is baking it stays the panel, never wider than the window (CONTROL: the look off leaves today’s sheet as it is, a panel widened to 1440 × 900 stays the same panel, and the panel left as it was at 600 × 800 fails the probe of the phone’s sheet)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const d0 = Object.getOwnPropertyDescriptor(FM.audioReact, 'bake');
+    const app = function () { return parseFloat(getComputedStyle(document.getElementById('app')).marginLeft) || 0; };
+    const settle = function () { if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); };
+    /* the resize a browser sends once the window has its new size: the frame's own can come before the new size is there to read, so the
+       parent lays the frame out first */
+    const kick = async function () {
+      if (window.frameElement) void window.frameElement.getBoundingClientRect();
+      window.dispatchEvent(new Event('resize'));
+      await sleep(550); settle(); await sleep(60);
+    };
+    const open = async function () { FM.audioReact.openSheet(o.song); await sleep(450); settle(); await sleep(60); };
+    // his settings, each unlike the opening's: Bass, ×2.0, 60%, 10%, Opacity, and the range from 50% to 90%
+    const choose = async function () {
+      const card = document.querySelector('#ar-sheet .ar2-card');
+      if (!card) throw new Error('setup: Audio react opened no sheet');
+      const type = function (el, v) { el.value = String(v); el.dispatchEvent(new Event('change')); };
+      const row = function (w) { return Array.from(card.querySelectorAll('.ar2-irow')).find(function (r) { return r.textContent.indexOf(w) >= 0; }).querySelector('.ar2-val'); };
+      Array.from(card.querySelectorAll('.ar2-seg > button')).find(function (b) { return b.textContent === 'Bass'; }).click();
+      type(row('Sensitivity'), 2); type(row('Smoothing'), 60); type(row('Threshold'), 10);
+      const sel = card.querySelectorAll('.ar2-sel')[1]; sel.value = 'opacity'; sel.dispatchEvent(new Event('change'));
+      type(card.querySelector('.ar2-chip-max .ar2-chip-in'), 90); type(card.querySelector('.ar2-chip-min .ar2-chip-in'), 50);
+      await sleep(80);
+    };
+    const kept = function (who, into) {
+      const card = document.querySelector('#ar-sheet .ar2-card');
+      if (!card) { into.push(who + 'there is no sheet to read the settings on'); return; }
+      const on = card.querySelector('.ar2-seg > button.on'), vals = Array.from(card.querySelectorAll('.ar2-irow .ar2-val')).map(function (v) { return v.value; }).join('|');
+      const hi = card.querySelector('.ar2-chip-max .ar2-chip-in'), lo = card.querySelector('.ar2-chip-min .ar2-chip-in'), pr = card.querySelectorAll('.ar2-dd')[1];
+      if (!on || on.textContent !== 'Bass' || vals !== '×2.0|60%|10%' || !hi || hi.value !== '90%' || !lo || lo.value !== '50%' || !pr || !/Opacity/.test(pr.textContent))
+        into.push(who + 'the settings were not kept: ' + E.q([on ? on.textContent : 'no band', vals, hi ? hi.value : '?', lo ? lo.value : '?', pr ? pr.textContent.trim() : '?'].join(', ')));
+    };
+    // the card whole in the window, and Close, Cancel and Apply each the top thing at its own middle, where a finger or a mouse reaches it
+    const whole = function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const card = document.querySelector('#ar-sheet .ar2-card');
+      if (!card) { say('there is no sheet'); return; }
+      const W = A.vw(), Hh = A.vh(), c = card.getBoundingClientRect();
+      if (c.left < -0.5 || c.top < -0.5 || c.right > W + 0.5 || c.bottom > Hh + 0.5) say('the card is ' + H.px(c) + ' in a ' + W + ' × ' + Hh + ' window');
+      const cancel = Array.from(card.querySelectorAll('.ar2-btn')).find(function (b) { return !b.classList.contains('ar2-pri'); });
+      [['Close', card.querySelector('.ar2-x')], ['Cancel', cancel], ['Apply', card.querySelector('.ar2-pri')]].forEach(function (p) {
+        const b = p[1], r = b ? b.getBoundingClientRect() : null;
+        if (!r || !r.width) { say(p[0] + ' is not on the sheet'); return; }
+        const x = (r.left + r.right) / 2, y = (r.top + r.bottom) / 2, at = (x >= 0 && x <= W && y >= 0 && y <= Hh) ? document.elementFromPoint(x, y) : null;
+        if (!at || !(at === b || b.contains(at))) say(p[0] + ' at ' + H.px(r) + ' is out of reach (' + (at ? at.tagName + ' ' + (at.getAttribute('class') || '') : 'off the screen') + ')');
+      });
+    };
+    // built again as the phone's sheet: one sheet, not the panel, the full width at the foot, and the panel's place given back
+    const phone = function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const all = document.querySelectorAll('#ar-sheet'), S = all[0], card = S ? S.querySelector('.ar2-card') : null;
+      if (all.length !== 1 || !card) { say(all.length + ' sheets are up, not one'); return; }
+      if (S.classList.contains('ar2-desk') || !card.querySelector('.ar2-body')) say('it is still the wide panel');
+      const c = card.getBoundingClientRect();
+      if (!A.near(c.left, 0, 0.5) || !A.near(c.width, A.vw(), 1) || !A.near(c.bottom, A.vh(), 1.5)) say('the sheet is ' + H.px(c) + ', not the full width at the foot');
+      const held = document.body.className.split(/\s+/).filter(function (k) { return k === 'ar2-open' || k === 'fxb-b4r-open'; });
+      if (held.length) say('the panel’s place is still held (' + held.join(' ') + ')');
+    };
+    // the wide panel: 55 in 100 of the window between 560 and 790 px at the left, the stage moved right by as much
+    const panel = function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('ar-sheet'), card = S ? S.querySelector('.ar2-card') : null;
+      if (!card || !S.classList.contains('ar2-desk')) { say('it is not the wide panel'); return; }
+      const c = card.getBoundingClientRect(), want = Math.max(560, Math.min(790, A.vw() * 0.55));
+      if (!A.near(c.left, 0, 0.5) || !A.near(c.width, want, 1.5) || !A.near(app(), c.width, 1.5)) say('the panel is ' + H.px(c) + ' with the stage ' + app().toFixed(1) + ' px from the left, not ' + want.toFixed(1) + ' px');
+    };
+    try {
+      o.logo = hb2Layer('AUD3 cross target', 0, 4); o.song = A.beatLayer('AUD3 cross beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          const who = E.who(lk) + ', ', first = [];
+          await open(); await choose();
+          panel('', first);
+          if (first.length) throw new Error('setup: in ' + E.who(lk) + ' at 1280 × 800 Audio react did not open as the wide panel: ' + first.join(' · '));
+          await atSize921(600, 800, async function () {
+            await kick();
+            phone(who + 'made 600 × 800: ', bad); whole(who + 'made 600 × 800: ', bad); kept(who + 'made 600 × 800: ', bad);
+          });
+          await kick();
+          panel(who + 'made 1280 × 800 again: ', bad); kept(who + 'made 1280 × 800 again: ', bad);
+          A.shut(); await sleep(150);
+        }
+        /* while Apply is baking the panel is left as it is (that sheet closes itself when its bake ends), and whole in a window made
+           600 × 800. It is also the CONTROL: the probe of the phone's sheet must read a panel left as it was */
+        await H.setLook('cutline'); await sleep(150);
+        let done = null;
+        FM.audioReact.bake = function () { return new Promise(function (r) { done = r; }); };
+        await open(); await choose();
+        const r0 = document.getElementById('ar-sheet'), held = [];
+        r0.querySelector('.ar2-pri').click(); await sleep(80);
+        await atSize921(600, 800, async function () {
+          await kick();
+          if (document.getElementById('ar-sheet') !== r0 || !r0.classList.contains('ar2-desk')) bad.push('Dark, made 600 × 800 while Apply is baking: the panel was built again');
+          whole('Dark, made 600 × 800 while Apply is baking: ', bad);
+          phone('', held);
+        });
+        if (done) done(1);
+        await sleep(200); settle();
+        if (d0) Object.defineProperty(FM.audioReact, 'bake', d0);
+        if (document.getElementById('ar-sheet')) bad.push('Dark: the panel stayed up after its bake ended');
+        if (!held.length) throw new Error('CONTROL: the panel left as it was at 600 × 800 passes the probe of the phone’s sheet');
+        /* CONTROL · a panel that stays a panel: widened to 1440 × 900 it is the same panel, as wide as the wider window gives it */
+        await open();
+        const r1 = document.getElementById('ar-sheet'), c1 = r1 ? r1.querySelector('.ar2-card') : null, same = [];
+        await atSize921(1440, 900, async function () {
+          await kick();
+          panel('', same);
+          if (document.getElementById('ar-sheet') !== r1 || !c1 || !c1.isConnected) same.push('the panel was built again');
+        });
+        A.shut(); await sleep(150);
+        if (same.length) throw new Error('CONTROL: a panel widened to 1440 × 900 did not stay the same panel: ' + same.join(' · '));
+        /* CONTROL · the look off: today's sheet, made 600 × 800, is left as it is */
+        await H.setLook(''); await sleep(150);
+        FM.audioReact.openSheet(o.song); await sleep(350);
+        const t0 = document.getElementById('ar-sheet'), today = !!(t0 && t0.querySelector('.ar-card'));
+        let left = false;
+        await atSize921(600, 800, async function () { await kick(); left = !!t0 && document.getElementById('ar-sheet') === t0 && !t0.classList.contains('ar2') && !!t0.querySelector('.ar-card'); });
+        A.shut(); await sleep(120);
+        if (!today) throw new Error('CONTROL: with the look off Audio react did not open today’s sheet');
+        if (!left) throw new Error('CONTROL: with the look off today’s sheet made 600 × 800 was not left as it is');
+      });
+    } finally {
+      if (d0) Object.defineProperty(FM.audioReact, 'bake', d0);
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MAR2's lists on a phone, round 3 (the logger's review): the menu hangs from the whole box, so it never covers the box's own name */
+  test('1255 AUD3 · on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, Audio react’s Property menu hangs from the whole 54 px box, its name and its value, so the menu covers none of the box and its pointer none of the name (CONTROL: the look off has no such box, and the menu hung from the button’s own line inside the box, as before, covers the box)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    // where a box is laid out, whatever transform its opening animation is at (an offset box is never transformed)
+    const laid = function (n) {
+      let x = 0, y = 0;
+      for (let e = n; e; e = e.offsetParent) { x += e.offsetLeft + (e === n ? 0 : e.clientLeft); y += e.offsetTop + (e === n ? 0 : e.clientTop); }
+      return { left: x, top: y, right: x + n.offsetWidth, bottom: y + n.offsetHeight, width: n.offsetWidth, height: n.offsetHeight };
+    };
+    const over = function (a, b) { return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5; };
+    const parts = function () {
+      const card = document.querySelector('#ar-sheet .ar2-card'), box = card ? card.querySelectorAll('.ar2-dd')[1] || null : null, w = box ? box.closest('.ar2-ddw') : null;
+      return { box: box, w: w, k: w ? w.querySelector('.ar2-k') : null, sel: card ? card.querySelectorAll('.ar2-sel')[1] || null : null };
+    };
+    // the menu up on its pointer, with neither the menu on the box nor its pointer on the box's name: every miss into INTO, after WHO
+    const clear = function (who, into, p) {
+      const say = function (s) { into.push(who + s); };
+      const m = document.getElementById('ctx-menu');
+      if (!m || m.classList.contains('hidden') || !m.classList.contains('ctx-tip')) { say('the Property menu is not up on its pointer'); return; }
+      const mr = laid(m), wr = p.w.getBoundingClientRect(), kr = p.k.getBoundingClientRect(), tip = m.querySelector('.ctx-pointer'), tr = tip ? laid(tip) : null;
+      if (over(mr, wr)) say('the menu at ' + H.px(mr) + ' covers its box at ' + H.px(wr));
+      if (tr && over(tr, kr)) say('the menu’s pointer at ' + H.px(tr) + ' covers the box’s name ' + E.q(p.k.textContent) + ' at ' + H.px(kr));
+    };
+    try {
+      o.logo = hb2Layer('AUD3 menu target', 0, 4); o.song = A.beatLayer('AUD3 menu beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.audioReact.openSheet(o.song); await sleep(500);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', p = parts();
+            if (!p.box || !p.w || !p.k) bad.push(who + 'there is no Property box with its name');
+            else { p.box.click(); await sleep(200); clear(who, bad, p); }
+            if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide();
+            A.shut(); await sleep(150);
+          }
+          if (size[0] !== 390) return;
+          /* CONTROL · the look off: today's sheet has its own lists and no such box */
+          await H.setLook(''); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(350);
+          const today = !!document.querySelector('#ar-sheet .ar-card'), none = !parts().box;
+          A.shut(); await sleep(120);
+          if (!today || !none) throw new Error('CONTROL: with the look off Audio react did not open today’s sheet with its own lists');
+          /* CONTROL · the menu hung from the button's own line inside the box, as before: the probe must see it over the box */
+          await H.setLook('cutline'); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(500);
+          const p = parts(), old = [];
+          try {
+            if (!p.box || !p.w || !p.k || !p.sel) throw new Error('setup: no Property box for the CONTROL');
+            const br = p.box.getBoundingClientRect();
+            const items = Array.from(p.sel.options).map(function (op) { const s = document.createElement('span'); s.className = 'ctx-ic ar2-mtick'; return { label: op.textContent, iconEl: s, action: function () {} }; });
+            FM.contextMenu.show(br.left, br.bottom + 6, items, { from: br, opener: p.box }); await sleep(200);
+            clear('', old, p);
+          } finally { if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide(); A.shut(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: the menu hung from the button’s own line passes the probe, so it cannot see a menu over the box');
+        });
+      }
+    } finally {
+      if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide();
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* a press on a blank part of a computer's Audio react or Sound effects panel, round 3 (the logger's review): the chosen layer stays */
+  test('1255 AUD3 · at 1280 × 800, in Dark and in Light, a press on a blank part of Audio react’s wide panel (its graph, the label over it, its right column) or of the Sound effects panel (a section’s title) leaves the chosen layer chosen (CONTROL: the look off leaves it chosen under today’s sheet, and the same press on the editor’s own stage with the panel up clears it, so the probe can see a clearing)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, A = aud1255, H = home1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const settle = function () { if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); };
+    // a mouse press and its release at the middle of EL with no move between: a tap, as the editor's tap away reads one
+    const tapOn = async function (el) {
+      const r = el.getBoundingClientRect(), ev = { bubbles: true, cancelable: true, composed: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, pointerId: 41, pointerType: 'mouse', isPrimary: true, button: 0 };
+      el.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ buttons: 1 }, ev)));
+      el.dispatchEvent(new PointerEvent('pointerup', Object.assign({ buttons: 0 }, ev)));
+      el.dispatchEvent(new MouseEvent('click', ev));
+      await sleep(100);
+    };
+    const pick = async function () { FM.selectLayer(o.logo.id); await sleep(120); };
+    const chosen = function () { return FM.scene.selectedId === o.logo.id; };
+    try {
+      o.logo = hb2Layer('AUD3 keep target', 0, 4); o.song = A.beatLayer('AUD3 keep beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          const who = E.who(lk) + ': ';
+          /* Audio react's wide panel: its graph, the label over it, its right column */
+          await pick();
+          FM.audioReact.openSheet(o.song); await sleep(450); settle(); await sleep(60);
+          const card = document.querySelector('#ar-sheet.ar2-desk .ar2-card');
+          if (!card || !chosen()) throw new Error('setup: in ' + E.who(lk) + ' Audio react did not open as the wide panel over the chosen layer');
+          for (const part of [['its graph', card.querySelector('.ar2-plot > svg')], ['the label over its graph', card.querySelector('.ar2-reaction > .ar2-lbl')], ['its right column', card.querySelector('.ar2-col2')]]) {
+            if (!part[1]) { bad.push(who + 'Audio react’s panel has no ' + part[0]); continue; }
+            await tapOn(part[1]);
+            if (!chosen()) { bad.push(who + 'a press on ' + part[0] + ' in Audio react’s panel cleared the chosen layer'); await pick(); }
+          }
+          A.shut(); await sleep(150);
+          /* the Sound effects panel: a section's title */
+          if (!chosen()) await pick();
+          FM.sfx.open(); await sleep(450); settle(); await sleep(60);
+          const sec = document.querySelector('#msx-sheet .msx-sec');
+          if (!sec || !chosen()) bad.push(who + 'the Sound effects panel opened ' + (sec ? 'with the layer no longer chosen' : 'with no section title'));
+          else { await tapOn(sec); if (!chosen()) bad.push(who + 'a press on a section’s title in the Sound effects panel cleared the chosen layer'); }
+          A.shut(); await sleep(150);
+        }
+        /* CONTROL · with Audio react's panel up, the same press on the editor's own stage clears the chosen layer */
+        await H.setLook('cutline'); await sleep(150);
+        await pick();
+        FM.audioReact.openSheet(o.song); await sleep(450); settle(); await sleep(60);
+        const main = document.getElementById('main');
+        if (!main || !chosen() || !document.querySelector('#ar-sheet.ar2-desk')) throw new Error('setup: no wide panel over a chosen layer for the CONTROL');
+        await tapOn(main);
+        const cleared = !chosen();
+        A.shut(); await sleep(150);
+        if (!cleared) throw new Error('CONTROL: a press on the editor’s own stage with the panel up left the layer chosen, so the probe cannot see a clearing');
+        /* CONTROL · the look off: today's sheet covers the window, and a press on its card leaves the layer chosen, as it always has */
+        await H.setLook(''); await sleep(150);
+        await pick();
+        FM.audioReact.openSheet(o.song); await sleep(350);
+        const tc = document.querySelector('#ar-sheet .ar-card');
+        if (!tc) { A.shut(); throw new Error('CONTROL: with the look off Audio react did not open today’s sheet'); }
+        await tapOn(tc);
+        const still = chosen();
+        A.shut(); await sleep(120);
+        if (!still) throw new Error('CONTROL: with the look off a press on today’s sheet cleared the chosen layer');
+      });
+    } finally {
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MSX2's options drawer on a short phone (the run phase's pictures, 11 Dec): Reverse whoosh's four options opened a drawer that the
+     dock could not make room for, so at 390 × 844 the dock ran past the sheet's foot (its play key and Add cut) while the list, squeezed
+     to nothing, drew its section title over the drawer and its fade over the chips */
+  /* …and the drawer itself (the logger's call, 11 Dec, after the run phase's pictures, where it scrolled in a 242 px box over a list
+     left 28 px): the desk dock's own grid two across, right above the dock, the pads scrolling above it */
+  test('1255 AUD3 · on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, the sound pads’ options drawer for Reverse whoosh (four options) is the desk dock’s grid two across right above the dock: Pitch and Variation, each its name and value over its ruler, then Direction and Reverse, each its name over its chips, Reset a small text key at its top right, every control whole inside the sheet with nothing scrolling in the drawer, a whole row of pads in sight above it, and its play key and Add whole at the foot; on a 375 × 667 phone Rain’s seven options, more than the room up to the top bar, scroll in the drawer with the list a row of pads and its label tall and Add still whole (CONTROL: the look off opens today’s sheet, and today’s drawer put back under the look fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const settle = function () { document.getAnimations().forEach(function (a) { try { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); } catch (e) {} }); };
+    const open = async function (who, id, into) {
+      FM.sfx.open(); await sleep(450);
+      const S = document.getElementById('msx-sheet'), p = S && S.querySelector('.msx-pad[data-sfxid="' + id + '"]');
+      if (!p) { into.push(who + 'no ' + id + ' pad to tap'); return; }
+      p.click(); await sleep(150); FM.sfx.stopPreview(); await sleep(60);
+      const more = S.querySelector('.msx-dock .msx-more');
+      if (!A.seen(more)) { into.push(who + 'the dock has no options key'); return; }
+      more.click(); await sleep(150); settle(); await sleep(40);
+    };
+    const inside = function (r, o) { return r.width > 0.5 && r.left >= o.left - 0.5 && r.right <= o.right + 0.5 && r.top >= o.top - 0.5 && r.bottom <= o.bottom + 0.5; };
+    const textBox = function (n) { const g = document.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect(); };
+    /* every miss into INTO after WHO; MANY: a sound with more options than the room, whose drawer scrolls */
+    const probe = function (who, into, id, many) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('msx-sheet');
+      if (!S) { say('Sound effects opened no pad sheet'); return; }
+      const sr = S.getBoundingClientRect(), dock = S.querySelector('.msx-dock'), opts = dock && dock.querySelector('.msx-opts'), list = S.querySelector('.msx-list'), body = S.querySelector('.msx-body');
+      const rows = opts ? Array.from(opts.querySelectorAll('.msx-opt')) : [], want = FM.sfx.drawerFor(FM.sfx.byId(id)).length;
+      if (!A.seen(dock) || !A.seen(opts) || !list || !body || rows.length !== want || want < 4) { say('no drawer with the ' + want + ' options of ' + id + ' (' + rows.length + ' rows)'); return; }
+      const dr = dock.getBoundingClientRect(), or = opts.getBoundingClientRect(), lr = list.getBoundingClientRect(), dt = dock.querySelector('.msx-dtop').getBoundingClientRect();
+      /* the dock whole in the sheet, its play key and Add whole and uncovered under the drawer, which sits right above them */
+      if (dr.bottom > sr.bottom + 0.5) say('the dock runs ' + (dr.bottom - sr.bottom).toFixed(1) + ' px past the sheet’s foot');
+      [['.msx-pl', 'the play key'], ['.msx-add', 'Add']].forEach(function (k) {
+        const n = dock.querySelector(k[0]), r = n && n.getBoundingClientRect();
+        if (!r || r.top < or.bottom - 0.5 || r.bottom > sr.bottom + 0.5) { say(k[1] + ' is not whole between the drawer and the foot (' + (r ? H.px(r) : 'none') + ', the sheet ends at ' + sr.bottom.toFixed(1) + ')'); return; }
+        const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!at || !n.contains(at)) say(k[1] + ' is covered at its middle');
+      });
+      if (dt.top - or.bottom > 16.5) say('the drawer ends ' + (dt.top - or.bottom).toFixed(1) + ' px above the dock’s row, not right above it');
+      /* the list above it: nothing of it over the drawer or the chips, a row of pads tall at the least, its fade off the pads in sight */
+      if (lr.bottom > dr.top + 0.5) say('the list runs ' + (lr.bottom - dr.top).toFixed(1) + ' px into the dock');
+      [0.1, 0.5, 0.9].forEach(function (f) {
+        const at = document.elementFromPoint(or.left + or.width * f, or.top + 2);
+        if (!at || !opts.contains(at)) say('at the drawer’s top edge the page shows ' + (at ? E.q(String(at.className || at.tagName)) : 'nothing') + ', not the drawer');
+      });
+      const ch = S.querySelector('.msx-chip'), cr = ch && ch.getBoundingClientRect();
+      if (!A.seen(ch) || cr.bottom > lr.top + 0.5) say('the chips are not above the list (' + (cr ? H.px(cr) : 'none') + ')');
+      const sec = list.querySelector('.msx-sec'), floor = (sec ? sec.offsetHeight : 0) + 92;
+      if (lr.height < floor - 0.5) say('the list keeps ' + lr.height.toFixed(1) + ' px, less than a row of pads and its label (' + floor + ')');
+      const full = Array.from(list.querySelectorAll('.msx-pad')).filter(function (p) { return inside(p.getBoundingClientRect(), lr); });
+      const fs = getComputedStyle(body, '::after'), fh = fs.display !== 'none' && fs.content !== 'none' ? parseFloat(fs.height) || 0 : 0, fb = body.getBoundingClientRect().bottom;
+      if (fh > 0 && full.some(function (p) { return p.getBoundingClientRect().bottom > fb - fh + 0.5; })) say('the list’s fade lies ' + fh + ' px over the pads in sight');
+      /* no chip's name cut */
+      opts.querySelectorAll('.msx-seg > button').forEach(function (b) { if (!inside(textBox(b), b.getBoundingClientRect())) say('the chip ' + E.q(b.textContent) + ' is cut'); });
+      if (many) {
+        if (opts.scrollHeight <= opts.clientHeight + 1) say('with ' + want + ' options the drawer does not scroll (' + opts.scrollHeight + ' px in ' + opts.clientHeight + '), so this reads no smaller room');
+        opts.scrollTop = opts.scrollHeight;
+        const last = rows[rows.length - 1].getBoundingClientRect(), or2 = opts.getBoundingClientRect();
+        if (!inside(last, or2)) say('the drawer does not scroll to its last row (' + H.px(last) + ' in ' + H.px(or2) + ')');
+        opts.scrollTop = 0;
+        return;
+      }
+      /* a whole row of pads in sight, uncovered */
+      if (!full.length) say('no whole row of pads in sight in the list’s ' + lr.height.toFixed(1) + ' px');
+      else { const r = full[0].getBoundingClientRect(), at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!at || !full[0].contains(at)) say('the pad in sight is covered at its middle'); }
+      /* nothing scrolls in the drawer, and every control in it whole inside the drawer and the sheet */
+      if (opts.scrollHeight > opts.clientHeight + 1) say('the drawer scrolls, ' + opts.scrollHeight + ' px in ' + opts.clientHeight);
+      opts.querySelectorAll('.msx-olb, .msx-oval, .fx-scrub, .msx-seg > button, .msx-reset').forEach(function (n) {
+        const r = n.getBoundingClientRect();
+        if (!inside(r, or) || !inside(r, sr)) say(E.q(String(n.textContent || n.className)).slice(0, 24) + ' is not whole inside the drawer (' + H.px(r) + ' in ' + H.px(or) + ')');
+      });
+      /* two across: Pitch and Variation, then Direction and Reverse */
+      const by = function (t) { return rows.find(function (r) { const l = r.querySelector('.msx-olb'); return l && l.textContent === t; }) || null; };
+      const P = by('Pitch'), V = by('Variation'), D = by('Direction'), R = by('Reverse');
+      if (!P || !V || !D || !R) { say('the drawer lacks Pitch, Variation, Direction or Reverse'); return; }
+      const pr = P.getBoundingClientRect(), vr = V.getBoundingClientRect(), dir = D.getBoundingClientRect(), rr = R.getBoundingClientRect();
+      if (!A.near(pr.top, vr.top, 1) || pr.right > vr.left + 0.5 || !A.near(dir.top, rr.top, 1) || dir.right > rr.left + 0.5 || dir.top < pr.bottom - 0.5) say('the options are not two across, Pitch and Variation then Direction and Reverse (' + [pr, vr, dir, rr].map(H.px).join(', ') + ')');
+      /* a ruler row: its name and typed value on one line over its ruler; a chip row: its name over its chips */
+      [P, V].forEach(function (x) {
+        const l = x.querySelector('.msx-olb').getBoundingClientRect(), v = x.querySelector('.msx-oval'), s = x.querySelector('.fx-scrub'), vb = v && v.getBoundingClientRect(), sb = s && s.getBoundingClientRect();
+        if (!vb || !sb || vb.left < l.right - 0.5 || Math.abs((l.top + l.bottom) / 2 - (vb.top + vb.bottom) / 2) > 1.5 || sb.top < vb.bottom - 0.5) say(x.querySelector('.msx-olb').textContent + ' is not its name and value over its ruler');
+      });
+      [D, R].forEach(function (x) {
+        const l = x.querySelector('.msx-olb').getBoundingClientRect(), g = x.querySelector('.msx-seg'), gb = g && g.getBoundingClientRect();
+        if (!gb || gb.top < l.bottom - 0.5) say(x.querySelector('.msx-olb').textContent + '’s name is not over its chips');
+      });
+      /* the desk's own sizes: each name 13.5 px, a typed value 56 by 26 at 12.5 px, a ruler and a row of chips 32 px tall, and each
+         option's name and control as far into it as Pitch's are (the middle of its name, then the top of its control) */
+      const pn = P.querySelector('.msx-olb').getBoundingClientRect(), pc = P.querySelector('.fx-scrub').getBoundingClientRect();
+      [P, V, D, R].forEach(function (x) {
+        const n = x.querySelector('.msx-olb'), c = x.querySelector('.fx-scrub, .msx-seg'), xr = x.getBoundingClientRect(), nb = n.getBoundingClientRect(), nm = n.textContent;
+        if (getComputedStyle(n).fontSize !== '13.5px') say(nm + '’s name is ' + getComputedStyle(n).fontSize + ', not the desk’s 13.5 px');
+        if (!c) { say(nm + ' has no ruler or chips'); return; }
+        const cb = c.getBoundingClientRect(), mid = (nb.top + nb.bottom) / 2 - xr.top, top = cb.top - xr.top;
+        if (!A.near(cb.height, 32, 0.5)) say(nm + '’s ' + (c.classList.contains('fx-scrub') ? 'ruler' : 'row of chips') + ' is ' + cb.height.toFixed(1) + ' px tall, not the desk’s 32');
+        if (!A.near(mid, (pn.top + pn.bottom) / 2 - pr.top, 1) || !A.near(top, pc.top - pr.top, 1)) say(nm + '’s name stands ' + mid.toFixed(1) + ' px and its control ' + top.toFixed(1) + ' px into it, not where Pitch’s do (' + ((pn.top + pn.bottom) / 2 - pr.top).toFixed(1) + ' and ' + (pc.top - pr.top).toFixed(1) + ')');
+      });
+      [P, V].forEach(function (x) {
+        const v = x.querySelector('.msx-oval'), vb = v.getBoundingClientRect(), fs = getComputedStyle(v).fontSize;
+        if (!A.near(vb.width, 56, 0.5) || !A.near(vb.height, 26, 0.5) || fs !== '12.5px') say(x.querySelector('.msx-olb').textContent + '’s value is ' + H.px(vb) + ' at ' + fs + ', not the desk’s 56 by 26 at 12.5 px');
+      });
+      /* Reset: a small text key at the drawer's top right */
+      const rs = opts.querySelector('.msx-reset'), rsr = rs && rs.getBoundingClientRect(), ic = rs && A.seen(rs.querySelector('.msx-ic'));
+      if (!rsr || rsr.height < 1) say('the drawer has no Reset');
+      else {
+        if (rsr.height > 24.5 || ic || parseFloat(getComputedStyle(rs).fontSize) > 13) say('Reset is ' + H.px(rsr) + ' at ' + getComputedStyle(rs).fontSize + (ic ? ' with its icon' : '') + ', not a small text key');
+        if (!A.near(rsr.right, or.right, 1.5) || rsr.bottom > pr.top + 0.5) say('Reset at ' + H.px(rsr) + ' is not at the drawer’s top right, over Pitch at ' + H.px(pr));
+      }
+    };
+    try {
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await open(who, 'reverse-whoosh', bad);
+            probe(who, bad, 'reverse-whoosh', false);
+            A.shut(); await sleep(120);
+          }
+          if (size[0] !== 390) return;
+          /* CONTROL · the look off opens today's sheet, which has no such dock */
+          await H.setLook(''); await sleep(150);
+          const off = [];
+          await open('', 'reverse-whoosh', off);
+          const today = !!document.querySelector('.sfx-card') && !document.getElementById('msx-sheet');
+          probe('', off, 'reverse-whoosh', false);
+          A.shut(); await sleep(120);
+          if (!today) throw new Error('CONTROL: with the look off Sound effects did not open today’s sheet');
+          if (!off.length) throw new Error('CONTROL: with the look off the probe still reads a drawer in MSX2’s dock');
+          /* CONTROL · today's drawer put back under the look: one column held to 46 in 100 of the screen, Reset with its icon after the
+             last row, a chip row's name beside its chips, and a list free to close up */
+          await H.setLook('cutline'); await sleep(150);
+          const st = A.css('#msx-sheet .msx-dock.msx-opts-open > .msx-opts { display: flex !important; flex-direction: column !important; max-height: min(46vh, 300px) !important; margin: 0 2px 10px !important; padding: 12px !important; } #msx-sheet .msx-opts > .msx-reset { order: 0 !important; height: 36px !important; font-size: 13px !important; } #msx-sheet .msx-opts > .msx-reset > .msx-ic { display: block !important; } #msx-sheet .msx-opts > .msx-opt-seg { flex-direction: row !important; align-items: center !important; } #msx-sheet .msx-body { min-height: 0 !important; }'), old = [];
+          try { await open('', 'reverse-whoosh', old); probe('', old, 'reverse-whoosh', false); } finally { st.remove(); A.shut(); await sleep(120); }
+          if (!old.length) throw new Error('CONTROL: with today’s drawer put back the probe finds the grid whole above the dock');
+        });
+      }
+      /* a sound with more options than the room up to the top bar (the drawer grows to the top bar's foot first): on a 375 × 667 phone
+         Rain's drawer scrolls, the list a row of pads and its label tall, Add whole */
+      await atSize921(375, 667, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const who = E.who('cutline') + ' at 375 × 667, Rain: ';
+        await open(who, 'rain', bad);
+        probe(who, bad, 'rain', true);
+        A.shut(); await sleep(120);
+      });
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE DRAWER GROWS (the logger's call, 11 Dec, after the browser half's pictures: the clock's four rows scrolled in a 142 px drawer at
+     390 × 844, as 61 of the 69 sounds' drawers did): no smaller names and no second line of chips; the sheet rises from the sheet line
+     as far as its drawer needs, up to the top bar's foot, the list above the dock keeping its tallest row of pads and a label, the label
+     held at the list's top; only past that room does the drawer scroll. js/sfx.js place() sets the cap, keepRoom the list's floor (a
+     long name takes its pad to three lines), padInSight brings the chosen row in */
+  test('1255 AUD3 · on a 390 × 844 and a 440 × 956 phone, in Dark, the sound pads’ options drawer grows to hold its rows for every sound, the clock’s four rows first: the sheet rises from the sheet line only as far as its drawer needs, never over the top bar and never below the sheet line, the list above the dock keeps its tallest row of pads and a label, the chosen pad’s row whole and uncovered under its label, the label held at the list’s top on the sheet’s own surface, and no drawer scrolls while it fits under that room; on a 375 × 667 phone a drawer taller than the room up to the top bar scrolls with the sheet at the top bar’s foot; a category chip tapped with the drawer up brings in its label and its first row, and a window made 440 × 956 measures it all again; in Light the clock’s drawer grows the same (CONTROL: today’s drawer, the sheet held at the sheet line, fails the probe for the clock)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const settle = function () { document.getAnimations().forEach(function (a) { try { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); } catch (e) {} }); };
+    const ids = FM.sfx.list().filter(function (d) { return FM.sfx.drawerFor(d).length; }).map(function (d) { return d.id; });
+    if (ids.indexOf('foley-clock') < 0 || ids.length < 60) throw new Error('setup: ' + ids.length + ' sounds with options, the clock ' + (ids.indexOf('foley-clock') < 0 ? 'not ' : '') + 'among them');
+    const order = ['foley-clock'].concat(ids.filter(function (id) { return id !== 'foley-clock'; }));
+    const inside = function (r, o) { return r.top >= o.top - 0.5 && r.bottom <= o.bottom + 0.5 && r.left >= o.left - 0.5 && r.right <= o.right + 0.5; };
+    const hits = function (n, x, y) { const at = document.elementFromPoint(x, y); return !!at && n.contains(at); };
+    /* every miss for sound ID in the dock, into INTO; true when its drawer scrolls */
+    const probe = function (who, into, id) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('msx-sheet'), opts = S && S.querySelector('.msx-dock .msx-opts'), list = S && S.querySelector('.msx-list');
+      if (!S || !A.seen(opts) || !list) { say('no drawer in sight'); return false; }
+      const sr = S.getBoundingClientRect(), lr = list.getBoundingClientRect(), line = parseFloat(S.style.getPropertyValue('--msx-top'));
+      const bar = ['topbar-m', 'topbar'].map(function (n) { return document.getElementById(n); }).find(function (n) { return n && n.getClientRects().length; });
+      const foot = bar ? bar.getBoundingClientRect().bottom : 0;
+      const p = Array.from(list.querySelectorAll('.msx-pad')).find(function (x) { return x.dataset.sfxid === id; });
+      const sec = p && p.parentElement.previousElementSibling;
+      if (!p || !sec || !sec.classList.contains('msx-sec') || !isFinite(line) || !bar) { say('no pad and label for it, no sheet line or no top bar'); return false; }
+      const row = Array.from(p.parentElement.children).filter(function (x) { return Math.abs(x.offsetTop - p.offsetTop) < 1; });
+      /* the list's floor: a label and its tallest row of pads (a long name takes its pad to three lines) */
+      const floor = sec.offsetHeight + Math.max.apply(null, Array.from(list.querySelectorAll('.msx-pad')).map(function (x) { return x.offsetHeight; }));
+      const scrolls = opts.scrollHeight > opts.clientHeight + 1;
+      /* the sheet: never over the top bar, never below the sheet line */
+      if (sr.top < foot - 0.5) say('the sheet rises to ' + sr.top.toFixed(1) + ', over the top bar, whose foot is at ' + foot.toFixed(1));
+      if (sr.top > line + 0.5) say('the sheet starts at ' + sr.top.toFixed(1) + ', below the sheet line at ' + line);
+      /* the list: its tallest row of pads and a label at the least, and once the sheet has risen no more than that */
+      if (lr.height < floor - 0.5) say('the list keeps ' + lr.height.toFixed(1) + ' px, less than its tallest row of pads and a label (' + floor.toFixed(1) + ')');
+      if (sr.top < line - 0.5 && lr.height > floor + 1.5) say('the sheet rose ' + (line - sr.top).toFixed(1) + ' px with the list still ' + lr.height.toFixed(1) + ' px, more than its tallest row of pads and a label (' + floor.toFixed(1) + ')');
+      /* the drawer scrolls only past that room: the sheet at the top bar's foot and the list down to a row and its label */
+      if (scrolls && (sr.top > foot + 1 || lr.height > floor + 1.5)) say('the drawer scrolls, ' + opts.scrollHeight + ' px in ' + opts.clientHeight + ', with room left: the sheet at ' + sr.top.toFixed(1) + ' under the top bar’s foot at ' + foot.toFixed(1) + ', the list ' + lr.height.toFixed(1) + ' px');
+      /* the chosen pad's row whole in the list and uncovered, its label whole there too, on the sheet's own surface */
+      row.forEach(function (x) {
+        const r = x.getBoundingClientRect(), d = FM.sfx.byId(x.dataset.sfxid), nm = E.q(d ? d.name : x.dataset.sfxid);
+        if (!inside(r, lr)) say('the pad ' + nm + ' in the chosen row is not whole in the list (' + H.px(r) + ' in ' + H.px(lr) + ')');
+        else if (!hits(x, r.left + r.width / 2, r.top + 3) || !hits(x, r.left + r.width / 2, r.bottom - 3)) say('the pad ' + nm + ' in the chosen row is covered at its top or its foot');
+      });
+      const sb = sec.getBoundingClientRect();
+      if (!inside(sb, lr) || !hits(sec, lr.left + 24, (sb.top + sb.bottom) / 2)) say('the chosen pad’s label ' + E.q(sec.dataset.key) + ' is not whole and uncovered in the list (' + H.px(sb) + ' in ' + H.px(lr) + ')');
+      if (getComputedStyle(sec).backgroundColor !== getComputedStyle(S).backgroundColor) say('the label is on ' + getComputedStyle(sec).backgroundColor + ', not the sheet’s ' + getComputedStyle(S).backgroundColor);
+      return scrolls;
+    };
+    /* the sheet open, the clock's pad, the options key, then every other sound's pad, each read; the names whose drawer scrolls */
+    const sweep = async function (who, into, only) {
+      FM.sfx.open(); await sleep(450);
+      const S = document.getElementById('msx-sheet'), scrolled = [];
+      if (!S) { into.push(who + 'Sound effects opened no pad sheet'); return scrolled; }
+      const list = only || order;
+      for (let i = 0; i < list.length; i++) {
+        const p = Array.from(S.querySelectorAll('.msx-pad')).find(function (x) { return x.dataset.sfxid === list[i]; }), d = FM.sfx.byId(list[i]);
+        if (!p) { into.push(who + 'no ' + list[i] + ' pad to tap'); continue; }
+        p.click(); FM.sfx.stopPreview();
+        if (i === 0) {
+          const more = S.querySelector('.msx-dock .msx-more');
+          if (!A.seen(more)) { into.push(who + 'the dock has no options key'); return scrolled; }
+          more.click();
+        }
+        settle(); await sleep(30);
+        if (probe(who + (d ? d.name : list[i]) + ': ', into, list[i])) scrolled.push(d ? d.name : list[i]);
+      }
+      return scrolled;
+    };
+    try {
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          const who = 'Dark at ' + size[0] + ' × ' + size[1] + ', ';
+          await sweep(who, bad);
+          /* a category chip tapped with the drawer up: its label at the list's top, its first row whole under it */
+          const S = document.getElementById('msx-sheet'), chip = S && S.querySelector('.msx-chip'), list = S && S.querySelector('.msx-list');
+          if (!chip || !list) bad.push(who + 'no category chip to tap');
+          else {
+            const key = chip.dataset.key;
+            chip.click(); settle(); await sleep(60);
+            const sec = Array.from(list.querySelectorAll('.msx-sec')).find(function (n) { return n.dataset.key === key; }), lr = list.getBoundingClientRect();
+            const grid = sec && sec.nextElementSibling, first = grid && grid.firstElementChild ? Array.from(grid.children).filter(function (x) { return Math.abs(x.offsetTop - grid.firstElementChild.offsetTop) < 1; }) : [];
+            if (!sec || !hits(sec, lr.left + 24, lr.top + sec.offsetHeight / 2)) bad.push(who + 'the chip ' + E.q(key) + ' tapped with the drawer up does not bring its label to the list’s top');
+            else if (!first.length || first.some(function (x) { const r = x.getBoundingClientRect(); return r.top < lr.top + sec.offsetHeight - 0.5 || r.bottom > lr.bottom + 0.5; })) bad.push(who + 'the chip ' + E.q(key) + ' tapped with the drawer up does not bring its first row whole under its label');
+          }
+          if (size[0] !== 390) { A.shut(); await sleep(150); return; }
+          /* the window made 440 × 956 with the clock's drawer up: the cap, the sheet line and the floor measured again (its pads one
+             line shorter there, the floor with them) */
+          const ck = S && Array.from(S.querySelectorAll('.msx-pad')).find(function (x) { return x.dataset.sfxid === 'foley-clock'; });
+          if (!ck) bad.push(who + 'no clock pad to tap before the window is made wider');
+          else {
+            ck.click(); FM.sfx.stopPreview(); settle(); await sleep(60);
+            await atSize921(440, 956, async function () { await sleep(300); settle(); await sleep(40); probe('Dark, the window made 440 × 956 with the clock’s drawer up: ', bad, 'foley-clock'); });
+          }
+          A.shut(); await sleep(150);
+          /* in Light the clock's drawer grows the same */
+          await H.setLook('light'); await sleep(150);
+          await sweep('Light at 390 × 844, ', bad, ['foley-clock']);
+          A.shut(); await sleep(150);
+          /* CONTROL · today's drawer: the sheet held at the sheet line, the list free to close to 100 px, its labels scrolling away */
+          await H.setLook('cutline'); await sleep(150);
+          const st = A.css('#msx-sheet:has(> .msx-dock.msx-opts-open) { top: var(--msx-top, 40%) !important; min-height: 0 !important; max-height: none !important; } #msx-sheet .msx-body:has(+ .msx-dock.msx-opts-open) { min-height: 100px !important; } #msx-sheet .msx-body .msx-sec { position: static !important; background: none !important; }'), old = [];
+          try { await sweep('', old, ['foley-clock']); } finally { st.remove(); A.shut(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: with today’s drawer, the sheet held at the sheet line, the probe finds the clock’s drawer whole');
+        });
+      }
+      /* past the room up to the top bar: on a 375 × 667 phone the tallest drawers scroll, the sheet at the top bar's foot */
+      await atSize921(375, 667, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const scrolled = await sweep('Dark at 375 × 667, ', bad);
+        A.shut(); await sleep(150);
+        if (scrolled.indexOf('Rain') < 0) bad.push('at 375 × 667 Rain’s drawer does not scroll, so this reads no room up to the top bar (' + (scrolled.join(', ') || 'none scroll') + ')');
+      });
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.slice(0, 12).join(' · ') + (bad.length > 12 ? ' · and ' + (bad.length - 12) + ' more' : ''));
+  });
+
+  /* MSX2's pads on a computer (the run phase's pictures, 11 Dec): at 1280 × 800 a length of four figures ran past its pad's inner edge
+     and lost its s (0.34s read 0.34), the 82 px shape beside it never giving way */
+  test('1255 AUD3 · at 1280 × 800 and 1440 × 900, in Dark and in Light, every sound pad in the Sound effects panel keeps its length whole inside the pad beside its sixteen bars, the bars giving way where the pad is narrow (CONTROL: the look off opens today’s sheet, and bars that cannot give way put back fail the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const probe = function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('msx-sheet'), pads = S ? Array.from(S.querySelectorAll('.msx-pad')) : [];
+      if (!S || !S.classList.contains('msx-desk') || pads.length < FM.sfx.list().length) { say('no panel with a pad for every sound (' + pads.length + ' pads)'); return; }
+      const cut = [];
+      pads.forEach(function (p) {
+        const pr = p.getBoundingClientRect(), cs = getComputedStyle(p), inner = pr.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+        const du = p.querySelector('.msx-du'), wv = p.querySelector('.msx-wv'), dr = du && du.getBoundingClientRect(), wr = wv && wv.getBoundingClientRect();
+        if (!dr || !wr || wv.querySelectorAll('rect').length !== 16 || dr.right > inner + 0.5 || wr.right > dr.left + 0.5 || wr.width < 40) {
+          const d = FM.sfx.byId(p.dataset.sfxid);
+          cut.push((d ? d.name : p.dataset.sfxid) + ' ' + (du ? du.textContent : 'with no length') + (dr ? ' ends ' + (dr.right - inner).toFixed(1) + ' px past the inner edge' : '') + (wr ? ', bars ' + wr.width.toFixed(1) + ' px' : ''));
+        }
+      });
+      if (cut.length) say(cut.length + ' pads do not hold their length whole beside their bars: ' + cut.slice(0, 4).join(' · '));
+    };
+    try {
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.sfx.open(); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+            probe(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+            A.shut(); await sleep(150);
+          }
+          if (size[0] !== 1280) return;
+          /* CONTROL · the look off: today's sheet, no pads */
+          await H.setLook(''); await sleep(150);
+          FM.sfx.open(); await sleep(350);
+          const off = [];
+          probe('', off);
+          A.shut(); await sleep(120);
+          if (!off.length) throw new Error('CONTROL: with the look off the probe reads a panel of pads');
+          /* CONTROL · bars that cannot give way put back */
+          await H.setLook('cutline'); await sleep(150);
+          FM.sfx.open(); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+          const st = A.css('#msx-sheet .msx-wv { flex: none !important; }'), old = [];
+          try { await sleep(60); probe('', old); } finally { st.remove(); A.shut(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: with bars that cannot give way the probe finds every length whole');
+        });
+      }
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MSX2's options in a computer's dock (the logger's call, 11 Dec): a chip row's name stands on the line of the rulers' names beside it */
+  test('1255 AUD3 · at 1280 × 800 and 1440 × 900, in Dark and in Light, the options in the Sound effects panel’s dock for Reverse whoosh stand in one row: the names Pitch, Variation and Direction on one line, and the two rulers and the row of chips under them on one line too (CONTROL: the look off opens today’s sheet, and the chip row’s name on a 16 px line 6 px over its chips, as before, fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const probe = function (who, into) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('msx-sheet'), opts = S && S.querySelector('.msx-dock .msx-opts');
+      if (!A.seen(opts)) { say('the dock shows no options'); return; }
+      const by = function (t) { return Array.from(opts.querySelectorAll('.msx-opt')).find(function (r) { const l = r.querySelector('.msx-olb'); return l && l.textContent === t; }) || null; };
+      const rows = ['Pitch', 'Variation', 'Direction'].map(by);
+      if (rows.some(function (r) { return !r || !r.querySelector('.fx-scrub, .msx-seg'); })) { say('the dock lacks Pitch, Variation or Direction with its control'); return; }
+      const name = rows.map(function (r) { const g = document.createRange(); g.selectNodeContents(r.querySelector('.msx-olb')); return g.getBoundingClientRect(); });
+      const ctl = rows.map(function (r) { return r.querySelector('.fx-scrub, .msx-seg').getBoundingClientRect(); });
+      if (!A.near(name[0].bottom, name[2].bottom, 1) || !A.near(name[1].bottom, name[2].bottom, 1)) say('the names stand on ' + name.map(function (r) { return r.bottom.toFixed(1); }).join(', ') + ', not on one line');
+      if (!A.near(ctl[0].top, ctl[2].top, 1) || !A.near(ctl[1].top, ctl[2].top, 1)) say('the rulers stand at ' + ctl[0].top.toFixed(1) + ' and ' + ctl[1].top.toFixed(1) + ' and the chips at ' + ctl[2].top.toFixed(1) + ', not on one line');
+    };
+    const open = async function () {
+      FM.sfx.open(); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+      const S = document.getElementById('msx-sheet'), p = S && S.querySelector('.msx-pad[data-sfxid="reverse-whoosh"]');
+      if (p) { p.click(); await sleep(150); FM.sfx.stopPreview(); await sleep(80); }
+    };
+    try {
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await open();
+            probe(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+            A.shut(); await sleep(150);
+          }
+          if (size[0] !== 1280) return;
+          /* CONTROL · the look off: today's sheet */
+          await H.setLook(''); await sleep(150);
+          await open();
+          const off = []; probe('', off); A.shut(); await sleep(120);
+          if (!off.length) throw new Error('CONTROL: with the look off the probe reads the options in MSX2’s dock');
+          /* CONTROL · the chip row's name as before: a 16 px line 6 px over its chips */
+          await H.setLook('cutline'); await sleep(150);
+          await open();
+          const st = A.css('#msx-sheet .msx-opt-seg { gap: 6px !important; } #msx-sheet .msx-opt-seg > .msx-olb { line-height: 1.2 !important; }'), old = [];
+          try { await sleep(60); probe('', old); } finally { st.remove(); A.shut(); await sleep(150); }
+          if (!old.length) throw new Error('CONTROL: with the chip row’s name as before the probe finds the names on one line');
+        });
+      }
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* every sound's rows of chips (the browser half's mutations, 11 Dec: the chips' 4 px survived, as the drawer's probe opens only
+     Reverse whoosh and Rain, whose names are short; measured for all 69 sounds, the clock's (foley-clock) Once a second and Twice a
+     second and Typing's Mechanical keys ran past their chips in half a phone's drawer, and Snare's Normal, Rain's amounts and those
+     two in a computer's dock). js/sfx.js segsAcross gives such a row the whole width; the look keeps 4 px each side of a chip's name */
+  test('1255 AUD3 · on a 390 × 844 and a 440 × 956 phone and at 1280 × 800 and 1440 × 900, in Dark and in Light, every sound whose options hold a row of chips besides Reverse keeps each chip’s name whole: a row of chips stands in half the drawer, or in one cell of a computer’s dock, wherever its names fit there with 4 px each side, and takes the whole width where they do not (the clock’s Once a second and Twice a second, Typing’s Mechanical keys, and on a computer Snare’s Normal and Rain’s amounts), a phone’s row of four values or more always does, no option of one cell comes after a hole in the grid, and a chip tapped or a window made wider measures them again (CONTROL: the look off opens today’s sheet, and every row of chips held in its half fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const settle = function () { document.getAnimations().forEach(function (a) { try { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); } catch (e) {} }); };
+    const textOf = function (n) { const g = document.createRange(); g.selectNodeContents(n); return g.getBoundingClientRect(); };
+    /* the sounds read: the clock first, its options opened after its pad as a finger does, then every other sound whose options
+       hold a row of chips besides Reverse */
+    const ids = FM.sfx.list().filter(function (d) { return FM.sfx.drawerFor(d).some(function (r) { return r.c && r.c.values && r.key !== 'reverse'; }); }).map(function (d) { return d.id; });
+    if (ids.indexOf('foley-clock') < 0 || ids.indexOf('snare') < 0 || ids.length < 6) throw new Error('setup: the sounds with a row of chips besides Reverse are ' + ids.join(', '));
+    const order = ['foley-clock'].concat(ids.filter(function (id) { return id !== 'foley-clock'; }));
+    /* every miss in the options of the sound in the dock, into INTO */
+    const probe = function (who, into, desk) {
+      const say = function (s) { into.push(who + s); };
+      const S = document.getElementById('msx-sheet'), opts = S && S.querySelector('.msx-dock .msx-opts');
+      if (!S || !A.seen(opts)) { say('no options in sight'); return; }
+      const cs = getComputedStyle(opts), tracks = cs.gridTemplateColumns.split(' ').map(parseFloat).filter(function (v) { return v > 0; }), cols = tracks.length, cell = tracks[0], gap = parseFloat(cs.columnGap) || 0;
+      if (cs.display !== 'grid' || !cols) { say('the options are not a grid (' + cs.display + ')'); return; }
+      const items = Array.from(opts.children).filter(function (n) { return n.classList.contains('msx-opt'); });
+      const wide = function (n) { return n.getBoundingClientRect().width > cell + gap / 2; };
+      items.forEach(function (row) {
+        if (!row.classList.contains('msx-opt-seg')) return;
+        const name = row.querySelector('.msx-olb').textContent, seg = row.querySelector('.msx-seg'), chips = Array.from(seg.querySelectorAll('button')), across = wide(row);
+        chips.forEach(function (b) { const t = textOf(b), r = b.getBoundingClientRect(); if (t.left < r.left - 0.5 || t.right > r.right + 0.5) say(name + '’s ' + E.q(b.textContent) + ' runs past its chip (' + t.width.toFixed(1) + ' px in ' + r.width.toFixed(1) + ')'); });
+        if (!desk && chips.length >= 4) { if (!across) say(name + ', a row of ' + chips.length + ' values, stands in half the drawer, not across it'); return; }
+        const sc = getComputedStyle(seg), rim = parseFloat(sc.borderLeftWidth) + parseFloat(sc.borderRightWidth) + parseFloat(sc.paddingLeft) + parseFloat(sc.paddingRight);
+        const need = Math.max.apply(null, chips.map(function (b) { return textOf(b).width; })), room = (cell - rim) / chips.length - 8, where = desk ? 'a cell of the dock' : 'half the drawer';
+        if (across && need <= room - 0.5) say(name + ' takes the whole width though its names fit in ' + where + ' (' + need.toFixed(1) + ' px in ' + room.toFixed(1) + ')');
+        if (!across && need > room + 0.5) say(name + ' stands in ' + where + ' though its names need ' + need.toFixed(1) + ' px of the ' + room.toFixed(1) + ' there with 4 px each side');
+      });
+      /* no option of one cell after a hole: the grid's lines top down, a line short of options and not taken by one across ends them */
+      const lines = [];
+      items.forEach(function (n) {
+        const r = n.getBoundingClientRect();
+        let l = lines.find(function (x) { return Math.abs(x.bottom - r.bottom) < 2; });
+        if (!l) { l = { bottom: r.bottom, n: 0, across: false }; lines.push(l); }
+        if (wide(n)) l.across = true; else l.n++;
+      });
+      lines.sort(function (a, b) { return a.bottom - b.bottom; });
+      const hole = lines.findIndex(function (l) { return !l.across && l.n < cols; });
+      if (hole >= 0 && lines.slice(hole + 1).some(function (l) { return l.n > 0; })) say('the grid leaves a hole on its line ' + (hole + 1) + ' of ' + lines.length + ' with an option of one cell after it');
+    };
+    /* the sheet open, the clock's pad, on a phone the options key, then every other sound's pad, each read */
+    const sweep = async function (who, into, desk) {
+      FM.sfx.open(); await sleep(450); if (desk && FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+      const S = document.getElementById('msx-sheet');
+      if (!S) { into.push(who + 'Sound effects opened no pad sheet'); return; }
+      for (let i = 0; i < order.length; i++) {
+        const p = S.querySelector('.msx-pad[data-sfxid="' + order[i] + '"]'), d = FM.sfx.byId(order[i]);
+        if (!p) { into.push(who + 'no ' + order[i] + ' pad to tap'); continue; }
+        p.click(); FM.sfx.stopPreview();
+        if (i === 0 && !desk) {
+          const more = S.querySelector('.msx-dock .msx-more');
+          if (!A.seen(more)) { into.push(who + 'the dock has no options key'); return; }
+          more.click();
+        }
+        settle(); await sleep(30);
+        probe(who + (d ? d.name : order[i]) + ': ', into, desk);
+        if (i) continue;
+        /* a chip tapped builds its options again: the clock's Twice a second, its row measured again */
+        const rate = Array.from(S.querySelectorAll('.msx-dock .msx-opt-seg')).find(function (r) { return r.querySelector('.msx-olb').textContent !== 'Reverse'; });
+        const two = rate && rate.querySelectorAll('.msx-seg > button')[1];
+        if (!two) { into.push(who + 'the clock has no second chip to tap'); continue; }
+        two.click(); FM.sfx.stopPreview(); settle(); await sleep(30);
+        probe(who + (d ? d.name : order[i]) + ' with ' + E.q(two.textContent) + ' tapped: ', into, desk);
+      }
+    };
+    try {
+      for (const size of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await sweep(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', ', bad, size[0] > 700);
+            A.shut(); await sleep(150);
+          }
+          if (size[0] !== 390) return;
+          /* a window made wider measures them again: Snare's Tone, in half a 390 phone's drawer, takes the whole width of a 1280 dock */
+          await H.setLook('cutline'); await sleep(150);
+          FM.sfx.open(); await sleep(450);
+          const S = document.getElementById('msx-sheet'), sp = S && S.querySelector('.msx-pad[data-sfxid="snare"]'), more = S && S.querySelector('.msx-dock .msx-more');
+          if (!sp || !more) throw new Error('setup: no Snare pad or no options key to read the window made wider');
+          sp.click(); FM.sfx.stopPreview(); more.click(); settle(); await sleep(40);
+          probe('Dark at 390 × 844, Snare: ', bad, false);
+          try {
+            await atSize921(1280, 800, async function () {
+              await sleep(300); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); settle(); await sleep(60);
+              probe('Dark, the window made 1280 × 800 with Snare in the dock: ', bad, true);
+            });
+          } finally { A.shut(); await sleep(150); }
+          /* CONTROL · the look off opens today's sheet, with no such grid */
+          await H.setLook(''); await sleep(150);
+          FM.sfx.open(); await sleep(350);
+          const today = !!document.querySelector('.sfx-card') && !document.getElementById('msx-sheet'), off = [];
+          probe('', off, false);
+          A.shut(); await sleep(120);
+          if (!today) throw new Error('CONTROL: with the look off Sound effects did not open today’s sheet');
+          if (!off.length) throw new Error('CONTROL: with the look off the probe reads options in MSX2’s grid');
+          /* CONTROL · every row of chips held in its half */
+          await H.setLook('cutline'); await sleep(150);
+          const st = A.css('#msx-sheet .msx-opts > .msx-opt-seg.msx-opt-across { grid-column: auto !important; }'), held = [];
+          try { await sweep('', held, false); } finally { st.remove(); A.shut(); await sleep(150); }
+          if (!held.length) throw new Error('CONTROL: with every row of chips held in its half the probe finds every name whole');
+        });
+      }
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MRV2 on a phone at a raised zoom (the logger's calls, 11 Dec): the lane follows the take so its growing end stays in sight, and the
+     times after it are in the face the review board draws (MRV-REC: 500 12.5 px in the mono face) */
+  test('1255 AUD3 · Record voice at a raised zoom on a 390 × 844 and a 440 × 956 phone, in Dark and in Light: while a take runs past the width of the timeline the lane follows it, the take’s growing end and its wedge kept whole inside the track, and after it the take is drawn where it lands; the times after the take are in the face the review board draws, the mono face at 500, 12.5 px, figures of one width (CONTROL: the take drawn from the playhead without the follow runs past the edge and fails the probe, and the times at today’s weight fail it too)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), z0 = FM.timeline.getZoom(), t0 = FM.time, o = { logo: null };
+    /* the growing end in sight: the take's end at least 12 px inside the track's right edge, its wedge whole inside the track */
+    const end = function (who, tk, wr, tr, into) {
+      if (tk.right > tr.right - 12 || wr.left < tr.left - 0.5 || wr.right > tr.right + 0.5) into.push(who + 'the take ends at ' + tk.right.toFixed(1) + ' with its wedge at ' + wr.left.toFixed(1) + ' to ' + wr.right.toFixed(1) + ', not whole inside the track that ends at ' + tr.right.toFixed(1));
+    };
+    /* the times after a take in the review board's face */
+    const face = function (who, el, into) {
+      const cs = getComputedStyle(el);
+      if (!/monospace|Menlo|SF Mono/i.test(cs.fontFamily) || cs.fontSize !== '12.5px' || cs.fontWeight !== '500' || !/tabular-nums/.test(cs.fontVariantNumeric)) into.push(who + 'the times after the take are ' + cs.fontSize + ' at ' + cs.fontWeight + ' in ' + E.q(cs.fontFamily).slice(0, 30) + ' with ' + cs.fontVariantNumeric + ' figures, not the review board’s 12.5 px at 500 in the mono face with figures of one width');
+    };
+    const take = async function (who, control) {
+      const say = function (s) { bad.push(who + s); };
+      FM.setTime(0.5); FM.timeline.updatePlayhead(); await sleep(150);
+      FM.voiceRec.open();
+      const pend = FM.voiceRec._micPending && FM.voiceRec._micPending(); if (pend) await pend;
+      await vrWait(function () { return FM.voiceRec._state() === 'idle' && FM.voiceRec.micLive(); }, 8000, 'the fake mic');
+      await sleep(250);
+      const card = vrEl('#vr-overlay .vr-card'), tke = card.querySelector('.vr2-take'), trk = card.querySelector('.vr2-trk'), wedge = card.querySelector('.vr2-wedge'), inner = document.getElementById('tl-inner');
+      const lands = function () { return inner.getBoundingClientRect().left + FM.timeline.timeToX(FM.time); };
+      const x0 = lands(), pps = FM.timeline.pxPerSec(), tr0 = trk.getBoundingClientRect();
+      vrEl('#vr-overlay .vr-rec').click();
+      await vrWait(function () { return FM.voiceRec._state() === 'recording'; }, 4000, 'the take to start');
+      await sleep(Math.round(Math.max(0.5, (tr0.right - x0 + 60) / pps) * 1000) + 250);
+      const tk = tke.getBoundingClientRect(), tr = trk.getBoundingClientRect(), wr = wedge.getBoundingClientRect(), ran = x0 + tk.width;
+      if (ran < tr.right + 20) say('setup: the take reached ' + ran.toFixed(1) + ' from the playhead, never past the track’s edge at ' + tr.right.toFixed(1) + ', so the follow is not read');
+      if (!A.seen(tke) || !A.seen(wedge)) say('no growing take with its wedge while it records');
+      else end(who, tk, wr, tr, bad);
+      if (control) {
+        /* CONTROL · the same take drawn from the playhead without the follow: the probe must see its end past the edge */
+        const ctl = [];
+        end('', { right: ran }, { left: ran - 1.5, right: ran + 1.5 }, tr, ctl);
+        if (!ctl.length) throw new Error('CONTROL: the take drawn from the playhead without the follow passes the probe, its end at ' + ran.toFixed(1));
+      }
+      vrEl('#vr-overlay .vr-rec').click();
+      await vrWait(function () { return FM.voiceRec._state() === 'review'; }, 5000, 'the take to end');
+      await sleep(250);
+      const tk2 = tke.getBoundingClientRect(), x1 = lands();
+      if (!tke.classList.contains('vr2-ghost') || !A.near(tk2.left, x1, 2)) say('after the take it is drawn from ' + tk2.left.toFixed(1) + ', not where it lands at ' + x1.toFixed(1));
+      const pt = card.querySelector('.vr-playtime');
+      if (!A.seen(pt)) say('no times after the take');
+      else {
+        face(who, pt, bad);
+        if (control) {
+          /* CONTROL · the times at today's weight: the probe must see them */
+          const st = A.css('#vr-overlay.vr2 .vr-playtime { font-weight: 400 !important; }'), old = [];
+          try { face('', pt, old); } finally { st.remove(); }
+          if (!old.length) throw new Error('CONTROL: the times at today’s weight pass the probe');
+        }
+      }
+      Array.from(card.querySelectorAll('.vr-btn')).filter(function (b) { return b.textContent === 'Cancel' && A.seen(b); })[0].click();
+      await sleep(250);
+    };
+    try {
+      o.logo = hb2Layer('AUD3 follow target', 0, 4); FM.scene.layers.push(o.logo); FM.refreshAll(); await sleep(120);
+      await withFakeMic(async function () {
+        for (const size of [[390, 844], [440, 956]]) {
+          await atSize921(size[0], size[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await sleep(150);
+              FM.timeline.setZoom(8, 0.5); await sleep(200);
+              await take(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', size[0] === 390 && lk === 'cutline');
+            }
+          });
+        }
+      });
+    } finally {
+      A.shut();
+      if (o.logo) { const i = FM.scene.layers.indexOf(o.logo); if (i >= 0) FM.scene.layers.splice(i, 1); }
+      FM.refreshAll(); try { FM.timeline.setZoom(z0, t0); FM.setTime(t0); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* MAR2's range and its lists (the logger's calls, 11 Dec): the range's name on one line, the Property menu as wide as its box */
+  test('1255 AUD3 · Audio react on a 390 × 844 and a 440 × 956 phone and at 1280 × 800 and 1440 × 900, in Dark and in Light: the range’s name is Range on one line between its two chips, with Loud and Quiet at the axis’s two ends, and the Property menu hangs exactly as wide as the box it comes from, its edges on the box’s and every name in it whole (CONTROL: the look off opens today’s sheet, and the name and the menu as before, Range (quiet → loud) on two lines and the menu at its own 212 px, fail the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const finish = function () { document.getAnimations().forEach(function (a) { try { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); } catch (e) {} }); };
+    const card = function () { return document.querySelector('#ar-sheet .ar2-card'); };
+    const range = function (who, into) {
+      const say = function (s) { into.push(who + s); }, c = card(), y = c && c.querySelector('.ar2-yax');
+      const yl = y && y.querySelector('.ar2-yl'), top = y && y.querySelector('.ar2-glab-top'), bot = y && y.querySelector('.ar2-glab-bot'), hi = y && y.querySelector('.ar2-chip-max'), lo = y && y.querySelector('.ar2-chip-min');
+      if (![yl, top, bot, hi, lo].every(A.seen)) { say('the graph’s axis lacks its name, Loud, Quiet or a chip'); return; }
+      const g = document.createRange(); g.selectNodeContents(yl);
+      const lines = Array.from(g.getClientRects()).filter(function (r) { return r.width > 0.5; }).map(function (r) { return Math.round(r.top); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).length;
+      if (yl.textContent !== 'Range' || lines !== 1) say('the range’s name reads ' + E.q(yl.textContent) + ' on ' + lines + ' lines, not Range on one');
+      const yr = y.getBoundingClientRect(), nr = g.getBoundingClientRect(), hr = hi.getBoundingClientRect(), lr = lo.getBoundingClientRect(), tr = top.getBoundingClientRect(), br = bot.getBoundingClientRect();
+      if (nr.left < yr.left - 0.5 || nr.right > yr.right + 0.5 || nr.top < hr.bottom - 0.5 || nr.bottom > lr.top + 0.5) say('Range at ' + H.px(nr) + ' is not between the chips at ' + H.px(hr) + ' and ' + H.px(lr) + ' inside the axis');
+      if (top.textContent !== 'Loud' || bot.textContent !== 'Quiet' || tr.bottom > hr.top + 0.5 || br.top < lr.bottom - 0.5) say('Loud and Quiet are not at the axis’s two ends');
+    };
+    // the Property box: on a computer the button itself, on a phone the whole box with its name (js/audio-react.js ar2Menu)
+    const boxOf = function () {
+      const c = card(), dd = c ? c.querySelectorAll('.ar2-dd')[1] || null : null;
+      return dd ? { dd: dd, at: (c.closest('#ar-sheet.ar2-desk') ? dd : (dd.closest('.ar2-ddw') || dd)).getBoundingClientRect(), sel: c.querySelectorAll('.ar2-sel')[1] || null } : null;
+    };
+    const fit = function (who, b, into) {
+      const say = function (s) { into.push(who + s); }, m = document.getElementById('ctx-menu');
+      if (!m || m.classList.contains('hidden') || !m.classList.contains('ctx-pt')) { say('the Property box opens no menu on its pointer'); return; }
+      finish();
+      const mr = m.getBoundingClientRect();
+      if (!A.near(mr.width, b.at.width, 1) || !A.near(mr.left, b.at.left, 1)) say('the Property menu is ' + mr.width.toFixed(1) + ' px wide at ' + mr.left.toFixed(1) + ', not its box’s ' + b.at.width.toFixed(1) + ' px at ' + b.at.left.toFixed(1));
+      m.querySelectorAll('.ctx-icon-label').forEach(function (l) { const g = document.createRange(); g.selectNodeContents(l); const r = g.getBoundingClientRect(); if (r.left < mr.left - 0.5 || r.right > mr.right + 0.5) say('the name ' + E.q(l.textContent) + ' runs out of the menu'); });
+    };
+    try {
+      o.logo = hb2Layer('AUD3 fit target', 0, 4); o.song = A.beatLayer('AUD3 fit beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      for (const size of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.audioReact.openSheet(o.song); await sleep(500); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(60);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', b = boxOf();
+            range(who, bad);
+            if (!b) bad.push(who + 'there is no Property box');
+            else { b.dd.click(); await sleep(250); fit(who, b, bad); }
+            if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide();
+            A.shut(); await sleep(150);
+          }
+          if (size[0] !== 390) return;
+          /* CONTROL · the look off: today's sheet, with neither */
+          await H.setLook(''); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(350);
+          const off = [], today = !!document.querySelector('#ar-sheet .ar-card');
+          range('', off);
+          A.shut(); await sleep(120);
+          if (!today || !off.length) throw new Error('CONTROL: with the look off Audio react did not open today’s sheet, or the probe reads a range on it');
+          /* CONTROL · the name and the menu as before */
+          await H.setLook('cutline'); await sleep(150);
+          FM.audioReact.openSheet(o.song); await sleep(500);
+          const oldName = [], oldMenu = [], b = boxOf();
+          try {
+            if (!b || !b.sel) throw new Error('setup: no Property box for the CONTROL');
+            card().querySelector('.ar2-yl').textContent = 'Range (quiet → loud)';
+            range('', oldName);
+            const items = Array.from(b.sel.options).map(function (op) { const s = document.createElement('span'); s.className = 'ctx-ic ar2-mtick'; return { label: op.textContent, iconEl: s, action: function () {} }; });
+            FM.contextMenu.show(b.at.left, b.at.bottom + 6, items, { from: b.at, opener: b.dd }); await sleep(250);
+            fit('', b, oldMenu);
+          } finally { if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide(); A.shut(); await sleep(150); }
+          if (!oldName.length) throw new Error('CONTROL: the range’s name as before passes the probe');
+          if (!oldMenu.length) throw new Error('CONTROL: the menu at its own width passes the probe, so it cannot see a menu wider than its box');
+        });
+      }
+    } finally {
+      if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide();
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE PLAYHEAD BESIDE A LEFT PANEL (the logger's calls, 11 Dec): his v4.97 line stays put and the lanes move, and it leaves the middle
+     of the window only where that middle is not at least 32 px past the left edge of the lanes in sight (a left panel and the track
+     heads reach to it, or past it): then it stands in the middle of the lanes in sight with the current time scrolled to it
+     (js/timeline.js lineMid), so its knob never touches the panel or the heads. A panel up with the middle well clear of the heads,
+     the effects browser at 1280, keeps the middle of the window. On a computer the transport row's far run hangs in a band at the
+     line's top (at 1226 px and under, and past it wherever the row is short), and the middle of the lanes falls on its buttons, so a
+     line in the lanes begins under that band (js/timeline.js lineIn; 979 sweeps the same with the look off). The Simple editor keeps
+     today's line: its own move is the Simple editor's (the lock gate; #1342) */
+  test('1255 AUD3 · the playhead line beside a left panel leaves the middle of the window only where that middle is not at least 32 px past the left edge of the lanes in sight, and then stands in the middle of those lanes, never over the panel or the track heads, with the current time on it to a pixel, and on a computer it then begins under the band that holds the transport row’s far buttons, its disc covering none of them: in Dark and in Light at 1280 × 800 with Sound effects or Audio react open, and beside the Full editor’s inspector at 720 × 800, at 807 × 800 and at 840 × 800, where the middle is past the track heads by less than 32 px, it stands in the lanes; with the effects browser open at 1280 × 800, with no panel, after the panels close and on a 390 × 844 phone it stays at the middle of the window, at least 32 px past the track heads; beside the inspector with the look off it follows the same rule, and the Simple editor at 720 × 800 keeps today’s (CONTROLS: the line put back at the middle of the window with Sound effects up stands over the track heads, off the current time, and the probe sees it; the line put in the middle of the lanes with the effects browser up, where the dropped clause put it, leaves the middle of the window, and the probe sees that too; and the line in the lanes with Sound effects up, its top put back in that band, stands its disc on one of the buttons there, which the probe sees as well)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, B = b4r1255, bad = [], was = await E.enter(), t0 = FM.time, o = { song: null, logo: null }, keep = hb2Keep(['fm.fx.recents']);
+    /* where the line stands, where the current time is drawn and the lanes in sight, on screen */
+    const read = function () {
+      const line = document.getElementById('tl-centerline'), tl = document.getElementById('timeline'), inner = document.getElementById('tl-inner');
+      if (!line || !tl || !inner) return null;
+      const lr = line.getBoundingClientRect(), tr = tl.getBoundingClientRect(), cs = getComputedStyle(line);
+      return { x: lr.left, h: lr.height, drawn: cs.display !== 'none' && cs.visibility !== 'hidden', at: inner.getBoundingClientRect().left + FM.timeline.timeToX(FM.time), from: tr.left + FM._tlHeadW(), to: tr.left + tl.clientWidth };
+    };
+    /* the line's disc and the buttons of the transport row each take their own click (979's probe: what a click at the centre of
+       each and 3 px in from its ends reaches): the disc covers none of them and none covers the disc, wherever the line stands */
+    const ROW = ['btn-back', 'btn-layermenu', 'btn-addside', 'btn-tostart', 'time-readout', 'btn-toend', 'btn-undo', 'btn-redo'];
+    const rowClear = function (who, into) {
+      const vis = function (el) { if (!el) return null; const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden' ? b : null; };
+      const kids = function (id) { const w = document.getElementById(id); return w ? Array.from(w.children).filter(vis) : []; };
+      const line = document.getElementById('tl-centerline'), disc = document.getElementById('tl-headtap');
+      if (!vis(disc)) { into.push(who + 'the line has no disc to press'); return; }
+      const els = ROW.map(function (id) { return document.getElementById(id); }).filter(vis).concat(kids('t-sel'), kids('t-far'), [disc]);
+      els.forEach(function (el) {
+        const b = el.getBoundingClientRect(), cy = b.top + b.height / 2, nm = el.id ? '#' + el.id : '.' + String(el.className).split(' ')[0];
+        [['its left end', b.left + 3], ['its centre', b.left + b.width / 2], ['its right end', b.right - 3]].forEach(function (p) {
+          if (p[1] < 0 || p[1] >= A.vw() || cy < 0 || cy >= innerHeight) return;
+          const h = document.elementFromPoint(p[1], cy);
+          if (el === disc ? (h && disc.contains(h)) : !(h && line.contains(h))) return;
+          const o = h && h.closest ? h.closest('[id]') : null;
+          into.push(who + 'a click on ' + nm + ' at ' + p[0] + ' reaches ' + (o ? '#' + o.id : (h ? h.tagName : 'nothing')) + ', not ' + nm);
+        });
+      });
+    };
+    /* the line in the middle of the lanes in sight, clear of PANEL, the current time on it, its disc clear of the row's buttons (on a
+       computer the far run's band holds the line's top, and the middle of the lanes falls on its buttons); every miss into INTO */
+    const inLanes = function (who, panel, into) {
+      const say = function (s) { into.push(who + s); }, r = read();
+      if (!r) { say('there is no timeline line to read'); return; }
+      const mid = (r.from + r.to) / 2, pr = panel ? panel.getBoundingClientRect() : null;
+      if (!r.drawn || r.h < 20) say('the line is not drawn (' + r.h.toFixed(1) + ' px tall)');
+      if (pr && r.x < pr.right - 0.5) say('the line at ' + r.x.toFixed(1) + ' stands over the panel, which ends at ' + pr.right.toFixed(1));
+      if (r.x < r.from - 0.5 || r.x > r.to + 0.5) say('the line at ' + r.x.toFixed(1) + ' is not in the lanes in sight, ' + r.from.toFixed(1) + ' to ' + r.to.toFixed(1));
+      else if (!A.near(r.x, mid, 1.5)) say('the line at ' + r.x.toFixed(1) + ' is not in the middle of the lanes in sight, ' + mid.toFixed(1));
+      if (!A.near(r.x, r.at, 1)) say('the current time is drawn at ' + r.at.toFixed(1) + ', ' + (r.at - r.x).toFixed(1) + ' px from the line at ' + r.x.toFixed(1));
+      if (A.vw() > 700) rowClear(who, into);
+    };
+    /* the middle of the window at least IN past the lanes' left edge: the line there, room for its knob, the current time on it */
+    const IN = 32;
+    const atMiddle = function (who, into) {
+      const say = function (s) { into.push(who + s); }, r = read();
+      if (!r) { say('there is no timeline line to read'); return; }
+      if (!A.near(r.x, A.vw() / 2, 1)) say('the line is at ' + r.x.toFixed(1) + ', not the middle of the window ' + (A.vw() / 2).toFixed(1));
+      if (r.x < r.from + IN - 0.5) say('the line at ' + r.x.toFixed(1) + ' is ' + (r.x - r.from).toFixed(1) + ' px past the left edge of the lanes, ' + r.from.toFixed(1) + ', short of the ' + IN + ' px its knob needs');
+      if (!A.near(r.x, r.at, 1)) say('the current time is drawn at ' + r.at.toFixed(1) + ', ' + (r.at - r.x).toFixed(1) + ' px from the line');
+    };
+    const at = async function (t) { FM.setTime(t); FM.timeline.updatePlayhead(); await sleep(120); };
+    const settle = async function () { await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(200); FM.timeline.updatePlayhead(); await sleep(80); };
+    const lineX = function () { return document.documentElement.style.getPropertyValue('--tl-line-x').trim(); };
+    try {
+      o.logo = hb2Layer('AUD3 line target', 0, 4); o.song = A.beatLayer('AUD3 line beats');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(200);
+          const who = E.who(lk) + ' at 1280 × 800';
+          await at(1.25);
+          atMiddle(who + ' with no panel: ', bad);
+          FM.sfx.open(); await settle();
+          inLanes(who + ' with Sound effects: ', document.getElementById('msx-sheet'), bad);
+          A.shut(); await sleep(400);
+          FM.audioReact.openSheet(o.song); await settle();
+          inLanes(who + ' with Audio react: ', document.querySelector('#ar-sheet .ar2-card'), bad);
+          A.shut(); await sleep(400);
+          /* the effects browser: a left panel, and the middle of the window well past the track heads, so the line stays */
+          const root = await B.open({ layer: o.logo }); await settle();
+          const rb = read();
+          if (!document.body.classList.contains('fxb-b4r-open')) bad.push(who + ': setup: the effects browser did not open as the left panel');
+          else if (!rb || rb.from + IN > A.vw() / 2 - 0.5) bad.push(who + ' with the effects browser: setup: the lanes start at ' + (rb ? rb.from.toFixed(1) : 'nothing') + ', less than ' + IN + ' px short of the middle, so this is not the panel that leaves the line where it is');
+          else atMiddle(who + ' with the effects browser: ', bad);
+          await effects1255.shut({ root: root, layer: null }); FM.selectLayer(null); FM.syncSelectionChrome(); await sleep(400);
+          FM.timeline.updatePlayhead(); await sleep(80);
+          atMiddle(who + ' with the panels closed: ', bad);
+        }
+        /* CONTROL 1 · the line put back at the middle of the window with Sound effects up */
+        await H.setLook('cutline'); await sleep(150);
+        FM.sfx.open(); await settle();
+        const st = A.css('#tl-centerline { left: calc(50vw - var(--tl-panel-left, 0px)) !important; }'), old = [];
+        try { await sleep(60); inLanes('', document.getElementById('msx-sheet'), old); } finally { st.remove(); A.shut(); await sleep(400); }
+        if (!old.length) throw new Error('CONTROL: with the line at the middle of the window and Sound effects up the probe finds it in the lanes on the current time');
+        /* CONTROL 3 · the line in the lanes with Sound effects up, its top put back in the far run's band: its disc on a button there */
+        FM.sfx.open(); await settle();
+        const st3 = A.css('#tl-centerline { top: var(--tl-top, 40px) !important; }'), old3 = [];
+        try {
+          const r3 = read();
+          if (!r3 || !A.near(r3.x, (r3.from + r3.to) / 2, 1.5)) throw new Error('CONTROL: setup: with Sound effects up the line is not in the middle of the lanes, so its disc is not where this reads');
+          await sleep(60); rowClear('', old3);
+        } finally { st3.remove(); A.shut(); await sleep(400); }
+        if (!old3.length) throw new Error('CONTROL: with the line in the lanes and its top in the far run’s band the probe finds every button and the disc taking its own click');
+        /* CONTROL 2 · the line put in the middle of the lanes with the effects browser up, where the dropped clause put it */
+        const root2 = await B.open({ layer: o.logo }); await settle();
+        const rc = read(), pl = document.getElementById('timeline-panel').getBoundingClientRect().left, old2 = [];
+        try {
+          if (!rc || !document.body.classList.contains('fxb-b4r-open')) throw new Error('CONTROL: setup: the effects browser did not open as the left panel over a timeline');
+          const st2 = A.css('#tl-centerline { left: ' + ((rc.from + rc.to) / 2 - pl).toFixed(1) + 'px !important; }');
+          try { await sleep(60); atMiddle('', old2); } finally { st2.remove(); }
+        } finally { await effects1255.shut({ root: root2, layer: null }); FM.selectLayer(null); FM.syncSelectionChrome(); await sleep(400); }
+        if (!old2.length) throw new Error('CONTROL: with the line in the middle of the lanes and the effects browser up the probe finds it at the middle of the window');
+      });
+      /* beside the Full editor's inspector: under the look its 300 px and the 104 px heads pass the middle at 720 and at 807, and at
+         840 the middle is past the heads by less than IN; with the look off, wherever the same rule puts it */
+      for (const W of [720, 807, 840]) {
+        await atSize921(W, 800, async function () {
+          for (const lk of ['cutline', 'light', '']) {
+            await H.setLook(lk); await sleep(250);
+            FM.selectLayer(o.logo.id); FM.syncSelectionChrome(); await sleep(300);
+            await at(1.25);
+            const who = E.who(lk) + ' at ' + W + ' × 800 beside the inspector: ', insp = document.getElementById('inspector-panel'), ir = insp && insp.getBoundingClientRect(), r = read(), half = A.vw() / 2;
+            if (!ir || ir.width < 1 || !r) { bad.push(who + 'setup: no inspector beside the timeline'); continue; }
+            const moves = r.from + IN > half;
+            if (lk && !moves) bad.push(who + 'setup: the lanes start at ' + r.from.toFixed(1) + ', at least ' + IN + ' px short of the middle, so this reads nothing');
+            else if (lk && W === 840 && r.from > half - 0.5) bad.push(who + 'setup: the lanes start at ' + r.from.toFixed(1) + ', past the middle, so this is not the case of a middle less than ' + IN + ' px past the heads');
+            else if (moves) inLanes(who, insp, bad);
+            else atMiddle(who, bad);
+          }
+        });
+      }
+      await atSize921(720, 800, async function () {
+        FM.selectLayer(null); FM.syncSelectionChrome();
+        /* the Simple editor keeps today's line: the Full editor's place for it goes with the Full lanes, at once, as the switch rebuilds */
+        await H.setLook('cutline'); await sleep(200);
+        smNeedEditor();
+        await smView(async function (v) {
+          FM.selectLayer(v.c2.id); FM.syncSelectionChrome(); await v.sleep(250);
+          FM.timeline.updatePlayhead(); await v.sleep(150);
+          const full = lineX(), cl = document.getElementById('tl-centerline'), under = function () { return cl.classList.contains('tl-in-lanes'); };
+          if (!full || !under()) bad.push('Dark at 720 × 800: setup: the Full editor set no place for the line beside its inspector (' + (full || 'none') + (under() ? '' : ', not under the band') + '), so the Simple reading proves nothing');
+          FM.editor.set('simple');
+          const now = lineX(), nowUnder = under();
+          if (!(FM.editor.isSimple && FM.editor.isSimple())) { bad.push('Dark at 720 × 800: setup: the Simple editor did not open'); return; }
+          if (now) bad.push('Dark at 720 × 800: as the Simple editor opens, the Full editor’s place for the line, ' + now + ', stays on over the Simple timeline');
+          if (nowUnder) bad.push('Dark at 720 × 800: as the Simple editor opens, the Full editor’s start for the line under the far run’s band stays on over the Simple timeline');
+          await v.sleep(300);
+          if (lineX()) bad.push('Dark at 720 × 800 in the Simple editor: the Full editor’s place for the line, ' + lineX() + ', is set over the Simple timeline, which measures its time from the middle of the window');
+          if (under()) bad.push('Dark at 720 × 800 in the Simple editor: the line starts under the far run’s band, the Full editor’s start for a line in its lanes, over the Simple timeline');
+        });
+      });
+      await atSize921(390, 844, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(200);
+          await at(1.25);
+          atMiddle(E.who(lk) + ' at 390 × 844: ', bad);
+        }
+      });
+    } finally {
+      try { if (FM.fxBrowser.isOpen()) FM.fxBrowser.close(); } catch (e) {}
+      A.shut(); hb2Restore(keep);
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); try { FM.setTime(t0); FM.timeline.updatePlayhead(); } catch (e) {} await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* the Simple editor keeps today's three: its Sound tool's two buttons and an audio clip's react sheet are not the Full editor's */
+  test('1255 AUD3 · in the Simple editor under the new look on a 390 × 844 phone, Sound effects, Record voice and Audio react open today’s sheet, panel and sheet, never the pads, the recorder on the timeline or the graph (CONTROL: the same three in the Full editor under the look are the new ones, so the probe can tell them apart)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const read = async function (song) {
+      const got = {};
+      FM.sfx.open(); await sleep(350);
+      got.sfx = document.getElementById('msx-sheet') ? 'pads' : (document.querySelector('.sfx-card') ? 'today' : 'none');
+      A.shut(); await sleep(120);
+      FM.voiceRec.open(); await sleep(350);
+      const ov = document.getElementById('vr-overlay');
+      got.voice = ov && ov.classList.contains('vr2') ? 'timeline' : (ov && !ov.classList.contains('hidden') ? 'today' : 'none');
+      FM.voiceRec.close(); await sleep(150);
+      FM.audioReact.openSheet(song); await sleep(350);
+      got.react = document.querySelector('#ar-sheet .ar2-card') ? 'graph' : (document.querySelector('#ar-sheet .ar-card') ? 'today' : 'none');
+      A.shut(); await sleep(120);
+      return got;
+    };
+    try {
+      await withFakeMic(async function () {
+        await atSize921(390, 844, async function () {
+          await H.setLook('cutline'); await sleep(150);
+          /* CONTROL · in the Full editor the three are the new ones */
+          const song = A.beatLayer('AUD3 simple beats');
+          FM.scene.layers.push(song); FM.refreshAll(); await sleep(120);
+          let full;
+          try { full = await read(song); } finally { const i = FM.scene.layers.indexOf(song); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(song.id); } catch (e) {} FM.refreshAll(); }
+          if (full.sfx !== 'pads' || full.voice !== 'timeline' || full.react !== 'graph') throw new Error('CONTROL: in the Full editor under the look the three are ' + JSON.stringify(full).replace(/"/g, '') + ', not the new ones');
+          await s4InSimple(async function (v) {
+            await H.setLook('cutline'); await sleep(150);
+            if (FM._fullLook && FM._fullLook()) throw new Error('setup: FM._fullLook says the Full editor inside the Simple editor');
+            const got = await read(v.song);
+            if (got.sfx !== 'today') bad.push('Sound effects in Simple opened ' + got.sfx);
+            if (got.voice !== 'today') bad.push('Record voice in Simple opened ' + got.voice);
+            if (got.react !== 'today') bad.push('Audio react in Simple opened ' + got.react);
+          });
+        });
+      });
+    } finally { A.shut(); await E.leave(was); }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 })();

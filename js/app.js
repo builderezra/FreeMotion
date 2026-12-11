@@ -10901,6 +10901,10 @@ window.FM = window.FM || {};
       const KEEP = '#preview, #select-box, #timeline, #transport, #inspector-panel, #ai-panel, #ai-chat,' +
         ' #ctx-menu, #shortcuts-overlay, #export-overlay, #export-dialog, #canvas-dialog, #add-sheet,' +
         ' #splash,' +   // tap-to-skip on the launch splash must NOT read as an empty-background tap (it deselected the restored layer)
+        // #1255 AUD3 (the logger's review, round 3): Audio react and Sound effects in the new look. On a computer each is a panel at the
+        // left, too little of the window for the geometry check below, so a press on a blank part of it (the graph, a label, a section's
+        // title) cleared the chosen layer; on a phone the pads' sheet is the same. A press there is a press on the panel, never the stage
+        ' #ar-sheet, #msx-sheet,' +
         ' #topbar, #topbar-m, .sb-handle, button, input, select, textarea, label, a, option, [contenteditable],' +
         // full-screen TOOL overlays: the eyedropper's sample tap and the crop/touch-up box drags land on
         // these, and without them here that tap read as "empty background" → deselect → the open colour

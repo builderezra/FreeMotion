@@ -1599,6 +1599,7 @@ window.FM = window.FM || {};
     return (from != null && from >= gap) ? 0 : gap;
   }
   FM._offGapSnap = offGapSnap;   // suite seam
+  FM._tickStrip = o => tickStrip(o);   // #1255 AUD3: the drag ruler (M6r) for the audio sheets' number rows (js/sfx.js, js/audio-react.js)
   // re-scrolls the ruler (call after a typed value).
   function tickStrip(o) {
     const strip = el('div', 'fx-scrub');
@@ -2231,6 +2232,89 @@ window.FM = window.FM || {};
     if (n > 0) card.style.setProperty('--fx-m6r-ch', String(n));
   }
   FM._m6r = { gain: m6rGain, fine: m6rFine, M6R: M6R };   // suite seam: the feel's numbers, read by the 1255 M6r tests
+
+  /* #1326 a + #1325, AN OPEN EFFECT'S HEAD ON A COMPUTER (option A+C; the logger's call of 9 Dec, "It never breaks a word, keeps every
+     control in its row and leaves no blank slot"). The Full editor's open effect on a computer (m6r3On: shapeIA2rOn's test, and the
+     window wider than 700 px when the panel is drawn, as fxFoldM6r asks) is marked .fx-m6r3, and tools/look/layout/effects.css lays its
+     head out by the card's own width: one line at the board's 34 px pitch from 200 px of card, option B's two lines under that. An
+     audio effect's Hear is drawn in the card's first row (audioFxRow). CSS cannot measure a word, so m6r3Fit sizes the name: the largest
+     whole pixel from the card's own size (20 px) down to 12 at which its longest word fits the one line's middle (the ends effects.css
+     declares as --m6r3-l and --m6r3-r wherever that line can be drawn). When even 12 px cannot hold it there (a long name of his own)
+     the card is marked .fx-m6r3-own and takes the two lines, its name sized the same way to the line it has to itself. Never a broken
+     word. A panel's open cards are watched together as soon as it is built, and each one on the page is fitted then, before it is
+     painted; after that ONE ResizeObserver per card fits it again when the card's width changes (the window, a scrollbar, the panel),
+     on the next frame: a size changed inside the observer's own report is the loop error #970 met. A card that is not on the page when
+     its panel is built is observed all the same, and fitted the frame after its observer first reports it on the page (#1326 a's
+     review, 11 Dec). A card the panel was rebuilt without is released: its observer disconnects when it reports the card gone from the
+     page (a card out of the page reports no size), and every panel built with an open card sweeps the cards not on the page, one never
+     put there too, so a panel rebuilt any number of times keeps one observer per open card. A card grown by no more than M6R3_SLACK px
+     keeps its size (it still fits, with more room), so a scrollbar that comes and goes with the name's height cannot flip it back and
+     forth. */
+  const M6R3_FLOOR = 12, M6R3_SLACK = 20;
+  const m6r3Cards = new Map();   // an open card watched (on the page, or not yet there), and its ResizeObserver
+  let m6r3New = null;            // the open cards of the panel being built, watched together once it is built
+  function m6r3On() {
+    return shapeIA2rOn() && !(window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
+  }
+  function m6r3Drop(card) {
+    const ro = m6r3Cards.get(card);
+    if (!ro) return;
+    ro.disconnect(); m6r3Cards.delete(card);
+  }
+  function m6r3Watch(card) {
+    card.classList.add('fx-m6r3');
+    if (m6r3New) { m6r3New.push(card); return; }
+    m6r3New = [card];
+    queueMicrotask(() => {
+      const cards = m6r3New; m6r3New = null;
+      m6r3Cards.forEach((ro, c) => { if (!c.isConnected) m6r3Drop(c); });
+      cards.forEach(m6r3Observe);
+    });
+  }
+  function m6r3Observe(card) {
+    if (m6r3Cards.has(card)) return;
+    let on = card.isConnected, frame = 0;
+    if (on) m6r3Fit(card, false);
+    if (typeof ResizeObserver !== 'function') return;
+    const ro = new ResizeObserver(() => {
+      if (!card.isConnected) { if (on) m6r3Drop(card); return; }   // not on the page yet: waited for
+      on = true;
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (card.isConnected) m6r3Fit(card, true); else m6r3Drop(card); });
+    });
+    m6r3Cards.set(card, ro);
+    ro.observe(card);
+  }
+  function m6r3Fit(card, again) {
+    if (!card.classList.contains('fx-m6r3')) return;
+    const head = card.querySelector(':scope > .fx-swipe-wrap > .fx-head'), name = head && head.querySelector(':scope > .fx-name');
+    const t = name && name.firstChild, words = (t && t.nodeType === 3 && t.data.match(/\S+/g)) || [];
+    if (!words.length) return;
+    const w = head.getBoundingClientRect().width;
+    if (!(w > 0)) return;   // not drawn (the panel folded away): fitted when it is
+    const hs = getComputedStyle(head), L = parseFloat(hs.getPropertyValue('--m6r3-l')), R = parseFloat(hs.getPropertyValue('--m6r3-r'));
+    const one = L >= 0 && R >= 0, st = card._m6r3;
+    if (again && st && st.one === one && w >= st.w - 0.5 && w <= st.w + M6R3_SLACK) return;   // the same width, or no more than a scrollbar wider
+    card._m6r3 = { w: w, one: one };
+    const rg = document.createRange(), ws0 = name.style.whiteSpace;
+    name.style.fontSize = '';
+    const from = Math.max(M6R3_FLOOR, Math.round(parseFloat(getComputedStyle(name).fontSize)) || 20);
+    name.style.whiteSpace = 'nowrap';
+    const widest = px => {
+      name.style.fontSize = px + 'px';
+      let most = 0, at = 0;
+      words.forEach(wd => { const i = t.data.indexOf(wd, at); at = i + wd.length; rg.setStart(t, i); rg.setEnd(t, at); most = Math.max(most, rg.getBoundingClientRect().width); });
+      return most;
+    };
+    const fit = room => { for (let px = from; px >= M6R3_FLOOR; px--) if (widest(px) + 0.1 <= room) return px; return 0; };
+    let size = one ? fit(w - parseFloat(hs.borderLeftWidth) - parseFloat(hs.borderRightWidth) - L - R) : 0;
+    card.classList.toggle('fx-m6r3-own', one && !size);
+    if (!size) { name.style.fontSize = from + 'px'; size = fit(name.getBoundingClientRect().width) || M6R3_FLOOR; }
+    name.style.whiteSpace = ws0;
+    name.style.fontSize = size + 'px';
+  }
+  /* …and when a face finishes loading (a first start can build the panel before the display face is in) every open card is fitted
+     again: its words have new widths while its own width has not changed, so no observer would report it */
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => m6r3Cards.forEach((ro, c) => { if (c.isConnected) m6r3Fit(c, false); }));
 
   /* #1255 M6r, THE PHONE'S FOLD ROW (M6r-{dark,light}-phone .fold; the logger's call of 5 Dec: the way back to the category and its
      siblings without reopening the browser). Under the new look on a phone, an open effect on the layer's own stack starts with one
@@ -2993,6 +3077,7 @@ window.FM = window.FM || {};
       /* …and the Full editor's open effect is marked, so on a computer Export hides only there (Simple keeps its Export); the mode
          test is shapeIA2rOn's (not Simple, the look on) */
       if (shapeIA2rOn()) row.classList.add('fx-m6r-full');   // #1255 M6r, a visual effect
+      if (m6r3On()) m6r3Watch(row);   // #1326 a: on a computer its head follows the card's width and its name is sized to fit (above)
     } else {
       /* A HIDDEN EFFECT LOOKS HIDDEN (queue 224). Ezra: "when you press the eye button on a layer and
          it puts a cross through it, changing what it looks like, you should also make it so it does
@@ -4178,6 +4263,8 @@ window.FM = window.FM || {};
     head.addEventListener('click', (e) => { if (e.target.closest('.fx-icon-btn')) return; toggle(); });
     if ((layer.audioFx || []).length > 1) head.appendChild(el('span', 'fx-grip', '⠿'));   // queue 754: the OPEN row keeps its grip too — v5.52 gave the visual rows exactly that
     head.appendChild(disc); head.appendChild(name); head.appendChild(el('span', 'fx-spacer'));
+    const m6r3 = expanded && m6r3On();   // #1326 a: the Full editor's open effect on a computer (see m6r3Watch)
+    let hearRow = null;
     if (expanded) {
       /* ═══ HEAR IT (queue 653) ══════════════════════════════════════════════════════════════════
        * Ezra: "Note that we need a way to hear audio effects while messing with them".
@@ -4208,7 +4295,10 @@ window.FM = window.FM || {};
         if (r !== true) { if (FM.toast) FM.toast('Could not start playback for this clip', 3000); return; }
         FM.inspector.refresh();
       });
-      head.appendChild(hear);
+      /* #1326 a (option C): on a computer the same button, the same click, is the card's first row, a pill with its word (Hear, Stop
+         while it plays); the head's middle keeps the room it took. Everywhere else it stays in the head, its mark alone. */
+      if (m6r3) { hear.appendChild(el('span', 'fx-hear-w', live ? 'Stop' : 'Hear')); hearRow = el('div', 'fx-hear-row'); hearRow.appendChild(hear); }
+      else head.appendChild(hear);
       const more = el('button', 'fx-icon-btn', '⋯'); more.title = 'More';
       more.addEventListener('click', (ev) => audioFxMoreMenu(layer, fx, idx, ev.currentTarget));
       const del = el('button', 'fx-icon-btn fx-del'); del.title = 'Delete effect'; del.innerHTML = svgIcon('M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13');
@@ -4217,6 +4307,7 @@ window.FM = window.FM || {};
       /* #1255 M6r: the open effect's Hide beside More, as the visual rows (only under the look) */
       if (frameLook()) { const eye = eyeButton(off, 'Effect'); eye.classList.add('fx-m6r-eye'); eye.addEventListener('click', () => { fx.enabled = !(fx.enabled !== false); afterAudioFx(); }); head.insertBefore(eye, more); }
       if (shapeIA2rOn()) row.classList.add('fx-m6r-full');   // #1255 M6r, an audio effect: the Full editor's open effect, as the visual rows
+      if (m6r3) m6r3Watch(row);   // #1326 a, as the visual rows
     } else {
       const eye = eyeButton(off, 'Effect');   // queue 754: the same struck-through glyph the visual rows wear when off
       eye.addEventListener('click', () => { fx.enabled = !(fx.enabled !== false); afterAudioFx(); });
@@ -4228,6 +4319,7 @@ window.FM = window.FM || {};
     wrap.appendChild(head);
     if (expanded) {
       const body = el('div', 'fx-ed-body');
+      if (hearRow) body.appendChild(hearRow);   // #1326 a: Hear first, over the meter and the settings
       // …not in Vocal Remove's Centre only (#482 polish 8.5), which hands a mono clip back whole.
       if (AFX_MONO_HINT[fx.type] && layerIsMono(layer) && !(fx.type === 'vocalremove' && fx.params && fx.params.mode === 1)) body.appendChild(el('div', 'insp-hint', AFX_MONO_HINT[fx.type]));
       if (reg.meter === 'reduction') body.appendChild(reductionMeter(layer, fx));

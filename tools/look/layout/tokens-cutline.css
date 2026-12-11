@@ -83,3 +83,5 @@ html:root[data-ui="cutline"][data-theme] { --n-card-shadow: 0 18px 40px rgba(0, 
 html:root[data-ui="cutline"][data-theme] { --n-warn: #f2c14e; --n-track: #7a7369; --n-hov: rgba(245, 240, 232, .07); --n-edge-editor: #232120; }
 /* New project as K3 (tools/look/layout/home-create.css): the boards' deep shadow under the sheet and the dialog, and the dialog's ring */
 html:root[data-ui="cutline"][data-theme] { --n-shadow-3: 0 28px 60px rgba(0, 0, 0, .6); --n-dlg-ring: #4a453f; }
+/* a voice take on its lane while it records (MRV2, tools/look/layout/audio-tools.css): the audio layer's colour and the bars' ink on it */
+html:root[data-ui="cutline"][data-theme] { --n-take: #ec88a4; --n-take-ink: rgba(20, 17, 13, .55); }

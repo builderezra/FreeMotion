@@ -380,23 +380,80 @@ html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini:focus-visible, html:root[data
    control). The head keeps the height the buttons gave it (32 px and the 9 px paddings, and the desk card's hairline).
    From 1100 px: the panel is --insp-w (clamp(300px, 85px + 21.875vw, 400px)) and the middle is --insp-w less 246 px with a grip, so
    it holds Gaussian (72 px at 20 px) from about 1064 px; under that the panel is at its 300 px floor and the middle is 54 px, too
-   narrow for a name to read, so 701 to 1099 px keep the head as it was. */
+   narrow for a name to read, so 701 to 1099 px keep the head as it was.
+   Since #1326 M6R3 this holds for the Simple editor's open effect only: the Full editor's (marked .fx-m6r3) is laid out below. */
 @media (min-width: 1100px) {
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) { position: relative; flex-wrap: wrap; align-content: center; column-gap: 12px; row-gap: 4px; min-height: 50px; padding-left: 36px; padding-right: 122px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) { min-height: 51px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye):has(> .fx-grip) { padding-left: 64px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye):has(> .fx-hear) { padding-right: 160px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > :is(.fx-grip, .fx-disc, .fx-hear, .fx-m6r-eye, .fx-icon-btn:has(+ .fx-del), .fx-del) { position: absolute; top: 0; bottom: 0; margin: auto 0; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-grip { left: 4px; height: fit-content; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-disc { left: 0; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-grip ~ .fx-disc { left: 28px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-hear { right: 122px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-m6r-eye { right: 84px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-icon-btn:has(+ .fx-del) { right: 46px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-del { right: 8px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-spacer { display: none; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-name { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > :is(.fx-first-tag, .fx-dead-tag) { max-width: 100%; margin-left: 0; white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) { position: relative; flex-wrap: wrap; align-content: center; column-gap: 12px; row-gap: 4px; min-height: 50px; padding-left: 36px; padding-right: 122px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3):has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) { min-height: 51px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye):has(> .fx-grip) { padding-left: 64px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye):has(> .fx-hear) { padding-right: 160px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > :is(.fx-grip, .fx-disc, .fx-hear, .fx-m6r-eye, .fx-icon-btn:has(+ .fx-del), .fx-del) { position: absolute; top: 0; bottom: 0; margin: auto 0; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-grip { left: 4px; height: fit-content; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-disc { left: 0; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-grip ~ .fx-disc { left: 28px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-hear { right: 122px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-m6r-eye { right: 84px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-icon-btn:has(+ .fx-del) { right: 46px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-del { right: 8px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-spacer { display: none; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-name { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > :is(.fx-first-tag, .fx-dead-tag) { max-width: 100%; margin-left: 0; white-space: normal; }
+}
+
+/* #1326 a + #1325, AN OPEN EFFECT'S HEAD ON A COMPUTER (option A+C, the logger's call of 9 Dec: "It never breaks a word, keeps every
+   control in its row and leaves no blank slot"). js/inspector.js marks the Full editor's open effect .fx-m6r3 on a computer (the look
+   on, not Simple, the window wider than 700 px when the panel is drawn) and draws an audio effect's Hear in the card's first row. The
+   card is a container of its own width (fx-m6r3), so its head follows the card, not the window:
+     - from 200 px of card, ONE line at the board's 34 px pitch (menu/M6r-dark-desk-1280 .cardx .fxh): the grip 20 px wide 2 px in, the
+       chevron a 34 px square, Hide, More and the bin 34 x 40 edge to edge with the bin 4 px in, each pinned and centred on the head's
+       height, so none can leave the row. The middle between holds the name: js/inspector.js m6r3Fit puts on it the largest whole
+       size, from the card's own (20 px) down to 12, at which its longest word fits the middle (CSS cannot measure a word), and it
+       wraps by word; the tag (always first, does nothing here) drops under it when the two cannot share a line. Breaking inside a
+       word stays only as the last resort of a head whose fit has not run;
+     - under 200 px of card, and when even 12 px cannot hold the name's longest word in the middle (a long name of his own: m6r3Fit
+       marks the card .fx-m6r3-own), option B's two lines: the chevron and the name, the name with the line to itself (sized the same
+       way to that line), wrapped by word and never inside a word; under it the grip, the tag and at the right end Hide, More and the
+       bin, 32 px buttons 6 px apart, the bin 8 px in;
+     - an audio effect's Hear is the first row of its settings: a 28 px pill, the play mark then its word (Hear; Stop while it plays),
+       the second surface in the strong hairline, lit in the vermilion while it plays.
+   With the look off, in the Simple editor (r69 above) and on a phone no card is marked, so none of this matches. */
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 { container: fx-m6r3 / inline-size; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head { position: relative; flex-wrap: wrap; align-items: center; align-content: center; column-gap: 6px; row-gap: 0; padding: 6px 8px 4px 4px; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head::after { content: ''; order: 3; flex: 0 0 100%; height: 0; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-disc { order: 1; width: 34px; height: 34px; margin: 0; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-name { order: 2; flex: 1 1 0; min-width: 0; overflow-wrap: normal; word-break: normal; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-grip { order: 4; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > :is(.fx-first-tag, .fx-dead-tag) { order: 5; margin-left: 0; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-spacer { order: 6; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-m6r-eye { order: 7; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-icon-btn:has(+ .fx-del) { order: 8; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-del { order: 9; }
+@container fx-m6r3 (min-width: 200px) {
+  /* the one line's ends, read by js/inspector.js m6r3Fit in either of the card's modes: the chevron's (after the grip) and the controls'
+     (three at the pitch, --m6r3-p, and the bin's 4 px) */
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head { --m6r3-p: 34px; --m6r3-l: 36px; --m6r3-r: 106px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head:has(> .fx-grip) { --m6r3-l: 56px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head { column-gap: 12px; row-gap: 4px; min-height: 50px; padding: 9px var(--m6r3-r) 9px var(--m6r3-l); }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own):has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head { min-height: 51px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head::after { content: none; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > :is(.fx-grip, .fx-disc, .fx-m6r-eye, .fx-icon-btn:has(+ .fx-del), .fx-del) { position: absolute; top: 0; bottom: 0; margin: auto 0; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-grip { left: 2px; width: 20px; height: fit-content; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-disc { left: 2px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-grip ~ .fx-disc { left: 22px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > :is(.fx-m6r-eye, .fx-icon-btn:has(+ .fx-del), .fx-del) { width: var(--m6r3-p); height: 40px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-m6r-eye { right: calc(4px + 2 * var(--m6r3-p)); }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-icon-btn:has(+ .fx-del) { right: calc(4px + var(--m6r3-p)); }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-del { right: 4px; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-spacer { display: none; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > .fx-name { flex: 0 1 auto; overflow-wrap: break-word; }
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3:not(.fx-m6r3-own) > .fx-swipe-wrap > .fx-head > :is(.fx-first-tag, .fx-dead-tag) { max-width: 100%; white-space: normal; }
+}
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-ed-body > .fx-hear-row { display: flex; align-items: center; min-height: 30px; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-ed-body > .fx-hear-row > .fx-hear { box-sizing: border-box; width: auto; height: 28px; gap: 6px; padding: 0 12px 0 9px; border: 1px solid var(--n-line-strong); border-radius: 999px; background: var(--n-s2); color: var(--n-t1); font: 600 13px/1 var(--font-ui, inherit); }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-ed-body > .fx-hear-row > .fx-hear > svg { width: 14px; height: 14px; filter: none; }
+html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-ed-body > .fx-hear-row > .fx-hear.on { background: var(--n-accent); border-color: var(--n-accent); color: var(--n-on-accent); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-ed-body > .fx-hear-row > .fx-hear:not(.on):hover { background: var(--n-s3); }
 }
 
 /* #1255 M5, PRESS AND HOLD AN EFFECT (PICKS row 158, FINAL; boards menu/M5-{dark,light}-phone; Q19 on a computer). js/fx-browser.js

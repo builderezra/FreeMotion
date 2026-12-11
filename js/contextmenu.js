@@ -1,6 +1,6 @@
 /* FreeMotion — Right-click context menu. FM.contextMenu.show(x, y, items[, { right, above }]) — right/above anchor it to a button;
-   from (the button's rect) and opener (the button) hang it from that button on a pointer, under the new look only (#1255 D1), and
-   up opens that one above its button when it fits there. */
+   from (the button's rect) and opener (the button) hang it from that button on a pointer, under the new look only (#1255 D1),
+   up opens that one above its button when it fits there, and fit makes it exactly as wide as that box (#1255 AUD3). */
 window.FM = window.FM || {};
 (function (FM) {
   'use strict';
@@ -163,6 +163,12 @@ window.FM = window.FM || {};
          below. With the look off, or with no rect, none of it applies and the menu is today's. */
       const tipFrom = (opts && opts.from && document.documentElement.hasAttribute('data-ui')) ? opts.from : null;
       menu.classList.toggle('ctx-pt', !!tipFrom);
+      /* #1255 AUD3, THE LOGGER'S CALL (11 Dec): opts.fit hangs such a menu exactly as wide as the box it comes from, its edges on the
+         box's (Audio react's Target layer and Property: D1's 212 px menu stood 37 px wider than a phone's 175 px box). Set before
+         anything is measured, and cleared for every other menu, which stays today's. */
+      const fitW = (tipFrom && opts.fit) ? tipFrom.width : 0;
+      menu.style.width = fitW ? fitW + 'px' : '';
+      menu.style.minWidth = fitW ? '0px' : '';
       menu.classList.remove('ctx-tip');
       if (opener) { opener.classList.remove('ctx-opener'); opener = null; }
       if (tipFrom && opts.opener && opts.opener.classList) { opener = opts.opener; opener.classList.add('ctx-opener'); }

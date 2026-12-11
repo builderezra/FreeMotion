@@ -501,6 +501,7 @@ window.FM = window.FM || {};
     listen();
     paint();
     arm();
+    vr2Begin();   // #1255 MRV2: under the look in the Full editor the recorder takes the add-layer row's place
   }
 
   /* The panel's three window listeners, put on by open() and taken off by close(). Its own function since 1193 (hunt LOW
@@ -770,6 +771,7 @@ window.FM = window.FM || {};
     state = 'review';
     say('It did not go in, so the take is still here — tap Add to timeline to try again.', 'bad');
     paint();
+    vr2Begin();
     return true;
   }
 
@@ -833,6 +835,198 @@ window.FM = window.FM || {};
     if (FM.toast) FM.toast('Recording added — ' + (rec.duration || measured || 0).toFixed(1) + 's');
     return rec;
     } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
+  }
+
+  /* ═══ #1255 MRV2: RECORD ON THE TIMELINE (1255-PICKS row 176, the recommended by his default rule; boards menus2/MRV2-dark-phone and
+     MRV-REC-{light-phone,dark-desk,light-desk}) ═══════════════════════════════════════════════════════════════════════════════════
+     ONLY UNDER THE NEW LOOK IN THE FULL EDITOR (FM._fullLook). UI ONLY: the capture, the encoding, the mic's release on every exit,
+     the take's review, Retake, Cancel and Add are this file's own functions above, untouched; their panel is laid out again.
+     THE RECORDER TAKES THE ADD-LAYER ROW'S PLACE, SO THE SCREEN DOES NOT MOVE: the panel's controls become one bar exactly where the
+     timeline's add-layer row is (the row grows to the recorder's height, so the lanes under it move down as the board draws them),
+     and under the bar a Voice lane where the take grows from where it will land while it records. Recording, the bar is Discard,
+     the red dot with the time and the cap, and the stop key; on a computer also the level and Recording, and the stop key says Stop
+     (Space starts and stops). After a take: its play key, the scrub with its knob on a track in sight (rule 12) and the times, then
+     Cancel, Retake and Add to timeline; the lane shows the take dashed where it lands, with Lands at and the time. The panel's
+     privacy line, its how-to status line and its sentence about where a take lands go (rule 14: "Lands at" on the take says it);
+     the messages that report a state or an error stay, under the bar. The rest of the editor stays in sight and does not take a
+     tap while the recorder is up (as the panel's scrim did not), and the top of a phone's screen is not dimmed (no scrim).
+     With the look off, or in the Simple editor, the panel is today's, and its controls are put back in today's order. */
+  var vr2 = null;   // the parts it adds, built once: { bar, lane, gut, trk, take, cv, tn, wedge, dot, word, stat, shield, ... }
+  var MIC_ICO = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.8 11.2v.6a6.2 6.2 0 0 0 12.4 0v-.6M12 18v3M8.8 21h6.4"/></svg>';
+  function vr2Build() {
+    vr2 = { wrapped: false, raf: 0, peaks: [], pps: 0, t0: 0, was: 'closed', on: false, gutW: 0 };
+    vr2.shield = el('div', 'vr2-shield');
+    vr2.bar = el('div', 'vr2-bar');
+    vr2.dot = el('i', 'vr2-dot');
+    vr2.word = el('span', 'vr2-word', '');
+    vr2.stat = el('span', 'vr2-stat', '');
+    vr2.lane = el('div', 'vr2-lane');
+    vr2.gut = el('div', 'vr2-gut');
+    vr2.gut.innerHTML = '<span class="vr2-mic">' + MIC_ICO + '</span>';   // a literal constant, never user text
+    vr2.gut.appendChild(el('span', 'vr2-voice', 'Voice'));
+    vr2.trk = el('div', 'vr2-trk');
+    vr2.take = el('div', 'vr2-take');
+    vr2.cv = el('canvas', 'vr2-cv');
+    vr2.cv.setAttribute('aria-hidden', 'true');
+    vr2.take.appendChild(vr2.cv);
+    vr2.wedge = el('i', 'vr2-wedge');
+    vr2.tn = el('span', 'vr2-tn', '');
+    vr2.trk.append(vr2.take, vr2.wedge, vr2.tn);
+    vr2.lane.append(vr2.gut, vr2.trk);
+    vr2.onKey = function (e) {
+      if (!vr2 || !vr2.on || state === 'closed') return;
+      var tag = (e.target && e.target.tagName) || '';
+      if ((e.key === ' ' || e.code === 'Space') && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(tag) && (state === 'recording' || state === 'idle')) {
+        e.preventDefault(); e.stopPropagation();
+        if (e.repeat) return;   // a held Space starts the take once; its repeats must not stop it half a second in
+        if (!ui.rec.disabled) onRecTap();
+      }
+    };
+  }
+  // the panel's controls, from the privacy line's next sibling to its end, go into the bar in their own order (and back)
+  function vr2Wrap(on) {
+    var card = ui.card;
+    if (on && !vr2.wrapped) {
+      var first = ui.msg, nodes = [];
+      for (var n = first; n; n = n.nextSibling) nodes.push(n);
+      nodes.forEach(function (x) { vr2.bar.appendChild(x); });
+      ui.timerow = ui.time.parentNode;
+      ui.timerow.insertBefore(vr2.dot, ui.time);
+      ui.rec.appendChild(vr2.word);
+      vr2.bar.appendChild(vr2.stat);
+      card.append(vr2.bar, vr2.lane);
+      root.insertBefore(vr2.shield, root.firstChild);
+      vr2.wrapped = true;
+    } else if (!on && vr2.wrapped) {
+      [vr2.dot, vr2.word, vr2.stat, vr2.shield].forEach(function (x) { if (x.parentNode) x.parentNode.removeChild(x); });
+      while (vr2.bar.firstChild) card.insertBefore(vr2.bar.firstChild, vr2.bar);
+      card.removeChild(vr2.bar); card.removeChild(vr2.lane);
+      vr2.wrapped = false;
+    }
+  }
+  function vr2Begin() {
+    if (!root || !ui.card) return;
+    var on = !!(FM._fullLook && FM._fullLook());
+    if (!vr2) { if (!on) return; vr2Build(); }
+    vr2Wrap(on);
+    root.classList.toggle('vr2', on);
+    vr2.on = on;
+    if (!on) { vr2End(); return; }
+    document.body.classList.add('vr2-open');
+    window.removeEventListener('keydown', vr2.onKey, true);
+    window.addEventListener('keydown', vr2.onKey, true);
+    vr2.was = '';
+    vr2.landsFirst = !!(FM.scene && FM.scene.layers && FM.scene.layers.length === 0);
+    if (!vr2.raf) vr2.raf = requestAnimationFrame(vr2Frame);
+    vr2Place(true);
+  }
+  function vr2End() {
+    if (!vr2) return;
+    if (vr2.raf) { cancelAnimationFrame(vr2.raf); vr2.raf = 0; }
+    window.removeEventListener('keydown', vr2.onKey, true);
+    document.body.classList.remove('vr2-open');
+    document.body.style.removeProperty('--vr2-h');
+  }
+  // where the add-layer row is, and the column its + sits in (the lanes' heads), in screen px
+  function vr2Anchor() {
+    var tl = document.getElementById('timeline'), tracks = document.getElementById('tl-tracks');
+    if (!tl || !tracks) return null;
+    var row = tracks.querySelector('.tl-addrow'), head = row && row.querySelector('.tl-addrow-head');
+    var tr = tl.getBoundingClientRect(), rr = row ? row.getBoundingClientRect() : null;
+    var hr = head ? head.getBoundingClientRect() : null;
+    return { tl: tl, tr: tr, row: row, top: rr && rr.height > 0 ? rr.top : tracks.getBoundingClientRect().top, headRight: hr && hr.width > 0 ? hr.right : tr.left + (FM._tlHeadW ? FM._tlHeadW() : 72) };
+  }
+  function vr2Place(first) {
+    var a = vr2Anchor(), card = ui.card;
+    if (!a) return;
+    var h = Math.ceil(card.getBoundingClientRect().height) || 0;
+    if (h && document.body.style.getPropertyValue('--vr2-h') !== h + 'px') document.body.style.setProperty('--vr2-h', h + 'px');
+    // the row in sight: the timeline's own vertical scroll, never its horizontal one (that is the playhead)
+    if (a.row) {
+      var rr = a.row.getBoundingClientRect();
+      if (rr.top < a.tr.top - 0.5) a.tl.scrollTop -= Math.ceil(a.tr.top - rr.top);
+      else if (first && rr.bottom > a.tr.bottom + 0.5) a.tl.scrollTop += Math.ceil(Math.min(rr.bottom - a.tr.bottom, rr.top - a.tr.top));
+      a = vr2Anchor();
+    }
+    // written only when they move: a style written every frame would lay the page out again every frame while it records
+    var at = [Math.round(a.top), Math.round(a.tr.left), Math.round(a.tl.clientWidth || a.tr.width)].join(',');
+    if (at !== vr2.at) {
+      vr2.at = at;
+      card.style.setProperty('--vr2-top', Math.round(a.top) + 'px');
+      card.style.setProperty('--vr2-left', Math.round(a.tr.left) + 'px');
+      card.style.setProperty('--vr2-width', Math.round(a.tl.clientWidth || a.tr.width) + 'px');
+    }
+    var lr = vr2.lane.getBoundingClientRect(), gw = Math.max(40, Math.round(a.headRight - lr.left));
+    if (gw !== vr2.gutW) { vr2.gutW = gw; vr2.lane.style.setProperty('--vr2-gut', gw + 'px'); }
+  }
+  // where a moment sits across the lane's track, in its own px
+  function vr2X(t) {
+    var inner = document.getElementById('tl-inner');
+    if (!inner || !FM.timeline || !FM.timeline.timeToX) return null;
+    return inner.getBoundingClientRect().left + FM.timeline.timeToX(t) - vr2.trk.getBoundingClientRect().left;
+  }
+  function vr2Frame() {
+    vr2.raf = requestAnimationFrame(vr2Frame);
+    if (state === 'closed') { vr2End(); return; }
+    if (!(FM._fullLook && FM._fullLook())) { vr2Begin(); return; }   // the look turned off (or the Simple editor): today's panel
+    if (state !== vr2.was) {
+      if (state === 'recording') { vr2.peaks = []; vr2.pps = FM.timeline && FM.timeline.pxPerSec ? FM.timeline.pxPerSec() : 40; vr2.t0 = vr2.landsFirst ? 0 : (FM.time || 0); }
+      vr2.was = state;
+    }
+    var rec = state === 'recording', rev = state === 'review';
+    vr2.word.textContent = rec ? 'Stop' : 'Record';
+    vr2.stat.textContent = (state === 'idle' && !stream) ? 'Asking for the microphone…' : rec ? 'Recording' : '';
+    vr2.stat.classList.toggle('hidden', !vr2.stat.textContent);
+    // the take's length now: the clock while it records (the readout's tick is a fifth of a second), its measured length after
+    vr2.secs = rec ? Math.max(0, (Date.now() - startedAt) / 1000) : seconds;
+    if (rec) {
+      var lv = parseFloat(ui.card.dataset.level) || 0, b = Math.floor(vr2.secs * vr2.pps / 3);
+      if (b >= 0 && b < 20000) vr2.peaks[b] = Math.max(vr2.peaks[b] || 0, lv);
+    }
+    vr2Place(false);
+    vr2Draw(rec, rev);
+  }
+  // the take on the lane: growing while it records, dashed where it lands after, nothing before the first take
+  var VR2_FOLLOW = 24;   // px the growing end keeps from the track's right edge once the lane follows it (vr2Draw)
+  function vr2Draw(rec, rev) {
+    var show = (rec || rev) && vr2.pps > 0;
+    vr2.take.classList.toggle('hidden', !show);
+    vr2.take.classList.toggle('vr2-ghost', rev);
+    vr2.wedge.classList.toggle('hidden', !rec);
+    vr2.tn.classList.toggle('hidden', !rev);
+    if (!show) return;
+    var t0 = rev ? (landsFirst ? 0 : landsAt) : vr2.t0, x0 = vr2X(t0);
+    if (x0 == null) { vr2.take.classList.add('hidden'); return; }
+    var w = Math.max(2, vr2.secs * vr2.pps), tw = vr2.trk.clientWidth || 0;
+    /* while it records the lane follows the take (the logger's call, 11 Dec): its growing end, the wedge, stops VR2_FOLLOW px short of
+       the track's right edge and the take's start runs off the left edge instead, as a timeline scrolls with a take (on a phone at a
+       raised zoom it ran past the edge, the wedge with it). Where it lands is not moved: after the take it is drawn where it lands. */
+    if (rec && tw > 0) { var over = x0 + w - (tw - VR2_FOLLOW); if (over > 0) x0 -= over; }
+    vr2.take.style.left = x0.toFixed(1) + 'px';
+    vr2.take.style.width = w.toFixed(1) + 'px';
+    vr2.wedge.style.left = (x0 + w).toFixed(1) + 'px';
+    if (rev) {
+      vr2.tn.textContent = 'Lands at ' + clockFine(t0);
+      vr2.tn.style.left = Math.max(8, Math.min(tw - (vr2.tn.offsetWidth || 0) - 8, x0 + 8)).toFixed(1) + 'px';
+    }
+    // the bars: the level the meter measured, one each 3 px of the take, in what is on screen of it (drawn again only when it moved)
+    var from = Math.max(0, -x0), to = Math.min(w, tw - x0), vis = Math.max(0, Math.ceil(to - from));
+    var cv = vr2.cv, H = Math.max(1, vr2.take.clientHeight), dpr = window.devicePixelRatio || 1;
+    var ink = getComputedStyle(vr2.take).color;
+    var sig = [rec, rev, x0.toFixed(1), w.toFixed(1), tw, H, dpr, ink, vr2.peaks.length, rec ? vr2.peaks[vr2.peaks.length - 1] : 0].join('|');
+    if (sig === vr2.sig) return;
+    vr2.sig = sig;
+    cv.style.left = from.toFixed(1) + 'px'; cv.style.width = vis + 'px';
+    if (cv.width !== Math.round(vis * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.max(1, Math.round(vis * dpr)); cv.height = Math.round(H * dpr); }
+    var g = cv.getContext('2d');
+    if (!g) return;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, vis, H);
+    g.fillStyle = ink;
+    for (var bi = Math.floor(from / 3); bi * 3 < to; bi++) {
+      var v = vr2.peaks[bi] || 0, bh = Math.max(2, v * (H - 6));
+      g.fillRect(bi * 3 - from, (H - bh) / 2, 2, bh);
+    }
   }
 
   /* ---- public ---------------------------------------------------------------------------------- */

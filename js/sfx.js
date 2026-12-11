@@ -2439,7 +2439,7 @@ window.FM = window.FM || {};
    * with sound effects is that you cannot tell what one is from its name. */
   function el(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
 
-  function close() { stopPreview(); document.querySelectorAll('.sfx-scrim').forEach(n => { if (n._sfxUnwatch) n._sfxUnwatch(); n.remove(); }); }
+  function close() { stopPreview(); msxShut(); document.querySelectorAll('.sfx-scrim').forEach(n => { if (n._sfxUnwatch) n._sfxUnwatch(); n.remove(); }); }
 
   /* ---------- STARRING (queue 311) ---------------------------------------------------------------
    * His words: *"Make it so you can star sound effects and they show up at the top of the sound effect
@@ -2481,6 +2481,7 @@ window.FM = window.FM || {};
 
   function open() {
     close();
+    if (FM._fullLook && FM._fullLook()) { openPads(); return; }   // #1255 MSX2: the sound pads, under the look in the Full editor
     const scrim = el('div', 'sfx-scrim');
     const card = el('div', 'sfx-card');
     /* The signature travelling edge-light (queue 291). Same element shape and same CSS as the open
@@ -2728,6 +2729,463 @@ window.FM = window.FM || {};
     };
     if (FM.screen && FM.screen.watch) { scrim._sfxUnwatch = FM.screen.watch(fit); fit(); }
   }
+
+  /* ═══ #1255 MSX2: THE SOUND PADS (1255-PICKS row 175, the recommended by his default rule; boards menus2/MSX2-dark-phone and
+     MSX-REC-{light-phone,dark-desk,light-desk}) ═════════════════════════════════════════════════════════════════════════════
+     ONLY UNDER THE NEW LOOK IN THE FULL EDITOR (FM._fullLook, js/inspector.js: not Simple, and the look on). Today's sheet above is
+     not touched: it is what the look off, and the Simple editor's Sound tool, still open.
+     ON A PHONE the sheet rises from the bottom to the sheet line (the stage's foot, FM.mobile.sheetLine, the one line every phone
+     panel stops at), so the picture stays in sight: the grab line; Sound effects with its count, the search key and the close key;
+     the category chips (Favourites first when there are any), the one in view a soft fill; then the sounds as pads three across,
+     each its name whole (a second line where one is not enough), its star when it is a favourite, the shape of its sound and its
+     length. A tap on a pad plays it and a tap on the pad playing stops it; the pad being heard wears the ink ring and its shape
+     fills as it plays. The pad tapped last is the dock's: its play key, its name with its length and category, its star, its
+     options (the drawer over the dock: a list of values a row of chips, a number the drag ruler) and Add.
+     ON A COMPUTER it is a left panel in B4r's place and B4r's one step (FM.fxB4r: the stage and the timeline shrink beside it),
+     the boards' 660 of a 1440 screen: the search always in the header, the categories a rail down the left with their counts,
+     the pads three across beside it, the dock across the foot with the options always open in it. Enter adds the dock's sound,
+     / goes to the search and Esc closes (the boards' key caps are hints, which rule 14 takes out; the keys work).
+     EVERY FUNCTION OF TODAY'S SHEET IS KEPT, through today's own code: preview and stopPreview (one sound heard, the very buffer
+     Add takes), add, the favourites store, searchSounds, drawerFor and picked (the options and the sound they make), close().
+     THE SHAPE ON A PAD is the sound's own: rendered once by renderBuffer when its pad first comes into view, one render at a time,
+     and kept as sixteen numbers, never the buffer. Until it is in, the pad shows the flat bars of silence. */
+  const MSX_N = 16;
+  const MSX_ICO = {
+    glass: '<circle cx="10.8" cy="10.8" r="6.3"/><path d="M15.5 15.5 20 20"/>',
+    x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    star: '<path d="M12 3.9l2.45 5 5.5.8-3.98 3.88.94 5.48L12 16.5l-4.91 2.56.94-5.48L4.05 9.7l5.5-.8z"/>',
+    opts: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    reset: '<path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5L4.5 8.8"/><path d="M4.5 4.3v4.5H9"/>',
+  };
+  // a drawn icon from the table above (this file's own constants, never user text)
+  function msxSvg(k, cls) { return '<svg class="msx-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + MSX_ICO[k] + '</svg>'; }
+  const _msxShape = new Map();      // sound id -> its sixteen peaks, 0 to 1
+  let _msxChain = Promise.resolve();
+  function msxShapeOf(def) {
+    if (_msxShape.has(def.id)) return Promise.resolve(_msxShape.get(def.id));
+    const p = _msxChain.then(() => renderBuffer(def)).then(buf => {
+      const d = buf.getChannelData(0), n = d.length, out = [];
+      let top = 0;
+      for (let b = 0; b < MSX_N; b++) {
+        let m = 0;
+        for (let i = Math.floor(b * n / MSX_N), z = Math.floor((b + 1) * n / MSX_N); i < z; i++) { const a = d[i] < 0 ? -d[i] : d[i]; if (a > m) m = a; }
+        out.push(m); if (m > top) top = m;
+      }
+      const shape = out.map(v => (top > 0 ? Math.round(v / top * 100) / 100 : 0));
+      _msxShape.set(def.id, shape);
+      return shape;
+    });
+    _msxChain = p.then(() => null, () => null);
+    return p;
+  }
+  // the board's bars: sixteen across a 60 x 26 box, 2.1 px wide, the flat ones of silence until the shape is in
+  function msxBars(svg, shape) {
+    const rs = svg.querySelectorAll('rect');
+    for (let i = 0; i < rs.length; i++) {
+      const h = Math.max(2.1, Math.round((shape ? shape[i] || 0 : 0) * 220) / 10);
+      rs[i].setAttribute('y', ((26 - h) / 2).toFixed(2)); rs[i].setAttribute('height', String(h));
+    }
+  }
+  function msxWave() {
+    const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('class', 'msx-wv'); svg.setAttribute('viewBox', '0 0 60 26'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < MSX_N; i++) {
+      const r = document.createElementNS(ns, 'rect');
+      r.setAttribute('x', (0.8 + i * 3.75).toFixed(2)); r.setAttribute('width', '2.1'); r.setAttribute('rx', '1.05');
+      svg.appendChild(r);
+    }
+    msxBars(svg, null);
+    return svg;
+  }
+  let _msx = null;   // the open sheet: { root, shut }
+  function msxShut() { const m = _msx; _msx = null; if (m) m.shut(); }
+  function msxDesk() { return !!(window.matchMedia && window.matchMedia('(min-width: 701px)').matches && FM.fxB4r && FM.fxB4r.wanted && FM.fxB4r.wanted()); }
+
+  function openPads() {
+    const picks = new Map(), adding = new Set();
+    let query = '', curDef = null, optsOpen = false, desk = null, raf = 0, lastId = null, lastPlayed = -1, heardSrc = null, heardAt = 0, io = null, unwatch = null, onScrollRaf = 0;
+    const root = el('div', 'msx-sheet');
+    root.id = 'msx-sheet';
+    root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('aria-label', 'Sound effects');
+    const head = el('div', 'msx-head');
+    head.appendChild(el('i', 'msx-grab'));
+    const title = el('span', 'msx-title', 'Sound effects');
+    const count = el('small', 'msx-count', String(SFX.length));
+    title.appendChild(count);
+    const find = el('label', 'msx-find');
+    find.innerHTML = msxSvg('glass');
+    const q = el('input', 'msx-q');
+    q.type = 'search'; q.placeholder = 'Search sounds'; q.setAttribute('aria-label', 'Search sounds'); q.autocomplete = 'off'; q.enterKeyHint = 'search';
+    find.appendChild(q);
+    const qBtn = el('button', 'msx-ib msx-qbtn'); qBtn.type = 'button'; qBtn.setAttribute('aria-label', 'Search sounds'); qBtn.setAttribute('aria-expanded', 'false'); qBtn.innerHTML = msxSvg('glass');
+    const xBtn = el('button', 'msx-ib msx-x'); xBtn.type = 'button'; xBtn.setAttribute('aria-label', 'Close'); xBtn.innerHTML = msxSvg('x');
+    head.append(title, find, qBtn, xBtn);
+    root.appendChild(head);
+    const chips = el('div', 'msx-chips');
+    root.appendChild(chips);
+    const body = el('div', 'msx-body');
+    const rail = el('nav', 'msx-rail'); rail.setAttribute('aria-label', 'Categories');
+    const list = el('div', 'msx-list');
+    body.append(rail, list);
+    root.appendChild(body);
+    const dock = el('div', 'msx-dock'); dock.hidden = true;
+    const opts = el('div', 'msx-opts');
+    const dtop = el('div', 'msx-dtop');
+    const dPlay = el('button', 'msx-pl'); dPlay.type = 'button';
+    const who = el('span', 'msx-who'), whoName = el('b', null, ''), whoSub = el('span', null, '');
+    who.append(whoName, whoSub);
+    const dStar = el('button', 'msx-ib msx-star'); dStar.type = 'button'; dStar.innerHTML = msxSvg('star');
+    const dOpts = el('button', 'msx-ib msx-more'); dOpts.type = 'button'; dOpts.innerHTML = msxSvg('opts');
+    const dReset = el('button', 'msx-reset'); dReset.type = 'button'; dReset.innerHTML = msxSvg('reset'); dReset.appendChild(document.createTextNode('Reset'));
+    const dAdd = el('button', 'msx-add', 'Add'); dAdd.type = 'button';
+    dtop.append(dPlay, who, dStar, dOpts, dReset, dAdd);
+    dock.append(opts, dtop);
+    root.appendChild(dock);
+
+    const soundOf = def => picked(def, picks.get(def.id));
+    const secsOf = def => { const s = soundOf(def), o = s.opts || {}; return ((o.length || s.def.dur) / packSemis(o.pitch || 0)).toFixed(2).replace(/0$/, '') + 's'; };
+    const heardId = () => (_cur ? (_cur.def.variantOf || _cur.def.id) : null);
+    const pads = () => Array.from(list.querySelectorAll('.msx-pad'));
+    function groups() {
+      const g = [], favs = readFavs().map(byId).filter(Boolean);
+      if (favs.length) g.push({ key: '★', name: 'Favourites', defs: favs, ico: msxSvg('star') });
+      categoriesOf().forEach(cat => g.push({ key: cat, name: cat, defs: SFX.filter(s => s.cat === cat), ico: catIcon(cat) }));
+      return g;
+    }
+    // the pad and the dock say who is heard; the heard pad's shape fills as it plays
+    function paint(played) {
+      const id = heardId();
+      pads().forEach(p => {
+        const on = p.dataset.sfxid === id;
+        p.classList.toggle('on', on); p.setAttribute('aria-pressed', on ? 'true' : 'false');
+        const rs = p.querySelectorAll('.msx-wv rect');
+        for (let i = 0; i < rs.length; i++) rs[i].classList.toggle('p', on && i < (played || 0));
+      });
+      if (curDef) {
+        const on = id === curDef.id, g = on ? 'stop' : 'play';
+        if (dPlay.dataset.glyph !== g) { dPlay.dataset.glyph = g; dPlay.innerHTML = on ? STOP_GLYPH : PLAY_GLYPH; }
+        dPlay.setAttribute('aria-label', (on ? 'Stop ' : 'Hear ') + curDef.name);
+      }
+    }
+    function hear(def) {
+      if (heardId() === def.id) stopPreview();
+      else { const s = soundOf(def); preview(s.def, s.opts); }
+      lastId = null; paint(0);
+    }
+    function dockFill() {
+      dock.hidden = !curDef;
+      if (!curDef) return;
+      const def = curDef, fav = isFav(def.id), changed = picks.has(def.id);
+      whoName.textContent = def.name;
+      whoSub.textContent = secsOf(def) + ' · ' + def.cat;
+      dStar.classList.toggle('on', fav); dStar.setAttribute('aria-pressed', fav ? 'true' : 'false');
+      dStar.setAttribute('aria-label', 'Favourite ' + def.name);
+      dOpts.classList.toggle('changed', changed); dOpts.setAttribute('aria-label', 'Options for ' + def.name); dOpts.setAttribute('aria-expanded', optsOpen ? 'true' : 'false');
+      // always in its place (the desk board draws it, and nothing beside Add moves), dimmed and inert until an option is changed
+      dReset.disabled = !changed; dReset.setAttribute('aria-disabled', changed ? 'false' : 'true');
+      const busy = adding.has(def.id);
+      dAdd.disabled = busy; dAdd.textContent = busy ? '…' : 'Add';
+      dock.classList.toggle('msx-opts-open', optsOpen);
+      segsAcross();
+      keepRoom();
+      lastId = null; paint(0);
+    }
+    /* A ROW OF CHIPS WHOSE NAMES DO NOT FIT TAKES THE WHOLE WIDTH (#1255 AUD3, every sound's chips measured, 11 Dec): in half a
+       phone's drawer the clock's Once a second and Twice a second and Typing's Mechanical keys ran past their chips, and in a
+       computer's dock Rain's amounts, Snare's Normal and those two as well. A row whose names need more than their chips hold, inside
+       the chips' own padding, is given the whole width of the grid (the look's .msx-opt-across); measured where it stands as the
+       drawer or the dock shows, as its sound changes or a chip is tapped, and as the window changes */
+    function segsAcross() {
+      const rows = Array.from(opts.querySelectorAll('.msx-opt-seg')), g = document.createRange();
+      rows.forEach(r => r.classList.remove('msx-opt-across'));
+      if (!rows.length || !opts.offsetWidth) return;   // the drawer shut or the dock hidden: measured when it shows
+      const over = b => { const cs = getComputedStyle(b); g.selectNodeContents(b); return g.getBoundingClientRect().width > b.getBoundingClientRect().width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 0.5; };
+      rows.filter(r => Array.from(r.querySelectorAll('.msx-seg > button')).some(over)).forEach(r => r.classList.add('msx-opt-across'));
+    }
+    /* the list's room while a phone's drawer is up (the look's .msx-body, --msx-keep): a label and the tallest row of pads, as a long
+       name takes its pad to three lines (Slide whistle down at 390), so a whole row and its label are always in sight above it;
+       measured as the drawer opens, as a sound is chosen and as the window changes, the chosen sound's row then brought back into it */
+    function keepRoom() {
+      if (desk || !optsOpen) return;
+      const sec = list.querySelector('.msx-sec'), k = Math.ceil((sec ? sec.offsetHeight : 0) + pads().reduce((m, p) => Math.max(m, p.offsetHeight), 0)) + 'px';
+      if (root.style.getPropertyValue('--msx-keep') !== k) root.style.setProperty('--msx-keep', k);
+      padInSight();
+    }
+    /* a phone's drawer takes its room from the list above it, and the pads keep scrolling there, a full row of them in sight (the
+       logger's call, 11 Dec): whenever that room changes (keepRoom), the chosen sound's pad is brought back into what is left of the
+       list, below the label the look holds at the list's top */
+    function padInSight() {
+      const p = curDef ? pads().find(x => x.dataset.sfxid === curDef.id) : null;
+      if (!p) return;
+      const sec = list.querySelector('.msx-sec'), held = sec && getComputedStyle(sec).position === 'sticky' ? sec.offsetHeight : 0;
+      const lr = list.getBoundingClientRect(), pr = p.getBoundingClientRect();
+      if (pr.bottom > lr.bottom) list.scrollTop += Math.ceil(pr.bottom - lr.bottom);
+      else if (pr.top < lr.top + held) list.scrollTop -= Math.ceil(lr.top + held - pr.top);
+    }
+    function setPick(def, key, v, c, live) {
+      const p = Object.assign({}, picks.get(def.id));
+      if (v === c.def) delete p[key]; else p[key] = v;
+      if (c.then) c.then(p);
+      if (Object.keys(p).length) picks.set(def.id, p); else picks.delete(def.id);
+      if (heardId() === def.id) stopPreview();   // what is playing is no longer what the pad says
+      pads().forEach(pd => { if (pd.dataset.sfxid === def.id) pd.querySelector('.msx-du').textContent = secsOf(def); });
+      dockFill();
+      if (!live || c.then) fillOpts();
+    }
+    // the options of the dock's sound: a list of values a row of chips, a number the drag ruler with its typed value
+    function fillOpts() {
+      opts.textContent = '';
+      if (!curDef) return;
+      const def = curDef, cur = picks.get(def.id) || {};
+      drawerFor(def).forEach(r => {
+        const c = r.c, now = r.key in cur ? cur[r.key] : c.def;
+        if (c.values) {
+          const row = el('div', 'msx-opt msx-opt-seg');
+          row.appendChild(el('span', 'msx-olb', r.label));
+          const seg = el('div', 'msx-seg');
+          c.values.forEach(v => {
+            const text = c.label ? c.label(v) : typeof v === 'boolean' ? (v ? 'On' : 'Off') : String(c.say ? c.say(v) : v);
+            const b = el('button', v === now ? 'on' : '', text.charAt(0).toUpperCase() + text.slice(1));
+            b.type = 'button'; b.setAttribute('aria-pressed', v === now ? 'true' : 'false');
+            b.addEventListener('click', () => setPick(def, r.key, v, c, false));
+            seg.appendChild(b);
+          });
+          row.appendChild(seg);
+          opts.appendChild(row);
+          return;
+        }
+        const row = el('div', 'msx-opt fx-scrub-row');
+        const say = v => (c.unit === 'st' && v > 0 ? '+' : '') + v + (c.unit === 'x' ? '×' : c.unit ? ' ' + c.unit : '');
+        const read = () => { const p = picks.get(def.id); return p && r.key in p ? p[r.key] : c.def; };
+        const val = el('input', 'fx-scrub-val msx-oval'); val.type = 'text'; val.setAttribute('aria-label', r.label); val.value = say(now);
+        row.append(el('span', 'fx-scrub-label msx-olb', r.label), val);
+        const snap = v => Math.round(Math.round(Math.max(c.min, Math.min(c.max, v)) / c.step) * c.step * 1000) / 1000;
+        let strip = null;
+        if (FM._tickStrip) {
+          strip = FM._tickStrip({ min: c.min, max: c.max, step: c.step, unit: c.unit || '', dflt: c.def, q: 0, read: read,
+            apply: v => { v = snap(v); val.value = say(v); setPick(def, r.key, v, c, true); }, release: () => {} });
+        } else {
+          strip = el('input', 'sfx-range'); strip.type = 'range'; strip.min = c.min; strip.max = c.max; strip.step = c.step; strip.value = now;
+          strip.setAttribute('aria-label', r.label);
+          strip.addEventListener('input', () => { const v = snap(parseFloat(strip.value)); val.value = say(v); setPick(def, r.key, v, c, true); });
+        }
+        val.addEventListener('change', () => {
+          let v = parseFloat(String(val.value).replace(/[^0-9.+-]/g, ''));
+          v = isFinite(v) ? snap(v) : read();
+          setPick(def, r.key, v, c, true); val.value = say(v);
+          if (strip._sync) strip._sync(v); else strip.value = v;
+        });
+        val.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); val.blur(); } });
+        row.appendChild(strip);
+        opts.appendChild(row);
+      });
+      if (!desk) opts.appendChild(dReset);   // a phone's Reset is in its drawer, drawn at its top right; a computer's sits beside Add (the desk board)
+      segsAcross();
+    }
+    function choose(def) {
+      if (!curDef || curDef.id !== def.id) { curDef = def; fillOpts(); }
+      dockFill();
+    }
+    function padFor(def, key) {
+      const b = el('button', 'msx-pad');
+      b.type = 'button'; b.dataset.sfxid = def.id; b.dataset.key = key;
+      b.setAttribute('aria-label', 'Hear ' + def.name); b.setAttribute('aria-pressed', 'false');
+      b.appendChild(el('span', 'msx-pn', def.name));
+      if (isFav(def.id)) { const fs = el('span', 'msx-fs'); fs.innerHTML = msxSvg('star'); b.appendChild(fs); }
+      const pb = el('span', 'msx-pb'), wv = msxWave();
+      if (_msxShape.has(def.id)) msxBars(wv, _msxShape.get(def.id));
+      pb.append(wv, el('span', 'msx-du', secsOf(def)));
+      b.appendChild(pb);
+      b.addEventListener('click', () => { choose(def); hear(def); });
+      return b;
+    }
+    function shapePad(p) {
+      const def = byId(p.dataset.sfxid);
+      if (!def || _msxShape.has(def.id)) return;
+      msxShapeOf(def).then(sh => { pads().forEach(x => { if (x.dataset.sfxid === def.id) msxBars(x.querySelector('.msx-wv'), sh); }); }, () => {});
+    }
+    function secHead(name, n, key) {
+      const s = el('div', 'msx-sec', name);
+      s.dataset.key = key;
+      if (n !== '') s.appendChild(el('b', null, String(n)));
+      return s;
+    }
+    function jump(key) {
+      if (query) { query = ''; q.value = ''; fill(); }
+      const h = Array.from(list.querySelectorAll('.msx-sec')).find(n => n.dataset.key === key);
+      // read from its row of pads, which never sticks: a phone's labels hold the list's top while the drawer is up
+      const g = h && h.nextElementSibling;
+      if (h) list.scrollTop += (g ? g.getBoundingClientRect().top - h.offsetHeight : h.getBoundingClientRect().top) - list.getBoundingClientRect().top;
+      mark(key);
+    }
+    function mark(key) {
+      Array.from(chips.children).concat(Array.from(rail.children)).forEach(b => {
+        const on = b.dataset.key === key;
+        b.classList.toggle('on', on);
+        if (on) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current');
+      });
+    }
+    // the chip and the rail button of the section at the top of the list
+    function inView() {
+      onScrollRaf = 0;
+      const top = list.getBoundingClientRect().top + 8;
+      let key = null;
+      list.querySelectorAll('.msx-sec').forEach(h => { if (key == null || h.getBoundingClientRect().top <= top) key = h.dataset.key; });
+      if (key != null && !query) mark(key);
+    }
+    function fill() {
+      const left = chips.scrollLeft;
+      list.textContent = ''; chips.textContent = ''; rail.textContent = '';
+      if (io) io.disconnect();
+      const gs = groups();
+      gs.forEach(g => {
+        const c = el('button', 'msx-chip'), r = el('button', 'msx-rl');
+        c.type = r.type = 'button'; c.dataset.key = r.dataset.key = g.key;
+        if (g.ico) { c.insertAdjacentHTML('afterbegin', g.ico); r.insertAdjacentHTML('afterbegin', g.ico); }
+        c.appendChild(document.createTextNode(g.name));
+        r.append(el('span', 'msx-rln', g.name), el('small', null, String(g.defs.length)));
+        c.addEventListener('click', () => jump(g.key)); r.addEventListener('click', () => jump(g.key));
+        chips.appendChild(c); rail.appendChild(r);
+      });
+      chips.scrollLeft = left;
+      if (query) {
+        const hits = searchSounds(query);
+        if (!hits.length) list.appendChild(el('div', 'msx-none', 'No sound matches “' + query + '”.'));
+        else {
+          list.appendChild(secHead('Sounds', hits.length, 'found'));
+          const grid = el('div', 'msx-pads');
+          hits.forEach(def => grid.appendChild(padFor(def, 'found:' + def.id)));
+          list.appendChild(grid);
+        }
+      } else {
+        gs.forEach(g => {
+          list.appendChild(secHead(g.name, g.defs.length, g.key));
+          const grid = el('div', 'msx-pads');
+          g.defs.forEach(def => grid.appendChild(padFor(def, g.key + ':' + def.id)));
+          list.appendChild(grid);
+        });
+      }
+      if (window.IntersectionObserver) {
+        io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); shapePad(e.target); } }), { root: list, rootMargin: '160px 0px' });
+        pads().forEach(p => { if (!_msxShape.has(p.dataset.sfxid)) io.observe(p); });
+      } else pads().forEach(shapePad);
+      lastId = null; paint(0);
+      if (!query) requestAnimationFrame(inView);
+    }
+    // where it sits: a phone's sheet from the sheet line (or what the keyboard leaves), a computer's left panel (B4r's one step)
+    function place() {
+      const d = msxDesk();
+      if (d !== desk) {
+        desk = d;
+        root.classList.toggle('msx-desk', d);
+        if (d) { dtop.insertBefore(dReset, dAdd); document.body.classList.add('msx-open'); FM.fxB4r.on(root); }
+        else { if (FM.fxB4r && FM.fxB4r.off) FM.fxB4r.off(root); document.body.classList.remove('msx-open'); fillOpts(); }
+      }
+      if (d) return;
+      const m = FM.screen && FM.screen.metrics ? FM.screen.metrics() : null, up = !!(m && m.fixedBottom > 40 && m.scale < 1.01);
+      const line = FM.mobile && FM.mobile.sheetLine ? FM.mobile.sheetLine() : 0, cv = document.getElementById('preview');
+      const top = up ? m.top + 8 : (line > 0 ? line : (cv ? Math.floor(cv.getBoundingClientRect().bottom) : 0));
+      const t = Math.max(0, Math.round(top)) + 'px', b = (up ? Math.round(m.fixedBottom) : 0) + 'px';
+      if (root.style.getPropertyValue('--msx-top') !== t) root.style.setProperty('--msx-top', t);
+      if (root.style.getPropertyValue('--msx-bottom') !== b) root.style.setProperty('--msx-bottom', b);
+      // the highest the sheet rises as its drawer grows (the look's #msx-sheet with the drawer up): the top bar's foot, never over it
+      const bar = ['topbar-m', 'topbar'].map(id => document.getElementById(id)).find(n => n && n.getClientRects().length);
+      const c = Math.min(Math.max(0, Math.round(top)), Math.max(up ? Math.round(m.top + 8) : 0, bar ? Math.round(bar.getBoundingClientRect().bottom) : 0)) + 'px';
+      if (root.style.getPropertyValue('--msx-cap') !== c) root.style.setProperty('--msx-cap', c);
+    }
+    let placeTick = 0;
+    function frame() {
+      raf = requestAnimationFrame(frame);
+      if (!(FM._fullLook && FM._fullLook())) { close(); return; }   // the look turned off, or the Simple editor: today's sheet is theirs
+      // the sheet line can move after the sheet opens (a sheet closing under it, the picture settling): it is read again four times a second
+      if (++placeTick >= 15) { placeTick = 0; place(); }
+      const id = heardId(), src = _cur && _cur.src;
+      if (src !== heardSrc) { heardSrc = src; heardAt = performance.now(); }
+      let k = 0;
+      if (id && src && src.buffer) {
+        const len = src.buffer.duration > PREVIEW_MAX && !_cur.def.hearAll ? PREVIEW_MAX : src.buffer.duration;
+        k = Math.min(1, (performance.now() - heardAt) / 1000 / Math.max(0.05, len));
+      }
+      const played = Math.round(k * MSX_N);
+      if (id !== lastId || played !== lastPlayed) { lastId = id; lastPlayed = played; paint(played); }
+    }
+    const onKey = e => {
+      if (!_msx || _msx.root !== root) return;
+      const tag = (e.target && e.target.tagName) || '';
+      if (e.key === 'Escape') {
+        e.preventDefault(); e.stopPropagation();
+        if (e.target === q && q.value) { q.value = ''; query = ''; fill(); return; }
+        close(); return;
+      }
+      /* a pad keeps the focus a click gave it: Enter on the dock's own pad adds it, Enter on another pad picks and plays that one (its
+         click), and every other button and field keeps its keys */
+      const pad = tag === 'BUTTON' && e.target.closest ? e.target.closest('.msx-pad') : null;
+      if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (tag === 'BUTTON' && !(pad && curDef && pad.dataset.sfxid === curDef.id))) return;
+      if (e.key === 'Enter' && curDef && !dAdd.disabled) { e.preventDefault(); e.stopPropagation(); dAdd.click(); }
+      else if (e.key === '/' && desk) { e.preventDefault(); e.stopPropagation(); q.focus(); }
+    };
+    const onResize = () => { place(); segsAcross(); keepRoom(); };
+
+    xBtn.addEventListener('click', () => close());
+    // a phone's grab line works: the header pulled down past 80 px closes the sheet, as the phone's other sheets close
+    let pull = null;
+    head.addEventListener('pointerdown', e => { if (desk || e.target.closest('button, input')) return; pull = { id: e.pointerId, y: e.clientY }; try { head.setPointerCapture(e.pointerId); } catch (err) {} });
+    head.addEventListener('pointermove', e => { if (pull && e.pointerId === pull.id) root.style.transform = 'translateY(' + Math.max(0, e.clientY - pull.y) + 'px)'; });
+    const letGo = e => { if (!pull || e.pointerId !== pull.id) return; const dy = e.clientY - pull.y; pull = null; root.style.transform = ''; if (e.type === 'pointerup' && dy > 80) close(); };
+    head.addEventListener('pointerup', letGo); head.addEventListener('pointercancel', letGo);
+    qBtn.addEventListener('click', () => {
+      const on = !root.classList.contains('msx-finding');
+      root.classList.toggle('msx-finding', on); qBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      if (on) q.focus(); else if (q.value) { q.value = ''; query = ''; fill(); }
+    });
+    q.addEventListener('input', () => { query = q.value.trim(); fill(); list.scrollTop = 0; });
+    q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); if (!desk) q.blur(); } });
+    list.addEventListener('scroll', () => { if (!onScrollRaf) onScrollRaf = requestAnimationFrame(inView); }, { passive: true });
+    dPlay.addEventListener('click', () => { if (curDef) hear(curDef); });
+    dStar.addEventListener('click', () => { if (!curDef) return; toggleFav(curDef.id); const top = list.scrollTop; fill(); list.scrollTop = top; dockFill(); });
+    dOpts.addEventListener('click', () => { optsOpen = !optsOpen; dockFill(); });
+    dReset.addEventListener('click', () => {
+      if (!curDef) return;
+      if (heardId() === curDef.id) stopPreview();
+      picks.delete(curDef.id);
+      pads().forEach(pd => { if (pd.dataset.sfxid === curDef.id) pd.querySelector('.msx-du').textContent = secsOf(curDef); });
+      fillOpts(); dockFill();
+    });
+    dAdd.addEventListener('click', async () => {
+      if (!curDef || adding.has(curDef.id)) return;
+      const def = curDef, s = soundOf(def);
+      adding.add(def.id); dockFill();
+      try { await add(s.def, s.opts); close(); }
+      catch (e) {
+        adding.delete(def.id); dockFill();
+        if (FM.toast) FM.toast('Could not add that sound');
+      }
+    });
+
+    _msx = {
+      root: root,
+      shut: function () {
+        if (raf) cancelAnimationFrame(raf); raf = 0;
+        if (onScrollRaf) cancelAnimationFrame(onScrollRaf); onScrollRaf = 0;
+        if (io) io.disconnect();
+        if (unwatch) { try { unwatch(); } catch (e) {} }
+        window.removeEventListener('keydown', onKey, true);
+        window.removeEventListener('resize', onResize);
+        if (desk && FM.fxB4r && FM.fxB4r.off) FM.fxB4r.off(root);
+        document.body.classList.remove('msx-open');
+        root.remove();
+      },
+    };
+    document.body.appendChild(root);
+    fill();
+    place();
+    window.addEventListener('keydown', onKey, true);
+    window.addEventListener('resize', onResize);
+    if (FM.screen && FM.screen.watch) unwatch = FM.screen.watch(place);
+    raf = requestAnimationFrame(frame);
+  }
+  FM._msxShape = id => (_msxShape.has(id) ? _msxShape.get(id).slice() : null);   // suite seam: the shape a pad draws, once it is in
+
   function categoriesOf() { return SFX.reduce((a, s) => (a.indexOf(s.cat) < 0 ? a.concat(s.cat) : a), []); }
 
   FM.sfx = {

@@ -3519,7 +3519,10 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
      to be: the nudge pair and the trim cluster measured 25px BELOW the ruler, sitting on the first track
      row. Two suite tests caught it, which is the only reason this is a variable now instead of a fourth
      hardcoded copy of a sum that has already drifted once. */
-  left: calc(50vw - var(--tl-panel-left, 0px)); top: var(--tl-top, 40px); bottom: 0;
+  /* #1255 AUD3: where the middle of the window is not at least 32 px past the left edge of the lanes on screen (a left panel and
+     the track heads reach to it or past it), the middle of those lanes instead (js/timeline.js lineMid sets --tl-line-x then, and
+     removes it when the middle is clear again) */
+  left: var(--tl-line-x, calc(50vw - var(--tl-panel-left, 0px))); top: var(--tl-top, 40px); bottom: 0;
   border-left: 2px solid #eaf0f8; pointer-events: none;
   box-shadow: 0 0 6px rgba(255,255,255,.45);
 }
@@ -8864,6 +8867,9 @@ input[type=range].sfx-range::-moz-range-thumb { width: 24px; height: 24px; borde
     #timeline-panel { grid-template-rows: 80px 1fr; }
     #transport { align-self: start; height: 40px; }
     #t-far { top: 100%; bottom: auto; height: 40px; }
+    /* #1255 AUD3 (979): a line standing in the middle of the lanes rather than of the window (js/timeline.js lineIn) begins under
+       the band, where the lanes' ruler starts, so its disc never sits on the far run's buttons */
+    #timeline-panel > #tl-centerline.tl-in-lanes { top: calc(var(--tl-top, 40px) + 40px); }
   }
   /* ---- …AND PAST 1226px THE BAND IS MEASURED, NOT A WIDTH (queue 970) ----------------------------------------------
      1226 is ONE selected's line. With two or more the layer group is 80px wider (parent · delete · group · masking group ·
@@ -8887,6 +8893,7 @@ input[type=range].sfx-range::-moz-range-thumb { width: 24px; height: 24px; borde
     #timeline-panel:has(> #transport.t-band) { grid-template-rows: 80px 1fr; }
     #transport.t-band { align-self: start; height: 40px; }
     #transport.t-band #t-far { top: 100%; bottom: auto; height: 40px; }
+    #transport.t-band ~ #tl-centerline.tl-in-lanes { top: calc(var(--tl-top, 40px) + 40px); }   /* #1255 AUD3 (979), as at 1226 and under */
   }
   /* the bigger screen's own base (see "Bigger screens have room to spare") plus the band; a height he DRAGGED is inline on
      <html> and wins over both, as it always has */
