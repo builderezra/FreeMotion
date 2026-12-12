@@ -210767,20 +210767,6 @@
       await sleep(400);
       types.forEach((t, i) => { const dd = diff1253(cvs[i], o.frame(has.get(t), o.still(has.get(t)))); if (!(dd > 3)) throw new Error('with the pictures unreachable the ' + FM.fxRegistry.get(t).label + ' tile is not the live tile (it matches its picture to ' + dd.toFixed(1) + ' levels)'); });
       window.fetch = realFetch; if (ownFetch) Object.defineProperty(window, 'fetch', ownFetch); else delete window.fetch;
-      /* one picture file missing (the last, which redraws pictures earlier files drew too) is a load that failed: every tile
-         stays live rather than showing the older drawings that file replaced */
-      const lost = o.files[o.files.length - 1];
-      document.head.appendChild = function (n) {
-        if (n && n.tagName === 'SCRIPT' && n.src.indexOf('fx-pics/' + lost) >= 0) n.src = n.src.replace(lost, 'tiles-missing-1253.js');
-        return Node.prototype.appendChild.call(this, n);
-      };
-      if (T._picsReset) T._picsReset();
-      cvs.forEach((cv, i) => T.mount(cv, types[i]));
-      await settled();
-      if (ownAppend) Object.defineProperty(document.head, 'appendChild', ownAppend); else delete document.head.appendChild;
-      await sleep(300);
-      if (T._pics().state === 'ready') throw new Error('with ' + lost + ' missing the pictures still counted as loaded, so the pictures it redrew show the older drawings');
-      cvs.forEach((cv, i) => { if (cv._fxPic) throw new Error('with ' + lost + ' missing the ' + FM.fxRegistry.get(types[i]).label + ' tile still shows a picture'); });
       /* the network is back: a tile mounted a couple of seconds later loads them, with no stopAll and no reset (Simple's
          strips never call stopAll) */
       await sleep(2300);
@@ -210792,10 +210778,33 @@
       if (cvBare._fxPic) throw new Error(bareName + ' has no drawn picture but its tile was handed one');
       if (!cvBare.classList.contains('ready')) throw new Error('the ' + bareName + ' tile (no picture) never painted its live render');
       if (bareId) { const dd = diff1253(cvBare, o.frame(bareId, o.still(bareId))); if (!(dd > 3)) throw new Error('the ' + bareName + ' tile, whose picture is held out, matches that picture to ' + dd.toFixed(1) + ' levels'); }
+      /* one picture file missing (the last, which redraws pictures earlier files drew too) fails only itself (#1253 clause 5,
+         round 3): the pictures load without it and name it, so the tiles other files draw keep their pictures. It used to fail
+         the whole set, so that what it redrew never showed an older drawing, and offline that cost every picture (0 of 290
+         shown, with the rest in the cache); now what it redrew shows the earlier file’s drawing until a launch gets it, the one
+         cost js/fx-thumbs.js names. That file’s own effects are the clause 5 test of a picture file that cannot be had. */
+      const fileOf = new Map(T._pics().ids.map(i => [i.type, i.file]));
+      const lost = o.files[o.files.length - 1];
+      document.head.appendChild = function (n) {
+        if (n && n.tagName === 'SCRIPT' && n.src.indexOf('fx-pics/' + lost) >= 0) n.src = n.src.replace(lost, 'tiles-missing-1253.js');
+        return Node.prototype.appendChild.call(this, n);
+      };
+      if (T._picsReset) T._picsReset();
+      cvs.forEach((cv, i) => T.mount(cv, types[i]));
+      await settled();
+      if (ownAppend) Object.defineProperty(document.head, 'appendChild', ownAppend); else delete document.head.appendChild;
+      const part = T._pics(), named = (part.failedFiles || []).join(', ');
+      if (part.state !== 'ready') throw new Error('with ' + lost + ' missing the pictures did not load (' + part.state + (part.error ? ': ' + part.error : '') + '), so one missing file costs every picture');
+      if (named !== lost) throw new Error('with ' + lost + ' missing the files named as not loaded are [' + named + '], not ' + lost);
+      const keep = types.map((t, i) => i).filter(i => fileOf.get(types[i]) !== lost);
+      if (!keep.length) throw new Error('control: all ' + types.length + ' tiles are drawn by ' + lost + ', so losing it says nothing about the others');
+      await until1253(() => keep.every(i => cvs[i].classList.contains('ready') && diff1253(cvs[i], wants[i]) < 2), 15000);
+      keep.forEach(i => { const dd = diff1253(cvs[i], wants[i]); if (!(dd < 2)) throw new Error('with ' + lost + ' missing the ' + FM.fxRegistry.get(types[i]).label + ' tile, drawn by ' + fileOf.get(types[i]) + ', lost its picture (it differs from it by ' + dd.toFixed(1) + ' levels)'); });
     } finally {
       if (window.fetch !== realFetch) { if (ownFetch) Object.defineProperty(window, 'fetch', ownFetch); else delete window.fetch; }
       if (Object.prototype.hasOwnProperty.call(document.head, 'appendChild')) { if (ownAppend) Object.defineProperty(document.head, 'appendChild', ownAppend); else delete document.head.appendChild; }
       if (bareId && T._picsHold) { T._picsHold(bareId, null); if (T._picsReset) T._picsReset(); }
+      else if (T._picsReset) T._picsReset();   /* the set loaded without its last file is not left to the tests after this one */
       h.remove(); T.stopAll(); undo(); o.done();
     }
   });
@@ -211212,6 +211221,1370 @@
       const db = diff1253(b, o.frame(staged, o.still(staged)));
       if (!(db < 2)) throw new Error('control: the ' + staged + ' tile did not end on its still (it differs by ' + db.toFixed(1) + ' levels)');
     } finally { T._sliceMs(null); h.remove(); T.stopAll(); T._picsStill(was); o.done(); }
+  });
+
+  /* ═══ #1253 CLAUSE 5 — WHAT THE EFFECT PICTURES STILL DID THAT THEY SHOULD NOT (the fx1253 lane, 11 Dec) ═══
+     A. Every release made the phone download all ~1.6 MB of pictures again: the build was every picture file's ?v=. Each file
+        now has its own key, the first ten hex of its sha256, which tools/fx-pics-stamp.py writes into fx-pics/manifest.json; the
+        loader fetches each file under it, and sw.js keeps every copy this release's manifest still keys.
+     B. On a computer, the list's pictures under an open category went on moving for nobody: the observer says what is in the
+        viewport, not what is on top. Nothing under an open view is drawn now, and it moves again once it is shown.
+     Written in the lane's code phase, without a browser: each test says why it fails on v18.77, and the mutations of
+     ~/fm-builder/fx1253-muts.py take each fix out again. */
+
+  /* (A) THE KEYS, AND THE LOADER THAT USES THEM. Every key the manifest gives must be its own file's: a stale one is worse than
+     none, since the phone keeps answering that address from the copy it holds, the OLD picture. And every key must name a file
+     the manifest lists, since sw.js keeps the copy under each key it gives (tools/fx-pics-stamp.py --check says both at the
+     command line). The manifest has a key of its own too (round 3), which index.html gives (meta fm-pics): under the build it
+     was one address for a whole release, so a stale copy of it pinned the old keys. The loader must fetch the manifest under
+     that key, and kit.js and each tile file under theirs.
+     FAILS ON v18.77: the manifest gives no key, index.html none, and every file is fetched under the build.
+     CONTROL: this page hashes abc to the published ba7816bf…, so a key that differs is the file's, not the hashing's. */
+  test('1253 · clause 5 · each effect picture file is fetched under its own key, the first ten hex of the sha256 of its bytes that fx-pics/manifest.json gives it, and the manifest under its own, which index.html gives it, so a release keeps every picture it did not redraw (CONTROL: this page hashes abc to ba7816bf8f)', { item: '1253', budgetMs: 60000 }, async function () {
+    const T = FM.fxThumbs;
+    if (!(window.crypto && crypto.subtle)) throw new Error('setup: this page has no crypto.subtle (not a secure context), so no key can be checked');
+    const hex10 = async buf => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).slice(0, 5).map(b => b.toString(16).padStart(2, '0')).join('');
+    const abc = await hex10(new TextEncoder().encode('abc'));
+    if (abc !== 'ba7816bf8f') throw new Error('control: this page hashes abc to ' + abc + ', not ba7816bf8f, so no key below can be judged');
+    const get = async p => { const r = await fetch(p, { cache: 'no-store' }); if (!r.ok) throw new Error(p + ' is not there (HTTP ' + r.status + ')'); return r; };
+    const man = await (await get('fx-pics/manifest.json')).json();
+    const files = (man && Array.isArray(man.files)) ? man.files : [];
+    if (files.length < 50) throw new Error('control: fx-pics/manifest.json lists ' + files.length + ' picture files, so the pictures are not being read');
+    const keys = (man && man.v && typeof man.v === 'object') ? man.v : null;
+    if (!keys) throw new Error('fx-pics/manifest.json gives no picture file a key of its own (no v), so every file is fetched under the build and every release downloads all ' + (files.length + 1) + ' of them again');
+    const all = ['kit.js'].concat(files), none = [], stale = [];
+    for (const f of all) {
+      const k = String(keys[f] || '');
+      if (!/^[0-9a-f]{10}$/.test(k)) { none.push(f); continue; }
+      const h = await hex10(await (await get('fx-pics/' + f)).arrayBuffer());
+      if (h !== k) stale.push(f + ' (keyed ' + k + ', its bytes hash to ' + h + ')');
+    }
+    const fix = ': run python3 tools/fx-pics-stamp.py';
+    if (none.length) throw new Error(none.length + ' picture file(s) have no key in fx-pics/manifest.json, so they are fetched under the build every release (' + none.slice(0, 6).join(', ') + ')' + fix);
+    if (stale.length) throw new Error(stale.length + ' picture file(s) keep a key that is not their own, so a phone that holds the old copy keeps showing the old picture (' + stale.slice(0, 6).join(', ') + ')' + fix);
+    /* and no key for a file it does not list: sw.js keeps a phone's copy under every key this manifest gives, so a key left
+       behind for a dropped file keeps that file's copy for good */
+    const extra = Object.keys(keys).filter(f => all.indexOf(f) < 0);
+    if (extra.length) throw new Error(extra.length + ' key(s) in fx-pics/manifest.json name no file it lists (' + extra.slice(0, 6).join(', ') + '), so the offline cache keeps a phone’s copy under each of them for good' + fix);
+    /* the manifest's own key, in index.html: this page is index.html, so its head is the one that ships. The same first ten hex,
+       written as a thirteen-digit number (a buster's shape, which the release lock takes for a re-numbering) */
+    const manHex = await hex10(await (await get('fx-pics/manifest.json')).arrayBuffer()), manKey = String(parseInt(manHex, 16)).padStart(13, '0');
+    const mm = document.querySelector('meta[name=fm-pics]'), mc = mm ? String(mm.getAttribute('content') || '') : '';
+    if (mc !== 'fx-pics/manifest.json?v=' + manKey) throw new Error(mm ? 'index.html gives the manifest ' + mc + ', but its bytes hash to ' + manHex + ' (' + manKey + ' as index.html writes it), so sw.js never stores it and a phone fetches it at every menu' + fix : 'index.html has no meta fm-pics, so the manifest is fetched under the build and a stale copy of it pins the old keys for a whole release' + fix);
+    /* the loader, watched at its two doors: what it fetches (the manifest) and the scripts it adds (kit.js and the tiles) */
+    const ownFetch = Object.getOwnPropertyDescriptor(window, 'fetch'), realFetch = window.fetch;
+    const ownAppend = Object.getOwnPropertyDescriptor(document.head, 'appendChild');
+    const asked = [], added = [];
+    try {
+      window.fetch = function (u) { const s = String((u && u.url) || u); if (/fx-pics\//.test(s)) asked.push(s); return realFetch.apply(this, arguments); };
+      document.head.appendChild = function (n) { if (n && n.tagName === 'SCRIPT' && /fx-pics\//.test(n.src)) added.push(n.src); return Node.prototype.appendChild.call(this, n); };
+      T._picsReset();
+      await T._picsLoad();
+    } finally {
+      if (ownFetch) Object.defineProperty(window, 'fetch', ownFetch); else delete window.fetch;
+      if (ownAppend) Object.defineProperty(document.head, 'appendChild', ownAppend); else delete document.head.appendChild;
+    }
+    const st = T._pics();
+    if (st.state !== 'ready') throw new Error('control: the pictures did not load (' + st.state + (st.error ? ': ' + st.error : '') + '), so what they were fetched under cannot be judged');
+    const vOf = s => new URL(s, location.href).searchParams.get('v');
+    const mans = asked.filter(s => /fx-pics\/manifest\.json/.test(s));
+    if (mans.length !== 1 || vOf(mans[0]) !== manKey) throw new Error('the manifest was fetched as ' + (mans.join(', ') || 'nothing') + ', not once under its own key ' + manKey + ' (index.html, meta fm-pics), so a stale copy of it could pin the old keys for a whole release');
+    const got = new Map(added.map(s => [new URL(s, location.href).pathname.split('/').pop(), vOf(s)]));
+    const wrong = all.filter(f => got.get(f) !== keys[f]).map(f => f + (got.has(f) ? ' under ' + got.get(f) : ' never added'));
+    if (wrong.length) throw new Error(wrong.length + ' of ' + all.length + ' picture files were fetched under something other than their own key, so every release downloads them again: ' + wrong.slice(0, 6).join(', '));
+  });
+
+  /* (A, round 4) THREE READERS, ONE KEY. The manifest's key in index.html is read three ways: sw.js's clean-up matches a pattern
+     on the page's text (manV), js/fx-thumbs.js reads the meta element (picManifestKey), and tools/fx-pics-stamp.py writes and
+     checks the first line its META matches. A reshape of the line that one of them misses fails quietly: sw.js would fall back to
+     the label and stop keeping this release's set, the stamp would re-stamp a line the loader never reads. So each reader is run
+     as it ships, on the index.html that ships: sw.js's pattern and the stamp's META taken from their own source text and matched
+     against index.html's text, the loader's key from the page. All three must be the thirteen-digit key of the manifest's own
+     bytes (a stale or placeholder key fails the ship's suite here), and the text must name fm-pics on one line only, so a decoy
+     in a comment or a script string above the real line cannot be the one two readers take.
+     FAILS ON v18.77: index.html has no meta fm-pics, sw.js no manV, and there is no tools/fx-pics-stamp.py.
+     CONTROL: each reader, given a made-up line, reads its key, so a disagreement below is about index.html. */
+  test('1253 · clause 5 · the three readers of the manifest’s key in index.html agree on the one that ships: sw.js’s pattern (from its own source) and tools/fx-pics-stamp.py’s META on the shipped text and the loader’s key from the page are each the thirteen-digit key of the manifest’s bytes, and the text names fm-pics on one line only (CONTROL: each reader reads a made-up line’s key)', { item: '1253' }, async function () {
+    if (!(window.crypto && crypto.subtle)) throw new Error('setup: this page has no crypto.subtle (not a secure context), so no key can be checked');
+    const text = async p => { const r = await fetch(p, { cache: 'no-store' }); if (!r.ok) throw new Error(p + ' is not there (HTTP ' + r.status + '), so its reader of the key cannot be run'); return r.text(); };
+    const html = await text('index.html'), sw = await text('../sw.js?probe=1253r4-' + Date.now()), stamp = await text('tools/fx-pics-stamp.py');
+    const swSrc = (sw.match(/const manV = \(html\.match\(\/(.+?)\/\) \|\| \[\]\)\[1\] \|\| label;/) || [])[1];
+    const stampSrc = (stamp.match(/^META = re\.compile\(r'(.+?)'\)$/m) || [])[1];
+    if (!swSrc) throw new Error('sw.js has no line that reads the key as const manV = (html.match(/…/) || [])[1] || label, so its clean-up reads no key of this page');
+    if (!stampSrc) throw new Error('tools/fx-pics-stamp.py has no META = re.compile(r…) line, so what it stamps cannot be read here');
+    const swRe = new RegExp(swSrc), stampRe = new RegExp(stampSrc);
+    const read = {
+      'sw.js': h => (h.match(swRe) || [])[1] || null,
+      'the stamp': h => (h.match(stampRe) || [])[2] || null,
+    };
+    /* CONTROL: a made-up line, read by each */
+    const made = '<meta name="fm-pics" content="fx-pics/manifest.json?v=0123456789012">';
+    for (const who of Object.keys(read)) if (read[who]('<head>' + made + '</head>') !== '0123456789012') throw new Error('control: ' + who + ' read the made-up line as ' + read[who]('<head>' + made + '</head>') + ', so its reading of index.html proves nothing');
+    const buf = await (await fetch('fx-pics/manifest.json', { cache: 'no-store' })).arrayBuffer();
+    const hex = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', buf))).slice(0, 5).map(b => b.toString(16).padStart(2, '0')).join('');
+    const own = String(parseInt(hex, 16)).padStart(13, '0'), bad = [];
+    const lines = html.split('\n').filter(l => /name\s*=\s*["']?fm-pics/i.test(l));   /* the stamp's NAMED: a name quoted or not */
+    if (lines.length !== 1) bad.push('index.html names fm-pics on ' + lines.length + ' lines, so sw.js and the stamp take the first while the loader takes the element');
+    const got = { 'sw.js': read['sw.js'](html), 'the stamp': read['the stamp'](html), 'the loader': FM.fxThumbs._picsManifestKey() };
+    Object.keys(got).forEach(who => { if (got[who] !== own) bad.push(who + ' reads the key as ' + (got[who] || 'nothing') + ', not ' + own + ', the thirteen-digit key of the manifest’s bytes (' + hex + ')'); });
+    if (bad.length) throw new Error(bad.join(' · ') + ': run python3 tools/fx-pics-stamp.py');
+  });
+
+  /* (A) THE LOADER TAKES A KEY ONLY IN THE SHAPE THE STAMP WRITES. A key that is not ten lower-case hex (cut short, upper case,
+     too long, not hex at all) is no sha256 key of tools/fx-pics-stamp.py's, so the loader fetches that file under the build, as
+     before keys: the manifest is read, never trusted. Run on a manifest this test hands the loader, listing four real tile files
+     so that the scripts are real ones (the one under a made-up ten-hex key gets an error from sw.js, whose bytes hash to another
+     key, round 4: only the address it was asked under counts here); the real pictures are loaded again after.
+     FAILS ON v18.77: every file is fetched under the build, the one keyed in the right shape too.
+     CONTROL: the loader asked for the manifest once, so it read the one this test handed it. */
+  test('1253 · clause 5 · the picture loader fetches a file under the key the manifest gives it only when that key is ten lower-case hex, and under the build when it is cut short, upper case, too long or not hex at all (CONTROL: the loader read the manifest this test handed it)', { item: '1253', budgetMs: 60000 }, async function () {
+    const T = FM.fxThumbs;
+    const real = await (await fetch('fx-pics/manifest.json', { cache: 'no-store' })).json();
+    const files = (real && Array.isArray(real.files) ? real.files : []).slice(0, 4);
+    if (files.length < 4) throw new Error('setup: fx-pics/manifest.json lists ' + files.length + ' picture files, not the four this needs');
+    const meta = document.querySelector('meta[name=fm-build]'), build = String((meta && meta.getAttribute('content')) || '').trim().replace(/^v/, '') || '0';
+    const odd = { 'kit.js': 'ABCDEF0123' }, want = { 'kit.js': build };
+    [['0123456789', '0123456789'], ['12345', build], ['0123456789a', build], ['not a key!', build]].forEach((p, i) => { odd[files[i]] = p[0]; want[files[i]] = p[1]; });
+    const MAN = JSON.stringify({ files: files, v: odd });
+    const ownFetch = Object.getOwnPropertyDescriptor(window, 'fetch'), realFetch = window.fetch;
+    const ownAppend = Object.getOwnPropertyDescriptor(document.head, 'appendChild');
+    const asked = [], added = [];
+    try {
+      try {
+        window.fetch = function (u) {
+          const s = String((u && u.url) || u);
+          if (/fx-pics\/manifest\.json/.test(s)) { asked.push(s); return Promise.resolve(new Response(MAN, { status: 200, headers: { 'Content-Type': 'application/json' } })); }
+          return realFetch.apply(this, arguments);
+        };
+        document.head.appendChild = function (n) { if (n && n.tagName === 'SCRIPT' && /fx-pics\//.test(n.src)) added.push(n.src); return Node.prototype.appendChild.call(this, n); };
+        T._picsReset();
+        await T._picsLoad();
+      } finally {
+        if (ownFetch) Object.defineProperty(window, 'fetch', ownFetch); else delete window.fetch;
+        if (ownAppend) Object.defineProperty(document.head, 'appendChild', ownAppend); else delete document.head.appendChild;
+      }
+      if (asked.length !== 1) throw new Error('control: the loader asked for the manifest ' + asked.length + ' times, so it did not read the one this test handed it');
+      const vOf = s => new URL(s, location.href).searchParams.get('v');
+      const got = new Map(added.map(s => [new URL(s, location.href).pathname.split('/').pop(), vOf(s)]));
+      const wrong = Object.keys(want).filter(f => got.get(f) !== want[f]).map(f => f + ', keyed ' + odd[f] + ', was fetched ' + (got.has(f) ? 'under ' + got.get(f) : 'not at all') + ', not under ' + (want[f] === build ? 'the build ' + build : 'that key'));
+      if (wrong.length) throw new Error(wrong.join(' · '));
+    } finally {
+      T._picsReset();
+      await T._picsLoad();   /* the real pictures back, for every test after this one */
+    }
+  });
+
+  /* (A) THE OFFLINE CACHE. A launch must keep every picture copy under the key this release's manifest gives, whichever release
+     fetched it, and once the cache holds every one of them, drop the rest: a redrawn file's old copy, a file the manifest stopped
+     listing, an older build's copies, every other manifest. The manifest is the one under the key the page gives it (meta
+     fm-pics), or under the label for a page that gives none. While the cache does not hold every copy it keys (round 4: a redrawn
+     file lost right after the manifest came), the newest other manifest that keys kit.js under a key the cache holds stays too,
+     with every copy it keys, an older kit.js included: an offline menu falls back to that whole set, never to an older kit.js
+     under this release's tile files. Before this release's manifest is cached (no effects menu opened since the update, or its
+     fetch failed) it drops only the copies an older BUILD fetched, and keeps the keyed ones for the manifest to judge, and that
+     fallback (round 3 kept the newest other manifest whatever it was; one that cannot be read serves no menu). A manifest from
+     before keys (v18.77's) is never that fallback: this release's page asks for the files it names under its own build, so it
+     goes at the first launch with its copies. The worker is run in a stub scope, as the bughunt6 tests run it (_bh6Worker), at the live
+     site's folder, with the copies stored in the order given (Cache Storage lists them so). A manifest it cannot read (cut short)
+     or one that gives no keys is judged as one it does not hold: the keyed copies stay, since an empty set of keys would delete
+     them all. A file the manifest keys in another shape than ten hex is fetched under the build (the loader's rule), so that copy
+     is the one kept.
+     FAILS ON v18.77: sw.js judged every fx-pics copy by the label, so the keyed copies (kit.js and two tiles) all went at the
+     first launch of a release, and the phone downloaded them again. FAILS ON 74059dddf: the old kit.js went while the new one
+     was not held.
+     CONTROL: an older release's js/app.js copy goes and this release's stays (the prune's own rule), so the fixture can delete
+     and keep. */
+  test('1253 · clause 5 · the offline cache keeps every effect picture a release did not redraw: a launch keeps each copy under the key this release’s manifest gives and, once every one of them is cached, drops every other copy and manifest; until then it keeps too the newest other manifest whose kit.js it holds and every copy that manifest keys, an older kit.js included, as the set an offline menu falls back to, and before this release’s manifest is cached, or while it cannot be read or gives no keys, the keyed copies (CONTROL: an older release’s js/app.js copy goes)', { item: '1253' }, async function () {
+    const O = 'https://builderezra.github.io', base = '/FreeMotion/', P = O + base, D = P + 'fx-pics/';
+    const page = (v, mk) => '<link rel="stylesheet" href="styles.css?v=775"><script src="js/app.js?v=9"></script>' + (mk ? '<meta name="fm-pics" content="fx-pics/manifest.json?v=' + mk + '">' : '') + '<span class="ver" title="Tap">v' + v + '</span>';
+    const MAN = JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'], v: { 'kit.js': '0a1b2c3d4e', 'tiles-b1.js': '5f6a7b8c9d', 'tiles-b2.js': 'e0f1a2b3c4' } });
+    const keyed = [[D + 'kit.js?v=0a1b2c3d4e'], [D + 'tiles-b1.js?v=5f6a7b8c9d'], [D + 'tiles-b2.js?v=e0f1a2b3c4']];
+    /* manifest keys, one per release, thirteen digits as index.html writes them (made up, like every key here: each launch below
+       finds this release's pass over the keys already run, its mark seeded, so the clean-up's rules alone are judged; the pass has
+       tests of its own) */
+    const K = {};
+    for (let n = 79; n <= 89; n++) K[n] = '00000000018' + n;
+    const bad = [];
+    /* `list`: the copies in the order the phone stored them, [url] kept, [url, why] dropped, [url, null, why] kept for that reason */
+    const run = async (who, label, mk, list, bodies) => {
+      const body = u => (bodies && bodies[u]) || ('bytes of ' + u);
+      const w = await _bh6Worker(O, base, [[P + 'fm-pics-checked', label]].concat(list.map(x => [x[0], body(x[0])])));
+      const res = await w.nav(page(label, mk));
+      if (!res || !res.ok || (await res.clone().text()).indexOf('v' + label) < 0) { bad.push(who + ': the launch was not answered with the page from the network, so nothing below means anything'); return; }
+      list.forEach(x => {
+        if (x[1] && w.has(x[0])) bad.push(who + ': ' + x[0].slice(P.length) + ' survived a good launch although ' + x[1]);
+        if (!x[1] && !w.has(x[0])) bad.push(who + ': the clean-up deleted ' + x[0].slice(P.length) + (x[2] ? ', although ' + x[2] : /manifest\.json/.test(x[0]) ? ', the manifest this launch keeps' : ', which this release still fetches, so the phone downloads it again'));
+      });
+    };
+    /* 1. v18.80 with its manifest cached: each keyed copy stays, whichever release first fetched it, and every other manifest goes */
+    await run('v18.80, its manifest cached', '18.80', K[80], [
+      [D + 'manifest.json?v=18.79', 'a release before keys fetched it under its build'],
+      [D + 'manifest.json?v=' + K[79], 'this release’s manifest is cached, so no other is needed'],
+      [D + 'manifest.json?v=' + K[80]]].concat(keyed, [[P + 'js/app.js?v=9'], [P + 'styles.css?v=775'],
+      [D + 'tiles-b2.js?v=9d8c7b6a5f', 'the manifest keys tiles-b2.js e0f1a2b3c4 now (it was redrawn)'],
+      [D + 'tiles-gone.js?v=1a2b3c4d5e', 'the manifest no longer lists it'],
+      [D + 'tiles-b1.js?v=18.79', 'v18.79 fetched it under its build'],
+      [P + 'js/app.js?v=8', 'the page names js/app.js?v=9 (CONTROL: the clean-up did not run)']]),
+      { [D + 'manifest.json?v=' + K[80]]: MAN });
+    /* 2. v18.81 launches before any effects menu has fetched its manifest: the newest other manifest whose kit.js the cache holds
+       stays, for an offline menu; one that cannot be read serves no menu and goes */
+    await run('v18.81, its manifest not cached yet', '18.81', K[81], [
+      [D + 'manifest.json?v=' + K[79], 'it cannot be read, so it serves no menu'],
+      [D + 'manifest.json?v=' + K[80]]].concat(keyed, [[P + 'js/app.js?v=9'],
+      [D + 'tiles-b2.js?v=18.80', 'v18.80 fetched it under its build']]),
+      { [D + 'manifest.json?v=' + K[80]]: MAN });
+    /* 3. v18.82 with its manifest cached but cut short, and 4. v18.83 with one that gives no keys: each judged as one the cache
+       does not hold, so the keyed copies stay, and the fallback manifest, and only an older build's copy goes */
+    await run('v18.82, its manifest cached but cut short', '18.82', K[82], [
+      [D + 'manifest.json?v=' + K[81]], [D + 'manifest.json?v=' + K[82]]].concat(keyed, [
+      [D + 'tiles-b1.js?v=18.81', 'v18.81 fetched it under its build']]),
+      { [D + 'manifest.json?v=' + K[81]]: MAN, [D + 'manifest.json?v=' + K[82]]: MAN.slice(0, 40) });
+    await run('v18.83, its manifest cached with no keys in it', '18.83', K[83], [
+      [D + 'manifest.json?v=' + K[82]], [D + 'manifest.json?v=' + K[83]]].concat(keyed, [
+      [D + 'tiles-b1.js?v=18.82', 'v18.82 fetched it under its build']]),
+      { [D + 'manifest.json?v=' + K[82]]: MAN, [D + 'manifest.json?v=' + K[83]]: JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'] }) });
+    /* 4b. the same with no other manifest that serves a menu: the keyed copies stay on the no-keys rule alone (a manifest with no
+       keys read as the build's set of them would delete them all) */
+    await run('v18.83, its manifest cached with no keys in it, and no other that serves a menu', '18.83', K[83], [
+      [D + 'manifest.json?v=' + K[82], 'it cannot be read, so it serves no menu'], [D + 'manifest.json?v=' + K[83]]].concat(keyed, [
+      [D + 'tiles-b1.js?v=18.82', 'v18.82 fetched it under its build']]),
+      { [D + 'manifest.json?v=' + K[83]]: JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'] }) });
+    /* 5. v18.84, whose manifest keys tiles-b2.js in another shape than ten lower-case hex: the page fetches it under the build,
+       so that copy stays, and the copies under the old key and under the odd one go */
+    await run('v18.84, its manifest keying tiles-b2.js in another shape', '18.84', K[84], [
+      [D + 'manifest.json?v=' + K[84]], [D + 'kit.js?v=0a1b2c3d4e'], [D + 'tiles-b1.js?v=5f6a7b8c9d'], [D + 'tiles-b2.js?v=18.84'],
+      [D + 'tiles-b2.js?v=e0f1a2b3c4', 'this release’s manifest no longer gives tiles-b2.js that key'],
+      [D + 'tiles-b2.js?v=E0F1A2B3C4', 'the page fetches tiles-b2.js under the build, not under a key of another shape']],
+      { [D + 'manifest.json?v=' + K[84]]: JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'], v: { 'kit.js': '0a1b2c3d4e', 'tiles-b1.js': '5f6a7b8c9d', 'tiles-b2.js': 'E0F1A2B3C4' } }) });
+    /* 6. v18.85, a page that gives the manifest no key (an index.html before round 3): its manifest is the one under the label */
+    await run('v18.85, a page with no manifest key', '18.85', null, [
+      [D + 'manifest.json?v=' + K[84], 'this release’s manifest (under the label) is cached, so no other is needed'],
+      [D + 'manifest.json?v=18.85']].concat(keyed, [
+      [D + 'tiles-b1.js?v=18.84', 'v18.84 fetched it under its build']]),
+      { [D + 'manifest.json?v=18.85']: MAN });
+    /* 7. v18.86, the first launch after v18.77 (before keys: its manifest and every file fetched under its build), its manifest not
+       cached yet: none of v18.77's is kept, since this release's page asks for the files a manifest with no keys names under its
+       own build, so that set serves no menu of it; 8. and with this release's manifest and every copy it keys cached, the same */
+    const OLD = JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'] });
+    const v77 = [[D + 'manifest.json?v=18.77', 'a manifest from before keys serves no menu of this release']].concat(['kit.js', 'tiles-b1.js', 'tiles-b2.js'].map(f => [D + f + '?v=18.77', 'v18.77 fetched it under its build, and this release’s page would ask for it under its own']));
+    await run('v18.86 after v18.77, its manifest not cached yet', '18.86', K[86], v77, { [D + 'manifest.json?v=18.77']: OLD });
+    await run('v18.86 after v18.77, its manifest and every copy it keys cached', '18.86', K[86], v77.concat([[D + 'manifest.json?v=' + K[86]]], keyed),
+      { [D + 'manifest.json?v=18.77']: OLD, [D + 'manifest.json?v=' + K[86]]: MAN });
+    /* 9. v18.87 redrew kit.js and its manifest is cached, but not the new kit.js (the signal lost right after the manifest came):
+       the old kit.js stays, with the manifest that keys it and its tile files (v18.86's), the whole set an offline menu falls
+       back to; an older manifest, and a copy neither manifest keys, go */
+    const MAN2 = JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'], v: { 'kit.js': 'aa11bb22cc', 'tiles-b1.js': '5f6a7b8c9d', 'tiles-b2.js': 'e0f1a2b3c4' } });
+    await run('v18.87, its manifest cached but not its redrawn kit.js', '18.87', K[87], [
+      [D + 'manifest.json?v=' + K[85], 'only the newest other manifest whose kit.js the cache holds is kept'],
+      [D + 'manifest.json?v=' + K[86], null, 'it keys the old kit.js and the tile files, the set an offline menu falls back to'],
+      [D + 'manifest.json?v=' + K[87]],
+      [D + 'kit.js?v=0a1b2c3d4e', null, 'the cache holds no copy of the kit.js this release’s manifest keys, so offline the menu would have no kit at all'],
+      [D + 'tiles-b1.js?v=5f6a7b8c9d'], [D + 'tiles-b2.js?v=e0f1a2b3c4'],
+      [D + 'tiles-b2.js?v=9d8c7b6a5f', 'neither this release’s manifest nor the one kept keys it']],
+      { [D + 'manifest.json?v=' + K[85]]: MAN, [D + 'manifest.json?v=' + K[86]]: MAN, [D + 'manifest.json?v=' + K[87]]: MAN2 });
+    /* 9b. v18.88 redrew kit.js again, and the cache holds neither its kit.js nor v18.87's: the manifest kept is the newest whose
+       kit.js the cache holds (v18.86's), not the newest */
+    const MAN3 = JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'], v: { 'kit.js': 'cc33dd44ee', 'tiles-b1.js': '5f6a7b8c9d', 'tiles-b2.js': 'e0f1a2b3c4' } });
+    await run('v18.88, neither its kit.js nor the newest other manifest’s cached', '18.88', K[88], [
+      [D + 'manifest.json?v=' + K[86], null, 'it is the newest other manifest whose kit.js the cache holds'],
+      [D + 'manifest.json?v=' + K[87], 'the cache holds no copy of the kit.js it keys, so it is no set to fall back to'],
+      [D + 'manifest.json?v=' + K[88]],
+      [D + 'kit.js?v=0a1b2c3d4e', null, 'it is the kit.js of the set kept'], [D + 'tiles-b1.js?v=5f6a7b8c9d'], [D + 'tiles-b2.js?v=e0f1a2b3c4']],
+      { [D + 'manifest.json?v=' + K[86]]: MAN, [D + 'manifest.json?v=' + K[87]]: MAN2, [D + 'manifest.json?v=' + K[88]]: MAN3 });
+    /* 10. v18.89 redrew kit.js once more and every copy its manifest keys is cached: v18.88's kit.js was never fetched, and the old
+       one kept for it goes now, with every other manifest, so only this release's set is left */
+    const MAN4 = JSON.stringify({ files: ['tiles-b1.js', 'tiles-b2.js'], v: { 'kit.js': 'dd44ee55ff', 'tiles-b1.js': '5f6a7b8c9d', 'tiles-b2.js': 'e0f1a2b3c4' } });
+    await run('v18.89, its manifest and every copy it keys cached', '18.89', K[89], [
+      [D + 'manifest.json?v=' + K[86], 'this release’s manifest and every copy it keys are cached'],
+      [D + 'manifest.json?v=' + K[88], 'this release’s manifest and every copy it keys are cached'],
+      [D + 'kit.js?v=0a1b2c3d4e', 'this release’s manifest keys kit.js dd44ee55ff, and the cache holds it'],
+      [D + 'manifest.json?v=' + K[89]], [D + 'kit.js?v=dd44ee55ff'], [D + 'tiles-b1.js?v=5f6a7b8c9d'], [D + 'tiles-b2.js?v=e0f1a2b3c4']],
+      { [D + 'manifest.json?v=' + K[86]]: MAN, [D + 'manifest.json?v=' + K[88]]: MAN3, [D + 'manifest.json?v=' + K[89]]: MAN4 });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A) A COPY IS STORED UNDER A KEY ONLY WITH THAT KEY'S BYTES. The site answers every ?v= with the newest bytes, so a page still
+     open on an older release that fetches a tile file after a redraw shipped is answered with the redrawn bytes under the old
+     key. Stored, they would answer that key for good: after a revert brought the old key back, the phone would show the drawing
+     he reverted away from. The manifest, keyed by its own bytes since round 3 (thirteen digits, as index.html writes it), is held
+     to the same rule. Such bytes are not handed to the page either when they are a picture file's (round 4): drawn for another
+     kit.js, they could throw or draw wrong under this one, so with no copy of the same set in the cache that file's effects keep
+     their live tiles. A manifest's go to the page when the cache holds none (a manifest keys a whole set of its own). The worker
+     is run in a stub scope at the live site's folder (as _bh6Worker runs it) and asked for picture files, as the loader's script
+     tags ask, over a network that always answers with the redrawn bytes. A worker with no crypto.subtle.digest (an older iOS)
+     cannot check, and stores what it is given, as before keys: never storing would fetch every picture at every menu.
+     FAILS ON v18.77: the worker stores whatever the network answers, so the redrawn bytes go into the cache under the old key.
+     CONTROL: a manifest and a file fetched under the build are stored as before, whatever their bytes. */
+  async function swAsk1253(origin, base, net, opts) {
+    const src = await fetch('../sw.js?probe=1253c5-' + Date.now()).then(r => r.text());
+    if (src.length < 500 || src.indexOf('pruneSuperseded') < 0) throw new Error('setup: ../sw.js came back as ' + src.length + ' chars with no pruneSuperseded in it, so this would test nothing');
+    const swUrl = origin + base + 'sw.js', key = k => new URL(typeof k === 'string' ? k : k.url, swUrl).href, store = new Map();
+    const cache = {
+      match: k => Promise.resolve(store.get(key(k))),
+      put: (k, v) => { store.set(key(k), v); return Promise.resolve(); },
+      delete: k => Promise.resolve(store.delete(key(k))),
+      keys: () => Promise.resolve([...store.keys()].map(u => ({ url: u }))),
+    };
+    const handlers = {};
+    const scope = { addEventListener: (t, fn) => { (handlers[t] = handlers[t] || []).push(fn); }, skipWaiting: () => {}, clients: { claim: () => Promise.resolve() },
+      location: { origin: origin, href: swUrl }, registration: { scope: origin + base } };
+    /* opts.crypto stands in for the worker's crypto (undefined: a worker with none at all) */
+    const cr = (opts && 'crypto' in opts) ? opts.crypto : window.crypto;
+    // eslint-disable-next-line no-new-func
+    new Function('self', 'caches', 'fetch', 'Response', 'URL', 'crypto', src)(scope, { open: () => Promise.resolve(cache), keys: () => Promise.resolve(['freemotion-v1']), delete: () => Promise.resolve(true) }, net, Response, URL, cr);
+    if (!handlers.fetch || !handlers.fetch.length) throw new Error('setup: sw.js registered no fetch handler');
+    const ask = async u => {
+      let answered = null;
+      const held = [];
+      handlers.fetch[0]({ request: { method: 'GET', url: u, mode: 'no-cors' }, respondWith: p => { answered = p; }, waitUntil: p => { held.push(p); } });
+      if (!answered) throw new Error('setup: sw.js did not answer ' + u + ', so it was not taken for a versioned asset');
+      const res = await answered;
+      await Promise.all(held);
+      return res;
+    };
+    return { has: u => store.has(key(u)), ask: ask };
+  }
+  test('1253 · clause 5 · the offline cache stores a picture file fetched under a key only when its bytes hash to that key: a tile file or manifest the site answers with other bytes under its key is not stored, the manifest still reaches the page and the tile file does not (drawn for another kit.js), under its own key each is stored, and a worker with no crypto.subtle.digest stores what it is given (CONTROL: a manifest and a file fetched under the build are stored as before)', { item: '1253' }, async function () {
+    if (!(window.crypto && crypto.subtle)) throw new Error('setup: this page has no crypto.subtle (not a secure context), so no key can be made');
+    const hex10 = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).slice(0, 5).map(b => b.toString(16).padStart(2, '0')).join('');
+    const dec = h => String(parseInt(h, 16)).padStart(13, '0');   // the manifest's key as index.html writes it
+    const O = 'https://builderezra.github.io', base = '/FreeMotion/', D = O + base + 'fx-pics/';
+    const FIRST = 'window.FX_TILES.push({ id: 1253, the picture as first drawn })', REDRAWN = 'window.FX_TILES.push({ id: 1253, the picture as redrawn })';
+    const kFirst = await hex10(FIRST), kRedrawn = await hex10(REDRAWN);
+    if (kFirst === kRedrawn) throw new Error('setup: the two drawings hash alike');
+    const asked = [];
+    /* the site: every address answered with the newest bytes, whatever its ?v= says */
+    const w = await swAsk1253(O, base, req => { asked.push(req.url); return Promise.resolve(new Response(/manifest\.json/.test(req.url) ? '{}' : REDRAWN, { status: 200 })); });
+    const bad = [];
+    const one = async (u, keep, why, withheld) => {
+      const res = await w.ask(u), body = res ? await res.clone().text() : null, sent = /manifest\.json/.test(u) ? '{}' : REDRAWN;
+      if (withheld && res && res.ok) bad.push('the page was handed ' + (body === sent ? 'what the site sent' : body.length + ' characters') + ' for ' + u.slice(D.length) + ', bytes drawn for another kit.js, which could throw or draw wrong under the one it runs');
+      if (!withheld && body !== sent) bad.push('the page was not handed what the site sent for ' + u.slice(D.length) + ' (' + (body === null ? 'nothing' : body.length + ' characters') + ')');
+      if (w.has(u) !== keep) bad.push(u.slice(D.length) + (keep ? ' was not stored, ' : ' was stored, ') + why);
+    };
+    await one(D + 'tiles-b1.js?v=' + kFirst, false, 'with redrawn bytes that hash to ' + kRedrawn + ': kept under the old key, they would answer it for good, and after a revert the phone would show the drawing he reverted away from', true);
+    await one(D + 'tiles-b1.js?v=' + kRedrawn, true, 'although its bytes hash to that key, so the phone would fetch it again at every launch');
+    await one(D + 'manifest.json?v=' + dec(kFirst), false, 'with bytes that hash to ' + (await hex10('{}')) + ': kept under that key, a stale manifest would pin its old keys for a whole release');
+    await one(D + 'manifest.json?v=' + dec(await hex10('{}')), true, 'although its bytes hash to that key');
+    await one(D + 'tiles-b2.js?v=18.80', true, 'CONTROL: a file fetched under the build is stored whatever its bytes');
+    await one(D + 'manifest.json?v=18.80', true, 'CONTROL: a manifest fetched under the build is stored as before');
+    if (asked.length !== 6) bad.push('setup: the worker asked the network ' + asked.length + ' times for 6 addresses, so an answer came from somewhere else');
+    /* a worker with no crypto.subtle.digest: it cannot check, so it stores what it is given rather than nothing */
+    const w0 = await swAsk1253(O, base, () => Promise.resolve(new Response(REDRAWN, { status: 200 })), { crypto: undefined });
+    for (const u of [D + 'tiles-b1.js?v=' + kRedrawn, D + 'tiles-b1.js?v=' + kFirst]) {
+      const res = await w0.ask(u), body = res ? await res.clone().text() : null;
+      if (body !== REDRAWN) bad.push('with no crypto in the worker, the page was not handed what the site sent for ' + u.slice(D.length));
+      if (!w0.has(u)) bad.push('with no crypto in the worker, ' + u.slice(D.length) + ' was not stored, so the phone would fetch every picture at every menu');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 3) THE WORKER THROUGH A WHOLE STORY: releases, launches, menus, the signal coming and going. The real sw.js runs in a
+     stub scope at the live site's folder (as _bh6Worker runs it), with one cache and a network the test steers.
+       · release(label, bodies): kit.js and tile files (name → text), the manifest that keys them by their sha256, and the page that
+         keys the manifest by its own (meta fm-pics), as tools/fx-pics-stamp.py writes them. deploy(R) puts it on the site, which
+         answers every address under fx-pics/ with the newest bytes whatever its ?v= says, as GitHub Pages does.
+       · net.online false fails every fetch, as a phone with no signal does; net.drop names files whose fetch fails while the rest
+         come (the signal lost part way through a menu).
+       · nav() is a launch: the page, or offline the copy the cache holds, and the clean-up a good one starts. ask(url) is one
+         request the page makes. menu(key) is what js/fx-thumbs.js asks for when an effects menu opens: the manifest under the
+         page's key, then kit.js and each tile file under the key the manifest it was handed gives.
+       · The cache hands out a fresh copy at every match, and a put moves its key to the end, as Cache Storage keeps its keys in
+         the order they were stored. put(url, text) stores bytes unchecked, as the worker before this one (v18.77) stored them.
+         fault.match, fault.put and fault.del fail those cache calls for the addresses they name; log.match, log.put and log.del
+         list the reads asked for and the writes and deletes made; net.asked lists every address the worker fetched but the page.
+       · swWorld1253({ crypto }) runs the worker with that crypto (undefined: a worker with none at all, an older iOS). */
+  async function swWorld1253(opts) {
+    const O = 'https://builderezra.github.io', base = '/FreeMotion/', D = O + base + 'fx-pics/';
+    const src = await fetch('../sw.js?probe=1253r3-' + Date.now()).then(r => r.text());
+    if (src.length < 500 || src.indexOf('pruneSuperseded') < 0) throw new Error('setup: ../sw.js came back as ' + src.length + ' chars with no pruneSuperseded in it, so this would test nothing');
+    if (!(window.crypto && crypto.subtle)) throw new Error('setup: this page has no crypto.subtle (not a secure context), so no key can be made');
+    const swUrl = O + base + 'sw.js', key = k => new URL(typeof k === 'string' ? k : k.url, swUrl).href, store = new Map();
+    /* fault.match / fault.put / fault.del, each (url) => true, fail that cache call: a read error, a full disk, a stopped worker */
+    const fault = {}, log = { match: [], put: [], del: [] };
+    const cache = {
+      match: k => {
+        log.match.push(key(k));
+        if (fault.match && fault.match(key(k))) return Promise.reject(new Error('the read failed'));
+        const e = store.get(key(k)); return Promise.resolve(e ? new Response(e.body, { status: e.status, headers: e.headers }) : undefined);
+      },
+      put: async (k, v) => {
+        if (fault.put && fault.put(key(k))) throw new Error('QuotaExceededError: the disk is full');
+        const e = { body: await v.arrayBuffer(), status: v.status, headers: [...v.headers] }; store.delete(key(k)); store.set(key(k), e); log.put.push(key(k));
+      },
+      delete: k => {
+        if (fault.del && fault.del(key(k))) return Promise.reject(new Error('the worker was stopped'));
+        log.del.push(key(k)); return Promise.resolve(store.delete(key(k)));
+      },
+      keys: () => Promise.resolve([...store.keys()].map(u => ({ url: u }))),
+    };
+    const net = { online: true, page: '', site: new Map(), drop: new Set(), asked: [] };
+    const network = req => {
+      const u = new URL(typeof req === 'string' ? req : req.url), path = u.pathname.slice(base.length);
+      if (req.mode !== 'navigate') net.asked.push(path + u.search);
+      if (!net.online || net.drop.has(path)) return Promise.reject(new TypeError('Failed to fetch'));
+      if (req.mode === 'navigate') return Promise.resolve(new Response(net.page, { status: 200, headers: { 'Content-Type': 'text/html' } }));
+      return Promise.resolve(net.site.has(path) ? new Response(net.site.get(path), { status: 200 }) : new Response('not found', { status: 404 }));
+    };
+    const handlers = {};
+    const scope = { addEventListener: (t, fn) => { (handlers[t] = handlers[t] || []).push(fn); }, skipWaiting: () => {}, clients: { claim: () => Promise.resolve() },
+      location: { origin: O, href: swUrl }, registration: { scope: O + base } };
+    const cr = (opts && 'crypto' in opts) ? opts.crypto : window.crypto;
+    // eslint-disable-next-line no-new-func
+    new Function('self', 'caches', 'fetch', 'Response', 'URL', 'crypto', src)(scope, { open: () => Promise.resolve(cache), keys: () => Promise.resolve(['freemotion-v1']), delete: () => Promise.resolve(true) }, network, Response, URL, cr);
+    if (!handlers.fetch || !handlers.fetch.length) throw new Error('setup: sw.js registered no fetch handler');
+    const dispatch = async (url, mode) => {
+      let answered = null;
+      const held = [];
+      handlers.fetch[0]({ request: { method: 'GET', url: url, mode: mode }, respondWith: p => { answered = p; }, waitUntil: p => { held.push(p); } });
+      if (!answered) throw new Error('setup: sw.js did not answer ' + url);
+      let res = null, error = null;
+      try { res = await answered; } catch (e) { error = e; }
+      await Promise.all(held);
+      return { ok: !!(res && res.ok), status: res ? res.status : 0, text: res ? await res.text() : null, error: error };
+    };
+    const hex10 = async s => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))).slice(0, 5).map(b => b.toString(16).padStart(2, '0')).join('');
+    const dec = h => String(parseInt(h, 16)).padStart(13, '0');   // the manifest's key as index.html writes it
+    const shell = (label, mkey) => '<link rel="stylesheet" href="styles.css?v=775"><script src="js/app.js?v=9"></script>' + (mkey ? '<meta name="fm-pics" content="fx-pics/manifest.json?v=' + mkey + '">' : '') + '<span class="ver" title="Tap">v' + label + '</span>';
+    const W = {
+      D: D, net: net, hex10: hex10, dec: dec, fault: fault, log: log,
+      has: u => store.has(key(u)),
+      put: (u, text) => cache.put(u, new Response(text, { status: 200 })),
+      body: u => { const e = store.get(key(u)); return e ? new TextDecoder().decode(e.body) : null; },
+      entries: () => [...store.keys()],
+      release: async (label, bodies) => {
+        const v = {};
+        for (const f of Object.keys(bodies)) v[f] = await hex10(bodies[f]);
+        const man = JSON.stringify({ files: Object.keys(bodies).filter(f => f !== 'kit.js'), v: v }), mkey = dec(await hex10(man));
+        return { label: label, bodies: bodies, v: v, man: man, mkey: mkey, page: shell(label, mkey) };
+      },
+      /* a release from before keys (v18.77): a manifest with no keys, and a page that gives it none, so the loader fetches it and
+         every file under the build */
+      buildRelease: (label, bodies) => {
+        const v = {};
+        Object.keys(bodies).forEach(f => { v[f] = label; });
+        return { label: label, bodies: bodies, v: v, man: JSON.stringify({ files: Object.keys(bodies).filter(f => f !== 'kit.js') }), mkey: label, page: shell(label, null) };
+      },
+      deploy: R => { net.page = R.page; net.site = new Map(Object.keys(R.bodies).map(f => ['fx-pics/' + f, R.bodies[f]]).concat([['fx-pics/manifest.json', R.man], ['js/app.js', 'app'], ['styles.css', 'css']])); },
+      nav: () => dispatch(O + base, 'navigate'),
+      ask: u => dispatch(u, 'no-cors'),
+      /* `build`: the page's own build, which the loader fetches a file under when the manifest it was handed gives it no key of
+         that shape (a manifest from before keys) */
+      menu: async (mkey, build) => {
+        const out = { manifest: await W.ask(D + 'manifest.json?v=' + mkey), files: {}, man: null };
+        try { out.man = out.manifest.ok ? JSON.parse(out.manifest.text) : null; } catch (e) { out.man = null; }
+        if (!out.man) return out;
+        const keys = out.man.v && typeof out.man.v === 'object' ? out.man.v : {};
+        for (const f of ['kit.js'].concat(out.man.files || [])) out.files[f] = await W.ask(D + f + '?v=' + (/^[0-9a-f]{10}$/.test(String(keys[f])) ? keys[f] : (build || mkey)));
+        return out;
+      },
+    };
+    return W;
+  }
+  /* two releases of a made-up set of pictures: the second redraws tiles-b.js */
+  async function twoReleases1253(W) {
+    const R1 = await W.release('18.80', { 'kit.js': 'the kit', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as drawn', 'tiles-c.js': 'c as drawn' });
+    const R2 = await W.release('18.81', { 'kit.js': 'the kit', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as redrawn', 'tiles-c.js': 'c as drawn' });
+    return [R1, R2];
+  }
+  /* the picture files a menu was handed, of the four it asks for: the names that were not answered */
+  function unanswered1253(m) { return ['kit.js', 'tiles-a.js', 'tiles-b.js', 'tiles-c.js'].filter(f => !m.files[f] || !m.files[f].ok); }
+
+  /* (A, round 3) OFFLINE AFTER A LAUNCH THAT NEVER OPENED THE MENU. The refuter's sequence: the menu opened on release 1, release 2
+     redrew one tile, he launched release 2 online without opening the menu, then the signal went. That launch's clean-up deleted
+     release 1's manifest, and offline the menu asked only for release 2's, which the phone had never fetched: 0 of 290 pictures,
+     with every tile file but one in the cache. Now the clean-up keeps the newest other manifest until this release's is cached,
+     and the worker answers the menu with it, never storing it under the new key: the pictures the phone holds show, the redrawn
+     one in its old drawing, until the signal comes back.
+     FAILS ON v18.77: the clean-up drops every picture copy not fetched under the label, so offline the menu gets nothing.
+     CONTROL: back online, the menu gets release 2's own manifest and the redrawn file, and stores them. */
+  test('1253 · clause 5 · offline, the effects menu shows the pictures the phone holds after a launch of a release that redrew one never opened it: the older manifest is kept until this release’s is cached, and the menu is answered with it and the files it keys, never under the new key (CONTROL: back online, the menu gets this release’s own manifest and the redrawn file)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), D = W.D, [R1, R2] = await twoReleases1253(W), bad = [];
+    W.deploy(R1); await W.nav();
+    const m1 = await W.menu(R1.mkey);
+    if (unanswered1253(m1).length) throw new Error('setup: release 1’s menu did not load online (' + unanswered1253(m1).join(', ') + ')');
+    W.deploy(R2); await W.nav();                 /* release 2 launched online, no menu opened */
+    W.net.online = false;
+    await W.nav();                               /* and again with no signal */
+    const m2 = await W.menu(R2.mkey);
+    if (!m2.manifest.ok) bad.push('offline, the menu’s manifest was not answered (' + (m2.manifest.error ? m2.manifest.error.message : 'HTTP ' + m2.manifest.status) + '), so it shows no picture, with ' + W.entries().filter(u => /fx-pics\/tiles-/.test(u)).length + ' tile files in the cache');
+    else if (m2.manifest.text !== R1.man) bad.push('offline, the menu was answered with a manifest that is not release 1’s, the one the phone holds');
+    else if (unanswered1253(m2).length) bad.push('offline, ' + unanswered1253(m2).length + ' of 4 picture files were not answered (' + unanswered1253(m2).join(', ') + ')');
+    else if (m2.files['tiles-b.js'].text !== 'b as drawn') bad.push('offline, tiles-b.js was not answered with its old drawing');
+    if (W.has(D + 'manifest.json?v=' + R2.mkey)) bad.push('a manifest was stored under release 2’s key while the phone had none of release 2’s, so it would pin the old keys for the whole release');
+    /* CONTROL: back online */
+    W.net.online = true;
+    const m3 = await W.menu(R2.mkey);
+    if (m3.manifest.text !== R2.man || !m3.files['tiles-b.js'] || m3.files['tiles-b.js'].text !== 'b as redrawn') bad.push('control: back online, the menu did not get release 2’s manifest and the redrawn tiles-b.js');
+    else if (!W.has(D + 'manifest.json?v=' + R2.mkey) || !W.has(D + 'tiles-b.js?v=' + R2.v['tiles-b.js'])) bad.push('control: back online, release 2’s manifest or its redrawn file was not stored');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 3) A REDRAWN FILE WHOSE FETCH FAILS. Release 2's menu opened online and its manifest came, but the signal dropped
+     before the one redrawn file did. That file used to fail the whole set, online and again offline after a relaunch. Now the
+     worker answers it with the copy release 1 fetched, never storing that under the new key: the old drawing shows, and every
+     other picture, until the redrawn one can be had. The same when the site answers it with an error (a deploy half done).
+     FAILS ON v18.77: the clean-up dropped release 1's copies, and a file that cannot be fetched is an error.
+     CONTROL: the menu got release 2's manifest online, and it is cached. */
+  test('1253 · clause 5 · a redrawn picture file whose fetch fails is answered with the copy an older release fetched, online and offline after a relaunch, so the old drawing shows and so does every other picture, and it is never stored under the new key (CONTROL: the menu got this release’s manifest, and it is cached)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), D = W.D, [R1, R2] = await twoReleases1253(W), bad = [];
+    W.deploy(R1); await W.nav();
+    if (unanswered1253(await W.menu(R1.mkey)).length) throw new Error('setup: release 1’s menu did not load online');
+    W.deploy(R2); await W.nav();
+    W.net.drop.add('fx-pics/tiles-b.js');        /* the signal lost before the redrawn file came */
+    const on = await W.menu(R2.mkey);
+    if (on.manifest.text !== R2.man || !W.has(D + 'manifest.json?v=' + R2.mkey)) throw new Error('control: online, the menu did not get release 2’s manifest, or it was not cached');
+    const check = (m, when) => {
+      const off = unanswered1253(m);
+      if (off.length) bad.push(when + ', ' + off.length + ' of 4 picture files were not answered (' + off.join(', ') + '), so the menu shows none of their pictures');
+      else if (m.files['tiles-b.js'].text !== 'b as drawn') bad.push(when + ', tiles-b.js was not answered with the old drawing the phone holds');
+    };
+    check(on, 'online with the signal lost part way');
+    W.net.online = false;
+    await W.nav();
+    check(await W.menu(R2.mkey), 'offline after a relaunch');
+    W.net.online = true; W.net.drop.clear(); W.net.site.delete('fx-pics/tiles-b.js');
+    check(await W.menu(R2.mkey), 'online with the site answering it with an error');
+    if (W.has(D + 'tiles-b.js?v=' + R2.v['tiles-b.js'])) bad.push('the old drawing was stored under the redrawn file’s key, which would answer it for good');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 3) A MANIFEST WHOSE BYTES ARE NOT ITS KEY'S IS NOT TRUSTED. The manifest is fetched under its own key (index.html's
+     meta fm-pics), and the worker checks it like a tile file. Other bytes under that key (a captive portal's page, a stale copy a
+     CDN hands back, a release that shipped since) are never stored there; the menu is answered with the manifest the cache holds,
+     which keys only files the cache holds too, and with none held, with what came.
+     FAILS ON v18.77: the worker stored the manifest whatever it said.
+     CONTROL: its own bytes, once they come, are stored and answer the next menu with no signal. */
+  test('1253 · clause 5 · a manifest whose bytes do not hash to the key index.html gives it is not stored under that key: the menu is answered with the manifest the cache holds, or with none held, with what came, and its own bytes are stored once they come (CONTROL: stored, they answer the next menu with no signal)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), D = W.D, [R1, R2] = await twoReleases1253(W), bad = [];
+    const PORTAL = '<html>Sign in to use this Wi-Fi</html>', U2 = D + 'manifest.json?v=' + R2.mkey;
+    W.deploy(R1); await W.nav();
+    if (unanswered1253(await W.menu(R1.mkey)).length) throw new Error('setup: release 1’s menu did not load online');
+    W.deploy(R2); await W.nav();
+    W.net.site.set('fx-pics/manifest.json', PORTAL);
+    const a = await W.ask(U2);
+    if (a.text !== R1.man) bad.push('other bytes under release 2’s manifest key: the menu was not answered with release 1’s manifest, the one the cache holds' + (a.text === PORTAL ? ', but with those bytes' : ''));
+    if (W.has(U2)) bad.push('a page that is not the manifest was stored under its key');
+    W.net.site.set('fx-pics/manifest.json', R1.man);     /* a stale copy: release 1's manifest under release 2's key */
+    await W.ask(U2);
+    if (W.has(U2)) bad.push('release 1’s manifest, handed back under release 2’s key, was stored there, so it would pin release 1’s keys for the whole release');
+    const W2 = await swWorld1253();
+    W2.deploy(R2); await W2.nav();
+    W2.net.site.set('fx-pics/manifest.json', PORTAL);
+    const b = await W2.ask(U2);
+    if (b.text !== PORTAL) bad.push('with no manifest held, the menu was not handed what came');
+    if (W2.has(U2)) bad.push('with no manifest held, other bytes were stored under its key');
+    /* CONTROL: its own bytes */
+    W.net.site.set('fx-pics/manifest.json', R2.man);
+    const c = await W.ask(U2);
+    W.net.online = false;
+    const d = await W.ask(U2);
+    if (c.text !== R2.man || !W.has(U2) || d.text !== R2.man) bad.push('control: release 2’s own manifest was not stored under its key, or did not answer the next ask with no signal');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 4) AN OLDER COPY STAYS UNTIL A COPY UNDER ITS NEW KEY IS HELD, AND NO LONGER. The refuter's sequence (round 2 of
+     74059dddf): release 2 redraws kit.js; its menu opens online and the manifest comes, then the signal drops before kit.js does.
+     The next launch, online with no menu, deleted the old kit.js (release 2's manifest was cached and keys another one), and
+     offline after it the menu had no kit at all: 0 of 290 pictures. Now the old kit.js stays, with the manifest that keys it and
+     its tile files, until a copy of release 2's is held, and offline the menu is answered with that whole set: the old kit.js
+     with the tile files drawn for it. And nothing stays for good: release 3 redraws kit.js again, so release 2's is never
+     fetched, and once release 3's set is all cached, the next launch leaves that set alone in the cache.
+     FAILS ON v18.77: every keyed copy goes at a release's first launch. FAILS ON 74059dddf: the old kit.js goes at the launch
+     after the drop, and online with the drop the menu is handed release 1's kit.js under release 2's tile files.
+     CONTROL: online, each release's menu gets its own whole set. */
+  test('1253 · clause 5 · a picture file’s older copy stays until a copy under its new key is cached: after a release’s redrawn kit.js was lost right after its manifest came, the next launch keeps the old kit.js and the manifest that keys it, offline the menu is answered with that whole set, and once a later release’s set is all cached it is all that is left (CONTROL: online, each release’s menu gets its own whole set)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), D = W.D, bad = [], names = ['kit.js', 'tiles-a.js', 'tiles-b.js'];
+    const tiles = { 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as drawn' };
+    const R1 = await W.release('18.80', Object.assign({ 'kit.js': 'kit one' }, tiles));
+    const R2 = await W.release('18.81', Object.assign({ 'kit.js': 'kit two' }, tiles));
+    const R3 = await W.release('18.82', Object.assign({ 'kit.js': 'kit three' }, tiles));
+    const whole = (m, R) => !!m.man && names.every(f => m.files[f] && m.files[f].ok && m.files[f].text === R.bodies[f]);
+    W.deploy(R1); await W.nav();
+    if (!whole(await W.menu(R1.mkey), R1)) throw new Error('control: online, release 1’s menu did not get its whole set');
+    W.deploy(R2); await W.nav();
+    W.net.drop.add('fx-pics/kit.js');            /* the signal lost right after release 2's manifest came */
+    const on = await W.menu(R2.mkey);
+    if (on.manifest.text !== R2.man || !W.has(D + 'manifest.json?v=' + R2.mkey)) throw new Error('setup: online, the menu did not get release 2’s manifest, or it was not cached');
+    if (on.files['kit.js'] && on.files['kit.js'].ok) bad.push('online with release 2’s kit.js lost, the menu was handed ' + (on.files['kit.js'].text === R1.bodies['kit.js'] ? 'release 1’s kit.js under release 2’s tile files' : 'a kit.js'));
+    W.net.drop.clear();
+    await W.nav();                               /* the next launch, online, no menu */
+    if (!W.has(D + 'kit.js?v=' + R1.v['kit.js'])) bad.push('the launch after deleted release 1’s kit.js while the cache held no copy of release 2’s');
+    if (!W.has(D + 'manifest.json?v=' + R1.mkey)) bad.push('the launch after deleted release 1’s manifest, the one that keys the old kit.js with its tile files');
+    W.net.online = false;
+    await W.nav();
+    const off = await W.menu(R2.mkey);
+    if (!off.manifest.ok) bad.push('offline, the menu’s manifest was not answered, so it shows no picture');
+    else if (off.manifest.text !== R1.man) bad.push('offline, the menu was answered with ' + (off.manifest.text === R2.man ? 'release 2’s manifest, whose kit.js the phone does not hold' : 'another manifest') + ', not release 1’s, the whole set it holds');
+    else if (!whole(off, R1)) bad.push('offline, the menu did not get release 1’s kit.js and tile files (' + names.filter(f => !off.files[f] || !off.files[f].ok).join(', ') + ' not answered)');
+    /* release 3 redraws kit.js again: release 2's is never fetched; once release 3's set is all cached, it is all that is left */
+    W.net.online = true;
+    W.deploy(R3); await W.nav();
+    if (!whole(await W.menu(R3.mkey), R3)) bad.push('control: online, release 3’s menu did not get its whole set');
+    await W.nav();
+    const left = W.entries().filter(u => /\/fx-pics\//.test(u)).map(u => u.slice(D.length)).sort();
+    const want = ['manifest.json?v=' + R3.mkey].concat(names.map(f => f + '?v=' + R3.v[f])).sort();
+    if (left.join(' ') !== want.join(' ')) bad.push('with release 3’s set all cached, the next launch left ' + left.join(', ') + ' in the cache, not that set alone');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 4) THE PICTURES ARE ONE SET. kit.js runs every tile file, so a redraw that needs a new kit helper would throw or draw
+     wrong under an older kit.js, and a tile file drawn for an older kit could do the same under a newer one (the refuter, round 2
+     of 74059dddf: an older kit.js answered offline or after a drop ran under newer tile files). Release 2 redraws kit.js and
+     tiles-b.js together. Whatever is lost (tiles-b.js part way through an online menu, the signal before any menu of release 2,
+     kit.js or tiles-b.js answered with release 1's bytes under release 2's key by a stale CDN), each menu gets kit.js and its tile
+     files from ONE release's set; a file it cannot have from that set is not answered, and its effects keep their live tiles. A
+     redrawn tile file lost under the SAME kit.js is still answered with its old drawing (the round 3 test of a dropped file).
+     FAILS ON 74059dddf: a lost or stale tiles-b.js or kit.js is answered with release 1's under release 2's other files.
+     CONTROL: online with nothing lost, each release's menu gets its whole set. */
+  test('1253 · clause 5 · the effect pictures are one set: whatever is lost, a menu gets kit.js and its tile files from one release, a file it cannot have from that set is not answered (its effects keep their live tiles), and never an older kit.js under a newer tile file or a tile file drawn for another kit.js (CONTROL: online with nothing lost, each release’s menu gets its whole set)', { item: '1253' }, async function () {
+    const bad = [], names = ['kit.js', 'tiles-a.js', 'tiles-b.js'];
+    const world = async () => {
+      const W = await swWorld1253();
+      const R1 = await W.release('18.80', { 'kit.js': 'kit one', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b drawn for kit one' });
+      const R2 = await W.release('18.81', { 'kit.js': 'kit two', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b drawn for kit two' });
+      W.deploy(R1); await W.nav();
+      const m1 = await W.menu(R1.mkey);
+      if (names.some(f => !m1.files[f] || !m1.files[f].ok)) throw new Error('control: online, release 1’s menu did not get its whole set');
+      W.deploy(R2); await W.nav();
+      return { W: W, R1: R1, R2: R2 };
+    };
+    /* the releases whose set holds every file the menu got: none means a mixed set */
+    const check = (m, Rs, when, need) => {
+      const got = names.filter(f => m.files[f] && m.files[f].ok);
+      const from = Rs.filter(R => got.every(f => m.files[f].text === R.bodies[f]));
+      if (got.length && !from.length) bad.push(when + ', the menu got ' + got.map(f => f + ' of release ' + (Rs.findIndex(R => R.bodies[f] === m.files[f].text) + 1)).join(', ') + ': a mixed set');
+      if (need && got.length < need) bad.push(when + ', the menu got only ' + (got.join(', ') || 'nothing') + ' of one set, where ' + need + ' files of it were to be had');
+    };
+    let w = await world();
+    check(await w.W.menu(w.R2.mkey), [w.R1, w.R2], 'control: online with nothing lost', 3);
+    /* 1. tiles-b.js lost part way through release 2's online menu, then 2. offline after a relaunch */
+    w = await world();
+    w.W.net.drop.add('fx-pics/tiles-b.js');
+    check(await w.W.menu(w.R2.mkey), [w.R1, w.R2], 'online with release 2’s tiles-b.js lost', 2);
+    w.W.net.drop.clear(); w.W.net.online = false; await w.W.nav();
+    check(await w.W.menu(w.R2.mkey), [w.R1, w.R2], 'offline after a relaunch, release 2’s tiles-b.js never fetched', 2);
+    /* 3. offline before any menu of release 2: release 1's set, whole */
+    w = await world();
+    w.W.net.online = false; await w.W.nav();
+    const m3 = await w.W.menu(w.R2.mkey);
+    check(m3, [w.R1, w.R2], 'offline before any menu of release 2', 3);
+    /* 4. a stale CDN answers release 2's kit.js with release 1's bytes, and 5. release 2's tiles-b.js likewise */
+    for (const f of ['kit.js', 'tiles-b.js']) {
+      w = await world();
+      w.W.net.site.set('fx-pics/' + f, w.R1.bodies[f]);
+      check(await w.W.menu(w.R2.mkey), [w.R1, w.R2], 'with ' + f + ' answered with release 1’s bytes under release 2’s key', f === 'kit.js' ? 0 : 2);
+      if (w.W.has(w.W.D + f + '?v=' + w.R2.v[f])) bad.push('with ' + f + ' answered with release 1’s bytes, they were stored under release 2’s key');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 4) THE FIRST UPDATE FROM v18.77, ANSWERED BY THIS WORKER. v18.77 fetched the pictures' manifest and every picture file
+     under its build (fx-pics/manifest.json?v=18.77, before keys). This release's page asks for the files such a manifest names
+     under ITS OWN build, so v18.77's set serves it nothing: the first launch drops it whole, manifest and copies, and no
+     ?v=18.77 entry is left. Offline before any menu, the menu is handed no set, so its tiles are its live tiles (the loader's
+     failed load; none blank, the two-windows test). On a phone, v18.77's own worker answers that first launch and its own rule
+     drops them all first anyway (the upgrade run records it): a gap once, accepted (ask 2 withdrawn, 11 Dec). Then, online, the
+     menu fetches this release's set and the next launch keeps it.
+     FAILS ON v18.77: its clean-up deletes this release's keyed copies and manifest at the next launch.
+     CONTROL: online, the menu gets this release's own set. */
+  test('1253 · clause 5 · after an update from v18.77, the first launch drops every copy v18.77 fetched under its build and its manifest, no ?v=18.77 entry is left, offline before any menu the menu is handed no set (its tiles are live), and once online the next launch keeps this release’s set whole (CONTROL: online, the menu gets this release’s own set)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), D = W.D, bad = [], names = ['kit.js', 'tiles-a.js', 'tiles-b.js'];
+    const bodies = { 'kit.js': 'the kit', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as drawn' };
+    const R77 = W.buildRelease('18.77', bodies), R = await W.release('18.86', bodies);
+    W.deploy(R77); await W.nav();
+    const m77 = await W.menu('18.77', '18.77');
+    if (names.some(f => !m77.files[f] || !m77.files[f].ok) || names.some(f => !W.has(D + f + '?v=18.77'))) throw new Error('setup: v18.77’s menu did not load online under its build');
+    W.deploy(R); await W.nav();                  /* the first launch of the update, answered by this worker; no menu */
+    const v77 = () => W.entries().filter(u => /\/fx-pics\//.test(u) && /[?&]v=18\.77$/.test(u)).map(u => u.slice(D.length));
+    if (v77().length) bad.push('the first launch left ' + v77().join(', ') + ' of v18.77’s, a set this release’s page cannot use');
+    W.net.online = false; await W.nav();
+    const off = await W.menu(R.mkey, '18.86');
+    const got = names.filter(f => off.files[f] && off.files[f].ok);
+    if (off.manifest.ok || got.length) bad.push('offline before any menu, the menu was handed ' + (got.join(', ') || 'a manifest') + ', not one set it can use');
+    W.net.online = true;
+    const on = await W.menu(R.mkey, '18.86');
+    if (on.manifest.text !== R.man || names.some(f => !on.files[f] || !on.files[f].ok || on.files[f].text !== bodies[f])) bad.push('control: online, the menu did not get this release’s own set');
+    await W.nav();
+    const left = W.entries().filter(u => /\/fx-pics\//.test(u)).map(u => u.slice(D.length)).sort();
+    const want = ['manifest.json?v=' + R.mkey].concat(names.map(f => f + '?v=' + R.v[f])).sort();
+    if (left.join(' ') !== want.join(' ')) bad.push('with this release’s set all cached, the next launch left ' + (left.join(', ') || 'nothing') + ', not that set alone');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 4) A MANIFEST THE WORKER BEFORE THIS ONE STORED UNCHECKED. In the first session after the update from v18.77, that
+     worker still answers the page's requests, and it stores what comes under any key with no hash check: a stale CDN copy of the
+     manifest stored so under this release's key would be read by the clean-up as this release's, and answered from the cache for
+     the whole release. So the first launch of the release hashes it (round 5: with every other keyed copy, in one pass a
+     release) and deletes it when its bytes are not that key's, and the next menu fetches it again, checked before it is stored.
+     A worker that cannot hash keeps it, as it stores what it is given, and runs no pass at all: it reads no picture copy.
+     FAILS ON cb2c2bb6c: the stale manifest stays, and the menu is answered with it, release 1's keys and drawings.
+     CONTROL: release 2's own manifest is kept by a launch, and answers the menu from the cache with no signal. */
+  test('1253 · clause 5 · a launch deletes the manifest under the page’s key when its bytes are not that key’s (a stale copy the worker before this one stored unchecked), the next menu fetches and stores the checked one, and a worker that cannot hash keeps it and reads no picture copy at a launch (CONTROL: a manifest with its own bytes is kept by a launch and answers the menu with no signal)', { item: '1253' }, async function () {
+    const bad = [];
+    const world = async opts => {
+      const W = await swWorld1253(opts), [R1, R2] = await twoReleases1253(W);
+      W.deploy(R1); await W.nav();
+      const m1 = await W.menu(R1.mkey);
+      if (unanswered1253(m1).length) throw new Error('setup: release 1’s menu did not load online (' + unanswered1253(m1).join(', ') + ')');
+      W.deploy(R2);
+      await W.put(W.D + 'manifest.json?v=' + R2.mkey, R1.man);   /* release 1’s manifest under release 2’s key, stored unchecked */
+      return { W: W, R1: R1, R2: R2, at: W.D + 'manifest.json?v=' + R2.mkey };
+    };
+    let w = await world();
+    await w.W.nav();                               /* release 2 launched online, no menu */
+    if (w.W.has(w.at)) bad.push('the launch kept the manifest under release 2’s key with release 1’s bytes, so every menu of the release would get release 1’s keys');
+    const m2 = await w.W.menu(w.R2.mkey);
+    if (m2.manifest.text !== w.R2.man) bad.push('the next menu was answered with ' + (m2.manifest.text === w.R1.man ? 'release 1’s manifest, the stale copy,' : 'something other than release 2’s manifest') + ' under release 2’s key');
+    if (w.W.body(w.at) !== w.R2.man) bad.push('the next menu did not store release 2’s own manifest under its key (' + (w.W.body(w.at) === null ? 'nothing stored' : 'other bytes stored') + ')');
+    if (!m2.files['tiles-b.js'] || m2.files['tiles-b.js'].text !== 'b as redrawn') bad.push('the next menu did not get release 2’s redrawn tiles-b.js');
+    /* CONTROL: release 2's own manifest stays at a launch, and answers the menu from the cache with no signal */
+    await w.W.nav();
+    const kept = w.W.body(w.at);
+    if (kept !== w.R2.man) bad.push('control: after a launch the cache holds ' + (kept === null ? 'no manifest' : 'other bytes') + ' under release 2’s key, not release 2’s own manifest, whose bytes are its key’s');
+    w.W.net.online = false;
+    const m3 = await w.W.menu(w.R2.mkey);
+    if (m3.manifest.text !== w.R2.man) bad.push('control: with no signal, the menu was not answered with release 2’s own manifest from the cache');
+    /* a worker that cannot hash cannot tell, and keeps it; it runs no pass, so it reads no kit.js or tile file at a launch */
+    w = await world({ crypto: undefined });
+    const r0 = w.W.log.match.length;
+    await w.W.nav();
+    if (w.W.body(w.at) !== w.R1.man) bad.push('with no crypto in the worker, the launch deleted the manifest under release 2’s key, which it cannot check (it stores what it is given, so it keeps it)');
+    const read = w.W.log.match.slice(r0).filter(u => u.indexOf(w.W.D) === 0 && !/\/manifest\.json\?/.test(u)).map(u => u.slice(w.W.D.length));
+    if (read.length) bad.push('with no crypto in the worker, the launch read ' + read.join(', ') + ', copies it cannot check, at every launch');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 5) helpers for the pass over the keys and the bound on sets.
+       · pics1253(W): the fx-pics copies the cache holds, as file?v=key, in the order stored.
+       · overSets1253(W): what breaks the bound of two sets: more than two manifests held, or a copy no manifest the cache holds
+         keys (it can serve no menu: picStandIn takes a stand-in only from a set a held manifest keys).
+       · countedCrypto1253(): a crypto for the worker whose digests are counted (n); hashing the bytes `fail` names fails.
+       · stale1253(opts, staleOnes): the first session after the update, as the worker before this one (v18.77) leaves it: release
+         1's menu loaded online, release 2 (kit.js and tiles-b.js redrawn) on the site, and stored unchecked under release 2's keys
+         its manifest, kit.js and tiles-b.js, each one `staleOnes` names with release 1's bytes (a CDN edge still on the previous
+         deploy). */
+  function pics1253(W) { return W.entries().filter(u => u.indexOf(W.D) === 0).map(u => u.slice(W.D.length)); }
+  function overSets1253(W) {
+    const held = pics1253(W), mans = held.filter(p => /^manifest\.json\?v=/.test(p)), keyed = new Set(), out = [];
+    mans.forEach(p => {
+      let m = null;
+      try { m = JSON.parse(W.body(W.D + p)); } catch (e) { m = null; }
+      if (m && m.v) Object.keys(m.v).forEach(f => keyed.add(f + '?v=' + m.v[f]));
+    });
+    if (mans.length > 2) out.push(mans.length + ' manifests are held (' + mans.join(', ') + '), more than two sets');
+    const loose = held.filter(p => mans.indexOf(p) < 0 && !keyed.has(p));
+    if (loose.length) out.push(loose.join(', ') + ' held with no manifest the cache holds keying it, so it can serve no menu');
+    return out;
+  }
+  function countedCrypto1253() {
+    const cc = { n: 0, fail: null };
+    cc.crypto = { subtle: { digest: (alg, buf) => {
+      cc.n++;
+      if (cc.fail !== null && new TextDecoder().decode(buf) === cc.fail) return Promise.reject(new Error('the hash failed'));
+      return window.crypto.subtle.digest(alg, buf);
+    } } };
+    return cc;
+  }
+  async function stale1253(opts, staleOnes) {
+    const W = await swWorld1253(opts), D = W.D;
+    const R1 = await W.release('18.80', { 'kit.js': 'the kit', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as drawn', 'tiles-c.js': 'c as drawn' });
+    const R2 = await W.release('18.81', { 'kit.js': 'the kit, with a helper the redrawn b needs', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as redrawn', 'tiles-c.js': 'c as drawn' });
+    W.deploy(R1); await W.nav();
+    const m1 = await W.menu(R1.mkey);
+    if (unanswered1253(m1).length) throw new Error('setup: release 1’s menu did not load online (' + unanswered1253(m1).join(', ') + ')');
+    W.deploy(R2);
+    await W.put(D + 'manifest.json?v=' + R2.mkey, R2.man);
+    for (const f of ['kit.js', 'tiles-b.js']) await W.put(D + f + '?v=' + R2.v[f], (staleOnes.indexOf(f) >= 0 ? R1 : R2).bodies[f]);
+    const stale = staleOnes.map(f => f + '?v=' + R2.v[f]), good = pics1253(W).filter(p => stale.indexOf(p) < 0);
+    return { W: W, D: D, R1: R1, R2: R2, stale: stale, good: good, bytes: Object.fromEntries(good.map(p => [p, W.body(D + p)])), mark: D.replace(/fx-pics\/$/, '') + 'fm-pics-checked' };
+  }
+
+  /* (A, round 5) ONE PASS A RELEASE OVER THE KEYS. In the first session after the update from v18.77, that worker still answers the
+     page, which already asks for this release's keys, and it stores what comes with no check: mid-deploy, a CDN edge can answer a
+     new key with the previous deploy's bytes. This worker answers a hit as it is and its clean-up counts it as held, so a stale
+     kit.js would load at every menu until kit.js is redrawn again: 0 of 290 pictures, for good. So the first launch of each
+     release hashes every copy held under a key of a checked shape, once, deletes those whose bytes are not their key's, and marks
+     the pass done in an entry with no ?v=, which no clean-up drops; the launches after it hash nothing. It only deletes: a copy
+     written back would move to the end of Cache.keys(), which the clean-up and the stand-ins read as its age. Once a release,
+     not once for good: a rollback to a release before keys and forward again brings that worker back for a session.
+     FAILS ON b50d2842f: nothing checks kit.js or a tile file once stored, so the stale ones stay and the menu loads them.
+     CONTROL: every copy whose bytes are its key's is kept, byte for byte and in the order stored, and none is fetched again. */
+  test('1253 · clause 5 · the first launch of a release deletes each picture copy whose bytes are not its key’s (kit.js and a tile file the worker before this one stored unchecked, with the previous deploy’s bytes), the menu then gets this release’s own, the launches after it hash nothing, and the next release’s first launch checks again (CONTROL: every copy whose bytes are its key’s is kept byte for byte, in the order stored, with nothing fetched again or written back)', { item: '1253' }, async function () {
+    const cc = countedCrypto1253(), S = await stale1253({ crypto: cc.crypto }, ['kit.js', 'tiles-b.js']), W = S.W, D = S.D, bad = [];
+    const asked0 = W.net.asked.length, put0 = W.log.put.length;
+    await W.nav();                                  /* the first launch this worker answers */
+    S.stale.forEach(p => { if (W.has(D + p)) bad.push('the first launch kept ' + p + ', release 1’s bytes under release 2’s key'); });
+    const held = pics1253(W);
+    const lost = S.good.filter(p => held.indexOf(p) < 0), changed = S.good.filter(p => held.indexOf(p) >= 0 && W.body(D + p) !== S.bytes[p]);
+    if (lost.length) bad.push('control: the first launch deleted ' + lost.join(', ') + ', whose bytes are their key’s');
+    if (changed.length) bad.push('control: the first launch changed the bytes of ' + changed.join(', '));
+    if (!lost.length && held.filter(p => S.good.indexOf(p) >= 0).join(' ') !== S.good.join(' ')) bad.push('control: the copies kept are not in the order they were stored (' + held.join(', ') + '), so one written back reads as the newest');
+    const fetched = W.net.asked.slice(asked0).filter(p => /^fx-pics\//.test(p)), wrote = W.log.put.slice(put0).filter(u => u.indexOf(D) === 0);
+    if (fetched.length) bad.push('control: the first launch fetched ' + fetched.join(', '));
+    if (wrote.length) bad.push('the first launch wrote ' + wrote.map(u => u.slice(D.length)).join(', ') + ' back, where the pass only deletes');
+    const m2 = await W.menu(S.R2.mkey);
+    ['kit.js', 'tiles-b.js'].forEach(f => {
+      const got = m2.files[f];
+      if (!got || got.text !== S.R2.bodies[f]) bad.push('the menu was handed ' + (got && got.text === S.R1.bodies[f] ? 'release 1’s ' + f + ', the stale copy,' : 'no ' + f + ' of release 2’s') + ' under release 2’s key');
+    });
+    const n0 = cc.n;
+    await W.nav(); await W.nav();
+    if (cc.n !== n0) bad.push('the two launches after the first hashed ' + (cc.n - n0) + ' times, so the pass ran again');
+    /* the next release, with a copy stored unchecked under its key again (the worker a rollback brought back for a session) */
+    const R3 = await W.release('18.82', Object.assign({}, S.R2.bodies, { 'tiles-c.js': 'c as redrawn' }));
+    W.deploy(R3);
+    const c3 = D + 'tiles-c.js?v=' + R3.v['tiles-c.js'];
+    await W.put(c3, S.R2.bodies['tiles-c.js']);
+    await W.nav();
+    if (W.has(c3)) bad.push('the next release’s first launch kept tiles-c.js under its key with the bytes from before the redraw, so the pass ran once for good, not once a release');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 5) A PASS CUT SHORT. The browser can stop the worker part way, a read or a hash can fail, a delete can be refused and
+     the disk can be too full for the mark. A pass so cut short deletes no copy it could not read, writes no mark, tries nothing
+     again in that launch, and runs whole at a later launch, which deletes what it left. Each case starts from the first session
+     after the update as stale1253 builds it, with release 1's kit.js and tiles-b.js under release 2's keys.
+     FAILS ON b50d2842f: there is no pass, so the stale copies are never deleted.
+     CONTROL: with nothing failing, the next launch deletes both stale copies, keeps every good one and marks the pass done. */
+  test('1253 · clause 5 · a pass over the keys cut short (a read or a hash that fails, a delete refused, the disk too full for the mark, the worker stopped part way) deletes no copy whose bytes are its key’s, writes no mark, hashes no copy twice, and a later launch finishes it (CONTROL: with nothing failing, the next launch deletes both stale copies, keeps every good one and marks the pass done)', { item: '1253' }, async function () {
+    const bad = [];
+    const cases = [
+      ['a read that fails', S => { const no = [S.D + S.good.find(p => /^tiles-a\.js/.test(p)), S.D + S.stale[1]]; S.W.fault.match = u => no.indexOf(u) >= 0; }],
+      ['a hash that fails', (S, cc) => { cc.fail = S.R1.bodies['tiles-c.js']; }],
+      ['a delete refused', S => { S.W.fault.del = u => u === S.D + S.stale[0]; }],
+      ['the disk too full for the mark', S => { S.W.fault.put = u => u === S.mark; }],
+      ['the worker stopped after its first delete', S => {
+        const d0 = S.W.log.del.length, stopped = () => S.W.log.del.slice(d0).some(u => u.indexOf(S.D) === 0);
+        S.W.fault.match = stopped; S.W.fault.put = stopped; S.W.fault.del = stopped;
+      }],
+    ];
+    for (const [what, cut] of cases) {
+      const cc = countedCrypto1253(), S = await stale1253({ crypto: cc.crypto }, ['kit.js', 'tiles-b.js']), W = S.W;
+      const copies = pics1253(W).length, n0 = cc.n;
+      cut(S, cc);
+      await W.nav();                                /* the launch the pass is cut short in */
+      const held = pics1253(W), lost = S.good.filter(p => held.indexOf(p) < 0);
+      if (lost.length) bad.push(what + ': that launch deleted ' + lost.join(', ') + ', whose bytes are their key’s');
+      if (W.has(S.mark)) bad.push(what + ': that launch marked done a pass it did not finish, so no later launch finishes it');
+      if (cc.n - n0 > copies + 1) bad.push(what + ': that launch hashed ' + (cc.n - n0) + ' times for ' + copies + ' copies, so it tried again');
+      W.fault.match = W.fault.put = W.fault.del = null; cc.fail = null;
+      await W.nav();                                /* a later launch, with nothing failing */
+      const after = pics1253(W), gone = S.good.filter(p => after.indexOf(p) < 0);
+      S.stale.forEach(p => { if (after.indexOf(p) >= 0) bad.push(what + ': the next launch did not finish the pass, and ' + p + ' is still held with release 1’s bytes'); });
+      if (gone.length) bad.push('control (' + what + '): the next launch deleted ' + gone.join(', ') + ', whose bytes are their key’s');
+      if (!W.has(S.mark)) bad.push('control (' + what + '): the next launch, with nothing failing, did not mark the pass done');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 5) OFFLINE WITH THE MANIFEST HELD AND ITS KIT.JS GONE. The pass deletes a stale kit.js and keeps the manifest that
+     keys it (its bytes are its key's), so until a menu fetches kit.js the cache holds this release's manifest with no kit.js.
+     Offline the page must still be handed one set: every script it loads under the keys of the one manifest it was handed, with
+     those keys' bytes; here release 1's whole set, which the clean-up kept as the fallback.
+     FAILS ON b50d2842f: no pass deletes the stale kit.js, so offline the menu is handed release 2's manifest and loads release 1's
+     kit.js under release 2's key beside release 2's redrawn tiles-b.js: two sets.
+     CONTROL: online, the next menu loads release 2's own set. */
+  test('1253 · clause 5 · offline, with this release’s manifest held but its kit.js deleted by the pass over the keys, every script the menu loads is keyed by the one manifest it was handed and has that key’s bytes, the older set whole (CONTROL: online, the next menu loads this release’s own set)', { item: '1253' }, async function () {
+    const S = await stale1253(undefined, ['kit.js']), W = S.W, bad = [];
+    await W.nav();
+    W.net.online = false;
+    const off = await W.menu(S.R2.mkey), R = off.man ? [S.R1, S.R2].find(r => off.manifest.text === r.man) : null;
+    if (!R) bad.push('offline, the menu was handed ' + (off.man ? 'a manifest of neither release' : 'no manifest (' + (off.manifest.error ? off.manifest.error.message : 'HTTP ' + off.manifest.status) + ')'));
+    else {
+      Object.keys(R.bodies).forEach(f => {
+        const got = off.files[f], whose = got && got.ok ? [S.R1, S.R2].find(r => r.bodies[f] === got.text) : null;
+        if (!got || !got.ok) bad.push('offline, the menu was handed ' + R.label + '’s manifest and got no ' + f);
+        else if (got.text !== R.bodies[f]) bad.push('offline, ' + f + ' under ' + R.label + '’s key came with ' + (whose ? whose.label + '’s bytes' : 'bytes of neither release') + ': two sets');
+      });
+    }
+    W.net.online = true;
+    const on = await W.menu(S.R2.mkey), wrong = Object.keys(S.R2.bodies).filter(f => !on.files[f] || on.files[f].text !== S.R2.bodies[f]);
+    if (on.manifest.text !== S.R2.man || wrong.length) bad.push('control: online, the next menu did not load release 2’s own set (' + (wrong.join(', ') || 'its manifest') + ')');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 5) MORE THAN TWO SETS. While this release's manifest is not held, the clean-up keeps every keyed copy and drops every
+     manifest but the fallback: with releases each launched once with a menu, a copy only the dropped manifest keyed stayed, keyed
+     by no manifest the cache holds and serving no menu, and every release left one more. Now the copies a dropped manifest keys
+     go with it, unless the fallback keys them too (a copy a later release reverts to is fetched again once).
+     FAILS ON b50d2842f: the third release's first launch keeps release 1's tiles-b.js, which no manifest it holds keys. FAILS ON
+     v18.77 too, the other way: its clean-up dropped every keyed copy at each launch, the set an offline menu falls back to.
+     CONTROL: every menu loads its own release's files online. */
+  test('1253 · clause 5 · a first release and three more in a row, each redrawing one tile file and launched once with a menu, never leave more than two sets of pictures: after every launch and every menu at most two manifests are held and every copy is one a held manifest keys, while every launch keeps the previous release’s whole set for an offline menu (CONTROL: every menu loads its own release’s files online)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), bad = [];
+    const rels = [await W.release('18.80', { 'kit.js': 'the kit', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as drawn', 'tiles-c.js': 'c as drawn' })];
+    for (const [n, f] of [[81, 'tiles-b.js'], [82, 'tiles-c.js'], [83, 'tiles-a.js']]) {
+      rels.push(await W.release('18.' + n, Object.assign({}, rels[rels.length - 1].bodies, { [f]: f + ' as redrawn for 18.' + n })));
+    }
+    for (let i = 0; i < rels.length; i++) {
+      const R = rels[i], Q = rels[i - 1];
+      W.deploy(R); await W.nav();
+      overSets1253(W).forEach(s => bad.push('after the launch of ' + R.label + ': ' + s));
+      if (Q) {
+        const held = pics1253(W), lost = ['manifest.json?v=' + Q.mkey].concat(Object.keys(Q.v).map(f => f + '?v=' + Q.v[f])).filter(p => held.indexOf(p) < 0);
+        if (lost.length) bad.push('the launch of ' + R.label + ' deleted ' + lost.join(', ') + ' of ' + Q.label + '’s set, the one an offline menu falls back to');
+      }
+      const m = await W.menu(R.mkey), wrong = Object.keys(R.bodies).filter(f => !m.files[f] || m.files[f].text !== R.bodies[f]);
+      if (wrong.length) bad.push('control: the menu of ' + R.label + ' did not load its own ' + wrong.join(', '));
+      overSets1253(W).forEach(s => bad.push('after the menu of ' + R.label + ': ' + s));
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 5) ONE TILE FILE THAT KEEPS FAILING. Release 2 redrew tiles-b.js and its fetch fails at every menu (an edge that keeps
+     answering that one address with an error). The older set stays whole for the offline menu, launch after launch, the cache
+     does not grow, and the first launch after the new set is all held drops the older one.
+     FAILS ON v18.77: its clean-up dropped every keyed copy at a release's first launch, the older set with them. (b50d2842f holds
+     it; this guards it against round 5's dropping.)
+     CONTROL: offline in between, the menu loads every picture file, tiles-b.js in its older drawing. */
+  test('1253 · clause 5 · a redrawn tile file whose fetch fails launch after launch leaves the older set whole and the cache the same size after every launch and menu, and the older set goes at the first launch after the new one is all held (CONTROL: offline in between, the menu loads every picture file, the failing one in its older drawing)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), [R1, R2] = await twoReleases1253(W), bad = [];
+    W.deploy(R1); await W.nav();
+    if (unanswered1253(await W.menu(R1.mkey)).length) throw new Error('setup: release 1’s menu did not load online');
+    const older = ['manifest.json?v=' + R1.mkey].concat(Object.keys(R1.v).map(f => f + '?v=' + R1.v[f]));
+    W.deploy(R2); W.net.drop.add('fx-pics/tiles-b.js');
+    let size = -1;
+    for (let n = 1; n <= 3; n++) {
+      await W.nav();
+      const m = await W.menu(R2.mkey), held = pics1253(W), lost = older.filter(p => held.indexOf(p) < 0);
+      if (lost.length) bad.push('launch ' + n + ' with tiles-b.js failing deleted ' + lost.join(', ') + ' of the older set');
+      if (size >= 0 && held.length !== size) bad.push('after launch ' + n + ' and its menu the cache holds ' + held.length + ' picture copies, not ' + size + ' as before, so it grows');
+      size = held.length;
+      if (unanswered1253(m).length) bad.push('control: with tiles-b.js failing, menu ' + n + ' got no ' + unanswered1253(m).join(', '));
+    }
+    W.net.online = false;
+    const off = await W.menu(R2.mkey);
+    if (unanswered1253(off).length) bad.push('control: offline with tiles-b.js never fetched, the menu got no ' + unanswered1253(off).join(', '));
+    else if (off.files['tiles-b.js'].text !== R1.bodies['tiles-b.js']) bad.push('control: offline, tiles-b.js was not its older drawing');
+    W.net.online = true; W.net.drop.clear();
+    const m = await W.menu(R2.mkey);
+    if (!m.files['tiles-b.js'] || m.files['tiles-b.js'].text !== R2.bodies['tiles-b.js']) throw new Error('setup: with the fetch working again, the menu did not get release 2’s tiles-b.js');
+    await W.nav();
+    const left = pics1253(W).sort(), want = ['manifest.json?v=' + R2.mkey].concat(Object.keys(R2.v).map(f => f + '?v=' + R2.v[f])).sort();
+    if (left.join(' ') !== want.join(' ')) bad.push('with release 2’s set all held, the next launch left ' + left.join(', ') + ', not that set alone');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 5) THE DISK FULL. While release 2 is in use the disk has no room for a tile file (its puts are refused), though its
+     small manifest still fits. Over two launches and menus the cache does not grow, and when release 3 comes with room again,
+     the copies only release 1's manifest keyed go with it at its first launch: after every launch and menu at most two
+     manifests are held and every copy is one a held manifest keys.
+     FAILS ON b50d2842f: release 3's first launch drops release 1's manifest and keeps its tiles-b.js, which no manifest the cache
+     holds keys any more.
+     CONTROL: every menu loads its own release's files online. */
+  test('1253 · clause 5 · with the disk too full for a tile file while a release is in use (its puts refused, its small manifest stored), the cache does not grow: after every launch and menu at most two manifests are held and every copy is one a held manifest keys, and the next release, with room again, ends with its own set alone (CONTROL: every menu loads its own release’s files online)', { item: '1253' }, async function () {
+    const W = await swWorld1253(), D = W.D, bad = [];
+    const R1 = await W.release('18.80', { 'kit.js': 'the kit', 'tiles-a.js': 'a as drawn', 'tiles-b.js': 'b as drawn', 'tiles-c.js': 'c as drawn' });
+    const R2 = await W.release('18.81', Object.assign({}, R1.bodies, { 'tiles-b.js': 'b as redrawn' }));
+    const R3 = await W.release('18.82', Object.assign({}, R2.bodies, { 'tiles-c.js': 'c as redrawn' }));
+    const own = (R, m, when) => {
+      const wrong = Object.keys(R.bodies).filter(f => !m.files[f] || m.files[f].text !== R.bodies[f]);
+      if (wrong.length) bad.push('control: ' + when + ', the menu did not load ' + R.label + '’s own ' + wrong.join(', '));
+    };
+    const bound = when => overSets1253(W).forEach(s => bad.push(when + ': ' + s));
+    W.deploy(R1); await W.nav(); own(R1, await W.menu(R1.mkey), 'release 1');
+    W.deploy(R2);
+    W.fault.put = u => u.indexOf(D + 'tiles-') === 0;   /* no room for a tile file; the manifest still fits */
+    let size = -1;
+    for (let n = 1; n <= 2; n++) {
+      await W.nav(); bound('release 2, launch ' + n);
+      own(R2, await W.menu(R2.mkey), 'release 2, menu ' + n + ' with the disk full');
+      bound('release 2, after menu ' + n);
+      const now = pics1253(W).length;
+      if (size >= 0 && now !== size) bad.push('release 2, after menu ' + n + ': the cache holds ' + now + ' picture copies, not ' + size + ' as before, so it grows');
+      size = now;
+    }
+    W.fault.put = null;                                  /* room again */
+    W.deploy(R3); await W.nav(); bound('release 3, first launch');
+    own(R3, await W.menu(R3.mkey), 'release 3');
+    bound('release 3, after its menu');
+    await W.nav();
+    const left = pics1253(W).sort(), want = ['manifest.json?v=' + R3.mkey].concat(Object.keys(R3.v).map(f => f + '?v=' + R3.v[f])).sort();
+    if (left.join(' ') !== want.join(' ')) bad.push('with release 3’s set all held, the next launch left ' + left.join(', ') + ', not that set alone');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 3) TWO WINDOWS ON TWO RELEASES. Window A is open on release 1 and has not loaded the pictures; window B launches
+     release 2. A then opens a category: it asks for release 1's manifest, and the site answers with release 2's. That copy used to
+     be stored under the key A asked for, so the cache held bytes under a key that is not theirs. Now nothing is stored under a key
+     its bytes do not hash to, and A's menu works online with what it was handed. Offline, with nothing of A's in the cache, A's
+     loader fails and every stock tile of the category is its live tile, none of them blank: run through the app's own loader
+     and tiles, its manifest fetch answered by this worker.
+     FAILS ON v18.77: the worker stores what the site answers under any key.
+     CONTROL: online, A's menu got every picture file. */
+  async function twoWindows1253() {
+    const W = await swWorld1253(), D = W.D, [R1, R2] = await twoReleases1253(W), bad = [];
+    W.deploy(R1); await W.nav();                 /* window A launches release 1; its pictures are not loaded */
+    W.deploy(R2); await W.nav();                 /* window B launches release 2 */
+    const a = await W.menu(R1.mkey);             /* window A opens a category, online */
+    if (!a.man || unanswered1253(a).length) bad.push('control: online, window A’s menu did not get every picture file');
+    for (const u of W.entries()) {
+      const v = new URL(u).searchParams.get('v') || '';
+      if (!/\/fx-pics\//.test(u) || !/^(?:[0-9a-f]{10}|\d{13})$/.test(v)) continue;
+      const h = await W.hex10(W.body(u)), own = v.length === 13 ? W.dec(h) : h;   // a manifest's key is the same hex as thirteen digits
+      if (own !== v) bad.push('the cache holds ' + u.slice(D.length) + ' with bytes whose key is ' + own + ', not ' + v);
+    }
+    return { W: W, R1: R1, bad: bad };
+  }
+  test('1253 · clause 5 · a window open on an older release that opens a category after another window launched a newer one stores no copy under a key its bytes do not hash to, and offline every stock tile of that category shows, none of them blank (CONTROL: online that window’s menu got every picture file)', { item: '1253', budgetMs: 90000 }, async function () {
+    const T = FM.fxThumbs, { W, R1, bad } = await twoWindows1253(), D = W.D;
+    /* offline: window A's category again, through the app's own loader and tiles */
+    W.net.online = false;
+    const ownFetch = Object.getOwnPropertyDescriptor(window, 'fetch'), realFetch = window.fetch;
+    const h = host1253(0), tiles = [];
+    h.style.flexWrap = 'wrap'; h.style.right = '0';   /* every tile on screen at 380 too */
+    try {
+      window.fetch = function (u) {
+        const s = String((u && u.url) || u);
+        if (/fx-pics\/manifest\.json/.test(s)) return W.ask(D + 'manifest.json?v=' + R1.mkey).then(r => (r.ok ? new Response(r.text, { status: 200 }) : Promise.reject(r.error || new TypeError('Failed to fetch'))));
+        return realFetch.apply(this, arguments);
+      };
+      T._picsReset();
+      await T._picsLoad();
+      if (T._pics().state !== 'failed') bad.push('setup: offline with nothing of window A’s menu cached, the pictures did not fail to load (' + T._pics().state + ')');
+      const cat = FM.fxRegistry.categories().find(c => FM.fxRegistry.byCategory(c.key).some(r => !r.hidden));
+      FM.fxRegistry.byCategory(cat.key).filter(r => !r.hidden).forEach(r => { const cv = tileCanvas1253(h); T.mount(cv, r.type); tiles.push({ type: r.type, cv: cv }); });
+      await until1253(() => tiles.every(x => x.cv.classList.contains('ready')), 30000);
+      /* painted: some pixel of it is not clear (read through a copy, whatever context the tile draws with) */
+      const blank = tiles.filter(x => {
+        if (!x.cv.classList.contains('ready') || !x.cv.width || !x.cv.height) return true;
+        const k = document.createElement('canvas'); k.width = k.height = 32;
+        const g = k.getContext('2d'); g.drawImage(x.cv, 0, 0, 32, 32);
+        const px = g.getImageData(0, 0, 32, 32).data;
+        for (let i = 3; i < px.length; i += 4) if (px[i]) return false;
+        return true;
+      });
+      if (blank.length) bad.push('offline, ' + blank.length + ' of the ' + tiles.length + ' stock tiles of ' + (cat.label || cat.key) + ' stayed blank (' + blank.slice(0, 5).map(x => x.type).join(', ') + ')');
+    } finally {
+      if (ownFetch) Object.defineProperty(window, 'fetch', ownFetch); else delete window.fetch;
+      h.remove(); T.stopAll();
+      T._picsReset();
+      await T._picsLoad();   /* the real pictures back, for every test after this one */
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (A, round 3) A PICTURE FILE THAT CANNOT BE HAD FAILS ONLY ITSELF. One missing tile file used to fail the whole set: every
+     effect showed its live tile, 0 of 290 pictures, with all the other files loaded. Now the pictures load without it: every
+     picture another file draws shows, its own effects keep their live tiles, and _pics().failedFiles names it. The file lost is
+     the manifest's first, so no earlier file can draw its effects. Run through the app's own loader: its script tag is pointed
+     at an address that is not there; the real pictures are loaded again after.
+     FAILS ON v18.77: one file missing is a failed load.
+     CONTROL: with every file there, its effects show their pictures. */
+  test('1253 · clause 5 · a picture file that cannot be had fails only itself: the pictures load without it, every picture another file draws still shows, its own effects show their live tiles, and the file is named (CONTROL: with every file there, its effects show their pictures)', { item: '1253', budgetMs: 90000 }, async function () {
+    const T = FM.fxThumbs;
+    T._picsReset();
+    await T._picsLoad();
+    const full = T._pics();
+    if (full.state !== 'ready' || full.failedFiles.length) throw new Error('control: the pictures did not load whole (' + full.state + (full.error ? ': ' + full.error : '') + ')');
+    /* The file to lose: the first in the manifest’s order that draws an effect the menus offer and no id another file draws too.
+       A later file wins an id, so the first file (tiles-r1.js) wins none (each of its ten is redrawn later), and an id drawn twice
+       shows the other drawing while one is lost (the cost js/fx-thumbs.js names), which is not this test’s case. */
+    const man = await (await fetch('fx-pics/manifest.json', { cache: 'no-store' })).json(), drawn = new Map();
+    const offered = i => FM.fxRegistry.get(i.type) && !FM.fxRegistry.get(i.type).hidden;
+    (window.FX_TILES || []).forEach(t => { if (t && t.id) drawn.set(String(t.id), (drawn.get(String(t.id)) || 0) + 1); });
+    const lost = man.files.find(f => { const w = full.ids.filter(i => i.file === f); return w.some(offered) && w.every(i => drawn.get(String(i.id)) === 1); });
+    if (!lost) throw new Error('control: no picture file is the only one to draw an effect the menus offer, so losing one shows nothing');
+    const mine = full.ids.filter(i => i.file === lost), others = full.ids.filter(i => i.file !== lost);
+    const live = mine.find(offered);
+    if (!live) throw new Error('control: no effect the menus offer has its picture from ' + lost + ', so losing it shows nothing');
+    /* CONTROL on screen: with every file there, that effect's stock tile is its picture */
+    const h0 = host1253(0), c0 = tileCanvas1253(h0);
+    try {
+      T.mount(c0, live.type);
+      if (!(await until1253(() => c0._fxPic === live.type && c0.classList.contains('ready'), 15000))) throw new Error('control: with every file there, the stock tile of ' + live.type + ' does not show its picture, so its live tile below would prove nothing');
+    } finally { h0.remove(); T.stopAll(); }
+    const ownAppend = Object.getOwnPropertyDescriptor(document.head, 'appendChild');
+    let after = null;
+    try {
+      try {
+        document.head.appendChild = function (n) {
+          if (n && n.tagName === 'SCRIPT' && new URL(n.src, location.href).pathname.split('/').pop() === lost) n.src = 'fx-pics/lost-1253-' + Date.now() + '.js';
+          return Node.prototype.appendChild.call(this, n);
+        };
+        T._picsReset();
+        await T._picsLoad();
+      } finally {
+        if (ownAppend) Object.defineProperty(document.head, 'appendChild', ownAppend); else delete document.head.appendChild;
+      }
+      after = T._pics();
+      const bad = [];
+      if (after.state !== 'ready') bad.push('without ' + lost + ' the pictures did not load (' + after.state + (after.error ? ': ' + after.error : '') + '), so every effect shows its live tile');
+      if (after.failedFiles.join(',') !== lost) bad.push('the files named as not loaded are [' + after.failedFiles.join(', ') + '], not ' + lost);
+      const got = new Map(after.ids.map(i => [i.type, i.file]));
+      const gone = others.filter(i => got.get(i.type) !== i.file), kept = mine.filter(i => got.has(i.type));
+      if (gone.length) bad.push(gone.length + ' of the ' + others.length + ' pictures other files draw went with it (' + gone.slice(0, 5).map(i => i.id).join(', ') + ')');
+      if (kept.length) bad.push(kept.length + ' of its own pictures still show (' + kept.slice(0, 5).map(i => i.id + ' from ' + got.get(i.type)).join(', ') + ')');
+      /* on screen: its effect is the live tile, another file's effect its picture */
+      const other = others.find(i => FM.fxRegistry.get(i.type) && !FM.fxRegistry.get(i.type).hidden && got.get(i.type) === i.file);
+      const h = host1253(0), a = tileCanvas1253(h), b = tileCanvas1253(h);
+      try {
+        T.mount(a, live.type);
+        if (other) T.mount(b, other.type);
+        await until1253(() => a.classList.contains('ready') && (!other || (b._fxPic === other.type && b.classList.contains('ready'))), 15000);
+        if (a._fxPic || !a.classList.contains('ready')) bad.push('the stock tile of ' + live.type + ' (drawn by ' + lost + ') is not its live tile (' + (a._fxPic ? 'a picture' : 'never drawn') + ')');
+        if (other && b._fxPic !== other.type) bad.push('the stock tile of ' + other.type + ' (drawn by ' + other.file + ') does not show its picture');
+      } finally { h.remove(); T.stopAll(); }
+      if (bad.length) throw new Error(bad.join(' · '));
+    } finally {
+      T._picsReset();
+      await T._picsLoad();   /* the real pictures back, for every test after this one */
+    }
+  });
+
+  /* (B) helpers. The pictures loaded, and a category whose first effect has an unbroken picture: its type, its name. */
+  async function coverPick1253(T) {
+    await T._picsLoad();
+    if (T._pics().state !== 'ready') { T._picsReset(); await T._picsLoad(); }
+    const st = T._pics();
+    if (st.state !== 'ready') throw new Error('setup: the pictures did not load (' + st.state + (st.error ? ': ' + st.error : '') + ')');
+    const pictured = new Set(st.ids.map(i => i.type));
+    for (const c of FM.fxRegistry.categories()) {
+      const first = FM.fxRegistry.byCategory(c.key).filter(r => !r.hidden)[0];
+      const p = (first && pictured.has(first.type)) ? T._picOf(first.type) : null;
+      if (p && !p.broken) return { cat: c, type: first.type, name: FM.fxRegistry.get(first.type).label };
+    }
+    throw new Error('setup: no effect category opens on an effect with a picture');
+  }
+  /* A view comes in with its own animations (styles.css: fxb-fav-in and its kin, 0.2 to 0.24 s). cameIn1253 waits for every one
+     of them to finish, then two frames, so the picture loop has seen the view in place. holdIn1253 keeps one part way in: its
+     animations paused, one given it when none runs (the system's reduced motion takes a category's entrance away in styles.css);
+     finish() lets it arrive. */
+  async function cameIn1253(v) {
+    await Promise.race([Promise.all(v.getAnimations().map(a => a.finished.catch(() => null))), sleep(4000)]);
+    if (v.getAnimations().some(a => a.playState !== 'finished')) throw new Error('setup: a view was still coming in 4 s after it opened');
+    for (let i = 0; i < 2; i++) await new Promise(r => requestAnimationFrame(() => r()));
+  }
+  function holdIn1253(v) {
+    const held = v.getAnimations(), given = !held.length;
+    if (given) held.push(v.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 }));
+    held.forEach(a => a.pause());
+    return { given: given, finish: () => held.forEach(a => { try { a.finish(); } catch (e) {} }) };
+  }
+  /* our own 48 px tile at the very top of a browser's list, showing `type`'s picture, counted as it draws */
+  async function ourTile1253(T, list, type, name, w, say) {
+    const mine = document.createElement('canvas');
+    mine.style.cssText = 'width:48px;height:48px;display:block;flex:none';
+    list.insertBefore(mine, list.firstChild);
+    list.scrollTop = 0;
+    const cm = countDraws1253(mine);
+    T.mount(mine, type);
+    if (!(await until1253(() => mine._fxPic === type && mine.classList.contains('ready'), 10000))) { cm.undo(); mine.remove(); throw new Error(w + ': setup: our tile at the top of the list never showed the ' + name + ' picture (' + say() + ')'); }
+    return { cv: mine, n: cm.n, drawn: async () => { const a = cm.n(); await sleep(900); return cm.n() - a; }, done: () => { cm.undo(); mine.remove(); } };
+  }
+  /* the tile of `type` inside a view, once it shows its picture */
+  async function tileIn1253(v, type) {
+    let c = null;
+    await until1253(() => { c = [].slice.call(v.querySelectorAll('canvas')).filter(x => x._fxType === type)[0] || null; return !!(c && c._fxPic === type && c.classList.contains('ready')); }, 10000);
+    return c && c._fxPic === type ? c : null;
+  }
+
+  /* (B) NOTHING UNDER AN OPEN VIEW MOVES, AND IT MOVES AGAIN ONCE SHOWN. Our own tile at the top of the effects list shows the
+     picture of a category's first effect; that category, then the favourites (empty), open over it. At 1280 (his report: on a
+     computer) and at 380 (the phone's sheet is covered the same way, and its own rule, only what is on screen moves, holds).
+     A view fades in over 0.2 to 0.24 s, and until it has, the list shows through it: held part way in, the category must not
+     stop our tile, and once in, it must.
+     FAILS ON v18.77: the observer counts the covered tile as on screen, so it is drawn every frame under the category.
+     CONTROLS: the tile moves before anything opens, and the category's own tile of the same picture moves while ours is
+     covered. The empty favourites leave no picture on show at all, the case the frame loop must not go to sleep in. */
+  test('1253 · clause 5 · a picture under an open category or the favourites is not drawn at 1280 or at 380 once the view has faded in, moves while it is still fading in, the pictures on show go on moving, and the covered one moves again once the view is gone (CONTROL: it moves before anything opens, and the category’s own tile of the same picture moves while it is covered)', { item: '1253', budgetMs: 90000 }, async function () {
+    const T = FM.fxThumbs;
+    const pick = await coverPick1253(T), cat = pick.cat, type = pick.type, name = pick.name;
+    const say = () => { const p = T._picOf(type); return p ? (p.made ? 'built' : p.building ? 'building' : 'not built') + (p.broken ? ', broken' : '') : 'no picture'; };
+    const was = T._picsStill(false), undo = reduceMotion1253(false);
+    let fav0 = null; try { fav0 = localStorage.getItem('fm.fx.fav'); } catch (e) {}
+    const bad = [];
+    try {
+      for (const [w, wrap] of [['1280', fn => atWideWidth(fn, 1280)], ['380', fn => atPhoneWidth(fn, 380)]]) {
+        await wrap(() => fxMenu1253(async () => {
+          const root = document.getElementById('fx-browser'), list = root && root.querySelector('.fxb-scroll');
+          if (!list) throw new Error(w + ': setup: the effects browser has no list (.fxb-scroll)');
+          const views = () => root.querySelectorAll('.fxb-catview');
+          if (views().length) throw new Error(w + ': setup: a view is already open over the list');
+          /* our own tile at the very top of the list, showing the picture of the category's first effect */
+          const ours = await ourTile1253(T, list, type, name, w, say), drawn = ours.drawn;
+          try {
+            const before = await drawn();
+            if (!(before >= 3)) throw new Error(w + ': CONTROL: our ' + name + ' tile at the top of the effects list was drawn ' + before + ' times in 0.9 s with nothing over it, so this test cannot see a draw here');
+            /* 1. the category opens over the list, held part way in: the list shows through it, so our tile goes on moving */
+            FM.fxBrowser._openCategory(cat);
+            const vs0 = views(), cv0 = vs0[vs0.length - 1];
+            if (!cv0) throw new Error(w + ': setup: the ' + cat.label + ' category did not open');
+            const hold = holdIn1253(cv0);
+            await sleep(100);
+            const through = await drawn();
+            hold.finish();
+            if (!(through >= 3)) bad.push(w + ': our ' + name + ' tile under the ' + cat.label + ' category still coming in (held part way' + (hold.given ? ', on an entrance this test gave it, as none ran' : '') + ') was drawn ' + through + ' times in 0.9 s, so the list showing through the view stands still');
+            const theirs = await tileIn1253(cv0, type);
+            if (!theirs) throw new Error(w + ': setup: the ' + cat.label + ' category opened without its ' + name + ' picture on show (' + say() + ')');
+            const ct = countDraws1253(theirs);
+            try {
+              await cameIn1253(cv0);   /* in: from here it covers the list */
+              const t0 = ct.n(), under = await drawn(), shown = ct.n() - t0, pv = T._pics();
+              if (!(shown >= 3)) bad.push(w + ': CONTROL: the ' + name + ' tile in the open ' + cat.label + ' category was drawn ' + shown + ' times in 0.9 s, so the pictures on show are not moving');
+              if (under !== 0) bad.push(w + ': our ' + name + ' tile under the open ' + cat.label + ' category was drawn ' + under + ' times in 0.9 s, so a picture nobody can see still animates (' + pv.visible + ' tiles counted on screen, ' + pv.covered + ' of them as covered)');
+            } finally { ct.undo(); }
+            /* 2. Back: shown again, it moves */
+            const vs = views(), back = vs.length ? vs[vs.length - 1].querySelector('.fxb-back') : null;
+            if (!back) throw new Error(w + ': setup: the ' + cat.label + ' category has no Back button');
+            back.click();
+            if (views().length) throw new Error(w + ': setup: Back left a view over the list');
+            await sleep(100);
+            const after = await drawn();
+            if (!(after >= 3)) bad.push(w + ': after Back our ' + name + ' tile was drawn ' + after + ' times in 0.9 s, so a picture shown again stays still');
+            /* 3. the favourites, empty: no picture on show at all. Every picture on screen is built first, so a build finishing
+               later cannot wake the frame loop and stand in for it */
+            const near = c => { const r = c.getBoundingClientRect(); return r.width > 0 && r.bottom > -120 && r.top < innerHeight + 120 && r.right > -120 && r.left < innerWidth + 120; };
+            await until1253(() => [].slice.call(root.querySelectorAll('canvas')).filter(c => c._fxPic && near(c)).every(c => { const p = T._picOf(c._fxPic); return !p || p.broken || p.made; }), 3000);
+            try { localStorage.setItem('fm.fx.fav', '[]'); } catch (e) {}
+            const fv = FM._fxOpenFavourites(false);
+            if (!fv || !fv.isConnected || fv.querySelector('canvas')) throw new Error(w + ': setup: the favourites did not open empty over the list');
+            await cameIn1253(fv);
+            const hidden = await drawn();
+            if (hidden !== 0) bad.push(w + ': our ' + name + ' tile under the open favourites was drawn ' + hidden + ' times in 0.9 s, so a picture nobody can see still animates');
+            /* removed the way close() and a category's arrows remove a view, not by Back: Back also restarts the featured row's
+               auto-scroll, whose tiles crossing the row's edge wake the frame loop a moment later and would hide one that had
+               stopped for good */
+            fv.remove();
+            await sleep(100);
+            const again = await drawn();
+            if (!(again >= 3)) bad.push(w + ': once the favourites were gone our ' + name + ' tile was drawn ' + again + ' times in 0.9 s, so the pictures stay still after nothing covers them (' + (T._pics().animating ? 'a picture frame is asked for' : 'no picture frame is asked for') + ')');
+          } finally { ours.done(); }
+        }));
+      }
+    } finally {
+      try { if (fav0 === null) localStorage.removeItem('fm.fx.fav'); else localStorage.setItem('fm.fx.fav', fav0); } catch (e) {}
+      undo(); T._picsStill(was); T.stopAll();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* The audio effects browser opened on a clip with sound (a video layer with a media record: having sound is a decoded track,
+     and a clip not probed yet still opens it), and everything put back after. */
+  async function afxMenu1253(fn) {
+    const saved = FM.scene, savedSel = FM.scene.selectedId, hadHome = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
+    let V = null;
+    try {
+      if (hadHome) FM.home.close();
+      V = FM.makeLayer('video', { name: 'v1253', x: 540, y: 960, start: 0, duration: 4 });
+      V.start = 0; V.duration = 4;
+      FM.media.set(V.id, { kind: 'video', el: document.createElement('video'), width: 640, height: 360, duration: 4 });
+      FM.scene = scene([V], { project: { width: 1080, height: 1920, fps: 30, duration: 4, background: '#000000' } });
+      FM.selectLayer(V.id); FM.refreshAll(); await sleep(100);
+      FM.audioFxBrowser.open(V); await sleep(300);
+      const root = document.getElementById('afx-browser');
+      if (!root || root.classList.contains('hidden')) throw new Error('setup: the audio effects browser did not open on a clip with sound');
+      return await fn(root);
+    } finally {
+      try { if (FM.audioFxBrowser && FM.audioFxBrowser.close) FM.audioFxBrowser.close(); } catch (e) {}
+      if (FM.fxThumbs && FM.fxThumbs.stopAll) FM.fxThumbs.stopAll();
+      if (V) { try { FM.media.remove(V.id); } catch (e) {} }
+      FM.scene = saved; FM.scene.selectedId = savedSel;
+      try { FM.refreshAll(); } catch (e) {}
+      if (hadHome && FM.home && FM.home.open) FM.home.open();
+      await sleep(60);
+    }
+  }
+
+  /* (B) THE RULE IN THE OTHER PLACES IT MEETS. A view opened over another view covers the one under it: the favourites, holding
+     this picture, over the open category, whose tile of it must stop while the favourites' own moves, and move again once they
+     are gone. The audio effects browser opens its categories as the same views, so our tile at the top of its list stops under
+     one too. And an element after the list that is not a view (a card, a bar) hides nothing, so it stops nothing. At 1280 and at
+     380, each view waited in (cameIn1253) before anything is counted.
+     FAILS ON v18.77: nothing is ever covered, so the category's tile is drawn under the favourites.
+     CONTROLS: our tile moves before anything opens, the favourites' tile and a tile in the audio category move while they are
+     on top. */
+  test('1253 · clause 5 · a view opened over another view stops the pictures of the view under it, a category of the audio effects browser stops the pictures of its list, and an element after the list that is not a view stops nothing, at 1280 and at 380 (CONTROL: the pictures in the view on top move)', { item: '1253', budgetMs: 120000 }, async function () {
+    const T = FM.fxThumbs;
+    const pick = await coverPick1253(T), cat = pick.cat, type = pick.type, name = pick.name;
+    const say = () => { const p = T._picOf(type); return p ? (p.made ? 'built' : p.building ? 'building' : 'not built') + (p.broken ? ', broken' : '') : 'no picture'; };
+    const was = T._picsStill(false), undo = reduceMotion1253(false);
+    let fav0 = null; try { fav0 = localStorage.getItem('fm.fx.fav'); } catch (e) {}
+    const bad = [];
+    const counted = async list => { const n0 = list.map(c => c.n()); await sleep(900); return list.map((c, i) => c.n() - n0[i]); };
+    try {
+      for (const [w, wrap] of [['1280', fn => atWideWidth(fn, 1280)], ['380', fn => atPhoneWidth(fn, 380)]]) {
+        /* the effects browser: an element that is not a view, then the favourites over a category */
+        await wrap(() => fxMenu1253(async () => {
+          const root = document.getElementById('fx-browser'), list = root && root.querySelector('.fxb-scroll');
+          if (!list) throw new Error(w + ': setup: the effects browser has no list (.fxb-scroll)');
+          if (root.querySelector('.fxb-catview')) throw new Error(w + ': setup: a view is already open over the list');
+          const ours = await ourTile1253(T, list, type, name, w, say);
+          try {
+            const before = await ours.drawn();
+            if (!(before >= 3)) throw new Error(w + ': CONTROL: our ' + name + ' tile at the top of the effects list was drawn ' + before + ' times in 0.9 s with nothing over it, so this test cannot see a draw here');
+            const card = document.createElement('div');
+            card.style.cssText = 'position:absolute;left:8px;bottom:8px;width:40px;height:40px;pointer-events:none';
+            root.appendChild(card);
+            let past = 0;
+            try { await sleep(100); past = await ours.drawn(); } finally { card.remove(); }
+            if (!(past >= 3)) bad.push(w + ': with an element that is not a view last in the effects browser, our ' + name + ' tile at the top of its list was drawn ' + past + ' times in 0.9 s, so something that hides nothing stopped it');
+            FM.fxBrowser._openCategory(cat);
+            const vs = root.querySelectorAll('.fxb-catview'), cv = vs[vs.length - 1];
+            if (!cv) throw new Error(w + ': setup: the ' + cat.label + ' category did not open');
+            await cameIn1253(cv);
+            const theirs = await tileIn1253(cv, type);
+            if (!theirs) throw new Error(w + ': setup: the ' + cat.label + ' category opened without its ' + name + ' picture on show (' + say() + ')');
+            try { localStorage.setItem('fm.fx.fav', JSON.stringify([type])); } catch (e) {}
+            const fv = FM._fxOpenFavourites(false);
+            if (!fv || !fv.isConnected) throw new Error(w + ': setup: the favourites did not open over the category');
+            await cameIn1253(fv);
+            const fav = await tileIn1253(fv, type);
+            if (!fav) throw new Error(w + ': setup: the favourites opened without the ' + name + ' tile on show (' + say() + ')');
+            const ct = countDraws1253(theirs), cf = countDraws1253(fav);
+            try {
+              const [under, top, list2] = await counted([ct, cf, { n: ours.n }]);
+              if (!(top >= 3)) bad.push(w + ': CONTROL: the ' + name + ' tile in the open favourites was drawn ' + top + ' times in 0.9 s, so the pictures on top are not moving');
+              if (under !== 0) bad.push(w + ': the ' + name + ' tile in the ' + cat.label + ' category under the open favourites was drawn ' + under + ' times in 0.9 s, so a view under another view still animates (' + T._pics().covered + ' tiles counted as covered)');
+              if (list2 !== 0) bad.push(w + ': our ' + name + ' tile in the list under the category and the favourites was drawn ' + list2 + ' times in 0.9 s');
+              fv.remove();   /* as close() and a category's arrows remove a view */
+              await sleep(100);
+              const [shown] = await counted([ct]);
+              if (!(shown >= 3)) bad.push(w + ': once the favourites were gone the ' + name + ' tile in the ' + cat.label + ' category was drawn ' + shown + ' times in 0.9 s, so a view shown again stays still');
+            } finally { ct.undo(); cf.undo(); }
+          } finally { ours.done(); }
+        }));
+        /* the audio effects browser: one of its categories over its list */
+        await wrap(() => afxMenu1253(async root => {
+          const list = root.querySelector('.fxb-scroll');
+          if (!list) throw new Error(w + ': setup: the audio effects browser has no list (.fxb-scroll)');
+          const ours = await ourTile1253(T, list, type, name, w, say);
+          try {
+            const before = await ours.drawn();
+            if (!(before >= 3)) throw new Error(w + ': CONTROL: our ' + name + ' tile at the top of the audio effects list was drawn ' + before + ' times in 0.9 s with nothing over it, so this test cannot see a draw here');
+            const banner = root.querySelector('.afxb-banner');
+            if (!banner) throw new Error(w + ': setup: the audio effects browser shows no category to open');
+            banner.click();
+            const vs = root.querySelectorAll('.fxb-catview'), av = vs[vs.length - 1];
+            if (!av) throw new Error(w + ': setup: tapping the ' + (banner.dataset.cat || '?') + ' category opened no view');
+            await cameIn1253(av);
+            /* a tile of the same picture inside the open category: on top, it moves */
+            const sc = av.querySelector('.fxb-catview-scroll') || av, topCv = document.createElement('canvas');
+            topCv.style.cssText = 'width:48px;height:48px;display:block;flex:none';
+            sc.insertBefore(topCv, sc.firstChild);
+            const ctop = countDraws1253(topCv);
+            try {
+              T.mount(topCv, type);
+              if (!(await until1253(() => topCv._fxPic === type && topCv.classList.contains('ready'), 10000))) throw new Error(w + ': setup: our tile inside the open audio category never showed the ' + name + ' picture (' + say() + ')');
+              const [under, top] = await counted([{ n: ours.n }, ctop]);
+              if (!(top >= 3)) bad.push(w + ': CONTROL: our ' + name + ' tile inside the open audio category was drawn ' + top + ' times in 0.9 s, so the pictures on top are not moving');
+              if (under !== 0) bad.push(w + ': our ' + name + ' tile at the top of the audio effects list was drawn ' + under + ' times in 0.9 s under the open ' + (banner.dataset.cat || '?') + ' category, so a picture nobody can see still animates there');
+            } finally { ctop.undo(); topCv.remove(); }
+            const back = av.querySelector('.fxb-back');
+            if (!back) throw new Error(w + ': setup: the audio category has no Back button');
+            back.click();
+            await sleep(100);
+            const after = await ours.drawn();
+            if (!(after >= 3)) bad.push(w + ': after Back in the audio effects browser our ' + name + ' tile was drawn ' + after + ' times in 0.9 s, so a picture shown again stays still');
+          } finally { ours.done(); }
+        }));
+      }
+    } finally {
+      try { if (fav0 === null) localStorage.removeItem('fm.fx.fav'); else localStorage.setItem('fm.fx.fav', fav0); } catch (e) {}
+      undo(); T._picsStill(was); T.stopAll();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
   });
 
   /* ═══ #1243 STAGE F-1 — SIX SMALL ONES IN THE FULL EDITOR (F1, F4, F5, G7, G9; F8's two are the rewritten #912 pair) ═══════════
@@ -219316,6 +220689,15 @@
       const b = a2r1255.menu().querySelector('.addmenu-tab[data-key="' + key + '"]');
       if (!b) throw new Error('setup: the sheet has no tab ' + key);
       if (!b.classList.contains('active')) { b.click(); await sleep(200); }
+      await a2r1255.settle();
+    },
+    /* the tab row's fades run to their end before anything reads a tab, up to 2 s: Shape's page takes a slow first frame to draw, a
+       fade waits for that frame, and the first v18.80 run read one 200 ms after the click, still fading (12 Dec) */
+    settle: async function () {
+      const row = a2r1255.menu().querySelector('.addmenu-tabs'), end = performance.now() + 2000;
+      if (!row) return;
+      const running = function () { return row.getAnimations({ subtree: true }).some(function (a) { const t = a.effect && a.effect.getComputedTiming(); return a.playState === 'running' && !!t && isFinite(t.endTime); }); };
+      while (running() && performance.now() < end) await sleep(40);
     },
     shut: async function () { try { if (a2r1255.sheet().classList.contains('open')) FM.mobile.closeAdd(); } catch (e) {} await sleep(450); },
     /* #1273: the boards' phone is an iPhone, and the sheet pads its foot by max(18 px, its home bar's inset), 34 px there. This
@@ -228485,6 +229867,7 @@
     },
     /* THE ONE FLAG off: the same two rows from the visible top edge, their hairline and 14 px corners at their foot, the picture under them */
     top: function (ink, who, bad) {
+      tx21255.rest();
       const H = home1255, say = function (s) { bad.push(who + s); };
       const p = document.querySelector('.te-panel'), bar = p && p.querySelector(':scope > .te-bar'), row = p && p.querySelector(':scope > .te-dock');
       if (!p || !bar || !row || !p.classList.contains('te-tx2-top')) { say('with the flag off the dock is not in its top place'); return; }
@@ -228497,9 +229880,10 @@
       if (!pr || pr.height < 120 || pr.top < r.bottom + 11) say('with the flag off the picture is ' + (pr ? H.px(pr) : 'missing') + ', not under the dock (its foot at ' + Math.round(r.bottom) + ') by 12 px');
     },
     vis: function (e) { return !!(e && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'); },
-    /* the dock's slide brought to its end: a change of place (the flag, no visualViewport, a width crossed) plays it again, and a place
-       is measured at rest */
-    rest: function () { const p = document.querySelector('.te-panel'); if (p) p.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) {} }); },
+    /* the panel's slide and fades brought to their end: opening it or a change of place (the flag, no visualViewport, a width crossed)
+       plays them, and a place is measured at rest. The readers below call it first: opening the editor can take a slow first frame, the
+       slide starts with that frame, and the first v18.80 run read the dock 1.7 and 24 px short of the foot (12 Dec) */
+    rest: function () { const p = document.querySelector('.te-panel'); if (p) p.getAnimations({ subtree: true }).forEach(function (a) { try { a.finish(); } catch (e) {} }); },
     /* the computer's captions box's two rows in the card's width, as CQ-REC desk draws them: the six tools on one line inside the box,
        the font's whole name; the cue keys 36 × 44; Cue n / N inside the field and the words on ONE line, whole when they fit */
     capRows: function (who, bad) {
@@ -228541,6 +229925,7 @@
     },
     /* the phone's dock as TX2 draws it (no keys up: on the screen's foot); every miss into BAD, each starting with WHO */
     dock: function (ink, who, bad) {
+      tx21255.rest();
       const H = home1255, say = function (s) { bad.push(who + s); };
       const p = document.querySelector('.te-panel'), bar = p && p.querySelector(':scope > .te-bar'), row = p && p.querySelector(':scope > .te-dock');
       if (!p || !bar || !row) { say('the editor has no panel, tools row or field row'); return; }
@@ -228570,6 +229955,7 @@
     },
     /* the drawer Aa opened, on tab TAB, as TF2 draws it */
     drawer: function (ink, tab, who, bad) {
+      tx21255.rest();
       const H = home1255, say = function (s) { bad.push(who + s); };
       const p = document.querySelector('.te-panel'), d = p && p.querySelector(':scope > .te-tx2-drawer'), row = p && p.querySelector(':scope > .te-dock');
       if (!d || !row) { say('no style drawer in the dock'); return; }
@@ -228621,6 +230007,7 @@
     },
     /* the computer's column as TX-REC desk draws it, for layer L */
     col: function (ink, L, who, bad) {
+      tx21255.rest();
       const H = home1255, say = function (s) { bad.push(who + s); };
       const p = document.querySelector('.te-panel');
       if (!p || !p.classList.contains('te-txcol')) { say('the editor is not the full-height text column'); return; }

@@ -1,0 +1,5 @@
+# #1253 clause 5: every picture file here is fetched under the first ten hex of the sha256 of its bytes (tools/fx-pics-stamp.py
+# writes them), and the site serves what is committed. So git must never change their bytes on the way into a commit: no
+# line-ending conversion, no filter, no $Id$ expansion, no re-encoding, whatever a rule above this folder or core.autocrlf says.
+# tools/fx-pics-stamp.py --check refuses while git check-attr says one of them is in effect. (A dot-name: the site never serves it.)
+* -text -filter -ident -working-tree-encoding

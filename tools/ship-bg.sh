@@ -47,6 +47,16 @@ case "$st" in
          exit 1 ;;
 esac
 
+# NOT UNDER A WINDOWS RESTART (12 Dec, the logger's ask). Windows Update restarted the laptop by itself at about 2 am twice in a
+# week. tools/winrestart.sh refuses when a restart is waiting and this ship (two passes of the suite's last green length, plus an
+# hour for the gates, the proof and the push) would run past Windows' active hours, and says to restart Windows first. Not being
+# able to ask Windows is said, and the ship launches as before.
+need="$( (. tools/_platform.sh; . tools/_testfloor.sh; suite_seconds_for) 2>/dev/null | tail -1)"
+case "$need" in ''|*[!0-9]*|0) need=7200 ;; esac
+tools/winrestart.sh $(( need * 2 + 3600 )); wr=$?
+[ "$wr" = 1 ] && exit 1
+[ "$wr" = 0 ] || echo "   (Windows could not be asked whether a restart is waiting — launching anyway)"
+
 MSGF=.claude/ship/msg.txt
 [ -s "$MSGF" ] || { echo "❌ no commit message — write it to $MSGF first (nothing launched)."; exit 2; }
 # A message that already shipped is a stale file, not this release's message: the commit would describe the last one.

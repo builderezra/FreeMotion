@@ -152,20 +152,302 @@ async function pruneSuperseded(res, c, pageUrl) {
   /* THE TUTORIALS (#1082) are named by no HTML: js/tutorials.js fetches each lesson with the app's VERSION LABEL as
      its ?v=, so they are judged against that label instead — a lesson cached by an older release is superseded. */
   const label = (html.match(/>\s*v(\d+\.\d+)\s*<\/span>/) || [])[1] || null;
+  /* #1253 clause 5: the key the page fetches the pictures' manifest under, the first ten hex of the manifest's own sha256 written
+     as a thirteen-digit number, which tools/fx-pics-stamp.py writes into index.html (meta fm-pics). A page that gives none
+     fetches it under the label. This pattern, js/fx-thumbs.js's picManifestKey and the stamp's META all read that one line, and
+     the suite holds them to the same key on the index.html that ships: one that missed it would fall back to the label here. */
+  const manV = (html.match(/<meta name="fm-pics" content="[^"?]*\?v=(\d{13})">/) || [])[1] || label;
   let reqs;
   try { reqs = await c.keys(); } catch (_) { return; }
+  const pics = label ? await picPlan(c, reqs, manV, label, pageUrl) : null;
   await Promise.all(reqs.map((r) => {
     let u;
     try { u = new URL(r.url); } catch (_) { return null; }
     if (!isVersionedAsset(u)) return null;     // index-fallback and the stale marker are not assets
     if (label && /\/tutorials\//.test(u.pathname)) return u.searchParams.get('v') === label ? null : c.delete(r);
-    /* THE EFFECT PICTURES (#1253) are named by no HTML either: js/fx-thumbs.js fetches fx-pics/ with the build as its ?v=,
-       the same number as the label, so a copy an older release cached is superseded by the same rule. */
-    if (label && /\/fx-pics\//.test(u.pathname)) return u.searchParams.get('v') === label ? null : c.delete(r);
+    /* THE EFFECT PICTURES (#1253) are named by no HTML either: js/fx-thumbs.js fetches fx-pics/manifest.json under the key
+       index.html gives it, and kit.js and each tile file under the key that manifest gives it, so a release keeps every
+       picture it did not redraw (#1253 clause 5, picSuperseded below). */
+    if (label && /\/fx-pics\//.test(u.pathname)) return picSuperseded(u, r.url, label, manV, pics) ? c.delete(r) : null;
     const want = live.get(u.pathname);
     if (want == null) return null;             // this page never mentions that path — not ours to judge
     return u.searchParams.get('v') === want ? null : c.delete(r);
   }));
+}
+
+/* #1253 CLAUSE 5 — EVERY PICTURE A RELEASE DID NOT REDRAW STAYS. The effect pictures were fetched with the build as their ?v=,
+ * so each release fetched all ~1.6 MB of them again, and the rule here dropped every copy an older build had fetched. Now
+ * js/fx-thumbs.js fetches kit.js and each tile file under its OWN key, the first ten hex of the file's sha256, which
+ * fx-pics/manifest.json gives, and the manifest under ITS own key, which index.html gives (meta fm-pics; tools/fx-pics-stamp.py
+ * writes both, and the suite fails while one is stale):
+ *   · with this release's manifest in the cache (an effects menu has opened since the update), a file's copy stays while its
+ *     key is the one that manifest gives it (a file given no key of that shape is fetched under the label, as before), and
+ *     goes when it is not: redrawn since, or no longer listed. Once the cache holds EVERY copy that manifest keys, that is all
+ *     that stays, and every other manifest goes. Until then (round 4, 11 Dec), the fallback stays too: the newest other manifest
+ *     that keys kit.js under a key whose copy the cache holds, with every copy it keys. A redrawn file's older copy is not
+ *     deleted while its new one is not held: the refuter's sequence was a release that redrew kit.js, the signal lost right
+ *     after its manifest came, a launch with no menu that deleted the old kit.js, and offline then no kit at all, 0 of 290
+ *     pictures. It is kept as part of a whole set, because kit.js runs every tile file: offline, picAnswer answers the menu with
+ *     that manifest, and the page fetches the old kit.js with the tile files drawn for it, never with this release's. The
+ *     storage stays bounded: two sets at most, and the older one goes at the first launch after this release's is all held;
+ *   · without it (no menu opened yet, or its fetch failed, or it cannot be read or gives no keys), only the copies fetched
+ *     under an older BUILD go, and the copies only a manifest dropped here keys (round 5). Any other keyed copy waits for the
+ *     manifest, since most of them are this release's too, and so does the fallback above: offline, the menu is answered with it
+ *     and the files it keys (round 3, 11 Dec: a launch of the new release without the menu used to drop the old manifest, and
+ *     offline the menu then showed none of the pictures it held). A manifest
+ *     from before keys (v18.77's, fetched under its build) is never the fallback, and goes with its copies: this release's page
+ *     asks for the files such a manifest names under ITS OWN build, so that set serves it nothing. (On the first update from
+ *     v18.77, that worker answers the first launch and its own rule drops them first anyway: offline before the first online
+ *     open of a menu, its tiles are live ones.)
+ * Before any of it, the first launch of each release checks every keyed copy's bytes once (picSweep, round 5): the worker before
+ * this one stored whatever came. Nothing here deletes a file this release fetches. A file the cache does not hold is fetched; one
+ * that cannot be had is answered only with a copy of the same set (picAnswer), and with none its effects show their live tiles. */
+const PIC_HEX = /^[0-9a-f]{10}$/, PIC_BUILD = /^\d+\.\d+$/;
+
+/* A manifest the cache holds, read as the loader reads it: each copy it has the page fetch, path -> ?v= (kit.js and every tile
+   file it lists, under the key it gives, or under `build` where it gives none of that shape), or null where it cannot be read
+   or lists no tile file, or gives no keys at all while `needKeys` is set or there is no `build` to fall back on. */
+async function picReadManifest(c, href, dir, build, needKeys) {
+  try {
+    const res = await c.match(href);
+    const man = res ? await res.clone().json() : null;
+    const files = (man && Array.isArray(man.files) ? man.files : []).map(String).filter((f) => /^tiles-[a-z0-9-]+\.js$/.test(f));
+    if (!files.length) return null;
+    const v = (man.v && typeof man.v === 'object') ? man.v : null;
+    if (!v && (needKeys || !build)) return null;
+    const set = new Map();
+    ['kit.js'].concat(files).forEach((f) => {
+      const k = v && Object.prototype.hasOwnProperty.call(v, f) ? String(v[f]) : '';
+      const at = PIC_HEX.test(k) ? k : build;
+      if (at) set.set(dir + f, at);
+    });
+    return set;
+  } catch (_) { return null; }                 // unreadable: judged as if it were not held
+}
+
+/* What the clean-up keeps of the effect pictures (above): this release's manifest read (`keys`, null where the cache does not
+   hold it or cannot read it), whether the cache holds every copy it keys (`whole`), and while it does not, the fallback: the
+   newest other manifest that keys kit.js under a key whose copy the cache holds (`keep`, and the copies it keys in `keepSet`),
+   with the copies only the manifests dropped here key (`drop`). Any other manifest serves no menu of this release (one cut
+   short, one from before keys, one whose kit.js is gone), so none is kept: round 3 kept the newest whatever it was. First, once
+   a release, the pass over the keys (picSweep below) deletes each copy whose bytes are not its key's, and those count as gone. */
+async function picPlan(c, reqs, manV, label, pageUrl) {
+  const plan = { keys: null, whole: false, keep: null, keepSet: null, drop: new Set() };
+  let dir;
+  try { dir = new URL('fx-pics/', pageUrl).pathname; } catch (_) { return plan; }
+  const gone = await picSweep(c, reqs, dir, pageUrl, label);
+  const held = new Set(), mans = [];
+  reqs.forEach((q) => {
+    try {
+      const u = new URL(q.url), v = u.searchParams.get('v') || '';
+      if (u.pathname.indexOf(dir) !== 0 || gone.has(q.url)) return;
+      held.add(u.pathname + '?v=' + v);
+      if (u.pathname === dir + 'manifest.json') mans.push({ url: q.url, v: v });
+    } catch (_) {}
+  });
+  const cur = mans.find((m) => m.v === manV);
+  if (cur) plan.keys = await picReadManifest(c, cur.url, dir, label, true);
+  if (plan.keys) { plan.whole = true; plan.keys.forEach((v, p) => { if (!held.has(p + '?v=' + v)) plan.whole = false; }); }
+  if (plan.whole) return plan;
+  const others = mans.filter((m) => m.v !== manV).reverse();   // newest first: Cache Storage lists its keys in the order stored
+  for (const m of others) {
+    const set = await picReadManifest(c, m.url, dir, null, true);
+    const kit = set ? set.get(dir + 'kit.js') : null;
+    if (kit && held.has(dir + 'kit.js?v=' + kit)) { plan.keep = m.url; plan.keepSet = set; break; }
+  }
+  /* MORE THAN TWO SETS (round 5, 11 Dec). Every manifest but this release's and the fallback goes (picSuperseded), and while this
+     release's manifest is not held the rule there keeps every keyed copy: a copy only such a manifest keys would be keyed by no
+     manifest the cache holds, serve no menu, and stay until a launch with this release's set whole, so a run of releases with one
+     launch each held a set more every time. So the copies a dropped manifest keys go with it, unless the fallback keys them too.
+     A copy this release reverted to is fetched again once. (With this release's manifest held, the rule there drops them
+     already.) */
+  if (!plan.keys) {
+    for (const m of others) {
+      if (m.url === plan.keep) continue;
+      const dropped = await picReadManifest(c, m.url, dir, null, true);
+      if (dropped) dropped.forEach((k, p) => plan.drop.add(p + '?v=' + k));
+    }
+  }
+  return plan;
+}
+
+/* ONE PASS A RELEASE OVER THE KEYS (round 5, 11 Dec). The worker before this one (v18.77) stores whatever comes under any key,
+   and it still answers the first session after the update, when the page already asks for the new keys: a copy a CDN edge
+   answered with the previous deploy's bytes mid-deploy would be kept under a key that lasts until that file is redrawn, and
+   picAnswer serves a hit as it is. A kit.js of other bytes is 0 of 290 pictures at every menu, for good. So the first good launch
+   of each release hashes every picture copy the cache holds under a key of a checked shape (ten hex, or a manifest's thirteen
+   digits), once, and deletes the ones whose bytes are not their key's: the next menu fetches them again, checked. It only
+   deletes. A copy put back would move to the end of Cache.keys(), which picPlan and picStandIn read as its age. The release a
+   pass last finished for is kept at PIC_SWEPT, an entry with no ?v= that no clean-up drops. Once a release, not once for good:
+   a rollback to a release before keys and forward again brings that worker back for a session. A pass cut short (a killed
+   worker, a read that fails, a delete or a full disk that refuses) deletes no copy it could not read, writes no mark, and is
+   run again whole at a later launch, never in a loop. A worker that cannot hash runs none: it stores what it is given. With no
+   keyed copy held there is nothing to check and nothing is written. Returns the cache keys it deleted. */
+const PIC_SWEPT = 'fm-pics-checked';
+async function picSweep(c, reqs, dir, pageUrl, label) {
+  const gone = new Set(), todo = [];
+  reqs.forEach((q) => {
+    try {
+      const u = new URL(q.url), v = u.searchParams.get('v') || '';
+      if (u.pathname.indexOf(dir) === 0 && /^(?:[0-9a-f]{10}|\d{13})$/.test(v)) todo.push({ url: q.url, v: v });
+    } catch (_) {}
+  });
+  if (!todo.length) return gone;
+  let mark;
+  try {
+    mark = new URL(PIC_SWEPT, pageUrl).href;
+    const done = await c.match(mark);
+    if (done && (await done.clone().text()) === label) return gone;   // this release's pass has run
+  } catch (_) { return gone; }
+  if ((await picHash(new ArrayBuffer(0))) === null) return gone;      // a worker that cannot hash checks nothing
+  let whole = true;
+  for (const t of todo) {
+    const ok = await picStoredHolds(c, t.url, t.v);
+    if (ok === false) {
+      try { await c.delete(t.url); gone.add(t.url); } catch (_) { whole = false; }
+    } else if (ok !== true) whole = false;   // not read: kept, and checked by a later launch's pass
+  }
+  if (whole) { try { await c.put(mark, new Response(label)); } catch (_) {} }
+  return gone;
+}
+
+/* Whether the clean-up deletes the effect picture copy at `u` (cache key `href`), by the plan above. */
+function picSuperseded(u, href, label, manV, plan) {
+  const v = u.searchParams.get('v') || '';
+  const kept = !!plan.keepSet && plan.keepSet.get(u.pathname) === v;   // a copy of the fallback's set, kept with it
+  if (/\/manifest\.json$/.test(u.pathname)) return v !== manV && href !== plan.keep;
+  if (plan.keys) return v !== (plan.keys.get(u.pathname) || label) && !kept;
+  return ((PIC_BUILD.test(v) && v !== label) || plan.drop.has(u.pathname + '?v=' + v)) && !kept;
+}
+
+/* #1253 CLAUSE 5 — A PICTURE FILE IS STORED UNDER A KEY ONLY WITH THAT KEY'S BYTES, AND THE PAGE IS HANDED ONE SET. Every fx-pics/
+ * address comes here (the asset branch, at the bottom); a copy the cache holds is answered from it, as any versioned asset is.
+ * THE KEY IS A PROMISE ONLY THE RELEASE THAT WROTE IT KEEPS: GitHub Pages answers every ?v= with the newest bytes, so a page still
+ * open on an older release that fetches a tile file after a redraw has shipped gets the redrawn bytes under the old key. Stored,
+ * they would answer that key for good, and after a revert (which brings the old bytes and their old key back) the phone would
+ * show the drawing he reverted away from. So a copy fetched under a key of that shape (ten hex) is stored only when the first ten
+ * hex of the sha256 of its bytes are that key. That holds for the manifest too, now that it has a key of its own (round 3,
+ * 11 Dec), the same ten hex written as a thirteen-digit number (the shape index.html keeps it in, picKeyHolds below): a stale copy
+ * that a CDN or another window's release hands back is never kept under this release's key, so it cannot pin the old keys.
+ * ONE SET (round 4, 11 Dec). kit.js runs every tile file, so a redraw that needs a new kit helper would throw or draw wrong under
+ * an older kit.js, and a tile file drawn for an older kit could do the same under a newer one. So the page is never handed a
+ * kit.js and tile files from two sets:
+ *   · the manifest the cache holds is answered from it only while the cache holds the kit.js it keys. When it does not (the signal
+ *     lost right after the manifest came), the network is asked; when that fails too, the page is handed the newest other
+ *     manifest whose kit.js the cache holds (picStandIn), and fetches that whole set;
+ *   · a file this release's copy of cannot be had (offline, a drop, an error answer, bytes that are not its key's) is answered
+ *     only with an older copy that a manifest the cache holds keys together with the same kit.js as the copy asked for: a tile
+ *     file's old drawing for the same kit. Never a kit.js under another key. With none, the page gets an error (what came, when
+ *     that was an error), and js/fx-thumbs.js shows that file's live tiles (the whole menu's, for kit.js) and every other picture.
+ *     Nothing answered so is ever stored under the asked key. A manifest whose bytes are not its key's goes to the page when no
+ *     manifest is held (a manifest keys a whole set of its own); a picture file's never does.
+ * A WORKER THAT CANNOT HASH (no crypto.subtle.digest, an older iOS) stores what it is given, as every worker before this one
+ * did, rather than storing nothing and fetching every picture again at each menu. */
+async function picAnswer(e, c, req, url) {
+  const k = url.searchParams.get('v') || '', man = /\/manifest\.json$/.test(url.pathname);
+  const hit = await c.match(req);
+  if (hit && (!man || await picKitHeld(c, url, hit, PIC_BUILD.test(k) ? k : null))) return hit;
+  let res = null, buf = null;
+  try {
+    res = await fetch(req);
+    if (res && res.ok) buf = await res.arrayBuffer();
+  } catch (err) {
+    const old = await picStandIn(c, url, hit);
+    if (old) return old;
+    throw err;
+  }
+  if (!buf) return (await picStandIn(c, url, hit)) || res;
+  const copy = () => new Response(buf, { status: res.status, statusText: res.statusText, headers: res.headers });
+  const own = await picKeyHolds(k, buf);   // true or false, or null: a key of no checked shape, or a worker that cannot hash
+  if (own !== false) {
+    keepCacheWorkAlive(e, [c.put(req, copy())]);
+    return copy();
+  }
+  return (await picStandIn(c, url, hit)) || (man ? copy() : Response.error());
+}
+
+/* Whether `buf` holds the bytes the key `k` promises: true or false for a key of a shape tools/fx-pics-stamp.py writes (ten hex for
+   a picture file; for the manifest the same first ten hex as a thirteen-digit number, the shape a buster's number has, so that the
+   release tools take a re-stamp of index.html for a re-numbering), null for any other ?v= (a build) or where this worker cannot
+   hash. */
+async function picKeyHolds(k, buf) {
+  const hex = /^[0-9a-f]{10}$/.test(k), dec = /^\d{13}$/.test(k);
+  if (!hex && !dec) return null;
+  const h = await picHash(buf);
+  if (h === null) return null;
+  return k === (hex ? h : String(parseInt(h, 16)).padStart(13, '0'));
+}
+
+/* Whether the copy the cache holds at `href` has the bytes the key `k` promises (picKeyHolds), or null where it cannot tell. */
+async function picStoredHolds(c, href, k) {
+  try {
+    const res = await c.match(href);
+    return res ? await picKeyHolds(k, await res.clone().arrayBuffer()) : null;
+  } catch (_) { return null; }
+}
+
+/* The first ten hex of the sha256 of `buf`, or null where this worker cannot hash. */
+async function picHash(buf) {
+  let d;
+  try {
+    if (typeof crypto === 'undefined' || !crypto || !crypto.subtle || typeof crypto.subtle.digest !== 'function') return null;
+    d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+  } catch (_) { return null; }
+  let h = '';
+  for (let i = 0; i < 5; i++) h += (d[i] < 16 ? '0' : '') + d[i].toString(16);
+  return h;
+}
+
+/* Whether the cache holds the kit.js the manifest `res` (fetched at `url`) has the page fetch: under the key it gives, or, given
+   none of that shape, under `build` (the page's build, which a request shows only when the manifest itself was asked under it).
+   True where this cannot tell, false for a manifest it cannot read. */
+async function picKitHeld(c, url, res, build) {
+  let man;
+  try { man = await res.clone().json(); } catch (_) { return false; }
+  const k = man && man.v && typeof man.v === 'object' && man.v['kit.js'] != null ? String(man.v['kit.js']) : '';
+  const at = PIC_HEX.test(k) ? k : build;
+  if (!at) return true;
+  try { return !!(await c.match(new URL('kit.js?v=' + at, url).href)); } catch (_) { return false; }
+}
+
+/* What answers a picture file whose copy under the asked key cannot be had, from the cache and of ONE SET (picAnswer above), or
+   null. The manifest: the newest other one that keys kit.js under a key whose copy the cache holds (it keys a whole set), else
+   the copy asked for, when held. A file: the newest older copy that a manifest the cache holds keys together with the same
+   kit.js as every manifest held that keys the copy asked for (so never another kit.js: a kit.js copy goes only with itself). */
+async function picStandIn(c, url, hit) {
+  try {
+    const dir = url.pathname.slice(0, url.pathname.lastIndexOf('/') + 1), v = url.searchParams.get('v') || '';
+    const mans = [], copies = [];
+    (await c.keys()).forEach((q) => {
+      try {
+        const u = new URL(q.url), qv = u.searchParams.get('v') || '';
+        if (u.origin !== url.origin) return;
+        if (u.pathname === dir + 'manifest.json') mans.push({ url: q.url, v: qv });
+        if (u.pathname === url.pathname && qv !== v) copies.push({ url: q.url, v: qv });
+      } catch (_) {}
+    });
+    if (/\/manifest\.json$/.test(url.pathname)) {
+      for (let i = mans.length - 1; i >= 0; i--) {
+        if (mans[i].v === v) continue;
+        const res = await c.match(mans[i].url);
+        if (res && await picKitHeld(c, url, res, null) && (await picReadManifest(c, mans[i].url, dir, null, true))) return res;
+      }
+      return hit || null;
+    }
+    const sets = [];
+    for (const m of mans) {
+      const set = await picReadManifest(c, m.url, dir, PIC_BUILD.test(m.v) ? m.v : null, false);
+      if (set) sets.push(set);
+    }
+    const kits = new Set(sets.filter((s) => s.get(url.pathname) === v).map((s) => s.get(dir + 'kit.js')));
+    if (kits.size !== 1 || kits.has(undefined)) return null;
+    const kit = kits.values().next().value;
+    for (let i = copies.length - 1; i >= 0; i--) {
+      const cv = copies[i].v;
+      if (sets.some((s) => s.get(url.pathname) === cv && s.get(dir + 'kit.js') === kit)) return (await c.match(copies[i].url)) || null;
+    }
+    return null;
+  } catch (_) { return null; }
 }
 
 function isVersionedAsset(url) {
@@ -302,6 +584,7 @@ self.addEventListener('fetch', (e) => {
 
   e.respondWith((async () => {
     const c = await caches.open(CACHE);
+    if (/\/fx-pics\//.test(url.pathname)) return picAnswer(e, c, req, url);   // an effect picture file (#1253 clause 5, above)
     const hit = await c.match(req);
     if (hit) return hit;
     try {

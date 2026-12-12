@@ -1892,11 +1892,13 @@ window.FM = window.FM || {};
    * byte for byte, and fx-pics/manifest.json lists them in the picture page's order (a later file wins an id). A tile is
    * {id, name, section, still, make(px) → draw(ctx, tSeconds)}, drawn in 0..100 units (HARNESS.md).
    *  · LOADED ON FIRST USE. Nothing is fetched at start-up. The first stock tile an effects menu mounts (Full's browser,
-   *    Simple's strip, anything that calls mount) fetches the manifest, kit.js and the tiles (side by side, run in order),
-   *    each with the build (<meta name="fm-build">) as its ?v=, so a release fetches redrawn pictures and sw.js keeps this
-   *    release's copy for offline (and drops the older ones). Until they arrive, and whenever they cannot (offline before the
-   *    first load, or any one file missing), every tile is the live render exactly as before, nothing is said, and a tile
-   *    mounted a couple of seconds later tries again.
+   *    Simple's strip, anything that calls mount) fetches the manifest under its own key, which index.html gives
+   *    (<meta name="fm-pics">), then kit.js and the tiles (side by side, run in order), each under its OWN key, the first ten
+   *    hex of its sha256, which the manifest gives (#1253 clause 5, tools/fx-pics-stamp.py writes both): a release fetches only
+   *    the files it redrew, and sw.js keeps every copy this release's manifest still keys for offline (and drops the rest),
+   *    and answers one it cannot fetch with an older copy. Until they arrive, and whenever they cannot (offline before the
+   *    first load), every tile is the live render exactly as before, nothing is said, and a tile mounted a couple of seconds
+   *    later tries again. A tile file that cannot be had at all leaves only its own effects live.
    *  · BUILT ONLY ON SCREEN. A picture's make() (half a second for the heaviest) runs when a tile showing it comes on screen,
    *    never for the rows below the fold. A picture that hands back draw.step (a staged build, HARNESS.md) is built a slice
    *    per frame; its tiles keep the live frame they show until it is done.
@@ -1905,7 +1907,9 @@ window.FM = window.FM || {};
    *  · ONE CLOCK, ONLY WHAT IS ON SCREEN. One requestAnimationFrame loop draws each visible picture once per frame into its
    *    own 192² canvas (the live tiles' raster: SIZE × R) and copies it to every tile showing it. With more than 10 on screen
    *    each one draws every 2nd frame, above 24 every 3rd (the picture page's stride, which he has run on his phone). Off
-   *    screen (IntersectionObserver), with the menu closed (stopAll) or the tab hidden, nothing draws.
+   *    screen (IntersectionObserver), with the menu closed (stopAll) or the tab hidden, nothing draws, and nothing under an
+   *    open category, the favourites or a presets sheet once it has faded in (picCovered, #1253 clause 5), which moves again
+   *    once it is shown.
    *  · STILL. Under prefers-reduced-motion, and under _picsStill(true) (the suite's and any screenshot comparison's switch:
    *    the live tiles have none, they run on a wall-clock interval), a picture is drawn once at its `still` and never moves.
    *  · A PICTURE THAT THROWS is not shown: its effect falls back to the live tile and the id is listed in _pics().broken.
@@ -1949,6 +1953,17 @@ window.FM = window.FM || {};
   function picBuildTag() {
     const m = document.querySelector('meta[name="fm-build"]');
     return (m && String(m.getAttribute('content') || '').trim().replace(/^v/, '')) || '0';
+  }
+  /* #1253 clause 5: the manifest's own key, the first ten hex of its sha256 written as a thirteen-digit number (the shape of a
+     buster's number, so the release tools take a re-stamp for a re-numbering), from index.html's
+     <meta name="fm-pics" content="fx-pics/manifest.json?v=KEY"> (tools/fx-pics-stamp.py writes it). Under the build it was one
+     address for a whole release, so a stale copy of it, from a CDN or from another window's release, pinned the old keys until
+     the next one. A page that gives no key of that shape fetches it under the build, as before. sw.js's clean-up and the stamp
+     read the same line, and the suite holds the three to one key. */
+  function picManifestKey() {
+    const m = document.querySelector('meta[name="fm-pics"]');
+    const k = /\?v=(\d{13})$/.exec(m ? String(m.getAttribute('content') || '').trim() : '');
+    return k ? k[1] : picBuildTag();
   }
   function picReduced() { try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; } }
   function picStill() { return pic.still || picReduced(); }
@@ -2005,26 +2020,38 @@ window.FM = window.FM || {};
     pic.state = 'loading'; pic.error = ''; pic.failedFiles = [];
     let tiles = null;
     const fileOf = new Map();
-    pic.loadP = fetch(base + 'manifest.json?v=' + v)
+    pic.loadP = fetch(base + 'manifest.json?v=' + encodeURIComponent(picManifestKey()))
       .then(function (r) { if (!r.ok) throw new Error('manifest: HTTP ' + r.status); return r.json(); })
       .then(async function (man) {
         /* only plain tile names: the manifest is read, never trusted to name a path */
         const files = (man && Array.isArray(man.files) ? man.files : []).filter(function (f) { return /^tiles-[a-z0-9-]+\.js$/.test(String(f)); });
         if (!files.length) throw new Error('the manifest names no tile files');
+        /* #1253 CLAUSE 5: EACH FILE UNDER ITS OWN KEY. The build as every file's ?v= made each release fetch all ~1.6 MB again,
+           redrawn or not (and sw.js dropped every copy an older build had fetched). kit.js and each tile file are fetched under
+           the key the manifest gives them, the first ten hex of the file's sha256 (tools/fx-pics-stamp.py writes them, and the
+           test '1253 · clause 5 · each effect picture file' fails while one is stale), so a release fetches only what it
+           redrew and keeps the rest. Only a key of that shape is used: a file given none keeps the build, as before. */
+        const keys = (man && man.v && typeof man.v === 'object') ? man.v : {};
+        const key = function (f) { const k = Object.prototype.hasOwnProperty.call(keys, f) ? String(keys[f]) : ''; return /^[0-9a-f]{10}$/.test(k) ? k : v; };
         window.FX_TILES = [];
-        await picScript(base + 'kit.js?v=' + v);
+        await picScript(base + 'kit.js?v=' + key('kit.js'));
         const K = window.FXK;
         if (!K || typeof K.photoCover !== 'function') throw new Error('kit.js did not set up FXK');
         picPatchKit(K);
         let n0 = window.FX_TILES.length;
-        await picScripts(files.map(function (f) { return base + f + '?v=' + v; }), function (i, ok) {
+        await picScripts(files.map(function (f) { return base + f + '?v=' + key(f); }), function (i, ok) {
           if (!ok) { pic.failedFiles.push(files[i]); return; }
           window.FX_TILES.slice(n0).forEach(function (T) { fileOf.set(T, files[i]); });
           n0 = window.FX_TILES.length;
         });
-        /* one file missing is a failed load, not a partial one: the tiles a later file redrew would otherwise show the
-           older drawing he replaced (the cube of tiles-g4.js when tiles-h10.js is lost) */
-        if (pic.failedFiles.length) throw new Error('tile files did not load: ' + pic.failedFiles.join(', '));
+        /* #1253 clause 5 (round 3, 11 Dec): A FILE THAT CANNOT BE HAD NO LONGER FAILS THE SET. It used to, so that a tile a
+           later file redrew would never show the drawing he replaced, and offline one missing file then cost every picture
+           (0 of 290 shown, with all the others in the cache). sw.js answers a file it cannot fetch with the copy an older
+           release fetched (its old drawing) only when that copy was drawn for this same kit.js (round 4: never an older kit.js
+           under newer tile files, or the reverse; offline with this release's kit.js not held, it hands this page an older
+           manifest whole instead); with none, that file's effects keep their live tiles and every other picture shows, until
+           the next launch tries that file again. Its one cost: while a later file is missing, an effect it redrew shows the
+           earlier file's drawing (the cube of tiles-g4.js when tiles-h10.js is lost). _pics().failedFiles names them. */
         tiles = window.FX_TILES.slice();
         await K._preload();
       })
@@ -2045,8 +2072,10 @@ window.FM = window.FM || {};
           pic.byType.set(type, { id: id, type: type, T: T, file: fileOf.get(T) || '', draw: null, M: null, mctx: null,
             stillT: Number(T.still) || 0, lastT: null, wait: [], queued: false, broken: false, used: 0, building: false, steps: 0 });
         });
-        pic.state = pic.byType.size ? 'ready' : 'failed';
-        if (pic.state === 'ready') picUpgrade();
+        if (pic.byType.size) { pic.state = 'ready'; picUpgrade(); return; }
+        /* none to show (every file missing): a failed load, tried again a little later like any other */
+        pic.state = 'failed'; pic.failedAt = now();
+        pic.error = pic.failedFiles.length ? 'tile files did not load: ' + pic.failedFiles.join(', ') : 'no picture to show';
       })
       .catch(function (e) {
         if (gen !== pic.gen) return;
@@ -2294,20 +2323,51 @@ window.FM = window.FM || {};
     if (picRaf || !picVis.size || picStill() || document.hidden) return;
     picRaf = requestAnimationFrame(picFrame);
   }
+  /* #1253 CLAUSE 5: A PICTURE UNDER AN OPEN VIEW IS NOT DRAWN. The effects browsers (js/fx-browser.js, js/audio-fx-browser.js)
+     open a category, the favourites and a presets sheet as a .fxb-catview APPENDED to the browser, opaque over everything before
+     it: on a computer a panel over the whole list, on the phone's sheet the sheet itself. The observer cannot see that (it says
+     what is inside the viewport, not what is on top), so the list's pictures under the view went on moving every frame for
+     nobody. A tile is covered when, at some level of its ancestry, its parent ends with such views, one after another, and one
+     of them that comes after the branch the tile is in has come in: a view opened over the view it sits in covers it too, and
+     the view on top covers nothing. COME IN means its own animations have all finished: a view fades in over 0.2 to 0.24 s
+     (styles.css, fxb-fav-in and its kin) and the list shows through it until then, so it goes on moving there, and under
+     favourites still fading in, the category under them still covers the list. An element after the views that is not one (a
+     card over them) ends the run, and nothing at that level is covered. A few node reads a tile and no layout; a view's
+     animations are read once a frame (ins), only while one is open. Only drawing stops: a covered picture stays built (it is on
+     screen to picTrim), so Back shows it moving at once, and what is built is still the observer's rule, the same on the phone. */
+  let picCoveredN = 0;   // tiles on screen that the last frame left alone because a view covers them (_pics().covered)
+  function picCovered(cv, ins) {
+    for (let a = cv; a.parentNode; a = a.parentNode) {
+      for (let v = a.parentNode.lastElementChild; v && v !== a && v.classList.contains('fxb-catview'); v = v.previousElementSibling) {
+        let isIn = ins.get(v);
+        if (isIn === undefined) ins.set(v, isIn = picCameIn(v));
+        if (isIn) return true;
+      }
+    }
+    return false;
+  }
+  function picCameIn(v) {
+    return !v.getAnimations || v.getAnimations().every(function (an) { return an.playState === 'finished'; });
+  }
   function picFrame(ts) {
     picRaf = 0;
     if (picStill() || document.hidden) return;
     const w0 = now();
-    const groups = new Map();
+    const groups = new Map(), ins = new Map();   // ins: each open view this frame, and whether it has come in (picCovered)
+    let covered = 0;
     picVis.forEach(function (cv) {
       if (!cv.isConnected || !cv._fxPic || cv._fxPic !== cv._fxType) { picVis.delete(cv); if (picIO) picIO.unobserve(cv); return; }
       const P = pic.byType.get(cv._fxPic);
       if (!P || P.broken) return;
       if (!picReady(P)) { picQueueMake(P, cv); return; }   // not built, or still building: picMakePump's job, never this frame's
+      if (picCovered(cv, ins)) { covered++; return; }   // under an open view: nobody can see it move (#1253 clause 5)
       let g = groups.get(P); if (!g) groups.set(P, g = []);
       g.push(cv);
     });
-    if (!groups.size) return;   // rest: a mount, a finished make() or the observer wakes it
+    picCoveredN = covered;
+    /* rest: a mount, a finished make() or the observer wakes it. Not while a covered tile waits: the view going away is none of
+       those, so the loop keeps looking (a few node reads a tile, nothing drawn) until that tile is shown and moves again */
+    if (!groups.size) { if (covered) picRaf = requestAnimationFrame(picFrame); return; }
     if (!picT0) picT0 = ts;
     const t = (ts - picT0) / 1000 + 0.001, n = groups.size, stride = n > 24 ? 3 : n > 10 ? 2 : 1;
     picFrameN++;
@@ -2338,7 +2398,7 @@ window.FM = window.FM || {};
     if (picMakeRaf) { cancelAnimationFrame(picMakeRaf); picMakeRaf = 0; }
     picMakeQ.forEach(function (P) { P.queued = false; P.wait = []; });
     picMakeQ = [];
-    picVis.clear();
+    picVis.clear(); picCoveredN = 0;
     if (picIO) { picIO.disconnect(); picIO = null; }
     if (pic.state === 'failed') { pic.state = 'idle'; pic.loadP = null; }   // offline last time: the next menu tries again
   }
@@ -2356,7 +2416,7 @@ window.FM = window.FM || {};
     pic.byType.forEach(function (P) { ids.push({ id: P.id, type: P.type, file: P.file, made: picReady(P), building: !!P.building, steps: P.steps }); });
     return { state: pic.state, error: pic.error, base: pic.base, count: pic.byType.size, ids: ids, unmapped: pic.unmapped.slice(),
       held: pic.held.slice(), heldWhy: Object.assign({}, PIC_HELD), broken: Object.assign({}, pic.broken), failedFiles: pic.failedFiles.slice(),
-      made: pic.made, visible: picVis.size, animating: !!picRaf, still: picStill(), frames: picFrameN };
+      made: pic.made, visible: picVis.size, covered: picCoveredN, animating: !!picRaf, still: picStill(), frames: picFrameN };
   }
   function picBench(n) {
     const out = {};
@@ -2552,6 +2612,7 @@ window.FM = window.FM || {};
     /* #1253 seams (read-only except _picsStill / _picsReset, which the suite puts back): what the pictures are doing. */
     _pics: function () { return picInfo(); },
     _picsLoad: function () { return picLoad(); },
+    _picsManifestKey: function () { return picManifestKey(); },   // the key the next load fetches the manifest under
     _picTypeOf: function (id) { return PIC_ALIAS[id] || id; },
     /* The switch that holds every picture on its `still` frame (prefers-reduced-motion does the same): a measurement that
        compares pictures gets the same one every run. Returns the previous setting. */
