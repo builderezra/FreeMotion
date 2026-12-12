@@ -58,14 +58,25 @@ window.FM = window.FM || {};
   /* #1255 IM3 FILMSTRIP (1255-PICKS.md 3.7, "do im3"; boards inspector2/IM3-dark-phone, inspector3/IM3-light-phone): under the new
      look Mixing shows EVERY mode at once, one strip of pictures that scrolls sideways, each family a group with its name over it,
      and under the strip one row of the families' names that brings a family into view. Built only while the look is on (the
-     caller asks FM.newLook.on()), next to today's family rows, and the look's own stylesheet shows one or the other: the strip
-     on a phone, the rows on a computer (IM2 there is not built yet). Each picture is one drawing, the same for every mode: a sky,
-     a sun and hills, with a disc laid over them in that mode, or the nearest way a browser can draw it (the app's own compositor
-     draws the real one); Stencil and Punch Out cut the disc in or out instead. A tap picks the mode exactly as a family row's
-     does. Nothing here is the project's: the pictures are fixed drawings, never re-themed. */
+     caller asks FM.newLook.on()), next to today's family rows, and the look's own stylesheet shows the strip instead of them: every
+     family side by side on a phone, the one he chose beside the families' names on a computer (IM2, S70). A tap picks the mode
+     exactly as a family row's does.
+     #1332 and #1333 (MX4; "These icons seem to similar", "Like I can't tell what they do"): a mode has ONE picture, the same drawing
+     on both, drawn with the app's own blend and kept (js/blend-pictures.js: this page is built again after every pick and only puts
+     the kept picture back), a few words under its name, and after each family's name the layer it mixes in, small, and its rule.
+     Nothing here is the project's: the pictures are fixed drawings, never re-themed. */
+  /* #1333: a copied canvas is blank, so the pictures of a Mixing page would leave as empty boxes: they are drawn into the card's likeness
+     (fullGhostTake, below) from the page it was just taken of, once */
+  function likenessPictures(layer) {
+    const g = _fullGhost; if (layer || !g || g._fmPictures) return;
+    g._fmPictures = true;
+    const from = document.querySelectorAll('#inspector-panel:not(.insp-full-ghost) canvas');
+    g.querySelectorAll('canvas').forEach((d, i) => { try { if (from[i].width && from[i].height) d.getContext('2d').drawImage(from[i], 0, 0); } catch (e) {} });
+  }
   const BLEND_CSS = { 'lighter-color': 'lighten', 'linear-dodge': 'plus-lighter', add: 'plus-lighter', 'darker-color': 'darken', 'linear-burn': 'color-burn',
     'soft-overlay': 'soft-light', 'vivid-light': 'color-dodge', 'linear-light': 'hard-light', 'pin-light': 'hard-light', subtract: 'difference', divide: 'color-dodge' };
   function blendStrip(layer, cats, cur, activeCat) {
+    const pics = FM.blendPictures;
     const wrap = el('div', 'blend-film'), strip = el('div', 'blend-strip'), jump = el('div', 'blend-jump');
     strip.setAttribute('role', 'listbox'); strip.setAttribute('aria-label', 'Mixing modes');
     jump.setAttribute('role', 'group'); jump.setAttribute('aria-label', 'Jump to a family');
@@ -73,20 +84,26 @@ window.FM = window.FM || {};
     /* where the strip must be scrolled to so this family starts at its left edge, whatever is scrolled now */
     const leftOf = fg => Math.max(0, strip.scrollLeft + fg.getBoundingClientRect().left - strip.getBoundingClientRect().left - 4);
     cats.forEach(([name, modes]) => {
-      const single = modes.length === 1;
+      const single = modes.length === 1, rule = pics.rule(name);
       const fg = el('div', 'blend-fg' + (activeCat === name ? ' cur' : '')); fg.dataset.fam = name;   // S70 IM2: .cur is the family a computer shows
       const gl = el('span', 'blend-gl', single ? '' : name);
       if (!single) gl.dataset.n = modes.length + ' modes';   // S70 IM2: the family's head on a computer says how many modes it holds
       fg.appendChild(gl);
+      const gh = el('div', 'blend-gh'); fg.insertBefore(gh, gl); gh.appendChild(gl);   // #1333: a family's head, its name and its rule
+      if (rule) {   // #1333: the layer the family mixes in, small, and its rule; a screen reader hears the rule as the group's name
+        const say = el('span', 'blend-rule');
+        if (rule[0]) say.appendChild(el('span', 'blend-rl', rule[0]));
+        say.appendChild(document.createTextNode(rule[1]));
+        gh.append(pics.mark(name), say);
+        fg.setAttribute('role', 'group'); fg.setAttribute('aria-label', name + ': ' + rule.join(''));
+      }
       const row = el('div', 'blend-fgr');
       modes.forEach(([mode, label]) => {
-        const b = el('button', 'blend-ff' + (cur === mode ? ' on' : ''));
-        b.type = 'button'; b.title = label; b.dataset.mode = mode;
+        const b = el('button', 'blend-ff' + (cur === mode ? ' on' : '')), words = pics.words(mode);
+        b.type = 'button'; b.dataset.mode = mode;
         b.setAttribute('role', 'option'); b.setAttribute('aria-selected', cur === mode ? 'true' : 'false');
-        const fp = el('span', 'blend-fp'); fp.dataset.m = mode; fp.setAttribute('aria-hidden', 'true');
-        ['b-sky', 'b-sun', 'b-hills', 'b-disc'].forEach(c => fp.appendChild(el('i', c)));
-        fp.lastChild.style.mixBlendMode = BLEND_CSS[mode] || (/^mask-/.test(mode) ? 'normal' : mode);
-        b.appendChild(fp);
+        b.setAttribute('aria-label', words ? label + ', ' + words : label);
+        b.appendChild(pics.tile(mode));
         /* S70 IM2 (round 3, IM-REC-dark-desk .mt): a computer draws the board's swatch instead, the sunset, the ridge and the layer's disc
            blended over them (a stencil or a punch for the two masks), and a check badge on the chosen mode; a phone draws neither */
         const sw = el('span', 'blend-sw' + (mode === 'mask-include' ? ' stencil' : mode === 'mask-exclude' ? ' punch' : '')); sw.setAttribute('aria-hidden', 'true');
@@ -94,7 +111,9 @@ window.FM = window.FM || {};
         sw.lastChild.style.mixBlendMode = BLEND_CSS[mode] || (/^mask-/.test(mode) ? 'normal' : mode);
         b.appendChild(sw);
         if (cur === mode) { const ck = el('span', 'blend-ck'); ck.setAttribute('aria-hidden', 'true'); ck.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4 4L18.5 7.5"/></svg>'; b.appendChild(ck); }
+        sw.remove();   // #1332: one picture of a mode, the tile above. S70's lines stay as they are until the next Simple release (the lock, tools/_fu_gate.py), which takes the swatch's out
         b.appendChild(el('span', 'blend-fn', label));
+        if (words) b.appendChild(el('span', 'blend-fw', words));
         b.addEventListener('click', () => { layer.blendMode = mode; FM.requestRender(); FM.inspector.refresh(); commitH(); });
         if (cur === mode) curBtn = b;
         row.appendChild(b);
@@ -118,10 +137,16 @@ window.FM = window.FM || {};
       jump.appendChild(j);
     });
     wrap.append(strip, jump);
-    /* the chosen mode in view when the page opens (and after every pick, since a pick rebuilds the page) */
+    /* the chosen mode in view when the page opens (and after every pick, since a pick rebuilds the page): its family from the start, or
+       as far on as shows the chosen one whole (on a phone Add, Linear Burn and the last of Punch were out of view right after the tap
+       that picked them); and then the pictures that are not drawn yet, the ones in view first (#1333: never inside the tap that opens
+       the page) */
     requestAnimationFrame(() => {
-      if (!curBtn || !strip.isConnected || !strip.clientWidth) return;
-      strip.scrollLeft = leftOf(curBtn.closest('.blend-fg') || curBtn);
+      if (curBtn && strip.isConnected && strip.clientWidth) {
+        const start = leftOf(curBtn.closest('.blend-fg') || curBtn), whole = strip.scrollLeft + curBtn.getBoundingClientRect().right - strip.getBoundingClientRect().right + 8;
+        strip.scrollLeft = Math.max(start, whole);
+      }
+      pics.show(strip);
     });
     return wrap;
   }
@@ -1523,13 +1548,16 @@ window.FM = window.FM || {};
       let v = Math.max(-GLIDE_MAX_V, Math.min(GLIDE_MAX_V, isFinite(v0) ? v0 : 0));
       drag = null;
       if (Math.abs(v) < min) { settle(); return; }
-      let last = performance.now();
+      /* The frames' own clock, never performance.now(): the first frame after the release may carry a time BEFORE it, as one does that waited
+         behind a long frame. Counted from the release the friction became a push and the value ran the other way, to its end (v18.82's slow
+         sweep: a flick to the right left Size at its least). And a first step of 0 reads as a wall below, so it counts as one frame. */
+      let last = null;
       const step = (now) => {
         // The panel rebuilds constantly (refresh, category change, deselect), which detaches this
         // control while its glide is still in flight — and its closures would go on writing to the
         // old layer's property from something nobody can see. Die with the element.
         if (!node.isConnected) { raf = 0; settle(); return; }
-        const dt = Math.min(48, now - last); last = now;
+        const dt = last === null ? 1000 / 60 : Math.min(48, now - last); last = now;
         v *= Math.pow(GLIDE_FRICTION, dt / 16.67);               // the timeline's friction, from the shared constant
         const alive = applyDx(v * dt);
         if (alive && Math.abs(v) > GLIDE_STOP) raf = requestAnimationFrame(step);
@@ -1546,6 +1574,7 @@ window.FM = window.FM || {};
        queue 726). Stopping the frame loop is the fix; the settle is owed because the loop would have. */
     return { stop: stop, cancelDrag: () => { drag = null; if (raf) { stop(); settle(); } } };
   }
+  FM._attachGlide = attachGlide;   // #1331: the text editor's Size goes on after a flick with this same glide (js/text-edit.js sizeHand)
 
   /* A scrub gesture, held in its OWN coordinate instead of read back off the value it wrote.
    *
@@ -1846,13 +1875,17 @@ window.FM = window.FM || {};
     return isAudio === !!audio ? fx : null;
   }
 
+  // How many decimals a number on this step is written with (both rulers' rows below).
+  function fxDecimals(step) { return step >= 1 ? 0 : (step >= 0.1 ? 1 : (step >= 0.01 ? 2 : 3)); }
+
   // Signature control: the ruler scrubber + an editable value box.
   function fxScrubber(fx, p, layer, fxIdx) {
     const row = el('div', 'fx-scrub-row');
+    const U = FM.fxUnitOf(p);   // #1346: an amount is stored 0 to 1 and shown, and typed, in percent
     /* Decimals follow the step, and the third tier is not decoration: queue 559 takes the wipes to a
        0.005 step, and at 2dp every second value it can hold would render as the same number — a readout
-       that lies about what the slider is doing is worse than a coarse slider. */
-    const prec = p.step >= 1 ? 0 : (p.step >= 0.1 ? 1 : (p.step >= 0.01 ? 2 : 3));
+       that lies about what the slider is doing is worse than a coarse slider. (#1346: the step as it is shown, half a percent there.) */
+    const prec = fxDecimals(p.step * U.k);
     // An ABSENT param renders at the effect's own fallback — `legacy` where the schema declares one
     // (a param added to an existing effect keeps that effect's original hardcoded value), otherwise
     // the default. Same rule fxSegment already follows; a slider that displays a number the renderer
@@ -1901,10 +1934,10 @@ window.FM = window.FM || {};
        from offUntil or above. A slider's NOTE (queue 904, Tile Grid's "0 = same as columns") explains a special value under
        the row; this one has a word for it in the box instead, so it needs no line. */
     const gap = p.offUntil > 0 ? p.offUntil : 0;
-    const shown = v => (gap && v === 0 ? 'Off' : v.toFixed(prec) + (p.unit || ''));
+    const shown = v => (gap && v === 0 ? 'Off' : (v * U.k).toFixed(prec) + U.unit);
     const valBox = el('input', 'fx-scrub-val'); valBox.type = 'text'; valBox.setAttribute('aria-label', p.label || p.key); valBox.value = shown(read()); typeInBox(valBox, p.min);
-    function apply(v, commit) {
-      v = Math.max(p.min, Math.min(p.max, Math.round(v / p.step) * p.step));
+    function apply(v, commit, grid) {
+      v = Math.max(p.min, Math.min(p.max, grid ? Math.round(Math.round(v / grid) * grid * 1e6) / 1e6 : Math.round(v / p.step) * p.step));
       if (gap) v = offGapSnap(gap, v, null);   // a typed value; the ruler has already moved its own across (o.snap)
       FM.setProp(fx.params, p.key, v, FM.time);
       valBox.value = shown(v);
@@ -1921,7 +1954,9 @@ window.FM = window.FM || {};
     });
     valBox.addEventListener('change', () => {
       const v = (gap && /^\s*off\s*$/i.test(valBox.value)) ? 0 : parseFloat(valBox.value);
-      if (!isNaN(v)) { apply(v, true); strip._sync(read()); } else valBox.value = shown(read());
+      /* #1346: an amount is typed in percent, with its sign or without it (50 and 50% are both 0.5), and a whole percent is kept as
+         typed on a ruler of two-percent steps too: 25 is 25%, where the ruler's own step would make it 26% */
+      if (!isNaN(v)) { apply(v / U.k, true, p.percent ? Math.min(p.step, 1 / U.k) : 0); strip._sync(read()); } else valBox.value = shown(read());
     });
     valBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') valBox.blur(); });
     row.appendChild(strip); row.appendChild(valBox);
@@ -1962,7 +1997,9 @@ window.FM = window.FM || {};
     for (let i = 1; i < C.length - 1; i++) { const a = C[i], b = C[i + 1]; if (v <= b[0]) return a[1] + (b[1] - a[1]) * (v - a[0]) / (b[0] - a[0]); }
     return C[C.length - 1][1];
   }
-  /* the grid a slow drag lands on: a tenth of the step where the row has a unit and a whole step, else the row's own step */
+  /* the grid a slow drag lands on: a tenth of the step where the row has a unit and a whole step, else the row's own step (an amount
+     shown in percent, #1346, has no unit of its own and keeps its step, so a filter's Strength on its card is always a whole percent,
+     as the Filters tab writes it) */
   function m6rFine(p) { const s = +p.step; return (s >= 1 && p.unit) ? s / 10 : (s > 0 ? s : 1); }
   let _m6rWheelAt = -1e9, _m6rLatched = false;
   function m6rLatch() {   // the wheel latch: when a wheel last scrolled anything that is not a ruler (installed with the first ruler)
@@ -1979,20 +2016,21 @@ window.FM = window.FM || {};
     const step = +p.step > 0 ? +p.step : 1, fine = m6rFine(p);
     const q = +strip.dataset.q > 0 ? +strip.dataset.q : step;
     const unitPx = q / TICK;                                   // value per screen px at x1: the tape moves with the finger
-    const prec = step >= 1 ? 0 : (step >= 0.1 ? 1 : (step >= 0.01 ? 2 : 3));
+    const U = FM.fxUnitOf(p), uStep = step * U.k;              // #1346: every number in here is the stored one; what the row says is in U
+    const prec = fxDecimals(uStep);
     /* #1326 b, round 3 (the logger's call of 9 Dec): the box shows the decimals the slow drag reaches (its grid, `fine`: 299.9px on a
        whole step with a unit, a half on Crossover's 5 % step) and never more, so a value the drag cannot land on (between two
        keyframes, or one a followed row takes) shows rounded to them: -19.05dB as -19.1dB */
-    const dec = Math.max(prec, fine >= 1 ? 0 : (fine >= 0.1 ? 1 : (fine >= 0.01 ? 2 : 3)));
+    const dec = Math.max(prec, fxDecimals(fine * U.k));
     const gap = p.offUntil > 0 ? p.offUntil : 0;
     const fallback = p.legacy != null ? p.legacy : p.default;
     const followed = p.follows ? () => { const c = fx.params[p.follows]; const v = c == null ? NaN : FM.evalProp(c, FM.time); return isFinite(v) ? v * (p.followScale || 1) : fallback; } : null;
     const read = () => { const c = fx.params[p.key]; const v = FM.isAnimated(c) ? FM.evalProp(c, FM.time) : (typeof c === 'number' ? c : (followed ? followed() : fallback)); return (typeof v === 'number' && isFinite(v)) ? v : (p.min || 0); };
     const shown = v => {
-      const r = +v.toFixed(dec);
+      const r = +(v * U.k).toFixed(dec);
       if (gap && r === 0) return 'Off';
-      const off = Math.abs(r / step - Math.round(r / step)) > 1e-6;   // a tenth between two steps shows its decimal
-      return r.toFixed(off ? dec : prec) + (p.unit || '');
+      const off = Math.abs(r / uStep - Math.round(r / uStep)) > 1e-6;   // a tenth between two steps shows its decimal
+      return r.toFixed(off ? dec : prec) + U.unit;
     };
     const clampV = v => Math.max(p.min, Math.min(p.max, v));
     const snapTo = (v, grid) => Math.round(clampV(p.min + Math.round((v - p.min) / grid) * grid) * 1e6) / 1e6;
@@ -2231,7 +2269,7 @@ window.FM = window.FM || {};
     body.querySelectorAll(':scope > .fx-scrub-row.fx-m6r').forEach(r => { if (r._m6r) n = Math.max(n, r._m6r.widest.length); });
     if (n > 0) card.style.setProperty('--fx-m6r-ch', String(n));
   }
-  FM._m6r = { gain: m6rGain, fine: m6rFine, M6R: M6R };   // suite seam: the feel's numbers, read by the 1255 M6r tests
+  FM._m6r = { gain: m6rGain, fine: m6rFine, M6R: M6R };   // the feel's numbers: the text editor's Size drags by them (#1331, js/text-edit.js sizeHand), and the 1255 M6r tests read them
 
   /* #1326 a + #1325, AN OPEN EFFECT'S HEAD ON A COMPUTER (option A+C; the logger's call of 9 Dec, "It never breaks a word, keeps every
      control in its row and leaves no blank slot"). The Full editor's open effect on a computer (m6r3On: shapeIA2rOn's test, and the
@@ -2427,12 +2465,14 @@ window.FM = window.FM || {};
        and Twinkle is a slider, not a set of modes, so no single `liveWhen` value could say it. */
     /* DEAD AT ONE VALUE (#482 3.6 review): Bass at does nothing while Bass is 0 dB, and Bass cuts as well as boosts, so
        "above 0" would grey it under a cut, where it is the whole control. Judged over the keyframes like the rest. */
+    /* The level is said as its own control shows it (#1346): Shading runs from 0% to 100%, so its row waits for "above 0%", not "above 0". */
+    const U = FM.fxUnitOf(ctrl), said = v => U.unit === '%' ? +(v * U.k).toFixed(2) + '%' : v;
     if (p.deadAt !== undefined) {
       active = vals.every(v => Number(v) === Number(p.deadAt));
-      why = 'Not used when ' + ((ctrl && ctrl.label) || p.overriddenBy) + ' is ' + (p.deadAtText != null ? p.deadAtText : p.deadAt);
+      why = 'Not used when ' + ((ctrl && ctrl.label) || p.overriddenBy) + ' is ' + (p.deadAtText != null ? p.deadAtText : said(p.deadAt));
     } else if (p.liveAbove !== undefined) {
       active = vals.every(v => !(Number(v) > Number(p.liveAbove)));
-      why = 'Only used when ' + ((ctrl && ctrl.label) || p.overriddenBy) + ' is above ' + p.liveAbove;
+      why = 'Only used when ' + ((ctrl && ctrl.label) || p.overriddenBy) + ' is above ' + said(p.liveAbove);
     } else if (p.liveWhen !== undefined) {
       /* SEVERAL live values allowed (queue 904): Gradient Overlay's Angle steers Linear AND Conic and only Radial
          ignores it, which a single value could not say. */
@@ -2481,7 +2521,7 @@ window.FM = window.FM || {};
        Spread 100% (no blur is left), and a row takes one overriddenBy. `alsoGate` is the second, judged by the same rules. */
     if (!active && p.alsoGate && p.alsoGate.by) {
       const g = p.alsoGate, c2 = reg.params.find(q => q.key === g.by);
-      markOverridden(row, fx, { overriddenBy: g.by, deadAt: g.deadAt, deadAtText: g.deadAt !== undefined ? g.deadAt + ((c2 && c2.unit) || '') : undefined, liveAbove: g.liveAbove, liveWhen: g.liveWhen }, reg);   // 'Not used when Spread is 100%'
+      markOverridden(row, fx, { overriddenBy: g.by, deadAt: g.deadAt, deadAtText: g.deadAt !== undefined && FM.fxUnitOf(c2).unit !== '%' ? g.deadAt + ((c2 && c2.unit) || '') : undefined, liveAbove: g.liveAbove, liveWhen: g.liveWhen }, reg);   // 'Not used when Spread is 100%'
       return;
     }
     if (active) {
@@ -4146,7 +4186,8 @@ window.FM = window.FM || {};
     // alsoGate (#482 polish 8.5): Vocal Remove's Keep bass below is dead in Centre only AND while Keep Bass is 0.
     return { type: 'range', key: p.key, label: p.label, min: p.min, max: p.max, step: p.step, default: p.def, legacy: p.legacy, unit: p.unit, keyframable: p.keyframable,
       overriddenBy: p.overriddenBy || '', deadAt: p.deadAt, deadAtText: p.deadAtText, liveWhen: p.liveWhen, liveWhenText: p.liveWhenText, liveAbove: p.liveAbove, alsoGate: p.alsoGate,
-      offUntil: p.offUntil };   // batch 8 review: 0 = Off, nothing rests below this (Tempo, Keep bass centred)
+      offUntil: p.offUntil,   // batch 8 review: 0 = Off, nothing rests below this (Tempo, Keep bass centred)
+      percent: p.percent };   // #1346: an amount, shown in percent (FM.fxUnitOf)
   }
   /* A per-PARAM warning, shown only once the param is actually animated. Reverb's Size and Decay are the
      only two that carry one, and it is the warning Ezra asked for by name — *"if audio key frames break
@@ -8570,7 +8611,7 @@ window.FM = window.FM || {};
       const FAMILY = { add: 'Brighten' };
       const cur = layer.blendMode || 'normal';
       CATS.forEach(c => { const fam = FAMILY[cur]; if (fam === c[0] && !c[1].some(m => m[0] === cur)) c[1].push([cur, cur.charAt(0).toUpperCase() + cur.slice(1)]); });
-      const catOf = m => { const hit = CATS.find(c => c[1].some(x => x[0] === m)); return hit ? hit[0] : 'Normal'; };
+      const catOf = m => { const hit = CATS.find(c => c[1].some(x => x[0] === m)); return hit ? hit[0] : CATS[0][0]; };   // a mode on no list: the first family, Basic, so a computer always shows one
       const activeCat = catOf(cur);
       if (FM.newLook && FM.newLook.on && FM.newLook.on()) body.appendChild(blendStrip(layer, CATS, cur, activeCat));
       if (!FM._blendOpen) FM._blendOpen = {};
@@ -9639,6 +9680,7 @@ window.FM = window.FM || {};
       }
       /* #1255 S70 B, must-fix 7: the card's likeness, taken before its page is cleared, for the deselect's slide out */
       if (!layer && _fullOn && !_fullPress && fullWanted()) fullGhostTake(document.getElementById('inspector-panel'));
+      likenessPictures(layer);   // #1333: and its canvases' pixels, which a copy does not carry
       root.innerHTML = '';
       // The easing editor is the one sub-view that has to FIT rather than scroll — its graph shrinks
       // into whatever height is left (see #inspector-panel.insp-ease in styles.css). Cleared on every

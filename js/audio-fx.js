@@ -880,7 +880,10 @@ window.FM = window.FM || {};
   const SHAPE_WAVES = ['sine', 'tri', 'square', 'sawup', 'sawdown', 'random'];
   const SHAPE = () => CHOICE('shape', 'Shape', LFO_SHAPES, 0, { rebuild: true });
   function waveOf(inst, type) { return SHAPE_WAVES[staticOf(inst, type, 'shape')] || 'sine'; }
-  const MIX = def => P('mix', 'Mix', 0, 1, 0.01, def, '', true);
+  /* AN AMOUNT, SHOWN IN PERCENT (#1346, FM.fxUnitOf in js/fx-registry.js): 0 is none of it and 1 is all of it, so its box says 100%, as its
+   * hints always have. Marked here one by one, never guessed from a range; the number stored and played is still 0 to 1. */
+  const PCT = p => Object.assign(p, { percent: true });
+  const MIX = def => PCT(P('mix', 'Mix', 0, 1, 0.01, def, '', true));
   /* ═══ TEMPO SYNC (#482 polish 8.7) ══════════════════════════════════════════════════════════════════════════════════════
    * An echo that repeats on the beat, a tremolo that pulses in time: Tempo (BPM, 0 = off) and Note set the Echo's and the
    * Ping-Pong's Time, and the Tremolo's and the Auto-Pan's Rate, as (60 / BPM) × 4 × the note's share of a whole note
@@ -1119,7 +1122,7 @@ window.FM = window.FM || {};
       DEAD0(CHOICE('mains', 'Mains', [[50, '50 Hz'], [60, '60 Hz']], 50, { rebuild: true, note: '50 Hz in Australia, New Zealand, Europe and most of Asia; 60 Hz in North America.' }), 'amount'),
       DEAD0(P('harmonics', 'Harmonics', 1, HUM_MAX, 1, 4, '', false), 'amount'),
       DEAD0(Object.assign(P('width', 'Width', 0.5, 10, 0.5, 2, 'Hz', true), { note: 'How wide the cut is at the mains frequency. The 2nd harmonic is cut twice as wide, the 3rd three times: mains drifts that way.' }), 'amount'),
-      Object.assign(P('amount', 'Amount', 0, 1, 0.01, 1, '', true), { note: '50 % takes the hum 30 dB down, 100 % all of it.' }),
+      Object.assign(PCT(P('amount', 'Amount', 0, 1, 0.01, 1, '', true)), { note: '50 % takes the hum 30 dB down, 100 % all of it.' }),
     ],
     build: function (ctx, inst) {
       const s = shop(ctx), input = s.gain(1), out = s.gain(1);
@@ -1173,7 +1176,7 @@ window.FM = window.FM || {};
       P('lowcut', 'Low cut', 100, 1000, 1, 300, 'Hz', true),
       P('highcut', 'High cut', 1500, 8000, 10, 3400, 'Hz', true),
       P('grit', 'Grit', 0, 100, 1, 30, '', true),
-      P('noise', 'Noise', 0, 1, 0.01, 0, '', true),
+      PCT(P('noise', 'Noise', 0, 1, 0.01, 0, '', true)),
       TOGGLE('squelch', 'Squelch', 0, { rebuild: true, note: 'Walkie-talkie: the line goes silent between words, hiss and all, and opens again when you speak.' }),
       MIX(1),
     ],
@@ -1229,10 +1232,10 @@ window.FM = window.FM || {};
   DEFS.push({
     type: 'reverb', label: 'Reverb', category: 'space',
     params: [
-      P('size', 'Size', 0, 1, 0.01, 0.5, '', true), P('decay', 'Decay', 0.1, 8, 0.1, 2, 's', true),
+      PCT(P('size', 'Size', 0, 1, 0.01, 0.5, '', true)), P('decay', 'Decay', 0.1, 8, 0.1, 2, 's', true),
       /* #482 polish 9.8: how much darker the tail gets as it dies (DAMP_HZ above). Baked into the room, so not keyframable;
          moving it swaps the room as Size and Decay do. 0 is today's room. */
-      P('damping', 'Damping', 0, 1, 0.01, 0, '', false),
+      PCT(P('damping', 'Damping', 0, 1, 0.01, 0, '', false)),
       /* #482 polish 3.4, his #966 steer. The room could only be bigger or longer. Pre-delay holds the reverb back
          after the sound (a big hall answers late, and a voice stays clear in front of its own room); Tone takes
          the top off the reverb alone, Low cut its boom, and Width folds it from full stereo towards the middle.
@@ -1242,7 +1245,7 @@ window.FM = window.FM || {};
       P('predelay', 'Pre-delay', 0, 0.25, 0.001, 0, 's', true),
       P('highcut', 'Tone', 1000, 20000, 10, 20000, 'Hz', true),
       P('lowcut', 'Low cut', 20, 1000, 1, 20, 'Hz', true),
-      P('width', 'Width', 0, 1, 0.01, 1, '', true),
+      PCT(P('width', 'Width', 0, 1, 0.01, 1, '', true)),
       MIX(0.3),
     ],
     /* THE WARNING EZRA ASKED FOR LIVES ON THESE TWO, and only on these two. His answer on the six audio
@@ -1427,7 +1430,7 @@ window.FM = window.FM || {};
     type: 'delay', label: 'Echo / Delay', category: 'space',
     params: [
       SYNCED(P('time', 'Time', 0.01, 2, 0.01, 0.35, 's', true)), ...TEMPO('delay', 'time', 0.01, 2),   // Tempo, Note: #482 8.7
-      P('feedback', 'Feedback', 0, 0.9, 0.01, 0.35, '', true),
+      PCT(P('feedback', 'Feedback', 0, 0.9, 0.01, 0.35, '', true)),
       /* #482 polish 3.3, his #966 steer (*"this is the complex version we want as much choice as possible"*). Every
          repeat used to be a perfect copy of the one before, so a long Feedback piled up into a bright metallic smear.
          Tone and Low cut sit INSIDE the loop, so each trip round loses a little more top (or bottom) — the way a
@@ -1438,7 +1441,7 @@ window.FM = window.FM || {};
          pair, so a saved echo renders exactly as it did. */
       P('tone', 'Tone', 500, 20000, 10, 20000, 'Hz', true),
       P('lowcut', 'Low cut', 20, 1000, 1, 20, 'Hz', true),
-      P('wobble', 'Tape wobble', 0, 1, 0.01, 0, '', true),
+      PCT(P('wobble', 'Tape wobble', 0, 1, 0.01, 0, '', true)),
       MIX(0.35),
     ],
     build: function (ctx, inst) {
@@ -1483,7 +1486,7 @@ window.FM = window.FM || {};
   }, {
     type: 'pingpong', label: 'Ping-Pong Delay', category: 'space',
     params: [SYNCED(P('time', 'Time', 0.01, 1.5, 0.01, 0.3, 's', true)), ...TEMPO('pingpong', 'time', 0.01, 1.5),   // Tempo, Note: #482 8.7
-      P('feedback', 'Feedback', 0, 0.85, 0.01, 0.4, '', true),
+      PCT(P('feedback', 'Feedback', 0, 0.85, 0.01, 0.4, '', true)),
       /* #482 polish 8.3. Right-side timing stretches (or shortens) the right side's half of every bounce, so the echoes stop
          landing on an even left-right-left grid — at 1.5 the first right echo comes 2.5 × Time after the sound instead of
          2 ×. Tone takes the top off each side's line, so every bounce is darker than the one before (the Echo's Tone, 3.3);
@@ -1492,7 +1495,7 @@ window.FM = window.FM || {};
          changes how it rounds, the Pitch Shift lesson), Tone 20000 and Width 1 are bypass pairs. */
       P('offset', 'Right-side timing', 0.5, 2, 0.01, 1, '×', true),
       P('tone', 'Tone', 500, 20000, 10, 20000, 'Hz', true),
-      P('width', 'Width', 0, 1, 0.01, 1, '', true),
+      PCT(P('width', 'Width', 0, 1, 0.01, 1, '', true)),
       MIX(0.35)],
     build: function (ctx, inst) {
       const s = shop(ctx);
@@ -1645,7 +1648,7 @@ window.FM = window.FM || {};
     type: 'stereoizer', label: 'Stereoizer', category: 'space',
     desc: 'Makes a mono or narrow sound wide. The bass stays in the middle, and on one speaker it sounds just as it did.',
     params: [
-      P('amount', 'Amount', 0, 1, 0.01, 0.5, '', true),
+      PCT(P('amount', 'Amount', 0, 1, 0.01, 0.5, '', true)),
       P('delay', 'Delay', 1, 30, 0.5, 12, 'ms', true),
       TOGGLE('monoSafe', 'Mono-safe', 1, { note: 'On: on a phone’s one speaker, or anything else that plays in mono, it sounds exactly as it did. Off: the right side’s highs come a moment late instead — it can sound wider in headphones, but on one speaker some notes go hollow.' }),
       P('lowcut', 'Low cut', 20, 1000, 10, 150, 'Hz', true),
@@ -1694,7 +1697,7 @@ window.FM = window.FM || {};
   }, {
     type: 'autopan', label: 'Auto-Pan (8D)', category: 'space',
     params: [SYNCED(P('rate', 'Rate', 0.05, 8, 0.01, 0.4, 'Hz', true)), ...TEMPO('autopan', 'rate', 0.05, 8),   // Tempo, Note: #482 8.7
-      P('depth', 'Depth', 0, 1, 0.01, 1, '', true), SHAPE(),
+      PCT(P('depth', 'Depth', 0, 1, 0.01, 1, '', true)), SHAPE(),
       /* #482 polish 8.6. Centre moves the middle of the swing (−1 left … +1 right), so the sound can circle off to one side;
          the swing is clipped at the speaker it reaches. Realism is what makes "8D" sound like it goes round the head rather
          than from ear to ear: while the sound is behind, its top is taken off (two lowpasses dipping from 20 kHz to 4 kHz,
@@ -1703,7 +1706,7 @@ window.FM = window.FM || {};
          today's Auto-Pan: Centre 0 is the pan's own value, and Realism builds nothing until it is in use (rebuildIf, the
          Chorus Spread rule) — 20 kHz is not a lowpass that leaves a sound exactly alone. */
       P('centre', 'Centre', -1, 1, 0.01, 0, '', true),
-      Object.assign(P('realism', 'Realism', 0, 1, 0.01, 0, '', true), { rebuild: true, rebuildIf: inUse }),
+      Object.assign(PCT(P('realism', 'Realism', 0, 1, 0.01, 0, '', true)), { rebuild: true, rebuildIf: inUse }),
     ],
     build: function (ctx, inst) {
       const s = shop(ctx), wave = waveOf(inst, 'autopan');
@@ -2096,7 +2099,7 @@ window.FM = window.FM || {};
     type: 'tremolo', label: 'Tremolo', category: 'dyn',
     params: [
       SYNCED(P('rate', 'Rate', 0.1, 20, 0.1, 5, 'Hz', true)), ...TEMPO('tremolo', 'rate', 0.1, 20),   // Tempo, Note: #482 8.7
-      P('depth', 'Depth', 0, 1, 0.01, 0.7, '', true), SHAPE(),
+      PCT(P('depth', 'Depth', 0, 1, 0.01, 0.7, '', true)), SHAPE(),
       /* #482 polish 7.2. The right channel's swing runs this far round the cycle from the left's: at 180° one side dips while
          the other swells, so the sound rocks between the speakers instead of pulsing in the middle. A rebuild (an LFO's
          phase is set when it starts) and not keyframable; 0 (the default, every saved Tremolo) builds today's one carrier. */
@@ -2260,15 +2263,15 @@ window.FM = window.FM || {};
     },
   }, {
     type: 'lofi', label: 'Lo-Fi', category: 'char',
-    params: [P('amount', 'Amount', 0, 1, 0.01, 0.6, '', true),
+    params: [PCT(P('amount', 'Amount', 0, 1, 0.01, 0.6, '', true)),
       /* #482 polish 9.5, his #966 steer. A tape or a record is not only a narrow, crushed band: it WOBBLES and it HISSES.
          Wow is the slow drift in pitch of a stretched tape (a 0.5 Hz swing of ±2.5 ms × Wow on a short delay), Flutter the
          fast shiver of a worn capstan (8 Hz, ±0.25 ms × Flutter), Hiss a pink tape hiss above 2 kHz and Crackle a record's
          dust ticks — both seeded loops on scene time (pinkBuffer / crackleBuffer), mixed in after the crush so they are not
          crushed themselves. Every one is 0 by default, and 0 is today's Lo-Fi sample for sample: Wow and Flutter each sit in
          a bypass pair (x·1 + y·0), Hiss and Crackle are gains of 0 into the wet sum (x + 0). Keyframable, all four. */
-      P('wow', 'Wow', 0, 1, 0.01, 0, '', true), P('flutter', 'Flutter', 0, 1, 0.01, 0, '', true),
-      P('hiss', 'Hiss', 0, 1, 0.01, 0, '', true), P('crackle', 'Crackle', 0, 1, 0.01, 0, '', true),
+      PCT(P('wow', 'Wow', 0, 1, 0.01, 0, '', true)), PCT(P('flutter', 'Flutter', 0, 1, 0.01, 0, '', true)),
+      PCT(P('hiss', 'Hiss', 0, 1, 0.01, 0, '', true)), PCT(P('crackle', 'Crackle', 0, 1, 0.01, 0, '', true)),
       MIX(1)],
     build: function (ctx, inst) {
       const s = shop(ctx);
@@ -2341,7 +2344,7 @@ window.FM = window.FM || {};
   }, {
     type: 'chorus', label: 'Chorus', category: 'char',
     params: [
-      P('rate', 'Rate', 0.05, 5, 0.01, 0.8, 'Hz', true), P('depth', 'Depth', 0, 1, 0.01, 0.5, '', true), SHAPE(),
+      P('rate', 'Rate', 0.05, 5, 0.01, 0.8, 'Hz', true), PCT(P('depth', 'Depth', 0, 1, 0.01, 0.5, '', true)), SHAPE(),
       /* #482 polish 7.8. Voices is how many detuned copies sing together (1–6; 3 is today's three); Spread places them
          across the speakers — the first hard left, the last hard right at 1, the rest between — where today all three sit in
          the middle; Feedback sends each copy round again, a thicker, more metallic chorus. Feedback is a loop UNROLLED into
@@ -2350,8 +2353,8 @@ window.FM = window.FM || {};
          no stereo path at all — Spread is a rebuild across the line between 0 and in use (rebuildIf), because the spread
          path is stereo, and a mono Chorus turning stereo would change how an effect after it (a Pan) treats the sound. */
       Object.assign(P('voices', 'Voices', 1, 6, 1, 3, '', false), { rebuild: true }),
-      Object.assign(P('spread', 'Spread', 0, 1, 0.01, 0, '', true), { rebuild: true, rebuildIf: inUse }),
-      P('feedback', 'Feedback', 0, 0.6, 0.01, 0, '', true),
+      Object.assign(PCT(P('spread', 'Spread', 0, 1, 0.01, 0, '', true)), { rebuild: true, rebuildIf: inUse }),
+      PCT(P('feedback', 'Feedback', 0, 0.6, 0.01, 0, '', true)),
       MIX(0.5),
     ],
     build: function (ctx, inst) {
@@ -2419,7 +2422,7 @@ window.FM = window.FM || {};
     },
   }, {
     type: 'flanger', label: 'Flanger', category: 'char',
-    params: [P('rate', 'Rate', 0.05, 5, 0.01, 0.3, 'Hz', true), P('depth', 'Depth', 0, 1, 0.01, 0.6, '', true),
+    params: [P('rate', 'Rate', 0.05, 5, 0.01, 0.3, 'Hz', true), PCT(P('depth', 'Depth', 0, 1, 0.01, 0.6, '', true)),
       /* #482 polish 9.6, his #966 steer. The sweep always sat round 4 ms: Manual moves it (0.5–10 ms — low is a tight jet,
          high a slow, wide one), and Depth's swing scales with it, ±75 % of Manual at Depth 1 (today's 1–7 ms round 4), so
          it never reaches below 0. Feedback now runs −0.9…+0.9: below 0 every other echo comes back upside down, so the
@@ -2427,7 +2430,7 @@ window.FM = window.FM || {};
          far round the cycle from the left's (the Phaser's). Every default is today's Flanger: Manual 4 is the very 4 ms and a
          gain of exactly 1 on the swing, Feedback keeps its +0.5, and Stereo 0 builds today's one chain. */
       P('manual', 'Manual', 0.5, 10, 0.1, 4, 'ms', true),
-      P('feedback', 'Feedback', -0.9, 0.9, 0.01, 0.5, '', true), SHAPE(), MIX(0.5),
+      PCT(P('feedback', 'Feedback', -0.9, 0.9, 0.01, 0.5, '', true)), SHAPE(), MIX(0.5),
       Object.assign(P('stereo', 'Stereo phase', 0, 180, 5, 0, '°', false), { rebuild: true })],
     /* ═══ THE FEEDBACK CAME BACK ONE RENDER QUANTUM LATE (queue 986, hunt C16) ═══════════════════════════════
      * The feedback was a loop through the swept delay itself (d → fb → d). Web Audio only allows a cycle with a
@@ -2499,7 +2502,7 @@ window.FM = window.FM || {};
   }, {
     type: 'phaser', label: 'Phaser', category: 'char',
     params: [
-      P('rate', 'Rate', 0.05, 5, 0.01, 0.5, 'Hz', true), P('depth', 'Depth', 0, 1, 0.01, 0.7, '', true), P('feedback', 'Feedback', 0, 0.9, 0.01, 0.4, '', true), SHAPE(),
+      P('rate', 'Rate', 0.05, 5, 0.01, 0.5, 'Hz', true), PCT(P('depth', 'Depth', 0, 1, 0.01, 0.7, '', true)), PCT(P('feedback', 'Feedback', 0, 0.9, 0.01, 0.4, '', true)), SHAPE(),
       /* #482 polish 7.6. Stages is how many allpasses the sound goes through (each a 2nd-order allpass, so each adds one
          notch: 4 is today's four, 8 a denser, more liquid sweep, 2 a gentle one); Centre moves the whole sweep up or down
          (the four stages at 200–1600 Hz × Centre); Mix was welded at half and half — it is the depth of the notches, 0.5
@@ -2583,7 +2586,7 @@ window.FM = window.FM || {};
     },
   }, {
     type: 'vibrato', label: 'Vibrato', category: 'char',
-    params: [P('rate', 'Rate', 0.1, 12, 0.1, 5, 'Hz', true), P('depth', 'Depth', 0, 1, 0.01, 0.3, '', true), SHAPE()],
+    params: [P('rate', 'Rate', 0.1, 12, 0.1, 5, 'Hz', true), PCT(P('depth', 'Depth', 0, 1, 0.01, 0.3, '', true)), SHAPE()],
     build: function (ctx, inst) {
       const s = shop(ctx);
       const d = s.delay(0.05); d.delayTime.value = 0.005;   // 2–8 ms around a 5 ms centre, 100% wet
@@ -2666,7 +2669,7 @@ window.FM = window.FM || {};
          carrier it always did (nothing promises an engine plays a connected rate exactly like an unconnected one). */
       CHOICE('shape', 'Shape', [[0, 'Sine'], [1, 'Square'], [2, 'Triangle']], 0, { rebuild: true }),
       P('sweep', 'Sweep rate', 0, 5, 0.01, 0, 'Hz', true),
-      P('sweepdepth', 'Sweep depth', 0, 1, 0.01, 0, '', true),
+      PCT(P('sweepdepth', 'Sweep depth', 0, 1, 0.01, 0, '', true)),
       MIX(1),
     ],
     build: function (ctx, inst) {
@@ -2706,7 +2709,7 @@ window.FM = window.FM || {};
     },
   }, {
     type: 'vocalremove', label: 'Vocal Remove', category: 'char',
-    params: [P('amount', 'Amount', 0, 1, 0.01, 1, '', true), Object.assign(P('bassKeep', 'Keep Bass', 0, 1, 0.01, 1, '', true), { overriddenBy: 'mode', liveWhen: 0 }),
+    params: [PCT(P('amount', 'Amount', 0, 1, 0.01, 1, '', true)), Object.assign(PCT(P('bassKeep', 'Keep Bass', 0, 1, 0.01, 1, '', true)), { overriddenBy: 'mode', liveWhen: 0 }),
       /* #482 polish 8.5. Cancelling the centre takes the kick and the bass with the voice, so the build hands back the sum of
          the two sides under 180 Hz — Keep bass below moves that line (60–400 Hz: up to 400 keeps a bass guitar's body, a
          voice's lowest notes come back with it). Keep highs hands back the shared sound above 8 kHz the same way (cymbals and
@@ -2715,7 +2718,7 @@ window.FM = window.FM || {};
          default is today's Vocal Remove: 180 Hz is the line it always used, Keep highs 0 adds a gain of 0, Remove vocals
          is today's graph (Mode is a rebuild). In Centre only the three keep controls do nothing, and say so. */
       Object.assign(P('bassFreq', 'Keep bass below', 60, 400, 1, 180, 'Hz', true), { overriddenBy: 'mode', liveWhen: 0, alsoGate: { by: 'bassKeep', deadAt: 0 } }),
-      Object.assign(P('highKeep', 'Keep highs', 0, 1, 0.01, 0, '', true), { overriddenBy: 'mode', liveWhen: 0 }),
+      Object.assign(PCT(P('highKeep', 'Keep highs', 0, 1, 0.01, 0, '', true)), { overriddenBy: 'mode', liveWhen: 0 }),
       CHOICE('mode', 'Mode', [[0, 'Remove vocals'], [1, 'Centre only']], 0, { rebuild: true, note: 'Centre only is approximate: it keeps what both speakers share, which is mostly the voice, but also the bass and anything else mixed to the middle.' }),
     ],
     build: function (ctx, inst) {
@@ -3061,7 +3064,7 @@ window.FM = window.FM || {};
       CHOICE('pattern', 'Pattern', TG_PATTERNS, 3, { rebuild: true }),
       Object.assign(SYNCED(P('rate', 'Step rate', 0.5, 16, 0.1, 8, 'Hz', true)), { rebuild: true, rebuildIf: tgOctave }),   // steps a second; a pattern is 16 steps
       ...TG_TEMPO,
-      P('depth', 'Depth', 0, 1, 0.01, 1, '', true),
+      PCT(P('depth', 'Depth', 0, 1, 0.01, 1, '', true)),
       Object.assign(P('attack', 'Attack', 0.5, 50, 0.5, 2, 'ms', false), { rebuild: true }),
       Object.assign(P('release', 'Release', 0.5, 100, 0.5, 10, 'ms', false), { rebuild: true }),
       CHOICE('stutter', 'Stutter', TG_STUTTER, 0, { rebuild: true, note: 'Repeats a slice of the last beat of every bar.' }),

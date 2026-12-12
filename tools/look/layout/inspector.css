@@ -457,32 +457,36 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
 }
 
 /* IM3 on a phone: Mixing as one filmstrip of every mode, the families' names under it; on a computer IM2 (S70, the block after the
-   pictures) */
+   pictures).
+   #1333 (MX4): a family's name is followed by the layer it mixes in, 12 x 15 px, and its rule; they keep to the strip's left edge while
+   a family wider than the screen is swiped along. The words under the names take up to 26 px more, and at 390 x 844 the docked sheet
+   has 14 to give before the picture over it is at its least (js/mobile.js hugDock), so the strip stands 4 px under Opacity and 4 px
+   over the families' names where it stood 10 and 14. A mode's words always have two lines' room, so none is smaller to touch than it
+   was (135 px tall). */
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .blend-film) > .blend-cat { display: none; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-film { display: flex; flex-direction: column; gap: 10px; min-width: 0; margin: 10px 0 0; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-strip { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 14px; margin: 0 -4px; padding: 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-film { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin: 4px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-strip { display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 14px; margin: 0 -4px -4px; padding: 4px; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-strip::-webkit-scrollbar { display: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fg { flex: none; display: flex; flex-direction: column; gap: 7px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gh { position: sticky; left: 0; align-self: flex-start; display: flex; align-items: center; height: 12px; white-space: nowrap; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-gl { display: block; height: 12px; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .08em; text-transform: uppercase; color: var(--n-t3); white-space: nowrap; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fgr { display: flex; gap: 8px; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff { flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: 80px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t2); text-align: left; }
-}
-/* the pictures and names of the modes, the same on a phone (IM3) and a computer (IM2, S70) */
-@media all {
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp { position: relative; display: block; height: 100px; border-radius: 8px; overflow: hidden; isolation: isolate; background: #000; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > i { position: absolute; display: block; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-sky { inset: 0; background: linear-gradient(180deg, #2c3c64 0%, #7a587a 42%, #e08a5f 72%, #f2b06a 100%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-sun { left: 30%; top: 46%; width: 34%; aspect-ratio: 1; border-radius: 50%; background: #fcd99c; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-hills { left: 0; right: 0; bottom: 0; height: 44%; background: #1b1522; clip-path: polygon(0 40%, 30% 6%, 58% 44%, 82% 12%, 100% 34%, 100% 100%, 0 100%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp > .b-disc { left: 58%; top: 18%; width: 26%; aspect-ratio: 1; border-radius: 50%; background: #e2509a; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-include"] > :is(.b-sun, .b-hills, .b-disc) { display: none; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-include"] > .b-sky { -webkit-mask: radial-gradient(circle at 71% 31%, #000 0 13%, transparent 13.5%); mask: radial-gradient(circle at 71% 31%, #000 0 13%, transparent 13.5%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-exclude"] > .b-disc { display: none; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp[data-m="mask-exclude"] > .b-sky { -webkit-mask: radial-gradient(circle at 71% 31%, transparent 0 13%, #000 13.5%); mask: radial-gradient(circle at 71% 31%, transparent 0 13%, #000 13.5%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fn { display: block; min-height: 29px; font-size: 12px; font-weight: 500; line-height: 1.2; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gk { margin: 0 6px 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-rl { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fgr { display: flex; align-items: flex-start; gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff { flex: none; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; width: 80px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t2); text-align: left; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fw { min-height: 24px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fp { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-t1); }
+}
+/* the pictures, names and words of the modes, and a family's square and rule, the same on a phone (IM3) and a computer (IM2, S70).
+   #1332 and #1333: a mode has one picture, a canvas js/blend-pictures.js draws once at the size given here; until then its sky shows. */
+@media all {
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fp { flex: none; display: block; width: 100%; height: 100px; border-radius: 8px; background: linear-gradient(180deg, #2c3c64 0%, #7a587a 42%, #e08a5f 72%, #f2b06a 100%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fn { display: block; margin-top: 6px; font-size: 12px; font-weight: 500; line-height: 1.2; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-fw { display: block; margin-top: 2px; font-size: 11px; font-weight: 400; line-height: 12px; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fn { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gk { flex: none; display: block; width: 12px; height: 15px; border-radius: 3px; background: #161513; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-rule { font-size: 11px; font-weight: 400; line-height: 12px; color: var(--n-t2); }
 }
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump { display: flex; flex-wrap: nowrap; gap: 4px; overflow-x: auto; scrollbar-width: none; }
@@ -542,6 +546,22 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
     html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff:not(.on):hover { background: color-mix(in srgb, var(--n-t1) 6%, transparent); }
     html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button:not(.on):hover { background: color-mix(in srgb, var(--n-t1) 6%, transparent); color: var(--n-t1); }
   }
+}
+
+/* #1332 and #1333 ON A COMPUTER, over S70's block above, whose own lines stay as it wrote them until the next Simple release (the lock,
+   tools/_fu_gate.py): the phone's own picture drawn for this shape, 62 px high, where S70's swatch was (one drawing of a mode, not two:
+   js/inspector.js takes the swatch out), its words under its name; and under the chosen family's name and count the layer it mixes in,
+   20 x 25 px, with its whole rule */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gh { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gh > .blend-gl { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; height: 44px; font-size: 15px; font-weight: 600; line-height: 1; letter-spacing: 0; text-transform: none; color: var(--n-t1); white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gh > .blend-gl[data-n]::after { content: attr(data-n); margin: 0 4px 0 auto; font-size: 12.5px; font-weight: 500; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gh > :is(.blend-gk, .blend-rule) { margin-top: -8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gk { width: 20px; height: 25px; border-radius: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-rule { font-size: 12px; line-height: 1.2; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff { gap: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fp { display: block; height: 62px; border-radius: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fw { padding-left: 2px; }
 }
 
 /* IP2 on a phone: Position & scale with the numbers on top, the big pad, and the tools at the thumb in one well */

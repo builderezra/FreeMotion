@@ -106,10 +106,20 @@ window.FM = window.FM || {};
     }
 
     // Swipe a bottom sheet DOWN to dismiss it (follows the finger, then snaps closed past a threshold).
-    function makeSwipeDown(panel, grabEl, dismiss, getScrollEl) {
+    // keepsPull (#1328): the Add sheet alone passes it, for onTouchMove below; without it nothing here listens to touchmove.
+    function makeSwipeDown(panel, grabEl, dismiss, getScrollEl, keepsPull) {
       var startY = 0, startX = 0, lastY = 0, lastT = 0, vy = 0, active = false, claimed = false, pid = null, h = 0, hadAnim = false;
-      function atTop() { if (!getScrollEl) return true; var s = getScrollEl(); return !s || s.scrollTop <= 0; }
+      var grabbed = false, led = false, ledT = 0, downEl = null;   // #1328: led = the browser has taken the finger and the sheet follows its touches (onCancel, below); downEl = what that finger landed on
+      /* #1328: how far down a finger goes before it is a pull. A move kept from the browser costs the finger its tap on an iPhone, and a tap on
+         a tile may roll 7 or 8 px, so the Add sheet waits for more than 9: past about 10 the phone's own scroll begins and there is no tap
+         left to lose. The inspector keeps nothing from the browser, and its 6. */
+      var slip = keepsPull ? 9 : 6;
+      function atTop() { if (!getScrollEl) return true; var s = getScrollEl(); return !s || s.scrollTop <= (keepsPull ? 1 : 0); }   // #1328: on the Add sheet 1 px still counts, which rounding can leave
       function onDown(e) {
+        /* #1328: the sheet was following a touch the browser had taken (onCancel): a new finger ends that pull. And a first finger that lands
+           while another still counts as down means that one's end never came (a phone can lose it while a question is up), or no pull would
+           close the menu again until the app was loaded anew. */
+        if (led || (keepsPull && active && e.isPrimary)) settle(null, true);
         if (active) return;   // a swipe is already in progress — ignore a 2nd finger (it would steal pid/startY and stall/misfire the gesture)
         if (!isPhone() || !panel.classList.contains('open')) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -132,12 +142,12 @@ window.FM = window.FM || {};
         // drag that turns downward for the fine rate was taken by the sheet (and a flick deselected): it keeps its own drag too.
         if (!onGrab && e.target.closest && e.target.closest('.fx-m6r-hit')) return;
         if (!onGrab && e.target.closest && e.target.closest('.mt-trackpad, .mt-dial-ring, .mt-scrub, .mt-vbox-val, .fx-scrub, .fx-grip, .es-canvas, .ge-canvas, .cw-canvas, input, textarea, select')) return;
-        active = true; claimed = false; pid = e.pointerId;
+        active = true; claimed = false; pid = e.pointerId; grabbed = !!onGrab; downEl = e.target;
         startY = lastY = e.clientY; startX = e.clientX; lastT = e.timeStamp; vy = 0;
         h = panel.getBoundingClientRect().height || 1; panel._swiped = false;
       }
       function onMove(e) {
-        if (!active || e.pointerId !== pid) return;
+        if (!active || e.pointerId !== pid || closedUnder()) return;
         /* AN EFFECT REORDER OUTRANKS THE DISMISS (#686). The list above excludes `.fx-grip` at
            pointerdown, but a press-hold ANYWHERE on an effect row cannot be excluded there: the hold
            does not fire for 280ms, so at pointerdown this handler cannot know what the gesture will
@@ -147,23 +157,36 @@ window.FM = window.FM || {};
         var dy = e.clientY - startY, dx = e.clientX - startX;
         if (!claimed) {
           if (dy < -4) { active = false; return; }                 // upward → not a dismiss
-          if (dy > 6 && dy > Math.abs(dx)) {
-            claimed = true; panel.style.transition = 'none';
-            hadAnim = (getComputedStyle(panel).animationName || 'none') !== 'none';   // read BEFORE switching it off — see settle()
-            panel.style.animation = 'none';   // queue 773: the hinge keyframe (fill both) still OWNED transform after it ended, so the finger moved nothing — a claimed drag switches it off
-            try { panel.setPointerCapture(pid); } catch (_) {}
-          }
+          if (dy > slip && dy > Math.abs(dx)) claim();
           else return;
         }
         if (e.cancelable) e.preventDefault();
-        var now = e.timeStamp, ddt = now - lastT; if (ddt > 0) vy = (e.clientY - lastY) / ddt; lastY = e.clientY; lastT = now;
+        follow(e.clientY, e.timeStamp);
+      }
+      /* #1328: something else can close the menu while a finger pulls it: an import lands and its layer's panel opens, a second finger taps the
+         canvas. The sheet is that close's from then on, and every close takes its own marks off it again; the finger lets go, or its next
+         move would draw the closed menu under it over whatever had opened. */
+      function closedUnder() {
+        if (!keepsPull || panel.classList.contains('open')) return false;
+        active = claimed = led = hadAnim = false; clearTimeout(ledT);
+        try { panel.releasePointerCapture(pid); } catch (_) {}
+        return true;
+      }
+      function claim() {
+        claimed = true; panel.style.transition = 'none';
+        hadAnim = panel.style.animationName === 'none' || (getComputedStyle(panel).animationName || 'none') !== 'none';   // read BEFORE switching it off — see settle(); 'none' on the sheet itself = an earlier short pull switched it off
+        panel.style.animation = 'none';   // queue 773: the hinge keyframe (fill both) still OWNED transform after it ended, so the finger moved nothing — a claimed drag switches it off
+        try { panel.setPointerCapture(pid); } catch (_) {}
+      }
+      function follow(y, now) {
+        var ddt = now - lastT; if (ddt > 0) vy = (y - lastY) / ddt; lastY = y; lastT = now;
         /* #1243 F9 (review R4): from where the sheet RESTS. The small Filters sheet rests lowered by --insp-drop (styles.css), and an
            inline translateY(dy) alone replaced that, so a pull down first jumped the sheet UP by the drop. No other sheet sets it (0). */
-        panel.style.transform = 'translateY(calc(var(--insp-drop, 0px) + ' + Math.max(0, dy) + 'px))';
+        panel.style.transform = 'translateY(calc(var(--insp-drop, 0px) + ' + Math.max(0, y - startY) + 'px))';
       }
       function settle(e, aborted) {
-        if (!active || (e && e.pointerId !== pid)) return;
-        var wasClaimed = claimed; active = false; claimed = false;
+        if (!active || (e && e.pointerId !== pid) || closedUnder()) return;
+        var wasClaimed = claimed; active = false; claimed = false; led = false; clearTimeout(ledT);
         try { panel.releasePointerCapture(pid); } catch (_) {}
         panel.style.transition = '';
         panel.style.transform = '';   // queue 773: hands transform back once the finger is off
@@ -178,17 +201,64 @@ window.FM = window.FM || {};
            It is not needed back: with the keyframe off, `.open`'s own rule already rests the sheet at
            translateY(0). openAdd() clears it before the next opening, so every real opening still swings.
            A panel with no animation running when the drag began (the inspector sheet, or any sheet with
-           reduced motion on) has nothing to replay and is handed back exactly as before. */
-        if (!hadAnim) panel.style.animation = '';
+           reduced motion on) has nothing to replay and is handed back exactly as before.
+           Only a drag that switched it off hands anything back (found in #1328's lane): this line used to run after a plain
+           tap too, and a second short pull read the first one's own `none` as no animation, so after one short pull the next
+           tap on a tab, or the next short pull, swung the open sheet up from below the screen again. */
+        if (wasClaimed && !hadAnim) panel.style.animation = '';
         hadAnim = false;
         if (!wasClaimed || aborted) return;   // pointercancel = the OS stole the gesture → snap back, NEVER dismiss/deselect
         panel._swiped = true;
         if ((lastY - startY) > 0.33 * h || vy > 0.5) dismiss(Math.max(0, lastY - startY));      // far enough OR fast flick → close — from where the finger left it (queue 773)
       }
+      /* #1328, his words: "when you swipe down it doesn't close it anymore so you can't just quickly swipe down to close it … because
+         now since it's like a menu that you can slide up and down". A box that scrolls makes a pull down the BROWSER's: it takes the
+         finger for its own scroll, even with the box already at its top, and cancels the pointer, which settle() answers by putting
+         the sheet back. preventDefault on a pointermove cannot stop that. Only a touchmove can, from a listener that is not passive
+         and is there before the finger lands, and on an iPhone only until the scroll has begun (about 10 px). So the move that makes
+         the pull this sheet's (onMove's own rule: past 9 px, more down than across) is kept from the browser, and so is every move
+         after it. Everything else stays the browser's: a move up scrolls the box, a move across turns Shape's pages, a tap that rolls
+         a few pixels is still a tap, a second finger beside the first is its own business, and a pull that began with the box
+         scrolled, or on a control that owns its drag, was never `active` (onDown). With no such box (getScrollEl() is null: today's
+         pages, the new look off) the browser keeps every move, as it always has. */
+      function onTouchMove(e) {
+        if (led) { lead(e); return; }
+        if (!active || !e.cancelable || !getScrollEl()) return;
+        if (!claimed) {
+          var f = e.touches.length === 1 ? e.touches[0] : null, dy = f ? f.clientY - startY : 0;
+          if (!(dy > slip && dy > Math.abs(f.clientX - startX))) return;
+        }
+        e.preventDefault();
+      }
+      /* …AND WHEN THE PHONE IS FIRST. On an iPhone the scroll begins by itself at about 10 px, and a quick finger, the one his words are
+         about, goes from under 9 px to over 10 between two moves: nothing was kept yet, so the phone takes the finger and the pointer
+         is cancelled, which used to put the sheet back. But its touches still come, only they can no longer be kept, and the box is at its
+         top, so the phone's own scroll has nothing to show. So the sheet follows the touches to the end of that pull, and they close it by
+         the same rule. The first of them says which way the finger goes: up or across, it was the box's scroll or Shape's pages, and the
+         sheet stays. A second finger puts it back, as does a touch the phone ends itself. A finger held still sends nothing, and the sheet
+         stays under it for as long as it is held; but a touch whose tile has left the page (the menu drew itself again under it) cannot be
+         heard here any more, its end included, so then the sheet is put back within a second. */
+      function onCancel(e) {
+        if (!keepsPull || !active || led || e.pointerId !== pid || e.pointerType === 'mouse' || !getScrollEl() || !(grabbed || atTop())) { settle(e, true); return; }
+        led = true; ledSoon();
+      }
+      function ledSoon() {
+        clearTimeout(ledT);
+        ledT = setTimeout(function () { if (!led || closedUnder()) return; if (downEl && downEl.isConnected) ledSoon(); else settle(null, true); }, 1000);
+      }
+      function lead(e) {
+        if (closedUnder()) return;
+        var f = e.touches.length === 1 ? e.touches[0] : null, dy = f ? f.clientY - startY : 0;
+        if (!f || !(claimed || (dy > 6 && dy > Math.abs(f.clientX - startX)))) { settle(null, true); return; }
+        if (!claimed) claim();
+        follow(f.clientY, e.timeStamp); ledSoon();
+      }
       panel.addEventListener('pointerdown', onDown);
+      if (keepsPull) panel.addEventListener('touchmove', onTouchMove, { passive: false });
+      if (keepsPull) ['touchend', 'touchcancel'].forEach(function (t) { panel.addEventListener(t, function () { if (led) settle(null, t === 'touchcancel'); }, { passive: true }); });
       window.addEventListener('pointermove', onMove, { passive: false });
       window.addEventListener('pointerup', settle);
-      window.addEventListener('pointercancel', e => settle(e, true));
+      window.addEventListener('pointercancel', onCancel);
     }
 
     btn.addEventListener('click', toggle);
@@ -768,8 +838,9 @@ window.FM = window.FM || {};
        for the PC inspector and a listener added there would leak one per re-render. The menu remembers
        its tab and page, so a redraw returns to where you were — only the CONTENT is re-derived. */
     /* #1243 F5 — "an animation to close… the add layer on the complex editor whenever you actually add something… takes so
-       long… instantly disappears and shows you your thing". A tile that ADDS closes the sheet at once (closeAddNow, below);
-       every dismissal (the grab, a swipe, the +, onClose) keeps the animation it has (queue 773, #1084). */
+       long… instantly disappears and shows you your thing". A tile that ADDS closes the sheet at once (closeAddNow, below), and
+       since #1328 so does every TAP that closes it: outside it (js/app.js), its grab line, the +. A SWIPE still slides it down from
+       the finger (queue 773), and so does whatever closes it without a tap: a panel rising over it, the window gone wide, onClose. */
     var addOpts = { variant: 'sheet', onAfterAdd: function () { closeAddNow(); }, onClose: closeAdd };
     function redrawAdd() { if (addGrid && FM.addMenu) FM.addMenu.render(addGrid, addOpts); }
     /* Publish the canvas's bottom edge as the sheet's top (queue 404). Measured rather than derived from
@@ -802,7 +873,8 @@ window.FM = window.FM || {};
        becomes the edge of the growing shape, so no lap runs round the rim on top of it (timeline.js skips menuRim).
        CLOSE (the plan: "the same shape in reverse, back to the point"): the circle runs back to the tap point at 80% of
        the time, contents gone by 40%, with the sheet held where it rests; then it is moved off the screen BEFORE the clip is
-       dropped, so no frame shows the whole sheet. A swipe down still slides it away from where the finger left it (#773).
+       dropped, so no frame shows the whole sheet. (#1328: a TAP no longer closes it this way, it is gone at once, closeAddNow;
+       this is the close of whatever is not a tap.) A swipe down still slides it away from where the finger left it (#773).
        Everything here is numbers: nothing user-supplied reaches any markup. */
     var GROW_MS = 260;                                   // his pick, a at 260 ms (7 Oct; shown 260 and 340, did not object)
     var GROW_EASE = 'cubic-bezier(.3,.55,.3,1)';         // the prototype's open
@@ -934,8 +1006,8 @@ window.FM = window.FM || {};
        - THE MENU'S CONTENTS FADE IN ONCE, over the last 40%.
        - CLOSE IS THE SAME ANIMATION OBJECTS PLAYED BACKWARDS (reverse()), so the curve is identical both ways and nothing
          toggles: the contents go first, then the shape shrinks back onto the row — onto where the row is NOW (a pick adds a
-         layer and the rebuilt timeline moves the row a slot), the same objects re-aimed with setKeyframes first. A swipe down
-         still slides it away from the finger (#773), as the circle's does.
+         layer and the rebuilt timeline moves the row a slot), the same objects re-aimed with setKeyframes first. (#1328: not on
+         a tap, which closes it at once, as the circle's note says.) A swipe down still slides it away from the finger (#773).
        Everything that holds it (fill: both) is cancelled by endStretch, which every way out runs. Everything here is numbers,
        colours the page computed, or a clone of the app's own row; nothing user-supplied reaches any markup. */
     var STRETCH_MS = 300;   // his speed for b: D4b was sent at 300 and 380 ms, 300 recommended (7 Oct). Change this one number.
@@ -1244,6 +1316,7 @@ window.FM = window.FM || {};
       // queue 690: a swipe that snapped back left the hinge switched off (makeSwipeDown settle), so this opening swings
       // again. Only when it is not ALREADY open — clearing it on an open sheet would replay the swing, the bug itself.
       if (!addSheet.classList.contains('open')) addSheet.style.animation = '';
+      addSheet._swiped = false;   // #1328: a swipe that closed it left this for a click right after it. A key's or a screen reader's press on the grab line has no finger down before it, and its first one did nothing
       if (grow) addSheet.classList.add('add-grow');   // queue 1084: BEFORE .open — no style pass may see .open without it, or the swing starts
       addSheet.classList.add('open'); document.body.classList.add('add-open');
       if (grow && opts.from === 'row') stretchAdd(opts.row); else if (grow) growAdd(opts.origin);   // queue 1084: b from the slim row, a from a point
@@ -1254,7 +1327,10 @@ window.FM = window.FM || {};
        from a value an animation was holding — so the sheet cut to nothing (measured: translateY 404px on the very first
        frame after the tap). And a swipe's release cleared the finger's offset first, snapping the sheet back to the top.
        So: hold the sheet where it is — the finger's offset, or the top — with the motion off and the hinge gone, commit
-       that frame, and release it one frame later so the base rule's translateY(100%) + .22s transition carry it down. */
+       that frame, and release it one frame later so the base rule's translateY(100%) + .22s transition carry it down.
+       #1328, his newer words (9 Dec), for the TAP half: "if you tap on the screen to close it it does a closing animation which I
+       think would be better without because it's way too slow". So a tap closes it through closeAddNow, below, and this is the close
+       of a swipe, and of the callers that are not a tap on it (addOpts, above, names them). */
     function closeAdd(fromY) {
       if (!addSheet.classList.contains('open')) { document.body.classList.remove('add-open'); return; }
       /* queue 1084: a menu that grew from a tap closes as the same circle back to that point — unless a finger swiped it
@@ -1285,10 +1361,11 @@ window.FM = window.FM || {};
         addSheet._closeTimer = setTimeout(done, 400);
       });
     }
-    /* #1243 F5: GONE IN ONE FRAME after something was added — no circle back to the tap, no stretch back onto the row, no
-       slide. Every trace of an open animation goes first (endGrow / endStretch: the clip, the dim, the skin, the edge, the
-       rings), then the sheet is put off the screen with its motion switched off, that frame is committed, and the motion is
-       handed back a frame later so the NEXT open slides as it always has. No `.closing` linger: nothing is moving. */
+    /* #1243 F5: GONE IN ONE FRAME after something was added, and since #1328 on any tap that closes it (outside it, its grab
+       line, the +): no circle back to the tap, no stretch back onto the row, no slide. Every trace of an open animation goes
+       first (endGrow / endStretch: the clip, the dim, the skin, the edge, the rings), then the sheet is put off the screen with
+       its motion switched off, that frame is committed, and the motion is handed back a frame later so the NEXT open slides as
+       it always has. No `.closing` linger: nothing is moving. */
     function closeAddNow() {
       if (!addSheet) return;
       if (addSheet._closeTimer) { clearTimeout(addSheet._closeTimer); addSheet._closeTimer = 0; }
@@ -1305,12 +1382,15 @@ window.FM = window.FM || {};
       });
     }
     FM._addSheetClose = closeAdd;   // suite seam (queue 773)
-    if (addFab) addFab.addEventListener('click', function () { addSheet.classList.contains('open') ? closeAdd() : openAdd(); });
-    if (addGrab) addGrab.addEventListener('click', function () { if (addSheet._swiped) { addSheet._swiped = false; return; } closeAdd(); });
+    // #1328: a tap closes it at once, on the + and on the grab line (a click that ends a swipe on the grab line is the swipe's, not a tap)
+    if (addFab) addFab.addEventListener('click', function () { addSheet.classList.contains('open') ? closeAddNow() : openAdd(); });
+    if (addGrab) addGrab.addEventListener('click', function () { if (addSheet._swiped) { addSheet._swiped = false; return; } closeAddNow(); });
     /* #1255 A2r: under the new look the sheet's groups scroll up and down (js/addmenu.js, .addmenu-body--groups), so a finger that
        pulls down while they are scrolled scrolls them back first, and only once they are at their top does a pull close the sheet
-       (the grab line always does). With today's pages there are no groups, so the pull closes it from anywhere, as before. */
-    if (addSheet) makeSwipeDown(addSheet, addGrab, closeAdd, function () { return addSheet.querySelector('.addmenu-body--groups'); });
+       (the grab line always does). With today's pages there are no groups, so the pull closes it from anywhere, as before.
+       #1328: the box read is the look's whole body, so Shape's pages are in it too (a short phone's body is shorter than they are,
+       and scrolls), and `true` keeps the pull from the browser's own scroll of that box (onTouchMove in makeSwipeDown). */
+    if (addSheet) makeSwipeDown(addSheet, addGrab, closeAdd, function () { return addSheet.querySelector('.addmenu--a2r .addmenu-body'); }, true);
 
     // The Add sheet now hosts the shared Add menu (same component the PC inspector uses when
     // nothing is selected). Tabs open a sub-section; the quick-add rail adds instantly; X closes.
@@ -1328,6 +1408,7 @@ window.FM = window.FM || {};
       /* Simple's More only (js/simple-tools.js openPanel): a deliberate ask for the panel undoes an earlier swipe-away of it, which
          otherwise held for that selection and left More dead (980 review finding 20). Full never calls it. */
       unlatch: function () { userClosed = false; } };
+    FM.mobile.closeAddNow = closeAddNow;   // #1328: the tap outside the menu (js/app.js); on its own line, as the lock reads who wrote the list above (tools/_fu_gate.py)
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

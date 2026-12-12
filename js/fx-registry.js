@@ -358,11 +358,14 @@ window.FM = window.FM || {};
         /* `ovrText` (#1175, ASCII Art's Picture brightness): the greyed note's whole sentence, said in place of the one
            markOverridden builds. Only set where declared, on the row just made for it, so every other row is the object it was. */
         if (pp.ovrText && out.length && out[out.length - 1].key === pp.key) out[out.length - 1].ovrText = pp.ovrText;
+        // `percent` (#1346, FM.fxUnitOf below): an amount stored 0 to 1 and shown in percent. Only set where declared, as ovrText is.
+        if (pp.percent && out.length && out[out.length - 1].key === pp.key) out[out.length - 1].percent = true;
       });
     } else if (def.options) {
       out.push({ key: def.param, label: def.label, type: 'segment', options: normOptions(def.options), default: def.def, legacy: def.legacy, keyframable: false });
     } else if (def.param) {
       out.push({ key: def.param, label: def.label, type: 'range', min: def.min, max: def.max, step: def.step, default: def.def, unit: def.unit || '', keyframable: true });
+      if (def.percent) out[out.length - 1].percent = true;   // #1346, as a row of `params`
     }
     // a source-layer picker (Displacement Map): stores another layer's id. First in the list so it
     // reads top-down "pick a map, then how much". Value is a plain string id — persists (no leading _).
@@ -880,6 +883,15 @@ window.FM = window.FM || {};
   FM.FX_CATEGORIES = CATEGORY_ORDER
     .filter(key => Object.keys(REG).some(t => REG[t].category === key && !REG[t].hidden))
     .map(key => ({ key: key, label: CATEGORY_LABELS[key] || key }));
+
+  /* ONE UNIT FOR AN AMOUNT (#1346). His words: "Units mismatch: Candy Strength shows 50% in Filters tab but 0.50 on the effect card;
+     Pitch Shift Mix shows 1.00 while its tip says 100%." A setting whose 0 is none of a thing and whose 1 is all of it says so in its
+     own definition, `percent: true` (js/compositor.js, js/audio-fx.js), and whatever prints its number, or reads one he types, asks
+     here: the number shown is `k` times the stored one, then `unit`. What is stored is as it was, 0.5, in the project, its keyframes,
+     the renderer and the AI; a ruler's own arithmetic stays in stored numbers and only what it says is in percent.
+     Marked one by one and never guessed from the range: a place (Tilt Shift's Focus X), a place in a cycle (Strobe's Offset) and a
+     level of brightness (Threshold's Level) run 0 to 1 too and are not amounts, while an Echo's Feedback is one and stops at 0.9. */
+  FM.fxUnitOf = function (p) { return p && p.percent ? { k: 100, unit: '%' } : { k: 1, unit: (p && p.unit) || '' }; };
 
   FM.fxRegistry = {
     get: function (id) { return REG[id] || null; },

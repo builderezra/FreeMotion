@@ -109,8 +109,8 @@ Commands and release gates are in [CLAUDE.md](../CLAUDE.md); shared fixtures in 
 - **Orphaned `fm-cdp-` browsers poison isolated runs** on a tree whose full suite is green; the symptom is app-state nonsense.
   Check `ps -eo command | grep -c '[f]m-cdp'` and `pgrep -f _cdp.py`; orphans and no live `_cdp.py` → `pkill -9 -f 'fm-cdp-'`,
   remove `$TMPDIR/fm-cdp-*`, re-run. Do not touch the code.
-- **Green alone, red in a full pass is usually inherited state** (`FM.time` clamped by an earlier project, a stale `#tl-inner`,
-  a transport row torn down by `atPhoneWidth` — `refreshAll` rebuilds it, resize does not): set or refresh what the test
+- **Green alone, red in a full pass is usually inherited state** (`FM.time` clamped by an earlier project, a stale `#tl-inner`;
+  since #1346 the PC transport row is built and taken down a frame after a resize crosses 701 px): set or refresh what the test
   measures, and prove it by planting the bad state (`FM.time = 999`). An early press is a setup miss like a late one (947).
 - **A guard on a door every test walks through changes what every later test pays** (#1187's ask-on-switch hung 921 S2/S3 on
   an earlier test's unstorable fake clip): slice `921 S0/S2/S3/S6` and a wide neighbourhood in suite order before shipping one.

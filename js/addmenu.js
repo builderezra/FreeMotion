@@ -435,19 +435,10 @@ window.FM = window.FM || {};
            canvas already said "click Import media" (index.html) about a button called "Import"; now they agree.
            BY_LABEL below is keyed by this exact text. The icon is importIcon() above — shared with Import audio. */
         { label: 'Import media', icon: importIcon('fm-ic-imp'), add: fileImport },
-        /* SAMPLE CLIP — a real clapperboard (queue 543). Ezra: "fix up the sample clip icon because
-           the lines are going through it", and he was describing the geometry exactly. The old art was
-           `rect x=4 w=16` with `M4 9.5h16` across it and two ticks starting at `y=5`: the crossbar ran
-           from x=4 to x=20, which IS the rect's left and right edge, and the ticks began ON the top
-           edge. ico() sets stroke-linecap="round", so every one of those ends grew another 0.9px past
-           the border — three lines poking out of the box. It was never the drawing, it was the
-           endpoints, which is why it looked like something was overlapping it.
-           Now the slate is its own tilted panel above the body, so there is no line that has to stop
-           exactly on a border to look right — the shape cannot come back. */
-        { label: 'Sample clip', icon: ico(
-          '<rect x="3.5" y="9.6" width="17" height="9.9" rx="1.6"/>'
-          + '<path d="M3.9 6.6 18.7 4.5a1 1 0 0 1 1.1.85l.3 2.1a1 1 0 0 1-.85 1.13L4.6 10.7a1 1 0 0 1-1.13-.85l-.3-2.1a1 1 0 0 1 .85-1.13Z"/>'
-          + '<path d="M4.4 9.6 6.9 6.1M10.1 9.6l2.5-3.5M15.8 9.6l2.5-3.5"/>'), add: function () { FM.addSampleClip && FM.addSampleClip(); } },
+        /* NO SAMPLE CLIP BUTTON (#1349). His words: "get rid of the sample clip button and just make it so that the import media and
+           ask and edit buttons are just next to each other. Nice and simple, nice and clean." So the tab's own buttons are these two,
+           in both looks and on both screens. FM.addSampleClip (js/sample.js) stays: the tests use it, and so does the timeline's
+           right-click menu. */
         /* ASK & EDIT (#1243 F2; it was "Assistant", queue 856). His words, 8 Nov: "we don't really need the AI scene button,
            because we have the AI assistant button, which the AI assistant button should be able to do everything… think of a
            better name for it to describe what it actually does, because it's basically going to be able to do anything you
@@ -593,7 +584,6 @@ window.FM = window.FM || {};
    * thoughtful") put None yet there too, as Your media and Your templates say it.
    * A group's third entry holds what its board draws besides the tiles (#1273, each checked against its board):
    *   wave   the tile that carries A2ra's waveform at its right, 21 bars in the board's heights and colours (A2R_WAVE);
-   *   chev   the tile that carries A2rm's chevron at its right (Import media, the one that opens a picker);
    *   kinds  each picture in the library carries A2rm's badge at its top left: a photo, or a play mark for a clip;
    *   help   names the feature's lesson (tutorials/): a "?" at the end of the group's label shows that lesson HERE, in the sheet,
    *          with a back button, as the camera's "?" shows its lesson in the panel (js/inspector.js camHelp); own is the line it
@@ -601,7 +591,7 @@ window.FM = window.FM || {};
   var A2R_LIB = '*';
   var A2R = {
     object: [['Write & draw', ['Text', 'Captions', 'Sketching']], ['Shape & group', ['Custom shape', 'New group', 'Custom elements']], ['Scene', ['Camera', 'Controller', 'Adjustment']]],
-    media: [['', ['Import media', 'Sample clip', 'Ask & edit'], { chev: 'Import media' }], ['Your media', A2R_LIB, { kinds: true }]],
+    media: [['', ['Import media', 'Ask & edit']], ['Your media', A2R_LIB, { kinds: true }]],   // #1349: the two side by side (add.css)
     audio: [['From you', ['Import audio', 'Record voice…']], ['Library', ['Sound effects'], { wave: 'Sound effects' }], ['Your audio', A2R_LIB]],
     template: [['Your templates', A2R_LIB, { help: '18-templates.md', title: 'How templates work', own: 'Templates are ready-made projects. Tap one to add it, then swap in your own clips and text.' }]],
   };
@@ -615,9 +605,9 @@ window.FM = window.FM || {};
     A2R_WAVE.forEach(function (b) { var i = document.createElement('i'); i.style.height = b[0] + 'px'; i.style.background = b[1]; w.appendChild(i); });
     return w;
   }
-  /* A2rm's small marks, the board's own drawings (trusted literals through ico(), as every tile's drawing): the chevron at the end
-     of Import media (.imp .chev), and a picture's kind at its top left (.mi .kind), a photo, or a play mark for a clip */
-  var A2R_CHEV = '<path d="M9 5.5l6.5 6.5L9 18.5"/>';
+  /* A2rm's small marks, the board's own drawings (trusted literals through ico(), as every tile's drawing): a picture's kind at its
+     top left (.mi .kind), a photo, or a play mark for a clip. (The board's chevron stood at the end of Import media's row across the
+     sheet; that row became half of one, beside Ask & edit, and the chevron went with it: #1349) */
   var A2R_KIND = {
     photo: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="M3.6 17.2l5-4.4 3.4 2.9 3.1-2.6 5.3 4.4"/>',
     play: '<path d="M8 5.5v13l10-6.5z"/>',
@@ -672,7 +662,7 @@ window.FM = window.FM || {};
       groups[at].items.push({ o: o, i: i });
     });
     var list = document.createElement('div'); list.className = 'am-groups';
-    list.dataset.tab = key || '';   // the tab's own layout, where its board draws one (Media's Import row, add.css)
+    list.dataset.tab = key || '';   // the tab's own layout, where it has one (Media's pair of buttons, add.css)
     groups.forEach(function (g) {
       var sec = document.createElement('section'); sec.className = 'am-grp' + (g.lib ? ' am-grp--lib' : '');
       if (g.label) {
@@ -696,7 +686,6 @@ window.FM = window.FM || {};
         g.items.forEach(function (it) {
           var c = makeCard(it.o, it.i);
           if (g.extra.wave && g.extra.wave === it.o.label) c.appendChild(a2rWave());   // A2ra: Sound effects' waveform
-          if (g.extra.chev && g.extra.chev === it.o.label) c.appendChild(a2rMark('am-chev', A2R_CHEV));   // A2rm: Import media's chevron
           /* A2rm: a picture's kind, only where the picture is drawn (Demo mode draws none, and shows the kind's own drawing instead) */
           if (g.extra.kinds && it.o.mid && c.classList.contains('addmenu-media') && !c.classList.contains('addmenu-media--demo')) {
             var k = it.o.kind === 'video' ? 'play' : 'photo';
@@ -866,7 +855,6 @@ window.FM = window.FM || {};
     'Sound effects': 'RAINBOW',          // "a rainbow" — handled below; a single triple cannot say it
     'Record voice…': '235, 70, 70',      // "a strong red"
     'Record voice': '235, 70, 70',
-    'Sample clip': 'PINKBLUE',           // "a pinky red colour and blue gradient"
 
     /* THE ELEMENTS TAB, BY NAME (queue 271). Ezra: "I think the colour choices are kind of poor and
        they kind of just like random and also similar to a lot of them. Null being red is good and you
@@ -1126,11 +1114,10 @@ window.FM = window.FM || {};
   function card(item, cls, iconOnly, tint, thumbAt) {
     var b = document.createElement('button');
     b.className = cls; b.type = 'button';
-    /* Two of his asks cannot be said with one rgb triple — "a rainbow" and "a pinky red colour and
-       blue gradient" are gradients. They get a class instead, and the CSS paints the plate; the
-       --am-tint still carries a representative hue so the ICON and the border have something sane. */
+    /* One of his asks cannot be said with one rgb triple — "a rainbow" is a gradient. (The other, Sample
+       clip's pink to blue, went with its button: #1349.) It gets a class instead, and the CSS paints the
+       plate; the --am-tint still carries a representative hue so the ICON and the border have something sane. */
     if (tint === 'RAINBOW') { b.classList.add('addmenu-card--rainbow'); tint = '255, 138, 61'; }
-    else if (tint === 'PINKBLUE') { b.classList.add('addmenu-card--pinkblue'); tint = '255, 99, 158'; }
     /* MULTI is Elements' own multicoloured card and is NOT the Sound-effects rainbow: that one paints
        a full rainbow PLATE, and this tab's plates are deliberately faint (#258 — "the background for
        each option more faint… make the icons pop"). Here the colour is in the ICON, which is the
@@ -1213,6 +1200,8 @@ window.FM = window.FM || {};
        one instruction in the room pointed at a door that is not there. A test can only catch that if it
        can read what is actually in the menu, rather than being told. */
     _tabs: function () { return TABS; },
+    /* a photo, drawn in lines: the mark an import wears above, and the Media track of an empty project in its gutter (js/timeline.js) */
+    photoIcon: ico(A2R_KIND.photo),
     /* The tile-colour table is keyed BY LABEL, so a rename that misses it leaves the tile looking up a
        colour that no longer exists and quietly falling back — the comment above BY_LABEL says exactly
        that. Exposed so a rename test can check the key moved with the label (queue 412). */
@@ -1429,10 +1418,14 @@ window.FM = window.FM || {};
               FM.mediaLib.remove(o.mid); drawBody();
             };
             c.addEventListener('contextmenu', function (ev) { ev.preventDefault(); forget(); });
-            var t = null;
+            var t = null, hx = 0, hy = 0;
             var cancel = function () { if (t) { clearTimeout(t); t = null; } };
-            c.addEventListener('pointerdown', function () { cancel(); t = setTimeout(function () { c._longPressed = true; t = null; forget(); }, 550); });
+            c.addEventListener('pointerdown', function (ev) { cancel(); hx = ev.clientX; hy = ev.clientY; t = setTimeout(function () { c._longPressed = true; t = null; forget(); }, 550); });
             ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { c.addEventListener(ev, cancel); });
+            /* #1328: on the look's phone sheet a finger that has moved is pulling, not holding. The browser used to say so itself: it took
+               a move down for its own scroll and cancelled the pointer. A pull at the top of the groups is the sheet's now (js/mobile.js
+               makeSwipeDown), so a slow one that began on a picture would have asked to remove it on the way down. 6 px, the sheet's own. */
+            if (a2rOn && !a2rPc) c.addEventListener('pointermove', function (ev) { if (t && Math.hypot(ev.clientX - hx, ev.clientY - hy) > 6) cancel(); });
           }
           return c;
         }
@@ -1494,6 +1487,10 @@ window.FM = window.FM || {};
           // a chip is only offered where this tab's widest word fits whole beside its icon; measured in the font the tab
           // labels render in, which is the cards' too (both are .addmenu-lbl inside a <button>)
           var fitOpts = { ladder: ladder };
+          /* #1349: with nothing imported Media is its two buttons alone, and he wants them "just next to each other". In a panel with
+             room for two tiles one above the other (244 px and up) the plan tied and took the column; on a tie `fill` takes the wider
+             grid, which is the two side by side. His imports, once there are any, are planned as before. */
+          if (tab.key === 'media' && !pinnedOpts.length) fitOpts.fill = true;
           if (ladder.indexOf('row') >= 0) fitOpts.word = FM.tileFit.wordPx(opts.map(function (o) { return o.label; }), tabsEl.querySelector('.addmenu-lbl'));
           /* ONE PAGE FIRST, IN THE WHOLE BOX. The old order planned against the box minus the pager's row, and only tried
              the whole box if that had ALREADY fitted on one page — so a tab that needed those 26px to fit was drawn on two

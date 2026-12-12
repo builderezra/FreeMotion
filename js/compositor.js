@@ -73,6 +73,7 @@ window.FM = window.FM || {};
   };
   // Both registries: the native gCO map AND the per-pixel modes in js/blend-modes.js.
   FM.BLEND_MODES = Object.keys(BLEND).concat(FM.BLEND_MANUAL ? Object.keys(FM.BLEND_MANUAL) : []);
+  FM.blendOp = mode => (Object.prototype.hasOwnProperty.call(BLEND, mode) ? BLEND[mode] : '');   // #1333: the Mixing page's pictures are drawn with the same operation (js/blend-pictures.js); '' for a per-pixel mode
 
   // Effects implemented via canvas ctx.filter — covers a lot of [the reference app]'s catalogue
   // cheaply, applies identically in preview and export, and is keyframe-able (evalProp).
@@ -91,9 +92,9 @@ window.FM = window.FM || {};
     { type: 'contrast', label: 'Contrast', param: 'amount', min: 0, max: 3, step: 0.02, def: 1.3 },
     { type: 'saturate', label: 'Saturation', param: 'amount', min: 0, max: 3, step: 0.02, def: 1.6 },
     { type: 'hue', label: 'Hue Shift', param: 'deg', min: 0, max: 360, step: 1, def: 90, unit: '°' },
-    { type: 'grayscale', label: 'Grayscale', param: 'amount', min: 0, max: 1, step: 0.02, def: 1 },
-    { type: 'sepia', label: 'Sepia', param: 'amount', min: 0, max: 1, step: 0.02, def: 1 },
-    { type: 'invert', label: 'Invert', param: 'amount', min: 0, max: 1, step: 0.02, def: 1 },
+    { type: 'grayscale', label: 'Grayscale', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
+    { type: 'sepia', label: 'Sepia', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
+    { type: 'invert', label: 'Invert', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
     { type: 'glow', label: 'Glow', color: true, params: [
       { key: 'radius', label: 'Radius', min: 0, max: 60, step: 1, def: 16, legacy: 12, unit: 'px' },   // queue 756: the kernel draws an absent radius at 12 — the inspector must show what renders
       { key: 'passes', label: 'Bloom', min: 1, max: 4, step: 1, def: 1 },
@@ -103,7 +104,7 @@ window.FM = window.FM || {};
       { key: 'strength', label: 'Strength', min: 0, max: 100, step: 1, def: 100, unit: '%' },
     ] },
     { type: 'vignette', label: 'Vignette', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'size', label: 'Size', min: 0, max: 95, step: 1, def: 35, unit: '%' },
       /* #482 polish 6.1 (C50). The vignette was always a CIRCLE out to the frame's half-diagonal, so on a 9:16 phone frame it
          darkened the top and bottom far harder than the sides. Roundness 0 fits an ellipse to the frame (the corners are still
@@ -121,9 +122,9 @@ window.FM = window.FM || {};
       { key: 'hilite', label: 'Protect highlights', min: 0, max: 100, step: 1, def: 0, unit: '%' },
     ] },
     { type: 'chromakey', label: 'Chroma Key', color: true, defColor: '#00ff00', params: [
-      { key: 'tolerance', label: 'Tolerance', min: 0, max: 1, step: 0.02, def: 0.3 },
-      { key: 'softness', label: 'Edge softness', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'despill', label: 'Despill', min: 0, max: 1, step: 0.02, def: 0.5, legacy: 0 },   // queue 904: the green rim every key leaves had no cure here. A saved key (no key) draws 0.
+      { key: 'tolerance', label: 'Tolerance', min: 0, max: 1, step: 0.02, def: 0.3, percent: true },
+      { key: 'softness', label: 'Edge softness', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'despill', label: 'Despill', min: 0, max: 1, step: 0.02, def: 0.5, percent: true, legacy: 0 },   // queue 904: the green rim every key leaves had no cure here. A saved key (no key) draws 0.
     ] },
     { type: 'lumakey', label: 'Luma Key', params: [
       { key: 'threshold', label: 'Threshold', min: 0, max: 1, step: 0.02, def: 0.25 },
@@ -146,7 +147,7 @@ window.FM = window.FM || {};
     ] },
     { type: 'posterize', label: 'Posterize', params: [
       { key: 'levels', label: 'Levels', min: 2, max: 16, step: 1, def: 5 },
-      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       /* #966 opts11 (hunt/fx11, his "more choices always better"): the steps were always hard, and only the tone or the three channels
          could be stepped. HUE ONLY steps the hue round the wheel into Levels evenly spaced hues and keeps every pixel's own brightness and
          saturation (a sunset turns into a few flat bands of colour, its shading untouched) — Band spacing shapes the tone, so it greys out
@@ -165,7 +166,7 @@ window.FM = window.FM || {};
       { key: 'repeat', label: 'Repeat folds', def: 1, legacy: 1, options: [[0, 'Off'], [1, 'On']] },
     ] },
     { type: 'tint', label: 'Tint', color: true, defColor: '#ff3366', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'range', label: 'Range', def: 0, options: [[0, 'All'], [1, 'Shadows'], [2, 'Midtones'], [3, 'Highlights']] },
       { key: 'preserve', label: 'Keep brightness', def: 0, options: [[0, 'Off'], [1, 'On']] },
       /* #482 polish 5.4. Tint REPLACED every pixel with its brightness times the colour, so a red jacket under a blue Tint
@@ -195,7 +196,7 @@ window.FM = window.FM || {};
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
     ], colorGate: { by: 'keep', deadAt: 2, deadAtText: 'Below' }, color2Gate: { by: 'keep', deadAt: 1, deadAtText: 'Above' } },
     { type: 'duotone', label: 'Duotone', color: true, defColor: '#241a52', colorLabel: 'Shadows', color2: true, defColor2: '#ff9e5e', color2Label: 'Highlights', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'balance', label: 'Balance', min: -100, max: 100, step: 1, def: 0 },
       { key: 'contrast', label: 'Contrast', min: 0, max: 200, step: 1, def: 100, unit: '%' },
       /* #482 polish 5.5. The two colours always REPLACED the picture. Soft light and Overlay lay them over it as a cast (the
@@ -213,8 +214,8 @@ window.FM = window.FM || {};
     // ---- batch 1: per-pixel colour / texture effects (routed through drawPixelEffect) ----
     { type: 'solarize', label: 'Solarize', params: [
       { key: 'threshold', label: 'Flips above', min: 0, max: 1, step: 0.02, def: 0.5 },
-      { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'mode', label: 'Flips on', def: 0, options: [[0, 'Each colour'], [1, 'Brightness']] },
       /* #966 opts11 (hunt/fx11, his "more choices always better"): what flipped always turned to its plain negative, and what was left
          was a dark, flat picture (at the default nothing ever comes out above mid-grey). FLIP COLOUR (the colour row) tints the flipped
@@ -272,7 +273,7 @@ window.FM = window.FM || {};
       { key: 'color', label: 'Colour', min: 0, max: 100, step: 1, def: 0, unit: '%' },
     ] },
     { type: 'scanlines', label: 'Scanlines', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'spacing', label: 'Pitch', min: 2, max: 40, step: 1, def: 2, unit: 'px' },
       { key: 'thickness', label: 'Line weight', min: 1, max: 20, step: 1, def: 1, unit: 'px' },
       { key: 'roll', label: 'Roll', min: -20, max: 20, step: 1, def: 0, unit: 'px/s' },
@@ -310,7 +311,7 @@ window.FM = window.FM || {};
       { key: 'limit', label: 'Limit halos', min: 0, max: 100, step: 1, def: 0, unit: '%', note: '100 % never goes past the lightest or darkest pixel beside it' },
     ] },
     { type: 'thermal', label: 'Heat Map', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'palette', label: 'Palette', def: 0, options: [[0, 'Iron'], [1, 'White hot'], [2, 'Black hot'], [3, 'Arctic'], [4, 'Magma'], [5, 'Spectrum']] },
       { key: 'low', label: 'Low', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'high', label: 'High', min: 0, max: 100, step: 1, def: 100, unit: '%' },
@@ -356,7 +357,7 @@ window.FM = window.FM || {};
       { key: 'paper', label: 'Paper', swatch: true, def: '#ffffff' },
       { key: 'aa', label: 'Smooth dots', min: 0, max: 2, step: 0.1, def: 0, unit: 'px' },
       { key: 'sample', label: 'Sample', def: 0, options: [[0, 'Centre'], [1, 'Cell average']] },
-      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1, percent: true },
     ] },
     // ---- batch 3: geometric warps (routed through drawWarpEffect) ----
     { type: 'wave', label: 'Wave', params: [
@@ -485,7 +486,7 @@ window.FM = window.FM || {};
       { key: 'mirror', label: 'Mirror wedges', def: 1, legacy: 1, options: [[0, 'Off'], [1, 'On']] },
     ] },
     { type: 'glitch', label: 'Glitch', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'bands', label: 'Slices', min: 2, max: 240, step: 1, def: 14 },
       { key: 'speed', label: 'Re-roll', min: 0, max: 30, step: 1, def: 10, unit: 'Hz' },
       { key: 'split', label: 'RGB tear', min: 0, max: 20, step: 0.1, def: 1, unit: '×' },
@@ -495,12 +496,12 @@ window.FM = window.FM || {};
          the old loop exactly — 0 evens the slices, 0 adds no blocks, Pattern 0 adds nothing to the hash, Wrap around is
          the old wrap — and Up / down transposes the whole picture, so all four come along with it. */
       { key: 'jitter', label: 'Uneven slices', min: 0, max: 100, step: 1, def: 0, unit: '%' },
-      { key: 'blocks', label: 'Block damage', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'blocks', label: 'Block damage', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
       { key: 'wrap', label: 'Edges', def: 0, options: [[0, 'Wrap around'], [1, 'Stretch edge'], [2, 'Leave gap']] },
     ] },
     { type: 'zoomblur', label: 'Zoom Blur', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'samples', label: 'Quality', min: 4, max: 32, step: 1, def: 9, unit: ' taps' },
@@ -512,11 +513,11 @@ window.FM = window.FM || {};
       { key: 'clear', label: 'Clear centre', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'A sharp circle round the centre, fading into the blur' },
     ] },
     { type: 'crt', label: 'CRT', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7, percent: true },
       { key: 'scale', label: 'Cell size', min: 1, max: 40, step: 1, def: 1, unit: 'px' },
-      { key: 'scanline', label: 'Scanlines', min: 0, max: 1, step: 0.02, def: 0.45 },
-      { key: 'mask', label: 'Phosphor mask', min: 0, max: 1, step: 0.02, def: 0.18 },
-      { key: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.02, def: 0.55 },   // queue 904: was a fixed 0.55 welded to Amount
+      { key: 'scanline', label: 'Scanlines', min: 0, max: 1, step: 0.02, def: 0.45, percent: true },
+      { key: 'mask', label: 'Phosphor mask', min: 0, max: 1, step: 0.02, def: 0.18, percent: true },
+      { key: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.02, def: 0.55, percent: true },   // queue 904: was a fixed 0.55 welded to Amount
       /* #482 polish 13.2. The tube was flat, the mask was always an aperture grille's stripes, bright areas never bled over the
          dark lines, and the picture held perfectly steady — four of the things that say "television". Tube curvature bulges the
          picture and blacks out the corners; Mask type adds a slot mask and staggered dots; Bloom lets bright lines fill their own
@@ -524,15 +525,15 @@ window.FM = window.FM || {};
          the export and a scrub agree). Every default is the old flat, steady screen, and the kernel runs its old loop there. */
       { key: 'curve', label: 'Tube curvature', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'masktype', label: 'Mask type', def: 0, options: [[0, 'Stripes'], [1, 'Slot'], [2, 'Dots']] },
-      { key: 'bloom', label: 'Bloom', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'flicker', label: 'Flicker', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'bloom', label: 'Bloom', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'flicker', label: 'Flicker', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       /* #966 opts9 (hunt/966-opts9, his "more choices always better"): the screen never showed the one thing everybody knows from a TV
          filmed on a camera — the dark band that rolls slowly up the picture. ROLL BAR lays that soft band across the screen (its middle
          darkened to 1 − 0.7 x Roll bar, a raised cosine a third of the screen tall, wrapping round top to bottom); ROLL SPEED is how
          many screens a second it climbs (below 0 it rolls down; a keyframed speed is integrated, so slowing it holds the band where it
          got to), and greys out while there is no bar to move. 0 runs the kernel's loops untouched (crtRoll966 is a pass after them). */
-      { key: 'roll', label: 'Roll bar', min: 0, max: 1, step: 0.02, def: 0, note: 'The dark band that rolls up a TV filmed on a camera' },
-      { key: 'rollspeed', label: 'Roll speed', min: -2, max: 2, step: 0.05, def: 0.25, unit: '/s', overriddenBy: 'roll', liveAbove: 0, note: 'Screens a second the bar climbs · below 0 it rolls down · it needs a Roll bar above 0' },
+      { key: 'roll', label: 'Roll bar', min: 0, max: 1, step: 0.02, def: 0, percent: true, note: 'The dark band that rolls up a TV filmed on a camera' },
+      { key: 'rollspeed', label: 'Roll speed', min: -2, max: 2, step: 0.05, def: 0.25, unit: '/s', overriddenBy: 'roll', liveAbove: 0, note: 'Screens a second the bar climbs · below 0 it rolls down · it needs a Roll bar above 0%' },
       /* #1246 U9 (the effect able to do what its picture shows): POWER, the TV switching off and on. Below 1 the picture squashes to a bright
          line across the middle, the line shrinks to a dot, the dot fades to black; keyframe it 1 → 0 to switch off, 0 → 1 to switch on.
          1 is every saved CRT, untouched (crtPower is a pass after the loops). */
@@ -552,7 +553,7 @@ window.FM = window.FM || {};
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Normal'], [1, 'Screen'], [2, 'Soft light']], note: 'Screen lays the blur on as a glow, Soft light as a soft focus' },
     ] },
     { type: 'spinblur', label: 'Spin Blur', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'samples', label: 'Quality', min: 3, max: 33, step: 1, def: 9, unit: ' taps' },
@@ -569,7 +570,7 @@ window.FM = window.FM || {};
        Colour and Luminosity are 8 and 9 — the two non-separable modes, which fxBlendRGB adds. */
     { type: 'gradientmap', label: 'Gradient Map', color: true, defColor: '#241a52', colorLabel: 'Shadows', color2: true, defColor2: '#ffb86c', color2Label: 'Highlights',
       color3: true, defColor3: '#b0507a', color3Label: 'Midtones', color3After: 'color', color3Gate: { by: 'stops', when: 3 }, params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'stops', label: 'Colours', def: 2, options: [[2, 'Two'], [3, 'Three']] },
       { key: 'midpoint', label: 'Midpoint', min: 5, max: 95, step: 1, def: 50, unit: '%' },
       { key: 'reverse', label: 'Reverse', def: 0, options: [[0, 'Off'], [1, 'On']] },
@@ -583,7 +584,7 @@ window.FM = window.FM || {};
       { key: 'range', label: 'Affects', def: 0, options: [[0, 'All'], [1, 'Darks'], [2, 'Mids'], [3, 'Lights']], note: 'Darks maps the shadows and leaves the lights their own colour' },
     ] },
     { type: 'colorize', label: 'Colourize', color: true, defColor: '#3aa0ff', colorLabel: 'Colour', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'lift', label: 'Shadow lift', min: 0, max: 100, step: 1, def: 25, unit: '%' },
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Tone'], [1, 'Multiply'], [2, 'Screen'], [3, 'Overlay']] },
       /* #966 opts10 (hunt/966-opts10, his "more choices always better"): the tint always carried exactly the swatch's colour at the
@@ -602,7 +603,7 @@ window.FM = window.FM || {};
     ] },
     { type: 'checker', label: 'Checker', color: true, defColor: '#000000', colorLabel: 'Colour', params: [
       { key: 'size', label: 'Cell size', min: 2, max: 120, step: 1, def: 24, unit: 'px' },
-      { key: 'mix', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'mix', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'ratio', label: 'Cell shape', min: 0.1, max: 4, step: 0.1, def: 1, unit: '×' },
       { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 0, unit: '°' },
       /* #966 opts3 (hunt/966-opts3, his "more choices always better"): the board could only sit still. SCROLL ACROSS and SCROLL DOWN
@@ -615,7 +616,7 @@ window.FM = window.FM || {};
     { type: 'grid', label: 'Grid', color: true, defColor: '#ffffff', colorLabel: 'Colour', params: [
       { key: 'size', label: 'Spacing', min: 4, max: 160, step: 1, def: 32, unit: 'px' },
       { key: 'thickness', label: 'Line weight', min: 1, max: 50, step: 1, def: 6, unit: '%' },
-      { key: 'mix', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'mix', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 0, unit: '°' },
     ] },
     // ---- batch 7 ----
@@ -645,7 +646,7 @@ window.FM = window.FM || {};
     { type: 'dots', label: 'Dots', color: true, defColor: '#ffffff', colorLabel: 'Colour', params: [
       { key: 'size', label: 'Spacing', min: 4, max: 80, step: 1, def: 16, unit: 'px' },
       { key: 'radius', label: 'Dot size', min: 0.05, max: 0.7, step: 0.01, def: 0.32 },
-      { key: 'opacity', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.85 },
+      { key: 'opacity', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
       { key: 'softness', label: 'Edge softness', min: 0, max: 8, step: 0.5, def: 0, unit: 'px' },
       /* #966 opts3: the dots could only be round and sit in a square grid. LAYOUT Staggered shifts every other row half a dot along —
          the polka-dot packing; DOT SHAPE draws squares or diamonds of the same Dot size (Dot size is the half-width of a square and
@@ -654,7 +655,7 @@ window.FM = window.FM || {};
       { key: 'shape', label: 'Dot shape', def: 0, options: [[0, 'Round'], [1, 'Square'], [2, 'Diamond']] },
     ] },
     { type: 'polarcoords', label: 'Polar Coordinates', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'mode', label: 'Direction', def: 0, options: [[0, 'Rect → Polar'], [1, 'Polar → Rect']] },
     ] },
     { type: 'bend', label: 'Bend', params: [
@@ -670,7 +671,7 @@ window.FM = window.FM || {};
     ] },
     // ---- batch 8 ----
     { type: 'lightglow', label: 'Highlight Bloom', color: true, defColor: '#ffffff', colorLabel: 'Glow', colorGate: { by: 'from', when: 0 }, params: [   // queue 904: was hardcoded white
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'radius', label: 'Radius', min: 1, max: 80, step: 1, def: 6, unit: 'px' },
       { key: 'threshold', label: 'Threshold', min: 0, max: 100, step: 1, def: 60, unit: '%' },
       /* #482 polish 6.2 (C23, C49). Threshold was a hard on/off step, so a smooth gradient got a contour where it crossed it;
@@ -706,7 +707,7 @@ window.FM = window.FM || {};
       { key: 'softness', label: 'Edge softness', min: 0, max: 4, step: 0.1, def: 0, unit: 'px' },
     ], color: true, defColor: '#000000', colorLabel: 'Ink', color2: true, defColor2: '#ffffff', color2Label: 'Paper' },
     { type: 'clouds', label: 'Clouds', color: true, defColor: '#ffffff', colorLabel: 'Cloud', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'scale', label: 'Scale', min: 20, max: 400, step: 5, def: 100, unit: '%' },
       { key: 'drift', label: 'Drift', min: -200, max: 200, step: 5, def: 0, unit: 'px/s' },
       /* #482 polish 11.4. The clouds could only slide sideways, always three layers of detail at one contrast. Boil makes
@@ -745,8 +746,8 @@ window.FM = window.FM || {};
     { type: 'stripes', label: 'Stripes', color: true, defColor: '#000000', colorLabel: 'Colour', params: [
       { key: 'size', label: 'Width', min: 4, max: 80, step: 1, def: 16, unit: 'px' },
       { key: 'direction', label: 'Direction', def: 0, options: [[0, 'Diag down'], [1, 'Diag up'], [2, 'Across'], [3, 'Down']] },
-      { key: 'duty', label: 'Bar / gap', min: 0.05, max: 0.95, step: 0.05, def: 0.5 },
-      { key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'duty', label: 'Bar / gap', min: 0.05, max: 0.95, step: 0.05, def: 0.5, percent: true },
+      { key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       /* #966 opts3: the stripes could only sit still. SCROLL SPEED keeps them moving across their own direction — a barber pole, hazard
          tape, the candy-stripe background — in project px a second (a keyframed speed is integrated). 0 runs the old loop untouched
          (patternScroll966 and stripes966, beside wCx). */
@@ -754,7 +755,7 @@ window.FM = window.FM || {};
     ] },
     // ---- batch 9 ----
     { type: 'darkglow', label: 'Shadow Bloom', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'radius', label: 'Radius', min: 1, max: 80, step: 1, def: 6, unit: 'px' },
       { key: 'threshold', label: 'Threshold', min: 0, max: 100, step: 1, def: 40, unit: '%' },
       /* #482 polish 6.2 (C23): Threshold softness, Smoothness and Glow past the edges as on Light Glow; the dark glow's own
@@ -782,7 +783,7 @@ window.FM = window.FM || {};
       { key: 'quality', label: 'Falloff', def: 0, options: [[0, 'Linear'], [1, 'Smooth']] },
     ] },
     { type: 'liquidglass', label: 'Liquid Glass', color: true, defColor: '#ffffff', colorLabel: 'Tint', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'frost', label: 'Frost', min: 0, max: 40, step: 0.5, def: 8, unit: 'px' },
       { key: 'clarity', label: 'Clarity', min: 0, max: 100, step: 1, def: 35, unit: '%' },
       { key: 'sheen', label: 'Sheen', min: 0, max: 100, step: 1, def: 45, unit: '%' },
@@ -831,16 +832,16 @@ window.FM = window.FM || {};
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
     ] },
     { type: 'blocknoise', label: 'Chunk Noise', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'size', label: 'Block size', min: 1, max: 300, step: 1, def: 6, unit: 'px' },
       { key: 'aspect', label: 'Block aspect', min: 0.05, max: 20, step: 0.05, def: 1 },
       { key: 'speed', label: 'Speed', min: 0, max: 30, step: 0.5, def: 8, unit: 'Hz' },
     ] },
     { type: 'starfield', label: 'Starfield', color: true, defColor: '#ffffff', colorLabel: 'Star', params: [
-      { key: 'amount', label: 'Density', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Density', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'size', label: 'Star size', min: 1, max: 8, step: 1, def: 1, unit: 'px' },
-      { key: 'variation', label: 'Brightness spread', min: 0, max: 1, step: 0.05, def: 0 },
-      { key: 'twinkle', label: 'Twinkle', min: 0, max: 1, step: 0.05, def: 0 },
+      { key: 'variation', label: 'Brightness spread', min: 0, max: 1, step: 0.05, def: 0, percent: true },
+      { key: 'twinkle', label: 'Twinkle', min: 0, max: 1, step: 0.05, def: 0, percent: true },
       { key: 'twinklespeed', label: 'Twinkle speed', min: 0.1, max: 5, step: 0.1, def: 1, unit: '×', overriddenBy: 'twinkle', liveAbove: 0 },   // queue 904: the rate was a fixed 3 rad/s — and it does nothing while Twinkle is 0
       /* #482 polish 11.3. The stars could only sit still. Fly-through streams them out of a focus point, the warp-speed
          look; Drift slides the whole field (it wraps, so it never runs out); Glint gives a few of the stars four fading
@@ -850,7 +851,7 @@ window.FM = window.FM || {};
       { key: 'y', label: 'Focus Y', min: 0, max: 100, step: 1, def: 50, unit: '%', overriddenBy: 'speed', liveAbove: 0 },
       { key: 'driftx', label: 'Drift X', min: -300, max: 300, step: 5, def: 0, unit: 'px/s' },
       { key: 'drifty', label: 'Drift Y', min: -300, max: 300, step: 5, def: 0, unit: 'px/s' },
-      { key: 'glint', label: 'Glint', min: 0, max: 1, step: 0.05, def: 0 },
+      { key: 'glint', label: 'Glint', min: 0, max: 1, step: 0.05, def: 0, percent: true },
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
       /* #1246 U3 (the effect able to do what its picture shows): STREAK draws each flying star as a line back toward the focus, longer
          the faster it flies — real hyperspace. 0 is every saved field as it was. */
@@ -920,9 +921,9 @@ window.FM = window.FM || {};
        deals another set of blotches (two dirty layers stop matching), BOIL re-deals them that many times a second — grime that crawls
        like dirt on a film print. 0 and 0 run the old loop untouched; grunge966 copies it with a key mixed into its two hashes. */
     { type: 'grunge', label: 'Grunge', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'scale', label: 'Grain size', min: 1, max: 24, step: 1, def: 1, unit: 'px' },
-      { key: 'darkness', label: 'Darkness', min: 0, max: 1, step: 0.05, def: 1 },
+      { key: 'darkness', label: 'Darkness', min: 0, max: 1, step: 0.05, def: 1, percent: true },
       { key: 'color', label: 'Dirt', def: 0, options: [[0, 'Black'], [1, 'Rust'], [2, 'Sepia'], [3, 'Soot']] },
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
       { key: 'boil', label: 'Boil', min: 0, max: 30, step: 1, def: 0, unit: 'Hz', note: 'Deals new dirt this many times a second, so it crawls like film grime' },
@@ -949,7 +950,7 @@ window.FM = window.FM || {};
      * existed renders AND displays 0, so nothing already in a project starts moving. Blur needs no
      * legacy — its default IS the kernel's absent-key fallback. */
     { type: 'iridescence', label: 'Oil Slick', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7, percent: true },
       { key: 'scale', label: 'Scale', min: 10, max: 500, step: 5, def: 100, unit: '%' },
       { key: 'bands', label: 'Bands', min: 0.5, max: 60, step: 0.1, def: 3 },
       { key: 'blur', label: 'Blur', min: 0, max: 60, step: 1, def: 0, unit: 'px' },
@@ -1006,7 +1007,7 @@ window.FM = window.FM || {};
          loop untouched (tone13 only off them), so the 17 library filters built on it draw what they drew. */
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' }] },
-    { type: 'tiltshift', label: 'Tilt Shift', params: [{ key: 'center', label: 'Focus', min: 0, max: 1, step: 0.02, def: 0.5 }, { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.02, def: 0.5 }, { key: 'blur', label: 'Blur amount', min: 0.25, max: 4, step: 0.05, def: 1, unit: '×' }, { key: 'angle', label: 'Angle', min: -90, max: 90, step: 1, def: 0, unit: '°', overriddenBy: 'shape', liveWhen: 0 },   // queue 904: a multiple of the old fixed 8, so 1× IS the old look and it stays clear of pxToPlate
+    { type: 'tiltshift', label: 'Tilt Shift', params: [{ key: 'center', label: 'Focus', min: 0, max: 1, step: 0.02, def: 0.5 }, { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.02, def: 0.5, percent: true }, { key: 'blur', label: 'Blur amount', min: 0.25, max: 4, step: 0.05, def: 1, unit: '×' }, { key: 'angle', label: 'Angle', min: -90, max: 90, step: 1, def: 0, unit: '°', overriddenBy: 'shape', liveWhen: 0 },   // queue 904: a multiple of the old fixed 8, so 1× IS the old look and it stays clear of pxToPlate
       /* #482 polish 14.1 (answers C45). Every default is the old blur byte for byte; no library filter carries a Tilt Shift.
          Sharp band and Focus X are fractions of the frame, not px, so pxToPlate has nothing to scale. */
       { key: 'band', label: 'Sharp band', min: 0, max: 50, step: 1, def: 0, unit: '%' },
@@ -1070,7 +1071,7 @@ window.FM = window.FM || {};
     { type: 'hextiles', label: 'Hexagon Tiles', color: true, defColor: '#000000', colorLabel: 'Grout colour', colorGate: { by: 'gap', deadAt: 0, deadAtText: '0%' }, params: [
       { key: 'size', label: 'Tile size', min: 4, max: 80, step: 1, def: 20, unit: 'px' },
       { key: 'gap', label: 'Grout', min: 0, max: 40, step: 1, def: 0, unit: '%' },
-      { key: 'edge', label: 'Edge shade', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'edge', label: 'Edge shade', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 0, unit: '°', note: 'Turns the tiles about the middle of the frame' },
       { key: 'sample', label: 'Sample', def: 0, options: [[0, 'Centre'], [1, 'Cell average']], note: 'Cell average colours each tile with its whole cell, so it does not flicker on video' },
     ] },
@@ -1105,7 +1106,7 @@ window.FM = window.FM || {};
        keeps that share of the steps fully on and lets only the rest dip, still as deep as Amount — a light that mostly holds and
        now and then drops. 0 and 0 run the old lines untouched (flicker966, beside wCx). (Pattern is queue 904's: two flickering
        layers were always in lockstep.) */
-    { type: 'flicker', label: 'Flicker', params: [{ key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7 }, { key: 'speed', label: 'Speed', min: 1, max: 30, step: 1, def: 14, unit: 'Hz' }, { key: 'seed', label: 'Pattern', min: 0, max: 99, step: 1, def: 0 },
+    { type: 'flicker', label: 'Flicker', params: [{ key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7, percent: true }, { key: 'speed', label: 'Speed', min: 1, max: 30, step: 1, def: 14, unit: 'Hz' }, { key: 'seed', label: 'Pattern', min: 0, max: 99, step: 1, def: 0 },
       { key: 'smooth', label: 'Smoothness', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Glides from one level to the next instead of jumping' },
       { key: 'steady', label: 'Stays lit', min: 0, max: 95, step: 1, def: 0, unit: '%', note: 'How often it stays fully on between dips' }] },
     /* Beside Flicker on purpose, because that is where you look for it — and named for what separates
@@ -1120,18 +1121,18 @@ window.FM = window.FM || {};
        stored one exactly as before. A NEW flash gets 0, which can never bite (the flash never goes below 1 − Depth ≥ 0), so
        Depth alone sets how dark it gets, all the way to black. `legacy: 0.15`: a saved one with no key draws at the 0.15 the
        render-time fill always gave it — and the kernel's own fallback is now that 0.15, since the fill skips a legacy key. */
-    { type: 'flashdark', label: 'Flash (darken)', params: [{ key: 'amount', label: 'Depth', min: 0, max: 1, step: 0.02, def: 0.45 }, { key: 'speed', label: 'Speed', min: 1, max: 30, step: 1, def: 10, unit: 'Hz' }, { key: 'soft', label: 'Softness', min: 0, max: 1, step: 0.02, def: 0.3 }, { key: 'floor', label: 'Darkest', min: 0, max: 1, step: 0.02, def: 0, legacy: 0.15, retired: 1 }, { key: 'seed', label: 'Pattern', min: 0, max: 99, step: 1, def: 0, overriddenBy: 'rhythm', liveWhen: 0 },
+    { type: 'flashdark', label: 'Flash (darken)', params: [{ key: 'amount', label: 'Depth', min: 0, max: 1, step: 0.02, def: 0.45, percent: true }, { key: 'speed', label: 'Speed', min: 1, max: 30, step: 1, def: 10, unit: 'Hz' }, { key: 'soft', label: 'Softness', min: 0, max: 1, step: 0.02, def: 0.3, percent: true }, { key: 'floor', label: 'Darkest', min: 0, max: 1, step: 0.02, def: 0, legacy: 0.15, retired: 1 }, { key: 'seed', label: 'Pattern', min: 0, max: 99, step: 1, def: 0, overriddenBy: 'rhythm', liveWhen: 0 },
       { key: 'rhythm', label: 'Rhythm', def: 0, options: [[0, 'Random'], [1, 'Steady'], [2, 'Double hit'], [3, 'Build-up']] },
-      { key: 'hold', label: 'Hold dark', min: 0, max: 1, step: 0.02, def: 0, overriddenBy: 'rhythm', liveWhen: [1, 2, 3] }] },   // queue 904: Pattern
+      { key: 'hold', label: 'Hold dark', min: 0, max: 1, step: 0.02, def: 0, percent: true, overriddenBy: 'rhythm', liveWhen: [1, 2, 3] }] },   // queue 904: Pattern
     /* #966 opts: WAVE — the breath was only ever a sine. Triangle fades out and back at an even rate; Heartbeat rests faded and
        comes up twice a beat (lub-dub, Pulse's own Heartbeat shape); Flash is fully there on each beat and then fades away
        until the next. Sine runs the old line untouched. (Phase is queue 904's: two Breathe layers could never be offset.) */
-    { type: 'pulseopacity', label: 'Breathe', params: [{ key: 'speed', label: 'Speed', min: 0.1, max: 8, step: 0.1, def: 1, unit: 'Hz' }, { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.02, def: 0.7 }, { key: 'phase', label: 'Phase', min: 0, max: 360, step: 1, def: 0, unit: '°' },
+    { type: 'pulseopacity', label: 'Breathe', params: [{ key: 'speed', label: 'Speed', min: 0.1, max: 8, step: 0.1, def: 1, unit: 'Hz' }, { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.02, def: 0.7, percent: true }, { key: 'phase', label: 'Phase', min: 0, max: 360, step: 1, def: 0, unit: '°' },
       { key: 'wave', label: 'Wave', def: 0, options: [[0, 'Sine'], [1, 'Triangle'], [2, 'Heartbeat'], [3, 'Flash']], note: 'Flash: fully there on each beat, then fades away' }] },
     { type: 'dissolve', label: 'Dissolve', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'direction', label: 'Sweeps', def: 0, options: [[0, 'Everywhere'], [1, 'From the left'], [2, 'From the right'], [3, 'From the top'], [4, 'From the bottom']] },
-      { key: 'soft', label: 'Edge softness', min: 0, max: 0.5, step: 0.02, def: 0 },
+      { key: 'soft', label: 'Edge softness', min: 0, max: 0.5, step: 0.02, def: 0, percent: true },
       { key: 'speed', label: 'Boil', min: 0, max: 30, step: 1, def: 0, unit: 'Hz' },
       { key: 'front', label: 'Front width', min: 2, max: 100, step: 1, def: 100, unit: '%', overriddenBy: 'direction', liveWhen: [1, 2, 3, 4] },   // queue 904: the sweep's ramp was always the whole frame
       /* #966 opts2 (hunt/966-opts2, his "more choices always better"): the holes were always single pixels, and the edge of the
@@ -1142,7 +1143,7 @@ window.FM = window.FM || {};
       { key: 'grain', label: 'Grain size', min: 1, max: 40, step: 1, def: 1, unit: 'px', note: 'The holes come in grains this big · 1 = single pixels' },
       { key: 'burn', label: 'Burn edge', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'The edge glows as it eats in, like burning paper' },
     ], color: true, defColor: '#ff7a1a', colorLabel: 'Burn colour', colorGate: { by: 'burn', deadAt: 0, deadAtText: '0%' } },
-    { type: 'blockdissolve', label: 'Block Fade', params: [{ key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 }, { key: 'size', label: 'Block Size', min: 4, max: 60, step: 1, def: 16, unit: 'px' }, { key: 'dir', label: 'Order', def: 0, options: [[0, 'Random'], [1, '→'], [2, '←'], [3, '↓'], [4, '↑']] }, { key: 'seed', label: 'Pattern', min: 0, max: 99, step: 1, def: 0 },   /* queue 904: the block order was one fixed constant — no seed, no direction */
+    { type: 'blockdissolve', label: 'Block Fade', params: [{ key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true }, { key: 'size', label: 'Block Size', min: 4, max: 60, step: 1, def: 16, unit: 'px' }, { key: 'dir', label: 'Order', def: 0, options: [[0, 'Random'], [1, '→'], [2, '←'], [3, '↓'], [4, '↑']] }, { key: 'seed', label: 'Pattern', min: 0, max: 99, step: 1, def: 0 },   /* queue 904: the block order was one fixed constant — no seed, no direction */
       /* #966 opts2: the blocks were always square and each one popped out in a single frame. BLOCK HEIGHT makes them tall or wide
          (a share of Block Size, [another app]'s Block Width and Block Height); FEATHER fades each block out over a stretch of Amount instead
          ([another app]'s Feather), so the transition shimmers out rather than flickering. 100 % and 0 % run the old loop untouched. */
@@ -1170,7 +1171,7 @@ window.FM = window.FM || {};
        that line); BORDER WIDTH lays a band of the Border colour along the edge as it travels, on the part still showing ([another app]'s
        Wipe border), in project px — pxToPlate scales it, so the phone's border is the export's. One side and 0 px run the old cut
        untouched; wipe966 (beside wCx) copies its two branches to the bit. (Edge softness is queue 904's; Fit to and Invert #482 12.3's.) */
-    { type: 'wipe', label: 'Wipe', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5 }, { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'softness', label: 'Edge softness', min: 0, max: 200, step: 1, def: 0, unit: 'px' },
+    { type: 'wipe', label: 'Wipe', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true }, { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'softness', label: 'Edge softness', min: 0, max: 200, step: 1, def: 0, unit: 'px' },
       { key: 'fit', label: 'Fit to', def: 0, options: [[0, 'Frame'], [1, 'Layer']] }, { key: 'invert', label: 'Invert', def: 0, options: [[0, 'Off'], [1, 'On']] },
       { key: 'split', label: 'Opens', def: 0, options: [[0, 'One side'], [1, 'From middle']], note: 'From middle opens both ways from a line through the centre, like barn doors' },
       { key: 'border', label: 'Border width', min: 0, max: 100, step: 1, def: 0, unit: 'px', note: 'A band of the Border colour along the edge as it wipes' }],
@@ -1179,12 +1180,12 @@ window.FM = window.FM || {};
        along both edges of the sweep as it turns — [another app]'s Clock Wipe border, and the border round three gave Wipe — on the part
        still showing, in project px (pxToPlate scales it, so the phone's border is the export's). 0 px runs the old cuts untouched;
        radialWipe966 (beside radialWipe12) copies their alpha to the bit, so the border never changes what the wipe shows. */
-    { type: 'radialwipe', label: 'Radial Wipe', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5 }, { key: 'start', label: 'Start', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' }, { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' }, { key: 'softness', label: 'Edge softness', min: 0, max: 200, step: 1, def: 0, unit: 'px' },
+    { type: 'radialwipe', label: 'Radial Wipe', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true }, { key: 'start', label: 'Start', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' }, { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' }, { key: 'softness', label: 'Edge softness', min: 0, max: 200, step: 1, def: 0, unit: 'px' },
       { key: 'dir', label: 'Direction', def: 0, options: [[0, 'Clockwise'], [1, 'Anticlockwise'], [2, 'Both ways']] }, { key: 'blades', label: 'Blades', min: 1, max: 12, step: 1, def: 1 },
       { key: 'fit', label: 'Fit to', def: 0, options: [[0, 'Frame'], [1, 'Layer']] }, { key: 'invert', label: 'Invert', def: 0, options: [[0, 'Off'], [1, 'On']] },
       { key: 'border', label: 'Border width', min: 0, max: 100, step: 1, def: 0, unit: 'px', note: 'A band of the Border colour along both edges of the sweep' }],
       color: true, defColor: '#ffffff', colorLabel: 'Border colour', colorGate: { by: 'border', deadAt: 0, deadAtText: '0 px' } },   // dir, blades, fit, invert: #482 12.3 (hunt C36)   // queue 904: the pivot was welded to the frame centre; Edge softness — the cut was 1-bit
-    { type: 'solidmatte', label: 'Fill Silhouette', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, color: true, defColor: '#ffffff', colorLabel: 'Fill' },
+    { type: 'solidmatte', label: 'Fill Silhouette', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true, color: true, defColor: '#ffffff', colorLabel: 'Fill' },
     { type: 'mattechoker', label: 'Matte Choker', params: [
       { key: 'choke', label: 'Choke', min: -20, max: 20, step: 1, def: -4, unit: 'px' },
       { key: 'feather', label: 'Feather', min: 0, max: 20, step: 1, def: 0, unit: 'px' },
@@ -1192,8 +1193,8 @@ window.FM = window.FM || {};
     ] },
     { type: 'mattefringe', label: 'Edge Halo', color: true, defColor: '#00e0ff', colorLabel: 'Fringe', params: [
       { key: 'width', label: 'Width', min: 1, max: 12, step: 1, def: 3, unit: 'px' },
-      { key: 'opacity', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1 },
-      { key: 'feather', label: 'Softness', min: 0, max: 1, step: 0.05, def: 0 },
+      { key: 'opacity', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1, percent: true },
+      { key: 'feather', label: 'Softness', min: 0, max: 1, step: 0.05, def: 0, percent: true },
       /* #966 opts8 (hunt/966-opts8, his "more choices always better"): the band could only be painted flat over the edge, all the way
          round. BLEND Screen lays it on as light (a rim light that never darkens the edge) and Multiply as shade (an inked inner edge);
          RIM ON keeps the band to the edge that faces one way — Top lights only the top of the layer, as a rim light from above does.
@@ -1232,7 +1233,7 @@ window.FM = window.FM || {};
          copies into the Tint colour, a step more each copy — the furthest takes all of it — the coloured motion trail of a title
          (Time Echo's Tint, for Trail). The layer itself is always drawn as it is. Normal and 0 % run the old loop untouched. */
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Normal'], [1, 'Add'], [2, 'Screen']], note: 'Add and Screen lay each copy on as light, so crossing copies glow' },
-      { key: 'tint', label: 'Copy tint', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'The copies fade into the Tint colour, the furthest the most · the Tint colour row wakes above 0' },
+      { key: 'tint', label: 'Copy tint', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'The copies fade into the Tint colour, the furthest the most · the Tint colour row wakes above 0%' },
     ], color: true, defColor: '#3dc8ff', colorLabel: 'Tint colour', colorGate: { by: 'tint', deadAt: 0, deadAtText: '0%' } },
     // ---- Scatter Array (queue 484: [the reference app]'s Scatter Repeat, our name) — copies that are NOT on a grid ----
     { type: 'scatterarray', label: 'Scatter Array', params: [
@@ -1270,7 +1271,7 @@ window.FM = window.FM || {};
     // ---- batch 16: Other / Color / Procedural / Drawing ----
     { type: 'channelremap', label: 'Channel Remap', params: [
       { key: 'mode', label: 'Swap', def: 1, options: [[0, 'RGB (identity)'], [1, 'Swap R/B'], [2, 'Swap R/G'], [3, 'Swap G/B'], [4, 'Rotate RGB→GBR'], [5, 'Rotate RGB→BRG'], [6, 'Hue Invert'], [7, 'Swap Sat/Val']] },
-      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'luma', label: 'Keep brightness', def: 0, options: [[0, 'Off'], [1, 'On']] },
       /* #966 opts13 (hunt/fx13, his "more choices always better"): the swap always took every tone of the picture and every face in it.
          AFFECTS confines it to the darks, the mids or the lights with Colour Balance's tonal weights ((1 − L)², 1 − (2L − 1)², L², on the
@@ -1296,7 +1297,7 @@ window.FM = window.FM || {};
         { key: 'mid', label: 'Midpoint', min: 0.05, max: 0.95, step: 0.01, def: 0.5 },
         { key: 'dither', label: 'Dither', def: 0, options: [[0, 'Off'], [1, 'On']] },
         // #482, decided 11 Oct under his rule: a new one starts Gentler (0.5); a save without the setting still draws 0.8 (the kernel's)
-        { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, legacy: 0.8 },
+        { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true, legacy: 0.8 },
         /* #966 opts8 (hunt/966-opts8, his "more choices always better"): a Radial or Conic wash could only sit in the middle of the
            frame. CENTRE X / Y put its middle anywhere — a glow of colour off one corner, a conic sweep about a point in the shot (another
            program's Gradient Ramp has a Start of Ramp point). A radial wash then still runs from Start at its centre to End at the
@@ -1324,8 +1325,8 @@ window.FM = window.FM || {};
          Rotation; Ghost colour 50 is the old tints exactly, 0 makes every ghost the plain Flare colour, 100 doubles how far each strays. */
       { key: 'ghostshape', label: 'Ghost shape', def: 0, options: [[0, 'Circle'], [1, 'Hexagon']], overriddenBy: 'ghosts', liveAbove: 0 },
       { key: 'ghostcolor', label: 'Ghost colour', min: 0, max: 100, step: 1, def: 50, unit: '%', overriddenBy: 'ghosts', liveAbove: 0, note: '0 is the plain Flare colour; higher makes each ghost a stronger tint of its own' },
-      { key: 'halo', label: 'Ring', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'streak', label: 'Anamorphic streak', min: 0, max: 1, step: 0.02, def: 0 }] },
+      { key: 'halo', label: 'Ring', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'streak', label: 'Anamorphic streak', min: 0, max: 1, step: 0.02, def: 0, percent: true }] },
     /* #482 polish 11.7 (hunt C37: static, one tear for every layer). Boil makes the tear crawl; Pattern gives the layer its
        own tear; Complexity adds finer tears on top of the big ones; Erode eats the layer in by that many px before tearing,
        so the torn edge sits inside the old outline. Boil 0, Pattern 0, 1 and 0 are the old edge, byte for byte. */
@@ -1340,12 +1341,12 @@ window.FM = window.FM || {};
     { type: 'hexarray', label: 'Honeycomb', color: true, defColor: '#19d6c0', colorLabel: 'Colour', params: [
       { key: 'size', label: 'Cell size', min: 8, max: 80, step: 1, def: 24, unit: 'px' },
       { key: 'thickness', label: 'Line weight', min: 0.02, max: 0.5, step: 0.01, def: 0.12 },
-      { key: 'opacity', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'opacity', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 0, unit: '°', note: 'Turns the honeycomb about the middle of the frame' },
       { key: 'fill', label: 'Fill cells', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Tints every cell by its own random amount, up to this much' },
     ] },
     // ---- batch 17: Drawing / Blur / Procedural ----
-    { type: 'electricedges', label: 'Live Wire', params: [{ key: 'amount', label: 'Glow', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'speed', label: 'Speed', min: 0, max: 10, step: 0.1, def: 4 },
+    { type: 'electricedges', label: 'Live Wire', params: [{ key: 'amount', label: 'Glow', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'speed', label: 'Speed', min: 0, max: 10, step: 0.1, def: 4 },
       /* SOFT EDGES (queue 799). The v12.18 fix made the lines visible on a fixture with hard edges; a photograph's edges are
          soft, and a linear Sobel magnitude on them is 0.05–0.15, so on real footage the lines stayed invisible (measured on
          three fx-art photographs at 1080px: 2.0 at defaults, 3.4 at max, while Edge Glow read 12.8). This bends the response
@@ -1370,7 +1371,7 @@ window.FM = window.FM || {};
        first); Once sweeps a single time. A sweep that rests, runs on a layer, or happens once starts off the edge and leaves
        off the far one, on the clip's own clock, so the shine lands when the title does. Frame, no wait and Loop are the old
        wrapping scan on project time, to the byte. */
-    { type: 'glowscan', label: 'Light Sweep', params: [{ key: 'speed', label: 'Speed', min: 0, max: 8, step: 0.1, def: 1.5, unit: 'Hz' }, { key: 'width', label: 'Width', min: 10, max: 200, step: 1, def: 60, unit: 'px' }, { key: 'amount', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1 }, { key: 'direction', label: 'Sweeps', def: 0, options: [[0, 'Down'], [1, 'Up'], [2, 'Right'], [3, 'Left'], [4, 'Angle']] },   // direction: queue 904, it only ever swept down
+    { type: 'glowscan', label: 'Light Sweep', params: [{ key: 'speed', label: 'Speed', min: 0, max: 8, step: 0.1, def: 1.5, unit: 'Hz' }, { key: 'width', label: 'Width', min: 10, max: 200, step: 1, def: 60, unit: 'px' }, { key: 'amount', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1, percent: true }, { key: 'direction', label: 'Sweeps', def: 0, options: [[0, 'Down'], [1, 'Up'], [2, 'Right'], [3, 'Left'], [4, 'Angle']] },   // direction: queue 904, it only ever swept down
       { key: 'angle', label: 'Angle', min: -180, max: 180, step: 1, def: 30, unit: '°', overriddenBy: 'direction', liveWhen: 4 },
       { key: 'span', label: 'Sweeps across', def: 0, options: [[0, 'Frame'], [1, 'Layer']] },
       { key: 'pause', label: 'Wait between sweeps', min: 0, max: 5, step: 0.1, def: 0, unit: 's', note: 'The first sweep waits too' },
@@ -1378,7 +1379,7 @@ window.FM = window.FM || {};
     /* #482 polish 6.6: Only above is Zoom Streaks' gate — a darker part stays put instead of smearing — and Direction turns
        the arcs the other way round the centre. 0 % and Clockwise are the old streaks to the byte. */
     { type: 'spinstreaks', label: 'Orbit Streaks', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'decay', label: 'Trail falloff', min: 0, max: 2, step: 0.05, def: 0.6 },
@@ -1403,7 +1404,7 @@ window.FM = window.FM || {};
     /* #1246 clause 4: a new Rock Noise opens in stone colours (dark basalt to pale limestone) instead of navy to orange; the kernel's own
        fallbacks for a saved one without colours stay navy and orange, so no saved project changes. */
     { type: 'fractalridges', label: 'Rock Noise', color: true, defColor: '#2e2a26', colorLabel: 'Low', color2: true, defColor2: '#d8cfc0', color2Label: 'High', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'scale', label: 'Scale', min: 8, max: 120, step: 1, def: 48, unit: 'px' },
       { key: 'sharpness', label: 'Sharpness', min: 0.3, max: 4, step: 0.1, def: 1, legacy: 1 },
       { key: 'seed', label: 'Seed', min: 0, max: 999, step: 1, def: 0, legacy: 0 },
@@ -1426,7 +1427,7 @@ window.FM = window.FM || {};
     { type: 'smoothbevel', label: 'Raised Edge', /* queue 904: Light from — the key light was welded; measured, it lights the BOTTOM-RIGHT edges, i.e. 315° */ params: [{ key: 'depth', label: 'Depth', min: 1, max: 20, step: 1, def: 6, unit: 'px' }, { key: 'strength', label: 'Light Strength', min: 0, max: 2, step: 0.05, def: 1 }, { key: 'angle', label: 'Light from', min: 0, max: 360, step: 1, def: 315, unit: '°' }] },
     // ---- batch 18: Blur / Proc / Distort / Drawing ----
     { type: 'zoomstreaks', label: 'Burst Streaks', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'threshold', label: 'Only above', min: 0, max: 100, step: 1, def: 0, unit: '%' },
@@ -1459,8 +1460,8 @@ window.FM = window.FM || {};
        (topoFlow966). */
     { type: 'contourstrips', label: 'Topo Bands', color: true, defColor: '#2b2d42', colorLabel: 'Low', color2: true, defColor2: '#ef476f', color2Label: 'High', params: [
       { key: 'levels', label: 'Strips', min: 2, max: 12, step: 1, def: 5 },
-      { key: 'mix', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1 },
-      { key: 'alternate', label: 'Weak strips', min: 0, max: 1, step: 0.02, def: 0.4 },
+      { key: 'mix', label: 'Strength', min: 0, max: 1, step: 0.02, def: 1, percent: true },
+      { key: 'alternate', label: 'Weak strips', min: 0, max: 1, step: 0.02, def: 0.4, percent: true },
       { key: 'offset', label: 'Band offset', min: -0.5, max: 0.5, step: 0.02, def: 0 },
       { key: 'flow', label: 'Flow speed', min: -10, max: 10, step: 0.1, def: 0, unit: '/s', note: 'Bands a second the colours move through the tones' },
     ] },
@@ -1483,7 +1484,7 @@ window.FM = window.FM || {};
       { key: 'paper', label: 'Paper', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Turns the picture between the strokes to paper · 100 % is ink on a clean sheet' },
     ] },
     // ---- batch 19: TEXT effects (folded into the text string/spacing via TEXT_FX, text layers only) ----
-    { type: 'counter', label: 'Number Roll', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5 }, { key: 'from', label: 'From', min: -100000, max: 100000, step: 1, def: 0 }, { key: 'to', label: 'To', min: -100000, max: 100000, step: 1, def: 100 }, { key: 'decimals', label: 'Decimals', min: 0, max: 4, step: 1, def: 0 },
+    { type: 'counter', label: 'Number Roll', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5, percent: true }, { key: 'from', label: 'From', min: -100000, max: 100000, step: 1, def: 0 }, { key: 'to', label: 'To', min: -100000, max: 100000, step: 1, def: 100 }, { key: 'decimals', label: 'Decimals', min: 0, max: 4, step: 1, def: 0 },
       { key: 'group', label: 'Thousands', def: 1, legacy: 0, options: [[0, '1234'], [1, '1,234'], [2, '1 234'], [3, '1.234']] },
       /* #966 opts: EASING — the count ran at one even speed, so a subscriber count-up could not slow as it lands on its number.
          The curve is laid on Progress (cubic: Ease Out is 1 − (1 − p)³); From and To are still exactly where the count starts
@@ -1493,7 +1494,7 @@ window.FM = window.FM || {};
       /* #1246 U6: Rolling digits, each digit turning up like a counter's wheel (Odometer Roll's wheels). Plain, the default, is the old count. */
       { key: 'style', label: 'Style', def: 0, options: [[0, 'Plain'], [1, 'Rolling digits']], note: 'Rolling digits: each digit rolls up like a mechanical counter' }] },
     { type: 'textprogress', label: 'Type-On', params: [
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5 },
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5, percent: true },
       { key: 'unit', label: 'Reveal by', def: 0, options: [[0, 'Letter'], [1, 'Word'], [2, 'Line']] },
       { key: 'dir', label: 'From', def: 0, options: [[0, 'Start'], [1, 'End'], [2, 'Middle']] },
       { key: 'cursor', label: 'Caret', def: 0, options: [[0, 'None'], [1, '/'], [2, '_'], [3, '\u258c']] },
@@ -1509,7 +1510,7 @@ window.FM = window.FM || {};
        the line keeps about its finished length. Letter and 0 run the old loop untouched; scramble966 copies it to the bit.
        #966 scramble layout: mid-decode the painter LAYS OUT the finished text and paints the scramble over it (st.layout, see
        scrambleLayout), so the lines break where the landed caption's do on every frame and a hidden letter keeps its own advance. */
-    { type: 'textrandomizer', label: 'Scramble Text', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5 }, { key: 'speed', label: 'Speed', min: 0, max: 30, step: 1, def: 12, unit: 'Hz' }, { key: 'chars', label: 'Scrambles into', def: 1, legacy: 0, options: [[0, 'Any'], [1, 'Match'], [2, 'Digits'], [3, 'Letters']] },
+    { type: 'textrandomizer', label: 'Scramble Text', params: [{ key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5, percent: true }, { key: 'speed', label: 'Speed', min: 0, max: 30, step: 1, def: 12, unit: 'Hz' }, { key: 'chars', label: 'Scrambles into', def: 1, legacy: 0, options: [[0, 'Any'], [1, 'Match'], [2, 'Digits'], [3, 'Letters']] },
       { key: 'order', label: 'Resolves', def: 0, options: [[0, 'Left to right'], [1, 'Right to left'], [2, 'Random'], [3, 'Centre out']] },
       { key: 'unit', label: 'Settles by', def: 0, options: [[0, 'Letter'], [1, 'Word']], note: 'Word: each word lands whole, its letters scrambling until it does' },
       { key: 'ahead', label: 'Scrambled ahead', min: 0, max: 20, step: 1, def: 0, note: '0 scrambles everything still to come; 3 shows just three scrambled ahead of the text and hides the rest, like a decoder' }] },   // queue 904: the alphabet was one hardcoded CAPS+symbols string   // order: #482 12.4
@@ -1582,7 +1583,7 @@ window.FM = window.FM || {};
     ] },
     // ---- batch 20: cinematic grades + framing ----
     { type: 'bleachbypass', label: 'Bleach Bypass', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7, percent: true },
       { key: 'desat', label: 'Colour loss', min: 0, max: 100, step: 1, def: 60, unit: '%' },
       { key: 'contrast', label: 'Harshness', min: 0, max: 200, step: 5, def: 100, unit: '%' },
       /* #966 opts10 (hunt/966-opts10, his "more choices always better"): the silver laid over the picture was always neutral grey, and a
@@ -1594,7 +1595,7 @@ window.FM = window.FM || {};
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
     ], color: true, defColor: '#ffffff', colorLabel: 'Silver tint' },
     { type: 'tealorange', label: 'Teal & Orange', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'pivot', label: 'Split point', min: 5, max: 95, step: 1, def: 50, unit: '%' },
       { key: 'spread', label: 'Crossover', min: 10, max: 200, step: 5, def: 100, unit: '%' },
       /* #482 polish 5.3 (answers the backlog's C48, #858 "the whole frame goes blue"). The split read BRIGHTNESS only, so a
@@ -1618,7 +1619,7 @@ window.FM = window.FM || {};
        other way round — negative film developed as a slide — is flat, pastel and blue-green. Colour cast and Curve keep
        their meaning in both: how strong the cast, how far the curve departs from none. */
     { type: 'crossprocess', label: 'Cross Process', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'variant', label: 'Film', def: 0, options: [[0, 'Slide (punchy)'], [1, 'Negative (pastel)']] },
       { key: 'lift', label: 'Colour cast', min: 0, max: 300, step: 5, def: 100, unit: '%' },
       { key: 'gain', label: 'Curve', min: 0, max: 300, step: 5, def: 100, unit: '%' },
@@ -1634,13 +1635,13 @@ window.FM = window.FM || {};
        one colour, always screened, and never flickered. Leak edge is the colour at the rim: ABSENT it follows Leak, so a
        saved leak and a new one (makeInstance skips a `color2Follows` colour) are the one-colour leak they always were. */
     { type: 'lightleak', label: 'Light Leak', color: true, defColor: '#ff7a3c', colorLabel: 'Leak', color2: true, defColor2: '#ff7a3c', color2Label: 'Leak edge', color2Follows: 'color', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'x', label: 'Source X', min: 0, max: 100, step: 1, def: 85, unit: '%' },
       { key: 'y', label: 'Source Y', min: 0, max: 100, step: 1, def: 12, unit: '%' },
       { key: 'size', label: 'Spread', min: 10, max: 400, step: 5, def: 100, unit: '%' },
       { key: 'speed', label: 'Drift speed', min: 0, max: 400, step: 5, def: 100, unit: '%' },
       { key: 'wander', label: 'Wander', min: 0, max: 300, step: 5, def: 100, unit: '%', overriddenBy: 'speed', liveAbove: 0 },   // a still leak does not roam (review of polish 1.2)
-      { key: 'flicker', label: 'Flicker', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'flicker', label: 'Flicker', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Screen'], [1, 'Add'], [2, 'Soft light']] },
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Holds the light leak back on skin-coloured pixels where it lands' },
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
@@ -1683,7 +1684,7 @@ window.FM = window.FM || {};
     ] },
     // ---- batch 21 ----
     { type: 'faded', label: 'Faded Film', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'lift', label: 'Milky blacks', min: 0, max: 100, step: 1, def: 26 },
       { key: 'desat', label: 'Colour loss', min: 0, max: 100, step: 1, def: 15, unit: '%' },
       { key: 'tone', label: 'Warm / cool', min: -200, max: 200, step: 5, def: 100, unit: '%' },
@@ -1709,7 +1710,7 @@ window.FM = window.FM || {};
        lenses, goes black over a soft rim, Viewer size across the frame. Plate-relative, so the phone's reduced plate draws the
        export's lenses. None runs the old loop untouched (the viewer is a pass after it, nightViewer966). */
     { type: 'nightvision', label: 'Night Vision', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
       { key: 'color', label: 'Scope', def: 0, options: [[0, 'Green'], [1, 'Amber'], [2, 'White hot'], [3, 'Blue']] },
       { key: 'noise', label: 'Sensor grain', min: 0, max: 150, step: 5, def: 60 },
       { key: 'gain', label: 'Intensifier', min: 0.5, max: 3, step: 0.05, def: 1.3, unit: '×' },
@@ -1720,7 +1721,7 @@ window.FM = window.FM || {};
        board, a blue pencil, a sepia drawing on cream. The grey the sketch draws (0 the darkest stroke, 255 bare paper) is laid
        between the two; black and white run the old line untouched. */
     { type: 'sketch', label: 'Pencil Sketch', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
       { key: 'darkness', label: 'Stroke darkness', min: 100, max: 1200, step: 10, def: 510 },
       { key: 'threshold', label: 'Clear smooth areas', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'tooth', label: 'Paper tooth', min: 0, max: 100, step: 1, def: 0, unit: '%' },
@@ -1737,21 +1738,21 @@ window.FM = window.FM || {};
       { key: 'faceleft', label: 'Left face', layerPick: true, selfLabel: 'This layer' },
       { key: 'facetop', label: 'Top face', layerPick: true, selfLabel: 'This layer' },
       { key: 'facebottom', label: 'Bottom face', layerPick: true, selfLabel: 'This layer' } ], layerOptional: true },   // optional: every face falls back to this layer, so no "Needs a setting" badge
-    { type: 'box3d', label: 'Box', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'depth', label: 'Depth', min: 10, max: 200, step: 1, def: 60, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'cylinder3d', label: 'Cylinder', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 75, unit: '°' }, { key: 'length', label: 'Length', min: 20, max: 250, step: 1, def: 150, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'sphere3d', label: 'Spherize', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 15, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.55 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'ellipsoid3d', label: 'Capsule', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'height', label: 'Height', min: 10, max: 150, step: 1, def: 62, unit: '%' }, { key: 'depth', label: 'Depth', min: 10, max: 150, step: 1, def: 62, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.55 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'torus3d', label: 'Torus', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 55, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 10, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'thickness', label: 'Thickness', min: 8, max: 45, step: 1, def: 30, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'ring3d', label: 'Ring', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 60, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 8, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'hole', label: 'Hole', min: 20, max: 90, step: 1, def: 62, unit: '%' }, { key: 'depth', label: 'Depth', min: 5, max: 100, step: 1, def: 35, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'pyramid3d', label: 'Pyramid', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.65 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'octahedron3d', label: 'Octahedron', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.65 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'hexprism3d', label: 'Hex Column', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'depth', label: 'Depth', min: 10, max: 200, step: 1, def: 55, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'starprism3d', label: 'Star Column', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'points', label: 'Points', min: 4, max: 10, step: 1, def: 5 }, { key: 'inner', label: 'Inner radius', min: 10, max: 90, step: 1, def: 45, unit: '%', note: 'Lower = spikier points' }, { key: 'depth', label: 'Depth', min: 10, max: 150, step: 1, def: 40, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'starpoly3d', label: 'Spiked Star', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'spike', label: 'Spike Length', min: 0.2, max: 15, step: 0.05, def: 1.1 }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.65 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'heart3d', label: 'Heart', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 15, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'depth', label: 'Depth', min: 10, max: 150, step: 1, def: 45, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'hollowbox3d', label: 'Open Box', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'wall', label: 'Wall', min: 8, max: 45, step: 1, def: 22, unit: '%' }, { key: 'depth', label: 'Depth', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'axiscross3d', label: 'Cross Beam', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'arm', label: 'Arm Width', min: 15, max: 60, step: 1, def: 34, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'pagecurl', label: 'Page Curl', params: [{ key: 'amount', label: 'Curl', min: 0, max: 1, step: 0.01, def: 0.45 }, { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 45, unit: '°' }, { key: 'radius', label: 'Radius', min: 5, max: 60, step: 1, def: 20, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.5 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 },
+    { type: 'box3d', label: 'Box', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'depth', label: 'Depth', min: 10, max: 200, step: 1, def: 60, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'cylinder3d', label: 'Cylinder', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 75, unit: '°' }, { key: 'length', label: 'Length', min: 20, max: 250, step: 1, def: 150, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'sphere3d', label: 'Spherize', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 15, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.55, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'ellipsoid3d', label: 'Capsule', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'height', label: 'Height', min: 10, max: 150, step: 1, def: 62, unit: '%' }, { key: 'depth', label: 'Depth', min: 10, max: 150, step: 1, def: 62, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.55, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'torus3d', label: 'Torus', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 55, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 10, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'thickness', label: 'Thickness', min: 8, max: 45, step: 1, def: 30, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'ring3d', label: 'Ring', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 60, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 8, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'hole', label: 'Hole', min: 20, max: 90, step: 1, def: 62, unit: '%' }, { key: 'depth', label: 'Depth', min: 5, max: 100, step: 1, def: 35, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'pyramid3d', label: 'Pyramid', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.65, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'octahedron3d', label: 'Octahedron', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.65, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'hexprism3d', label: 'Hex Column', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'depth', label: 'Depth', min: 10, max: 200, step: 1, def: 55, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'starprism3d', label: 'Star Column', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'points', label: 'Points', min: 4, max: 10, step: 1, def: 5 }, { key: 'inner', label: 'Inner radius', min: 10, max: 90, step: 1, def: 45, unit: '%', note: 'Lower = spikier points' }, { key: 'depth', label: 'Depth', min: 10, max: 150, step: 1, def: 40, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'starpoly3d', label: 'Spiked Star', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'spike', label: 'Spike Length', min: 0.2, max: 15, step: 0.05, def: 1.1 }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.65, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'heart3d', label: 'Heart', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 15, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 30, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'depth', label: 'Depth', min: 10, max: 150, step: 1, def: 45, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'hollowbox3d', label: 'Open Box', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'wall', label: 'Wall', min: 8, max: 45, step: 1, def: 22, unit: '%' }, { key: 'depth', label: 'Depth', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'axiscross3d', label: 'Cross Beam', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'arm', label: 'Arm Width', min: 15, max: 60, step: 1, def: 34, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'pagecurl', label: 'Page Curl', params: [{ key: 'amount', label: 'Curl', min: 0, max: 1, step: 0.01, def: 0.45, percent: true }, { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 45, unit: '°' }, { key: 'radius', label: 'Radius', min: 5, max: 60, step: 1, def: 20, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.5, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 },
       /* #966 opts10 (hunt/966-opts10, his "more choices always better"): the curled-over part always showed the picture reversed, the
          way ink soaks through thin paper. BACK gives it Card Flip's three choices with the same names and stored numbers — Mirror (the
          old page), a Solid colour (a paper back: white by default, any colour) or Transparent (only the front shows, the turning page
@@ -1777,9 +1778,9 @@ window.FM = window.FM || {};
        in any colour; black is the old darkening, so "Side Darken" is "Side shade" now — same key, `darken`, and its old words still
        find the effect); TAPER shrinks the slab as it goes back, the far end that much smaller than the front, about the layer's own
        middle — the extrusion in perspective. Black and 0 % run the old fill and the old loop untouched. */
-    { type: 'rasterextrude', label: 'Depth Push', params: [{ key: 'depth', label: 'Depth', min: 0, max: 100, step: 1, def: 40, unit: 'px' }, { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 225, unit: '°' }, { key: 'darken', label: 'Side shade', min: 0, max: 1, step: 0.02, def: 0.55 },
+    { type: 'rasterextrude', label: 'Depth Push', params: [{ key: 'depth', label: 'Depth', min: 0, max: 100, step: 1, def: 40, unit: 'px' }, { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 225, unit: '°' }, { key: 'darken', label: 'Side shade', min: 0, max: 1, step: 0.02, def: 0.55, percent: true },
       { key: 'taper', label: 'Taper', min: 0, max: 90, step: 1, def: 0, unit: '%', note: 'The far end of the slab this much smaller than the front, as if it ran back into the distance' }],
-      color: true, defColor: '#000000', colorLabel: 'Side colour', colorGate: { by: 'darken', deadAt: 0, deadAtText: '0' } },
+      color: true, defColor: '#000000', colorLabel: 'Side colour', colorGate: { by: 'darken', deadAt: 0, deadAtText: '0%' } },
     // ---- batch 23: Move / Transform (whole-layer motion about its rendered bounds) ----
     /* #482 polish 2.1 (his #966: "as much choice as possible"). Wiggle moved one way only: the same distance both ways, never
        turned, never grew, one smooth curve, and every wiggling layer on the same curve (C28: two layers added together moved
@@ -1808,8 +1809,8 @@ window.FM = window.FM || {};
       { key: 'speed', label: 'Speed', min: 1, max: 40, step: 0.5, def: 14, legacy: 12, unit: 'Hz' },
       { key: 'twist', label: 'Twist', min: 0, max: 180, step: 0.5, def: 10, legacy: 4, unit: '°' },
       { key: 'zoom', label: 'Zoom punch', min: 0, max: 60, step: 0.5, def: 12, legacy: 0, unit: '%' },
-      { key: 'jitter', label: 'Hardness', min: 0, max: 1, step: 0.02, def: 0.65, legacy: 0 },
-      { key: 'smear', label: 'Smear', min: 0, max: 1, step: 0.02, def: 0.3, legacy: 0 },
+      { key: 'jitter', label: 'Hardness', min: 0, max: 1, step: 0.02, def: 0.65, percent: true, legacy: 0 },
+      { key: 'smear', label: 'Smear', min: 0, max: 1, step: 0.02, def: 0.3, percent: true, legacy: 0 },
       { key: 'smearlen', label: 'Smear length', min: 1, max: 6, step: 0.5, def: 1, unit: '×', overriddenBy: 'smear', liveAbove: 0 },   // queue 904: the smear was 3 fixed ghosts over one frame of motion
       { key: 'direction', label: 'Direction', options: ['Omni', 'Horizontal', 'Vertical'], def: 0 },
       /* #482 polish 2.1. HIDE EDGES zooms a layer that fills the frame just enough that the shake can never show the empty
@@ -1835,7 +1836,7 @@ window.FM = window.FM || {};
     /* #482 polish 2.2. Pulse was a sine about the middle of the layer, the same amount both ways. WAVE picks the shape of each
        beat, SQUASH & STRETCH trades width for height as it grows (1 = wider as it grows, −1 = taller), and the PIVOT puts the
        growth anywhere on the layer (a bottom pivot grows up off the floor). Sine, 0 and 50/50 are the old pulse exactly. */
-    { type: 'pulse', label: 'Pulse', params: [{ key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.2 }, { key: 'speed', label: 'Speed', min: 0.1, max: 8, step: 0.1, def: 1.5, unit: 'Hz' }, { key: 'phase', label: 'Phase', min: 0, max: 360, step: 1, def: 0, unit: '°' },   // queue 904: Phase
+    { type: 'pulse', label: 'Pulse', params: [{ key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.2, percent: true }, { key: 'speed', label: 'Speed', min: 0.1, max: 8, step: 0.1, def: 1.5, unit: 'Hz' }, { key: 'phase', label: 'Phase', min: 0, max: 360, step: 1, def: 0, unit: '°' },   // queue 904: Phase
       { key: 'wave', label: 'Wave', def: 0, options: [[0, 'Sine'], [1, 'Heartbeat'], [2, 'Bounce'], [3, 'Square'], [4, 'Triangle']] },
       { key: 'stretch', label: 'Squash & stretch', min: -1, max: 1, step: 0.05, def: 0 },
       { key: 'pivotx', label: 'Pivot X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
@@ -1910,7 +1911,7 @@ window.FM = window.FM || {};
       { key: 'amount', label: 'Shutter', min: 0, max: 6, step: 0.05, def: 1.5, legacy: 1 },
       { key: 'samples', label: 'Quality', min: 4, max: 24, step: 1, def: 10 },
       { key: 'threshold', label: 'Threshold', min: 0, max: 0.4, step: 0.01, def: 0.05 },
-      { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.05, def: 0.5 },
+      { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.05, def: 0.5, percent: true },
     ] },
     /* Motion Blur (Object) — the same pass that was `layer.motionBlur`, now an ordinary stack entry so it
        can be reordered, keyframed, swiped away and put inside a Filter like everything else (queue 335).
@@ -1939,7 +1940,7 @@ window.FM = window.FM || {};
     ] },
     // ---- batch 26 (parity fill-ins: glow / selective colour / generative) ----
     { type: 'softglow', label: 'Dreamy Bloom', color: true, defColor: '#ffffff', colorLabel: 'Glow', colorGate: { by: 'from', when: 0 }, params: [   // queue 904: was hardcoded white
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'radius', label: 'Radius', min: 10, max: 400, step: 5, def: 100, unit: '%' },
       { key: 'threshold', label: 'Threshold', min: 0, max: 100, step: 1, def: 35, unit: '%' },
       /* #482 polish 6.2 (C23, C49) — the same five controls as Light Glow; see there. */
@@ -1952,7 +1953,7 @@ window.FM = window.FM || {};
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
     ] },
     { type: 'replacecolor', label: 'Replace Colour', color: true, defColor: '#e03131', colorLabel: 'From', color2: true, defColor2: '#3aa0ff', color2Label: 'To', params: [
-      { key: 'tolerance', label: 'Tolerance', min: 0.02, max: 1, step: 0.02, def: 0.25 },
+      { key: 'tolerance', label: 'Tolerance', min: 0.02, max: 1, step: 0.02, def: 0.25, percent: true },
       { key: 'mode', label: 'Replaces', def: 0, options: [[0, 'Hue only'], [1, 'Hue + saturation'], [2, 'Full colour']] },
       { key: 'softness', label: 'Match width', min: 10, max: 300, step: 5, def: 100, unit: '%' },
       /* #966 opts9 (hunt/966-opts9, his "more choices always better"): the swap was all or nothing, and there was no way to see which
@@ -1968,7 +1969,7 @@ window.FM = window.FM || {};
        brightness, so a sepia or a blue world round the red coat keeps all its light and shade. Any grey is the old grey drain
        (the default is one), and 0 % and a grey run the old loop untouched (colourPop966, beside wCx). */
     { type: 'spotcolor', label: 'Colour Pop', color: true, defColor: '#e03131', colorLabel: 'Keep', color2: true, defColor2: '#808080', color2Label: 'Rest colour', color2Gate: { by: 'desat', deadAt: 0, deadAtText: '0%' }, params: [
-      { key: 'tolerance', label: 'Hue range', min: 0.02, max: 1, step: 0.02, def: 0.2 },
+      { key: 'tolerance', label: 'Hue range', min: 0.02, max: 1, step: 0.02, def: 0.2, percent: true },
       { key: 'desat', label: 'Drain the rest', min: 0, max: 100, step: 1, def: 100, unit: '%' },
       { key: 'boost', label: 'Boost the kept', min: 0, max: 300, step: 5, def: 100, unit: '%' },
       { key: 'invert', label: 'Acts on', def: 0, options: [[0, 'Everything else'], [1, 'The chosen hue']] },
@@ -1981,7 +1982,7 @@ window.FM = window.FM || {};
       { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'White keeps its colour, black is the most drained — it shows in the export too, turn it off when done' },
     ] },
     { type: 'fourcolor', label: 'Corner Colours', color: true, defColor: '#ff3d7f', colorLabel: 'Top Left', color2: true, defColor2: '#ffb86c', color2Label: 'Top Right', color3: true, defColor3: '#29d9bb', color3Label: 'Bottom Left', color4: true, defColor4: '#3d7bff', color4Label: 'Bottom Right', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Replace'], [1, 'Screen'], [2, 'Multiply'], [3, 'Overlay'], [4, 'Soft light']] },
       { key: 'spread', label: 'Spread', min: 20, max: 300, step: 5, def: 100, unit: '%' },
       /* #966 opts2: the gradient could only sit still with its colours meeting in the middle. SPIN SPEED sends the four colours
@@ -1995,7 +1996,7 @@ window.FM = window.FM || {};
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
     ] },
     { type: 'spectralmap', label: 'Hue Ramp', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'span', label: 'Spectrum span', min: 0, max: 360, step: 1, def: 260, unit: '\u00b0' },
       { key: 'offset', label: 'Hue offset', min: 0, max: 360, step: 1, def: 0, unit: '\u00b0' },
       { key: 'saturation', label: 'Saturation', min: 0, max: 100, step: 1, def: 100, unit: '%' },
@@ -2030,11 +2031,11 @@ window.FM = window.FM || {};
     ], color: true, defColor: '#000000', colorLabel: 'Shadow' },
     { type: 'voronoi', label: 'Cracked Cells', params: [
       { key: 'cells', label: 'Cells', min: 4, max: 48, step: 1, def: 16 },
-      { key: 'edge', label: 'Edge', min: 0, max: 1, step: 0.02, def: 0.35 },
+      { key: 'edge', label: 'Edge', min: 0, max: 1, step: 0.02, def: 0.35, percent: true },
       /* Queue 350. Default 0.4, not 0 — he asked for it to move, so a cell field you have just added
          should already be alive; 0 is still there for anyone who wants the frozen pattern, and an
          effect saved BEFORE this release carries no motion param at all and renders exactly as it did. */
-      { key: 'motion', label: 'Motion', min: 0, max: 1, step: 0.02, def: 0.4, legacy: 0 },   // queue 756: an instance saved before motion existed is frozen (0), and the inspector says so
+      { key: 'motion', label: 'Motion', min: 0, max: 1, step: 0.02, def: 0.4, percent: true, legacy: 0 },   // queue 756: an instance saved before motion existed is frozen (0), and the inspector says so
       { key: 'speed', label: 'Speed', min: 0, max: 2, step: 0.02, def: 0.5 },
       { key: 'wall', label: 'Wall thickness', min: 1, max: 40, step: 1, def: 8, unit: '%' },   // queue 904: was welded to 8% of the cell — Edge only ever set how DARK
       /* #482 polish 11.5. Every Voronoi was the same crackle, each cell took the colour under its seed, the walls could only
@@ -2044,10 +2045,10 @@ window.FM = window.FM || {};
          seeds up into a grid of squares. Pattern 0, Seed colour, black and 1 are the old cells, byte for byte. */
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
       { key: 'fill', label: 'Fill', def: 0, options: [[0, 'Seed colour'], [1, 'Cell average'], [2, 'Random colour'], [3, 'Original (walls only)']] },
-      { key: 'jitter', label: 'Randomness', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'jitter', label: 'Randomness', min: 0, max: 1, step: 0.02, def: 1, percent: true },
     ], color: true, defColor: '#000000', colorLabel: 'Wall colour' },
     { type: 'tunnel', label: 'Wormhole', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'radius', label: 'Mouth size', min: 5, max: 100, step: 1, def: 30, unit: '%' },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
@@ -2067,7 +2068,7 @@ window.FM = window.FM || {};
     { type: 'stretchseg', label: 'Taffy Pull', params: [
       { key: 'y', label: 'Position', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'height', label: 'Band', min: 2, max: 100, step: 1, def: 25, unit: '%' },
-      { key: 'amount', label: 'Stretch', min: 0, max: 0.95, step: 0.02, def: 0.6 },
+      { key: 'amount', label: 'Stretch', min: 0, max: 0.95, step: 0.02, def: 0.6, percent: true },
       { key: 'softness', label: 'Edge softness', min: 0, max: 50, step: 1, def: 10, legacy: 0, unit: '%' },   // queue 904: both band edges tore hard; a new one starts soft, a saved one stays hard
     ] },
     { type: 'tileshift', label: 'Brick Slide', params: [
@@ -2099,7 +2100,7 @@ window.FM = window.FM || {};
       color3: true, defColor3: '#f3a712', color3Label: 'Colour 3', color4: true, defColor4: '#f5f1e3', color4Label: 'Colour 4', params: [
       { key: 'mode', label: 'Palette', def: 1, legacy: 0, options: [[0, 'Levels'], [1, 'Your colours']] },
       { key: 'count', label: 'Colours', min: 2, max: 8, step: 1, def: 4, note: 'Your colours uses the first 2–4 below; Levels makes this many steps per red, green and blue' },
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'match', label: 'Match by', def: 0, options: [[0, 'Nearest colour'], [1, 'Brightness']], overriddenBy: 'mode', liveWhen: 1, note: 'Brightness lays your colours over the tones, darkest on the shadows' },
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
@@ -2110,7 +2111,7 @@ window.FM = window.FM || {};
        already made moves. */
     { type: 'lightning', label: 'Bolts', params: [
       { key: 'count', label: 'Bolts', min: 1, max: 8, step: 1, def: 3 },
-      { key: 'intensity', label: 'Intensity', min: 0, max: 1, step: 0.02, def: 0.8 },
+      { key: 'intensity', label: 'Intensity', min: 0, max: 1, step: 0.02, def: 0.8, percent: true },
       { key: 'thickness', label: 'Thickness', min: 0.2, max: 4, step: 0.05, def: 1 },
       { key: 'jitter', label: 'Jaggedness', min: 0, max: 3, step: 0.05, def: 1 },
       { key: 'forks', label: 'Branches', min: 0, max: 8, step: 1, def: 3 },
@@ -2212,7 +2213,7 @@ window.FM = window.FM || {};
       { key: 'style', label: 'Style', def: 0, options: [[0, 'Blurred copy'], [1, 'Mirrored edges'], [2, 'Solid colour']] },
       { key: 'color', label: 'Colour', swatch: true, def: '#000000', overriddenBy: 'style', liveWhen: 2 },
       { key: 'saturation', label: 'Saturation', min: 0, max: 200, step: 1, def: 100, unit: '%' },
-      { key: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.02, def: 0, percent: true },
     ] },
     // ---- batch 30: Particles — deterministic generative emitter (Procedural) ----
     { type: 'particles', label: 'Particles', params: [
@@ -2224,8 +2225,8 @@ window.FM = window.FM || {};
       { key: 'gravity', label: 'Gravity', min: -2000, max: 2000, step: 10, def: 400, unit: 'px/s²' },
       { key: 'sizeStart', label: 'Size Start', min: 0, max: 200, step: 1, def: 14, unit: 'px' },
       { key: 'sizeEnd', label: 'Size End', min: 0, max: 200, step: 1, def: 4, unit: 'px' },
-      { key: 'opacityStart', label: 'Opacity Start', min: 0, max: 1, step: 0.02, def: 1 },
-      { key: 'opacityEnd', label: 'Opacity End', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'opacityStart', label: 'Opacity Start', min: 0, max: 1, step: 0.02, def: 1, percent: true },
+      { key: 'opacityEnd', label: 'Opacity End', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'spin', label: 'Spin', min: -720, max: 720, step: 5, def: 0, unit: '°/s' },
       { key: 'shape', label: 'Shape', options: [[0, 'Circle'], [1, 'Square'], [2, 'Triangle'], [3, 'Star'], [4, 'Streak']], def: 0 },
       { key: 'blend', label: 'Blend', options: [[0, 'Normal'], [1, 'Add']], def: 0 },
@@ -2279,7 +2280,7 @@ window.FM = window.FM || {};
     { type: 'halation', label: 'Halation', desc: 'The warm red bleed film gets around blown highlights — a tight core plus a wide wash, which is what reads as film rather than video.', params: [
       { key: 'amount', label: 'Amount', min: 0, max: 2, step: 0.02, def: 1.1, legacy: 0.8 },
       { key: 'threshold', label: 'Threshold', min: 0, max: 1, step: 0.02, def: 0.5, legacy: 0.68 },
-      { key: 'tightness', label: 'Core', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'tightness', label: 'Core', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'spread', label: 'Spread', min: 0.5, max: 20, step: 0.5, def: 5, unit: '%' },
       { key: 'knee', label: 'Falloff', min: 1, max: 6, step: 0.1, def: 1.8, legacy: 2.4 },
     ], color: true, defColor: '#ff3a14', colorLabel: 'Halo' },
@@ -2289,11 +2290,11 @@ window.FM = window.FM || {};
     { type: 'framestutter', label: 'Frame Stutter', desc: 'Holds each frame instead of playing every one — the choppy stop-motion or anime step. Strobe blanks the gaps; Trail leaves a ghost of the frame before.', params: [
       { key: 'rate', label: 'Frame rate', min: 1, max: 30, step: 0.5, def: 8, unit: 'fps' },
       { key: 'mode', label: 'Mode', options: [[0, 'Hold'], [1, 'Strobe'], [2, 'Hold + Trail']], def: 0 },
-      { key: 'blend', label: 'Blend live', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'duty', label: 'Strobe on-time', min: 0.05, max: 1, step: 0.01, def: 0.5, overriddenBy: 'mode', liveWhen: 1 },
+      { key: 'blend', label: 'Blend live', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'duty', label: 'Strobe on-time', min: 0.05, max: 1, step: 0.01, def: 0.5, percent: true, overriddenBy: 'mode', liveWhen: 1 },
       /* TRAIL STRENGTH, PHASE, IRREGULAR HOLDS (#482 polish 2.4). The ghost was welded at 45%, the holds always changed on
          the same grid, and every hold was the same length — stop-motion never is. Each default is the old picture. */
-      { key: 'trail', label: 'Trail strength', min: 0, max: 1, step: 0.02, def: 0.45, overriddenBy: 'mode', liveWhen: 2 },
+      { key: 'trail', label: 'Trail strength', min: 0, max: 1, step: 0.02, def: 0.45, percent: true, overriddenBy: 'mode', liveWhen: 2 },
       { key: 'offset', label: 'Phase', min: 0, max: 1, step: 0.02, def: 0 },
       { key: 'random', label: 'Irregular holds', min: 0, max: 100, step: 1, def: 0, unit: '%' },
     ] },
@@ -2306,8 +2307,8 @@ window.FM = window.FM || {};
       { key: 'radius', label: 'Radius', min: 0, max: 150, step: 1, def: 40, unit: '%' },
       { key: 'width', label: 'Band', min: 1, max: 60, step: 1, def: 12, unit: '%' },
       { key: 'strength', label: 'Strength', min: 0, max: 600, step: 1, def: 40, unit: 'px' },
-      { key: 'rim', label: 'Rim light', min: 0, max: 1, step: 0.02, def: 0.4 },
-      { key: 'chroma', label: 'Chroma split', min: 0, max: 1, step: 0.02, def: 0.35 },
+      { key: 'rim', label: 'Rim light', min: 0, max: 1, step: 0.02, def: 0.4, percent: true },
+      { key: 'chroma', label: 'Chroma split', min: 0, max: 1, step: 0.02, def: 0.35, percent: true },
       { key: 'x', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'y', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'expand', label: 'Expand speed', min: 0, max: 200, step: 1, def: 0, unit: '%/s', note: 'The ring travels out by itself, this much of Radius a second from the clip’s start' },
@@ -2328,7 +2329,7 @@ window.FM = window.FM || {};
       { key: 'aspect', label: 'Clear zone shape', min: 25, max: 400, step: 5, def: 100, unit: '%', overriddenBy: 'inner', liveAbove: 0 },   // no clear zone, nothing to shape (review of polish 2.5)
       { key: 'length', label: 'Length', min: 5, max: 100, step: 1, def: 55, unit: '%' },
       { key: 'width', label: 'Weight', min: 1, max: 60, step: 1, def: 12, unit: 'px' },
-      { key: 'jitter', label: 'Scatter', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'jitter', label: 'Scatter', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'spin', label: 'Spin', min: -360, max: 360, step: 5, def: 0, unit: '°/s' },
       { key: 'boil', label: 'Boil', min: 0, max: 30, step: 1, def: 0, unit: 'Hz' },
       { key: 'x', label: 'Focus X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
@@ -2364,8 +2365,8 @@ window.FM = window.FM || {};
       { key: 'speed', label: 'Speed', min: 0, max: 4, step: 0.05, def: 1, unit: '×' },
       { key: 'wind', label: 'Wind', min: -100, max: 100, step: 1, def: 20, unit: '%' },
       { key: 'length', label: 'Streak length', min: 5, max: 300, step: 1, def: 60, unit: 'px', overriddenBy: 'kind', liveWhen: 1 },
-      { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.02, def: 0.6 },
-      { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: 0.02, def: 0.85 },
+      { key: 'depth', label: 'Depth', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
+      { key: 'opacity', label: 'Opacity', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
       { key: 'sway', label: 'Sway', min: 0, max: 3, step: 0.05, def: 1, unit: '×', overriddenBy: 'kind', liveWhen: [0, 2, 3, 4, 5, 6] },
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
     ], color: true, defColor: '#ffffff', colorLabel: 'Colour' },
@@ -2407,25 +2408,25 @@ window.FM = window.FM || {};
       { key: 'direction', label: 'Direction', options: [[0, 'Down'], [1, 'Up'], [2, 'Right'], [3, 'Left']], def: 0 },
       { key: 'mode', label: 'Mode', options: [[0, 'Freeze'], [1, 'Reveal']], def: 0 },
       { key: 'barwidth', label: 'Bar width', min: 0, max: 480, step: 1, def: 5, unit: 'px' },
-      { key: 'glow', label: 'Bar glow', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'glow', label: 'Bar glow', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'loop', label: 'Repeat', options: [[0, 'Once'], [1, 'Loop']], def: 0 },
     ], color: true, defColor: '#eaf4ff', colorLabel: 'Bar' },
     // Chroma Key Pro — keys on CHROMA ONLY, discarding brightness, which is why a shadowed corner
     // of the screen keys the same as a hotspot. The shipped Chroma Key measures distance in RGB, so
     // it cannot. Also despills and works on any layer, not just media.
     { type: 'chromakeypro', label: 'Chroma Key Pro', desc: 'A green screen key that survives uneven lighting: it measures colour only and ignores brightness, so a shadowed corner keys like a lit one. Despill removes the green rim.', params: [
-      { key: 'tolerance', label: 'Tolerance', min: 0.02, max: 1, step: 0.02, def: 0.3 },
-      { key: 'softness', label: 'Edge softness', min: 0, max: 1, step: 0.02, def: 0.28 },
+      { key: 'tolerance', label: 'Tolerance', min: 0.02, max: 1, step: 0.02, def: 0.3, percent: true },
+      { key: 'softness', label: 'Edge softness', min: 0, max: 1, step: 0.02, def: 0.28, percent: true },
       /* #482 12.1 — the matte tools every keyer has. Clip black / Clip white are levels on the matte (a half-keyed shadow
          goes fully clear, a see-through shirt goes fully solid); Shrink / grow chokes or spreads it in project px. All three
          at their defaults leave the matte as it was, and the kernel skips them there. */
       { key: 'clipblack', label: 'Clip black', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'clipwhite', label: 'Clip white', min: 0, max: 100, step: 1, def: 100, unit: '%' },
       { key: 'shrink', label: 'Shrink / grow', min: -10, max: 10, step: 1, def: 0, unit: 'px' },
-      { key: 'despill', label: 'Despill', min: 0, max: 1, step: 0.02, def: 0.7 },
+      { key: 'despill', label: 'Despill', min: 0, max: 1, step: 0.02, def: 0.7, percent: true },
       // #482 12.1: which channel Despill pulls. Key colour is what it has done since queue 986 (hunt C3), so it is the default.
       { key: 'spillfrom', label: 'Despill from', def: 0, options: [[0, 'Key colour'], [1, 'Green'], [2, 'Blue']] },
-      { key: 'edgedesat', label: 'Edge desaturate', min: 0, max: 1, step: 0.02, def: 0.35 },
+      { key: 'edgedesat', label: 'Edge desaturate', min: 0, max: 1, step: 0.02, def: 0.35, percent: true },
       { key: 'view', label: 'View', options: [[0, 'Result'], [1, 'Matte'], [2, 'On grey']], def: 0 },   // On grey: #482 12.1
     ], color: true, defColor: '#00c23c', colorLabel: 'Key colour' },
     // ---- batch 35: Light Wrap — the shot that makes a key look composited rather than pasted ----
@@ -2447,13 +2448,13 @@ window.FM = window.FM || {};
        off its own way, up to that far either side of Direction (100 % every way) — a shatter rather than a gust. The tear itself, how
        much of the layer has gone at each Progress, is Scatter's to keep: only where the pieces land moves. 0 and 0 run the old loop
        untouched (dispersion966 is it, with the two laid in). */
-    { type: 'dispersion', label: 'Dispersion', desc: 'The layer tears apart along a noise front and blows away, glowing at the leading edge. Keyframe Progress 0 → 1 and that is the whole transition. Pattern tears it another way; Scatter sends the pieces off every way.', params: [
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.45 },
+    { type: 'dispersion', label: 'Dispersion', desc: 'The layer tears apart along a noise front and blows away, glowing at the leading edge. Keyframe Progress 0% → 100% and that is the whole transition. Pattern tears it another way; Scatter sends the pieces off every way.', params: [
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.45, percent: true },
       { key: 'direction', label: 'Direction', min: 0, max: 360, step: 1, def: 0, unit: '°' },
       { key: 'distance', label: 'Travel', min: 0, max: 1200, step: 5, def: 90, unit: 'px' },
       { key: 'scale', label: 'Grain', min: 2, max: 900, step: 1, def: 26, unit: 'px' },
-      { key: 'softness', label: 'Edge', min: 0.05, max: 1, step: 0.02, def: 0.35 },
-      { key: 'glow', label: 'Embers', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'softness', label: 'Edge', min: 0.05, max: 1, step: 0.02, def: 0.35, percent: true },
+      { key: 'glow', label: 'Embers', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
       { key: 'scatter', label: 'Scatter', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Each piece flies off its own way, up to this far either side of Direction · 100 % every way' },
       /* #1246 U2 (and his round-4 "Dispersion" in its list of effects that look bad in themselves): the tear was noise everywhere at once,
@@ -2466,18 +2467,18 @@ window.FM = window.FM || {};
     // corruption; neither can do the two things that say "tape": colour smearing sideways while the
     // edges stay sharp, and a tracking band rolling through the picture.
     { type: 'vhstape', label: 'VHS Tape', desc: 'Real tape damage: colour smears sideways while edges stay sharp, the picture wobbles line by line, and a tracking band rolls through it.', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7, percent: true },
       { key: 'chromableed', label: 'Colour smear', min: 0, max: 90, step: 1, def: 26, unit: 'px' },
-      { key: 'halo', label: 'Edge ringing', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'halo', label: 'Edge ringing', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'wobble', label: 'Line wobble', min: 0, max: 120, step: 0.5, def: 3, unit: 'px' },
-      { key: 'tracking', label: 'Tracking band', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'tracking', label: 'Tracking band', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'trackspeed', label: 'Band speed', min: 0, max: 3, step: 0.05, def: 0.4, unit: 'Hz' },
-      { key: 'headswitch', label: 'Head switch', min: 0, max: 1, step: 0.02, def: 0.6 },
+      { key: 'headswitch', label: 'Head switch', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
       /* #482 polish 13.3. Three more tells of a worn tape, each scaled by Amount like the rest: Snow is the grainy fizz and the
          white dropout streaks of a tired tape; Colour fade drains the colour a tape loses over the years (towards a third of it
          at 100 and full Amount); Vertical hold jumps the whole picture up or down by up to that many px, frame by frame, wrapping
          like a rolling picture. All three are hashes of the 30 fps frame (no state), and all three at 0 run the old loop. */
-      { key: 'snow', label: 'Snow', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'snow', label: 'Snow', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'fade', label: 'Colour fade', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'jitter', label: 'Vertical hold', min: 0, max: 20, step: 1, def: 0, unit: 'px' },
     ] },
@@ -2486,17 +2487,17 @@ window.FM = window.FM || {};
     // FLAT areas band, while edges stay razor sharp. Mosaic and Pixelate destroy the luma, which is
     // the exact opposite, and is why neither of them reads as a re-uploaded video.
     { type: 'compresscrunch', label: 'Compression Crunch', desc: 'Convincing over-compression: colour collapses into blocks and flat areas band, while edges stay razor sharp. Fry pushes it into meme territory.', params: [
-      { key: 'quality', label: 'Quality', min: 0, max: 1, step: 0.02, def: 0.3 },
+      { key: 'quality', label: 'Quality', min: 0, max: 1, step: 0.02, def: 0.3, percent: true },
       { key: 'blocksize', label: 'Block size', min: 2, max: 200, step: 1, def: 8, unit: 'px' },
       { key: 'chromablock', label: 'Colour block', min: 2, max: 400, step: 1, def: 16, unit: 'px' },
-      { key: 'ringing', label: 'Ringing', min: 0, max: 1, step: 0.02, def: 0.5 },
-      { key: 'fry', label: 'Fry', min: 0, max: 1, step: 0.02, def: 0.25 },
+      { key: 'ringing', label: 'Ringing', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
+      { key: 'fry', label: 'Fry', min: 0, max: 1, step: 0.02, def: 0.25, percent: true },
     ] },
     // Temporal Denoise — averages a frame with the one before it WHERE NOTHING MOVED, so low-light
     // grain melts out of the static parts and a moving subject stays sharp. A plain blur cannot tell
     // the difference and softens everything.
     { type: 'temporaldenoise', label: 'Temporal Denoise', desc: 'Melts grain out of the parts of the shot that are holding still, and leaves anything that moves sharp. For low-light footage.', params: [
-      { key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.85 },
+      { key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
       { key: 'threshold', label: 'Motion threshold', min: 0.01, max: 0.5, step: 0.01, def: 0.12 },
       { key: 'spatial', label: 'Extra smoothing', min: 0, max: 6, step: 0.1, def: 0.6, unit: 'px' },
     ] },
@@ -2516,14 +2517,14 @@ window.FM = window.FM || {};
       // every tool that does this has a resize control for exactly that reason. Default it to just
       // cover the k1 default so the effect does not land looking broken.
       { key: 'zoom', label: 'Zoom', min: 50, max: 200, step: 1, def: 118, unit: '%' },
-      { key: 'chroma', label: 'Colour fringing', min: 0, max: 1, step: 0.02, def: 0.3 },
+      { key: 'chroma', label: 'Colour fringing', min: 0, max: 1, step: 0.02, def: 0.3, percent: true },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
     ] },
     // Pixel Sort — the datamosh look: runs of pixels re-ordered by brightness, which turns a frame
     // into vertical or horizontal smears of sorted colour. Nothing else here re-ORDERS pixels.
     { type: 'pixelsort', label: 'Pixel Sort', desc: 'Re-orders runs of pixels by brightness, hue, saturation or one colour, smearing the frame into sorted bands. Threshold picks which pixels qualify; Density is how much of the frame joins in.', params: [
-      { key: 'density', label: 'Density', min: 0.02, max: 1, step: 0.02, def: 0.35 },
+      { key: 'density', label: 'Density', min: 0.02, max: 1, step: 0.02, def: 0.35, percent: true },
       { key: 'low', label: 'Dark cut', min: 0, max: 1, step: 0.01, def: 0.2 },
       { key: 'high', label: 'Bright cut', min: 0, max: 1, step: 0.01, def: 0.85 },
       { key: 'length', label: 'Max run', min: 8, max: 600, step: 4, def: 160, unit: 'px' },
@@ -2558,7 +2559,7 @@ window.FM = window.FM || {};
     ] },
     // Match Grade — push this layer's colour statistics toward another layer's.
     { type: 'matchgrade', label: 'Match Grade', layer: true, layerLabel: 'Reference layer', desc: 'Pushes this clip\u2019s colour toward another one\u2019s — matches the average tone and the contrast. The quickest way to make two cameras agree; finish by hand with Levels or HSL Bands.', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'mode', label: 'Match', options: [[0, 'Colour + contrast'], [1, 'Colour only'], [2, 'Contrast only']], def: 0 },
       /* #482 15.6: steadying the match (see mgHeldStats) and sparing skin. Every frame, no smoothing and no skin guard are the
          old live match, byte for byte. */
@@ -2583,7 +2584,7 @@ window.FM = window.FM || {};
      * respect, which is what lets the load path validate its strength like any other param. */
     { type: 'filter', label: 'Filter', hidden: true,
       desc: 'A group of effects that act as one, with a single Strength that fades the whole group in and out.',
-      params: [{ key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.01, def: 1 },
+      params: [{ key: 'strength', label: 'Strength', min: 0, max: 1, step: 0.01, def: 1, percent: true },
         /* OVER-DRIVE (#482 15.3): Strength past 100 %. The same cross-fade carried on past the filtered picture —
            out = A + (B − A) · Strength · (1 + Over-drive), clamped — so 100 % doubles whatever the filter does. 0 is the old fade. */
         { key: 'boost', label: 'Over-drive', min: 0, max: 100, step: 1, def: 0, unit: '%' },
@@ -2605,7 +2606,7 @@ window.FM = window.FM || {};
         { key: 'warmth', label: 'Warmth', min: -100, max: 100, step: 1, def: 0 },
         { key: 'fade', label: 'Fade', min: 0, max: 100, step: 1, def: 0, unit: '%' },
         { key: 'grain', label: 'Grain', min: 0, max: 100, step: 1, def: 0, unit: '%', adjNo: 1 },
-        { key: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.02, def: 0, adjNo: 1 },
+        { key: 'vignette', label: 'Vignette', min: 0, max: 1, step: 0.02, def: 0, percent: true, adjNo: 1 },
         { key: 'sharpen', label: 'Sharpen', min: 0, max: 3, step: 0.05, def: 0, adjNo: 1 },
       ] },
   ];
@@ -5545,7 +5546,7 @@ window.FM = window.FM || {};
     desc: 'Lights up each word as it is said — karaoke captions. On a caption track each word lights while it is spoken (from the caption’s timing); on plain text the words light in turn across the clip, or follow Progress.',
     params: [
       { key: 'follow', label: 'Timing', def: 1, options: [[0, 'Progress'], [1, 'Spoken']], note: 'Spoken: each word lights while it is said — from the caption’s timing, or spread across the clip on plain text' },
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5, overriddenBy: 'follow', liveWhen: 0 },
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5, percent: true, overriddenBy: 'follow', liveWhen: 0 },
       { key: 'unit', label: 'Lights up', def: 0, options: [[0, 'Word'], [1, 'Letter'], [2, 'Line']] },
       { key: 'style', label: 'Style', def: 0, options: [[0, 'Colour'], [1, 'Box behind'], [2, 'Underline'], [3, 'Scale up']] },
       { key: 'color', label: 'Active colour', swatch: true, def: '#ffd23f', overriddenBy: 'style', liveWhen: [0, 2, 3] },
@@ -5575,7 +5576,7 @@ window.FM = window.FM || {};
     params: [
       { key: 'from', label: 'From', min: -99999999, max: 99999999, step: 1, def: 0 },
       { key: 'to', label: 'To', min: -99999999, max: 99999999, step: 1, def: 100 },
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0 },
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0, percent: true },
       { key: 'digits', label: 'Minimum digits', min: 1, max: 8, step: 1, def: 4 },
       { key: 'decimals', label: 'Decimals', min: 0, max: 2, step: 1, def: 0 },
       { key: 'group', label: 'Thousands', def: 0, options: [[0, 'Off'], [1, 'Commas']] },
@@ -25911,7 +25912,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       { key: 'phase', label: 'Start colour', min: 0, max: 360, step: 1, def: 60, unit: '°' },
       { key: 'style', label: 'Style', def: 0, options: [[0, 'Smooth'], [1, 'Stepped']] },
       { key: 'steps', label: 'Steps per turn', min: 2, max: 12, step: 1, def: 6, overriddenBy: 'style', liveWhen: 1 },
-      { key: 'boost', label: 'Colour boost', min: 0, max: 1, step: 0.02, def: 0.2 },
+      { key: 'boost', label: 'Colour boost', min: 0, max: 1, step: 0.02, def: 0.2, percent: true },
       { key: 'spread', label: 'Rainbow across', min: 0, max: 720, step: 5, def: 0, unit: '°', note: 'The colours turn this far from one side of the frame to the other' },
       { key: 'sangle', label: 'Rainbow angle', min: 0, max: 360, step: 1, def: 0, unit: '°', overriddenBy: 'spread', liveAbove: 0, note: '0° runs left to right, 90° top to bottom' },
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
@@ -25920,7 +25921,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     { type: 'softskin', label: 'Soften Skin', desc: 'Smooths small blemishes and noise and keeps the edges sharp. It cannot find faces: on Everything it softens the whole picture, on Skin tones it follows skin-coloured pixels (and will also soften a wooden table). Brighten lifts what it smooths; Show selection shows what that is.', params: [
       /* #1116, his answer (11 Oct): "Soften Skin stronger by default" with the helper's proposal — Amount 0.85, 10 px, Keep detail
          50, Soften: Everything (at E1's 0.6 / 6 / 60 it changed 8 levels at most on a face, nearly invisible) */
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
       { key: 'radius', label: 'Smoothing size', min: 1, max: 20, step: 1, def: 10, unit: 'px' },
       { key: 'keep', label: 'Keep detail', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'only', label: 'Soften', def: 0, options: [[0, 'Everything'], [1, 'Skin tones']] },
@@ -25934,8 +25935,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     ] },
     { type: 'oilpaint', label: 'Oil Paint', desc: 'Turns the picture into a painting: flat daubs of colour with the edges kept hard.', params: [
       { key: 'radius', label: 'Brush size', min: 1, max: 8, step: 1, def: 3, unit: 'px' },
-      { key: 'detail', label: 'Detail', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'punch', label: 'Richer colour', min: 0, max: 1, step: 0.02, def: 0.3 },
+      { key: 'detail', label: 'Detail', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'punch', label: 'Richer colour', min: 0, max: 1, step: 0.02, def: 0.3, percent: true },
     ] },
     /* #966 opts9 (hunt/966-opts9, his "more choices always better"): every star twinkled all the way out and back, in the one chosen
        colour, on the one lattice every Glitter shares. TWINKLE is how much each star fades — 0 keeps every star lit, a still glitter
@@ -25978,7 +25979,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       { key: 'layout', label: 'Grid', def: 0, options: [[0, 'Two by two'], [1, 'Three by three'], [2, 'Four by four']] },
       { key: 'style', label: 'Colours', def: 0, options: [[0, 'Hue shifts'], [1, 'Duotone pairs'], [2, 'Posterised colours']] },
       { key: 'gap', label: 'Gap', min: 0, max: 30, step: 1, def: 0, unit: 'px' },
-      { key: 'contrast', label: 'Contrast', min: 0, max: 1, step: 0.02, def: 0.5 },
+      { key: 'contrast', label: 'Contrast', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
       { key: 'cycle', label: 'Colour swap', min: 0, max: 10, step: 0.5, def: 0, unit: '/s', note: 'The squares pass their colours along, this many times a second' },
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Holds each square’s recolouring back on skin tones · the grid stays in place' },
       { key: 'mix', label: 'Colour mix', min: 0, max: 100, step: 1, def: 100, unit: '%', note: 'How much of each square’s new colour shows over its plain picture · at 0 the grid stays, in the picture’s own colours' },
@@ -27180,13 +27181,13 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       { key: 'duty', label: 'Flash length', min: 1, max: 99, step: 1, def: 25, unit: '%', overriddenBy: 'mode', liveWhen: [0, 2] },
       { key: 'phase', label: 'Offset', min: 0, max: 1, step: 0.05, def: 0, overriddenBy: 'mode', liveWhen: [0, 2] },
       { key: 'seed', label: 'Pattern', min: 0, max: 99, step: 1, def: 0, overriddenBy: 'mode', liveWhen: 2 },
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, overriddenBy: 'mode', liveWhen: 1 },
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true, overriddenBy: 'mode', liveWhen: 1 },
       { key: 'curve', label: 'Curve', def: 2, options: [[0, 'Sharp'], [1, 'Smooth'], [2, 'Decay']] },
-      { key: 'amount', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.8 },
+      { key: 'amount', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.8, percent: true },
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Normal'], [1, 'Add'], [2, 'Screen'], [3, 'Multiply']] },
     ], color: true, defColor: '#ffffff', colorLabel: 'Flash colour' },
     { type: 'shapewipe', label: 'Shape Wipe', desc: 'Opens or closes the layer through a shape growing from a centre — a circle (the iris), the frame’s own oval or box, a diamond, a star or a heart. Keyframe Progress to run it.', params: [
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5 },
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true },
       { key: 'shape', label: 'Shape', def: 0, options: [[0, 'Circle'], [1, 'Ellipse'], [2, 'Rectangle'], [3, 'Diamond'], [4, 'Star'], [5, 'Heart']] },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'centery', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
@@ -27403,15 +27404,15 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * A NEW TYPE, so no saved project, filter or look changes. Full plate (not in CROP_FX: it is drawn from where a pixel sits). */
   const FD_ROWS = [
     { type: 'filmdamage', label: 'Film Damage', desc: 'A worn projector print: scratches, dust and hairs, a flickering lamp, the frame weaving in the gate, burns, splice jumps and faded colour. Each part has its own amount, and 0 leaves it out.', params: [
-      { key: 'scratches', label: 'Scratches', min: 0, max: 1, step: 0.02, def: 0.2 },
-      { key: 'dust', label: 'Dust', min: 0, max: 1, step: 0.02, def: 0.3 },
-      { key: 'hair', label: 'Hairs', min: 0, max: 1, step: 0.02, def: 0.1 },
+      { key: 'scratches', label: 'Scratches', min: 0, max: 1, step: 0.02, def: 0.2, percent: true },
+      { key: 'dust', label: 'Dust', min: 0, max: 1, step: 0.02, def: 0.3, percent: true },
+      { key: 'hair', label: 'Hairs', min: 0, max: 1, step: 0.02, def: 0.1, percent: true },
       { key: 'speck', label: 'Dirt', def: 2, options: [[0, 'Dark'], [1, 'Light'], [2, 'Both']], note: 'Dark is dirt on the print, Light is dirt on the negative' },
-      { key: 'flicker', label: 'Flicker', min: 0, max: 1, step: 0.02, def: 0.2 },
+      { key: 'flicker', label: 'Flicker', min: 0, max: 1, step: 0.02, def: 0.2, percent: true },
       { key: 'weave', label: 'Gate weave', min: 0, max: 10, step: 0.1, def: 1.5, unit: 'px' },
-      { key: 'burn', label: 'Burns', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'splice', label: 'Splice jumps', min: 0, max: 1, step: 0.02, def: 0 },
-      { key: 'fade', label: 'Colour fade', min: 0, max: 1, step: 0.02, def: 0 },
+      { key: 'burn', label: 'Burns', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'splice', label: 'Splice jumps', min: 0, max: 1, step: 0.02, def: 0, percent: true },
+      { key: 'fade', label: 'Colour fade', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'fadeto', label: 'Fades to', def: 0, options: [[0, 'Pink'], [1, 'Sepia'], [2, 'Grey']] },
       { key: 'rate', label: 'Projector speed', min: 6, max: 30, step: 1, def: 18, unit: 'fps' },
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
@@ -28555,7 +28556,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * so no saved project, filter or look can move. */
   const VB_ROWS = [
     { type: 'blinds', label: 'Venetian Blinds', desc: 'Opens or closes the layer through slats, like a window blind — every slat together, or one after another with Stagger. Keyframe Progress to run it.', params: [
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5 },
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true },
       { key: 'count', label: 'Slats', min: 2, max: 60, step: 1, def: 10 },
       { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 90, unit: '°' },
       { key: 'opens', label: 'Opens from', def: 0, options: [[0, 'Side'], [1, 'Middle']] },
@@ -29083,12 +29084,12 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * no saved project, filter or look can change. */
   const DMB_ROWS = [
     { type: 'moshbloom', label: 'Datamosh Bloom', desc: 'The real datamosh: from Start at the picture stops refreshing and is dragged along by whatever moves, so the next shot smears through the old one in sliding blocks until Heal clears it. It builds frame by frame, so play from before Start at to see what exports; after a jump the clean clip shows and the smear grows again.', params: [
-      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7 },
+      { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.7, percent: true },
       { key: 'hold', label: 'Start at', min: 0, max: 120, step: 0.01, def: 0, unit: 's', note: 'Seconds into this clip where the picture freezes and starts being dragged. Put it on the cut' },
       { key: 'block', label: 'Block size', min: 4, max: 64, step: 1, def: 16, unit: 'px' },
-      { key: 'decay', label: 'Heal', min: 0, max: 1, step: 0.01, def: 0.1, note: 'How fast the smear clears back to the clip. 0 never clears' },
+      { key: 'decay', label: 'Heal', min: 0, max: 1, step: 0.01, def: 0.1, percent: true, note: 'How fast the smear clears back to the clip. 0% never clears' },
       // Colour bleed only shapes the healing, so the row greys out (and says why) while Heal is 0
-      { key: 'chroma', label: 'Colour bleed', min: 0, max: 1, step: 0.02, def: 0.5, overriddenBy: 'decay', liveAbove: 0, note: 'Colour lingers longer than brightness as it heals' },
+      { key: 'chroma', label: 'Colour bleed', min: 0, max: 1, step: 0.02, def: 0.5, percent: true, overriddenBy: 'decay', liveAbove: 0, note: 'Colour lingers longer than brightness as it heals' },
       /* #1250 (his words, 10 Nov: "The data mosh effect needs a lot of work. I mean, a lot."). What a decoder does with a P-frame is
          TWO things: move the reference by the motion vectors AND add the frame's residual — the new shot's own change, as the encoder
          measured it against its own previous frame. Deleting the keyframe swaps the reference for the old shot but the residuals still
@@ -29481,7 +29482,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * project, filter or look can move. */
   const GW_ROWS = [
     { type: 'gradientwipe', label: 'Gradient Wipe', layer: true, layerLabel: 'Wipe map', layerOptional: true, desc: 'Reveals the layer in the order of a map’s brightness, the brightest parts first. Pick a gradient, a shape or a picture as the Wipe map, or leave it on the layer itself. Keyframe Progress to run it.', params: [
-      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5 },
+      { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true },
       { key: 'softness', label: 'Softness', min: 0, max: 100, step: 1, def: 10, unit: '%' },
       { key: 'channel', label: 'Read', def: 0, options: [[0, 'Luma'], [1, 'Alpha'], [2, 'Red'], [3, 'Green'], [4, 'Blue']] },
       { key: 'invert', label: 'Invert', def: 0, options: [[0, 'Off'], [1, 'On']] },
@@ -30742,6 +30743,13 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   ];
   // routed like every pixel effect; pushed LAST, so it leads the NEW row (fx-registry CATEGORY_OF batch 64)
   AS_ROWS.forEach(r => { FM.EFFECTS.push(r); POSTFX[r.type] = 1; });
+  /* #1346: three amounts in percent, as every other one is on its own line. Their own lines were written by a Simple release (v18.41), and the
+     lock (tools/_fu_gate.py) keeps such a line as it is until the next one, which can put this on them and take it out here. */
+  [['crt', 'power'], ['cube3d', 'shading'], ['moshbloom', 'detail']].forEach(([type, key]) => {
+    const p = FM.EFFECTS.find(d => d.type === type).params.find(q => q.key === key);
+    p.percent = true;
+    if (key === 'power') p.note = 'Keyframe it from 100% to 0% to switch the TV off (a line, then a dot), 0% to 100% to switch it on';
+  });
   // a number in lo..hi; anything that is not a number (NaN from a bad keyframe) reads as `z`
   function asNum(v, lo, hi, z) { v = Number(v); return v === v ? (v < lo ? lo : (v > hi ? hi : v)) : z; }
   function asBits(r) { let n = 0; for (; r; r >>= 1) n += r & 1; return n; }

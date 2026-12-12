@@ -408,7 +408,7 @@ window.FM = window.FM || {};
     return prop === 'opacity' ? [0, 1] : prop === 'scale' ? [0, Infinity] : [-Infinity, Infinity];
   }
   // ...and the same two ends as the sheets' boxes show them: a percent for what the bake writes as 0 to 1
-  function boxLimits(prop, meta) { const k = meta.toStore(1), r = propLimits(prop, meta.schema); return [r[0] / k, r[1] / k]; }
+  function boxLimits(prop, meta) { const k = meta.toStore(1), r = propLimits(prop, meta.schema); return meta.show ? r.map(v => meta.show(v)) : [r[0] / k, r[1] / k]; }
   /* A value as he types it in a box of the range R: the end it stops at once no further digit can bring it back (a number only grows as
      its digits go in, and one with a minus only falls), or null while one can: 1 on the way to 12 where the range starts at 5, 0 on the
      way to 0.7 where it starts at 0.1. */
@@ -479,14 +479,16 @@ window.FM = window.FM || {};
     function targetLayer() { return scene.layers.find(l => l.id === st.targetId) || layer; }
 
     // Meta for either kind of target. Effect params describe themselves through the registry, so
-    // their unit and domain come from the same schema the inspector's slider uses.
+    // their unit and domain come from the same schema the inspector's slider uses. (#1346: and an amount is in percent here as it is
+    // on its card, FM.fxUnitOf: `show` is the stored number as the sheet says it, `toStore` the sheet's as the bake writes it.)
     function metaOf(prop) {
       const fxT = parseFxProp(prop);
       if (!fxT) return PROP_META[prop] || PROP_META.scale;
       const eff = FM.fxAt(targetLayer(), fxT.path);
       const sch = eff && fxParamSchema(eff.type, fxT.key);
       if (!sch) return PROP_META.scale;
-      return { label: sch.label, unit: sch.unit || '', def: null, toStore: v => v, schema: sch, eff: eff };
+      const U = FM.fxUnitOf(sch);
+      return { label: sch.label, unit: U.unit, def: null, toStore: v => v / U.k, show: v => (U.k === 1 ? v : Math.round(v * U.k * 1e6) / 1e6), schema: sch, eff: eff };
     }
     function defRange(prop) {
       const meta = metaOf(prop);
@@ -497,7 +499,7 @@ window.FM = window.FM || {};
         const sch = meta.schema;
         const cur = FM.evalProp((meta.eff.params || {})[fxT.key], at);
         const lo = cur == null ? sch.min : cur;
-        return (lo >= sch.max) ? [sch.min, sch.max] : [lo, sch.max];
+        return [meta.show(lo >= sch.max ? sch.min : lo), meta.show(sch.max)];
       }
       const cur = Math.round(FM.evalProp(t.transform[prop], at) || 0);
       return [cur, cur + 80];
@@ -915,7 +917,7 @@ window.FM = window.FM || {};
     // the ends of the property's own range, as the chips show them, and a value held to them
     function limits() { return boxLimits(st.prop, metaOf(st.prop)); }
     function inRange(v) { const r = limits(); return Math.max(r[0], Math.min(r[1], v)); }
-    function stepOf() { const m = metaOf(st.prop); if (m.schema && m.schema.step) return m.schema.step; if (m.schema) return Math.max(0.01, (m.schema.max - m.schema.min) / 200); return 1; }
+    function stepOf() { const m = metaOf(st.prop); if (m.schema && m.schema.step) return m.show(m.schema.step); if (m.schema) return Math.max(0.01, (m.schema.max - m.schema.min) / 200); return 1; }
     function chip(which, label) {
       const box = ar2El('span', 'ar2-chip ar2-chip-' + which);   // not a label: a label's click would hand a drag's end to the field
       box.setAttribute('aria-label', label);

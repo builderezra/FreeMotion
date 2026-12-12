@@ -31,7 +31,11 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab.active { backgr
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab .addmenu-lbl.am-name--10 { font-size: 10.5px; }
 
 /* the groups, one under another, and no pages */
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-body--groups { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 0 12px; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-body--groups { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 0 0 12px; }
+/* #1328: the phone's sheet has no rubber band at either end, on any tab. An iPhone tells the page nothing of a finger that stops a box still
+   moving, so a second quick swipe down while the box bounced at its top never reached the sheet; and while the sheet follows a finger the
+   phone took for its own scroll (js/mobile.js onCancel), the bounce would slide the tiles about inside it. */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r.addmenu--sheet .addmenu-body { overscroll-behavior: none; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups { display: flex; flex-direction: column; gap: 14px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp { display: flex; flex-direction: column; gap: 7px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-label { display: flex; justify-content: space-between; padding: 0 2px; font: 600 12px/1 var(--font-ui); letter-spacing: .02em; color: var(--n-t3); }
@@ -50,6 +54,9 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"] > .am-grp { flex: 1 0 auto; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"] > .am-grp > .am-grp-grid { flex: 1 0 auto; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="object"] .am-grp-grid > .addmenu-card:not(.addmenu-media) { height: auto; min-height: 80px; }
+/* #1328: the groups end at the body's foot, over its 12 px of padding, and the browser counted that padding under them again: 12 px of scroll
+   with nothing to show, so after any swipe up the next swipe down only took those 12 px back and left the menu open. */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r.addmenu--sheet .am-groups[data-tab="object"] { margin-bottom: -12px; }
 
 /* each tile's drawing on its swatch, as the boards draw it: a 36 x 24 plate with 6 px corners in the colour the board gives that
    tile (the same in Dark and Light), the drawing 16 px in the plate's dark ink. Keyed by the tile's own name (its title); a tile
@@ -66,31 +73,19 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Custom 
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Camera"] { --a2r-sw: #b29bff; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Controller"] { --a2r-sw: #ff8a9c; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Adjustment"] { --a2r-sw: #62e0c2; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Sample clip"] { --a2r-sw: linear-gradient(120deg, #ff8fb0, #8fb8ff); }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Ask & edit"] { --a2r-sw: #f5d04a; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Import audio"] { --a2r-sw: #b9b1a6; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Record voice…"] { --a2r-sw: #ff7f7f; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card[title="Sound effects"] { --a2r-sw: linear-gradient(90deg, #7fd4ff, #b29bff, #f08fdc, #ffc266); }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-grp-grid > .addmenu-card[title="Import media"]:not(.addmenu-media) > .addmenu-ic { background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; }
 
-/* Media, A2rm ("Media improved" in the pick): Import media a row across the sheet, 54 px, in the strong hairline with its word in
-   15 px and the board's chevron at its right, 18 px in the second ink; the tab's other buttons quieter tiles 64 px with no ground,
-   14 px under Import media as the board spaces them, their words 13 px in the second ink on 30 x 20 plates with 5 px corners and
-   14 px drawings (.row3s); Your media 4 px further down (its margin on the board).
-   #1273, his words: "the media menu not having three buttons on the second row leaving it messy". The board's row held three
-   (Sample clip, AI Scene, Assistant); #1243 F2 made AI Scene and Assistant one Ask & edit, and its place in the row stood empty.
-   So the row is shared, each button an equal part of it, whatever it holds: Sample clip and Ask & edit half and half (option A of
-   the logger's sketch, design-check/1202-a2r/media-options.jpg), and never a hole. */
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid { display: flex; flex-wrap: wrap; gap: 14px 8px; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:first-child { flex: 1 1 100%; height: 54px; flex-direction: row; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 12px 0 11px; border-color: var(--n-line-strong); }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:first-child > .addmenu-lbl { flex: 1 1 auto; font-size: 15px; line-height: 1; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child) { flex: 1 1 0; min-width: 0; height: 64px; padding: 9px 10px 10px 11px; background: transparent; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child) > .addmenu-lbl { font-size: 13px; color: var(--n-t2); }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child):not(.addmenu-media) > .addmenu-ic { width: 30px; height: 20px; border-radius: 5px; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child):not(.addmenu-media) > .addmenu-ic svg { width: 14px; height: 14px; }
+/* Media, A2rm ("Media improved" in the pick), its own buttons as #1349 has them: Import media and Ask & edit next to each other, two
+   equal halves 8 px apart. His words: "get rid of the sample clip button and just make it so that the import media and ask and edit
+   buttons are just next to each other. Nice and simple, nice and clean." The board drew Import media as a row across the sheet with
+   a chevron at its end, over a row of quieter tiles with no ground; with one tile left there that was two styles for two buttons. So
+   both are the menu's own tile, drawn by the same rules as Audio's pair (From you, below: two across, 88 px tall), and the chevron,
+   a row's mark, went with the row. Your media 4 px further down (its margin on the board). */
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] > .am-grp--lib { margin-top: 4px; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card > .am-chev { display: grid; place-items: center; flex: none; color: var(--n-t2); }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card > .am-chev svg { width: 18px; height: 18px; stroke-width: 1.6; }
 /* his imports (A2rm's Your media): each a picture 106 px tall with 9 px corners in the hairline and its name under it, 12.5 px in
    the second ink, three across, with no frame round the two (the board's .mi has none; the look's card ring and shadow drew a box
    round picture and name, #1273); a picture still on its way (or hidden by Demo mode) holds the same box, so nothing jumps. On the
@@ -108,13 +103,13 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"]
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card > .am-kind svg { width: 12px; height: 12px; stroke-width: 2; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card > .addmenu-dur { top: auto; right: 6px; bottom: calc(100% - 100px); padding: 4px 6px 3px; border-radius: 3px; background: rgba(0, 0, 0, .66); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); color: #fff; font: 600 11px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
 
-/* Audio, A2ra: From you two across, each tile 88 px tall; Library's Sound effects one wide card across the sheet, 84 px tall, its
-   word in 15 px, and at its right the board's waveform (#1273, his "the big colourful sound waves u designed"): 21 bars, each
-   4 px wide with round 2 px ends and 3 px apart, in a box 150 px wide set 14 px in from the card's right edge and 16 px from its
-   top and foot, every bar centred on the card's middle; each bar's height and colour is the board's (js/addmenu.js A2R_WAVE), the
-   same in Dark and in Light */
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:first-child .am-grp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:first-child .am-grp-grid > .addmenu-card { height: 88px; }
+/* Audio, A2ra: From you two across, each tile 88 px tall (and Media's pair the same, #1349); Library's Sound effects one wide card
+   across the sheet, 84 px tall, its word in 15 px, and at its right the board's waveform (#1273, his "the big colourful sound waves
+   u designed"): 21 bars, each 4 px wide with round 2 px ends and 3 px apart, in a box 150 px wide set 14 px in from the card's right
+   edge and 16 px from its top and foot, every bar centred on the card's middle; each bar's height and colour is the board's
+   (js/addmenu.js A2R_WAVE), the same in Dark and in Light */
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups:is([data-tab="media"], [data-tab="audio"]) > .am-grp:first-child .am-grp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups:is([data-tab="media"], [data-tab="audio"]) > .am-grp:first-child .am-grp-grid > .addmenu-card { height: 88px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:nth-child(2) .am-grp-grid > .addmenu-card { grid-column: 1 / -1; position: relative; overflow: hidden; height: 84px; padding: 12px 14px; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-groups[data-tab="audio"] > .am-grp:nth-child(2) .am-grp-grid > .addmenu-card > .addmenu-lbl { font-size: 15px; line-height: 1; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-card > .am-wave { position: absolute; right: 14px; top: 16px; bottom: 16px; z-index: 1; box-sizing: border-box; width: 150px; display: flex; align-items: center; gap: 3px; pointer-events: none; }
@@ -218,8 +213,8 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-title { font: 600 1
      A2ra, A2rt), in this frame. Shape pages five across, as the phone does, and keeps the PC's page arrows: a mouse has no swipe.
    - The tabs: a bar 66 px tall at the panel's foot over a hairline, 10 px in from its sides; the open tab the soft chip (rule 11),
      51 px tall with 10 px corners, as AH draws it.
-   - A hover on every tile and tab, as AH draws them: a tile the third surface in the strong hairline (Sample clip and Ask & edit,
-     which have no ground, the second), a picture's ring the strong hairline, a tab not open the second surface.
+   - A hover on every tile and tab, as AH draws them: a tile the third surface in the strong hairline, a picture's ring the strong
+     hairline, a tab not open the second surface.
    KEPT, NOT THE BOARD'S: the header row (Add and the project's name). The board moves the name to the transport bar beside Back,
    which is PCF's, a later lane; with no header row now the name would have no place on a computer while nothing is chosen. */
 @media (min-width: 701px) {
@@ -258,7 +253,6 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-title { font: 600 1
      the phone's stroke */
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card { background: var(--n-add-tile); }
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card.addmenu-media { background: var(--panel-2); }
-  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child),
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="media"] .am-grp-grid--pics > .addmenu-card.addmenu-media,
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="template"] .am-grp-grid--pics > .addmenu-card.has-thumb { background: transparent; }
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card::after { display: none; }
@@ -281,7 +275,6 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-title { font: 600 1
 
   /* hover, as AH draws it */
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-card:not(.addmenu-media):hover { background: var(--n-s3); border-color: var(--n-line-strong); }
-  html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-groups[data-tab="media"] > .am-grp:first-child .am-grp-grid > .addmenu-card:not(:first-child):hover { background: var(--n-s2); border-color: var(--n-line); }
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .am-grp-grid--pics > .addmenu-card.has-thumb:hover > .addmenu-thumb { box-shadow: 0 0 0 1px var(--n-line-strong); }
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-tab:not(.active):hover { background: var(--n-s2); color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-pgbtn:hover { background: var(--n-s3); }

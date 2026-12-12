@@ -3286,6 +3286,8 @@ window.FM = window.FM || {};
        lit Foley a frame later (#1175): the chip he taps keeps its light while the list stands where that left it, until he scrolls */
     function inView() {
       onScrollRaf = 0;
+      // a list grown longer in sight (a phone's drawer shut, the window turned) has its end higher, and the browser takes it back there, not he
+      if (asked) asked.at = Math.min(asked.at, list.scrollHeight - list.clientHeight);
       if (asked && Math.abs(list.scrollTop - asked.at) > 1) asked = null;
       const top = list.getBoundingClientRect().top + 8;
       let key = asked ? asked.key : null;

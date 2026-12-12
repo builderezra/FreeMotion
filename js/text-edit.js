@@ -497,15 +497,90 @@ window.FM = window.FM || {};
     requestAnimationFrame(() => { const on = rail.querySelector('.te-font-card.on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'center', block: 'nearest' }); });
   }
 
+  /* ═══ A TEXT'S SIZE GOES PAST 400 AND NEVER JUMPS (#1331) ═══════════════════════════════════════════════════════════════════════
+   * His words: "Text has a bug with the resizing, it is capped at 400 and goes straight to it when you try and edit it from its base
+   * number". Both Size controls (the new look's drag value, tx2SizeRow, and today's slider, buildSizePop) ended at a fixed 400, while a
+   * new text is the canvas's short side / 6.75 (FM.defaultTextSize), more than 400 from about 2700 px up: the first touch wrote 400.
+   *   THE RANGE   8 to the canvas's short side, and always the size the text has. Its top is never under the greatest size the text has
+   *               had since the editor opened on it (sizeMost), so a text that came in larger than the canvas goes down and back up.
+   *   THE DRAG    (sizeHand) a press writes nothing, nor does a wobble under 3 px; a drag goes on from the size the text has, wherever
+   *               it was pressed, and nothing is banked past an end (inspector.js scrubGesture, every scrubber's own).
+   *   THE SPEED   follows the canvas, so the range is the same length of finger on any: 4 px a point on 1080, 2 on 2160. And it follows
+   *               the finger by the effect cards' own curve and glide (M6R and attachGlide, inspector.js): slow is fine, and a quick
+   *               swipe crosses the range. The first move only says where the finger went, not how fast, so it counts as a slow one. */
+  const SIZE_MIN = 8, SIZE_PX_PT = 4, SIZE_SLOP = 3;
+  let sizeMost = 0;
+  function sizeOf(l) { return Math.round(l.fontSize || 96); }
+  function sizeShort() { const P = FM.scene && FM.scene.project, s = P ? Math.round(Math.min(P.width, P.height)) : 0; return s > 0 ? s : 1080; }
+  function sizeEnds(l) { const v = sizeOf(l); sizeMost = Math.max(sizeMost, v); return [Math.min(SIZE_MIN, v), Math.max(SIZE_MIN, sizeShort(), sizeMost)]; }
+  function sizePxPt() { return SIZE_PX_PT * 1080 / sizeShort(); }
+  function sizeWrite(v) {
+    const ly = layer(), n = Math.round(v);
+    if (!ly || n === sizeOf(ly)) return;
+    ly.fontSize = n; delete ly._smFit; FM.requestRender(); updateBarLabels();   // a size he sets is his: Simple's first tick fits only the size a title came with (fitNewTitle)
+  }
+  /* One finger, or the mouse, on a Size control. O: dir (1: a drag to the right raises it; -1: to the left), px() (screen px a point),
+     gain(v) (what a px counts for at v px/ms), flick (a quick release goes on), wrote() (after each write) */
+  function sizeHand(el, o) {
+    const M = FM._m6r.M6R;
+    let d = null, ends = [SIZE_MIN, SIZE_MIN], far = 1;
+    const gest = FM._scrubGesture(() => { const ly = layer(); return ly ? sizeOf(ly) : SIZE_MIN; }, v => { sizeWrite(v); if (o.wrote) o.wrote(); }, v => Math.max(ends[0], Math.min(ends[1], v)));
+    const rest = () => { d = null; gest.end(); el.classList.remove('on'); };
+    const push = dx => !!layer() && gest.apply(o.dir * dx / o.px());
+    const glide = o.flick ? FM._attachGlide(el, dx => push(dx * far), rest) : null;   // its listeners run before the ones below
+    const stop = () => { if (glide) glide.cancelDrag(); rest(); };
+    const calm = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    // one finger drives it, as on every scrubber (inspector.js, queue 690): while the first one's capture is live any other is ignored
+    const other = e => !!(d && d.kind === 'touch' && e.pointerType === 'touch' && e.pointerId !== d.id && el.hasPointerCapture && el.hasPointerCapture(d.id));
+    el.addEventListener('pointerdown', e => {
+      if (other(e)) return;
+      const ly = layer();
+      if (!ly || (e.pointerType === 'mouse' && e.button !== 0)) { stop(); return; }
+      ends = sizeEnds(ly);
+      d = { id: e.pointerId, kind: e.pointerType, x: e.clientX, t: 0, v: 0, go: false };
+      gest.begin();
+      try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      el.classList.add('on');
+    });
+    el.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.id) return;
+      if (e.pointerType === 'mouse' && e.buttons === 0) { stop(); return; }   // let go where this never heard of it
+      const dx = e.clientX - d.x;
+      if (!d.go && Math.abs(dx) < SIZE_SLOP) return;
+      if (d.go) { const dt = Math.max(1, Math.min(100, e.timeStamp - d.t)); d.v += (Math.abs(dx) / dt - d.v) * (1 - Math.exp(-dt / M.tau)); }
+      d.go = true; d.x = e.clientX; d.t = e.timeStamp;
+      if (dx) push(dx * o.gain(d.v));
+    });
+    el.addEventListener('pointerup', e => {
+      if (!d || e.pointerId !== d.id) return;
+      if (!glide || !d.v || calm()) { stop(); return; }   // one lone move is no flick, and no glide under reduced motion
+      far = Math.min(M.glide.maxGain, o.gain(d.v)); d = null;   // the glide is on its way (it ends in rest)
+    });
+    el.addEventListener('pointercancel', e => { if (d && e.pointerId === d.id) stop(); });
+    return { stop: stop };
+  }
+  /* today's slider: the browser draws it and its arrow keys still work it, but the finger is its box's (.te-size-grab, styles.css), because
+     the browser's own drag puts the thumb, and the size, wherever the press lands. A quick drag keeps the thumb with the finger; a slow
+     one is finer than the thumb, or a range this long could not be set to the point */
   function buildSizePop(host) {
-    const l = layer(); if (!l) return;
-    const row = elc('div', 'te-size-row');
+    if (!layer()) return;
+    const row = elc('div', 'te-size-row'), grab = elc('div', 'te-size-grab');
     const slider = document.createElement('input');
-    slider.type = 'range'; slider.min = '8'; slider.max = '400'; slider.step = '1'; slider.value = String(Math.round(l.fontSize || 96));
+    slider.type = 'range'; slider.step = '1';
     slider.className = 'te-size-slider';
-    const val = elc('span', 'te-size-val', String(Math.round(l.fontSize || 96)));
-    slider.addEventListener('input', () => { const ly = layer(); if (!ly) return; ly.fontSize = parseInt(slider.value, 10) || 1; val.textContent = slider.value; FM.requestRender(); updateBarLabels(); });
-    row.append(slider, val); host.appendChild(row);
+    const val = elc('span', 'te-size-val');
+    const show = () => {
+      const ly = layer(); if (!ly) return;
+      const r = sizeEnds(ly), v = String(sizeOf(ly));
+      slider.min = String(r[0]); slider.max = String(r[1]); slider.value = v;   // the ends first: a range cuts its value to them
+      val.textContent = v;
+    };
+    show();
+    slider.addEventListener('input', () => { const ly = layer(); if (!ly) return; ly.fontSize = parseInt(slider.value, 10) || 1; delete ly._smFit; val.textContent = slider.value; FM.requestRender(); updateBarLabels(); });
+    grab.addEventListener('pointerdown', e => { show(); if (e.pointerType === 'mouse') { try { slider.focus({ preventScroll: true }); } catch (_) {} } });   // on a computer the arrow keys go on from a press
+    sizeHand(grab, { dir: 1, px: () => Math.max(1, slider.clientWidth - 14) / Math.max(1, slider.max - slider.min), gain: v => Math.min(1, FM._m6r.gain(v)), wrote: show });   // 14: the thumb's width
+    grab.appendChild(slider);
+    row.append(grab, val); host.appendChild(row);
   }
 
   function buildColorPop(host) {
@@ -907,7 +982,6 @@ window.FM = window.FM || {};
      Style, Animate and Captions are today's rows (inspector.js buildTextExtras, CALLED, never copied), each sorted under its tab.
      Every drawing is a fixed string; a font's and a layer's name go in by textContent. */
   function tx2Mode() { return !!(FM._fullLook && FM._fullLook()); }   // the look on, in the Full editor (inspector.js shapeIA2rOn)
-  const TX2_PX_PT = 4;   // a Size drag: 4 px of finger per point
   const TX2_SW = ['#ffffff', '#14110d', '#f2c14e', '#ff6b4a', '#e2509a', '#5aa9ff', '#48c78e'];   // TF2's colours, as drawn
   const TX2_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
   const TX2_ICO = {
@@ -1139,29 +1213,21 @@ window.FM = window.FM || {};
     });
   }
   /* Size as TF2 draws it, a drag value: a tick ruler dragged sideways under the vermilion notch (dragged left, the bigger numbers
-     come under it), the arrow keys a point (Shift, ten); then the alignment's three */
+     come under it; its range and its hand are #1331's, over buildSizePop), the arrow keys a point (Shift, ten); then the alignment's
+     three */
   function tx2SizeRow(sec) {
     const row = elc('div', 'te-tx2-r2');
     const dv = elc('div', 'te-tx2-dv', '<span class="te-tx2-dl">Size</span><span class="te-tx2-dn"><b></b><small>pt</small></span><span class="te-tx2-rl"></span><i class="te-tx2-dm"></i>');
     dv.tabIndex = 0;
-    dv.setAttribute('role', 'slider'); dv.setAttribute('aria-label', 'Size'); dv.setAttribute('aria-valuemin', '8'); dv.setAttribute('aria-valuemax', '400');
-    const set = v => { const ly = layer(); if (!ly) return; ly.fontSize = Math.max(8, Math.min(400, Math.round(v))); FM.requestRender(); updateBarLabels(); };
-    let pid = null, x0 = 0, v0 = 0;
-    dv.addEventListener('pointerdown', e => {
-      const ly = layer(); if (!ly) return;
-      pid = e.pointerId; x0 = e.clientX; v0 = Math.round(ly.fontSize || 96);
-      try { dv.setPointerCapture(pid); } catch (_) {}
-      dv.classList.add('on');
-    });
-    dv.addEventListener('pointermove', e => { if (e.pointerId === pid) set(v0 - (e.clientX - x0) / TX2_PX_PT); });
-    const end = e => { if (e.pointerId !== pid) return; pid = null; dv.classList.remove('on'); };
-    dv.addEventListener('pointerup', end);
-    dv.addEventListener('pointercancel', end);
+    dv.setAttribute('role', 'slider'); dv.setAttribute('aria-label', 'Size');   // its ends and its value: tx2Sync
+    const hand = sizeHand(dv, { dir: -1, px: sizePxPt, gain: v => Math.max(1, FM._m6r.gain(v)), flick: true });   // never under the ticks' own speed: that is the slow drag
     dv.addEventListener('keydown', e => {
       const d = (e.key === 'ArrowRight' || e.key === 'ArrowUp') ? 1 : (e.key === 'ArrowLeft' || e.key === 'ArrowDown') ? -1 : 0;
       const ly = layer(); if (!d || !ly) return;
       e.preventDefault(); e.stopPropagation();
-      set((ly.fontSize || 96) + d * (e.shiftKey ? 10 : 1));
+      hand.stop();
+      const r = sizeEnds(ly);
+      sizeWrite(Math.max(r[0], Math.min(r[1], sizeOf(ly) + d * (e.shiftKey ? 10 : 1))));
     });
     const seg = elc('div', 'te-tx2-seg');
     seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Alignment');
@@ -1219,11 +1285,12 @@ window.FM = window.FM || {};
     host.querySelectorAll('.te-tx2-byb').forEach(b => { const on = b.dataset.v === unit; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     const fam = l.fontFamily || FONTS[0];
     host.querySelectorAll('.te-tx2-face[data-css]').forEach(b => { const on = b.dataset.css === fam; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-    const v = Math.round(l.fontSize || 96), dv = host.querySelector('.te-tx2-dv');
+    const v = sizeOf(l), r = sizeEnds(l), dv = host.querySelector('.te-tx2-dv');
     if (dv) {
       const n = dv.querySelector('.te-tx2-dn > b'); if (n) n.textContent = String(v);
+      dv.setAttribute('aria-valuemin', String(r[0])); dv.setAttribute('aria-valuemax', String(r[1]));
       dv.setAttribute('aria-valuenow', String(v)); dv.setAttribute('aria-valuetext', v + ' pt');
-      dv.style.setProperty('--ro', ((((-v * TX2_PX_PT) % 35) + 35) % 35) + 'px');   // the ticks move with the value, as the finger does
+      dv.style.setProperty('--ro', ((((-v * sizePxPt()) % 35) + 35) % 35) + 'px');   // the ticks move with the value, as a slow finger does
     }
     const a = l.align || 'left';
     host.querySelectorAll('.te-tx2-seg > button').forEach(b => { const on = b.dataset.align === a; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
@@ -1339,6 +1406,7 @@ window.FM = window.FM || {};
       if (FM.fxBrowser && FM.fxBrowser.close) FM.fxBrowser.close();
       if (FM.selectLayer) FM.selectLayer(l.id);
       active = { layerId: layerId, prevText: l.text, cap: false, cue: null, cueArr: null, cueIndex: 0, cueText: '', cueGone: false, createdCue: false };
+      sizeMost = 0;   // #1331: this text's own greatest size, from here on
       bindCue(l);   // caption track → this session edits a CUE, not layer.text
 
       // ---- the editor's one wrapper ----

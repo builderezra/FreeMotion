@@ -8339,12 +8339,6 @@ window.FM = window.FM || {};
     });
     const capBtn = document.getElementById('btn-captions');
     if (capBtn) capBtn.addEventListener('click', () => FM.addCaptionLayer());
-    const sampleBtn = document.getElementById('btn-sample');
-    if (sampleBtn) sampleBtn.addEventListener('click', async () => {
-      sampleBtn.disabled = true; sampleBtn.textContent = 'Recording…';
-      try { await FM.addSampleClip(); } catch (e) { FM.reportError('adding the sample clip', e, 'The sample clip could not be built on this device.'); }
-      sampleBtn.disabled = false; sampleBtn.textContent = 'Sample clip';
-    });
     /* THE BUTTON OPENS AND CLOSES IT (queue 925). Ezra, on PC: "the export menu doesn't go away when you click on it
        again it just keeps reopening like the button for it should make it close and open not just open". The card pops
        out of the button and `popFrom` lifts the button above the dialog's scrim so the two read as one object — which
@@ -9220,8 +9214,8 @@ window.FM = window.FM || {};
   function pcTransportRoom() {
     const t = document.getElementById('transport');
     if (!t) return;
-    /* The PC row outlives a narrowed window until the next refresh tears it down (#405), and every rule these classes
-       drive is inside the 701px block — so below it there is nothing to decide, and nothing is measured. */
+    /* The PC row outlives a narrowed window until the media query's change tears it down (#405, #1346), a moment after the resize,
+       and every rule these classes drive is inside the 701px block — so below it there is nothing to decide, and nothing is measured. */
     const pc = !window.matchMedia || window.matchMedia('(min-width: 701px)').matches;
     if (!t._pcBuilt || !pc) { t.classList.remove('t-snug', 't-small', 't-fold', 't-band'); return; }
     const tr = t.getBoundingClientRect();
@@ -9320,6 +9314,20 @@ window.FM = window.FM || {};
    * from refreshAll and syncTopBar remain harmless. */
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', pcTransportLayout);
   else pcTransportLayout();
+  /* …AND WHENEVER THE WINDOW CROSSES 701px, BOTH WAYS (#1346 item 3). His words: "Opening a project at phone width, then widening to
+     computer width without reload: Back, Export and Settings disappear until reload." The stylesheet turns into the computer's the
+     moment the window is wide enough, and this row, the only place a computer has those three, came with the next refresh: nothing
+     asked for it on a resize. The same for a phone turned sideways past 700px; and a window narrowed to a phone's kept the computer's
+     row, wrapped on two lines, until a refresh took it down. So the media query's own change asks. It is added once, here, and
+     pcTransportLayout builds only a row that is not built and takes down only one that is, so no crossing makes a second button.
+     What hangs off this row (a card out of one of its buttons, the ⚙ pop-up) was placed by the window's resize, which comes before
+     this and saw the row as it had been: tlBandResized places all of it again. */
+  const pcRowMq = window.matchMedia ? window.matchMedia('(min-width: 701px)') : null;
+  const pcRowCross = () => {
+    pcTransportLayout();
+    if (FM.tlBandResized) { try { FM.tlBandResized(); } catch (e) {} }
+  };
+  if (pcRowMq) { if (pcRowMq.addEventListener) pcRowMq.addEventListener('change', pcRowCross); else if (pcRowMq.addListener) pcRowMq.addListener(pcRowCross); }
 
   /* ---- DO THIS DEVICE'S SCROLLBARS TAKE WIDTH? (#1182) ---------------------------------------------
    * A Windows PC (and real desktop Linux Chrome, or a Mac set to always show scrollbars) draws CLASSIC
@@ -10232,17 +10240,15 @@ window.FM = window.FM || {};
          centred on a phone — and keeps whichever block was big. `setTimeout`, not rAF: rAF fires no frames in a tab that is
          not fronted (popfrom.js's RETRY note, LOOP.md rule 11), and the placement must wait for the new width's layout to
          have moved the cog. */
-      /* #983 review: AND BUILD THE PC ROW FIRST. A resize never builds it (only refreshAll and syncTopBar do), so a window
-         widened from a phone's — where any edit tears the row down — still had the cog in the hidden top bar, with no box:
-         the pair a person+ opened there stayed in the middle, and stayed there after the row came back. Measured with a real
-         mouse and real resizes (anchored:false, pair's right edge 820 against the cog's 1140). Only on the way to a PC: a
-         narrowing leaves the row to the next refresh, as it did before. */
+      /* #983 review: THE PC ROW IS BUILT FIRST, or the cog is still in the hidden top bar with no box and the pair a person+
+         opened on a phone stays in the middle of the widened window. Measured with a real mouse and real resizes (anchored:false,
+         pair's right edge 820 against the cog's 1140). This asked for the row itself until #1346, when the same media query's
+         change began to build it and take it down for everyone (pcRowCross, above); both run before this timeout. */
       const cvOnWidth = () => {
         if (cvDialog.classList.contains('hidden')) return;
         cvPairSettle();
         setTimeout(() => {
           if (cvDialog.classList.contains('hidden')) return;
-          if (FM.pcTransportLayout && window.matchMedia('(min-width: 701px)').matches) FM.pcTransportLayout();
           cvPlace(cvSrc);
         }, 0);
       };
@@ -10966,14 +10972,15 @@ window.FM = window.FM || {};
         if (!armed) return; armed = false;
         const moved = Math.abs(e.clientX - dx) > 6 || Math.abs(e.clientY - dy) > 6;         // a drag, not a tap
         // The Add sheet behaves like a modal: a tap ANYWHERE outside it closes it and clears the
-        // selection, so you never have to find the ✕. Checked before the KEEP list below, because
+        // selection, so you never have to find the ✕. At once, with no closing animation (#1328, his words: "if you tap on the
+        // screen to close it it does a closing animation … way too slow"). Checked before the KEEP list below, because
         // tapping the canvas or the timeline should dismiss it too — those are exactly the places
         // you tap when you've changed your mind. The FAB is excluded: it already toggles, and
         // closing here as well would cancel out its own tap.
         const sheet = document.getElementById('add-sheet');
         if (!moved && sheet && sheet.classList.contains('open') &&
             !(e.target && e.target.closest && e.target.closest('#add-sheet, #add-fab'))) {
-          if (FM.mobile && FM.mobile.closeAdd) FM.mobile.closeAdd();
+          if (FM.mobile && FM.mobile.closeAddNow) FM.mobile.closeAddNow();
           if (FM.selectLayer) FM.selectLayer(null);
           return;
         }

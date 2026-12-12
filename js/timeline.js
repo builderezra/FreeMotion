@@ -1293,7 +1293,7 @@ window.FM = window.FM || {};
    * elements' real rects rather than from scrollLeft, so it cannot drift out of step with whatever the
    * head width and padding happen to be. */
   function rulerWindow() {
-    const dur = viewDur(), pps = pxPerSec();
+    const dur = rulerDur(), pps = pxPerSec();
     if (!rulerEl || !timelineEl || !pps) return { a: 0, b: dur, all: true };
     const rr = rulerEl.getBoundingClientRect(), tr = timelineEl.getBoundingClientRect();
     if (!tr.width || !rr.width) return { a: 0, b: dur, all: true };
@@ -1306,6 +1306,15 @@ window.FM = window.FM || {};
     };
   }
   let _rulerAt = null, _rulerRAF = 0;   // the window the ruler was last drawn for
+  /* #1330 EE3: OVER THE WAITING TRACKS THE MARKS RUN ON TO THE SCREEN'S RIGHT EDGE, as their board draws them. An empty project is
+     0 s long, so the ruler was one mark at 0 and slots 3 s wide had nothing to be read against. The marks only: the strip's width,
+     its scroll range and the scrub still go by viewDur, so there is nothing to scroll to. Whole frames that fit, less half of one:
+     buildRuler rounds the last frame UP, and zoomed in, where a frame is 23 px, that mark stood past the edge and made a range. */
+  function rulerDur() {
+    if (!waitingTracks()) return viewDur();
+    const f = fps();
+    return Math.max(0, (Math.floor((laneViewW() - PAD - 1) / pxPerSec() * f) - 0.5) / f);
+  }
 
   /* THE BOOKMARK LINES STOP AT THE HEAD DIVIDER (queue 429, clause 1 — the half that survived). Ezra,
    * 21 Aug: *"the bookmarks still don't get cut off there and show up there when they should get cut off"*.
@@ -1323,7 +1332,7 @@ window.FM = window.FM || {};
     if (rulerEl && timelineEl) rulerEl.style.setProperty('--tl-clipx', Math.max(0, timelineEl.scrollLeft) + 'px');
   }
   function buildRuler() {
-    const dur = viewDur(), pps = pxPerSec(), f = fps();
+    const dur = rulerDur(), pps = pxPerSec(), f = fps();
     // FRAME NOTCHES: a fine tick per frame (thinned so they stay >=5px apart; denser as you zoom in).
     const frameW = pps / f;
     let frameStep = 1; while (frameW * frameStep < 5) frameStep *= (frameStep < 5 ? 5 : 2);
@@ -2949,7 +2958,7 @@ window.FM = window.FM || {};
    * start creating", and then "once you add stuff, it would obviously change" — followed immediately by
    * "just don't overexplain it". So: one line, two states, no helper text under it. */
   function addRowLabel() {
-    return FM.scene.layers.length ? 'Tap to add a layer' : 'Tap here to start creating';
+    return FM.scene.layers.length || waitingTracks() ? 'Tap to add a layer' : 'Tap here to start creating';   // #1330 EE3: over the waiting tracks this is every project's slim row. There only its name says so: the board draws no words (editor.css)
   }
   /* The drag survives the row being REBUILT, which it is on every boundary the finger crosses — the
      whole track list is re-laid so the row appears in its new place. The element that was grabbed is
@@ -3018,7 +3027,114 @@ window.FM = window.FM || {};
    * A flag describing "is the scene empty" cannot be computed inside a function that only runs in some of
    * the states it describes. It is applied from buildTracks now, which runs on EVERY rebuild, so no branch
    * can skip it. buildAddRow reads the same helper rather than a second copy of the condition. */
-  function isEmptyStart() { return isPhoneNow() && !FM.scene.layers.length; }
+  function isEmptyStart() { return isPhoneNow() && !FM.scene.layers.length && !waitingTracks(); }
+  /* ---- #1330 EE3: UNDER THE NEW LOOK AN EMPTY PROJECT IS THREE TRACKS, WAITING ---------------------------------------------
+   * Ezra, of the big + at the start: "I don't think you thought of any possibilities of what this can look like differently and
+   * also in its current state it looks kind of bad". It looked bad because the look never drew this state: the old orb, a disc
+   * with a turning rainbow, stood inside the square outline the look gives the add row's +. Its board (home4, EE3) draws the
+   * look's own slim add row on top, and under it a Media, a Text and an Audio track in their layer colours, each with a dashed
+   * slot at time 0: one tap on a slot adds that one thing, and the + has the rest.
+   * isEmptyStart above is the OLD empty state and everything hung on it (the orb and its words, the wash, the area's press, the
+   * hidden playhead). It is now "empty, and no waiting tracks", so with the look off, and in Simple, it is what it was.
+   * ON A COMPUTER THEY ARE THE SAME ROWS (the logger's call, 12 Dec: "the phone's three slots on the PC's own rows"), placed by the
+   * same numbers, at the computer's own sizes (the EE3 block of tools/look/layout/editor.css). Its line between layers, with the
+   * words that show under a pointer, is not drawn while there are none to stand between (buildAddRow). Two things a phone does not
+   * ask: the + has no sheet to open there (openPanelMenu), and a track has to answer the keys (waitTab, and buildWaitTrack). */
+  const WAIT_S = 3;   // how long a waiting slot is, in seconds at the timeline's own zoom
+  /* tab + tile name the ADD sheet's own tile (js/addmenu.js) a slot stands for; art is whose drawing the gutter wears: the menu
+     draws Audio on its tab and Text on its tile, and one meaning has one drawing. Media's tab is a little picture in filled colours: drawn
+     in one line, as the gutter draws it (editor.css), its hills came out through the corners of its frame. So Media wears the menu's own
+     line drawing of a photo, which is the board's. */
+  const WAIT_TRACKS = [
+    { key: 'media', type: 'video', name: 'Media', words: 'Video or photo', tab: 'media', tile: 'Import media', art: 'photo' },
+    { key: 'text', type: 'text', name: 'Text', words: 'A title or words', tab: 'object', tile: 'Text', art: 'tile' },
+    { key: 'audio', type: 'audio', name: 'Audio', words: 'Music or sound', tab: 'audio', tile: 'Import audio', art: 'tab' },
+  ];
+  function waitingTracks() { return !FM.scene.layers.length && !!(FM._fullLook && FM._fullLook()); }
+  FM._waitingTracks = waitingTracks;   // seam, as _isEmptyStart: the suite asks the real condition
+  /* THEIR GUTTER IS THE TIMELINE'S REAL HEAD COLUMN, on a phone 96 px while they wait (its own is 66, with no room for an icon and a
+     name; a computer's 104 has it): .tl-waiting on #tl-inner carries the --head-w (editor.css), so the ruler, the playhead, the add
+     row and the slots keep one origin by construction. Every rebuild starts with it off and Full's own path puts it on, before
+     anything is laid out: a rebuild may hand the screen to the Simple editor, whose scale is read off this same column. */
+  function syncWaiting(on) {
+    if (!innerEl || innerEl.classList.contains('tl-waiting') === on) return;
+    innerEl.classList.toggle('tl-waiting', on);
+    HEAD_W = readHeadW();
+    recomputePad();
+  }
+  /* WHAT A SLOT ADDS IS THE ADD SHEET'S OWN TILE, found on every tap and called as its card calls it, so a change to the tile moves
+     both. Nothing waits between the tap and the call: an iPhone opens a picker only inside the tap itself. */
+  function waitTile(t) {
+    const tab = ((FM.addMenu && FM.addMenu._tabs && FM.addMenu._tabs()) || []).find(x => x.key === t.tab);
+    const list = tab ? (typeof tab.options === 'function' ? tab.options() : tab.options) : null;
+    return { tab: tab, tile: (list || []).find(o => o.label === t.tile) };
+  }
+  /* ONE BUTTON, THE WHOLE ROW: the icon, the name, the slot and the lane beside it do the same thing, so nothing in a row that looks
+     like a button is dead. Not a .track-row, for the add row's own reason: it has no layer, no clip and no index. */
+  function buildWaitTrack(t) {
+    const span = (cls, kids) => { const s = document.createElement('span'); s.className = cls; s.append(...(kids || [])); return s; };
+    const art = t.art === 'photo' ? { icon: FM.addMenu && FM.addMenu.photoIcon } : waitTile(t)[t.art];
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'tl-wait';
+    row.dataset.k = t.key;
+    row.setAttribute('aria-label', t.name + ': ' + t.words);
+    row.style.setProperty('--k', clipColorOf({ type: t.type }));   // the colour its layer's own bar will be drawn in
+    const ic = span('tl-wait-ic'), plus = span('tl-wait-plus');
+    if (art && art.icon) ic.innerHTML = String(art.icon).replace(/fm-ic-/g, 'fm-wt-');   // the app's own drawing. Its paint ids are renamed: two of one id on a page steal each other's paint
+    plus.innerHTML = PLUS_SVG;
+    const slot = span('tl-wait-slot', [plus, span('tl-wait-words', [t.words])]);
+    slot.style.left = PAD + 'px';                              // buildLane's numbers for a layer at 0, so the bar starts where its slot did
+    slot.style.width = (WAIT_S * pxPerSec()) + 'px';
+    row.append(span('tl-wait-head', [ic, span('tl-wait-name', [t.name])]), span('tl-wait-lane', [slot]));
+    row.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();                 // the tap is this row's alone, as the add row's is
+      if (roNow()) return;                                     // a Viewer adds nothing (his rows are hidden too, editor.css)
+      const tile = waitTile(t).tile;
+      if (tile && tile.add) tile.add();
+      else if (isPhoneNow()) openFromArea(growOrigin(e, null));   // no such tile any more: the whole menu, never a dead button
+      else openPanelMenu(e);
+    });
+    /* ENTER AND SPACE PRESS IT, as they press any button. Space is the app's play and pause (js/app.js, on the window), which takes
+       the key from the browser, so a track in focus started playback and added nothing. Held down, either is one press. */
+    row.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.stopPropagation();
+      if (e.repeat) e.preventDefault();
+    });
+    return row;
+  }
+  /* TAB REACHES THEM. While the keys are on nothing, or inside this timeline, the app's Tab walks the LAYERS, and it takes the key from
+     the browser whether it finds one or not (js/app.js): over an empty project Tab did nothing at all. With the tracks waiting it goes
+     to the first of them, as it goes to the first layer, and from there on it is the browser's own, track to track and out. Never
+     past a dialog (it makes everything behind it inert), a screen over the editor or an effects browser, which keep their own Tab.
+     And only while they can be pressed: sketching hides the timeline and holds Tab itself (js/app.js), and a sheet can lie over it. Taken
+     with no track to go to, the key was the browser's, and it walked the focus off the drawing. */
+  function waitTab(e) {
+    if (e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey || !timelineEl || !waitingTracks()) return;
+    const at = document.activeElement, none = !at || at === document.body;
+    if (!none && !timelineEl.contains(at)) return;              // from any other control the key is the browser's already
+    if (timelineEl.closest('[inert]') || (FM.overlayOwnsScreen && FM.overlayOwnsScreen()) || (FM.fxSheetOpen && FM.fxSheetOpen())) return;
+    const first = tracksEl.querySelector('.tl-wait'), panel = document.getElementById('timeline-panel'), r = timelineEl.getBoundingClientRect();
+    if (!first || !panel || !panel.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))) return;
+    e.stopPropagation();
+    if (none && !e.shiftKey) { e.preventDefault(); first.focus(); }
+  }
+  document.addEventListener('keydown', waitTab, true);   // once, for the app's life, and before the app's own on the window
+  /* ON A COMPUTER THE WHOLE ADD MENU IS THE PANEL BESIDE THE TIMELINE: the sheet is a phone's. With nothing chosen it is up already,
+     so a + that only asked for it was answered by nothing to see. This puts away a browser lying over it (Sound effects, Elements),
+     draws it as a press on the line between layers does, with a deselect, and lights the panel's edge once; from the keyboard the
+     focus goes on to its open tab. */
+  function openPanelMenu(e) {
+    if (document.body.classList.contains('fxb-b4r-open')) [FM.sfx, FM.elementsBrowser].forEach(b => { if (b && b.close) b.close(); });
+    if (FM.selectLayer) FM.selectLayer(null);
+    const panel = document.getElementById('inspector-panel'), tab = panel && panel.querySelector('.addmenu-tab.active');
+    if (!tab) return;
+    if (e && e.type === 'keydown') tab.focus({ preventScroll: true });
+    if (!panel.animate) return;
+    const lit = panel.animate([{ offset: 0, borderTopColor: 'var(--n-accent)', borderRightColor: 'var(--n-accent)', boxShadow: 'var(--n-add-shadow), 0 0 0 2px var(--n-accent)' }], { duration: 700, easing: 'ease-out' });
+    lit.id = 'tl-panel-lit';
+  }
   function applyEmptyStart() {
     const tlPanel = document.getElementById('timeline-panel');
     if (tlPanel) tlPanel.classList.toggle('tl-empty-start', isEmptyStart());
@@ -3046,7 +3162,7 @@ window.FM = window.FM || {};
     if (!tl || !tlPanel || tl._emptyTapBound) return;
     tl._emptyTapBound = true;
     tl.addEventListener('click', (e) => {
-      if (!tlPanel.classList.contains('tl-empty-start')) return;
+      if (!tlPanel.classList.contains('tl-empty-start') && !(isPhoneNow() && waitingTracks())) return;   // #1330 EE3: the bare timeline round the waiting tracks opens the menu too, which is the same clause
       /* The add row has its OWN click handler — letting this one fire too would open the sheet twice.
          Everything else here is a control that means something on its own. */
       if (e.target.closest && e.target.closest('.tl-addrow, button, input, select, textarea, a, [role="button"], #tl-ruler, .tl-ruler')) return;
@@ -3338,14 +3454,15 @@ window.FM = window.FM || {};
      clash his clause 4 names. The Aurora colour keeps playing under the see-through menu, as #981 clause 2 asked. */
   function growOrigin(e, ctl) {
     if (e && e.type !== 'keydown' && isFinite(e.clientX) && isFinite(e.clientY) && (e.clientX || e.clientY)) return { x: e.clientX, y: e.clientY };
-    const plus = (ctl && ctl.querySelector && ctl.querySelector('.tl-addrow-plus')) || document.querySelector('.tl-addrow--empty .tl-addrow-plus');
+    const plus = (ctl && ctl.querySelector && ctl.querySelector('.tl-addrow-plus')) || document.querySelector('.tl-addrow .tl-addrow-plus');   // #1330 EE3: the big + with the look off, the slim row's + over the waiting tracks
     const box = plus || ctl;
     if (!box || !box.getBoundingClientRect) return null;
     const r = box.getBoundingClientRect();
     return (r.width > 0 || r.height > 0) ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   }
   function openFromArea(origin) {
-    if (!isEmptyStart() || (FM.home && FM.home.isOpen && FM.home.isOpen())) return;
+    const wait = waitingTracks();   // #1330 EE3: from the bare timeline round the waiting tracks, the same circle and the same guard; the lights below belong to the old empty screen
+    if (!(wait || isEmptyStart()) || (FM.home && FM.home.isOpen && FM.home.isOpen())) return;
     if (!(FM.mobile && FM.mobile.openAdd)) return;
     const sheet = document.getElementById('add-sheet');
     const wasOpen = !!(sheet && sheet.classList.contains('open'));
@@ -3353,6 +3470,7 @@ window.FM = window.FM || {};
     if (!sheet || !sheet.classList.contains('open')) return;   // a Viewer adds nothing (openAdd refused), so no lights
     if (wasOpen) return;                                          // nothing is arriving: no guard, no second lap
     guardArrival(sheet);
+    if (wait) return;
     const grown = sheet.classList.contains('add-grow');           // queue 1084: the circle's edge is the light, so no rim lap
     if (grown) [].slice.call(sheet.querySelectorAll('.add-sheet-rim')).forEach(function (n) { n.remove(); });
     else if (!menuRim(sheet)) return;
@@ -3429,6 +3547,7 @@ window.FM = window.FM || {};
   FM._areaFx = { area: emptyArea, fire: areaFx, PULSE_MS: FX_PULSE_MS, PULSE_TRAVEL: FX_PULSE_TRAVEL, PRESS_MS: FX_PRESS_MS, CALM_MS: FX_CALM_MS, MAX: FX_MAX, RIM_IN: RIM_IN };
   FM._isEmptyStart = isEmptyStart;   // seam: the suite asks the real condition, not a copy of it
 
+  const PLUS_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.6v12.8M5.6 12h12.8"/></svg>';   // the add row's + and, #1330 EE3, a waiting slot's: one drawing
   function buildAddRow() {
     /* TWO RENDERINGS, ONE IDEA (queue 294, clause 7). On a phone it is a layer: "an actual full layer".
        On PC he asked for something smaller — "instead of being like an actual full layer and like taking
@@ -3436,6 +3555,9 @@ window.FM = window.FM || {};
        you're going to add" — because the desktop timeline shows many more rows and a full one would cost
        real estate the phone can spare. Same element, same index, same drag: only the skin differs. */
     const phone = isPhoneNow();
+    /* #1330 EE3: OVER THE WAITING TRACKS A COMPUTER DRAWS THE PHONE'S ROW TOO, its + in the head column above theirs. The line, its
+       words and its three hint lines say where between the layers the next one goes, and there are no layers yet. */
+    const wait = waitingTracks(), line = !phone && !wait;
     const row = document.createElement('div');
     /* NOT a `.track-row`, deliberately. It carried that class while it was phone-only and nothing
        noticed; the moment it appeared on the desktop too, a grouping test counting rows found one more
@@ -3456,10 +3578,10 @@ window.FM = window.FM || {};
        of #timeline, not a descendant of it, so a class on the row could never reach it — and it is
        applied from buildTracks, not from here, because this function does not run in every state the
        flag has to be right in. See isEmptyStart above. */
-    row.className = 'tl-addrow' + (phone ? '' : ' tl-addrow--line') + (empty ? ' tl-addrow--empty' : '') + (addDragging ? ' tl-addrow-dragging' : '');
+    row.className = 'tl-addrow' + (line ? ' tl-addrow--line' : '') + (empty ? ' tl-addrow--empty' : '') + (addDragging ? ' tl-addrow-dragging' : '');
     row.setAttribute('role', 'button');
     row.tabIndex = 0;
-    row.setAttribute('aria-label', phone ? addRowLabel() : 'Where new layers go — click to add, drag to move');
+    row.setAttribute('aria-label', line ? 'Where new layers go — click to add, drag to move' : phone ? addRowLabel() : 'Click to add a layer');
     const inner = document.createElement('div');
     inner.className = 'tl-addrow-inner';
     /* AN SVG CROSS, NOT THE CHARACTER "+" (queue 296). His report was that it "isn't centred inside the
@@ -3483,9 +3605,9 @@ window.FM = window.FM || {};
 
     const plus = document.createElement('span');
     plus.className = 'tl-addrow-plus';
-    plus.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.6v12.8M5.6 12h12.8"/></svg>';
+    plus.innerHTML = PLUS_SVG;
     const label = document.createElement('span');
-    label.className = 'tl-addrow-label'; label.textContent = phone ? addRowLabel() : 'New layers go here';
+    label.className = 'tl-addrow-label'; label.textContent = line ? 'New layers go here' : row.getAttribute('aria-label');
     /* THE + GETS THE HEAD COLUMN, THE TEXT GETS THE LANE (queue 417). Ezra: "Re design the add layer to
        make it cut off at the line all the others cut off at and make it so on the left over the line the
        plus button will be there and centred and on the right will be the text saying tap here to add
@@ -3532,12 +3654,14 @@ window.FM = window.FM || {};
         if (empty) openFromArea(growOrigin(e, row));   // queue 981: at once, with the lights on the menu's edges (the empty screen only)
         else openFromRow(row, pulse);   // queue 1084 b: the row stretches into the menu (switch on); off, the plain openAdd() it always was
       }
+      else if (wait) openPanelMenu(e);   // #1330 EE3: nothing is chosen over an empty project, so a deselect alone would show nothing
       else if (FM.selectLayer) FM.selectLayer(null);
     };
     row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
-    if (phone) {
+    if (!line) {
       row.addEventListener('click', open);
       row.appendChild(buildAddGrip(row));      // ≡ on the right, like every other row
+      if (wait) row.lastChild.setAttribute('aria-disabled', 'true');   // #1330 EE3: nothing to drag it past yet. Dim, and a press on it is the row's (editor.css)
     } else {
       attachLineDrag(row, open);               // the line is both the button and the handle
       /* THE THREE LINES AS A HINT, NOT A HANDLE (queue 307, clauses 2 and 3). His words: *"when you're
@@ -3586,7 +3710,9 @@ window.FM = window.FM || {};
          (The DIVIDER itself still runs the full height of this row — queue 550 clause 2, v12.74. That is
          the line, not the decoration, and it is not what he is talking about here.) */
       const x0 = 0;
-      const x1 = headW + PAD + dur * pxPerSec();
+      /* #1330 EE3: a 0 s project has no end to stop at, so over the waiting tracks the row ends with their slots, and never past the
+         lane on screen (there is no strip to scroll there, and a box wider than it would make one). */
+      const x1 = waitingTracks() ? HEAD_W + Math.min(laneViewW(), PAD + WAIT_S * pxPerSec()) : headW + PAD + dur * pxPerSec();
       row.style.setProperty('--ar-x0', x0.toFixed(1) + 'px');
       // never shorter than a nub: a 0s project would otherwise draw a hairline with no bar beside the ＋
       row.style.setProperty('--ar-x1', Math.max(x0 + 24, x1).toFixed(1) + 'px');
@@ -3972,13 +4098,17 @@ window.FM = window.FM || {};
      * needs aligning when there is nothing to align WITH. A nested group inside the group still
      * reserves it, so the invariant holds exactly where it means something. */
     syncGroupClass();
+    if (waitingTracks()) {   // #1330 EE3: the look's own add row, then the three tracks
+      tracksEl.append(buildAddRow(), ...WAIT_TRACKS.map(buildWaitTrack));
+      return;
+    }
     if (!FM.scene.layers.length) {
       /* On a phone the Add row IS the empty state — it says "tap here to start creating", which is both
          the invitation and the control, so a sentence above it explaining the same thing is the exact
          over-explaining he asked me to stop doing. */
       if (addRowWanted()) { tracksEl.appendChild(buildAddRow()); return; }
       const empty = document.createElement('div');
-      empty.className = 'tl-empty'; empty.textContent = 'No layers yet — Import media, add Text, Captions, or a Sample clip.';
+      empty.className = 'tl-empty'; empty.textContent = 'No layers yet — Import media, or add Text or Captions.';   // #1349: the Add menu has no Sample clip to point at
       tracksEl.appendChild(empty);
       return;
     }
@@ -4090,9 +4220,9 @@ window.FM = window.FM || {};
     const _cap = momCapTime(), _stop = momStopTime();   // resolved ONCE at release — zoom cannot change mid-glide
     v = Math.max(-_cap, Math.min(_cap, v));
     momV = v;
-    let last = performance.now();
+    let last = null;   // the frames' own clock (js/inspector.js attachGlide says why)
     const step = (now) => {
-      const dt = Math.min(48, now - last); last = now;
+      const dt = last === null ? 1000 / 60 : Math.min(48, now - last); last = now;   // a first step of 0 would end a fling from the very start
       v *= Math.pow(MOM_FRICTION, dt / 16.67);          // friction per frame — see the note above
       momV = v;
       let t = FM.time + v * dt;
@@ -4144,7 +4274,7 @@ window.FM = window.FM || {};
     if (!timelineEl || !isFinite(v) || Math.abs(v) < 0.02) return;     // too gentle to bother
     v = Math.max(-4.2, Math.min(4.2, v));                             // px/ms cap ≈ a hard flick
     scrollMomV = v;
-    let last = performance.now();
+    let last = null;   // …the same here
     /* A FLOAT POSITION, because `scrollTop` SNAPS (queue 472). The loop used to read scrollTop back each
        frame and stop when the write did not change it — reading "no movement" as "hit the end of the
        list". But scrollTop quantises to half-pixels, so when the first animation frame lands a fraction
@@ -4159,7 +4289,7 @@ window.FM = window.FM || {};
        (the clamp moved it, so stop). It still follows the view if something else scrolls it. */
     let pos = timelineEl.scrollTop;
     const step = (now) => {
-      const dt = Math.min(48, now - last); last = now;
+      const dt = last === null ? 1000 / 60 : Math.min(48, now - last); last = now;
       const maxTop = timelineEl.scrollHeight - timelineEl.clientHeight;
       const s = momentumStep(pos, v, dt, timelineEl.scrollTop, maxTop);
       timelineEl.scrollTop = s.top; pos = s.pos; v = s.v; scrollMomV = v;
@@ -5004,6 +5134,7 @@ window.FM = window.FM || {};
                maxVPx: MOM_MAX_V_PX, stopAtPx: MOM_STOP_PX };
     },
     _lastFling: function () { return _lastFling; },
+    _fling: startMomentum, _scrollFling: startScrollMomentum, _glides: function (stop) { if (stop) { stopMomentum(); stopScrollMomentum(); } return !!(momentumRAF || scrollMomRAF); },   // suite seams: a flick without its gesture
     _clearFling: function () { _lastFling = null; },
     // exposed so the suite can prove delete-parity with FM.animatedProps without faking a double-click
     deleteKeyframesAt: deleteKeyframesAt,
@@ -5186,7 +5317,11 @@ window.FM = window.FM || {};
       // keyframes, track heads and markers own their own pointers, so let those through untouched.
       timelineEl.addEventListener('pointerdown', (e) => {
         if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
-        if (e.target.closest('.clip, .clip-grip, .kf-dot, .track-head, .tl-marker, input, button, select, textarea')) return;
+        /* #1330 EE3: a waiting track is a button and, like the add row below, a place a finger may start a pan (touch-action is none,
+           so this handler IS the pan, and on a short phone the third track is under the fold). A mouse's press, or a pen's, stays the
+           button's: the pan captures the pointer, and their click would go with it. */
+        const onWait = e.pointerType === 'touch' && e.target.closest('.tl-wait');
+        if (!onWait && e.target.closest('.clip, .clip-grip, .kf-dot, .track-head, .tl-marker, input, button, select, textarea')) return;
         /* ⚠️ A MOUSE PRESS ON THE PHONE-LAYOUT ADD ROW IS THE ROW'S, NOT THE SCRUB'S (queue 895). That row opens the
          * add menu on `click` and nothing else — and at <=700px it is the ONLY way in, #add-fab being hidden there.
          * onDown -> beginScrub captures the pointer on #tl-inner, and for a MOUSE Chrome then retargets mouseup, and
@@ -5786,6 +5921,7 @@ window.FM = window.FM || {};
 
     rebuild() {
       if (!tracksEl) return;
+      syncWaiting(false);   // #1330 EE3: either editor starts from the phone's own head column (see syncWaiting)
       /* SIMPLE MODE P1 (DESIGN.md §8.1, §14.3): ONE DISPATCH, so the ~90 callers of rebuild() need no change. The project
          that just opened gets its own editor first; in Simple the derived writers still run exactly as below, and
          Simple draws instead of buildTracks. Full's rows are rebuilt when the switch comes back to Full. */
@@ -5858,6 +5994,7 @@ window.FM = window.FM || {};
       // Recompute the project length from the clips on EVERY rebuild — the timeline is drawn right
       // afterwards, so its length can never be stale no matter which edit triggered the rebuild.
       if (FM.autoFitDuration) FM.autoFitDuration();
+      syncWaiting(waitingTracks());   // #1330 EE3: the wider column, for the waiting tracks alone
       // Freeze the lane width for this pass — see laneViewW. try/finally so a throw inside buildTracks
       // cannot leave a stale width latched for the rest of the session.
       _laneFrozen = 1; _laneW = 0;

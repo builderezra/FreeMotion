@@ -950,9 +950,10 @@ window.FM = window.FM || {};
   function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = 0; } }
   function startAuto(row) {
     stopAuto();
+    if (row) row._autoFrom = perfNow();   // on show from now: it stands on its first card a moment, as the effects strip does (#1346)
     autoTimer = setInterval(() => {
       if (!row || !row.isConnected) { stopAuto(); return; }
-      if (perfNow() < autoPauseUntil) return;
+      if (row._autoWaits ? row._autoWaits() : perfNow() < autoPauseUntil) return;   // the effects strip's rule, a resting mouse included (#1346)
       const max = row.scrollWidth - row.clientWidth;
       if (max <= 2) return;
       if (row.scrollLeft >= max - 0.5) return;   // reached the end → STOP here (hit the wall, no loop-back)

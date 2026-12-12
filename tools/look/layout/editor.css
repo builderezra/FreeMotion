@@ -115,7 +115,30 @@
    each look that can be pasted (its drawing 24 px, its name 15 px at 500, a 22 px tickbox, ticked in the first ink); then,
    under "Can't paste onto <this>" in small capitals, a greyed row for each that cannot, the reason under its name in 12 px in
    the third ink and a dash where the box would be; Cancel in the hairline, and Paste on the vermilion with how many are
-   ticked (rule 41: the primary key). No thick outlines anywhere (rule 21). */
+   ticked (rule 41: the primary key). No thick outlines anywhere (rule 21).
+   THE EMPTY EDITOR (#1330; his words of the big + at the start: "in its current state it looks kind of bad"; boards
+   home4/EE3-{dark,light}-phone, "Three empty tracks in their layer colours"). The look never drew an empty project: today's
+   rainbow orb stood inside the square outline of the add row's +. Under the look js/timeline.js (waitingTracks) builds the slim
+   add row a phone's project has and under it three rows, 52 px on a phone, each one button from edge to edge:
+     - the gutter, 96 px: the ADD menu's own drawing of Media, Text or Audio, 20 px, in the layer's colour (--k, the colour its
+       bar will have, written by the script), then its name 13 px at 600 in the second ink, and the column's hairline. The
+       width is the timeline's real head column while they wait (--head-w on #tl-inner.tl-waiting), so the ruler, the playhead
+       and the slots keep one origin;
+     - the lane: a slot from time 0, 3 s long at the timeline's own zoom, 7 px clear of the row above and below, 6 px corners, a
+       1.5 px dash of the layer's colour at 72 in 100 over a fill of it at 11; its + 18 px in the colour and what it adds 14 px
+       at 600 in the first ink.
+   A SLOT SAYS WHAT IT ADDS AT ANY ZOOM: it is as long as 3 s is, and the zoom he left another project at stays. So the slot is a
+   container: its words go to 13 px where 14 does not fit (a 320 px phone), onto two lines where one does not, and after it, on
+   the lane, where two do not.
+   The add row over them is every project's, less its words: the slots say what they add, and beside the wider gutter the playhead,
+   which stands at time 0 here, ran through them. Its name for a screen reader is the same. Its three lines are dim and take no
+   press of their own: there is no layer to drag it past yet. Somebody who may only watch a shared project gets no rows, as he
+   gets no add row (styles.css).
+   ON A COMPUTER (no board: the logger's call of 12 Dec, "the phone's three slots on the PC's own rows") the same rows in the same
+   colours and words, at the sizes a layer has there: 42 px, the slot 32 px tall where its layer's bar will be, 5 px down, in the
+   104 px head column, which has room for the icon and the name as it is. The add row with its + stands over them where the line
+   between layers would be. The space a full timeline keeps under its last layer goes while they wait, so four rows fit under the
+   ruler of a 1280 x 800 window and an empty project has nothing to scroll and no scroll bar. */
 
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #topbar-m { gap: 0; padding-left: 2px; padding-right: 6px; }
@@ -132,11 +155,12 @@
   html:root[data-ui="LOOK"][data-theme] #tl-ruler > .notch { top: auto; bottom: 0; height: 3px; border-left: 1px solid var(--n-line-strong); opacity: .6; }
   html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-label { padding-left: 14px; font-size: 15px; font-weight: 500; color: var(--n-t2); }
   html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line):is(:hover, :focus-visible) .tl-addrow-label { color: var(--n-t1); }
-  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus { box-sizing: border-box; width: 38px; height: 30px; border: 0; border-radius: 6px; background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; filter: none; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
-  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line):active .tl-addrow-plus { filter: brightness(1.08); }
-  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus > svg { width: 20px; height: 20px; }
-  html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus > svg > path { stroke: currentColor; stroke-width: 2.1px; }
 }
+/* the slim add row's + key, at any width: past 700 px only the empty editor has the row (EE3 below), every other add row there is the line */
+html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus { box-sizing: border-box; width: 38px; height: 30px; border: 0; border-radius: 6px; background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; filter: none; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line):active .tl-addrow-plus { filter: brightness(1.08); }
+html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus > svg { width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] .tl-addrow:not(.tl-addrow--empty):not(.tl-addrow--line) .tl-addrow-plus > svg > path { stroke: currentColor; stroke-width: 2.1px; }
 @media (min-width: 361px) and (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-tbtn { width: 44px; }
   html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-ver { padding: 0 10px 0 8px; }
@@ -151,6 +175,55 @@
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #preview { box-shadow: var(--n-frame-shadow); }
 }
+
+/* EE3: an empty project's three tracks, waiting (js/timeline.js waitingTracks and buildWaitTrack) */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #tl-inner.tl-waiting { --head-w: 96px; }
+}
+html:root[data-ui="LOOK"][data-theme] #tl-inner.tl-waiting .tl-addrow-label { display: none; }
+/* the add row's box ends where --ar-x1 says: its two borders lay outside its width, and zoomed in, where it ends at the screen's edge,
+   an empty timeline could be pushed 2 px sideways */
+html:root[data-ui="LOOK"][data-theme] #tl-inner.tl-waiting .tl-addrow::before { box-sizing: border-box; }
+html:root[data-ui="LOOK"][data-theme] .tl-addrow-grip[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] .tl-wait { display: flex; align-items: stretch; box-sizing: border-box; width: 100%; height: 52px; margin: 0; padding: 0; border: 0; border-bottom: 1px solid var(--n-line);
+  border-radius: 0; background: transparent; box-shadow: none; color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; font-weight: 600; line-height: 1; letter-spacing: 0; text-align: left; cursor: pointer;
+  -webkit-appearance: none; appearance: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+html:root[data-ui="LOOK"][data-theme] body.collab-ro .tl-wait { display: none; }
+html:root[data-ui="LOOK"][data-theme] .tl-wait:focus-visible { outline: 2px solid var(--n-focus); outline-offset: -2px; }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-head { flex: none; display: flex; align-items: center; gap: 8px; box-sizing: border-box; width: var(--head-w); padding-left: 12px; border-right: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-ic, html:root[data-ui="LOOK"][data-theme] .tl-wait-ic > svg { flex: none; display: block; width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-ic :is(path, circle, rect) { fill: none; stroke: var(--k); }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-lane { position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden; }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-slot { position: absolute; top: 7px; bottom: 7px; container: tl-wait / inline-size; display: flex; align-items: center; box-sizing: border-box;
+  border: 1.5px dashed color-mix(in srgb, var(--k) 72%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--k) 11%, transparent); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-plus { flex: none; display: block; width: 18px; height: 18px; margin: 0 8px 0 11px; color: var(--k); }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-plus > svg { display: block; width: 100%; height: 100%; }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-plus path { fill: none; stroke: currentColor; stroke-width: 2.2px; stroke-linecap: round; }
+html:root[data-ui="LOOK"][data-theme] .tl-wait-words { min-width: 0; padding-right: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; line-height: 20px; }
+@container tl-wait (max-width: 144px) {
+  html:root[data-ui="LOOK"][data-theme] .tl-wait-plus { width: 16px; height: 16px; margin: 0 6px 0 7px; }
+  html:root[data-ui="LOOK"][data-theme] .tl-wait-words { padding-right: 2px; font-size: 13px; }
+}
+@container tl-wait (max-width: 129px) {
+  html:root[data-ui="LOOK"][data-theme] .tl-wait-words { white-space: normal; line-height: 15px; }
+}
+@container tl-wait (max-width: 88px) {
+  html:root[data-ui="LOOK"][data-theme] .tl-wait-plus { margin: 0 auto; }
+  html:root[data-ui="LOOK"][data-theme] .tl-wait-words { position: absolute; left: max(100% + 9px, 24px); top: 50%; padding: 0; overflow: visible; white-space: nowrap; transform: translateY(-50%); }
+}
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #tl-inner.tl-waiting #tl-tracks { padding-bottom: 0; }
+  html:root[data-ui="LOOK"][data-theme] .tl-wait { height: 42px; }
+  html:root[data-ui="LOOK"][data-theme] .tl-wait-slot { top: 5px; bottom: 4px; }
+  @container tl-wait (max-width: 129px) {
+    html:root[data-ui="LOOK"][data-theme] .tl-wait-words { line-height: 14px; }
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] .tl-wait:hover .tl-wait-slot { background: color-mix(in srgb, var(--k) 17%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] #tl-inner.tl-waiting .tl-addrow:hover .tl-addrow-plus { filter: brightness(1.08); }
+}
+html:root[data-ui="LOOK"][data-theme] .tl-wait:active .tl-wait-slot { border-color: var(--k); background: color-mix(in srgb, var(--k) 24%, transparent); }
 
 /* the add-row switch: no glow, at rest, flashed (queue 501) or wearing a held layer's colour (queue 416) */
 html:root[data-ui="LOOK"][data-theme] #btn-addside .sw-track,

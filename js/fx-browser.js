@@ -2403,8 +2403,46 @@ window.FM = window.FM || {};
    * wheel — pushes the pause to CAROUSEL_PAUSE_MS from that moment; and it resumes from wherever he left it. One helper for
    * the effects and the audio-effects strips, so the two cannot disagree. */
   const CAROUSEL_PAUSE_MS = 8000;
+  /* ═══ …AND WHILE HIS MOUSE RESTS ON IT (#1346 item 1) ═══════════════════════════════════════════════════════════════════
+   * From his test pass on a computer: "resting the mouse on a tile in the effects New row without moving, the row keeps
+   * auto-scrolling under the cursor, so the preview flips between Title Warp and Laser Beam. A click could hit the wrong effect."
+   * A press, a drag, a wheel and a key held the strip; a mouse lying still did nothing at all, so the cards went on sliding
+   * under it. Now every tick asks first (row._autoWaits, below): while the mouse lies on the strip, or on the strip's own ‹ ›,
+   * nothing moves, and once it has gone the strip waits the same CAROUSEL_PAUSE_MS as after a scroll.
+   * ASKED, NOT LISTENED FOR. A strip built under a mouse that is already there (the click that opened the browser, a search
+   * cleared) need not be sent a pointerenter, and one taken away under it (another tab, a category over it, the browser shut)
+   * is sent no pointerleave: a flag set by those two would miss the first and stay set after the second. So the page keeps the
+   * mouse's last place and the tick looks there. A finger or a pen forgets that place: they hold the strip by pressing it, as
+   * before, and never by resting over it. So does the mouse leaving the window. */
+  let _mouse = null;   // { x, y }: where the page last saw a mouse; null once a finger or a pen came, or the mouse left
+  const sawPointer = (e) => { _mouse = e.pointerType === 'mouse' ? { x: e.clientX, y: e.clientY } : null; };
+  ['pointermove', 'pointerdown', 'pointerover'].forEach(t => document.addEventListener(t, sawPointer, { capture: true, passive: true }));
+  document.documentElement.addEventListener('pointerleave', () => { _mouse = null; });
+  function mouseOn(row) {
+    if (!_mouse) return false;
+    const r = row.getBoundingClientRect();
+    if (_mouse.x < r.left || _mouse.x >= r.right || _mouse.y < r.top || _mouse.y >= r.bottom) return false;
+    const at = document.elementFromPoint(_mouse.x, _mouse.y);
+    return !!(at && row.parentElement && row.parentElement.contains(at));   // the strip or its ‹ ›, not something open over it
+  }
+  /* ═══ …AND IT OPENS ON ITS FIRST CARD (#1346 item 5) ═══════════════════════════════════════════════════════════════════
+   * The same test pass: "First tile in effects New row and audio Featured row opens half cut off at the left edge." The strip is
+   * built at its start, its first card whole under the title, but its tick set off at once, 40px a second: two seconds after it
+   * opened, when he had found it, half of that card had gone past the sheet's edge. (Not the soft edge of js/rail-arrows.js: the
+   * left one is drawn only once a strip has moved, and only for a mouse.) So the strip stands on its first card for
+   * CAROUSEL_OPEN_MS each time it is shown (startAuto: the browser opened, a search cleared, a category over it closed) and then
+   * sets off. Only while it IS at its start: one he has moved, or that was on its way, answers to the pause alone. */
+  const CAROUSEL_OPEN_MS = 3000;
   FM.carouselPause = function (row, get, set) {
     const push = (ms) => { const t = perfNow() + ms; if (t > get()) set(t); };
+    let under = false;   // the mouse lay on it at the last tick
+    /* May the strip not move on this tick? Both browsers' ticks ask this before anything else. */
+    row._autoWaits = () => {
+      if (mouseOn(row)) { under = true; return true; }
+      if (under) { under = false; push(CAROUSEL_PAUSE_MS); }
+      if (perfNow() - row._autoFrom < CAROUSEL_OPEN_MS && row.scrollLeft < 2) return true;   // just shown: its first card, whole
+      return perfNow() < get();
+    };
     let held = false, lastInput = -1e9;
     const touched = () => { lastInput = perfNow(); };
     row.addEventListener('pointerdown', () => { held = true; touched(); push(60000); });   // held; a release this row never hears still resumes within a minute
@@ -2425,13 +2463,15 @@ window.FM = window.FM || {};
     }, { passive: true });
   };
   FM._carouselPauseMs = CAROUSEL_PAUSE_MS;   // for the suite
+  FM._carouselOpenMs = CAROUSEL_OPEN_MS;     // …and how long a strip stands on its first card
   FM._fxAutoPausedFor = function () { return Math.max(0, autoPauseUntil - perfNow()); };   // suite seam: ms of pause left
   function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = 0; } }
   function startAuto(row) {
     stopAuto();
+    if (row) row._autoFrom = perfNow();   // on show from now (#1346 item 5, above)
     autoTimer = setInterval(() => {
       if (!row || !row.isConnected) { stopAuto(); return; }
-      if (perfNow() < autoPauseUntil) return;
+      if (row._autoWaits()) return;   // he is on it, or was a moment ago (FM.carouselPause)
       const max = row.scrollWidth - row.clientWidth;
       if (max <= 2) return;
       if (row.scrollLeft >= max - 0.5) return;   // reached the end → STOP here (hit the wall, no loop-back)
