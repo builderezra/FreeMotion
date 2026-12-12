@@ -587,14 +587,18 @@ window.FM = window.FM || {};
       // A superseded request failing must not tear down a mic a newer one already delivered (queue 916).
       if (gen !== armGen || stream) return;
       var n = (err && err.name) || '';
-      var m = n === 'NotAllowedError' || n === 'PermissionDeniedError' ? 'Microphone blocked. Allow mic access for this site, then tap Retake.'
+      var m = n === 'NotAllowedError' || n === 'PermissionDeniedError' ? 'Microphone blocked. Allow mic access for this site, then tap ' + AGAIN + '.'
         : n === 'SecurityError' ? 'Recording needs a secure page (https, or localhost). Import an audio file instead.'
-        : n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError' ? 'No microphone found. Connect one, then tap Retake.'
-        : n === 'NotReadableError' || n === 'TrackStartError' ? 'The microphone is busy — another app is using it. Close it, then tap Retake.'
+        : n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError' ? 'No microphone found. Connect one, then tap ' + AGAIN + '.'
+        : n === 'NotReadableError' || n === 'TrackStartError' ? 'The microphone is busy — another app is using it. Close it, then tap ' + AGAIN + '.'
         : 'Could not open the microphone' + (n ? ' (' + n + ')' : '') + '.';
       fail(m);
     });
   }
+
+  /* What the way back from a failure reads, on the button and in the messages that send him to it: one word for both, here, so they
+     cannot drift apart again (#1351 item 4: the messages said tap Retake while the button under them read Try again). */
+  var AGAIN = 'Try again';
 
   // Never a control that silently does nothing: every failure says what happened, in words, and
   // leaves one way forward.
@@ -602,7 +606,7 @@ window.FM = window.FM || {};
     releaseMic();
     state = 'error';
     say(msg, 'bad');
-    ui.retake.textContent = 'Try again';
+    ui.retake.textContent = AGAIN;
     paint();
   }
 

@@ -162,8 +162,13 @@ window.FM = window.FM || {};
     // batch 61 (#966 §B54, hunt/pile-spill): Spill Suppressor — the screen's green or blue taken back off a keyed subject, beside the keys
     spillsuppressor: 'matte',
     // batch 62 (#966 §B51, hunt/pile-autograde, ported from the ChatGPT pile's 5a5c0391): Auto Grade — black, white and colour from the
-    // picture itself, with the grades. The newest, so it leads the NEW row
+    // picture itself, with the grades
     autograde: 'color',
+    // batch 63 (#966 §B10, hunt/966-new, ported by #1175): Bokeh Lights — soft out-of-focus lights drifting over the frame, with the generators
+    bokeh: 'proc',
+    // batch 64 (#966, hunt/966-new, ported by #1175): ASCII Art — the picture redrawn as text characters, with the looks in Stylize. The
+    // newest, so it leads the NEW row
+    asciiart: 'stylize',
     filter: 'stylize',   // the filter CONTAINER (queue 113) — hidden from the browser, see `hidden` below
   };
 
@@ -350,6 +355,9 @@ window.FM = window.FM || {};
            rebuilds every param as a fresh object listing the keys it knows, so an option added at
            the declaration is silently dropped here — which is what happened first time: the panel
            kept using the old truthy test and the slider stayed locked in its own mode. */
+        /* `ovrText` (#1175, ASCII Art's Picture brightness): the greyed note's whole sentence, said in place of the one
+           markOverridden builds. Only set where declared, on the row just made for it, so every other row is the object it was. */
+        if (pp.ovrText && out.length && out[out.length - 1].key === pp.key) out[out.length - 1].ovrText = pp.ovrText;
       });
     } else if (def.options) {
       out.push({ key: def.param, label: def.label, type: 'segment', options: normOptions(def.options), default: def.def, legacy: def.legacy, keyframable: false });
@@ -746,6 +754,13 @@ window.FM = window.FM || {};
     /* #966 B51: what someone types when the footage came out flat, dull or tinted, and the trade's names for the tool. Not bare 'auto'
        ('auto shake' is Shake's) and not 'white balance' (Colour Temperature's Method). */
     autograde:         ['auto grade', 'auto colour', 'auto color', 'auto levels', 'auto contrast', 'auto tone', 'auto fix', 'colour correction', 'color correction', 'colour correct', 'color correct', 'fix colour', 'fix color', 'dull', 'washed out', 'flat footage'],
+    /* #966 B10 (ported by #1175): what someone types for soft discs of light. Not 'sparkle' (Glitter's and Star Shine's), not 'bubbles'
+       (Snow & Rain's) and not 'defocus' alone (Lens Blur's own look); 'bokeh' also finds Lens Blur through its Anamorphic note, which is
+       right — this one is the lights, that one the picture's own highlights. */
+    bokeh:             ['bokeh', 'bokeh lights', 'fairy lights', 'light orbs', 'orbs', 'out of focus lights', 'blurry lights', 'city lights', 'christmas lights', 'dreamy lights', 'circles of light', 'floating lights', 'glowing circles'],
+    /* #966 (ported by #1175): ASCII art by its names, and what people call the look. Not 'text' alone (every text effect's word) and not
+       'pixel' (Pixelate's and Mosaic's). */
+    asciiart:          ['ascii', 'ascii art', 'text art', 'characters', 'letters', 'symbols', 'typed art', 'terminal', 'matrix', 'code', 'hacker', 'binary', 'zeros and ones', 'old computer', 'retro computer', 'teletext'],
     /* ═══ #954: FORTY NAMES THAT WERE [THE REFERENCE APP]'S, AND STILL FIND THEIR EFFECT ═══════════════════════════════════════════
        His words, 1 Sep: *"i want every effect to be named different to what it is in [the reference app] and also have different
        ordering to avoid getting taken down by [the reference app] for copying"*. The 26 Sep sheet (tools/design/954-options.html, the

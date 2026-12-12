@@ -68481,11 +68481,12 @@
     // …and 47 Clarity & Dehaze (hunt/fxnew-clarity, #966 B26); then hunt/stack50, a batch per effect in merge order: 48 Black & White
     // Mixer (B33), 49 Cartoon (B31), 50 Venetian Blinds (B27), 51 Radio Waves (B28), 52 Lens Magnifier (B29), 53 Circle Array (B30),
     // 54 Datamosh Bloom (B17), 55 Split Toning (B49), 56 Gradient Wipe (B39), 57 Fractal Noise (B38), 58 Deflicker (B53), 59 Laser
-    // Beam (B37), 60 Title Warp (B40), 61 Spill Suppressor (B54); then hunt/stack51's 62 Auto Grade (B51) — the newest last.
+    // Beam (B37), 60 Title Warp (B40), 61 Spill Suppressor (B54); then hunt/stack51's 62 Auto Grade (B51); then hunt/966-new's 63 Bokeh
+    // Lights (B10) and 64 ASCII Art (landed by #1175) — the newest last.
     // (Odometer Roll, B41, is text-only: BETWEEN, below.)
     const LATER = ['timeecho', 'starglow', 'colorwheels', 'tonecurve', 'hslmixer', 'colorflash', 'shapewipe', 'filmdamage', 'audiospectrum', 'clarity',
       'bwmixer', 'cartoon', 'blinds', 'radiowaves', 'lensmag', 'circlearray', 'moshbloom', 'splittone',
-      'gradientwipe', 'fractalnoise', 'deflicker', 'laserbeam', 'titlewarp', 'spillsuppressor', 'autograde'];
+      'gradientwipe', 'fractalnoise', 'deflicker', 'laserbeam', 'titlewarp', 'spillsuppressor', 'autograde', 'bokeh', 'asciiart'];
     /* #966 B9 Word Highlight (hunt/fxnew-karaoke) is a TEXT effect pushed straight after the main table, BEFORE these six, on
        purpose: the first 205 stay the first 205 (kitchen921's frozen slice) and a text effect never joins the NEW row. So the six
        follow the first 205 with nothing between them but what BETWEEN names; on a tree without it they sit at 205..210, as before. */
@@ -91957,9 +91958,9 @@
     // batch 47, Clarity & Dehaze (#966 B26, hunt/fxnew-clarity); then hunt/stack50's batches 48–61 at the front, the newest first: 61
     // Spill Suppressor (B54), 60 Title Warp (B40), 59 Laser Beam (B37), 58 Deflicker (B53), 57 Fractal Noise (B38), 56 Gradient Wipe
     // (B39), 55 Split Toning (B49), 54 Datamosh Bloom (B17), 53 Circle Array (B30), 52 Lens Magnifier (B29), 51 Radio Waves (B28), 50
-    // Venetian Blinds (B27), 49 Cartoon (B31), 48 Black & White Mixer (B33); and in front of them all hunt/stack51's batch 62, Auto
-    // Grade (B51)
-    const NEWEST_FIRST = ['autograde', 'spillsuppressor', 'titlewarp', 'laserbeam', 'deflicker', 'fractalnoise', 'gradientwipe',
+    // Venetian Blinds (B27), 49 Cartoon (B31), 48 Black & White Mixer (B33); in front of them hunt/stack51's batch 62, Auto
+    // Grade (B51); and in front of them all hunt/966-new's 64 ASCII Art and 63 Bokeh Lights (B10), landed by #1175
+    const NEWEST_FIRST = ['asciiart', 'bokeh', 'autograde', 'spillsuppressor', 'titlewarp', 'laserbeam', 'deflicker', 'fractalnoise', 'gradientwipe',
       'splittone', 'moshbloom', 'circlearray', 'lensmag', 'radiowaves', 'blinds', 'cartoon', 'bwmixer',
       'clarity', 'audiospectrum', 'filmdamage', 'shapewipe', 'colorflash', 'hslmixer', 'tonecurve', 'colorwheels', 'starglow', 'timeecho',
       'popart', 'censor', 'glitter', 'oilpaint', 'softskin', 'huecycle', 'weather', 'squish',
@@ -91995,8 +91996,9 @@
     // batch 47, Clarity & Dehaze (#966 B26, hunt/fxnew-clarity): sixteen newer than Snow & Rain with it in; hunt/stack50's batches
     // 48–61 at the front, the newest first (Spill Suppressor, Title Warp, Laser Beam, Deflicker, Fractal Noise, Gradient Wipe, Split
     // Toning, Datamosh Bloom, Circle Array, Lens Magnifier, Radio Waves, Venetian Blinds, Cartoon, Black & White Mixer), and in front
-    // of them hunt/stack51's batch 62, Auto Grade (B51): thirty-one with them in — the "twelve newest, Snow & Rain out" branch below
-    const NEWER = ['autograde', 'spillsuppressor', 'titlewarp', 'laserbeam', 'deflicker', 'fractalnoise', 'gradientwipe',
+    // of them hunt/stack51's batch 62, Auto Grade (B51): thirty-one with them in — the "twelve newest, Snow & Rain out" branch below;
+    // and at the very front hunt/966-new's 64 ASCII Art and 63 Bokeh Lights (B10), landed by #1175: thirty-three
+    const NEWER = ['asciiart', 'bokeh', 'autograde', 'spillsuppressor', 'titlewarp', 'laserbeam', 'deflicker', 'fractalnoise', 'gradientwipe',
       'splittone', 'moshbloom', 'circlearray', 'lensmag', 'radiowaves', 'blinds', 'cartoon', 'bwmixer',
       'clarity', 'audiospectrum', 'filmdamage', 'shapewipe', 'colorflash', 'hslmixer', 'tonecurve', 'colorwheels', 'starglow', 'timeecho',
       'popart', 'censor', 'glitter', 'oilpaint', 'softskin', 'huecycle'].filter(id => FM.fxRegistry.get(id));
@@ -233945,18 +233947,19 @@
   /* ═══ #1326 a + #1325 · M6R3: AN OPEN EFFECT'S HEAD ON A COMPUTER, OPTION A+C (the logger's call of 9 Dec) ═══════════════════════
    * His reports: on a computer an open effect's name broke inside a word (Compress|or at 1280, #1326 a), and from 720 to 1099 px its
    * controls were pushed out of the row (#1325). js/inspector.js marks the Full editor's open effect on a computer .fx-m6r3 and sizes
-   * its name (m6r3Fit); tools/look/layout/effects.css lays the head out by the card's own width, a container query: from 200 px of
-   * card one line at the board's 34 px pitch (the chevron a 34 px square 2 px in, 22 px after the grip; Hide, More and the bin 34 px
-   * wide edge to edge, the bin 4 px in), the name the largest whole size from the card's own (20 px) down to 12 at which its longest
-   * word fits between the chevron and Hide; under 200 px, or when not even 12 px holds that word there, option B's two lines: the
-   * chevron and the name on the first, the grip, the tag, Hide, More and the bin under them. An audio effect's Hear is the first row of
+   * its name (m6r3Fit); tools/look/layout/effects.css lays the head out by the card's own width, a container query: the grip, the
+   * chevron, Hide, More and the bin pinned to the head's first line whatever the name is (#1351 item 1), at the board's 34 px pitch
+   * from 240 px of card (the chevron a 34 px square 2 px in, 22 px after the grip; Hide, More and the bin 34 px wide edge to edge, the
+   * bin 4 px in) and at 32 in less (the grip 16 px, the chevron 29); from 200 px of card the name between them, the largest whole size
+   * from the card's own (20 px) down to 12 at which its longest word fits there; under 200 px, or when not even 12 px holds that word
+   * there, the name on a line of its own under them. An audio effect's Hear is the first row of
    * its settings, a pill with its word. These replace r69's test of the head (its controls in its row at 1280 and 1440): r69's rule
    * now holds for the Simple editor only, and the first test's CONTROL puts r69's head back to see Compressor broken as he saw it.
    * The probe reads what is drawn, never the marks: a word is broken when its letters lie on two lines (a Range over the name's text,
    * as the drawings' states.js reads it); the size it demands is its own measure, each whole size from the card's own down to 12 tried
-   * in place against the room the board's numbers leave (the one line: the head less 36 px at its left, 56 after a grip, and 106 at
-   * its right; B's line: the head less 52), for the width the card was fitted at (the card's _m6r3 seam: a card grown by no more than
-   * 20 px, a scrollbar's width, keeps its size; one that shrank is fitted again). */
+   * in place against the room those numbers leave (between the controls: the head less 36 px at its left, 56 after a grip, and 106 at
+   * its right, or 31, 47 and 100 under 240 px of card; a line of its own: the head less 20), for the width the card was fitted at (the
+   * card's _m6r3 seam: a card grown by no more than 20 px, a scrollbar's width, keeps its size; one that shrank is fitted again). */
   const m6r3T = {
     SIZES: [[720, 800], [900, 800], [1100, 800], [1280, 800], [1440, 900]],
     /* the one open card in the panel (not a copy sliding out, not a child inside an open filter) and its parts */
@@ -234023,8 +234026,8 @@
       return m6r3T.open();
     },
     /* every miss of the head's rules in the open card H goes into INTO, each line starting with WHO; AUDIO: its Hear is read too.
-       Returns how the head is drawn: 'one' (the name between the chevron and Hide, on their line), 'two' (the name over its controls)
-       or '' (neither) */
+       Returns how the head is drawn: 'one' (the name between the chevron and Hide, on their line), 'two' (the name on a line of its own
+       under its controls) or '' (neither) */
     check: function (who, into, h, audio) {
       const H = home1255, T = m6r3T, say = function (s) { into.push(who + s); };
       if (!h.row || !h.head || !h.name) { say('the open effect has no head or no name'); return ''; }
@@ -234065,36 +234068,40 @@
       const nr = h.name.getBoundingClientRect(), hd = B.Hide, ch = B.chevron;
       let lines = '';
       if (hd && ch && Math.abs(mid(hd) - mid(ch)) <= 1 && hd.top < nr.bottom - 0.5 && hd.bottom > nr.top + 0.5 && nr.left >= ch.right - 0.5 && nr.right <= hd.left + 0.5) lines = 'one';
-      else if (hd && hd.top >= nr.bottom - 0.5) lines = 'two';
+      else if (hd && nr.top >= hd.bottom - 0.5) lines = 'two';
       /* …and how it must be: one line when its longest word fits between the chevron and Hide at 12 px or more, at the largest such
-         whole size; else the name over its controls, at the largest whole size its own line holds */
+         whole size; else the name on a line of its own under its controls, at the largest whole size that line holds */
       const st = h.row._m6r3, fw = st && st.w > 0 ? st.w : hr.width, grip = !!h.parts.grip, own = T.own(h.name);
       if (!st) say(nm + '’s card was never fitted to its width');
       else if (!(st.w <= hr.width + 0.5 && st.w >= hr.width - 20.5)) say(nm + '’s name was fitted for a head ' + st.w.toFixed(1) + ' px wide, and the head is ' + hr.width.toFixed(1));
-      const room1 = fw - (grip ? 56 : 36) - 106, room2 = fw - 52;
+      const ends = function (w) { return w >= 239.5 ? { grip: 20, chevron: 34, pitch: 34 } : { grip: 16, chevron: 29, pitch: 32 }; };   // the board's, or the narrow card's
+      const ef = ends(fw), eh = ends(hr.width), room1 = fw - 2 - (grip ? ef.grip : 0) - ef.chevron - 3 * ef.pitch - 4, room2 = fw - 20;
       const p1 = hr.width >= 200 ? T.best(h.name, own, room1) : 0, want = p1 ? 'one' : 'two', px = p1 || T.best(h.name, own, room2) || 12;
-      const said = { one: 'one line', two: 'its name over its controls', '': 'neither one line nor its name over its controls' };
+      const said = { one: 'one line', two: 'its name under its controls', '': 'neither one line nor its name under its controls' };
       if (lines !== want) say(nm + '’s head is ' + said[lines] + '; its longest word is ' + T.widest(h.name, 12).toFixed(1) + ' px at 12 px with ' + room1.toFixed(1) + ' px between the chevron and Hide on a head ' + hr.width.toFixed(1) + ' px wide, so it must be ' + said[want]);
       if (Math.abs(fs - px) > 0.01) say(nm + '’s name is ' + fs + ' px; the largest whole size from its own ' + own + ' px down to 12 at which its longest word fits ' + (want === 'one' ? 'between the chevron and Hide (' + room1.toFixed(1) : 'its own line (' + room2.toFixed(1)) + ' px) is ' + px);
-      if (lines === 'one') {
-        /* the board's one line: the chevron a 34 px square 2 px in (22 after the grip), Hide, More and the bin 34 px wide edge to edge,
-           the bin 4 px in, every control and the words centred on the head */
-        if (ch && !(Math.abs(ch.width - 34) <= 0.5 && Math.abs(ch.height - 34) <= 0.5)) say(nm + '’s chevron is ' + ch.width.toFixed(1) + ' × ' + ch.height.toFixed(1) + ', not the board’s 34 px square');
-        if (ch && Math.abs(ch.left - hr.left - (grip ? 22 : 2)) > 0.5) say(nm + '’s chevron starts ' + (ch.left - hr.left).toFixed(1) + ' px into its head, not ' + (grip ? 22 : 2));
-        ['Hide', 'More', 'bin'].forEach(function (k) { const b = B[k]; if (b && Math.abs(b.width - 34) > 0.5) say(nm + '’s ' + k + ' is ' + b.width.toFixed(1) + ' px wide, not the board’s 34 px pitch'); });
+      {
+        /* the first line's ends, whatever the name is: the chevron a 34 px square 2 px in (22 after the grip), Hide, More and the bin
+           34 px wide edge to edge, the bin 4 px in (29, 18 and 32 on a narrow card) */
+        const in0 = 2 + (grip ? eh.grip : 0);
+        if (ch && !(Math.abs(ch.width - eh.chevron) <= 0.5 && Math.abs(ch.height - eh.chevron) <= 0.5)) say(nm + '’s chevron is ' + ch.width.toFixed(1) + ' × ' + ch.height.toFixed(1) + ', not a ' + eh.chevron + ' px square on a head ' + hr.width.toFixed(1) + ' px wide');
+        if (ch && Math.abs(ch.left - hr.left - in0) > 0.5) say(nm + '’s chevron starts ' + (ch.left - hr.left).toFixed(1) + ' px into its head, not ' + in0);
+        ['Hide', 'More', 'bin'].forEach(function (k) { const b = B[k]; if (b && Math.abs(b.width - eh.pitch) > 0.5) say(nm + '’s ' + k + ' is ' + b.width.toFixed(1) + ' px wide, not the ' + eh.pitch + ' px pitch on a head ' + hr.width.toFixed(1) + ' px wide'); });
         if (B.Hide && B.More && Math.abs(B.More.left - B.Hide.right) > 0.5) say(nm + '’s More starts ' + (B.More.left - B.Hide.right).toFixed(1) + ' px after its Hide, not edge to edge');
         if (B.More && B.bin && Math.abs(B.bin.left - B.More.right) > 0.5) say(nm + '’s bin starts ' + (B.bin.left - B.More.right).toFixed(1) + ' px after its More, not edge to edge');
         if (B.bin && Math.abs(hr.right - B.bin.right - 4) > 0.5) say(nm + '’s bin ends ' + (hr.right - B.bin.right).toFixed(1) + ' px short of its head’s right end, not 4');
+      }
+      if (lines === 'one') {
+        /* every control and the words centred on the head */
         ['chevron', 'Hide', 'More', 'bin'].forEach(function (k) { const b = B[k]; if (b && Math.abs(mid(b) - mid(hr)) > 1) say(nm + '’s ' + k + ' ' + H.px(b) + ' is not centred on its head ' + H.px(hr)); });
         const tb = h.tag ? h.tag.getBoundingClientRect() : null, t0 = tb ? Math.min(nr.top, tb.top) : nr.top, t1 = tb ? Math.max(nr.bottom, tb.bottom) : nr.bottom;
         if (hd && Math.abs((t0 + t1) / 2 - mid(hd)) > 1) say(nm + '’s words run from ' + t0.toFixed(1) + ' to ' + t1.toFixed(1) + ', not centred on its controls’ line at ' + mid(hd).toFixed(1));
       } else if (lines === 'two') {
-        /* B's lines: the chevron on the name's line, More and the bin on Hide's line under the name */
-        if (ch && !(ch.bottom > nr.top + 0.5 && ch.top < nr.bottom - 0.5)) say(nm + '’s chevron ' + H.px(ch) + ' is not on its name’s line ' + H.px(nr));
-        ['More', 'bin'].forEach(function (k) {
+        /* every control on Hide's line, the head's first, the name under them */
+        ['grip', 'chevron', 'More', 'bin'].forEach(function (k) {
           const b = B[k];
           if (b && hd && Math.abs(mid(b) - mid(hd)) > 1) say(nm + '’s ' + k + ' ' + H.px(b) + ' is not on its Hide’s line ' + H.px(hd));
-          if (b && b.top < nr.bottom - 0.5) say(nm + '’s ' + k + ' ' + H.px(b) + ' is not under its name ' + H.px(nr));
+          if (b && b.bottom > nr.top + 0.5) say(nm + '’s ' + k + ' ' + H.px(b) + ' is not over its name ' + H.px(nr));
         });
       }
       if (audio) {
@@ -234200,7 +234207,7 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  test('1326 · m6r3 · a name no size down to 12 px can hold on the head’s one line takes the line to itself: under the new look at 720, 900, 1100, 1280 and 1440 px wide, in Dark and in Light, an open filter of his own named one long made up word (wider at 12 px than the room between the chevron and Hide, narrower than the line beside the chevron) is drawn as option B’s two lines, its name over its controls, the word whole on its line at the largest whole size from its own down to 12 px that line holds, never under 12, every control inside the head (CONTROL: the same filter named Glow is one line, and with the look off its card is not laid out by its width)', { item: '1326', budgetMs: 180000 }, async function () {
+  test('1326 · m6r3 · a name no size down to 12 px can hold beside the head’s controls takes the line under them: under the new look at 720, 900, 1100, 1280 and 1440 px wide, in Dark and in Light, an open filter of his own named one long made up word (wider at 12 px than the room between the chevron and Hide, narrower than the head) has its controls on the head’s first line and its name whole on the line under them, at the largest whole size from its own down to 12 px that line holds, never under 12, every control inside the head (CONTROL: the same filter named Glow is one line, and with the look off its card is not laid out by its width)', { item: '1326', budgetMs: 180000 }, async function () {
     const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null };
     const SRC = 'Grandmothersoldsuperwidecinematicfilmlookwithwarmhalationandgentlegrainfromthecountrysideatduskandmore';
     try {
@@ -234230,9 +234237,9 @@
             if (!word) throw new Error('setup: ' + who + 'no run of the made up word is wider than ' + (room1 * 1.04).toFixed(1) + ' px at 12 px');
             box.name = word;
             h = await build();
-            const w12 = h.name ? T.widest(h.name, 12) : 0, hw2 = h.head ? h.head.getBoundingClientRect().width : hw, r1 = hw2 - 36 - 106, r2 = hw2 - 52;
+            const w12 = h.name ? T.widest(h.name, 12) : 0, hw2 = h.head ? h.head.getBoundingClientRect().width : hw, r1 = hw2 - 36 - 106, r2 = hw2 - 20;
             if (!(w12 > r1 + 0.1 && w12 + 0.1 <= r2)) throw new Error('setup: ' + who + 'the made up word is ' + w12.toFixed(1) + ' px at 12 px, not between the one line’s room ' + r1.toFixed(1) + ' and its own line’s ' + r2.toFixed(1));
-            if (T.check(who + 'the filter named ' + word + ': ', bad, h) !== 'two') bad.push(who + 'the filter named ' + word + ' is not its name over its controls');
+            if (T.check(who + 'the filter named ' + word + ': ', bad, h) !== 'two') bad.push(who + 'the filter named ' + word + ' is not its name under its controls');
           }
         });
       }
@@ -234250,7 +234257,7 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  test('1326 · m6r3 · the head follows its card’s own width, not the window’s: under the new look at 1440 × 900, in Dark and in Light, with the window as it was, an open Tint’s card held at 190 px by its own style draws its name over its controls, whole, every control inside the head, and an open Displacement Map’s card held 8 px narrower than its name’s longest word needs at its own size on the one line has its name fitted again, a whole size smaller, still one line at the board’s pitch (CONTROL: each card at its own width is one line, and with the look off a card held at 190 px is no container and keeps its name’s size)', { item: '1326', budgetMs: 90000 }, async function () {
+  test('1326 · m6r3 · the head follows its card’s own width, not the window’s: under the new look at 1440 × 900, in Dark and in Light, with the window as it was, an open Tint’s card held at 190 px by its own style draws its name under its controls, whole, every control inside the head on its first line, and an open Displacement Map’s card held 8 px narrower than its name’s longest word needs at its own size on the one line has its name fitted again, a whole size smaller, still one line at the board’s pitch (CONTROL: each card at its own width is one line, and with the look off a card held at 190 px is no container and keeps its name’s size)', { item: '1326', budgetMs: 90000 }, async function () {
     const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { a: null, b: null };
     try {
       const tint = FM.fxRegistry.makeInstance('tint'), disp = FM.fxRegistry.makeInstance('displacemap');
@@ -234271,7 +234278,7 @@
           h = await hold(h, 190);
           const w = h.row ? h.row.getBoundingClientRect().width : 0;
           if (Math.abs(w - 190) > 0.5 || window.innerWidth !== iw) throw new Error('setup: ' + who + 'Tint’s card is ' + w.toFixed(1) + ' px in a window ' + window.innerWidth + ' px wide, not held at 190 in the window as it was');
-          if (T.check(who + 'Tint’s card held at 190 px: ', bad, h) !== 'two') bad.push(who + 'Tint’s card held at 190 px is not its name over its controls');
+          if (T.check(who + 'Tint’s card held at 190 px: ', bad, h) !== 'two') bad.push(who + 'Tint’s card held at 190 px is not its name under its controls');
           h.row.style.width = '';
           h = await show(o.b);
           if (!h.row || !h.name) throw new Error('setup: ' + who + 'no open Displacement Map');
@@ -234405,7 +234412,7 @@
   /* #1326 a's review (11 Dec): a card that was not on the page when the microtask after its build ran was never watched, so a panel
      put on the page later kept its open card's name at the card's own size. The probe builds the panel and, in the same task, takes
      its open card off the page before that microtask runs, then puts it back where it was two frames later. */
-  test('1326 · m6r3 · a card not on the page when its panel is built is fitted once it is put there: under the new look at 720 × 800 and 1280 × 800, in Dark, the Full editor’s open Displacement Map, its card taken off the page as the panel is built and put back two frames later, is fitted to the width it is drawn at, its name whole, a whole size never under 12 px, the largest from its own down to 12 at which its longest word fits the line it has, every control inside its head, and fitted again when its card is then held at 190 px, its name over its controls (CONTROL: off the page the card is not fitted; with the look off the card taken off and put back is no container and its name has no size of its own)', { item: '1326', budgetMs: 60000 }, async function () {
+  test('1326 · m6r3 · a card not on the page when its panel is built is fitted once it is put there: under the new look at 720 × 800 and 1280 × 800, in Dark, the Full editor’s open Displacement Map, its card taken off the page as the panel is built and put back two frames later, is fitted to the width it is drawn at, its name whole, a whole size never under 12 px, the largest from its own down to 12 at which its longest word fits the line it has, every control inside its head, and fitted again when its card is then held at 190 px, its name under its controls (CONTROL: off the page the card is not fitted; with the look off the card taken off and put back is no container and its name has no size of its own)', { item: '1326', budgetMs: 60000 }, async function () {
     const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null };
     /* the panel built again, its open card taken off the page in the same task and put back where it was two frames later; returns
        the card and whether it was fitted while it was off the page */
@@ -234441,7 +234448,7 @@
           h.row.style.width = '190px'; await sleep(80);
           h = await T.settle();
           if (!h.row || Math.abs(h.row.getBoundingClientRect().width - 190) > 0.5) throw new Error('setup: ' + who + 'the card put back is not held at 190 px');
-          if (T.check(who + 'the card put back, held at 190 px: ', bad, h) !== 'two') bad.push(who + 'the card put back, held at 190 px, is not its name over its controls');
+          if (T.check(who + 'the card put back, held at 190 px: ', bad, h) !== 'two') bad.push(who + 'the card put back, held at 190 px, is not its name under its controls');
           h.row.style.width = '';
         });
       }
@@ -237709,7 +237716,7 @@
       try { await A.until(function () { const rs = Array.from(card.querySelectorAll('.ar2-wv rect')); return rs.length >= 20 && rs.some(function (r) { return parseFloat(r.getAttribute('height')) > 10; }); }, 6000, 'the sound’s bars'); }
       catch (e) { say('the sound is never drawn as bars of its beats'); }
       const g = card.querySelector('.ar2-graph'), tax = Array.from(card.querySelectorAll('.ar2-tax > span')).map(function (s) { return s.textContent; });
-      if (!g || g.getBoundingClientRect().height < 219.5 || tax.length !== 5 || tax[0] !== '0:00' || tax[4] !== '0:04') say('the reaction is not a tall graph on the time axis 0:00 to 0:04 (' + E.q(tax.join(' ')) + ')');
+      if (!g || g.getBoundingClientRect().height < 219.5 || tax.length !== 5 || tax[0] !== '0:00.0' || tax[4] !== '0:04.0') say('the reaction is not a tall graph on the time axis 0:00.0 to 0:04.0 (' + E.q(tax.join(' ')) + ')');   // tenths under 10 s: #1351 item 5
     };
     try {
       o.logo = hb2Layer('AUD3 react target', 0, 4); o.song = A.beatLayer('AUD3 beats');
@@ -238122,7 +238129,8 @@
       });
       [P, V].forEach(function (x) {
         const v = x.querySelector('.msx-oval'), vb = v.getBoundingClientRect(), fs = getComputedStyle(v).fontSize;
-        if (!A.near(vb.width, 56, 0.5) || !A.near(vb.height, 26, 0.5) || fs !== '12.5px') say(x.querySelector('.msx-olb').textContent + '’s value is ' + H.px(vb) + ' at ' + fs + ', not the desk’s 56 by 26 at 12.5 px');
+        // 56 px wide, and wider where its widest value needs more (Pitch's -12 st, #1351 item 3)
+        if (!(x === P ? vb.width >= 64 && vb.width <= 76 : A.near(vb.width, 56, 0.5)) || !A.near(vb.height, 26, 0.5) || fs !== '12.5px') say(x.querySelector('.msx-olb').textContent + '’s value is ' + H.px(vb) + ' at ' + fs + ', not the desk’s ' + (x === P ? '64 to 76, the width of -12 st,' : '56') + ' by 26 at 12.5 px');
       });
       /* Reset: a small text key at the drawer's top right */
       const rs = opts.querySelector('.msx-reset'), rsr = rs && rs.getBoundingClientRect(), ic = rs && A.seen(rs.querySelector('.msx-ic'));
@@ -239619,4 +239627,2775 @@
     if (third < 5000 || !Object.is(a2, live)) throw new Error('after a key was dragged in place and a frame drawn, the integral read ' + third + ' of 5000 keys and came to ' + a2 + ', v18.77 ' + live + ' (before the drag ' + a1 + '): FM.renderScene did not start a new frame');
   });
   // ── end 1344 ──
+
+  // ── 966 new (hunt/966-new, landed by #1175) ──
+  /* ═══ #966 (refers to #545): THE NEXT BATCH OF HIS IDLE WORK — Bokeh Lights (backlog §B10, the one §B item with no build, branch
+   * or pile twin), ASCII Art (a new Stylize look) and a Music cues sound pack (hunt/966-new; the twin table, the controls and the
+   * sheet plan are in tools/design/plans/966-new/NOTES.md). PORTED BY HAND by #1175 (11 Dec) from hunt/966-new (80d2e5b1d, on
+   * v17.59, never shipped) onto v18.77, in a code phase with no browser: nothing but `node --check`. The bounds marked MEASURED
+   * 17 Oct were measured on that branch (1280 and 380); the #1175 run phase (11 Dec) measured them again on this tree at 1280 and
+   * 380, and set the ones the port had marked TODO, each with its number. Every test fails on main before #1175 (64fca41f8, v18.77) on its first line by
+   * NAMING what is missing — the registry entry, the kernel, the seam or the sound — never with a TypeError. Shared helpers come
+   * from earlier blocks: E1, _986shot, _986fx, _b36cv / _b36px / _b36shrink / _b36mad, _newerThan966 / _rolledOffWhy966, isoKeep,
+   * and the sound packs' *Sfx966 measures. Every failure message is quote-free (ship.sh cuts a message at its first double
+   * quote): a value is printed through _nq966, a name between curly quotes. ═══ */
+
+  // a value in a failure message, quote-free: its JSON with every double quote made a single one
+  const _nq966 = v => { const s = JSON.stringify(v); return s === undefined ? String(v) : s.replace(/"/g, '\''); };
+
+  /* ---- Bokeh Lights (#966 B10) ---- */
+  const _bkNeed = () => {
+    if (!FM.fxRegistry.get('bokeh')) throw new Error('no registry entry for bokeh — Bokeh Lights (#966 B10) is not built');
+    const k = FM._FX_TABLES && FM._FX_TABLES.CANVAS_FX && FM._FX_TABLES.CANVAS_FX.bokeh;
+    if (typeof k !== 'function') throw new Error('FM._FX_TABLES.CANVAS_FX.bokeh does not exist — Bokeh Lights (#966 B10) is not built');
+    if (typeof FM._bokehLights !== 'function') throw new Error('FM._bokehLights, the lights seam, does not exist — Bokeh Lights (#966 B10) is not built');
+    return k;
+  };
+  // a new Bokeh Lights' params with `over` on top — Draw: Instead of the layer unless `over` says otherwise
+  const _bkP = over => Object.assign({}, FM.fxRegistry.makeInstance('bokeh').params, { place: 2 }, over || {});
+  /* the kernel itself on a W x H plate at scale ps (a W/ps x H/ps project), at project time t on a clip that began at o.start; o.paint
+     draws the layer first (by default the plate is transparent, so the lights are all there is). The plate's bytes. */
+  const _bkRun = (over, t, o) => {
+    const K = _bkNeed();
+    o = o || {};
+    const W = o.W || 400, H = o.H || 400, ps = o.ps || 1, start = o.start || 0;
+    const A = _b36cv(W, H, o.paint), out = _b36cv(W, H);
+    K(A, out.getContext('2d', { willReadFrequently: true }), W, H, { x: 0, y: 0, w: W, h: H }, _bkP(over), t, t - start,
+      { id: 'bk10', type: 'shape', start: start, duration: 30 }, ps, null, { project: { width: W / ps, height: H / ps } });
+    return _b36px(out);
+  };
+  // the lights the kernel lays out for the same call (the seam), in project px
+  const _bkL = (over, t, o) => { _bkNeed(); o = o || {}; const W = o.W || 400, H = o.H || 400, ps = o.ps || 1; return FM._bokehLights(_bkP(over), t, o.start || 0, W / ps, H / ps); };
+  // one pixel's [r, g, b, a] on a W x H plate (null off it)
+  const _bkPx = (d, W, H, x, y) => { x = Math.floor(x); y = Math.floor(y); if (x < 0 || y < 0 || x >= W || y >= H) return null; const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+  /* a Seed (0..99) whose one light (Lights 1) lies whole inside [lo, hi] x [lo, hi] of the 400 px frame at t, found by the seam's own
+     layout — so a test can look all round one light with no frame edge in the way */
+  const _bkSeed = (over, t, lo, hi) => {
+    for (let s = 0; s < 100; s++) {
+      const L = _bkL(Object.assign({}, over, { count: 1, seed: s }), t)[0];
+      if (L && L.x - L.r >= lo && L.x + L.r <= hi && L.y - L.r >= lo && L.y + L.r <= hi) return s;
+    }
+    throw new Error('setup: no Seed puts a single light inside ' + lo + '..' + hi + ' of a 400 px frame, so there is no light to measure');
+  };
+  // the shortest way round a wrap of m: how far a light moved between two layouts
+  const _bkWrapD = (v, m) => { v = ((v % m) + m) % m; return v > m / 2 ? v - m : v; };
+
+  test('966 B10 Bokeh Lights is in the effects list (Generative, routed as a canvas effect that runs whatever the layer covers, found by typing bokeh, bokeh lights, fairy lights, light orbs or city lights, described, every default in range, Smallest and Largest in project px) with its controls, gates and choices; a fresh one survives the load sanitiser whole, a bare one draws what a new one draws, it leads the NEW row behind only newer effects, and at its own defaults a layer shows its lights from the very first frame (CONTROL: Opacity 0 leaves the layer as it was)', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    const r = FM.fxRegistry.get('bokeh'), T = FM._FX_TABLES, bad = [];
+    if (r.label !== 'Bokeh Lights') bad.push('it is called “' + r.label + '”, not Bokeh Lights');
+    if (r.category !== 'proc') bad.push('it is in “' + r.category + '”, not Generative');
+    if (!T.POSTFX.bokeh) bad.push('it is not routed (POSTFX), so nothing would ever draw it');
+    if (!T.CFX_NO_BBOX.bokeh) bad.push('it is not in CFX_NO_BBOX, so on a transparent layer the dispatcher never calls it and no light is drawn');
+    if (T.PIXEL_FX.bokeh) bad.push('it is a pixel kernel as well, so the dispatcher would never reach the canvas one');
+    ['bokeh', 'bokeh lights', 'fairy lights', 'light orbs', 'city lights'].forEach(w => { if (((FM.fxSearchAliases || {}).bokeh || []).indexOf(w) < 0 || (r.tags || []).indexOf(w) < 0) bad.push('typing “' + w + '” does not find it'); });
+    if (!r.desc || r.desc.length < 40) bad.push('it has no real description');
+    const keys = r.params.map(p => p.key).join();
+    if (keys !== 'count,sizemin,sizemax,soft,shape,drift,angle,twinkle,speed,opacity,colormode,blend,place,seed,color,color2') bad.push('its controls are ' + keys);
+    const DEF = { count: 40, sizemin: 24, sizemax: 80, soft: 60, shape: 0, drift: 20, angle: -90, twinkle: 30, speed: 1, opacity: 70, colormode: 0, blend: 0, place: 0, seed: 0, color: '#ffd27a', color2: '#ff8fb1' };
+    const inst = FM.fxRegistry.makeInstance('bokeh').params;
+    Object.keys(DEF).forEach(k => { if (inst[k] !== DEF[k]) bad.push('a new one starts with ' + k + ' = ' + _nq966(inst[k]) + ', not ' + _nq966(DEF[k])); });
+    const row = k => r.params.filter(p => p.key === k)[0] || {};
+    [['count', 'Lights', 1, 300, ''], ['sizemin', 'Smallest', 2, 400, 'px'], ['sizemax', 'Largest', 2, 400, 'px'], ['soft', 'Softness', 0, 100, '%'], ['drift', 'Drift speed', 0, 400, 'px/s'],
+      ['angle', 'Drift direction', -180, 180, '°'], ['twinkle', 'Twinkle', 0, 100, '%'], ['speed', 'Twinkle speed', 0.1, 10, 'Hz'], ['opacity', 'Opacity', 0, 100, '%'], ['seed', 'Seed', 0, 99, '']].forEach(([k, label, lo, hi, u]) => {
+      const p = row(k);
+      if (p.type !== 'range' || p.min !== lo || p.max !== hi || (p.unit || '') !== u) bad.push(k + ' is ' + _nq966({ type: p.type, min: p.min, max: p.max, unit: p.unit }) + ', not a ' + lo + '..' + hi + ' ' + u + ' slider');
+      if (p.label !== label) bad.push(k + ' is labelled “' + p.label + '”, not “' + label + '”');
+      if (p.type === 'range' && !(p.default >= p.min && p.default <= p.max)) bad.push(k + ' default ' + p.default + ' is outside ' + p.min + '..' + p.max);
+      if (p.type === 'range' && !p.keyframable) bad.push(k + ' cannot be keyframed');
+    });
+    const gate = (k, by, field, when) => { const p = row(k); if (p.overriddenBy !== by || JSON.stringify(p[field]) !== JSON.stringify(when)) bad.push(k + ' is gated by ' + _nq966([p.overriddenBy, p[field]]) + ', not ' + _nq966([by, when])); };
+    gate('angle', 'drift', 'liveAbove', 0); gate('speed', 'twinkle', 'liveAbove', 0); gate('color', 'colormode', 'liveWhen', 0); gate('color2', 'colormode', 'liveWhen', 0);
+    if (row('color').type !== 'color' || row('color').label !== 'Light colour') bad.push('its first colour row is ' + _nq966({ type: row('color').type, label: row('color').label }) + ', not a Light colour picker');
+    if (row('color2').type !== 'color' || row('color2').label !== 'Second colour') bad.push('its second colour row is ' + _nq966({ type: row('color2').type, label: row('color2').label }) + ', not a Second colour picker');
+    const labels = k => (row(k).options || []).map(o => o[1]).join('/');
+    [['shape', 'Circle/Hexagon/Heart'], ['colormode', 'Two colours/Rainbow'], ['blend', 'Screen/Add/Normal'], ['place', 'Over the layer/Behind the layer/Instead of the layer']].forEach(([k, want]) => { if (labels(k) !== want) bad.push(k + ' offers ' + labels(k) + ', not ' + want); });
+    if ((FM._pxParamKeys('bokeh') || []).join() !== 'sizemin,sizemax') bad.push('its px controls are [' + (FM._pxParamKeys('bokeh') || []).join() + '], not [sizemin, sizemax] — Drift speed is px a second, the rest counts and shares');
+    if (!FM.fxRegistry.supportsLayer('bokeh', { type: 'shape' })) bad.push('it is not offered on a shape');
+    if (FM.fxRegistry.supportsLayer('bokeh', { type: 'adjustment' })) bad.push('it is offered on an adjustment layer, which only grades colour and could never draw a light');
+    const fresh = FM.fxRegistry.makeInstance('bokeh'), lay = [{ id: 'lbk10', type: 'shape', shape: 'rect', start: 0, duration: 3, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, effects: [JSON.parse(JSON.stringify(fresh))] }];
+    FM.storage._sanitizeLayers(lay);
+    const got = (lay[0].effects || [])[0];
+    if (!got) bad.push('the load sanitiser drops a fresh one');
+    else Object.keys(fresh.params).forEach(k => { if (JSON.stringify(got.params[k]) !== JSON.stringify(fresh.params[k])) bad.push('the load sanitiser turns ' + k + ' ' + _nq966(fresh.params[k]) + ' into ' + _nq966(got.params[k])); });
+    const types = FM.fxRegistry.all().map(e => e.type), feat = FM.FX_FEATURED || [], at = feat.indexOf('bokeh');
+    if (_newerThan966('bokeh').length < 12) { if (at < 0 || feat.slice(0, at).some(id => !(types.indexOf(id) > types.indexOf('bokeh')))) bad.push('it does not lead the NEW row behind only newer effects: ' + feat.join(', ')); }
+    else { const why = _rolledOffWhy966('bokeh', feat); if (why) bad.push(why); }
+    /* a dark rectangle filling a 360 x 640 frame, on the clip's very first frame: at its defaults forty lights 24–80 px across cover
+       about a quarter of it (reasoned ~55 000 pixels before overlaps; the faintest step of a soft edge is still ~19 levels of red
+       over this ground), so far more than 3000 pixels change */
+    const PW = 360, PH = 640;
+    const shot = fx => { const L = FM.makeLayer('shape', { shape: 'rect', x: PW / 2, y: PH / 2, shapeW: PW, shapeH: PH, fill: '#152030' }); L.start = 0; L.duration = 4; L.effects = fx ? [fx] : []; return _986shot([L], 0, PW, PH).d; };
+    const off = shot(null), on = shot(FM.fxRegistry.makeInstance('bokeh')), bare = shot({ type: 'bokeh', enabled: true, params: {} });
+    const nOn = E1.count(on, off, 8), nZero = E1.count(shot(_986fx('bokeh', { opacity: 0 })), off, 1);
+    if (nOn < 3000) bad.push('at its own defaults the first frame changes only ' + nOn + ' pixels — the clip opens on a bare layer');
+    if (nZero !== 0) bad.push('CONTROL: at Opacity 0 the layer is not left as it was (' + nZero + ' pixels changed) — Opacity 0 must leave only the layer');
+    if (E1.maxDiff(bare, on) !== 0) bad.push('a bare Bokeh Lights (no params saved) draws differently from a new one (max ' + E1.maxDiff(bare, on) + ' levels) — a missing key is not its default');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* WHERE THE LIGHTS ARE. Through the seam (FM._bokehLights, the very layout the kernel draws) and the kernel's own pixels: Lights 12
+     lays out twelve, each between Smallest and Largest across; Normal at Softness 0 draws each as one shape at its own strength
+     (Opacity 100 x its 60–100 % brightness), so the alpha at its middle is at least that (a light over it only adds); every sample
+     point more than 2 px outside every light is clear (Chrome's antialiasing reaches one pixel). */
+  test('966 B10 the lights are where they are laid out and as big as asked: Lights sets how many (a fractional one fades the last in), each is between Smallest and Largest across (either way round), its middle is lit to its own strength, the frame is clear away from every light, and another Seed is another arrangement', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    const W = 400, H = 400, bad = [];
+    const P = { count: 12, sizemin: 30, sizemax: 60, soft: 0, opacity: 100, twinkle: 0, drift: 0, blend: 2 };
+    const L = _bkL(P, 0), d = _bkRun(P, 0);
+    if (L.length !== 12) bad.push('Lights 12 lays out ' + L.length + ' lights');
+    L.forEach(l => { if (!(l.r >= 15 - 1e-9 && l.r <= 30 + 1e-9)) bad.push('light ' + l.i + ' is ' + (2 * l.r).toFixed(1) + ' px across, outside Smallest 30 .. Largest 60'); });
+    let seen = 0;
+    L.forEach(l => {
+      const q = _bkPx(d, W, H, l.x, l.y);
+      if (!q) return;
+      seen++;
+      if (!(q[3] >= 255 * l.a - 4)) bad.push('the middle of light ' + l.i + ' at (' + l.x.toFixed(0) + ', ' + l.y.toFixed(0) + ') has alpha ' + q[3] + ', under its strength ' + (255 * l.a).toFixed(0));
+    });
+    if (seen < 6) bad.push('setup: only ' + seen + ' of the 12 light middles are on the plate — the check above saw too few');
+    let clear = 0;
+    for (let y = 4; y < H && bad.length < 8; y += 8) for (let x = 4; x < W; x += 8) {
+      if (L.some(l => Math.hypot(x + 0.5 - l.x, y + 0.5 - l.y) < l.r + 2)) continue;
+      clear++;
+      const a = d[(y * W + x) * 4 + 3];
+      if (a !== 0) { bad.push('(' + x + ', ' + y + '), outside every light, has alpha ' + a); break; }
+    }
+    if (clear < 300) bad.push('setup: only ' + clear + ' sample points are clear of the lights — too few for the check to mean anything');
+    if (JSON.stringify(_bkL(Object.assign({}, P, { sizemin: 60, sizemax: 30 }), 0)) !== JSON.stringify(L)) bad.push('Smallest 60 / Largest 30 lays out other lights than Smallest 30 / Largest 60');
+    // a fractional Lights fades the last one in: 4.5 is the first four of Lights 5, and the fifth at half its strength
+    const L5 = _bkL(Object.assign({}, P, { count: 5 }), 0), L45 = _bkL(Object.assign({}, P, { count: 4.5 }), 0);
+    if (L45.length !== 5) bad.push('Lights 4.5 lays out ' + L45.length + ' lights, not 5 (the fifth fading in)');
+    else {
+      for (let i = 0; i < 4; i++) if (Math.abs(L45[i].a - L5[i].a) > 1e-9 || L45[i].x !== L5[i].x || L45[i].y !== L5[i].y) bad.push('light ' + i + ' changes between Lights 4.5 and 5');
+      if (!(Math.abs(L45[4].a - 0.5 * L5[4].a) < 1e-9)) bad.push('at Lights 4.5 the fifth light is at ' + L45[4].a.toFixed(3) + ', not half its ' + L5[4].a.toFixed(3));
+    }
+    if (_bkL(Object.assign({}, P, { count: 1 }), 0).length !== 1) bad.push('Lights 1 does not lay out exactly one light');
+    // CONTROL: the layout is not fixed — another Seed moves the lights
+    const L7 = _bkL(Object.assign({}, P, { seed: 7 }), 0);
+    if (L7.filter((l, i) => Math.abs(l.x - L[i].x) > 1 || Math.abs(l.y - L[i].y) > 1).length < 10) bad.push('Seed 7 moves fewer than 10 of the 12 lights');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE DRIFT, through the seam (each light's move, the shortest way round its own wrap). Plain: Drift speed x the time x the light's
+     own factor `k` along Drift direction — exactly, as the kernel computes it. The factor rises with the size, 0.55 to 1.45. KEYED
+     SPEED, held 0 until 1 s then 100: nothing moves before 1 s, across the key a light moves no more than a frame at the new speed,
+     and half a second later each has moved 50 x k (speed(now) x all the time would be 150 x k). KEYED DIRECTION, 0° → 90° over a
+     second at 100 px/s: the velocity turns, so the move is ∫ 100 (cos, sin)(90° u) du = (200 / π, 200 / π) x k (a direction read
+     at the end would give (0, 100 x k)). FLAT KEYFRAMES draw what the plain numbers draw. */
+  test('966 B10 the lights drift at Drift speed in Drift direction, each by its own factor (the bigger ones faster); a keyframed Drift speed is integrated (no jump across a hold, half the distance after half a second at the new speed), a keyframed Drift direction turns the drift along the way, and keyframed flat they draw what the plain numbers draw', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    const bad = [], PW = 400, PH = 400, P = { count: 10, sizemin: 20, sizemax: 60, soft: 0, opacity: 100, twinkle: 0, blend: 2 };
+    const moved = (a, b) => a.map((l, i) => [_bkWrapD(b[i].x - l.x, PW + 2 * l.r), _bkWrapD(b[i].y - l.y, PH + 2 * l.r)]);
+    [[0, 1, 0], [-90, 0, -1], [45, Math.SQRT1_2, Math.SQRT1_2]].forEach(([deg, cx, cy]) => {
+      const o = Object.assign({}, P, { drift: 100, angle: deg }), a = _bkL(o, 0.2), b = _bkL(o, 0.7);
+      moved(a, b).forEach((m, i) => { const k = a[i].k; if (Math.abs(m[0] - 50 * k * cx) > 1e-6 || Math.abs(m[1] - 50 * k * cy) > 1e-6) bad.push('at ' + deg + '° light ' + i + ' moved (' + m[0].toFixed(2) + ', ' + m[1].toFixed(2) + ') in 0.5 s, not ' + (50 * k).toFixed(2) + ' px along it'); });
+    });
+    const byR = _bkL(P, 0).slice().sort((u, v) => u.r - v.r);
+    for (let i = 1; i < byR.length; i++) if (byR[i].k < byR[i - 1].k - 1e-12) bad.push('a bigger light (' + (2 * byR[i].r).toFixed(1) + ' px) drifts slower than a smaller one');
+    byR.forEach(l => { if (!(l.k >= 0.55 - 1e-9 && l.k <= 1.45 + 1e-9)) bad.push('light ' + l.i + ' drifts at ' + l.k.toFixed(3) + 'x, outside 0.55..1.45'); });
+    const hold = (a, at, b) => ({ kf: [{ t: 0, v: a, e: 'linear' }, { t: at, v: b, e: 'hold' }] });
+    const sp = Object.assign({}, P, { drift: hold(0, 1, 100), angle: 0 }), base = _bkL(Object.assign({}, P, { drift: 0, angle: 0 }), 0);
+    const a1 = _bkL(sp, 0.99), a2 = _bkL(sp, 1.01), a3 = _bkL(sp, 1.5);
+    moved(base, a1).forEach((m, i) => { if (Math.abs(m[0]) > 1e-6) bad.push('with Drift speed keyed 0 until 1 s, light ' + i + ' has already moved ' + m[0].toFixed(3) + ' px at 0.99 s'); });
+    moved(a1, a2).forEach((m, i) => { if (Math.abs(m[0]) > 100 * a1[i].k * 0.0101 + 1e-6) bad.push('across the key (0.99 → 1.01 s) light ' + i + ' jumps ' + m[0].toFixed(2) + ' px'); });
+    moved(base, a3).forEach((m, i) => { const want = 50 * a3[i].k; if (Math.abs(m[0] - want) > 0.05) bad.push('half a second after the speed became 100, light ' + i + ' has moved ' + m[0].toFixed(2) + ' px, not ' + want.toFixed(2) + ' (speed now x all the time would be ' + (150 * a3[i].k).toFixed(1) + ')'); });
+    const tn = Object.assign({}, P, { drift: 100, angle: { kf: [{ t: 0, v: 0, e: 'linear' }, { t: 1, v: 90, e: 'linear' }] } });
+    const s0 = _bkL(tn, 0), s1 = _bkL(tn, 1), turned = 200 / Math.PI;
+    moved(s0, s1).forEach((m, i) => { const k = s0[i].k; if (Math.abs(m[0] - turned * k) > 0.05 || Math.abs(m[1] - turned * k) > 0.05) bad.push('with Drift direction keyed 0° → 90° over 1 s, light ' + i + ' moved (' + m[0].toFixed(2) + ', ' + m[1].toFixed(2) + '), not (' + (turned * k).toFixed(2) + ', ' + (turned * k).toFixed(2) + ') — the drift is not turned along the way'); });
+    const flat = v => ({ kf: [{ t: 0, v: v, e: 'linear' }, { t: 5, v: v, e: 'linear' }] });
+    const Q = Object.assign({}, P, { drift: 80, angle: -60, twinkle: 50, speed: 1.3, soft: 40 });
+    const plain = _bkRun(Q, 1.7), keyed = _bkRun(Object.assign({}, Q, { drift: flat(80), angle: flat(-60), speed: flat(1.3) }), 1.7);
+    const nd = E1.count(keyed, plain, 2);
+    if (nd > 6) bad.push('Drift speed, Drift direction and Twinkle speed keyframed flat draw ' + nd + ' pixels differently from the plain numbers (max ' + E1.maxDiff(keyed, plain) + ' levels) — the integration is not speed x time');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* SHAPE AND SOFTNESS, on one light 120 px across (a Seed that puts it whole inside the frame), Normal, Opacity 100, Softness 0
+     unless said: its strength is 60–100 %, so lit reads over 100 and clear under 20. A CIRCLE is lit to 0.95 r every way round. A
+     HEXAGON has a corner on the level (lit at 0.95 r) and a flat top at cos 30° = 0.87 r (lit at 0.8, clear at 0.93). A HEART, 2r
+     wide and point down: its notch sits 0.47 r above the middle and its lobes rise to 0.91 r either side of it, so 0.75 r straight
+     up is clear (the lobes' inner edges are ~0.12 r away there), while the lobes (0.5 r out, 0.72 r up) and its point (0.6 r down)
+     are lit. SOFTNESS 0 is one shape, the same alpha to its edge; Softness 100 (one radial fade from the middle to nothing at r)
+     is the full strength in the middle, about half at 0.5 r and a tenth at 0.9 r. */
+  test('966 B10 Shape and Softness: a Circle is lit the same way round, a Hexagon reaches its corners on the level and sits nearer across its flat top (cos 30°), a Heart has its notch at the top and its point at the bottom; Softness 0 is one crisp shape to its edge, and Softness 100 fades from the middle out to the edge', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    const W = 400, H = 400, bad = [], LIT = 100, CLEAR = 20;
+    const P = { sizemin: 120, sizemax: 120, soft: 0, opacity: 100, twinkle: 0, drift: 0, blend: 2 };
+    const seed = _bkSeed(P, 0, 70, 330);
+    const one = over => { const o = Object.assign({}, P, { count: 1, seed: seed }, over); return { d: _bkRun(o, 0), l: _bkL(o, 0)[0] }; };
+    const look = (name, over, pts) => {
+      const s = one(over), R = s.l.r;
+      pts.forEach(([dx, dy, lit, what]) => {
+        const q = _bkPx(s.d, W, H, s.l.x + dx * R, s.l.y + dy * R), a = q ? q[3] : -1;
+        if (lit ? !(a > LIT) : !(a >= 0 && a < CLEAR)) bad.push(name + ': ' + what + ' (' + dx + ' r, ' + dy + ' r from its middle) has alpha ' + a + ' — want ' + (lit ? 'lit' : 'clear'));
+      });
+    };
+    look('Circle', { shape: 0 }, [[0, 0, true, 'the middle'], [0.95, 0, true, 'just inside on the level'], [0, -0.93, true, 'just inside at the top'], [-0.7, 0.62, true, 'just inside on a diagonal'], [1.07, 0, false, 'just outside on the level'], [0, -1.07, false, 'just outside at the top']]);
+    look('Hexagon', { shape: 1 }, [[0, 0, true, 'the middle'], [0.95, 0, true, 'towards its corner on the level'], [0, -0.8, true, 'inside its flat top'], [0, -0.93, false, 'past its flat top'], [0, 0.93, false, 'past its flat bottom']]);
+    look('Heart', { shape: 2 }, [[0, 0, true, 'the middle'], [0, 0.6, true, 'down towards its point'], [-0.5, -0.72, true, 'in its left lobe'], [0.5, -0.72, true, 'in its right lobe'], [0, -0.75, false, 'above its notch, between the lobes'], [0.8, 0.6, false, 'beside its point']]);
+    const hard = one({ shape: 0, soft: 0 }), R = hard.l.r, mid = _bkPx(hard.d, W, H, hard.l.x, hard.l.y)[3];
+    [0.3, 0.6, 0.9].forEach(f => { const a = _bkPx(hard.d, W, H, hard.l.x + f * R, hard.l.y)[3]; if (Math.abs(a - mid) > 2) bad.push('Softness 0: alpha ' + a + ' at ' + f + ' r against ' + mid + ' in the middle — not one crisp shape'); });
+    const sf = one({ shape: 0, soft: 100, blend: 1 }), sm = _bkPx(sf.d, W, H, sf.l.x, sf.l.y)[3];
+    const s5 = _bkPx(sf.d, W, H, sf.l.x + 0.5 * R, sf.l.y)[3], s9 = _bkPx(sf.d, W, H, sf.l.x + 0.9 * R, sf.l.y)[3];
+    // MEASURED 17 Oct: the middle 241 against a strength of 241.99 at 900 and 380 (a hexagon's 239, a heart's 238, from their masks); ±5.
+    // MEASURED again 11 Dec on this tree (the #1175 run phase, 1280 and 380 alike): the same 241, 239 and 238 against 241.99
+    if (Math.abs(sm - 255 * sf.l.a) > 5) bad.push('Softness 100 (Add): the middle has alpha ' + sm + ', not the light’s strength ' + (255 * sf.l.a).toFixed(0));
+    if (!(s5 < 0.7 * sm && s5 > 0.3 * sm)) bad.push('Softness 100 (Add): alpha ' + s5 + ' half way out against ' + sm + ' in the middle — want about half');
+    if (!(s9 > 0 && s9 < 0.3 * sm)) bad.push('Softness 100 (Add): alpha ' + s9 + ' at 0.9 r against ' + sm + ' in the middle — want a faint edge (about a tenth)');
+    /* NO RINGS, AND THE FADE FOLLOWS THE OUTLINE, at Softness 100 (Add) for each shape. Along a ray out of the middle the alpha falls
+       by about the same amount every pixel, so the largest one-pixel fall sits close to the typical (median) one. The eight
+       stacked copies Softness used to be drawn with (the #545 sheet, 17 Oct, showed them as rings on a big soft light) fell
+       nothing for several pixels and then an eighth of the strength at once. MEASURED 17 Oct, this 120 px light, 900 and 380
+       alike: largest minus median fall 1 on every ray of all three shapes, against 19 to 28 for the eight copies (a replica of
+       that loop on the same light); RING_TOL 6 sits between. MEASURED again 11 Dec on this tree (the #1175 run phase, 1280 and
+       380 alike): 1 on every ray (5 against a median 4 along the Circle's three rays and the Hexagon's level ones, 6 against 5 up
+       the Hexagon and along all three of the Heart's); the eight copies' 19 to 28 is the branch's replica, not run again. And the fade follows the shape: 0.8 r out, a Hexagon's flat top reads well under its corner
+       on the level, and 0.4 r out a Heart's notch (0.48 r above the middle) well under the way down to its point (0.9 r) — a round
+       fade cut to the shape would read the same both ways, as the Circle does. */
+    const RING_TOL = 6;
+    const ray = (s, ux, uy) => { const out = []; for (let k = 0; k < s.l.r; k++) { const q = _bkPx(s.d, W, H, s.l.x + ux * k, s.l.y + uy * k); if (!q || (k > 2 && q[3] === 0)) break; out.push(q[3]); } return out; };
+    const ringed = (s, name) => [[1, 0], [-1, 0], [0, 1]].forEach(([ux, uy]) => {
+      const a = ray(s, ux, uy), d = [];
+      for (let k = 2; k < a.length - 2; k++) d.push(a[k - 1] - a[k]);
+      if (d.length < 10) { bad.push('setup: the ' + name + '’s fade along (' + ux + ', ' + uy + ') is only ' + d.length + ' px long'); return; }
+      const med = d.slice().sort((u, v) => u - v)[d.length >> 1], top = Math.max.apply(null, d);
+      if (top - med > RING_TOL) bad.push('Softness 100: along (' + ux + ', ' + uy + ') out of a ' + name + '’s middle the alpha falls ' + top + ' in one pixel against a typical ' + med + ' — it fades in steps (rings), not evenly');
+    });
+    const sh = { Circle: sf, Hexagon: one({ shape: 1, soft: 100, blend: 1 }), Heart: one({ shape: 2, soft: 100, blend: 1 }) };
+    Object.keys(sh).forEach(k => ringed(sh[k], k));
+    const at = (s, dx, dy) => _bkPx(s.d, W, H, s.l.x + dx * R, s.l.y + dy * R)[3];
+    const cU = at(sh.Circle, 0, -0.8), cL = at(sh.Circle, 0.8, 0), hU = at(sh.Hexagon, 0, -0.8), hL = at(sh.Hexagon, 0.8, 0), nU = at(sh.Heart, 0, -0.4), nD = at(sh.Heart, 0, 0.4);
+    if (Math.abs(cU - cL) > 3) bad.push('Softness 100: a Circle reads ' + cU + ' 0.8 r up and ' + cL + ' 0.8 r across — it should fade the same way round');
+    if (!(hU < 0.6 * hL)) bad.push('Softness 100: a Hexagon reads ' + hU + ' 0.8 r up (near its flat top) and ' + hL + ' 0.8 r towards its corner — its fade does not follow its outline');
+    if (!(nU < 0.6 * nD)) bad.push('Softness 100: a Heart reads ' + nU + ' 0.4 r up (near its notch) and ' + nD + ' 0.4 r down towards its point — its fade does not follow its outline');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* TWINKLE, on one light 80 px across that does not drift (a Seed that puts it whole inside), Normal, Softness 0: the alpha at its
+     middle is its strength. At Twinkle 0 that holds still. At Twinkle 100 it is Opacity x its brightness x (1 − (½ − ½ cos 2π(φ +
+     f x beats))) — the seam's `a` — at every moment, and over 2.35 s (at least 1.4 of its beats, f being 0.6–1.4) it moves by far
+     more than 60 levels. Beats are Twinkle speed x the clip's time, so speed 2 at t is speed 1 at 2t, and a speed keyframed flat is
+     its plain number. */
+  test('966 B10 Twinkle: at 0 a light holds its strength, at 100 it dims and brightens on its own beat exactly as laid out (its middle reads its strength at every moment), twice the Twinkle speed is the same beat twice as fast, and a Twinkle speed keyframed flat is the plain number', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    const W = 400, H = 400, bad = [];
+    const P = { sizemin: 80, sizemax: 80, soft: 0, opacity: 100, drift: 0, blend: 2 };
+    const seed = _bkSeed(P, 0, 40, 360);
+    const mid = (over, t) => { const o = Object.assign({}, P, { count: 1, seed: seed }, over), l = _bkL(o, t)[0], q = _bkPx(_bkRun(o, t), W, H, l.x, l.y); return { a: q ? q[3] : -1, want: 255 * l.a }; };
+    const TS = [0, 0.13, 0.4, 0.77, 1.1, 1.6, 2.35];
+    const still = TS.map(t => mid({ twinkle: 0 }, t).a);
+    if (Math.max.apply(null, still) - Math.min.apply(null, still) > 1) bad.push('at Twinkle 0 the light reads ' + still.join(', ') + ' — it should hold still');
+    const tw = TS.map(t => mid({ twinkle: 100, speed: 1 }, t));
+    tw.forEach((m, k) => { if (Math.abs(m.a - m.want) > 3) bad.push('at Twinkle 100, ' + TS[k] + ' s: the middle reads ' + m.a + ', not its strength ' + m.want.toFixed(0)); });
+    const as = tw.map(m => m.a);
+    if (!(Math.max.apply(null, as) - Math.min.apply(null, as) > 60)) bad.push('CONTROL: at Twinkle 100 the light only moves between ' + Math.min.apply(null, as) + ' and ' + Math.max.apply(null, as) + ' over 2.35 s — it is not twinkling, so the checks above prove little');
+    [0.2, 0.55, 0.9].forEach(t => { const a2 = mid({ twinkle: 100, speed: 2 }, t).a, a1 = mid({ twinkle: 100, speed: 1 }, 2 * t).a; if (Math.abs(a2 - a1) > 1) bad.push('Twinkle speed 2 at ' + t + ' s reads ' + a2 + ' and speed 1 at ' + (2 * t) + ' s reads ' + a1 + ' — not the same beat twice as fast'); });
+    const flat = { kf: [{ t: 0, v: 1.7, e: 'linear' }, { t: 5, v: 1.7, e: 'linear' }] };
+    [0.3, 1.2].forEach(t => { const k = mid({ twinkle: 70, speed: flat }, t).a, p = mid({ twinkle: 70, speed: 1.7 }, t).a; if (Math.abs(k - p) > 1) bad.push('a Twinkle speed of 1.7 keyframed flat reads ' + k + ' at ' + t + ' s, the plain 1.7 reads ' + p); });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* COLOURS, BLEND AND DRAW. Ten small lights (16–24 px) that do not drift, Normal, Softness 0, Opacity 100; only the lights whose
+     middle no other light covers are read. TWO COLOURS, red and blue: a light's middle is its own mix — (255 (1 − m), 0, 255 m)
+     for its share m of the second colour (the seam's `m`). RAINBOW: at least three different colours among them. OVER A RED LAYER
+     (192, 48, 32) with every light (64, 192, 255): Normal is red (1 − a) + light a; Screen never darkens a channel and lifts the green
+     to ~48 + 156 a; Add is at least Screen. BEHIND an opaque red layer nothing shows. INSTEAD of the layer no red is left. OPACITY
+     50 is half the alpha. */
+  test('966 B10 Colours, Blend and Draw: each light is its own mix of the two colours (or its own hue in Rainbow); over a layer Screen and Add only lighten it where Normal paints the light’s colour over it; Behind the layer leaves an opaque layer as it was; Instead of the layer leaves only the lights; Opacity 50 is half the strength', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    const W = 400, H = 400, bad = [];
+    const P = { count: 10, sizemin: 16, sizemax: 24, soft: 0, opacity: 100, twinkle: 0, drift: 0, blend: 2, color: '#ff0000', color2: '#0000ff' };
+    const alone = L => L.filter(l => l.x >= 0 && l.y >= 0 && l.x < W && l.y < H && !L.some(o => o !== l && Math.hypot(o.x - l.x, o.y - l.y) < o.r + 1));
+    const L = _bkL(P, 0), d = _bkRun(P, 0), lone = alone(L);
+    if (lone.length < 5) throw new Error('setup: only ' + lone.length + ' of the 10 lights stand alone on the plate');
+    lone.forEach(l => { const q = _bkPx(d, W, H, l.x, l.y); if (Math.abs(q[0] - 255 * (1 - l.m)) > 4 || q[1] > 3 || Math.abs(q[2] - 255 * l.m) > 4) bad.push('light ' + l.i + ' (' + l.m.toFixed(2) + ' of the second colour) is ' + q.slice(0, 3).join(',') + ', not ' + Math.round(255 * (1 - l.m)) + ',0,' + Math.round(255 * l.m)); });
+    const rb = _bkRun(Object.assign({}, P, { colormode: 1 }), 0), hues = lone.map(l => _bkPx(rb, W, H, l.x, l.y).slice(0, 3));
+    const distinct = hues.filter((h, i) => hues.findIndex(g => Math.abs(g[0] - h[0]) + Math.abs(g[1] - h[1]) + Math.abs(g[2] - h[2]) < 30) === i).length;
+    if (distinct < 3) bad.push('Rainbow gave ' + lone.length + ' lights only ' + distinct + ' different colours: ' + hues.map(h => h.join(',')).join(' / '));
+    const red = g => { g.fillStyle = '#c03020'; g.fillRect(0, 0, W, H); };
+    const Q = Object.assign({}, P, { color: '#40c0ff', color2: '#40c0ff' }), ql = alone(_bkL(Q, 0));
+    const at = over => { const dd = _bkRun(Object.assign({}, Q, over), 0, { paint: red }); return ql.map(l => _bkPx(dd, W, H, l.x, l.y)); };
+    const nrm = at({ place: 0, blend: 2 }), scr = at({ place: 0, blend: 0 }), add = at({ place: 0, blend: 1 });
+    const RED = [192, 48, 32], LC = [64, 192, 255];
+    nrm.forEach((q, n) => { const a = ql[n].a; for (let c = 0; c < 3; c++) { if (Math.abs(q[c] - (RED[c] + (LC[c] - RED[c]) * a)) > 3) { bad.push('Normal over red: light ' + ql[n].i + ' reads ' + q.slice(0, 3).join(',') + ', not ' + Math.round((1 - a) * 100) + ' % red and ' + Math.round(a * 100) + ' % light'); break; } } });
+    scr.forEach((q, n) => { if (q[0] < RED[0] - 1 || q[1] < RED[1] + 20 || q[2] < RED[2] - 1) bad.push('Screen over red: light ' + ql[n].i + ' reads ' + q.slice(0, 3).join(',') + ' — Screen only lightens, and this light lifts the green'); });
+    add.forEach((q, n) => { const s = scr[n]; if (q[0] < s[0] - 2 || q[1] < s[1] - 2 || q[2] < s[2] - 2) bad.push('Add over red: light ' + ql[n].i + ' reads ' + q.slice(0, 3).join(',') + ', darker than Screen’s ' + s.slice(0, 3).join(',')); });
+    const redOnly = _b36px(_b36cv(W, H, red)), behind = _bkRun(Object.assign({}, Q, { place: 1 }), 0, { paint: red });
+    if (E1.count(behind, redOnly, 1) !== 0) bad.push('Behind the layer: an opaque red layer changed in ' + E1.count(behind, redOnly, 1) + ' pixels — nothing behind it can show');
+    const inst = _bkRun(Object.assign({}, Q, { place: 2 }), 0, { paint: red });
+    let reds = 0;
+    for (let i = 0; i < inst.length; i += 4) if (inst[i + 3] > 0 && inst[i] > 150 && inst[i + 1] < 80) reds++;
+    if (reds) bad.push('Instead of the layer: ' + reds + ' pixels are still the red layer');
+    const half = _bkRun(Object.assign({}, P, { opacity: 50 }), 0);
+    lone.forEach(l => { const a1 = _bkPx(d, W, H, l.x, l.y)[3], a5 = _bkPx(half, W, H, l.x, l.y)[3]; if (Math.abs(a5 - a1 / 2) > 2) bad.push('Opacity 50: light ' + l.i + ' has alpha ' + a5 + ' against ' + a1 + ' at 100 — not half'); });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('966 B10 the same instant draws the same lights whatever was drawn before it — with Drift speed, Drift direction and Twinkle speed keyframed too — so a scrub, the preview and the export agree (the kernel, and a layer through the compositor)', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    const P = { drift: { kf: [{ t: 0, v: 20, e: 'linear' }, { t: 3, v: 120, e: 'linear' }] }, angle: { kf: [{ t: 0, v: -90, e: 'linear' }, { t: 2, v: 0, e: 'linear' }] },
+      speed: { kf: [{ t: 0, v: 0.5, e: 'linear' }, { t: 2, v: 3, e: 'linear' }] }, twinkle: 60, shape: 1, colormode: 1, count: 30 };
+    const k = t => _bkRun(P, t, { W: 300, H: 300 });
+    const first = k(1.6);
+    k(0.3); k(2.7); k(1.1);
+    const again = k(1.6);
+    if (E1.maxDiff(first, again) !== 0) throw new Error('the kernel drew 1.6 s differently after 0.3, 2.7 and 1.1 s were drawn (max ' + E1.maxDiff(first, again) + ' levels) — it carries something between frames');
+    if (E1.count(first, k(1.7), 8) < 50) throw new Error('CONTROL: 1.6 s and 1.7 s drew the same lights — they are not moving, so the identity above proves nothing');
+    const shot = t => { const L = FM.makeLayer('shape', { shape: 'rect', x: 150, y: 100, shapeW: 300, shapeH: 200, fill: '#203048' }); L.start = 0; L.duration = 4; L.effects = [_986fx('bokeh', JSON.parse(JSON.stringify(P)))]; return _986shot([L], t, 300, 200).d; };
+    const s1 = shot(1.6);
+    shot(0.3); shot(2.7);
+    const s2 = shot(1.6);
+    if (E1.maxDiff(s1, s2) !== 0) throw new Error('through FM.renderScene, 1.6 s drew differently after 0.3 and 2.7 s were drawn (max ' + E1.maxDiff(s1, s2) + ' levels)');
+  });
+
+  /* #1175, 11 Dec: EVERY KEYED RATE OF BOKEH LIGHTS IS INTEGRATED BY FM.integrateExact, the capped path of js/scene.js.
+     FM.integrateProp keeps v18.77's loop wherever it can (#1344: a saved project draws bit for bit as before), and that loop cuts
+     at most 400 passes of a looped track and takes the rest as ONE piece of twelve samples (#1345): on a one-second loop 600 s
+     long its travel is a guess, another one each frame, and the lights would jump about. Bokeh Lights is new and keeps no older
+     render, so it counts the whole passes. Each case is worked by hand (the seam FM._bokehClock gives the drift at 1x and the beats):
+     A. Drift speed on Cycle, 0 then 300 px/s a second later, straight up: 150 px a pass, so n + f seconds in it has gone
+        150 n + 150 f^2 px (600 x 150 + 37.5 = 90037.5 at 600.5 s), at four moments past the 400th pass.
+     B. that Drift speed with Drift direction keyed 0 to 60 degrees over its first second (not looped): in that second
+        300 ∫ u (cos, sin)(πu/3) du, in closed form below, and from then on the passes along 60 degrees.
+     C. Twinkle speed on Cycle, 1 then 3 beats a second a second later: 2 beats a pass, 2 n + f + f^2 in all (1200.75 at 600.5 s).
+     D. Drift speed, Drift direction and Twinkle speed each 81 keys on Cycle over the same second: one layout at 437.3 s reads them
+        at most 40000 times (about 11000 on the capped path, counted piece by piece; v18.77's loop reads the Twinkle speed alone
+        about 385000 times there).
+     E. a clip start and a time so far apart that speed x time is not a finite number: no drift and no beats, so every light keeps
+        a place a canvas can draw.
+     CONTROL: FM.integrateProp on case A's keys is more than a pixel off at one of its moments at least (37.5 px at 600.5 s, worked
+     from its twelve samples), so A reaches the passes that loop guesses and tells the two paths apart. */
+  test('966 B10 a keyframed Drift speed, Drift direction or Twinkle speed on a loop is integrated exactly however long the clip runs — past the loop’s 400th pass the lights’ travel and twinkle beats are the whole passes counted, not a guess that moves from frame to frame — three 81-key loops cost a layout tens of thousands of key reads, not hundreds of thousands, and a time too far for speed x time draws no drift (CONTROL: FM.integrateProp’s loop on the same keys guesses)', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed();
+    if (typeof FM.integrateExact !== 'function') throw new Error('FM.integrateExact, the capped path for a new effect, does not exist in js/scene.js — the lights still take v18.77’s loop');
+    if (typeof FM._bokehClock !== 'function') throw new Error('FM._bokehClock, the seam that reads the drift and the beats, does not exist — the lights are not on the capped path');
+    const bad = [], at = [437.25, 600.5, 600.533, 1000.9];
+    const saw = { kf: [{ t: 0, v: 0, e: 'linear' }, { t: 1, v: 300, e: 'linear' }], loopMode: 'cycle' };
+    const sawD = t => { const n = Math.floor(t), f = t - n; return 150 * n + 150 * f * f; };   // ∫ 0..t of 300 x (u mod 1)
+    // A
+    at.forEach(t => {
+      const c = FM._bokehClock({ drift: saw, angle: -90 }, t, 0), want = sawD(t);
+      if (!(Math.abs(c.y + want) <= 1e-6 * want && Math.abs(c.x) <= 1e-6 * want)) bad.push('A: at ' + t + ' s the lights have drifted (' + c.x.toFixed(3) + ', ' + c.y.toFixed(3) + ') px, not (0, ' + (-want).toFixed(3) + ')');
+    });
+    const sAt = u => Math.max(0, Math.min(400, FM.evalProp(saw, u)));
+    const off = Math.max.apply(null, at.map(t => Math.abs(FM.integrateProp(saw, 0, t, sAt) - sawD(t))));
+    if (!(off > 1)) bad.push('CONTROL: FM.integrateProp on the same Drift speed is at most ' + off.toFixed(4) + ' px off, so case A does not reach the passes its loop guesses');
+    // B
+    const turn = { kf: [{ t: 0, v: 0, e: 'linear' }, { t: 1, v: 60, e: 'linear' }] }, w = Math.PI / 3;
+    const ix = 300 * (Math.sin(w) / w + (Math.cos(w) - 1) / (w * w)), iy = 300 * (Math.sin(w) / (w * w) - Math.cos(w) / w);
+    at.forEach(t => {
+      const c = FM._bokehClock({ drift: saw, angle: turn }, t, 0), rest = sawD(t) - 150;
+      const wx = ix + rest * Math.cos(w), wy = iy + rest * Math.sin(w);
+      if (!(Math.abs(c.x - wx) <= 1e-6 * rest && Math.abs(c.y - wy) <= 1e-6 * rest)) bad.push('B: at ' + t + ' s, with Drift direction keyed 0° to 60° over the first second, the lights have drifted (' + c.x.toFixed(3) + ', ' + c.y.toFixed(3) + ') px, not (' + wx.toFixed(3) + ', ' + wy.toFixed(3) + ')');
+    });
+    // C
+    const beat = { kf: [{ t: 0, v: 1, e: 'linear' }, { t: 1, v: 3, e: 'linear' }], loopMode: 'cycle' };
+    at.forEach(t => {
+      const n = Math.floor(t), f = t - n, want = 2 * n + f + f * f, b = FM._bokehClock({ speed: beat }, t, 0).beats;
+      if (!(Math.abs(b - want) <= 1e-9 * want)) bad.push('C: at ' + t + ' s the twinkle has beaten ' + b.toFixed(6) + ' times, not ' + want.toFixed(6));
+    });
+    // D
+    const k81 = f => ({ kf: Array.from({ length: 81 }, (_, i) => ({ t: i / 80, v: f(i), e: 'linear' })), loopMode: 'cycle' });
+    const D = { count: 1, twinkle: 50, drift: k81(i => (i % 2) * 300), angle: k81(i => (i % 2) * 90 - 45), speed: k81(i => 1 + (i % 2) * 2) };
+    const ev = FM.evalProp;
+    let reads = 0, L = null;
+    FM.evalProp = function () { reads++; return ev.apply(this, arguments); };
+    try { L = _bkL(D, 437.3); } finally { FM.evalProp = ev; }
+    if (!(reads <= 40000)) bad.push('D: one layout with Drift speed, Drift direction and Twinkle speed each 81 keys on Cycle read them ' + reads + ' times at 437.3 s, more than 40000');
+    if (!L || L.length !== 1 || !L.every(l => isFinite(l.x) && isFinite(l.y) && isFinite(l.a))) bad.push('D: the layout is not one light with a finite place and strength: ' + _nq966(L));
+    // E
+    const far = FM._bokehClock({ drift: 20, angle: -90, speed: 1 }, 1e308, -1e308);
+    if (far.x !== 0 || far.y !== 0 || far.beats !== 0) bad.push('E: from -1e308 to 1e308 s the drift is (' + far.x + ', ' + far.y + ') and the beats ' + far.beats + ', not 0');
+    const Lf = _bkL({ count: 5, drift: 20, angle: -90, twinkle: 50, speed: 1 }, 1e308, { start: -1e308 });
+    if (!Lf.every(l => isFinite(l.x) && isFinite(l.y) && isFinite(l.a))) bad.push('E: a light has no finite place there: ' + _nq966(Lf.map(l => [l.x, l.y, l.a])));
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE PLATE BOUND for the reduced-plate test below: how far (mean levels over R, G and B) the lights drawn on the phone's 0.5 and
+     0.28 preview plates may sit from the export's picture shrunk to that plate by area.
+     MEASURED 17 Oct (1280 and 380 alike), Softness as one smooth fade: 0.11 levels on the 0.5 plate and 0.73 on the 0.28; the
+     controls read 39.59 / 79.29 (a plate that forgot its scale) and 24.62 / 24.50 (the plate 1.5 s late). (The first build's eight
+     stacked copies read 0.91 / 1.94.) 5 sits above the largest measured and far under both controls.
+     MEASURED again 11 Dec on this tree (the #1175 run phase, 1280 and 380 alike): exactly the same, 0.11 and 0.73, controls
+     39.59 / 79.29 and 24.62 / 24.50; the bound stays 5. */
+  const B10_PLATE_TOL = 5;
+  test('966 B10 on a phone’s reduced preview plate (0.5 and 0.28) the lights are the export’s shrunk — each light’s middle lands where the export puts it, in project pixels, and the picture is within a measured bound of the export shrunk, which a plate that forgot its scale and a plate 1.5 s late both exceed', { item: '966', budgetMs: 120000 }, function () {
+    _bkNeed();
+    const PW = 400, PH = 300, bad = [], notes = [];
+    const layer = fx => { const L = FM.makeLayer('shape', { shape: 'rect', x: PW / 2, y: PH / 2, shapeW: PW, shapeH: PH, fill: '#16202e' }); L.start = 0; L.duration = 4; L.effects = [fx]; return L; };
+    const over = { count: 20, sizemin: 30, sizemax: 70, soft: 30, twinkle: 0, drift: 40, angle: -60, opacity: 90 };
+    const shot = (o, t, rs) => _986shot([layer(_986fx('bokeh', o))], t, PW, PH, rs);
+    const L = FM._bokehLights(Object.assign({}, FM.fxRegistry.makeInstance('bokeh').params, over), 1.5, 0, PW, PH);
+    const big = shot(over, 1.5);
+    for (const rs of [0.5, 0.28]) {
+      const small = shot(over, 1.5, rs), w = small.w, h = small.h, ref = _b36shrink(big.d, PW, PH, w, h);
+      const err = _b36mad(small.d, ref);
+      const forgot = _b36mad(shot(Object.assign({}, over, { sizemin: over.sizemin / rs, sizemax: over.sizemax / rs, drift: over.drift / rs }), 1.5, rs).d, ref);
+      const late = _b36mad(shot(over, 3, rs).d, ref);
+      notes.push(rs + ': ' + err.toFixed(2) + ' (forgot the scale: ' + forgot.toFixed(2) + ', 1.5 s late: ' + late.toFixed(2) + ')');
+      if (!(forgot > B10_PLATE_TOL * 1.5) || !(late > B10_PLATE_TOL * 1.5)) throw new Error('CONTROL: on a ' + rs + ' plate a wrong picture is only ' + Math.min(forgot, late).toFixed(2) + ' levels off the export shrunk — the measure cannot tell a wrong plate from a right one [' + notes.join('; ') + ']');
+      if (!(err <= B10_PLATE_TOL) || !(err <= 0.5 * Math.min(forgot, late))) bad.push('on a ' + rs + ' preview plate the lights are ' + err.toFixed(2) + ' levels off the export shrunk (bound ' + B10_PLATE_TOL + ')');
+      // each light's middle, where the export puts it, is lit well above the layer's own red (0x16) on the small plate too
+      let lit = 0, seen = 0;
+      L.forEach(l => { const x = Math.floor(l.x * rs), y = Math.floor(l.y * rs); if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1 || l.r * rs < 3) return; seen++; if (small.d[(y * w + x) * 4] > 0x16 + 30) lit++; });
+      if (seen < 5 || lit < seen) bad.push('on the ' + rs + ' plate ' + lit + ' of ' + seen + ' light middles are lit where the export puts them');
+    }
+    // the measured numbers first, so a runner that cuts long messages still shows them
+    if (bad.length) throw new Error('[' + notes.join('; ') + '] ' + bad.join(' | '));
+  });
+
+  test('966 B10 every Bokeh Lights slider changes the picture across its travel (the canvas twin of the inert-slider sweep, which walks only the pixel kernels): each one, unlocked by its own gate, moves something on one of four moments', { item: '966', budgetMs: 90000 }, function () {
+    _bkNeed();
+    const r = FM.fxRegistry.get('bokeh'), W = 160, H = 120, FRAC = [0, 0.17, 0.41, 0.66, 0.93], dead = [];
+    // a layer to draw over: red on the left, blue in the bottom right (a 640 x 480 frame on a quarter-size plate)
+    const paint = g => { g.fillStyle = '#c03020'; g.fillRect(0, 0, 80, 120); g.fillStyle = '#2050c0'; g.fillRect(80, 60, 80, 60); };
+    const ranges = r.params.filter(p => p.type === 'range');
+    if (ranges.map(p => p.key).join() !== 'count,sizemin,sizemax,soft,drift,angle,twinkle,speed,opacity,seed') throw new Error('CONTROL: the sliders are ' + ranges.map(p => p.key).join(', ') + ' — not the ten this sweep was written for');
+    ranges.forEach(p => {
+      const base = { place: 0 };
+      if (p.overriddenBy) { const ctl = r.params.filter(q => q.key === p.overriddenBy)[0] || {}; base[p.overriddenBy] = p.liveAbove !== undefined ? ctl.max : (Array.isArray(p.liveWhen) ? p.liveWhen[0] : p.liveWhen); }
+      let best = 0;
+      for (const t of [0.33, 0.71, 1.37, 2.9]) {
+        const shots = FRAC.map(f => _bkRun(Object.assign({}, base, { [p.key]: p.min + (p.max - p.min) * f }), t, { W: W, H: H, ps: 0.25, paint: paint }));
+        let tot = 0;
+        for (let k = 1; k < shots.length; k++) tot += E1.count(shots[k - 1], shots[k], 4);
+        if (tot > best) best = tot;
+        if (best >= 20) break;
+      }
+      if (best < 20) dead.push(p.key + ' (' + best + ' px)');
+    });
+    if (dead.length) throw new Error('these Bokeh Lights sliders change nothing across their travel: ' + dead.join(', '));
+  });
+  // ── end 966 B10 ──
+
+  /* ---- ASCII Art (#966) ---- */
+  const _asNeed = () => {
+    if (!FM.fxRegistry.get('asciiart')) throw new Error('no registry entry for asciiart — ASCII Art (#966) is not built');
+    const k = FM._FX_TABLES && FM._FX_TABLES.PIXEL_FX && FM._FX_TABLES.PIXEL_FX.asciiart;
+    if (typeof k !== 'function') throw new Error('FM._FX_TABLES.PIXEL_FX.asciiart does not exist — ASCII Art (#966) is not built');
+    return k;
+  };
+  // the kernel on a W x H picture made by fn(x, y) → [r, g, b(, a)], a new ASCII Art's params with `over` on top, at t (0.5) on a plate of scale ps (1)
+  const _asRun = (over, W, H, fn, t, ps) => { const K = _asNeed(), d = E1.frame(W, H, fn); K(d, W, H, Object.assign({}, FM.fxRegistry.makeInstance('asciiart').params, over || {}), t == null ? 0.5 : t, ps == null ? 1 : ps); return d; };
+  // how many pixels of cell (cx, cy) — cw x ch plate px from the corner — are inked (red over 128) on a W-wide plate
+  const _asLit = (d, W, cx, cy, cw, ch) => { let n = 0; for (let y = cy * ch; y < (cy + 1) * ch; y++) for (let x = cx * cw; x < (cx + 1) * cw; x++) if (d[(y * W + x) * 4] > 128) n++; return n; };
+  // white characters on black, so a pixel is inked or not
+  const _asMono = { colormode: 1, color: '#ffffff', bgmode: 0, color2: '#000000' };
+
+  test('966 ASCII Art is in the effects list (Stylize, a pixel kernel that scales Character size by the plate itself, found by typing ascii, ascii art, text art, characters, matrix or binary, described, every default in range, Character size in project px) with its controls, gates and choices; not offered on an adjustment layer; a fresh one survives the load sanitiser whole, a bare one draws what a new one draws, it leads the NEW row, and at its defaults a layer turns into characters from the first frame (CONTROL: Mix 0 leaves the layer as it was)', { item: '966', budgetMs: 60000 }, function () {
+    const K = _asNeed();
+    const r = FM.fxRegistry.get('asciiart'), T = FM._FX_TABLES, bad = [];
+    if (r.label !== 'ASCII Art') bad.push('it is called “' + r.label + '”, not ASCII Art');
+    if (r.category !== 'stylize') bad.push('it is in “' + r.category + '”, not Stylize');
+    if (!T.POSTFX.asciiart) bad.push('it is not routed (POSTFX), so a layer would draw it as nothing');
+    if (T.CANVAS_FX.asciiart) bad.push('it is a canvas kernel as well');
+    if (T.PIXEL_ADJ.asciiart) bad.push('it runs on adjustment layers (PIXEL_ADJ), where a zoomed preview would lay its grid on the slice');
+    if (!(K.length >= 6)) bad.push('its kernel declares ' + K.length + ' parameters — it must take the plate scale (the sixth) to size its own cells');
+    ['ascii', 'ascii art', 'text art', 'characters', 'matrix', 'binary'].forEach(w => { if (((FM.fxSearchAliases || {}).asciiart || []).indexOf(w) < 0 || (r.tags || []).indexOf(w) < 0) bad.push('typing “' + w + '” does not find it'); });
+    if (!r.desc || r.desc.length < 40) bad.push('it has no real description');
+    const keys = r.params.map(p => p.key).join();
+    if (keys !== 'cell,charset,rate,contrast,invert,colormode,bgmode,dim,mix,color,color2') bad.push('its controls are ' + keys);
+    const DEF = { cell: 12, charset: 0, rate: 0, contrast: 100, invert: 0, colormode: 0, bgmode: 0, dim: 25, mix: 100, color: '#3cff6e', color2: '#000000' };
+    const inst = FM.fxRegistry.makeInstance('asciiart').params;
+    Object.keys(DEF).forEach(k => { if (inst[k] !== DEF[k]) bad.push('a new one starts with ' + k + ' = ' + _nq966(inst[k]) + ', not ' + _nq966(DEF[k])); });
+    const row = k => r.params.filter(p => p.key === k)[0] || {};
+    [['cell', 'Character size', 4, 48, 'px'], ['rate', 'Digit changes', 0, 30, '/s'], ['contrast', 'Contrast', 0, 200, '%'], ['dim', 'Picture brightness', 0, 100, '%'], ['mix', 'Mix', 0, 100, '%']].forEach(([k, label, lo, hi, u]) => {
+      const p = row(k);
+      if (p.type !== 'range' || p.min !== lo || p.max !== hi || (p.unit || '') !== u) bad.push(k + ' is ' + _nq966({ type: p.type, min: p.min, max: p.max, unit: p.unit }) + ', not a ' + lo + '..' + hi + ' ' + u + ' slider');
+      if (p.label !== label) bad.push(k + ' is labelled “' + p.label + '”, not “' + label + '”');
+      if (p.type === 'range' && !(p.default >= p.min && p.default <= p.max)) bad.push(k + ' default ' + p.default + ' is outside ' + p.min + '..' + p.max);
+      if (p.type === 'range' && !p.keyframable) bad.push(k + ' cannot be keyframed');
+    });
+    const gate = (k, by, when) => { const p = row(k); if (p.overriddenBy !== by || JSON.stringify(p.liveWhen) !== JSON.stringify(when)) bad.push(k + ' is gated by ' + _nq966([p.overriddenBy, p.liveWhen]) + ', not ' + _nq966([by, when])); };
+    gate('rate', 'charset', 2); gate('dim', 'bgmode', 1); gate('color', 'colormode', 1); gate('color2', 'bgmode', 0);
+    if (row('color').type !== 'color' || row('color').label !== 'Text colour') bad.push('its first colour row is ' + _nq966({ type: row('color').type, label: row('color').label }) + ', not a Text colour picker');
+    if (row('color2').type !== 'color' || row('color2').label !== 'Background colour') bad.push('its second colour row is ' + _nq966({ type: row('color2').type, label: row('color2').label }) + ', not a Background colour picker');
+    const labels = k => (row(k).options || []).map(o => o[1]).join('/');
+    [['charset', 'Classic/Blocks/Binary'], ['invert', 'Off/On'], ['colormode', 'From the picture/One colour'], ['bgmode', 'Solid colour/The picture, dimmed/Clear']].forEach(([k, want]) => { if (labels(k) !== want) bad.push(k + ' offers ' + labels(k) + ', not ' + want); });
+    if ((FM._pxParamKeys('asciiart') || []).join() !== 'cell') bad.push('its px controls are [' + (FM._pxParamKeys('asciiart') || []).join() + '], not [cell]');
+    if (!FM.fxRegistry.supportsLayer('asciiart', { type: 'shape' })) bad.push('it is not offered on a shape');
+    if (FM.fxRegistry.supportsLayer('asciiart', { type: 'adjustment' })) bad.push('it is offered on an adjustment layer');
+    const fresh = FM.fxRegistry.makeInstance('asciiart'), lay = [{ id: 'las966', type: 'shape', shape: 'rect', start: 0, duration: 3, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, effects: [JSON.parse(JSON.stringify(fresh))] }];
+    FM.storage._sanitizeLayers(lay);
+    const got = (lay[0].effects || [])[0];
+    if (!got) bad.push('the load sanitiser drops a fresh one');
+    else Object.keys(fresh.params).forEach(k => { if (JSON.stringify(got.params[k]) !== JSON.stringify(fresh.params[k])) bad.push('the load sanitiser turns ' + k + ' ' + _nq966(fresh.params[k]) + ' into ' + _nq966(got.params[k])); });
+    const types = FM.fxRegistry.all().map(e => e.type), feat = FM.FX_FEATURED || [], at = feat.indexOf('asciiart');
+    if (_newerThan966('asciiart').length < 12) { if (at < 0 || feat.slice(0, at).some(id => !(types.indexOf(id) > types.indexOf('asciiart')))) bad.push('it does not lead the NEW row behind only newer effects: ' + feat.join(', ')); }
+    else { const why = _rolledOffWhy966('asciiart', feat); if (why) bad.push(why); }
+    /* an orange rectangle filling a 360 x 640 frame on the clip's first frame: at its defaults (Classic, the picture's colours on
+       black, 12 px) every 12 x 16 cell turns into one orange character on black — most of the frame goes black */
+    const PW = 360, PH = 640;
+    const shot = fx => { const L = FM.makeLayer('shape', { shape: 'rect', x: PW / 2, y: PH / 2, shapeW: PW, shapeH: PH, fill: '#c08040' }); L.start = 0; L.duration = 4; L.effects = fx ? [fx] : []; return _986shot([L], 0, PW, PH).d; };
+    const off = shot(null), on = shot(FM.fxRegistry.makeInstance('asciiart')), bare = shot({ type: 'asciiart', enabled: true, params: {} });
+    const nOn = E1.count(on, off, 8), nZero = E1.count(shot(_986fx('asciiart', { mix: 0 })), off, 1);
+    if (nOn < 3000) bad.push('at its own defaults the first frame changes only ' + nOn + ' pixels');
+    if (nZero !== 0) bad.push('CONTROL: at Mix 0 the layer is not left as it was (' + nZero + ' pixels changed)');
+    if (E1.maxDiff(bare, on) !== 0) bad.push('a bare ASCII Art (no params saved) draws differently from a new one (max ' + E1.maxDiff(bare, on) + ' levels)');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE GRID. An even grey (242: brightness 0.949, the top of the Classic ramp) at size 12, white on black: every 12 x 16 cell holds
+     the same @, so the picture repeats every 12 px across and 16 down exactly — and not every 10 (the control) — each @ inks its 21
+     of 35 dots, each dot a 2 x 2 square (84 pixels), the cell's last two columns and rows are the gap, and the first cell's top row
+     reads the @'s 01110 doubled: 001111110000. */
+  test('966 ASCII Art lays a grid of character cells Character size wide and a third taller from the plate’s corner: on an even bright grey every cell holds the same @ (the picture repeats every 12 px across and 16 px down at size 12, and not every 10), each @ inks its 21 dots as 2 x 2 pixel squares, and the cell’s last column and row are the gap', { item: '966', budgetMs: 30000 }, function () {
+    _asNeed();
+    const W = 120, H = 96, bad = [];
+    const d = _asRun(_asMono, W, H, () => [242, 242, 242]);
+    let rep = 0;
+    for (let y = 0; y < H - 16; y++) for (let x = 0; x < W - 12; x++) { const i = (y * W + x) * 4; if (d[i] !== d[i + 48]) rep++; if (d[i] !== d[i + 16 * W * 4]) rep++; }
+    if (rep) bad.push('the picture does not repeat every 12 px across and 16 px down (' + rep + ' pixel pairs differ) — the cells are not 12 x 16');
+    let n10 = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W - 10; x++) { const i = (y * W + x) * 4; if (d[i] !== d[i + 40]) n10++; }
+    if (n10 < 200) bad.push('CONTROL: the picture also repeats every 10 px (' + n10 + ' pixels differ) — the check above cannot tell a grid from a flat picture');
+    outer: for (let cy = 0; cy < 6; cy++) for (let cx = 0; cx < 10; cx++) { const n = _asLit(d, W, cx, cy, 12, 16); if (n !== 84) { bad.push('cell (' + cx + ', ' + cy + ') inks ' + n + ' pixels, not the @’s 84'); break outer; } }
+    let gap = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (((x % 12) >= 10 || (y % 16) >= 14) && d[(y * W + x) * 4] > 128) gap++;
+    if (gap) bad.push(gap + ' pixels of the gap between characters are inked');
+    const row0 = [];
+    for (let x = 0; x < 12; x++) row0.push(d[x * 4] > 128 ? 1 : 0);
+    if (row0.join('') !== '001111110000') bad.push('the first cell’s top row reads ' + row0.join('') + ', not the @’s 001111110000');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE RAMP. Ten greys, one per 12 x 16 cell, at (k + ½) / 10 of the way to white (13, 38, 64 … 242), white on black: Classic inks
+     its ten characters' dots x 4 — 0, 4, 8, 12, 36, 40, 60, 68, 72, 84 (the space, . : - + = % * # @, ordered at load by how much each
+     inks: 0, 1, 2, 3, 9, 10, 15, 17, 18, 21 of 35). Contrast 0 puts every cell at brightness ½: the sixth character, =, 40. Invert
+     reads the ramp from the other end. Blocks fill 0, ¼, ½, ¾ or all of the cell's 48 dots — two greys a level: 0, 0, 48, 48, 96,
+     96, 144, 144, 192, 192. */
+  test('966 ASCII Art picks each cell’s character by its brightness: ten greys from dark to light ink 0, 4, 8, 12, 36, 40, 60, 68, 72 and 84 pixels at size 12 (the space, then . : - + = % * # and @, each inking more than the one before); Contrast 0 gives every cell the middle character, Invert turns the ramp round, and Blocks fill none, a quarter, a half, three quarters or all of the cell', { item: '966', budgetMs: 30000 }, function () {
+    _asNeed();
+    const W = 120, H = 16, bad = [];
+    const ramp = x => { const v = Math.round((Math.floor(x / 12) + 0.5) * 25.5); return [v, v, v]; };
+    const counts = over => { const d = _asRun(Object.assign({}, _asMono, over), W, H, ramp), out = []; for (let c = 0; c < 10; c++) out.push(_asLit(d, W, c, 0, 12, 16)); return out.join(','); };
+    if (typeof FM._asciiRamp !== 'function') bad.push('FM._asciiRamp (the ramp seam) is missing');
+    else if (FM._asciiRamp().join() !== '0,1,2,3,9,10,15,17,18,21') bad.push('the Classic ramp inks ' + FM._asciiRamp().join(', ') + ' dots, not 0, 1, 2, 3, 9, 10, 15, 17, 18, 21');
+    [[{}, '0,4,8,12,36,40,60,68,72,84', 'Classic'], [{ contrast: 0 }, '40,40,40,40,40,40,40,40,40,40', 'Contrast 0'],
+      [{ invert: 1 }, '84,72,68,60,40,36,12,8,4,0', 'Invert'], [{ charset: 1 }, '0,0,48,48,96,96,144,144,192,192', 'Blocks']].forEach(([over, want, name]) => {
+      const got = counts(over);
+      if (got !== want) bad.push(name + ': ten greys ink ' + got + ' pixels, not ' + want);
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* COLOUR AND BACKGROUND. The left 24 x 32 px (four cells) is a warm (250, 190, 120) — brightness 0.78, a * — and the right half is
+     transparent. A white-on-black run says which pixels the * inks. Then: From the picture inks them (250, 190, 120) on black; One
+     colour inks them Text colour (60, 255, 110) on the Background colour (16, 32, 64); The picture, dimmed to 40 % leaves the
+     rest (100, 76, 48); Clear leaves the rest transparent; a transparent cell draws nothing in any of them; Mix 50 leaves the rest
+     half way from the picture to black (125, 95, 60). */
+  test('966 ASCII Art colours: From the picture inks each character in its cell’s own colour, One colour in Text colour; the background is the Background colour, the picture at Picture brightness, or Clear; a transparent cell draws nothing; Mix 50 is half way to the picture', { item: '966', budgetMs: 30000 }, function () {
+    _asNeed();
+    const W = 48, H = 32, bad = [];
+    const pic = x => x < 24 ? [250, 190, 120, 255] : [250, 190, 120, 0];
+    const px = (d, x, y) => { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2], d[i + 3]]; };
+    const mask = _asRun(_asMono, W, H, pic), inked = [], rest = [];
+    for (let y = 0; y < H; y++) for (let x = 0; x < 24; x++) (mask[(y * W + x) * 4] > 128 ? inked : rest).push([x, y]);
+    if (inked.length < 40 || rest.length < 40) throw new Error('setup: the character inks ' + inked.length + ' of the 768 pixels — want both inked and plain ones to read');
+    const near = (a, b) => a.every((v, k) => Math.abs(v - b[k]) <= 1);
+    const CASES = [
+      ['From the picture on Solid black', {}, [250, 190, 120, 255], [0, 0, 0, 255]],
+      ['One colour green on Solid navy', { colormode: 1, color: '#3cff6e', color2: '#102040' }, [60, 255, 110, 255], [16, 32, 64, 255]],
+      ['the picture, dimmed to 40 %', { bgmode: 1, dim: 40 }, [250, 190, 120, 255], [100, 76, 48, 255]],
+      ['Clear', { bgmode: 2 }, [250, 190, 120, 255], null],
+      ['Mix 50', { mix: 50 }, [250, 190, 120, 255], [125, 95, 60, 255]],
+    ];
+    CASES.forEach(([name, over, ink, back]) => {
+      const d = _asRun(over, W, H, pic);
+      const i0 = inked.find(([x, y]) => !near(px(d, x, y), ink));
+      if (i0) bad.push(name + ': an inked pixel (' + i0.join(', ') + ') reads ' + px(d, i0[0], i0[1]).join(',') + ', not ' + ink.join(','));
+      const r0 = rest.find(([x, y]) => back ? !near(px(d, x, y), back) : px(d, x, y)[3] !== 0);
+      if (r0) bad.push(name + ': a background pixel (' + r0.join(', ') + ') reads ' + px(d, r0[0], r0[1]).join(',') + ', not ' + (back ? back.join(',') : 'clear'));
+      let drawn = 0;
+      for (let y = 0; y < H; y++) for (let x = 24; x < W; x++) if (px(d, x, y)[3] !== 0) drawn++;
+      if (drawn) bad.push(name + ': ' + drawn + ' pixels of the transparent cells are drawn');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* BINARY. A grey of brightness 0.749 (191), white: every 12 x 16 cell holds a 0 (19 dots: 76 pixels) or a 1 (10 dots: 40), both
+     appear among 60, and the ink is white x 0.749 = 191 (green (60, 255, 110) x 0.749 = (45, 191, 82)). Digit changes 0: the same
+     digits at 0.3 and 2.1 s. Digit changes 4: in a quarter of a second each cell flips exactly once (its count of flips goes up by
+     one, on its own beat) to a fresh digit, so about half of the 60 change (10–50 allowed). The same instant draws the same digits
+     whatever was drawn before it. */
+  test('966 ASCII Art Binary: every cell holds a 0 or a 1, both appear, in One colour each is Text colour scaled by the cell’s brightness; Digit changes 0 holds them still, 4 a second flips about half of them in a quarter of a second, and the same instant draws the same digits whatever was drawn before it', { item: '966', budgetMs: 30000 }, function () {
+    _asNeed();
+    const W = 120, H = 96, bad = [], grey = () => [191, 191, 191];
+    const run = (over, t) => _asRun(Object.assign({}, _asMono, { charset: 2 }, over), W, H, grey, t);
+    const digits = d => { const out = []; for (let cy = 0; cy < 6; cy++) for (let cx = 0; cx < 10; cx++) out.push(_asLit(d, W, cx, cy, 12, 16)); return out; };
+    const d0 = run({}, 0.3), g0 = digits(d0);
+    if (g0.some(n => n !== 76 && n !== 40)) bad.push('cells ink ' + g0.filter((n, i) => g0.indexOf(n) === i).join(', ') + ' pixels — a 0 is 76 and a 1 is 40');
+    if (g0.indexOf(76) < 0 || g0.indexOf(40) < 0) bad.push('only one digit appears in 60 cells: ' + g0.join(','));
+    let ink = null;
+    for (let i = 0; i < d0.length; i += 4) if (d0[i] > 128) { ink = [d0[i], d0[i + 1], d0[i + 2]]; break; }
+    if (!ink || ink.some(v => Math.abs(v - 191) > 2)) bad.push('a white digit on brightness 0.749 is inked ' + (ink ? ink.join(',') : 'nowhere') + ', not 191,191,191');
+    const dg = run({ color: '#3cff6e' }, 0.3);
+    let gink = null;
+    for (let i = 0; i < dg.length; i += 4) if (dg[i + 1] > 100) { gink = [dg[i], dg[i + 1], dg[i + 2]]; break; }
+    if (!gink || Math.abs(gink[0] - 45) > 2 || Math.abs(gink[1] - 191) > 2 || Math.abs(gink[2] - 82) > 2) bad.push('a green digit is inked ' + (gink ? gink.join(',') : 'nowhere') + ', not 45,191,82');
+    if (E1.maxDiff(d0, run({ rate: 0 }, 2.1)) !== 0) bad.push('with Digit changes 0 the digits at 2.1 s are not the ones at 0.3 s');
+    const f1 = digits(run({ rate: 4 }, 1.0)), f2 = digits(run({ rate: 4 }, 1.25)), flips = f1.filter((n, i) => n !== f2[i]).length;
+    if (!(flips >= 10 && flips <= 50)) bad.push('at Digit changes 4, a quarter of a second changes ' + flips + ' of 60 digits — each cell flips once to a fresh digit, so about half should change');
+    const a = run({ rate: 4 }, 1.3);
+    run({ rate: 4 }, 0.2); run({ rate: 4 }, 2.7);
+    if (E1.maxDiff(a, run({ rate: 4 }, 1.3)) !== 0) bad.push('1.3 s drew other digits after 0.2 and 2.7 s were drawn');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE REDUCED PLATE. At plate scale 0.5 size 12 is a 6 x 8 plate-pixel cell — the kernel takes `ps` itself — so on the even grey
+     the picture repeats every 6 px across and 8 down, and each @ inks its 21 dots one pixel each. A bare instance on the 0.5 plate
+     draws exactly its defaults spelled out (pxToPlate would have left a missing size unscaled; the kernel scales its own default).
+     CONTROL: the same call at plate scale 1 is not a 6 px grid. */
+  test('966 ASCII Art on a reduced preview plate draws the same grid shrunk: at plate scale 0.5 size 12 is a 6 x 8 cell (the picture repeats every 6 px across and 8 down), each @ inks its 21 dots a pixel each, and a bare instance scales its default size too', { item: '966', budgetMs: 30000 }, function () {
+    const K = _asNeed();
+    const W = 60, H = 48, bad = [], grey = () => [242, 242, 242];
+    const d = _asRun(_asMono, W, H, grey, 0.5, 0.5);
+    let rep = 0;
+    for (let y = 0; y < H - 8; y++) for (let x = 0; x < W - 6; x++) { const i = (y * W + x) * 4; if (d[i] !== d[i + 24]) rep++; if (d[i] !== d[i + 8 * W * 4]) rep++; }
+    if (rep) bad.push('at plate scale 0.5 the picture does not repeat every 6 px across and 8 down (' + rep + ' pixel pairs differ)');
+    outer: for (let cy = 0; cy < 6; cy++) for (let cx = 0; cx < 10; cx++) { const n = _asLit(d, W, cx, cy, 6, 8); if (n !== 21) { bad.push('at plate scale 0.5 cell (' + cx + ', ' + cy + ') inks ' + n + ' pixels, not the @’s 21'); break outer; } }
+    const bareD = E1.frame(W, H, grey);
+    K(bareD, W, H, {}, 0.5, 0.5);
+    const spelled = _asRun({}, W, H, grey, 0.5, 0.5);
+    if (E1.maxDiff(bareD, spelled) !== 0) bad.push('on a 0.5 plate a bare ASCII Art draws differently from its defaults spelled out (max ' + E1.maxDiff(bareD, spelled) + ' levels) — its default size is not scaled');
+    const full = _asRun(_asMono, W, H, grey, 0.5, 1);
+    let n6 = 0;
+    for (let y = 0; y < H; y++) for (let x = 0; x < W - 6; x++) { const i = (y * W + x) * 4; if (full[i] !== full[i + 24]) n6++; }
+    if (n6 < 50) bad.push('CONTROL: at plate scale 1 the picture also repeats every 6 px (' + n6 + ' differ) — the check above cannot see the scale');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE SCRATCH IS CAPPED (#1175, the cost review of 11 Dec). The kernel keeps 74 bytes a cell between frames and never gives them
+     back, and Character size 4 over a 7680 x 7680 project lays out 1920 x 1440 cells: 205 MB, on the export and on the phone's
+     0.28 plate alike. Drawn here on that project's quarter plate (1920 x 1920 at plate scale 0.25, its cell 1 plate px: the same
+     1920 x 1440 cells), white, in white characters on black: the grid is at most 864000 cells and at least 99 % of that (the cell
+     grew just enough), the scratch kept is at most 864000 cells' worth (63.9 MB), and the plate is still characters on the
+     background. CONTROL: 1000 x 1000 at the same scale is 1000 x 750 cells, under the cap, and keeps exactly that grid, its cell 1
+     plate px. The seam gives the scratch back at the end, so the suite does not carry it on. */
+  test('966 ASCII Art keeps its scratch under 64 MB: Character size 4 over a 7680 x 7680 project, 1920 x 1440 cells and 205 MB before, draws at most 864000 cells and at least 99 % of them, still characters on the background (CONTROL: a plate of 750000 cells keeps its own grid exactly)', { item: '966', budgetMs: 30000 }, function () {
+    const K = _asNeed();
+    if (typeof FM._asciiScratch !== 'function') throw new Error('FM._asciiScratch, the seam that reads the scratch ASCII Art keeps, does not exist, so nothing here can measure it');
+    const CAP = 864000, PER = 74, bad = [];
+    const draw = (W, H) => {
+      const d = new Uint8ClampedArray(W * H * 4); d.fill(255);
+      K(d, W, H, Object.assign({}, FM.fxRegistry.makeInstance('asciiart').params, _asMono, { cell: 4 }), 0.5, 0.25);
+      return d;
+    };
+    try {
+      const d = draw(1920, 1920), s = FM._asciiScratch();
+      if (!(s.cells <= CAP)) bad.push('Character size 4 over a 7680 x 7680 project lays out ' + s.cells + ' cells, past the cap of ' + CAP);
+      else if (!(s.cells >= 0.99 * CAP)) bad.push('the capped grid is ' + s.cells + ' cells, under 99 % of the cap: the cell grew more than it had to (' + s.cw + ' plate px)');
+      if (!(s.bytes <= CAP * PER)) bad.push('the scratch kept is ' + (s.bytes / 1e6).toFixed(1) + ' MB, past the ' + (CAP * PER / 1e6).toFixed(1) + ' MB of ' + CAP + ' cells');
+      let ink = 0, ground = 0;
+      for (let i = 0; i < d.length; i += 4) { if (d[i] === 255) ink++; else if (d[i] === 0) ground++; }
+      const all = 1920 * 1920;
+      if (!(ink > 0.05 * all && ground > 0.05 * all && ink + ground === all)) bad.push('the capped plate is not white characters on black: ' + ink + ' inked, ' + ground + ' background and ' + (all - ink - ground) + ' other pixels of ' + all);
+      draw(1000, 1000);
+      const c = FM._asciiScratch();
+      if (c.cells !== 750000 || c.cw !== 1) bad.push('CONTROL: a plate of 1000 x 750 cells, under the cap, drew ' + c.cells + ' cells ' + c.cw + ' plate px wide, not its own grid');
+    } finally { FM._asciiScratch(true); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 966 ASCII Art ──
+
+  /* ---- Music cues (#966) ---- */
+  // The six: [id, name, search words each must carry].
+  const cueSfx966 = [['cue-tada', 'Ta-da', ['ta-da', 'tada', 'fanfare']], ['cue-dramatic', 'Dun dun duuun', ['dun dun duuun', 'dramatic', 'plot twist']],
+    ['cue-harp', 'Dream harp', ['harp', 'dream', 'flashback']], ['cue-suspense', 'Suspense sting', ['suspense', 'horror', 'jump scare']],
+    ['cue-gong', 'Gong', ['gong', 'intro']], ['cue-drone', 'Tension drone', ['drone', 'tension', 'ominous']]];
+
+  /* THE PACK. Every row: packSfx966 (category, name, search words, stated length, level, seeded, Variation 2 another take, options,
+     no options is the row, the ▶ is the clip). What each offers (packOptionsFor, exactly); the variants that change it most, each
+     with its stated length (Ta-da 0.2 + 1.5 x Length; Dun dun duuun 0.9 + 1.7 x Length; Dream harp 0.7 + 1.5 x Length; Suspense
+     sting 2.4 x Length; Gong 0.2 + 4 x Length; Tension drone its Length in seconds) and level — variantSfx966 holds each clip's peak
+     to 0.89 x its level. SEEDED PER VARIATION: Variation 3 renders the same samples twice and Variation 4 is another take. */
+  test('966 Music cues - a Music cues category with Ta-da, Dun dun duuun, Dream harp, Suspense sting, Gong and Tension drone: search words, stated lengths, seeded per Variation, the choices each takes, and the play button is the clip', { item: '966', budgetMs: 300000 }, async function () {
+    const bad = await packSfx966({ what: 'The Music cues pack (#966)', cat: 'Music cues', sounds: cueSfx966 });
+    // what each offers, compared as quote-free JSON (_nq966): the same keys in the same order packOptionsFor writes them
+    const S = FM.sfx, VAR = _nq966({ min: 1, max: 8, step: 1, def: 1, unit: '' });
+    const CH = [
+      ['cue-tada', 'pitch', _nq966({ min: -12, max: 12, step: 1, def: 0, unit: 'st' })], ['cue-tada', 'length', _nq966({ min: 0.5, max: 3, step: 0.05, def: 1, unit: 'x' })],
+      ['cue-harp', 'direction', _nq966({ values: ['up', 'down'], def: 'up' })], ['cue-drone', 'length', _nq966({ min: 2, max: 30, step: 1, def: 6, unit: 's' })],
+    ];
+    CH.forEach(([id, k, want]) => { const o = S.packOptionsFor(S.byId(id)), got = o && o[k] ? _nq966(o[k]) : 'nothing'; if (got !== want) bad.push(id + ' offers ' + k + ' as ' + got + ' - want ' + want); });
+    cueSfx966.forEach(([id, name]) => { const o = S.packOptionsFor(S.byId(id)), got = o && o.variation ? _nq966(o.variation) : 'nothing'; if (got !== VAR) bad.push(name + ' offers Variation as ' + got + ' - want ' + VAR); });
+    // [id, options, the clip's name, its length (s), its level]
+    const VS = [
+      ['cue-tada', { length: 2 }, 'Ta-da (2x length)', 3.2, 0.85], ['cue-tada', { pitch: 5 }, 'Ta-da (+5 st)', 1.7, 0.85],
+      ['cue-dramatic', { length: 2 }, 'Dun dun duuun (2x length)', 4.3, 1],
+      ['cue-harp', { direction: 'down' }, 'Dream harp (down)', 2.2, 0.8], ['cue-harp', { length: 0.5 }, 'Dream harp (0.5x length)', 1.45, 0.8],
+      ['cue-suspense', { length: 1.5 }, 'Suspense sting (1.5x length)', 3.6, 0.9], ['cue-gong', { length: 0.5 }, 'Gong (0.5x length)', 2.2, 0.95],
+      ['cue-drone', { length: 12 }, 'Tension drone (12 s)', 12, 0.8],
+    ];
+    for (const [id, o, name, dur, level] of VS) {
+      const v = S.variant(S.byId(id), o);
+      if (v.name !== name) { bad.push(id + ' ' + _nq966(o) + ' is “' + v.name + '” - want “' + name + '”'); continue; }
+      bad.push.apply(bad, await variantSfx966(v, dur, level));
+    }
+    for (const [id, name] of cueSfx966) {
+      const def = S.byId(id), a3 = (await S.renderBuffer(S.variant(def, { variation: 3 }))).getChannelData(0);
+      const b3 = (await S.renderBuffer(S.variant(def, { variation: 3 }))).getChannelData(0), a4 = (await S.renderBuffer(S.variant(def, { variation: 4 }))).getChannelData(0);
+      const same = diffSfx966(a3, b3), other = diffSfx966(a3, a4);
+      if (!(same <= 1e-5)) bad.push(name + ' Variation 3 renders up to ' + same + ' apart from itself - not seeded (queue 709)');
+      if (!(other > 0.05)) bad.push(name + ' Variation 4 renders within ' + other.toFixed(4) + ' of Variation 3 - not another take');
+    }
+    const ic = S.catIcon ? S.catIcon('Music cues') : null;
+    if (!ic || ic.indexOf('<svg') !== 0) bad.push('the Music cues category has no icon (' + _nq966(ic) + ')');
+    if (bad.length) throw new Error('Music cues: ' + bad.join(' · '));
+  });
+
+  /* TA-DA. The pickup is G4 alone for its first 0.13 s (two saws on one pitch: autocorrelation over 30–120 ms reads 392 Hz), and the
+     chord comes in 0.17 s on: two onsets (onsetsSfx966 at 0.3 — the pickup is gone by 0.13 s, 40 ms of quiet before the chord;
+     MEASURED 11 Dec in the #1175 run phase, 1280 and 380 alike: 0.008 and 0.1716 s, and the beat at 0.373 below; the second
+     onset is allowed 0.165–0.18 s, its own 0.1716 with 8 ms to spare, where the reasoned bound was 0.195 for the chord's 20 ms
+     rise). THE CHORD IS MAJOR:
+     over 0.25–0.65 s (before the vibrato is in) the strongest sine within 6 Hz (folToneSfx966, a share of the energy) of each of C4,
+     E4, G4 and C5 holds over 2 % of it, and E♭4 — the minor third, 18.5 Hz under E4, where no saw has a partial — under a quarter of
+     E4's. +5 st moves the pickup to C5 (523.25). */
+  test('966 Music cues Ta-da - a G4 pickup, then a C major chord 0.17 s later (C4, E4, G4 and C5 all sounding, no minor third), and Pitch moves it', { item: '966', budgetMs: 60000 }, async function () {
+    folNeedSfx966('The Music cues pack (#966)', cueSfx966.slice(0, 1));
+    /* onsets before 0.3 s only: the held chord's detuned brass beats (C4's second harmonic against C5, G4 against C4's third),
+       and that swell crossed the threshold again at 0.373 s on the first run (17 Oct) — a beat in a held chord, not a note */
+    const bad = [], d = await takeSfx966('cue-tada'), on = onsetsSfx966(d, 0.3).filter(t => t < 0.3);
+    if (on.length !== 2 || !(on[0] < 0.02) || !(on[1] > 0.165 && on[1] < 0.18)) bad.push('Ta-da starts its notes at ' + on.map(t => t.toFixed(3)).join(', ') + ' s - want 0 and 0.17');
+    const p = pitchSfx966(d, 0.03, 0.12, 300, 500);
+    if (!(Math.abs(p / 392 - 1) < 0.02)) bad.push('the pickup is ' + p.toFixed(1) + ' Hz, not G4 (392)');
+    const sh = {};
+    [['C4', 261.63], ['E4', 329.63], ['G4', 392], ['C5', 523.25], ['Eb4', 311.13]].forEach(([n, f]) => { sh[n] = folToneSfx966(d, 0.25, 0.65, f, 6); });
+    /* a note's share of the chord: MEASURED 17 Oct — C4 0.076, E4 0.074, G4 0.061, C5 0.0197 (the lowest: four saws' harmonics
+       share the energy); E-flat4, which the chord does not hold, 0.0013. The floor sits between them. */
+    ['C4', 'E4', 'G4', 'C5'].forEach(n => { if (!(sh[n] > 0.008)) bad.push('the chord has no ' + n + ' in it (its share ' + sh[n].toFixed(4) + ')'); });
+    if (!(sh.Eb4 < 0.25 * sh.E4)) bad.push('the chord sounds a minor third (E-flat4 ' + sh.Eb4.toFixed(4) + ' against E4 ' + sh.E4.toFixed(4) + ') - it should be major');
+    const p5 = pitchSfx966(await takeSfx966('cue-tada', { pitch: 5 }), 0.03, 0.12, 420, 650);
+    if (!(Math.abs(p5 / 523.25 - 1) < 0.02)) bad.push('at +5 st the pickup is ' + p5.toFixed(1) + ' Hz, not C5 (523.25)');
+    if (bad.length) throw new Error('Ta-da: ' + bad.join(' · '));
+  });
+
+  /* DUN DUN DUUUN. Three stabs: onsets (at 0.3) at 0, 0.42 and 0.84 s within 20 ms — each short stab is silent from 0.3 s, its
+     timpani gone by 0.38, so 0.12 s of quiet comes before the next. ON D, THEN C♯: over the first stab (0.05–0.28 s) the strongest
+     sine within 2 Hz of D3 (146.83) holds over three times the share of C♯3's (138.59, 8.2 Hz under it — about two bins of that
+     window), and over the last (1.0–1.6 s) the other way round (its 8 Hz tremolo puts a sideband at C♯3 + 8, under a tenth of the
+     note). HELD: 1.7–1.9 s still sounds (over a tenth of the loudest 50 ms), while 0.33–0.40 s, between the first two, is quiet
+     (under a tenth). */
+  test('966 Music cues Dun dun duuun - three stabs at 0, 0.42 and 0.84 s, the first two on D and the last, held, a semitone down on C sharp', { item: '966', budgetMs: 60000 }, async function () {
+    folNeedSfx966('The Music cues pack (#966)', [cueSfx966[1]]);
+    // onsets before 0.9 s only: the held stab's 8 Hz tremolo can dip under the threshold and rise again from ~0.93 s on, which is a tremble, not a stab
+    const bad = [], d = await takeSfx966('cue-dramatic'), on = onsetsSfx966(d, 0.3).filter(t => t < 0.9);
+    if (on.length !== 3 || on.some((t, i) => Math.abs(t - 0.42 * i) > 0.02)) bad.push('the stabs start at ' + on.map(t => t.toFixed(3)).join(', ') + ' s - want 0, 0.42 and 0.84');
+    const d1 = folToneSfx966(d, 0.05, 0.28, 146.83, 2), c1 = folToneSfx966(d, 0.05, 0.28, 138.59, 2);
+    const d3 = folToneSfx966(d, 1.0, 1.6, 146.83, 2), c3 = folToneSfx966(d, 1.0, 1.6, 138.59, 2);
+    if (!(d1 > 3 * c1)) bad.push('the first stab is not on D (D3 ' + d1.toFixed(4) + ', C-sharp3 ' + c1.toFixed(4) + ')');
+    if (!(c3 > 3 * d3)) bad.push('the last stab is not a semitone down on C sharp (C-sharp3 ' + c3.toFixed(4) + ', D3 ' + d3.toFixed(4) + ')');
+    const top = Math.max.apply(null, folFramesSfx966(d, 0, 2.6, 0.05).concat([0]));
+    if (!(rmsSfx966(d, 1.7, 1.9) > 0.1 * top)) bad.push('the last stab is not held: RMS ' + rmsSfx966(d, 1.7, 1.9).toFixed(4) + ' at 1.7–1.9 s against the loudest 50 ms ' + top.toFixed(4));
+    if (!(rmsSfx966(d, 0.33, 0.4) < 0.1 * top)) bad.push('it does not go quiet between the first two stabs: RMS ' + rmsSfx966(d, 0.33, 0.4).toFixed(4));
+    if (bad.length) throw new Error('Dun dun duuun: ' + bad.join(' · '));
+  });
+
+  /* DREAM HARP. Eleven plucks 65 ms apart; for its first 60 ms only the first sounds, so autocorrelation reads its note: C4 (261.63)
+     going up, C6 (1046.5) coming down, C5 at +12 st. UP RISES: the RMS frequency (brightSfx966) of 0.5–0.7 s — the top notes, with
+     the low ones dying under them — over 1.6 times that of 0.01–0.2 s (reasoned ~2.3); DOWN the other way. IT RINGS ON after the
+     sweep (0.9–1.1 s over 0.01 RMS) and dies away (quieter than 0.5–0.7 s). */
+  test('966 Music cues Dream harp - eleven plucks sweeping up two octaves from C4 (brighter at the end than the start), Down sweeping from C6 the other way, Pitch moving the whole sweep, and the strings ringing on after it', { item: '966', budgetMs: 60000 }, async function () {
+    folNeedSfx966('The Music cues pack (#966)', [cueSfx966[2]]);
+    const bad = [], up = await takeSfx966('cue-harp'), down = await takeSfx966('cue-harp', { direction: 'down' }), hi = await takeSfx966('cue-harp', { pitch: 12 });
+    const f0 = pitchSfx966(up, 0.008, 0.06, 200, 330), f1 = pitchSfx966(down, 0.008, 0.06, 800, 1300), fh = pitchSfx966(hi, 0.008, 0.06, 420, 650);
+    if (!(Math.abs(f0 / 261.63 - 1) < 0.02)) bad.push('going up it starts on ' + f0.toFixed(1) + ' Hz, not C4 (261.63)');
+    if (!(Math.abs(f1 / 1046.5 - 1) < 0.02)) bad.push('coming down it starts on ' + f1.toFixed(1) + ' Hz, not C6 (1046.5)');
+    if (!(Math.abs(fh / 523.25 - 1) < 0.02)) bad.push('at +12 st it starts on ' + fh.toFixed(1) + ' Hz, not C5 (523.25)');
+    const bu0 = brightSfx966(up, 0.01, 0.2), bu1 = brightSfx966(up, 0.5, 0.7), bd0 = brightSfx966(down, 0.01, 0.2), bd1 = brightSfx966(down, 0.5, 0.7);
+    if (!(bu1 > 1.6 * bu0)) bad.push('Up does not rise: ' + bu0.toFixed(0) + ' Hz at the start, ' + bu1.toFixed(0) + ' at 0.5–0.7 s');
+    if (!(bd1 < bd0 / 1.6)) bad.push('Down does not fall: ' + bd0.toFixed(0) + ' Hz at the start, ' + bd1.toFixed(0) + ' at 0.5–0.7 s');
+    const ring = rmsSfx966(up, 0.9, 1.1);
+    if (!(ring > 0.01 && ring < rmsSfx966(up, 0.5, 0.7))) bad.push('after the sweep the strings do not ring on and die away (RMS ' + ring.toFixed(4) + ' at 0.9–1.1 s, ' + rmsSfx966(up, 0.5, 0.7).toFixed(4) + ' at 0.5–0.7 s)');
+    if (bad.length) throw new Error('Dream harp: ' + bad.join(' · '));
+  });
+
+  /* SUSPENSE STING. IT HITS HARD: the first 0.12 s (the cluster at full, the boom just struck) over 2.5 times the RMS of 0.6–1.2 s
+     (the shiver: the cluster at ~a third, the boom nearly gone; reasoned ~3x. MEASURED 11 Dec in the #1175 run phase, 1280 and 380
+     alike: 0.1789 against 0.0508, 3.52x; the floor was 2x before it was measured). THE CLUSTER: over
+     0.3–0.9 s the strongest sine within 4 Hz of E4 (329.63) and of F4 (349.23) — a semitone, 19.6 Hz apart — each holds over 2 % of
+     the energy, and B♭4 (466.16, the tritone) over 1 % (MEASURED 11 Dec: 0.0247, 0.0293 and 0.0501). THE BOOM: E2's share over
+     0.08–0.4 s over four times its share over 1.6–2.2 s (it is gone by 1.5 s: MEASURED 0.3631 and 0.0000). */
+  test('966 Music cues Suspense sting - it hits hard and falls back to a shiver, a cluster of E4 and F4 a semitone apart with B flat 4 over them, and a low boom on E2 that dies away', { item: '966', budgetMs: 60000 }, async function () {
+    folNeedSfx966('The Music cues pack (#966)', [cueSfx966[3]]);
+    const bad = [], d = await takeSfx966('cue-suspense');
+    const hit = rmsSfx966(d, 0.01, 0.12), after = rmsSfx966(d, 0.6, 1.2);
+    if (!(hit > 2.5 * after)) bad.push('it does not hit hard: RMS ' + hit.toFixed(4) + ' over the first 0.12 s, ' + after.toFixed(4) + ' at 0.6–1.2 s');
+    const e4 = folToneSfx966(d, 0.3, 0.9, 329.63, 4), f4 = folToneSfx966(d, 0.3, 0.9, 349.23, 4), bb4 = folToneSfx966(d, 0.3, 0.9, 466.16, 4);
+    if (!(e4 > 0.02 && f4 > 0.02 && bb4 > 0.01)) bad.push('the cluster is not all there (E4 ' + e4.toFixed(4) + ', F4 ' + f4.toFixed(4) + ', B-flat4 ' + bb4.toFixed(4) + ')');
+    const b0 = folToneSfx966(d, 0.08, 0.4, 82.41, 3), b1 = folToneSfx966(d, 1.6, 2.2, 82.41, 3);
+    if (!(b0 > 4 * b1)) bad.push('the boom does not die away (E2 ' + b0.toFixed(4) + ' early, ' + b1.toFixed(4) + ' late)');
+    if (bad.length) throw new Error('Suspense sting: ' + bad.join(' · '));
+  });
+
+  /* GONG. IT RINGS: 2.8–3.2 s still sounds and is quieter than 0.1–0.5 s (its RMS between 0.002 and 0.5 of it; reasoned ~0.012 —
+     the G2 falls to a thousandth by 5 s). IT BLOOMS: the partial at 4.08 x G2 (400 Hz, which takes 0.35 s to come up) is over 1.5 times
+     as strong at 0.36–0.5 s as at 0.045–0.11 s (after the mallet's 40 ms; reasoned ~3x), each partial 50 Hz from its neighbours. ITS
+     PITCH, by autocorrelation over 1.5–2.5 s where the G2 outlasts the rest, is 98 Hz within 4 %, and 196 at +12 st. */
+  test('966 Music cues Gong - a G2 that rings on for seconds while it fades, its high partials blooming after the strike, and Pitch moving it', { item: '966', budgetMs: 60000 }, async function () {
+    folNeedSfx966('The Music cues pack (#966)', [cueSfx966[4]]);
+    const bad = [], d = await takeSfx966('cue-gong'), up = await takeSfx966('cue-gong', { pitch: 12 });
+    const early = rmsSfx966(d, 0.1, 0.5), late = rmsSfx966(d, 2.8, 3.2);
+    if (!(late > 0.002 * early && late < 0.5 * early)) bad.push('it does not ring on and fade: RMS ' + late.toFixed(5) + ' at 2.8–3.2 s against ' + early.toFixed(4) + ' at 0.1–0.5 s');
+    const b0 = toneSfx966(d, 0.045, 0.11, 98 * 4.08), b1 = toneSfx966(d, 0.36, 0.5, 98 * 4.08);
+    if (!(b1 > 1.5 * b0)) bad.push('the high partials do not bloom after the strike (400 Hz: ' + b0.toFixed(4) + ' at first, ' + b1.toFixed(4) + ' at 0.36–0.5 s)');
+    const p0 = pitchSfx966(d, 1.5, 2.5, 70, 130), p1 = pitchSfx966(up, 1.5, 2.5, 140, 260);
+    if (!(Math.abs(p0 / 98 - 1) < 0.04)) bad.push('it rings at ' + p0.toFixed(1) + ' Hz, not G2 (98)');
+    if (!(Math.abs(p1 / 196 - 1) < 0.04)) bad.push('at +12 st it rings at ' + p1.toFixed(1) + ' Hz, not 196');
+    if (bad.length) throw new Error('Gong: ' + bad.join(' · '));
+  });
+
+  /* TENSION DRONE. AS LONG AS ASKED: Length 12 renders 12 s (and the tail). STEADY once in: its half-second RMS from 2 to 10 s within
+     2x top to bottom (the A1's slow beat and the breathing lowpass move it; reasoned ~1.8x. MEASURED 11 Dec in the #1175 run phase,
+     1280 and 380 alike: 0.1462 to 0.2188, 1.50x; the bound was 2.5x before it was measured).
+     DARK: over 60 % of its energy through a one-pole low-pass at 300 Hz (reasoned ~0.75, MEASURED 0.85). ON A1: the 55 Hz sine over
+     2–4 s over three times what is at 65 Hz (nothing is: MEASURED 0.1675 and 0.0009), and at +12 st 110 Hz over three times 55. */
+  test('966 Music cues Tension drone - as long as asked (12 s is 12 s), steady once it is in, dark (most of its energy under 300 Hz) and on an A1 (55 Hz), and Pitch moving it', { item: '966', budgetMs: 90000 }, async function () {
+    folNeedSfx966('The Music cues pack (#966)', [cueSfx966[5]]);
+    const bad = [], d = await takeSfx966('cue-drone', { length: 12 });
+    if (Math.abs(d.length / 44100 - 12.05) > 0.001) bad.push('Length 12 renders ' + (d.length / 44100).toFixed(3) + ' s, not 12 and the tail');
+    const fr = folFramesSfx966(d, 2, 10, 0.5), mx = Math.max.apply(null, fr.concat([0])), mn = Math.min.apply(null, fr.concat([Infinity]));
+    if (!(mn > 0 && mx / mn < 2)) bad.push('it is not steady from 2 s to 10 s: its half-second RMS runs ' + mn.toFixed(4) + ' to ' + mx.toFixed(4));
+    const low = folLowSfx966(d, 2, 6, 300);
+    if (!(low > 0.6)) bad.push('it is not dark: only ' + (low * 100).toFixed(0) + ' % of its energy is under 300 Hz');
+    const a1 = toneSfx966(d, 2, 4, 55), off = toneSfx966(d, 2, 4, 65);
+    if (!(a1 > 3 * off)) bad.push('it is not on A1: 55 Hz reads ' + a1.toFixed(4) + ', 65 Hz ' + off.toFixed(4));
+    const u = await takeSfx966('cue-drone', { pitch: 12 });
+    if (!(toneSfx966(u, 2, 4, 110) > 3 * toneSfx966(u, 2, 4, 55))) bad.push('at +12 st the drone is not an octave up (110 Hz ' + toneSfx966(u, 2, 4, 110).toFixed(4) + ', 55 Hz ' + toneSfx966(u, 2, 4, 55).toFixed(4) + ')');
+    if (bad.length) throw new Error('Tension drone: ' + bad.join(' · '));
+  });
+
+  /* ON THE SHEET (LAND-LIST §B7's rule: rows at least 32 px tall on the phone). The pack adds six ordinary rows (▶, name, length, ★,
+     Add) under a Music cues heading, in order. NEEDS A DOM: judged in Chrome at the suite's widths (900 and 380). */
+  test('966 Music cues on the sound sheet - a Music cues heading holding its six rows in order, each row at least 32 px tall at this width with its play button and Add', { item: '966', budgetMs: 60000 }, async function () {
+    /* isolation, as the Foley sheet test's (20 Oct, after hunt/966-new was written): it leaves Home shut — isoKeep puts back what
+       it found, in its own finally */
+    const _isoK = isoKeep(); try {
+    folNeedSfx966('The Music cues pack (#966)', cueSfx966);
+    if (FM.home && FM.home.isOpen && FM.home.isOpen()) FM.home.close();
+    FM.sfx.open(); await sleep(400);
+    try {
+      const bad = [], heads = [].slice.call(document.querySelectorAll('.sfx-cat')), head = heads.filter(h => h.textContent.trim() === 'Music cues')[0];
+      if (!head) throw new Error('the sheet has no Music cues heading (its headings: ' + heads.map(h => h.textContent.trim()).join(', ') + ')');
+      const rows = [];
+      for (let n = head.nextElementSibling; n && !n.classList.contains('sfx-cat'); n = n.nextElementSibling) if (n.classList.contains('sfx-row')) rows.push(n);
+      const ids = rows.map(r => ((r.querySelector('.sfx-star') || {}).dataset || {}).sfxid), want = cueSfx966.map(s => s[0]);
+      if (JSON.stringify(ids) !== JSON.stringify(want)) bad.push('the Music cues heading holds ' + _nq966(ids) + ' - want ' + _nq966(want));
+      rows.forEach(r => {
+        const h = r.getBoundingClientRect().height, nm = (r.querySelector('.sfx-name') || {}).textContent;
+        if (!(h >= 32)) bad.push('the ' + nm + ' row is ' + h.toFixed(1) + ' px tall - want 32 or more');
+        if (!r.querySelector('.sfx-play') || !r.querySelector('.sfx-add')) bad.push('the ' + nm + ' row has no play button or no Add');
+      });
+      if (bad.length) throw new Error('Music cues on the sheet at ' + window.innerWidth + ' px: ' + bad.join(' · '));
+    } finally {
+      try { FM.sfx.stopPreview(); FM.sfx.close(); } catch (e) {}
+      await sleep(150);
+    }
+    } finally { _isoK.put(); }
+  });
+
+  /* THE LAST GROUP IN THE LIST (v18.81's own pictures, 12 Dec). The six cues come after every other sound, and two rows of pads are too few
+     for their heading to reach the list's top on any of these screens: the chip he tapped gave its light a frame later to the group above
+     (Foley), and the dock, which opens with his first tap on a sound, covered the pad it opened for. js/sfx.js jump, inView, padInSight. */
+  test('966 Music cues are the last sounds in the list: on a 390 × 844 and a 440 × 956 phone and at 1280 × 800 and 1440 × 900, under the new look, a tap on their chip lights it and no other, the first tap on Gong there leaves Gong whole above the dock it opens with the chip still lit, Gong and the lit chip clear of the fades at their edges, the list scrolled back to its top lights its first group, and Gong made a favourite stays in sight under its own heading (CONTROL: at each size the heading stops short of the list’s top, where the group above used to take the light)', { item: '966', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), FAV = 'fm.sfx.fav', fav0 = localStorage.getItem(FAV), KEY = 'Music cues';
+    const beat = async function () { document.getAnimations().forEach(function (a) { try { const t = a.effect && a.effect.getComputedTiming(); if (t && t.endTime !== Infinity) a.finish(); } catch (e) {} }); await sleep(120); };
+    const sheet = function () { return document.getElementById('msx-sheet'); };
+    const lit = function () { return Array.from(sheet().querySelectorAll('.msx-chip.on, .msx-rl.on')).filter(A.seen).map(function (b) { return b.dataset.key; }).join(' and ') || 'nothing'; };
+    const gong = function () { return Array.from(sheet().querySelectorAll('.msx-pad')).find(function (p) { return p.dataset.key === KEY + ':cue-gong'; }); };
+    const hid = function () { const l = sheet().querySelector('.msx-list').getBoundingClientRect(), r = gong().getBoundingClientRect(); return r.top < l.top - 0.5 || r.bottom > l.bottom + 0.5 ? H.px(r) + ' in a list ' + H.px(l) : ''; };
+    /* the fades: 28 px of the list's and the rail's foot (what their last row keeps under it), the last 12 in 100 of the phone's row of chips */
+    const dim = function () {
+      const S = sheet(), l = S.querySelector('.msx-list').getBoundingClientRect(), g = gong().getBoundingClientRect(), out = [];
+      if (g.bottom > l.bottom - 27.5) out.push('Gong ends ' + (l.bottom - g.bottom).toFixed(1) + ' px from the list’s foot, in its fade');
+      const b = Array.from(S.querySelectorAll('.msx-chip.on, .msx-rl.on')).filter(A.seen)[0], r = b && b.getBoundingClientRect(), o = b && b.parentElement.getBoundingClientRect();
+      if (r && b.classList.contains('msx-rl') && (r.bottom > o.bottom - 27.5 || r.top < o.top - 0.5)) out.push('the lit button of the rail is ' + H.px(r) + ' in a rail ' + H.px(o) + ', out of it or in its fade');
+      if (r && b.classList.contains('msx-chip')) { b.parentElement.scrollLeft = 1e5; const e = b.getBoundingClientRect(); if (e.right > o.left + o.width * 0.88 + 0.5) out.push('at the end of its row the chip ends at ' + e.right.toFixed(1) + ', in the fade from ' + (o.left + o.width * 0.88).toFixed(1)); }
+      return out.join(' and ');
+    };
+    const tapChip = async function () { Array.from(sheet().querySelectorAll('.msx-chip, .msx-rl')).filter(A.seen).find(function (b) { return b.dataset.key === KEY; }).click(); await beat(); };
+    const tapGong = async function () { gong().click(); FM.sfx.stopPreview(); await beat(); };
+    try {
+      try { localStorage.removeItem(FAV); } catch (e) {}
+      for (const size of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          FM.sfx.open(); await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await beat();
+          const who = size[0] + ' × ' + size[1] + ': ', S = sheet(), list = S && S.querySelector('.msx-list');
+          if (!list || !gong()) throw new Error('setup: no sheet of pads with a Gong at ' + size[0] + ' × ' + size[1]);
+          await tapChip();
+          const sec = Array.from(list.querySelectorAll('.msx-sec')).find(function (n) { return n.dataset.key === KEY; }), short = sec.getBoundingClientRect().top - list.getBoundingClientRect().top;
+          if (!(short > 8)) throw new Error('CONTROL: at ' + size[0] + ' × ' + size[1] + ' the Music cues heading reaches the list’s top (' + short.toFixed(1) + ' px under it), so the old rule lights it too and this proves nothing');
+          if (lit() !== KEY) bad.push(who + 'a tap on Music cues lights ' + lit());
+          await tapGong();
+          if (!A.seen(S.querySelector('.msx-dock'))) bad.push(who + 'a tap on Gong opens no dock');
+          if (hid()) bad.push(who + 'the dock hides the Gong he tapped, ' + hid());
+          if (lit() !== KEY) bad.push(who + 'with Gong chosen there the group lit is ' + lit());
+          if (dim()) bad.push(who + 'with Gong chosen there ' + dim());
+          if (size[0] === 1280) {
+            const star = S.querySelector('.msx-star');
+            star.click(); await beat(); await tapChip(); await tapGong();
+            if (hid()) bad.push(who + 'with Gong a favourite, a tap on its pad under Music cues takes the list away from it, ' + hid());
+            star.click(); await beat();
+          }
+          list.scrollTop = 0; await beat();
+          const first = list.querySelector('.msx-sec').dataset.key;
+          if (lit() !== first) bad.push(who + 'scrolled back to its top the list lights ' + lit() + ', not ' + first);
+          A.shut(); await sleep(150);
+        });
+      }
+    } finally {
+      try { if (fav0 == null) localStorage.removeItem(FAV); else localStorage.setItem(FAV, fav0); } catch (e) {}
+      A.shut(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* NOTHING THAT WAS THERE MOVED. The two new effect types are registered LAST, after Auto Grade — the newest before #1175 (as on
+     v17.59), still where it was — so every older effect keeps its place (E1's first-205 check and the NEW-row tests hold the rest);
+     the six cues come after every older sound (Ka-ching, the last before #1175), in a category of their own after Foley, so every
+     older row and heading stays put. No existing kernel, recipe or default was edited: the 482 goldens ('482 … byte for byte') and
+     709 / 562 / 986 C10 hold the older pictures and sounds as they were. */
+  test('966 new adds and moves nothing: Bokeh Lights and ASCII Art are registered last, after Auto Grade where it was, and the six Music cues come after every sound that was there, in a category of their own after Foley', { item: '966' }, function () {
+    if (!FM.fxRegistry.get('bokeh') || !FM.fxRegistry.get('asciiart')) throw new Error('Bokeh Lights or ASCII Art is not built (no registry entry for bokeh / asciiart)');
+    folNeedSfx966('The Music cues pack (#966)', cueSfx966);
+    const bad = [], types = FM.fxRegistry.all().map(e => e.type);
+    if (types.slice(-3).join() !== 'autograde,bokeh,asciiart') bad.push('the last three effects are ' + types.slice(-3).join(', ') + ' - want autograde, bokeh, asciiart');
+    const ids = FM.sfx.list().map(s => s.id), at = ids.indexOf('foley-kaching');
+    if (at < 0 || ids.slice(at + 1).join() !== cueSfx966.map(s => s[0]).join()) bad.push('after Ka-ching the sounds are ' + ids.slice(at + 1).join(', ') + ' - want the six cues and nothing else');
+    const cats = FM.sfx.categories();
+    if (cats.slice(-2).join() !== 'Foley,Music cues') bad.push('the last two sound categories are ' + cats.slice(-2).join(', ') + ' - want Foley, Music cues');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 966 new ──
+
+  // ── 966 storage (the #1175 storage review, 11 Dec) ──
+  /* ═══ #1175's STORAGE REVIEW OF THE PORT (11 Dec, read-only, on land/fx1175 28f1fefa1): what the tests above did not cover. Every
+   * colour the load sanitiser keeps must draw as that colour (the one LOW it found, fixed in js/compositor.js cssHex1175); the
+   * sanitiser on bad, out-of-range and keyframed values of the new keys; the new effects through a shared session's diff and host
+   * (kitchen921 takes its effects from the first 205 on purpose, its own note says why, so these add the two by hand); Duplicate,
+   * Copy and Paste, Undo and Redo; presets; an export; and a Music cue's Add through to IndexedDB and back. Written in a code phase
+   * with no browser: the #1175 run phase (11 Dec) ran them and measured the one bound that was marked TODO (the export's). Each fails on main (64fca41f8, v18.77) on
+   * its first line, by naming what is missing. Failure messages are quote-free, as above (_nq966). ═══ */
+  // a value as text with every object's keys sorted, so two copies compare equal whatever order their keys were written in
+  const _st966 = v => JSON.stringify(v, (k, x) => (x && typeof x === 'object' && !Array.isArray(x)) ? Object.keys(x).sort().reduce((o, q) => { o[q] = x[q]; return o; }, {}) : x);
+  // what an effect IS, to compare two copies of it: its type, whether it is on, and its params (no uid, no UI state)
+  const _look966 = f => f ? { type: f.type, enabled: f.enabled !== false, params: f.params } : null;
+  const _cl966 = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+  // an effect with every keyframe of its params dt seconds later: what a preset applied at dt, or a look on a clip starting at dt, lands
+  const _later966 = (f, dt) => { const c = _cl966(f); Object.keys(c.params || {}).forEach(k => { const v = c.params[k]; if (v && typeof v === 'object' && Array.isArray(v.kf)) v.kf.forEach(q => { q.t += dt; }); }); return c; };
+
+  /* THE COLOURS (the review's LOW). safeColor keeps a colour's name, #rgb / #rgba / #rrggbb / #rrggbbaa, rgb() / rgba() / hsl() /
+     hsla() and any short word (it cannot know every name), and a file, a preset or a collab peer can carry any of them; the first
+     build drew only #rgb and #rrggbb and fell back to the default for the rest, so the inspector showed one colour and the picture
+     another. Each colour below goes through the load sanitiser first (so it is one a saved project really carries), then is drawn:
+     one Bokeh light with both its colours set to it (so the light is that colour whatever its mix), Normal, Softness 0, read at its
+     middle; and ASCII Art in One colour on Solid over an even grey 242 (every 12 x 16 cell an @: the first cell's pixel (2, 0) is ink,
+     (11, 0) the gap), its Text colour and its Background colour each in turn. The keyframed one is a name on a key after t, so at
+     t = 0.5 it reads as that name. A canvas may round hsl()'s half levels either way, so each channel is read within 3. */
+  test('966 storage · every colour the load sanitiser keeps is the colour Bokeh Lights and ASCII Art draw: a colour’s name, #rrggbbaa, #rgba, rgb(), hsl() and a keyframed name are kept by a load and drawn as that colour (their own alpha is not drawn: Opacity and Mix set the strength), and a word the sanitiser keeps that no canvas reads as a colour draws the default (CONTROL)', { item: '966', budgetMs: 30000 }, function () {
+    _bkNeed(); _asNeed();
+    const bad = [], W = 400, H = 400;
+    const CASES = [['red', [255, 0, 0]], ['#00ff0080', [0, 255, 0]], ['#00f8', [0, 0, 255]], ['rgb(255, 128, 0)', [255, 128, 0]], ['hsl(180, 100%, 25%)', [0, 128, 128]],
+      [{ kf: [{ t: 2, v: 'red', e: 'linear' }, { t: 3, v: '#0000ff', e: 'linear' }] }, [255, 0, 0]]];
+    const near = (px, want) => !!px && [0, 1, 2].every(i => Math.abs(px[i] - want[i]) <= 3);
+    const rgb = px => px ? Array.prototype.slice.call(px, 0, 3).join(', ') : 'nothing';
+    // the colour as a load hands it on: both effects, both colour keys set to it, through the load sanitiser
+    const loaded = v => {
+      const lay = [{ id: 'lst966c', type: 'shape', shape: 'rect', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+        effects: [_986fx('bokeh', { color: _cl966(v), color2: _cl966(v) }), _986fx('asciiart', { color: _cl966(v), color2: _cl966(v) })] }];
+      FM.storage._sanitizeLayers(lay);
+      const fx = lay[0].effects || [], bk = fx.filter(f => f && f.type === 'bokeh')[0], as = fx.filter(f => f && f.type === 'asciiart')[0];
+      [['Bokeh Lights', bk], ['ASCII Art', as]].forEach(([nm, f]) => ['color', 'color2'].forEach(k => {
+        if (!f || _st966(f.params[k]) !== _st966(v)) bad.push('setup: a load turns the ' + nm + ' ' + k + ' ' + _nq966(v) + ' into ' + (f ? _nq966(f.params[k]) : 'no effect at all') + ', so it is not a colour a project carries');
+      }));
+      return { bk: bk ? bk.params : {}, as: as ? as.params : {} };
+    };
+    // one light 60 px across, Normal at Softness 0 and full Opacity, still; its Seed puts it whole inside the frame
+    const ONE = { count: 1, sizemin: 60, sizemax: 60, soft: 0, blend: 2, opacity: 100, twinkle: 0, drift: 0, colormode: 0 };
+    const seed = _bkSeed(ONE, 0.5, 40, 360), L = _bkL(Object.assign({}, ONE, { seed: seed }), 0.5)[0];
+    const light = (c1, c2) => _bkPx(_bkRun(Object.assign({}, ONE, { seed: seed, color: c1, color2: c2 }), 0.5), W, H, L.x, L.y);
+    // ASCII Art in One colour on Solid over even grey 242 on a 48 x 32 plate at size 12: (2, 0) is ink, (11, 0) the gap
+    const GREY = () => [242, 242, 242];
+    const ascii = (tc, bc) => {
+      const d = _asRun({ charset: 0, colormode: 1, bgmode: 0, contrast: 100, invert: 0, cell: 12, mix: 100, color: tc, color2: bc }, 48, 32, GREY, 0.5, 1);
+      return { ink: _bkPx(d, 48, 32, 2, 0), gap: _bkPx(d, 48, 32, 11, 0) };
+    };
+    CASES.forEach(([v, want]) => {
+      const c = loaded(v), name = _nq966(v);
+      const px = light(c.bk.color, c.bk.color2);
+      if (!near(px, want)) bad.push('Bokeh Lights draws the stored colour ' + name + ' as ' + rgb(px) + ', not ' + want.join(', '));
+      else if (!(px[3] > 100)) bad.push('CONTROL: the light drawn in ' + name + ' is almost clear (alpha ' + px[3] + '), so its colour was read off nothing');
+      const t = ascii(c.as.color, '#000000'), b = ascii('#ffffff', c.as.color2);
+      if (!near(t.ink, want)) bad.push('ASCII Art draws the stored Text colour ' + name + ' as ' + rgb(t.ink) + ', not ' + want.join(', '));
+      if (!near(b.gap, want)) bad.push('ASCII Art draws the stored Background colour ' + name + ' as ' + rgb(b.gap) + ', not ' + want.join(', '));
+    });
+    // CONTROL: safeColor keeps zzz as a name it cannot check, and no canvas reads it, so each key draws its own default
+    const z = loaded('zzz');
+    const z1 = light(z.bk.color, '#ffd27a'), z2 = light('#ff8fb1', z.bk.color2), za = ascii(z.as.color, z.as.color2);
+    if (!near(z1, [255, 210, 122])) bad.push('CONTROL: a Light colour no canvas reads (zzz) draws ' + rgb(z1) + ', not the default 255, 210, 122');
+    if (!near(z2, [255, 143, 177])) bad.push('CONTROL: a Second colour no canvas reads (zzz) draws ' + rgb(z2) + ', not the default 255, 143, 177');
+    if (!near(za.ink, [60, 255, 110])) bad.push('CONTROL: a Text colour no canvas reads (zzz) draws ' + rgb(za.ink) + ', not the default 60, 255, 110');
+    if (!near(za.gap, [0, 0, 0])) bad.push('CONTROL: a Background colour no canvas reads (zzz) draws ' + rgb(za.gap) + ', not the default black');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE SANITISER ON THE NEW KEYS. What a hand-edited file, an older build or a hostile import can carry, key by key, and what a load
+     makes of it (storage.js safeFxParam): a number outside its slider is clamped to it; a choice not on offer, a value that is not a
+     number and a colour that is not one are LEFT OUT, so the kernel draws its default (shown by drawing: the repaired effect draws
+     exactly what it draws with those defaults spelled out, and a choice spelled otherwise draws differently); a numeric string is
+     read as its number; keyframes keep their good keys with values clamped, lose the ones with no time or no value, and an ease that
+     is not one (toString) is linear; a key the effect does not have is dropped. A second load changes nothing (a fixed point). */
+  test('966 storage · a load repairs every new key of Bokeh Lights and ASCII Art: a number outside its slider is clamped (Lights 1e6 is 300), a choice not on offer, a non-number and a colour that is not one are left out so the default draws (Shape 7 draws a circle), a numeric string is read, keyframes keep their good keys clamped with an unknown ease made linear, an unknown key is dropped, and a second load changes nothing (CONTROL: a good pair, keyframed and looping, passes whole)', { item: '966', budgetMs: 30000 }, function () {
+    _bkNeed(); _asNeed();
+    const bad = [];
+    const BK_IN = { count: 1e6, sizemin: -50, sizemax: '120', soft: 'lots', shape: 7, angle: Infinity, twinkle: null, speed: NaN, opacity: 250, colormode: 1, blend: -1, place: 1, seed: 1e9,
+      color: 'url(x)', color2: '#00ff0080', glow: 5,
+      drift: { kf: [{ t: 0, v: -30, e: 'easeInOut' }, null, { t: 'x', v: 5, e: 'linear' }, { t: 1, v: 999, e: 'toString' }, { t: 0.5, v: 'abc', e: 'linear' }], loopMode: 'pingpong' } };
+    const BK_WANT = { count: 300, sizemin: 2, sizemax: 120, drift: { kf: [{ t: 0, v: 0, e: 'easeInOut' }, { t: 1, v: 400, e: 'linear' }], loopMode: 'pingpong' }, opacity: 100, colormode: 1, place: 1, seed: 99, color2: '#00ff0080' };
+    const AS_IN = { cell: 1000, charset: 5, rate: { kf: [{ t: 0, v: -5, e: 'linear' }, { t: 2, v: 60, e: 'easeInOut' }] }, contrast: '250', invert: 3, colormode: 'one', bgmode: 2, dim: -40, mix: Infinity,
+      color: '#3cff6e80', color2: 'javascript:alert(1)', font: 'Comic' };
+    const AS_WANT = { cell: 48, rate: { kf: [{ t: 0, v: 0, e: 'linear' }, { t: 2, v: 30, e: 'easeInOut' }] }, contrast: 200, bgmode: 2, dim: 0, color: '#3cff6e80' };
+    const lay = (bk, as) => [{ id: 'lst966s', type: 'shape', shape: 'rect', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+      effects: [{ type: 'bokeh', enabled: true, params: bk, _expanded: true }, { type: 'asciiart', enabled: 'yes', params: as }] }];
+    const load = l => { FM.storage._sanitizeLayers(l); return l; };
+    const pick = (l, type) => ((l[0] && l[0].effects) || []).filter(f => f && f.type === type)[0];
+    const L1 = load(lay(BK_IN, AS_IN)), bk = pick(L1, 'bokeh'), as = pick(L1, 'asciiart');
+    if (!bk || !as) throw new Error('a load drops ' + (!bk ? 'the Bokeh Lights' : 'the ASCII Art') + ' whole over its bad values, where it must repair them');
+    const cmp = (nm, got, want) => {
+      Object.keys(want).forEach(k => { if (_st966(got[k]) !== _st966(want[k])) bad.push(nm + ' ' + k + ' loads as ' + _nq966(got[k]) + ', not ' + _nq966(want[k])); });
+      Object.keys(got).forEach(k => { if (!Object.prototype.hasOwnProperty.call(want, k)) bad.push(nm + ' keeps ' + k + ' = ' + _nq966(got[k]) + ', which a load must leave out'); });
+    };
+    cmp('Bokeh Lights', bk.params, BK_WANT); cmp('ASCII Art', as.params, AS_WANT);
+    if (Object.prototype.hasOwnProperty.call(bk, '_expanded')) bad.push('a load keeps the UI flag _expanded on the Bokeh Lights');
+    if (as.enabled !== true) bad.push('an ASCII Art saved with enabled = yes loads as ' + _nq966(as.enabled) + ', not on');
+    // Lights 1e6 lays out 300 (the seam is the layout the kernel draws)
+    const n = FM._bokehLights(_cl966(bk.params), 0.5, 0, 400, 400).length;
+    if (n !== 300) bad.push('the repaired Lights lays out ' + n + ' lights, not 300');
+    // left out is the default: drawn as it loads, and with every key it lost spelled out at its default, it is the same picture
+    const W = 160, H = 120;
+    const DEF_BK = { soft: 60, shape: 0, angle: -90, twinkle: 30, speed: 1, blend: 0, color: '#ffd27a' }, DEF_AS = { charset: 0, invert: 0, colormode: 0, mix: 100, color2: '#000000' };
+    const bkDraw = over => E1.cfx('bokeh', Object.assign(_cl966(bk.params), over || {}), _b36cv(W, H), W, H, 0.5, 1);
+    const pic = () => E1.frame(W, H, (x, y) => [(x * 3) % 256, (y * 5) % 256, ((x + y) * 2) % 256]);
+    const asDraw = over => E1.px('asciiart', Object.assign(_cl966(as.params), over || {}), W, H, pic(), 0.5);
+    const b0 = bkDraw(), bDef = bkDraw(DEF_BK), bHeart = bkDraw(Object.assign({}, DEF_BK, { shape: 2 }));
+    const a0 = asDraw(), aDef = asDraw(DEF_AS), aBlocks = asDraw(Object.assign({}, DEF_AS, { charset: 1 }));
+    if (E1.maxDiff(b0, bDef) !== 0) bad.push('the repaired Bokeh Lights draws differently from the same one with its lost keys at their defaults (max ' + E1.maxDiff(b0, bDef) + ' levels), so a key left out is not its default');
+    if (E1.maxDiff(a0, aDef) !== 0) bad.push('the repaired ASCII Art draws differently from the same one with its lost keys at their defaults (max ' + E1.maxDiff(a0, aDef) + ' levels)');
+    if (E1.maxDiff(b0, bHeart) === 0) bad.push('CONTROL: a Heart draws the same as the repaired Shape, so the comparison above cannot see a Shape');
+    if (E1.maxDiff(a0, aBlocks) === 0) bad.push('CONTROL: Blocks draws the same as the repaired Characters, so the comparison above cannot see a choice');
+    // a second load is a fixed point
+    const L2 = load(_cl966(L1));
+    if (_st966(L2[0].effects) !== _st966(L1[0].effects)) bad.push('a second load changes the repaired effects again: ' + _nq966(L2[0].effects).slice(0, 240));
+    // CONTROL: a good pair, a keyframed key each and both looping, passes a load whole
+    const GOOD_BK = Object.assign(FM.fxRegistry.makeInstance('bokeh').params, { count: 120, shape: 2, blend: 1, color: 'red', color2: '#00ff0080',
+      drift: { kf: [{ t: 0, v: 10, e: 'linear' }, { t: 2, v: 80, e: 'easeInOut' }], loopMode: 'pingpong' } });
+    const GOOD_AS = Object.assign(FM.fxRegistry.makeInstance('asciiart').params, { charset: 2, rate: 6, color: 'rgb(255, 128, 0)', color2: 'hsl(180, 100%, 25%)',
+      cell: { kf: [{ t: 0, v: 8, e: 'linear' }, { t: 1, v: 24, e: 'linear' }], loopMode: 'cycle' } });
+    const G = load(lay(_cl966(GOOD_BK), _cl966(GOOD_AS))), gb = pick(G, 'bokeh'), ga = pick(G, 'asciiart');
+    if (!gb || _st966(gb.params) !== _st966(GOOD_BK)) bad.push('CONTROL: a good Bokeh Lights loads as ' + _nq966(gb && gb.params).slice(0, 240) + ', not whole');
+    if (!ga || _st966(ga.params) !== _st966(GOOD_AS)) bad.push('CONTROL: a good ASCII Art loads as ' + _nq966(ga && ga.params).slice(0, 240) + ', not whole');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* IN A SHARED SESSION. The kitchen-sink fixture (kitchen921) takes its effects from the first 205 in the registry ON PURPOSE (its own
+     note: a new effect re-rolls every seeded scenario), so the two new effects never reach the 921 diff, host or fuzz tests. Here they
+     are added by uid to twelve of its scenes, on the shape three groups down and on the image, the scene put through the load
+     sanitiser and stamped as a share arms it (convergenceFuzz921's start), then edited the way a person does: Lights, Shape, a colour
+     with alpha and a ping-pong Drift; Binary, Digit changes, an rgb() Background and a keyframed Character size. By seed, one moves to
+     the front of its stack, a second Bokeh Lights is added, or the ASCII Art is removed. */
+  test('966 storage · Bokeh Lights and ASCII Art in a shared session: added by uid to seeded kitchen-sink scenes (whose own effects stop at the first 205), every edit to them diffs to ops the host accepts (validOp) that apply cleanly, reproduce the edit and invert back, the host takes the batch and holds exactly the edited effects in their places, and a load keeps them as they are, twice over (CONTROL: the ops reach both effects)', { item: '966', budgetMs: 60000 }, function () {
+    _bkNeed(); _asNeed();
+    const C = need921('Bokeh Lights and ASCII Art in a shared session'), P = C.path, D = C.diff;
+    const bad = [], nq = s => String(s).replace(/"/g, '\'');
+    let reachBk = 0, reachAs = 0;
+    const find = (layers, uid) => { for (const l of layers || []) for (const f of (l && l.effects) || []) if (f && f.uid === uid) return { l: l, f: f }; return null; };
+    const same = (a, b) => P.canon(_look966(a)) === P.canon(_look966(b));
+    const order = l => (l.effects || []).map(f => f && f.uid).join();
+    for (let seed = 1; seed <= 12; seed++) {
+      const A = kitchen921(seed), tag = seed.toString(36);
+      const uB = 'bk966s' + tag, uA = 'as966s' + tag, uN = 'bk966n' + tag;
+      const shape = A.layers.filter(l => l.type === 'shape')[0], img = A.layers.filter(l => l.type === 'image')[0];
+      if (!shape || !img) throw new Error('setup: kitchen-sink scene ' + seed + ' has no shape or no image to carry the new effects');
+      const bk = _986fx('bokeh', { count: 24, seed: seed }); bk.uid = uB; shape.effects.push(bk);
+      const as = _986fx('asciiart', { cell: 10 }); as.uid = uA; img.effects.push(as);
+      FM.storage._sanitizeLayers(A.layers); P.stampIds(A);
+      const B = jclone921(A), b = find(B.layers, uB), a = find(B.layers, uA);
+      if (!b || !a) { bad.push('seed ' + seed + ': the load that arms a share dropped ' + (!b ? 'the Bokeh Lights' : 'the ASCII Art')); continue; }
+      Object.assign(b.f.params, { count: 77, shape: 2, color: '#ff000080', drift: { kf: [{ t: 0, v: 10, e: 'linear' }, { t: 1.5, v: 90, e: 'easeInOut' }], loopMode: 'pingpong' } });
+      Object.assign(a.f.params, { charset: 2, rate: 6, color2: 'rgb(0, 0, 255)', cell: { kf: [{ t: 0, v: 8, e: 'linear' }, { t: 2, v: 20, e: 'linear' }] } });
+      if (seed % 4 === 1) { b.l.effects.splice(b.l.effects.indexOf(b.f), 1); b.l.effects.unshift(b.f); }
+      else if (seed % 4 === 2) { const nw = _986fx('bokeh', { count: 5, colormode: 1, place: 0 }); nw.uid = uN; a.l.effects.push(nw); }
+      else if (seed % 4 === 3) a.l.effects.splice(a.l.effects.indexOf(a.f), 1);
+      P.stampIds(B);
+      const base = jclone921(A), res = D.diffDoc(base, B);
+      if (!res.ops.length) { bad.push('seed ' + seed + ': editing the two effects diffed to no ops at all'); continue; }
+      res.ops.forEach(op => {
+        const s = JSON.stringify(op);
+        if (s.indexOf(uB) >= 0 || s.indexOf(uN) >= 0) reachBk++;
+        if (s.indexOf(uA) >= 0) reachAs++;
+        const why = C.Host.validOp(op);
+        if (why) bad.push('seed ' + seed + ': the host refuses the op ' + _nq966(op).slice(0, 160) + ' (' + nq(why) + ')');
+      });
+      let broke = false;
+      res.ops.forEach((op, i) => { const r = D.apply(base, op); if (r === 'bad' || r === 'gone') { broke = true; bad.push('seed ' + seed + ': op ' + i + ' (' + op.o + ') came back ' + r + ', so the diff emitted an op its own apply cannot run'); } });
+      if (!broke) {
+        if (P.canon(base) !== P.canon(B)) bad.push('seed ' + seed + ': applying the diff did not reproduce the edit, first difference at ' + nq(firstDiffPath921(base, B)));
+        D.invertStep(res).forEach((op, i) => { if (D.apply(base, op) === 'bad') bad.push('seed ' + seed + ': inverse op ' + i + ' (' + op.o + ') is malformed'); });
+        if (P.canon(base) !== P.canon(A)) bad.push('seed ' + seed + ': the step inverse did not get back to the scene before the edit, first difference at ' + nq(firstDiffPath921(base, A)));
+      }
+      const host = C.Host({ base: jclone921(A), invariants: invariants921(), epoch: 'e966s' + tag });
+      host.join('g1', { role: 'editor' });
+      const ack = host.receive('g1', { cid: 1, bs: 0, ops: res.ops }).ack;
+      if (ack.rej.length) bad.push('seed ' + seed + ': the host refused ' + ack.rej.length + ' of ' + res.ops.length + ' ops (' + _nq966(ack.rej).slice(0, 200) + ')');
+      // the edited scene loaded, and loaded again
+      const S1 = jclone921(B.layers); FM.storage._sanitizeLayers(S1);
+      const S2 = jclone921(S1); FM.storage._sanitizeLayers(S2);
+      [uB, uA, uN].forEach(u => {
+        const want = find(B.layers, u), got = find(host.base.layers, u), l1 = find(S1, u), l2 = find(S2, u);
+        if (!want) { if (got) bad.push('seed ' + seed + ': the host still holds ' + u + ', which the edit removed'); return; }
+        if (!got) bad.push('seed ' + seed + ': the host lost ' + u);
+        else if (!same(got.f, want.f)) bad.push('seed ' + seed + ': the host holds ' + u + ' as ' + _nq966(_look966(got.f)).slice(0, 220) + ', not as edited ' + _nq966(_look966(want.f)).slice(0, 220));
+        else if (got.l.id !== want.l.id || order(got.l) !== order(want.l)) bad.push('seed ' + seed + ': the host holds ' + u + ' elsewhere (' + order(got.l) + ' on ' + got.l.id + ', not ' + order(want.l) + ' on ' + want.l.id + ')');
+        if (!l1 || !same(l1.f, want.f)) bad.push('seed ' + seed + ': a load turns ' + u + ' into ' + _nq966(_look966(l1 && l1.f)).slice(0, 220));
+        else if (!l2 || !same(l2.f, l1.f)) bad.push('seed ' + seed + ': a second load changes ' + u + ' again');
+      });
+    }
+    if (!reachBk || !reachAs) bad.push('CONTROL: over twelve scenes no op reached ' + (!reachBk ? 'a Bokeh Lights' : 'the ASCII Art') + ', so nothing above measured the new effects');
+    if (bad.length) throw new Error(bad.slice(0, 12).join(' · ') + (bad.length > 12 ? ' · and ' + (bad.length - 12) + ' more' : ''));
+  });
+
+  /* DUPLICATE, COPY AND PASTE, UNDO AND REDO. A shape carrying both (Drift and Character size keyframed and ping-ponging, every colour a
+     kind the sanitiser keeps) through the app's own Duplicate, Copy and Paste, Delete then Undo and Redo, and an edit undone and
+     redone. Undo and Redo restore through the load sanitiser (js/history.js restore), so each of those steps is a load too. Every copy
+     is compared, type, on or off and every param, with the layer as it was made. In the open project, isolated by isoKeep (20 Oct:
+     the layers, the selection, the history and Home put back), the clipboard and the playhead put back here. */
+  test('966 storage · a layer carrying Bokeh Lights and ASCII Art (keyframed, ping-ponging, in colours a canvas reads) keeps both exactly through Duplicate, Copy and Paste, Delete then Undo and Redo, and an edit undone and redone (CONTROL: each copy holds its own effects, not the original’s objects)', { item: '966', budgetMs: 60000 }, async function () {
+    _bkNeed(); _asNeed();
+    const K = isoKeep(), clip0 = FM.clipboard, time0 = FM.time, bad = [];
+    try {
+      if (FM.home && FM.home.isOpen && FM.home.isOpen()) FM.home.close();
+      await sleep(60);
+      const L = FM.makeLayer('shape', { name: '966 storage carrier', shape: 'rect', x: 160, y: 120, shapeW: 200, shapeH: 150, fill: '#4060a0' });
+      L.start = 0; L.duration = 4;
+      L.effects = [_986fx('bokeh', { count: 60, shape: 1, color: 'red', color2: '#00ff0080', drift: { kf: [{ t: 0, v: 10, e: 'linear' }, { t: 2, v: 120, e: 'easeInOut' }], loopMode: 'pingpong' } }),
+        _986fx('asciiart', { charset: 1, colormode: 1, color: 'rgb(255, 128, 0)', color2: 'hsl(180, 100%, 25%)', cell: { kf: [{ t: 0, v: 8, e: 'linear' }, { t: 1.5, v: 24, e: 'linear' }], loopMode: 'pingpong' } })];
+      const WANT = _st966(L.effects.map(_look966));
+      const look = id => { const l = FM.layerById(FM.scene, id); return l ? _st966((l.effects || []).map(_look966)) : null; };
+      const unq = s => String(s).replace(/"/g, '\'').slice(0, 240);
+      const check = (id, when) => { const got = look(id); if (got === null) bad.push(when + ': the layer is not there'); else if (got !== WANT) bad.push(when + ': its effects are ' + unq(got) + ', not as made'); };
+      // CONTROL: no object (stack, effect, params, keyframed value) shared between two layers' stacks
+      const own = (x0, y0, when) => {
+        const x = FM.layerById(FM.scene, x0), y = FM.layerById(FM.scene, y0);
+        if (!x || !y || !Array.isArray(x.effects) || !Array.isArray(y.effects)) return;
+        const objs = l => { const o = [l.effects]; l.effects.forEach(f => { if (!f) return; o.push(f, f.params); Object.keys(f.params || {}).forEach(k => { const v = f.params[k]; if (v && typeof v === 'object') o.push(v, v.kf); }); }); return o.filter(Boolean); };
+        const ys = new Set(objs(y));
+        if (objs(x).some(o => ys.has(o))) bad.push('CONTROL: ' + when + ' shares objects with the original, so an edit to one would change both');
+      };
+      FM.scene.layers.unshift(L); FM.scene.selectedId = L.id; FM.scene.selectedIds = [L.id];
+      FM.refreshAll(); FM.history.commit();
+      const id = L.id;
+      check(id, 'made and committed');
+      // Duplicate, its Undo and its Redo
+      const dup = await FM.duplicateLayer(id);
+      if (!dup || dup === id) throw new Error('setup: Duplicate made no copy (it answered ' + _nq966(dup) + ')');
+      check(dup, 'the duplicate'); check(id, 'the original after Duplicate'); own(id, dup, 'the duplicate');
+      FM.history.undo();
+      if (FM.layerById(FM.scene, dup)) bad.push('Undo did not take the duplicate away');
+      check(id, 'the original after Undo of Duplicate');
+      FM.history.redo();
+      check(dup, 'the duplicate after Redo'); check(id, 'the original after Redo of Duplicate');
+      // Copy and Paste, at the playhead, put at 0 so the keys land where they were
+      FM.setTime(0);
+      FM.scene.selectedId = id; FM.scene.selectedIds = [id];
+      const nCopied = FM.copySelection();
+      if (nCopied !== 1) throw new Error('setup: Copy took ' + _nq966(nCopied) + ' layers, not the one selected');
+      await FM.pasteClipboard();
+      const pid = FM.scene.selectedId, pasted = FM.layerById(FM.scene, pid);
+      if (!pasted || pid === id || pid === dup) throw new Error('setup: Paste landed no new layer');
+      if (pasted.start !== 0) bad.push('the pasted layer starts at ' + pasted.start + ' s, not at the playhead (0)');
+      check(pid, 'the pasted copy'); own(id, pid, 'the pasted copy');
+      // Delete the pasted copy, Undo, Redo
+      FM.deleteLayer(pid);
+      if (FM.layerById(FM.scene, pid)) throw new Error('setup: Delete left the pasted layer in place');
+      FM.history.undo();
+      check(pid, 'the pasted copy after Undo of Delete');
+      FM.history.redo();
+      if (FM.layerById(FM.scene, pid)) bad.push('Redo of Delete left the pasted layer in place');
+      // an edit, undone and redone
+      const e = FM.layerById(FM.scene, id);
+      e.effects[0].params.count = 7; e.effects[1].params.color2 = 'red';
+      FM.history.commit();
+      FM.history.undo();
+      check(id, 'the original after Undo of an edit');
+      FM.history.redo();
+      const r = FM.layerById(FM.scene, id);
+      if (!r || r.effects[0].params.count !== 7 || r.effects[1].params.color2 !== 'red') bad.push('Redo of an edit brought back ' + _nq966(r ? [r.effects[0].params.count, r.effects[1].params.color2] : 'no layer') + ', not Lights 7 and a red Background');
+      else {
+        const rest = _cl966(r.effects.map(_look966));
+        rest[0].params.count = 60; rest[1].params.color2 = 'hsl(180, 100%, 25%)';
+        if (_st966(rest) !== WANT) bad.push('Redo of an edit changed more than the edit: ' + _nq966(r.effects.map(_look966)).slice(0, 240));
+      }
+    } finally {
+      FM.clipboard = clip0;
+      try { FM.setTime(time0); } catch (e) {}
+      K.put();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* PRESETS. Each effect saved as an effect preset of its own (FM.effectPresets: capture, save, read back from the store) and
+     applied, at 0 exactly as saved and at 1.5 s with every key 1.5 s later; and a look saved from a layer carrying both
+     (FM.layerPresets: the effects and their animation, from the clip's start) applied to another layer at 0, and to one starting at
+     2 s, through applyTo, the very code Apply runs. Both stores are put back as found. */
+  test('966 storage · a saved preset brings Bokeh Lights and ASCII Art back exactly: each saved as an effect preset and applied lands every value and keyframe as saved (applied at 1.5 s, its keys 1.5 s later), and a look saved from a layer carrying both lands both on another layer (on a clip starting at 2 s, its keys 2 s later) (CONTROL: each preset was really written to its store)', { item: '966', budgetMs: 30000 }, function () {
+    _bkNeed(); _asNeed();
+    const EP = FM.effectPresets, LP = FM.layerPresets;
+    if (!EP || !LP || typeof EP.capture !== 'function' || typeof LP.applyTo !== 'function') throw new Error('setup: FM.effectPresets or FM.layerPresets is not reachable');
+    const K1 = EP._storageKey || 'fm.fx.userpresets', K2 = LP._key || 'fm.layerpresets';
+    let s1 = null, s2 = null;
+    try { s1 = localStorage.getItem(K1); s2 = localStorage.getItem(K2); } catch (e) {}
+    const toast0 = FM.toast, bad = [];
+    const FX = [_986fx('bokeh', { count: 90, shape: 2, blend: 1, color: 'red', color2: '#00ff0080', drift: { kf: [{ t: 0, v: 10, e: 'linear' }, { t: 2, v: 120, e: 'easeInOut' }], loopMode: 'pingpong' } }),
+      _986fx('asciiart', { charset: 2, rate: 6, color: 'rgb(255, 128, 0)', color2: 'hsl(180, 100%, 25%)', cell: { kf: [{ t: 0, v: 8, e: 'linear' }, { t: 1.5, v: 24, e: 'linear' }], loopMode: 'cycle' } })];
+    const say = v => String(_st966(v)).replace(/"/g, '\'').slice(0, 260);
+    try {
+      FM.toast = function () {};
+      FX.forEach(f => {
+        const nm = f.type === 'bokeh' ? 'Bokeh Lights' : 'ASCII Art';
+        const pr = EP.capture(f, '966 storage ' + nm);
+        if (!pr) { bad.push(nm + ' could not be captured as a preset'); return; }
+        if (!EP.save(pr)) { bad.push('saving the ' + nm + ' preset failed'); return; }
+        let raw = [];
+        try { raw = JSON.parse(localStorage.getItem(K1) || '[]'); } catch (e) {}
+        if (!Array.isArray(raw) || !raw.some(p => p && p.id === pr.id)) bad.push('CONTROL: the ' + nm + ' preset is not in ' + K1 + ' after Save');
+        const back = EP.custom().filter(p => p.id === pr.id)[0];
+        if (!back) { bad.push('the saved ' + nm + ' preset does not read back from the store'); return; }
+        const at0 = EP.makeInstance(back, 0), at15 = EP.makeInstance(back, 1.5);
+        if (!at0 || _st966(_look966(at0)) !== _st966(_look966(f))) bad.push(nm + ' applied from its preset lands as ' + say(_look966(at0)) + ', not as saved ' + say(_look966(f)));
+        if (!at15 || _st966(_look966(at15)) !== _st966(_look966(_later966(f, 1.5)))) bad.push(nm + ' applied from its preset at 1.5 s lands as ' + say(_look966(at15)) + ', not with every key 1.5 s later');
+        EP.remove(pr.id);
+      });
+      const src = FM.makeLayer('shape', { name: '966 storage look', shape: 'rect', x: 50, y: 50, shapeW: 40, shapeH: 40, fill: '#808080' });
+      src.start = 0; src.duration = 4; src.effects = FX.map(_cl966);
+      const name = '966 storage look ' + Date.now().toString(36);
+      if (LP.save(name, src) === false) bad.push('saving the look failed');
+      const saved = LP.list().filter(p => p && p.name === name)[0];
+      if (!saved) bad.push('CONTROL: the look is not in ' + K2 + ' after Save');
+      else [[0, 'at 0'], [2, 'on a clip starting at 2 s']].forEach(([t0, when]) => {
+        const dst = FM.makeLayer('shape', { name: '966 storage target', shape: 'rect', x: 60, y: 60, shapeW: 30, shapeH: 30, fill: '#202020' });
+        dst.start = t0; dst.duration = 4; dst.effects = [];
+        LP.applyTo(saved.data, dst);
+        const got = (dst.effects || []).map(_look966), want = FX.map(f => _look966(_later966(f, t0)));
+        if (_st966(got) !== _st966(want)) bad.push('the look applied ' + when + ' lands ' + say(got) + ', not both effects as saved' + (t0 ? ' with their keys ' + t0 + ' s later' : ''));
+      });
+    } finally {
+      FM.toast = toast0;
+      try { if (s1 == null) localStorage.removeItem(K1); else localStorage.setItem(K1, s1); } catch (e) {}
+      try { if (s2 == null) localStorage.removeItem(K2); else localStorage.setItem(K2, s2); } catch (e) {}
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* AN EXPORT. A real MP4 render (FM.exporter.run on the onReady path the suite's other export tests take: the file is handed back,
+     not delivered) of a 160 x 120 project three frames long whose one layer carries both effects: the render must reach its file,
+     its first frame (the poster the ready card shows, drawn from the frame that was encoded) must be the frame the preview draws, and
+     the same project without the effects must export a different first frame (CONTROL). The project's size, length, frame rate,
+     background and layers, and the last export report, are put back. */
+  test('966 storage · a project using Bokeh Lights and ASCII Art exports: a real MP4 render of a small project carrying both reaches its file, and its first frame is the frame the preview draws (CONTROL: without the effects the first frame is a different picture)', { item: '966', budgetMs: 120000 }, async function () {
+    _bkNeed(); _asNeed();
+    if (!FM.exporter || typeof FM.exporter.run !== 'function') throw new Error('setup: FM.exporter.run is not reachable');
+    const K = isoKeep(), P = FM.scene.project, own = k => Object.prototype.hasOwnProperty.call(P, k);
+    const was = { layers: FM.scene.layers, w: P.width, h: P.height, dur: P.duration, fps: P.fps, bg: P.background, hasFps: own('fps'), hasBg: own('background'), toast: FM.toast, rep: null };
+    try { was.rep = localStorage.getItem('fm.lastExportReport'); } catch (e) {}
+    const bad = [], W = 160, H = 120;
+    const fxOn = () => [_986fx('bokeh', { count: 30, sizemin: 16, sizemax: 40, soft: 0, place: 0, twinkle: 0, drift: 0, color: 'red', color2: '#ffff00' }), _986fx('asciiart', { cell: 8 })];
+    const layerWith = fx => { const L = FM.makeLayer('shape', { name: '966 storage export', shape: 'rect', x: W / 2, y: H / 2, shapeW: W, shapeH: H, fill: '#c08040' }); L.start = 0; L.duration = 0.3; L.effects = fx; return L; };
+    const exportOf = async L => {
+      FM.scene.layers = [L];
+      let ready = null;
+      await FM.exporter.run({ fps: 10, scale: 1, name: '966-storage-export', onReady: async r => { ready = r; } });
+      return ready;
+    };
+    const pix = c => { try { return c.getContext('2d').getImageData(0, 0, c.width, c.height).data; } catch (e) { return null; } };
+    try {
+      FM.toast = function () {};
+      P.width = W; P.height = H; P.duration = 0.3; P.fps = 10; P.background = '#000000';
+      const on = await exportOf(layerWith(fxOn())), off = await exportOf(layerWith([]));
+      [['with both effects', on], ['without them', off]].forEach(([what, r]) => {
+        if (!r || !r.blob || !(r.blob.size > 0)) bad.push('the export ' + what + ' never reached its file (' + (r && r.blob ? r.blob.size + ' bytes' : 'no file') + ')');
+      });
+      const a = on && on.poster ? pix(on.poster) : null, b = off && off.poster ? pix(off.poster) : null;
+      if (!a || !b || on.poster.width !== W || on.poster.height !== H) bad.push('the export handed back no ' + W + ' x ' + H + ' first frame to look at (' + (on && on.poster ? on.poster.width + ' x ' + on.poster.height : 'none') + ')');
+      else {
+        const prev = _986shot([layerWith(fxOn())], 0, W, H).d;
+        const nPrev = E1.count(a, prev, 24), nCtl = E1.count(a, b, 24);
+        /* MEASURED 11 Dec in the #1175 run phase, 1280 and 380 alike: 0 pixels off, at most 0 levels (the poster is the very frame
+           that was encoded), against 16406 of the 19200 (85 %) without the effects; the reasoned bound was 2 %. 1 % (192, about two
+           of the 8 px character cells) leaves room for a cell whose shade sits on a step to flip on another machine's canvas. */
+        if (nPrev > W * H * 0.01) bad.push('the exported first frame differs from the preview’s in ' + nPrev + ' of ' + (W * H) + ' pixels (by more than 24 levels)');
+        if (nCtl < W * H * 0.2) bad.push('CONTROL: the first frame with both effects differs from the one without them in only ' + nCtl + ' of ' + (W * H) + ' pixels, so the effects did not reach the file');
+      }
+    } finally {
+      FM.toast = was.toast;
+      FM.scene.layers = was.layers;
+      P.width = was.w; P.height = was.h; P.duration = was.dur;
+      if (was.hasFps) P.fps = was.fps; else delete P.fps;
+      if (was.hasBg) P.background = was.bg; else delete P.background;
+      try { if (was.rep == null) localStorage.removeItem('fm.lastExportReport'); else localStorage.setItem('fm.lastExportReport', was.rep); } catch (e) {}
+      try { if (FM.refreshAll) FM.refreshAll(); if (FM.timeline) FM.timeline.rebuild(); } catch (e) {}
+      K.put();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* A MUSIC CUE'S ADD, THROUGH TO THE DEVICE AND BACK. In a new project: the sound sheet opened, Add pressed on Ta-da (the shortest
+     cue) and the clip it makes waited for; the app's own save must then put its file in IndexedDB (read raw, as the 915 tests read
+     the store), and after another project is opened and this one opened again the clip must be back, the same name and length, with
+     the same file. Both projects are removed, and the project that was open, Home and the media index put back (q915bFinish). */
+  test('966 storage · pressing Add on a Music cue (Ta-da) puts a sound clip in the project whose file the app saves to the device (IndexedDB), and after the project is closed and opened again the clip is back with the same name, length and file', { item: '966', budgetMs: 120000 }, async function () {
+    folNeedSfx966('The Music cues pack (#966)', cueSfx966);
+    const wasOpen = FM.home.isOpen(), orig = FM.projects.currentId(), idx0 = localStorage.getItem('fm.medialib');
+    const made = [], bad = [];
+    const until = async (ok, ms) => { const t0 = Date.now(); while (!(await ok()) && Date.now() - t0 < ms) await sleep(150); return !!(await ok()); };
+    try {
+      if (wasOpen) FM.home.close();
+      await sleep(100);
+      made.push(await FM.projects.create({ name: '966 storage cue', width: 320, height: 240 }));
+      const pid = FM.projects.currentId(), def = FM.sfx.byId('cue-tada');
+      const ids0 = new Set(FM.scene.layers.map(l => l.id)), fresh = () => FM.scene.layers.filter(l => !ids0.has(l.id));
+      await b92Sheet(async function (o) {
+        const row = o.row('cue-tada');
+        attached(row && row.querySelector('.sfx-add'), 'Add on Ta-da').click();
+        if (!(await until(() => fresh().length > 0, 20000))) throw new Error('pressing Add on Ta-da put no clip in the project within 20 s');
+      });
+      const L = fresh()[0], name = FM.sfx.fileName(def).replace(/\.[^.]+$/, '');
+      const rec = FM.media.get(L.id), file = rec && rec.file;
+      if (L.name !== name) bad.push('the clip Add made is called ' + _nq966(L.name) + ', not ' + name);
+      if (!file || !(file.size > 0) || !/^audio\//.test(file.type || '')) bad.push('the clip holds ' + (file ? _nq966(file.type) + ', ' + file.size + ' bytes' : 'no file') + ', not a sound file');
+      if (!(Math.abs(L.duration - (def.dur + 0.05)) < 0.15)) bad.push('the clip is ' + L.duration + ' s long, not Ta-da’s ' + def.dur + ' s and its 0.05 s tail');
+      // the app's own save, waited for, then the store read raw
+      let onDisk = null;
+      await until(async () => {
+        if (FM.storage.settled) await FM.storage.settled();
+        const raw = await q915aRaw(), r = raw[L.id];
+        onDisk = (r && (r.file || (r.ref && raw[r.ref] && raw[r.ref].file))) || null;
+        return !!onDisk;
+      }, 10000);
+      /* nothing on disk ends the test here, named: the reopen below would be stopped by the app's own guard (#1187: a door out asks
+         before it lets go of a clip whose file the disk does not have), a dialog no test answers, so the test would only time out.
+         The #1175 run phase's mutation of the save's write (11 Dec) went red that way, as a 120 s timeout that named nothing. */
+      if (!onDisk) throw new Error(['ten seconds after Add, IndexedDB holds nothing for the clip, so a reload then would lose the sound'].concat(bad).join(' · '));
+      if (file && onDisk.size !== file.size) bad.push('IndexedDB holds ' + onDisk.size + ' bytes for the clip, not its ' + file.size + ' byte file');
+      // closed, and opened again
+      made.push(await FM.projects.create({ name: '966 storage away', width: 320, height: 240 }));
+      if (FM.layerById(FM.scene, L.id)) throw new Error('setup: opening another project left the clip on screen, so the reopen below proves nothing');
+      await FM.projects.open(pid, { confirmed: true });
+      const back = await until(() => { const l = FM.layerById(FM.scene, L.id), m = FM.media.get(L.id); return !!(l && m && m.file); }, 15000);
+      const L2 = FM.layerById(FM.scene, L.id), m2 = FM.media.get(L.id);
+      if (!L2) bad.push('after the project was opened again the clip is gone');
+      else {
+        if (L2.name !== L.name || Math.abs(L2.duration - L.duration) > 1e-6) bad.push('the clip came back as ' + _nq966({ name: L2.name, duration: L2.duration }) + ', not ' + _nq966({ name: L.name, duration: L.duration }));
+        if (!back || !m2 || !m2.file) bad.push('the clip came back with no sound file (after 15 s FM.media holds ' + (m2 ? 'a record with no file' : 'nothing') + ' for it)');
+        else if (file && m2.file.size !== file.size) bad.push('the clip came back with a ' + m2.file.size + ' byte file, not its ' + file.size + ' bytes');
+      }
+    } finally {
+      try { FM.sfx.close(); } catch (e) {}
+      await q915bFinish(made, orig, wasOpen, [], idx0);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE SCHEMA MOVED ONLY BY THE TWO NEW TYPES (the rev-bump review of 11 Dec, a-1). Rev 47 is rev 46 plus Bokeh Lights and ASCII
+     Art: with the two left out of FM.fxRegistry.all() and SCHEMA_REV put back to 46, C.schemaFingerprint() is rev 46's pinned
+     1165714573301265, so nothing else this lane touched (another effect's controls, the sanitiser, the op grammar, the derived
+     writers) moved the rules two builds must agree on. CONTROL: at 46 with the two in, the number is another one, so leaving them
+     out is what matched; and the registry and the revision are put back (the fingerprint after is the one before). */
+  test('966 storage · the sync schema moved only by the two new effects: with Bokeh Lights and ASCII Art left out of the registry list and the schema revision put back to 46, the fingerprint is rev 46’s 1165714573301265 (CONTROL: at 46 with the two in it is another number)', { item: '966', budgetMs: 30000 }, function () {
+    _bkNeed(); _asNeed();
+    const C = need921('the schema fingerprint without the two new effects');
+    const REV46 = 1165714573301265, reg = FM.fxRegistry, all0 = reg.all, rev0 = C.SCHEMA_REV, bad = [];
+    const before = C.schemaFingerprint();
+    if (before === null) throw new Error('schemaFingerprint() could not be computed, so nothing here can be measured');
+    let shown = null, hidden = null;
+    try {
+      C.SCHEMA_REV = 46;
+      shown = C.schemaFingerprint();
+      reg.all = function () { return (all0.apply(reg, arguments) || []).filter(e => e && e.type !== 'bokeh' && e.type !== 'asciiart'); };
+      hidden = C.schemaFingerprint();
+    } finally { reg.all = all0; C.SCHEMA_REV = rev0; }
+    if (hidden !== REV46) bad.push('with the two new effects left out and the revision at 46 the fingerprint is ' + hidden + ', not rev 46’s ' + REV46 + ': something else in the rules moved');
+    if (shown === REV46) bad.push('CONTROL: at 46 with the two new effects in, the fingerprint is already rev 46’s, so leaving them out measured nothing');
+    const after = C.schemaFingerprint();
+    if (after !== before) bad.push('after the check the fingerprint is ' + after + ', not the ' + before + ' it was: the registry list or the revision was not put back');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* A SAVE POINT RESTORED ON A BUILD THAT DOES NOT KNOW BOKEH LIGHTS (the rev-bump review of 11 Dec, a-7). A shared project's save
+     points (collab:ckpt:…) are its whole document as it was, so one taken on this build can hold Bokeh Lights; Earlier versions… on
+     a build without it restores the save point as a new project (duplicateFrom: its layers given new ids through the import
+     sanitiser) and opens it through the load sanitiser. With the two types hidden from the registry, as on such a build: the
+     restore and the open throw nothing, and the new project's stored document and the project as it opens hold both layers and
+     every other effect as saved (types, on or off, every param), only the Bokeh Lights left out. The save point is made as a share
+     holds it (through the load sanitiser and stamped with uids). CONTROL: on this build the same restore keeps the Bokeh Lights, so
+     the hiding is what leaves it out. The registry is put back before the project he had open is opened again. */
+  test('966 storage · a save point holding Bokeh Lights restores on a build that does not know it: Earlier versions makes the project with no error, its document and the project as it opens hold both layers and every other effect as saved, only the Bokeh Lights left out (CONTROL: on this build the same restore keeps it)', { item: '966', budgetMs: 60000 }, async function () {
+    _bkNeed(); _asNeed();
+    const C = need921S3('restoring a save point that holds Bokeh Lights');
+    if (typeof C.ui._restoreCheckpoint !== 'function') throw new Error('FM.collab.ui._restoreCheckpoint is missing, so Earlier versions cannot be driven');
+    const wasOpen = FM.home.isOpen(), orig = FM.projects.currentId(), made = [], bad = [];
+    const reg = FM.fxRegistry, get0 = reg.get, all0 = reg.all, HIDE = { bokeh: 1, asciiart: 1 };
+    const key = 'collab:ckpt:a7s966' + Date.now().toString(36) + ':' + Date.now();
+    const strip = l => { const c = JSON.parse(JSON.stringify(l, FM.jsonReplacer)); delete c.id; delete c.effects; return c; };
+    const hasBokeh = layers => (layers || []).some(l => ((l && l.effects) || []).some(f => f && f.type === 'bokeh'));
+    try {
+      if (wasOpen) FM.home.close();
+      await sleep(100);
+      const A = FM.makeLayer('shape', { name: '966 a7 lights', shape: 'rect', x: 160, y: 120, shapeW: 80, shapeH: 60, fill: '#3080d0', start: 0, duration: 4 });
+      A.effects = [_986fx('blur', { radius: 4 }), _986fx('bokeh', { count: 30, seed: 7, drift: { kf: [{ t: 0, v: 10, e: 'linear' }, { t: 2, v: 90, e: 'easeInOut' }], loopMode: 'pingpong' } }), _986fx('glow', {})];
+      A.effects[2].enabled = false;
+      const B = FM.makeLayer('shape', { name: '966 a7 other', shape: 'rect', x: 80, y: 60, shapeW: 40, shapeH: 40, fill: '#d04030', start: 1, duration: 2 });
+      B.effects = [_986fx('pixelate', {}), _986fx('grayscale', {})];
+      const doc = { project: { name: '966 a7', width: 320, height: 240, fps: 30, duration: 4, background: '#000000' }, layers: [A, B] };
+      FM.storage._sanitizeLayers(doc.layers); C.path.stampIds(doc);
+      if (!hasBokeh(doc.layers) || doc.layers.length !== 2) throw new Error('setup: the save point lost its Bokeh Lights or a layer before it was written');
+      const want = doc.layers.map(l => ({ layer: _st966(strip(l)), fx: _st966((l.effects || []).filter(f => f.type !== 'bokeh').map(_look966)) }));
+      const look = layers => (layers || []).map(l => ({ layer: _st966(strip(l)), fx: _st966((l.effects || []).map(_look966)) }));
+      const same = (where, got) => {
+        if (hasBokeh(got)) bad.push(where + ' holds the Bokeh Lights, on a build that cannot draw it');
+        const g = look(got);
+        if (g.length !== want.length) bad.push(where + ' holds ' + g.length + ' layers, not the save point’s ' + want.length);
+        want.forEach((w, i) => {
+          if (!g[i]) return;
+          if (g[i].layer !== w.layer) bad.push(where + ', layer ' + (i + 1) + ' is ' + _nq966(g[i].layer).slice(0, 200) + ', not as saved ' + _nq966(w.layer).slice(0, 200));
+          if (g[i].fx !== w.fx) bad.push(where + ', layer ' + (i + 1) + ' has the effects ' + _nq966(g[i].fx).slice(0, 240) + ', not the save point’s without the Bokeh Lights ' + _nq966(w.fx).slice(0, 240));
+        });
+      };
+      const diskOf = id => { try { return JSON.parse(localStorage.getItem('fm.proj.' + id) || 'null'); } catch (e) { return null; } };
+      await FM.storage.collabPut(key, JSON.stringify(doc, FM.jsonReplacer));
+      // CONTROL: on this build the same restore keeps the Bokeh Lights
+      const nc = await C.ui._restoreCheckpoint(key, '966 a7 control');
+      if (nc) made.push(nc);
+      const dc = nc ? diskOf(nc) : null;
+      if (!dc || !hasBokeh(dc.layers)) bad.push('CONTROL: on this build the restored save point holds no Bokeh Lights, so its absence below is not the hiding’s doing');
+      reg.get = function (id) { return HIDE[id] ? null : get0.apply(reg, arguments); };
+      reg.all = function () { return (all0.apply(reg, arguments) || []).filter(e => e && !HIDE[e.type]); };
+      if (reg.get('bokeh') || !reg.get('blur')) throw new Error('setup: hiding the two types from the registry did not take');
+      let nid = null;
+      try { nid = await C.ui._restoreCheckpoint(key, '966 a7 restored'); }
+      catch (e) { bad.push('restoring the save point threw: ' + _nq966(String((e && e.message) || e))); }
+      if (nid) made.push(nid);
+      if (!nid) throw new Error(bad.concat(['restoring the save point made no project']).join(' · '));
+      const disk = diskOf(nid);
+      if (!disk) bad.push('the restored project has no stored document');
+      else same('the restored project’s stored document', disk.layers);
+      let opened = null;
+      try { opened = await FM.projects.open(nid, { confirmed: true }); }
+      catch (e) { bad.push('opening the restored project threw: ' + _nq966(String((e && e.message) || e))); }
+      await sleep(300);
+      if (opened !== true || FM.projects.currentId() !== nid) throw new Error(bad.concat(['the restored project did not open (open answered ' + _nq966(opened) + ', the open project is ' + FM.projects.currentId() + ')']).join(' · '));
+      same('the restored project as it opens', FM.scene.layers);
+    } finally {
+      reg.get = get0; reg.all = all0;
+      try { await FM.storage.collabDel(key); } catch (e) {}
+      await hfCleanup(made, orig, wasOpen);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 966 storage ──
+
+  // ── 966 panel (#1175, the logger's calls on the 11 Dec pictures of the open Bokeh Lights and ASCII Art) ──
+  /* The open effect on a shape layer of its own, chosen, on its Effects page under the new look; O holds what inspector1255.shut
+     undoes, filled before anything can throw. */
+  const pan966 = {
+    open: async function (o, type) {
+      o.layer = hb2Layer('Panel probe 966 ' + type, 0, 4);
+      const fx = FM.fxRegistry.makeInstance(type);
+      if (!fx) throw new Error('setup: the registry made no ' + type);
+      if (FM.fxRegistry.supportsLayer && !FM.fxRegistry.supportsLayer(type, o.layer)) throw new Error('setup: ' + type + ' is not offered on a shape');
+      fx._expanded = true; o.fx = fx; o.layer.effects = [fx];
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      await pan966.page(o);
+      return o;
+    },
+    /* the Effects page rebuilt with the effect open, its faces loaded */
+    page: async function (o) {
+      if (o.fx) o.fx._expanded = true;
+      FM.inspector.openCategory('effects'); FM.inspector.refresh(); await sleep(250);
+      if (FM.inspector._full) FM.inspector._full.settle();
+      try { await document.fonts.ready; } catch (e) {}
+    },
+    /* the one open card on the page: not a copy sliding out, not a child inside an open filter */
+    card: function () {
+      return Array.from(document.querySelectorAll('#inspector .fx-row.fx-open')).filter(function (r) {
+        return !r.closest('.insp-full-ghost') && !(r.parentElement && r.parentElement.closest('.fx-row.fx-open')) && r.getClientRects().length > 0;
+      })[0] || null;
+    },
+    body: function (card) { return card ? card.querySelector(':scope > .fx-swipe-wrap > .fx-ed-body') : null; },
+    /* how many lines E's words take: one top per line among its text's boxes */
+    lines: function (e) {
+      const rg = document.createRange(); rg.selectNodeContents(e);
+      return new Set(Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0; }).map(function (r) { return Math.round(r.top); })).size;
+    },
+    /* the open card's value row named LABEL */
+    row: function (label) {
+      const body = pan966.body(pan966.card());
+      if (!body) return null;
+      return Array.from(body.querySelectorAll(':scope > .fx-scrub-row')).filter(function (r) { const l = r.querySelector(':scope > .fx-scrub-label'); return !!l && String(l.textContent || '').trim() === label; })[0] || null;
+    },
+    /* the name of the row E sits in, for a message */
+    rowName: function (e) {
+      const r = e.closest('.fx-scrub-row, .fx-seg-row, .kf-color-row'), l = r && r.querySelector(':scope > .fx-scrub-label, :scope > label');
+      return l ? String(l.textContent || '').trim() : 'card';
+    }
+  };
+
+  /* ASCII ART'S GREYED NOTE. Picture brightness is greyed until Background is The picture, dimmed, and its note said so in 48
+     capitals (Only used when Background is The picture, dimmed): on a 390 phone the pill broke onto two lines, its round ends cutting
+     into them. It says Only used with The picture, dimmed now (ovrText, the words of Lens Flare's Rotation) and is one line on a
+     390 × 844 and a 440 × 956 phone, in Dark and in Light, and a whole pill: its corner at least half its height. A note that still
+     has to wrap is a box with round corners read from the left (styles.css, the corner half of ONE line's height): squeezed to 140 px,
+     a narrow width forced on the note itself, it takes two or more lines, each starting at the box's left edge inside its padding,
+     with a corner at least 3 px short of half its height, inside its row. CONTROLS (390, Dark): today's sentence put back takes two
+     lines, and today's 99 px corner put back on the squeezed note is the broken pill the probe names. */
+  test('966 panel · ASCII Art’s greyed Picture brightness says Only used with The picture, dimmed, on one line and a whole pill, on a 390 × 844 and a 440 × 956 phone under the new look in Dark and in Light, and squeezed onto two lines the note is a box with round corners read from the left, never a broken pill (CONTROL: today’s longer sentence takes two lines at 390, and today’s 99 px corner on the squeezed note is a broken pill)', { item: '966', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, P = pan966, bad = [], was = await E.enter(), o = { layer: null };
+    const SAY = 'Only used with The picture, dimmed', TODAY = 'Only used when Background is The picture, dimmed';
+    const note = function (who, into) {
+      const row = P.row('Picture brightness'), tag = row && row.querySelector(':scope > .fx-ovr-tag');
+      if (!row || !tag || !row.classList.contains('fx-overridden')) { into.push(who + (row ? 'Picture brightness is not greyed with a note' : 'the open ASCII Art has no Picture brightness row')); return null; }
+      return { row: row, tag: tag, card: P.card() };
+    };
+    const whole = function (who, into) {
+      const n = note(who, into);
+      if (!n) return;
+      const t = n.tag, cs = getComputedStyle(t), r = t.getBoundingClientRect(), cr = n.card.getBoundingClientRect(), k = P.lines(t);
+      if (t.textContent !== SAY) into.push(who + 'the note says ' + E.q(t.textContent) + ', not ' + SAY);
+      if (k !== 1) into.push(who + 'the note takes ' + k + ' lines in a ' + r.width.toFixed(1) + ' px box');
+      else if (!(parseFloat(cs.borderTopLeftRadius) >= r.height / 2 - 1)) into.push(who + 'on one line the note is not a whole pill: its corner is ' + E.q(cs.borderTopLeftRadius) + ' on a ' + r.height.toFixed(1) + ' px box');
+      if (r.left < cr.left - 0.5 || r.right > cr.right + 0.5) into.push(who + 'the note ' + H.px(r) + ' leaves the card ' + H.px(cr));
+    };
+    const squeezed = function (who, into) {
+      const n = note(who, into);
+      if (!n) return;
+      const t = n.tag, cs = getComputedStyle(t), r = t.getBoundingClientRect(), k = P.lines(t);
+      if (k < 2) { into.push(who + 'squeezed to ' + r.width.toFixed(1) + ' px the note still takes ' + k + ' line, so the squeeze shows nothing'); return; }
+      if (!(parseFloat(cs.borderTopLeftRadius) <= r.height / 2 - 3)) into.push(who + 'squeezed onto ' + k + ' lines the note is a broken pill: its corner is ' + E.q(cs.borderTopLeftRadius) + ' on a ' + r.height.toFixed(1) + ' px box, not a box with round corners');
+      const x0 = r.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft), first = {};
+      const rg = document.createRange(); rg.selectNodeContents(t);
+      Array.from(rg.getClientRects()).filter(function (q) { return q.width > 0; }).forEach(function (q) { const y = Math.round(q.top); first[y] = Math.min(first[y] == null ? Infinity : first[y], q.left); });
+      const off = Object.keys(first).filter(function (y) { return Math.abs(first[y] - x0) > 1; });
+      if (off.length) into.push(who + 'squeezed, ' + off.length + ' of its ' + k + ' lines do not start at its left edge (' + x0.toFixed(1) + ' px): ' + off.map(function (y) { return first[y].toFixed(1); }).join(', '));
+      const rr = n.row.getBoundingClientRect();
+      if (r.left < rr.left - 0.5 || r.right > rr.right + 0.5) into.push(who + 'squeezed, the note ' + H.px(r) + ' leaves its row ' + H.px(rr));
+    };
+    try {
+      await P.open(o, 'asciiart');   // at its defaults Background is Solid colour, so Picture brightness is greyed
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150); await P.page(o);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            whole(who, bad);
+            if (size[0] !== 390) continue;
+            const n = note(who, []);   // a missing note is already in BAD, from whole()
+            if (!n) continue;
+            n.tag.style.maxWidth = '140px';   // the squeeze: a narrow width forced on the note
+            try {
+              await sleep(50);
+              squeezed(who, bad);
+              if (lk === 'cutline') {
+                /* CONTROL · today's 99 px corner put back on the squeezed note: the probe names the broken pill */
+                const st = document.createElement('style'), old = [];
+                st.textContent = '#inspector .fx-scrub-row.fx-overridden .fx-ovr-tag { border-radius: 99px !important; }';
+                document.head.appendChild(st);
+                try { await sleep(50); squeezed('', old); } finally { st.remove(); }
+                if (!old.some(function (s) { return /a broken pill/.test(s); })) throw new Error('CONTROL: with today’s 99 px corner the squeezed note passes as a box (' + (old.join(' · ') || 'nothing') + '), so the probe cannot see a broken pill');
+              }
+            } finally { n.tag.style.maxWidth = ''; }
+            if (lk === 'cutline') {
+              /* CONTROL · today's sentence put back: two lines at 390 */
+              const said = n.tag.textContent;
+              n.tag.textContent = TODAY;
+              try {
+                await sleep(50);
+                const k = P.lines(n.tag);
+                if (k < 2) throw new Error('CONTROL: today’s sentence (' + TODAY + ') takes ' + k + ' line at 390 in Dark, so a note on one line proves nothing');
+              } finally { n.tag.textContent = said; }
+            }
+          }
+        });
+      }
+    } finally {
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* EVERY SETTING'S NAME ON ONE LINE. A colour row's name sat in every prop-row's 66 px column, so Light colour and Second colour
+     (Bokeh Lights) and Background colour (ASCII Art) broke onto two lines on a 390 phone and in the 307 px desk card at 1280. The name
+     takes its own width now (styles.css, colour rows only). On a 390 × 844 phone and at 1280 × 800, in Dark and in Light: every setting's
+     name in each open card (its value rows, its choices and its colours) is one line and whole in its own box, the four colour names
+     among them, and nothing in the card's body (a name, a button, a box, a ruler, a note) reaches past the card's edges. The hex box first
+     gave way to the name, and at 1280 Background colour read #0000 of #000000: so every colour's box shows its value whole, the widest
+     value too, and the swatches of one card stand in one column, at 440, 900 and 720 as well. CONTROLS: today's colour row put back, its
+     name in the 66 px column and free to wrap, puts a colour's name on two lines (Bokeh Lights, at 390 and at 1280); the box giving way
+     beside its name cuts Background colour's value and leaves the two swatches out of line (ASCII Art, at 1280). */
+  test('966 panel · every setting’s name of Bokeh Lights and ASCII Art is one line on a 390 × 844 phone and at 1280 × 800 under the new look, in Dark and in Light, Light colour, Second colour, Text colour and Background colour among them, and nothing leaves the card; there and at 440, 900 and 720 each colour’s hex box shows its whole value and a card’s swatches stand in one column (CONTROLS: today’s colour row, its name in the 66 px column, puts a colour’s name on two lines at 390 and at 1280; the hex box giving way beside its name cuts Background colour’s value at 1280 and leaves its swatch out of line)', { item: '966', budgetMs: 200000 }, async function () {
+    const E = editor1255, H = home1255, P = pan966, bad = [], was = await E.enter(), o = { layer: null };
+    const probe = function (who, into, want, all) {
+      const card = P.card(), body = P.body(card);
+      if (!card || !body) { into.push(who + 'no open effect on the page'); return; }
+      const cr = card.getBoundingClientRect(), shown = function (e) { return e.getClientRects().length > 0; };
+      const rows = Array.from(body.querySelectorAll(':scope > .kf-color-row')).filter(shown);
+      rows.forEach(function (row) {
+        const h = row.querySelector('.hex-input'), was = h.value;
+        [was, '#000000', '#dddddd', '#888888'].forEach(function (v) { h.value = v; if (h.scrollWidth > h.clientWidth) into.push(who + P.rowName(h) + '’s hex box cuts ' + v + ' by ' + (h.scrollWidth - h.clientWidth) + ' px'); });
+        h.value = was;
+      });
+      const at = rows.map(function (row) { return row.querySelector('input[type=color]').getBoundingClientRect().left; });
+      if (at.length < 2 || Math.max.apply(null, at) - Math.min.apply(null, at) > 1) into.push(who + 'the swatches stand at ' + at.map(function (x) { return x.toFixed(1); }).join(' and ') + ', not in one column');
+      const labs = Array.from(body.querySelectorAll((all ? ':scope > :is(.fx-scrub-row, .fx-seg-row) > .fx-scrub-label, ' : '') + ':scope > .kf-color-row > label')).filter(shown);
+      const names = labs.map(function (l) { return String(l.textContent || '').trim(); });
+      want.forEach(function (w) { if (names.indexOf(w) < 0) into.push(who + 'the open card shows no ' + w + ' (it shows ' + names.join(', ') + ')'); });
+      labs.forEach(function (l, i) {
+        const k = P.lines(l);
+        if (k !== 1) into.push(who + names[i] + ' takes ' + k + ' lines in a ' + l.getBoundingClientRect().width.toFixed(1) + ' px box');
+        if (l.scrollWidth > l.clientWidth + 1) into.push(who + names[i] + ' runs past its own box (' + l.scrollWidth + ' px in ' + l.clientWidth + ')');
+      });
+      Array.from(body.querySelectorAll('label, .fx-scrub-label, input, button, .fx-ovr-tag, .fx-scrub')).filter(function (e) { return e.classList.contains('fx-scrub') || !e.closest('.fx-scrub'); }).forEach(function (e) {
+        const r = e.getBoundingClientRect();
+        if (r.width > 0 && (r.left < cr.left - 0.5 || r.right > cr.right + 0.5)) into.push(who + 'a ' + e.tagName.toLowerCase() + ' in the ' + P.rowName(e) + ' row, ' + H.px(r) + ', leaves the card ' + H.px(cr));
+      });
+    };
+    try {
+      for (const t of [['bokeh', ['Light colour', 'Second colour']], ['asciiart', ['Text colour', 'Background colour']]]) {
+        if (o.layer) { await inspector1255.shut(o); o.layer = null; o.fx = null; }
+        await P.open(o, t[0]);
+        const name = FM.fxRegistry.get(t[0]).label;
+        for (const size of [[390, 844, true], [1280, 800, true], [440, 956, false], [900, 800, false], [720, 800, false]]) {
+          await atSize921(size[0], size[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await sleep(150); await P.page(o);
+              probe(name + ', ' + E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad, t[1], size[2]);
+            }
+            if (t[0] === 'asciiart' && size[0] === 1280) {
+              /* CONTROL · the hex box beside its name, giving way to it, as this release first had it */
+              const st = document.createElement('style'), cut = [], R = '#inspector .fx-row.fx-open .prop-row.kf-color-row';
+              st.textContent = R + ' { flex-wrap: nowrap !important; } ' + R + ' > label { flex: 0 0 auto !important; } ' + R + ' > .color-field-wrap { flex: 1 1 0 !important; width: auto !important; margin-left: 0 !important; } ' + R + ' .hex-input { flex: 1 1 0 !important; box-sizing: border-box !important; width: auto !important; }';
+              document.head.appendChild(st);
+              try { await sleep(50); probe('', cut, t[1], true); } finally { st.remove(); }
+              if (!cut.some(function (s) { return /^Background colour’s hex box cuts/.test(s); })) throw new Error('CONTROL: with the hex box giving way beside its name at 1280 the probe finds Background colour’s value whole (' + (cut.join(' · ') || 'nothing') + '), so it cannot see one cut');
+              if (!cut.some(function (s) { return /not in one column$/.test(s); })) throw new Error('CONTROL: with each swatch where its own name ends at 1280 the probe finds them in one column (' + (cut.join(' · ') || 'nothing') + '), so it cannot see them out of line');
+            }
+            if (t[0] === 'bokeh' && size[2]) {
+              /* CONTROL · today's colour row put back under the look: its name in the 66 px column, free to wrap */
+              const st = document.createElement('style'), old = [];
+              st.textContent = '#inspector .fx-row.fx-open .prop-row.kf-color-row > label { flex: 0 0 66px !important; width: 66px !important; min-width: 0 !important; white-space: normal !important; }';
+              document.head.appendChild(st);
+              try { await sleep(50); probe('', old, t[1], true); } finally { st.remove(); }
+              if (!old.some(function (s) { return /colour takes [2-9] lines/.test(s); })) throw new Error('CONTROL: with today’s colour row put back at ' + size[0] + ' the probe finds no colour name on two lines (' + (old.join(' · ') || 'nothing') + '), so it cannot see one');
+            }
+          });
+        }
+      }
+    } finally {
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 966 panel ──
+
+  // ── 1286 / 1287: two #1255 board follow-ups in the inspector on a computer ──
+  /* What these tests share. still1286: nothing in EL moves or fades any more: every finite animation and transition in it and under it has run
+   * to its end, bounded at 2 s, and asked again after each round, so one that starts behind another is waited for too (a fixed wait before a
+   * reading is what turned v18.80's first run red, #1352). cropPage1286: a 400 x 300 clip, a picture or a video, alone in a scene of its own
+   * and chosen, its Customise Shape open on the card, the scene committed as the step an undo comes back to; a test that uses it starts with
+   * found1286() and ends with its back(), in its own finally: the scene and the playhead it found first (and any tool put away), then the
+   * look and Home, then the rest (isoKeep). keptOff1286: the kept area as it is drawn on the picture of the whole clip, in the clip's own
+   * pixels, and the W and H figures, against a crop (what FM.cropOf gives at the playhead when none is given); '' when they agree. */
+  function card1286() { return document.getElementById('inspector-panel'); }
+  async function still1286(el) {
+    const t0 = performance.now(), beat = function () { return Promise.race([new Promise(function (r) { requestAnimationFrame(function () { r(); }); }), sleep(60)]); };
+    await beat(); await beat();
+    while (el && performance.now() - t0 < 2000) {
+      const live = el.getAnimations({ subtree: true }).filter(function (a) {
+        const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null;
+        return !!t && Number.isFinite(t.endTime) && (a.playState === 'running' || a.pending);
+      });
+      if (!live.length) return;
+      await Promise.race([Promise.all(live.map(function (a) { return a.finished.catch(function () {}); })), sleep(Math.max(10, 2000 - (performance.now() - t0)))]);
+      await beat();
+    }
+  }
+  async function found1286() {
+    const iso = isoKeep(), t0 = FM.time, was = await editor1255.enter();
+    return { back: async function () {
+      try { if (FM.playing) FM.pause(); } catch (e) {}
+      hb4Restore(iso.S);
+      try { FM.setTime(t0, true); } catch (e) {}
+      await editor1255.leave(was); iso.put();
+    } };
+  }
+  async function cropPage1286(kind, crop) {
+    const L = FM.makeLayer(kind, { name: 'Crop page probe 1286', x: 540, y: 960, start: 0, duration: 4 }), el = document.createElement(kind === 'video' ? 'video' : 'canvas');
+    if (kind === 'video') Object.defineProperty(el, 'readyState', { configurable: true, value: 4 });   // a stand-in taken for a clip with a frame: nothing primes it, and no 'seeked' ever comes of itself
+    else { el.width = 400; el.height = 300; }
+    FM.media.set(L.id, { kind: kind, el: el, width: 400, height: 300, duration: kind === 'video' ? 4 : 0 });
+    L.crop = crop;
+    await hb4Scene([L]);
+    FM.history.commit();
+    FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await still1286(card1286());
+    FM.inspector.openCategory('element'); await still1286(card1286());
+    if (FM.inspector._full) FM.inspector._full.settle();
+    await still1286(card1286());
+    if (!document.querySelector('#inspector .mt-panel.es-media')) throw new Error('setup: the ' + (kind === 'video' ? 'video' : 'picture') + ' clip shows no Customise Shape page (the panel is on ' + FM.inspector.currentView() + ')');
+    return L;
+  }
+  function keptOff1286(L, crop) {
+    const page = document.querySelector('#inspector .mt-panel.es-media'), src = page && page.querySelector('.mt-center > .es-dsrc > .es-src'), kept = src && src.querySelector(':scope > .es-kept');
+    if (!kept) return 'the page shows no picture of the whole clip';
+    const c = crop || FM.cropOf(L, FM.time), s = src.getBoundingClientRect(), k = kept.getBoundingClientRect(), px = 400 / s.width;   // px: the clip's pixels to one of the screen's
+    if (!(s.width > 100)) return 'the picture of the whole clip is drawn ' + home1255.px(s);
+    const got = { x: (k.left - s.left) * px, y: (k.top - s.top) * px, w: k.width * px, h: k.height * px };
+    const say = function (o) { return Math.round(o.w) + ' × ' + Math.round(o.h) + ' at ' + Math.round(o.x) + ',' + Math.round(o.y); };
+    if (['x', 'y', 'w', 'h'].some(function (n) { return !(Math.abs(got[n] - c[n]) <= 1.5 * px); })) return 'the kept area is drawn ' + say(got) + ', not the crop’s ' + say(c);
+    const figures = Array.from(page.querySelectorAll('.es-boxes .mt-vbox-val')).map(function (v) { return v.textContent; }).join(' × '), want = Math.round(c.w) + ' × ' + Math.round(c.h);
+    return figures === want ? '' : 'W and H read ' + figures + ', not the crop’s ' + want;
+  }
+
+  /* #1286 (IK2r desk, board inspector3/IK2r-dark-desk .dsrc): on a computer under the new look a clip's Customise Shape opens with
+   * the whole clip and its kept area. A 400 x 300 picture clip cropped to 300 x 225 at (50, 37): the stage box 300 px tall above the
+   * three actions, the clip in its own 4:3 shape inside it and at most 274 px tall, and the kept area over exactly the crop's part of
+   * the clip, outlined with the rest dimmed; while Width scrubs (a mouse drag of its ruler, at 1280) the kept area follows the crop with
+   * no rebuild, and after the crop is changed (the rect written and the page rebuilt, as Crop to canvas and Reset do) the kept area is
+   * the new crop. On a 390 x 844 phone and with the look off at 1280 no preview is built. CONTROL: the kept
+   * area stretched over the whole clip is caught, so the probe sees where the kept area lies. Fails against the base: no preview. */
+  test('1286 IK2r desk · under the new look at 1280 × 800 and 900 × 800, in Dark and in Light, a clip’s Customise Shape on the inspector card opens with the whole clip and its kept area: a 300 px stage box above the three actions, the clip in its own shape inside it and at most 274 px tall, the kept area over exactly the crop’s part of it, outlined with the rest dimmed, and moved when the crop changes; on a 390 × 844 phone and with the look off no preview is built (CONTROL: the kept area stretched over the whole clip is caught)', { item: '1286', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    const MW = 400, MH = 300, C0 = { x: 50, y: 37, w: 300, h: 225 }, C1 = { x: 0, y: 75, w: 200, h: 150 };
+    const vis = function (e) { return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; };
+    const previewOf = function () { const p = document.querySelector('#inspector .mt-panel.es-media'); return p ? p.querySelector('.es-dsrc') : null; };
+    const probe = function (who, into, crop) {
+      const panel = document.querySelector('#inspector .mt-panel.es-media');
+      if (!panel) { into.push(who + 'the clip shows no Customise Shape page'); return; }
+      const box = panel.querySelector('.mt-center > .es-dsrc'), src = box && box.querySelector(':scope > .es-src');
+      const kept = src && src.querySelector(':scope > .es-kept'), cv = src && src.querySelector(':scope > canvas');
+      if (!vis(box) || !vis(src) || !kept || !cv) { into.push(who + 'the page shows no picture of the whole clip'); return; }
+      const b = box.getBoundingClientRect(), s = src.getBoundingClientRect(), k = kept.getBoundingClientRect();
+      const tools = panel.querySelector('.es-crop-tools'), t = tools ? tools.getBoundingClientRect() : null;
+      if (!H.near(b.height, 300, 1)) into.push(who + 'the stage box is ' + H.px(b) + ', not 300 px tall');
+      if (!t || !(b.bottom <= t.top + 1)) into.push(who + 'the picture ' + H.px(b) + ' is not above the actions ' + (t ? H.px(t) : '(none)'));
+      if (!(s.left >= b.left - 0.5 && s.right <= b.right + 0.5 && s.top >= b.top - 0.5 && s.bottom <= b.bottom + 0.5)) into.push(who + 'the clip ' + H.px(s) + ' runs out of its box ' + H.px(b));
+      if (!(s.height <= 274.5) || !(s.width > 100)) into.push(who + 'the clip is drawn ' + H.px(s) + ', not at most 274 px tall');
+      if (Math.abs(s.width / s.height - MW / MH) > 0.02 || Math.abs(cv.width / cv.height - MW / MH) > 0.02) into.push(who + 'the clip is drawn ' + H.px(s) + ' (its picture ' + cv.width + ' × ' + cv.height + '), not in its own 4:3 shape');
+      const w = { l: s.left + s.width * crop.x / MW, t: s.top + s.height * crop.y / MH, w: s.width * crop.w / MW, h: s.height * crop.h / MH };
+      if (!H.near(k.left, w.l, 1.5) || !H.near(k.top, w.t, 1.5) || !H.near(k.width, w.w, 1.5) || !H.near(k.height, w.h, 1.5)) into.push(who + 'the kept area is ' + H.px(k) + ', not the crop’s ' + Math.round(w.w) + ' × ' + Math.round(w.h) + ' at ' + Math.round(w.l) + ',' + Math.round(w.t));
+      const ks = getComputedStyle(kept);
+      if (ks.outlineStyle !== 'solid' || !(parseFloat(ks.outlineWidth) >= 1) || !/999px/.test(ks.boxShadow)) into.push(who + 'the kept area is not outlined with the rest dimmed (' + ks.outlineStyle + ' ' + ks.outlineWidth + ' / ' + ks.boxShadow + ')');
+    };
+    const rebuild = async function () { FM.inspector.refresh(); await still1286(card1286()); };
+    try {
+      o.layer = FM.makeLayer('image', { name: 'IK2r desk preview probe 1286', x: 100, y: 100, start: 0, duration: 4 });
+      FM.media.set(o.layer.id, { kind: 'image', el: document.createElement('canvas'), width: MW, height: MH, duration: 0 });
+      o.layer.crop = Object.assign({}, C0);
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const size of [[390, 844], [1280, 800], [900, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await still1286(card1286());
+          FM.inspector.openCategory('element'); await still1286(card1286());
+          if (FM.inspector._full) FM.inspector._full.settle();
+          if (size[0] === 390) {
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await rebuild();
+              if (!document.querySelector('#inspector .mt-panel.es-media')) bad.push(E.who(lk) + ' on the phone: setup, the clip shows no Customise Shape page');
+              else if (previewOf()) bad.push(E.who(lk) + ' on the phone: the page builds the computer’s preview, not today’s page');
+            }
+            return;
+          }
+          if (size[0] === 1280) {
+            await H.setLook(''); await rebuild();
+            if (previewOf()) bad.push('with the look off at 1280: the page builds a preview, not today’s page');
+            const off = []; probe('', off, C0);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe passes today’s clip page as the desk board’s');
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            o.layer.crop = Object.assign({}, C0);
+            await H.setLook(lk); await rebuild();
+            if (FM.inspector._full) FM.inspector._full.settle();   // the look coming on slides the card in: the slide run to its end
+            await still1286(card1286());
+            probe(who, bad, C0);
+            if (size[0] === 1280 && previewOf()) {
+              /* the kept area follows Width while it scrubs, before any rebuild: a 70 px mouse drag of the Width ruler (mtScrub reads
+                 pointerdown and pointermove from a mouse), the kept area read against the crop of that moment, then let go still */
+              const sc = document.querySelector('#inspector .mt-panel.es-media .mt-control > .mt-scrub'), kept = document.querySelector('#inspector .es-dsrc .es-kept'), src = document.querySelector('#inspector .es-dsrc > .es-src');
+              if (!sc || !kept || !src) bad.push(who + 'setup: no Width ruler, or no kept area to follow it');
+              else {
+                const r0 = sc.getBoundingClientRect(), x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2, w0 = FM.cropOf(o.layer, FM.time).w;
+                const pe = function (type, x, b) { sc.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41286, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: y0, buttons: b })); };
+                pe('pointerdown', x0, 1); pe('pointermove', x0 - 35, 1); pe('pointermove', x0 - 70, 1);
+                const c = FM.cropOf(o.layer, FM.time), s = src.getBoundingClientRect(), k = kept.getBoundingClientRect();
+                await sleep(250); pe('pointerup', x0 - 70, 0); await sleep(600);
+                if (!(Math.abs(c.w - w0) >= 5)) bad.push(who + 'setup: a 70 px drag of the Width ruler moved the crop ' + Math.round(c.w - w0) + ' px, too little to follow');
+                else if (!H.near(k.width, s.width * c.w / MW, 1.5) || !H.near(k.left, s.left + s.width * c.x / MW, 1.5)) bad.push(who + 'while Width scrubs to ' + Math.round(c.w) + ' the kept area stays ' + H.px(k) + ', not the crop’s ' + Math.round(s.width * c.w / MW) + ' px from ' + Math.round(s.left + s.width * c.x / MW));
+              }
+            }
+            o.layer.crop = Object.assign({}, C1); await rebuild();
+            probe(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ' with the crop changed: ', bad, C1);
+          }
+          if (size[0] === 1280 && previewOf()) {
+            o.layer.crop = Object.assign({}, C0); await rebuild();
+            const st = document.createElement('style'), whole = [];
+            st.textContent = '#inspector-panel #inspector .es-dsrc .es-kept { left: 0 !important; top: 0 !important; width: 100% !important; height: 100% !important; }';
+            document.head.appendChild(st);
+            try { await still1286(card1286()); probe('', whole, C0); } finally { st.remove(); }
+            if (!whole.some(function (s) { return /kept area is/.test(s); })) throw new Error('CONTROL: with the kept area stretched over the whole clip the probe finds nothing wrong (' + (whole.join(' · ') || 'nothing') + '), so it cannot see where the kept area lies');
+          }
+        });
+      }
+    } finally {
+      try { if (o.layer && FM.media && FM.media.remove) FM.media.remove(o.layer.id); } catch (e) {}   // FM.media's own door (it has no delete)
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1286, the logger's ask 1 (12 Dec): THE PICTURE OPENS FREE CROP. It is pressed the way a click lands (the element under the point, and a
+   * click on that) at three places: its dark edge, the clip outside the kept area, and the middle of the kept area; each must make the very
+   * call the page's own Free crop button makes and leave the tool open on this clip. Then Enter and Space on it with the focus on it: the
+   * same, and the key goes no further than the picture, because Space on window is play. CONTROL: the same click on the card's title row, on
+   * the size pair and on the page beside the picture opens nothing. Fails against the base: there is no picture to press. */
+  test('1286 free crop · under the new look at 1280 × 800, in Dark and in Light, a click anywhere on Customise Shape’s picture of the whole clip opens Free crop on that clip, by the same call as the page’s Free crop button, and so do Enter and Space on it, which go no further; it is a button Tab reaches, wears the pointer and is titled Free crop (CONTROL: a click elsewhere on the card opens nothing)', { item: '1286', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], found = await found1286(), start0 = FM.cropTool.start, calls = [];
+    const box = function () { return document.querySelector('#inspector .mt-panel.es-media .mt-center > .es-dsrc'); };
+    const click = function (el, p) { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: p ? p[0] : 0, clientY: p ? p[1] : 0 })); };
+    /* what the press just made did: '' when it opened Free crop on L by the call the button makes (WANT); the tool is put away again */
+    const opened = async function (L, want) {
+      const on = FM.cropTool.isActive() && FM.cropTool.layerId() === L.id, said = calls.splice(0);
+      if (FM.cropTool.isActive()) FM.cropTool.stop();
+      await still1286(card1286());
+      return !on ? 'does not open Free crop' : (said.length === 1 && said[0] === want ? '' : 'opens it by ' + said.length + ' calls that are not the one the Free crop button makes');
+    };
+    try {
+      FM.cropTool.start = function () { calls.push(JSON.stringify(Array.from(arguments))); return start0.apply(this, arguments); };
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          const who = E.who(lk) + ': ';
+          await H.setLook(lk);
+          const L = await cropPage1286('image', { x: 50, y: 37, w: 300, h: 225 });
+          calls.length = 0;
+          const btn = document.querySelector('#inspector .es-media .es-freecrop'); if (!btn) throw new Error('setup: the page has no Free crop button');
+          btn.click();
+          const want = calls[0], bare = !want || calls.length !== 1 || !FM.cropTool.isActive();
+          if (await opened(L, want) || bare) throw new Error('setup: the page’s own Free crop button does not open the tool on the clip by one call');
+          if (!box()) { bad.push(who + 'the page shows no picture of the whole clip to press'); continue; }
+          /* CONTROL first, while nothing has been pressed on the picture */
+          for (const n of ['#inspector > .cat-head-row', '#inspector .es-media .es-boxes', '#inspector .es-media .mt-center']) {
+            const el = document.querySelector(n); if (!el) throw new Error('setup: no ' + n + ' on the card');
+            click(el);
+            if (FM.cropTool.isActive() || calls.length) throw new Error('CONTROL: a click on ' + n + ', away from the picture, opens Free crop too, so this cannot tell what opens it');
+          }
+          const b = box(), cur = getComputedStyle(b).cursor;
+          if (cur !== 'pointer' || b.title !== 'Free crop' || b.getAttribute('role') !== 'button' || b.tabIndex !== 0) bad.push(who + 'the picture wears the ' + cur + ' cursor, the title ‘' + b.title + '’, the role ' + (b.getAttribute('role') || 'none') + ' and tab index ' + b.tabIndex + ', not a button titled Free crop that Tab reaches, under the pointer');
+          const places = [
+            ['its dark edge', function (r) { return [r.left + 5, r.top + 5]; }],
+            ['the clip outside the kept area', function (r, s) { return [s.left + 4, s.top + 4]; }],
+            ['the kept area', function (r, s, k) { return [k.left + k.width / 2, k.top + k.height / 2]; }],
+          ];
+          for (const pl of places) {
+            const n = box(), src = n && n.querySelector('.es-src'), kept = n && n.querySelector('.es-kept');
+            if (!src || !kept) { bad.push(who + 'the picture is gone before ' + pl[0] + ' is pressed'); break; }
+            const p = pl[1](n.getBoundingClientRect(), src.getBoundingClientRect(), kept.getBoundingClientRect()), hit = document.elementFromPoint(p[0], p[1]);
+            if (!hit || !n.contains(hit)) { bad.push(who + pl[0] + ' at ' + Math.round(p[0]) + ',' + Math.round(p[1]) + ' is under something else, so a click there misses the picture'); continue; }
+            click(hit, p);
+            const no = await opened(L, want); if (no) bad.push(who + 'a click on ' + pl[0] + ' ' + no);
+          }
+          for (const key of [['Enter', 'Enter'], [' ', 'Space']]) {
+            const n = box(); if (!n) { bad.push(who + 'the picture is gone before ' + key[1]); break; }
+            let out = false; const heard = function () { out = true; }, e = new KeyboardEvent('keydown', { key: key[0], code: key[1], bubbles: true, cancelable: true });
+            n.focus(); const on = document.activeElement === n;
+            window.addEventListener('keydown', heard);
+            try { n.dispatchEvent(e); } finally { window.removeEventListener('keydown', heard); }
+            const no = await opened(L, want);
+            if (!on) bad.push(who + 'the picture does not take the focus');
+            if (no) bad.push(who + key[1] + ' on the picture ' + no);
+            if (out || !e.defaultPrevented) bad.push(who + key[1] + ' on the picture goes on to the window as well' + (key[1] === 'Space' ? ', where it starts playback' : ''));
+          }
+        }
+      });
+    } finally { FM.cropTool.start = start0; await found.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1286, the logger's ask 3: THE KEPT AREA FOLLOWS THE PLAYHEAD. The page is not rebuilt as the playhead moves, so a crop with keys drew the
+   * rect of the moment the page was built. A crop with two keys, 200 x 150 at 0,0 (0.5 s) and 240 x 200 at 150,90 (2.5 s), the playhead put on
+   * each, between them, and scrubbed, for a stand-in video (which fires no 'seeked' of its own) and for a picture (which never has one): the
+   * kept area as drawn, and the W and H figures, against FM.cropOf at that moment. Then the video's own seek alone, the time moved under the
+   * page and nothing else said: a clip's 'seeked' moves it too. CONTROL: a crop with no keys stays where it is through the same moves. Fails
+   * against the base: there is no picture of the clip. */
+  test('1286 keyframed crop · under the new look at 1280 × 800, the kept area on Customise Shape’s picture of the clip follows the playhead over a crop with two keys, on a video clip and on a picture clip: on each key, between them and through a scrub it is drawn where FM.cropOf puts the crop at that time, W and H reading its size, and a video’s own seek moves it as well (CONTROL: a crop with no keys stays where it is); and where no such picture is built, on a 390 × 844 phone and with the look off, W and H follow it too', { item: '1286', budgetMs: 90000 }, async function () {
+    const H = home1255, bad = [], found = await found1286();
+    const A = { x: 0, y: 0, w: 200, h: 150 }, B = { x: 150, y: 90, w: 240, h: 200 }, STILL = { x: 50, y: 37, w: 300, h: 225 };
+    const keyed = function () { const c = {}; Object.keys(A).forEach(function (n) { c[n] = { kf: [{ t: 0.5, v: A[n], e: 'linear' }, { t: 2.5, v: B[n], e: 'linear' }] }; }); return c; };
+    const kept = function () { const k = document.querySelector('#inspector .es-dsrc .es-kept'); return k ? k.getBoundingClientRect() : null; };
+    try {
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline');
+        for (const kind of ['video', 'image']) {
+          const who = (kind === 'video' ? 'a video clip' : 'a picture clip') + ', ', L = await cropPage1286(kind, keyed()), m = FM.media.get(L.id);
+          const a = FM.cropOf(L, 0.5), b = FM.cropOf(L, 2.5), c = FM.cropOf(L, 1.5);
+          if (!(b.x - a.x > 100 && c.x - a.x > 50 && b.x - c.x > 50 && b.w - a.w > 30)) throw new Error('setup: the two keys do not move the crop (x ' + a.x + ', ' + c.x + ', ' + b.x + '), so there is nothing to follow');
+          if (!kept()) { bad.push(who + 'the page shows no picture of the whole clip'); continue; }
+          const read = function (how) { const off = keptOff1286(L); if (off) bad.push(who + how + ': ' + off); };
+          read('as its page opens');
+          FM.setTime(0.5); read('on its first key');
+          FM.setTime(2.5); read('on its second key');
+          FM.setTime(1.5); read('between the two');
+          FM.scrubTime(1); read('scrubbed to 1 s');
+          FM.scrubTime(2); read('scrubbed to 2 s');
+          if (kind === 'video') { FM.time = 1; m.el.dispatchEvent(new Event('seeked')); read('after a seek of its own, with nothing else said'); }
+          /* CONTROL: the same moves over a crop with no keys */
+          L.crop = Object.assign({}, STILL); FM.inspector.refresh(); await still1286(card1286());
+          const k0 = kept(), off0 = keptOff1286(L);
+          if (!k0 || off0) { bad.push(who + 'with a crop of no keys: ' + (off0 || 'no kept area')); continue; }
+          [0.5, 2.5, 1.5].forEach(function (t) {
+            FM.setTime(t); const k = kept();
+            if (!k || !['left', 'top', 'width', 'height'].every(function (n) { return Math.abs(k[n] - k0[n]) < 0.05; })) throw new Error('CONTROL: on ' + who + 'a crop with no keys has its kept area moved by the playhead, from ' + H.px(k0) + ' to ' + (k ? H.px(k) : 'nothing'));
+          });
+        }
+      });
+      /* the phone's page and today's (the look off) build no picture of the clip, and W and H follow the playhead there too */
+      for (const v of [[390, 844, 'cutline', 'on a 390 × 844 phone'], [1280, 800, '', 'with the look off at 1280 × 800']]) {
+        await atSize921(v[0], v[1], async function () {
+          await H.setLook(v[2]);
+          const L = await cropPage1286('image', keyed());
+          if (document.querySelector('#inspector .es-dsrc')) throw new Error('setup: ' + v[3] + ' the page builds the computer’s picture of the clip');
+          const seen = [0.5, 1.5, 2.5].map(function (t) {
+            FM.setTime(t);
+            const c = FM.cropOf(L, t), want = Math.round(c.w) + ' × ' + Math.round(c.h);
+            const figures = Array.from(document.querySelectorAll('#inspector .mt-panel.es-media .es-boxes .mt-vbox-val')).map(function (b) { return b.textContent; }).join(' × ');
+            if (figures !== want) bad.push(v[3] + ' at ' + t + ' s W and H read ' + (figures || 'nothing') + ', not the crop’s ' + want);
+            return want;
+          });
+          if (seen[0] === seen[1] || seen[1] === seen[2]) throw new Error('setup: the two keys do not change the size (' + seen.join(', ') + '), so there is nothing to follow');
+        });
+      }
+    } finally { await found.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1286, the logger's ask 4: …AND AFTER EVERY OTHER WAY THE CROP CHANGES. On a picture clip in a 1080 x 1920 project, one after another through
+   * the page's own buttons: Reset, Crop to canvas, Free crop (its button, a mouse drag on the canvas overlay, Done), then an undo and a redo.
+   * Each has to change the crop (or the step proves nothing), and after it the kept area and W and H are where FM.cropOf puts the crop. While
+   * Free crop is open FM.cropOf answers the whole frame, for the canvas's sake: the page keeps the crop the tool opened on, the playhead moved
+   * under it. CONTROL: the crop written behind the page's back, with nothing redrawn, is caught. Fails against the base: no picture. */
+  test('1286 every way the crop changes · under the new look at 1280 × 800, after Reset, after Crop to canvas, after a box dragged in Free crop and kept with Done, after an undo and after a redo, the kept area on Customise Shape’s picture of the clip, and W and H, are where FM.cropOf then puts the crop; while Free crop is open they stay the crop it opened on (CONTROL: a crop changed with nothing redrawn is caught)', { item: '1286', budgetMs: 90000 }, async function () {
+    const H = home1255, bad = [], found = await found1286();
+    try {
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline');
+        const id = (await cropPage1286('image', { x: 50, y: 37, w: 300, h: 225 })).id, clip = function () { return FM.layerById(FM.scene, id); };   // an undo puts a new object there
+        const crop = function () { const c = FM.cropOf(clip(), FM.time); return { x: c.x, y: c.y, w: c.w, h: c.h }; };
+        const say = function (c) { return Math.round(c.w) + ' × ' + Math.round(c.h) + ' at ' + Math.round(c.x) + ',' + Math.round(c.y); };
+        const press = function (sel) { const b = document.querySelector(sel); if (!b) throw new Error('setup: no ' + sel + ' to press'); b.click(); };
+        const first = keptOff1286(clip()); if (first) { bad.push('as the page opens ' + first); return; }
+        let last = say(crop());
+        const after = async function (what) {
+          await still1286(card1286());
+          const now = say(crop());
+          if (now === last) throw new Error('setup: ' + what + ' leaves the crop at ' + now + ', so there is nothing to follow');
+          last = now;
+          const off = keptOff1286(clip()); if (off) bad.push('after ' + what + ' ' + off);
+        };
+        press('#inspector .es-media .es-cropreset'); await after('Reset');
+        press('#inspector .es-media .es-cropcanvas'); await after('Crop to canvas');
+        /* Free crop: the box drawn or moved by a mouse on the overlay, from the clip's own pixel 30,150 to 110,280 */
+        const held = crop();
+        press('#inspector .es-media .es-freecrop'); await still1286(card1286());
+        const ov = document.getElementById('crop-overlay'); if (!FM.cropTool.isActive() || !ov) throw new Error('setup: Free crop did not open');
+        const at = function (sx, sy) { const q = FM.layerUVToCanvas(clip(), sx / 400, sy / 300, 400, 300), o = FM.projectToOverlay(document.getElementById('preview'), q.x, q.y), r = ov.getBoundingClientRect(); return { x: r.left + o.x, y: r.top + o.y }; };
+        const pe = function (type, p, b) { ov.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41287, pointerType: 'mouse', isPrimary: true, button: 0, buttons: b, clientX: p.x, clientY: p.y })); };
+        const p0 = at(30, 150), p1 = at(70, 215), p2 = at(110, 280);
+        pe('pointerdown', p0, 1); pe('pointermove', p1, 1); pe('pointermove', p2, 1); pe('pointerup', p2, 0);
+        if (!FM.cropTool.changed()) throw new Error('setup: a drag on the overlay moves no box, so Done would keep the same crop');
+        FM.setTime(1); await still1286(card1286());
+        const open = keptOff1286(clip(), held); if (open) bad.push('while Free crop is open ' + open);
+        press('#crop-bar .cb-done'); await after('a box dragged in Free crop and Done');
+        FM.history.undo(); await after('an undo');
+        FM.history.redo(); await after('a redo');
+        /* CONTROL: another crop, and nothing told to draw it */
+        clip().crop = { x: 10, y: 20, w: 90, h: 60 };
+        if (!keptOff1286(clip())) throw new Error('CONTROL: the crop put at 90 × 60 with nothing redrawn passes as followed, so the probe does not see a kept area left behind');
+      });
+    } finally { await found.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1287 (IG-REC desk, board inspector2/IG-REC-dark-desk .rfs .rf): on a computer under the new look a linear gradient's Angle and
+   * Opacity are two drag fields inside the card, at 1440, 1280, 1100, 1024 and 900, in Dark and Light, each 54 px tall and inside the
+   * card's body, its name whole at its top left and its value whole at its top right (the value's figures fit their box, the unit after
+   * them inside the field), the ruler under the whole field (today's tickStrip: its notch and its drag seam), and Position under the
+   * pair. HOW THEY STAND (the logger's ask 2, 12 Dec): two even halves, Angle on the left, with at least 8 px of clear space in each
+   * between the name's ink and the value's, read with three figures in both; or, where that cannot hold, two full-width rows with the
+   * same clear space. At 1440 and 1280 it must be the halves the board draws; on the narrower cards either, and neither is a failure. At
+   * 900 the pair is then drawn at every width from 340 px down to 136, 7 px at a time: one of the two holds at each, and both are met on
+   * the way, so the way out is there whatever this machine's fonts measure. A drag of the Angle field's own ruler moves the gradient's
+   * angle and the value it shows. On a 390 x 844 phone and with the look off at 1280 the rows are today's: no pair, Angle then Position
+   * then Opacity. CONTROL: with the two-row way out taken away a 170 px pair is caught, and with the values pulled onto the names the
+   * missing clear space is. Fails against the base: no pair is built. */
+  test('1287 IG-REC desk · under the new look at 1440 × 900, 1280 × 800, 1100 × 800, 1024 × 768 and 900 × 800, in Dark and in Light, a linear gradient’s Angle and Opacity are two 54 px drag fields inside the card, side by side with at least 8 px of clear space between the ink of each name and its value, or, where that cannot hold, two full-width rows, never an overlap and never a cut name or value, then Position under them, and a drag of the Angle field moves the angle; on a 390 × 844 phone and with the look off the rows are today’s (CONTROL: the two-row way out taken away, and the values pulled onto the names, are caught)', { item: '1287', budgetMs: 200000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    const vis = function (e) { return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none'; };
+    const bodyOf = function () { return document.querySelector('#inspector > .cat-body'); };
+    const today = function (who, into) {
+      const body = bodyOf();
+      if (!body || !body.querySelector(':scope > .grad-preview')) { into.push(who + 'setup: the gradient fill is not open'); return; }
+      if (body.querySelector('.grad-rfs')) { into.push(who + 'Angle and Opacity are paired, not today’s rows'); return; }
+      const names = Array.from(body.querySelectorAll(':scope > .prop-wrap > .prop-row > label, :scope > .fill-pos > .prop-row > label')).map(function (l) { return l.textContent.trim(); });
+      const want = FM.fillDrag ? 'Angle,Position,Opacity' : 'Angle,Opacity';
+      if (names.join(',') !== want) into.push(who + 'the rows read ' + names.join(', ') + ', not today’s ' + want.replace(/,/g, ', '));
+    };
+    const pairOf = function () { const body = bodyOf(), pair = body && body.querySelector(':scope > .grad-rfs'); return pair && vis(pair) ? pair : null; };
+    /* a text's drawing starts and stops a little inside its set width: its side bearings, read with a canvas in the element's own font */
+    const bearings = function (text, el) {
+      const cs = getComputedStyle(el), g = document.createElement('canvas').getContext('2d');
+      g.font = cs.fontStyle + ' ' + cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+      const m = g.measureText(text); return { w: m.width, l: -m.actualBoundingBoxLeft, r: m.width - m.actualBoundingBoxRight };
+    };
+    /* one field: the clear space from its name's last ink to its value's first (the value is set against the right of its box), and what is cut */
+    const field = function (row) {
+      const l = row.querySelector(':scope > label'), v = row.querySelector(':scope > input.fx-scrub-val'), u = row.querySelector(':scope > .grad-rf-u');
+      if (!l || !v || !u) return { name: l ? l.textContent.trim() : 'a field with no name', gap: NaN, cut: true };
+      const rg = document.createRange(); rg.selectNodeContents(l);
+      const r = row.getBoundingClientRect(), n = rg.getBoundingClientRect(), nb = bearings(l.textContent, l), cs = getComputedStyle(v), vr = v.getBoundingClientRect(), vb = bearings(v.value, v), num = function (k) { return parseFloat(cs[k]) || 0; };
+      const end = vr.right - num('paddingRight') - num('borderRightWidth'), room = end - vr.left - num('paddingLeft') - num('borderLeftWidth');
+      const stop = r.right - (parseFloat(getComputedStyle(row).paddingRight) || 0);   // where the field's own inset ends: name, value and unit have to stand before it
+      return { name: l.textContent.trim(), value: v.value, gap: end - vb.w + vb.l - (n.right - nb.r),
+        cut: !(n.width > 0) || n.left < r.left || vb.w > room + 0.5 || v.scrollWidth > v.clientWidth + 1 || u.getBoundingClientRect().right > stop + 0.5 };
+    };
+    /* how the pair stands: 'halves' or 'rows' when one of the two holds, else '' and WHY */
+    const stands = function (pair) {
+      const rows = Array.from(pair.querySelectorAll(':scope > .prop-wrap > .prop-row')), why = [], p = pair.getBoundingClientRect();
+      if (rows.length !== 2) return { how: '', why: 'the pair holds ' + rows.length + ' fields, not Angle and Opacity' };
+      const a = rows[0].getBoundingClientRect(), b = rows[1].getBoundingClientRect();
+      const halves = H.near(a.top, b.top, 1) && a.right <= b.left + 0.5 && H.near(a.width, b.width, 1) && a.left >= p.left - 0.5 && b.right <= p.right + 0.5;
+      const under = b.top >= a.bottom - 0.5 && H.near(a.width, p.width, 1) && H.near(b.width, p.width, 1) && H.near(a.left, p.left, 1) && H.near(b.left, p.left, 1);
+      if (!halves && !under) why.push('the fields are ' + H.px(a) + ' and ' + H.px(b) + ' in a pair ' + H.px(p) + ', neither two even halves nor two full-width rows');
+      rows.map(field).forEach(function (f) {
+        if (!(f.gap >= 8)) why.push(f.name + ' has ' + Math.round(f.gap * 10) / 10 + ' px of clear space before its value ‘' + f.value + '’, not 8');
+        if (f.cut) why.push(f.name + ' or its value ‘' + f.value + '’ is cut, or pushed out of its field');
+      });
+      return { how: why.length ? '' : (halves ? 'halves' : 'rows'), why: why.join(', ') };
+    };
+    /* the pair drawn W px wide whatever its card is, and put back with no W */
+    const wide = function (pair, w) {
+      ['width', 'max-width'].forEach(function (p) { if (w) pair.style.setProperty(p, w + 'px', 'important'); else pair.style.removeProperty(p); });
+      if (w && !H.near(pair.getBoundingClientRect().width, w, 1)) throw new Error('setup: the pair asked to be ' + w + ' px wide is drawn ' + H.px(pair.getBoundingClientRect()));
+    };
+    /* the pair at every width from 340 px down to 136: how often it stood each way, or the first width where neither holds */
+    const sweep = function (who, into) {
+      const pair = pairOf(), n = { halves: 0, rows: 0 };
+      try {
+        for (let w = 340; w >= 136; w -= 7) {
+          wide(pair, w);
+          const s = stands(pair); if (!s.how) { into.push(who + 'a pair ' + w + ' px wide: ' + s.why); return; }
+          n[s.how]++;
+        }
+      } finally { wide(pair, 0); }
+      if (!n.halves || !n.rows) into.push(who + 'drawn from 340 px wide down to 136 the pair stands side by side ' + n.halves + ' times and in two rows ' + n.rows + ' times: it never gives way from one to the other');
+    };
+    const probe = function (who, into, board) {
+      const body = bodyOf(), pair = pairOf();
+      if (!pair) { into.push(who + 'Angle and Opacity are not paired as drag fields'); return; }
+      const rows = Array.from(pair.querySelectorAll(':scope > .prop-wrap > .prop-row'));
+      if (rows.length !== 2) { into.push(who + 'the pair holds ' + rows.length + ' fields, not Angle and Opacity'); return; }
+      const names = rows.map(function (r) { const l = r.querySelector(':scope > label'); return l ? l.textContent.trim() : ''; });
+      if (names.join(',') !== 'Angle,Opacity') into.push(who + 'the fields read ' + names.join(', ') + ', not Angle then Opacity');
+      const R = rows.map(function (r) { return r.getBoundingClientRect(); }), br = body.getBoundingClientRect(), card = document.getElementById('inspector-panel'), cr = card ? card.getBoundingClientRect() : br;
+      const st = stands(pair);
+      if (!st.how) into.push(who + st.why);
+      else if (board && st.how !== 'halves') into.push(who + 'Angle and Opacity stand one under the other, not side by side as the board draws them');
+      if (!H.near(R[0].height, 54, 1) || !H.near(R[1].height, 54, 1)) into.push(who + 'the fields are ' + H.px(R[0]) + ' and ' + H.px(R[1]) + ', not 54 px tall');
+      R.forEach(function (r, i) { if (r.left < Math.max(br.left, cr.left) - 0.5 || r.right > Math.min(br.right, cr.right) + 0.5) into.push(who + names[i] + '’s field ' + H.px(r) + ' runs out of the card ' + H.px(cr)); });
+      rows.forEach(function (row, i) {
+        const r = R[i], l = row.querySelector(':scope > label'), v = row.querySelector(':scope > input.fx-scrub-val'), u = row.querySelector(':scope > .grad-rf-u'), s = row.querySelector(':scope > .fx-scrub');
+        if (!l || !v || !u || !s) { into.push(who + names[i] + ' has ' + (l ? '' : 'no name ') + (v ? '' : 'no value ') + (u ? '' : 'no unit ') + (s ? '' : 'no ruler')); return; }
+        const lr = l.getBoundingClientRect(), vr = v.getBoundingClientRect(), ur = u.getBoundingClientRect(), sr = s.getBoundingClientRect();
+        if (!H.near(lr.left, r.left + 11, 1) || !(lr.top >= r.top) || !(lr.bottom <= r.top + 30) || l.scrollWidth > l.clientWidth + 1) into.push(who + names[i] + '’s name ' + H.px(lr) + ' is not whole at the top left of its field ' + H.px(r));
+        if (!H.near(ur.right, r.right - 11, 1)) into.push(who + names[i] + '’s unit ' + H.px(ur) + ' is not at the top right of its field ' + H.px(r));
+        if (v.scrollWidth > v.clientWidth + 1 || !(vr.right <= ur.left + 0.5) || !(ur.right <= r.right) || !(vr.bottom <= r.top + 30)) into.push(who + names[i] + '’s value ‘' + v.value + '’ ' + H.px(vr) + ' with its unit ' + H.px(ur) + ' is not whole at the top right of its field ' + H.px(r));
+        if (!H.near(sr.left, r.left, 1) || !H.near(sr.right, r.right, 1) || !H.near(sr.top, r.top, 1) || !H.near(sr.bottom, r.bottom, 1) || typeof s._drag !== 'function' || !s.querySelector('.fx-scrub-notch')) into.push(who + names[i] + '’s ruler ' + H.px(sr) + ' is not today’s ruler under the whole field ' + H.px(r));
+      });
+      if (u0(names, rows)) into.push(who + 'the units read ' + u0(names, rows));
+      const pos = body.querySelector(':scope > .fill-pos');
+      if (pos && !(pos.getBoundingClientRect().top >= pair.getBoundingClientRect().bottom - 0.5)) into.push(who + 'Position is not under the pair');
+    };
+    const u0 = function (names, rows) { const t = rows.map(function (r) { const u = r.querySelector(':scope > .grad-rf-u'); return u ? u.textContent : ''; }).join(''); return t === '°%' ? '' : '‘' + t + '’, not ° and %'; };
+    /* the page drawn again in the look that is on, its faces loaded, and everything that moves run to its end */
+    const rebuild = async function () {
+      FM.inspector.refresh(); await still1286(card1286());
+      try { await Promise.race([document.fonts.ready, sleep(2000)]); } catch (e) {}
+      if (FM.inspector._full) FM.inspector._full.settle();
+      await still1286(card1286());
+    };
+    try {
+      o.layer = hb2Layer('Inspector gradient pair probe 1287', 0, 4);
+      o.layer.fillMode = 'gradient'; o.layer.fillGradient = { enabled: true, type: 'linear', angle: 200, c0: '#ffd28a', c1: '#5b2a86' };
+      o.layer.fillOpacity = 1;
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const size of [[390, 844], [1440, 900], [1280, 800], [1100, 800], [1024, 768], [900, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await still1286(card1286());
+          FM.inspector.openCategory('color'); await still1286(card1286());
+          if (FM.inspector._full) FM.inspector._full.settle();
+          if (size[0] === 390) {
+            for (const lk of ['cutline', 'light']) { await H.setLook(lk); await rebuild(); today(E.who(lk) + ' on the phone: ', bad); }
+            return;
+          }
+          if (size[0] === 1280) {
+            await H.setLook(''); await rebuild();
+            today('with the look off at 1280: ', bad);
+            const off = []; probe('', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe passes today’s rows as the desk board’s pair');
+          }
+          for (const lk of ['cutline', 'light']) {
+            o.layer.fillGradient.angle = 200; o.layer.fillOpacity = 1;   // three figures in both: the widest each value gets
+            await H.setLook(lk); await rebuild();
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            probe(who, bad, size[0] >= 1280);
+            if (size[0] === 900 && pairOf()) sweep(who, bad);
+            if (size[0] === 1280) {
+              const strip = document.querySelector('#inspector .grad-rfs > .prop-wrap:first-child > .prop-row > .fx-scrub'), val = document.querySelector('#inspector .grad-rfs > .prop-wrap:first-child > .prop-row > input.fx-scrub-val');
+              if (!strip || typeof strip._drag !== 'function' || !val) bad.push(who + 'the Angle field has no ruler to drag');
+              else {
+                strip._drag([-35, -35]);   // the ruler's own seam: it applies there and then, with no glide
+                const a = o.layer.fillGradient.angle;
+                if (!(a !== 200 && a >= 0 && a <= 360) || val.value !== String(Math.round(a))) bad.push(who + 'a 70 px drag of the Angle field leaves the angle ' + a + ' and the field reading ‘' + val.value + '’');
+              }
+            }
+          }
+          if (size[0] === 900 && pairOf()) {
+            /* CONTROL: how the pair stands under a rule of the test's own, at its own width or at WIDTH */
+            const under = function (css, width) {
+              const st = document.createElement('style'), pair = pairOf(); st.textContent = css; document.head.appendChild(st);
+              try { if (width) wide(pair, width); return stands(pair); } finally { st.remove(); wide(pair, 0); }
+            };
+            const shut = under('#inspector-panel #inspector .grad-rfs { flex-wrap: nowrap !important; } #inspector-panel #inspector .grad-rfs > .prop-wrap { min-width: 0 !important; }', 170);
+            if (shut.how) throw new Error('CONTROL: with no second row to go to, a 170 px pair passes as ' + (shut.how === 'halves' ? 'two halves' : 'two rows') + ', so the probe does not see a value pushed out of its field');
+            const onto = under('#inspector-panel #inspector .grad-rfs > .prop-wrap > .prop-row > label { margin-right: -12px !important; }');
+            if (!/px of clear space/.test(onto.why)) throw new Error('CONTROL: with the values pulled onto the names the probe finds no missing clear space (' + (onto.why || 'nothing wrong') + '), so it cannot see a name meeting its value');
+          }
+        });
+      }
+    } finally {
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 1286 / 1287 ──
+
+  /* ═══ #1351 · THE SIX SMALL BUGS OF HIS TEST PASS (11 Dec) ═══════════════════════════════════════════════════════════════════════
+   * Item 1 (#1325 reopened), AN OPEN HEAD'S CONTROLS NEVER LEAVE ITS FIRST LINE. At 720 and 900 px his open Displacement Map had its name
+   * on a line of its own and its eye, More and bin on a second one; from 1100 it was whole. The lane's pictures could not show it: a
+   * Windows browser's scrollbar takes 15 px of the panel, and the suite's browser hides its scrollbars. At 720 and 900 the panel is at
+   * its narrowest (300 px), and 15 px less of it left 63 px between the chevron and Hide, where no size down to 12 px holds
+   * Displacement. So each panel here is built new at its width and then again with its room taken away the ways a browser does: the
+   * scrollbar's 15 px (the panel's own right padding grown by it), and a wider face standing in until the look's own has arrived. */
+  test('1325 · m6r3 · an open effect’s eye, More and bin never leave the first line of its head: under the new look at 720, 900, 1100, 1280 and 1440 px wide in Dark, and at 720 and 900 in Light, Displacement Map and the registry’s longest names and longest words, each open over a closed Gaussian Blur in a panel built new at that width, have the grip, the chevron, the eye, More and the bin on one line, no button under the first line of the name, all inside the card, and no word on two lines, as the panel is first drawn, with the 15 px a Windows scrollbar takes, with a wider face standing in until the look’s own has arrived, once it has, and with the scrollbar gone again; Displacement Map’s name is beside its controls in each of them but the stand in’s (CONTROL: with the controls put back in the head’s flow after the name, as they were, the probe finds them under it)', { item: '1325', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null };
+    const insp = document.getElementById('inspector'), pad0 = insp.style.getPropertyValue('padding-right'), prio0 = insp.style.getPropertyPriority('padding-right');
+    const css = function (text) { const st = document.createElement('style'); st.textContent = text; return st; };
+    const HEAD = 'html:root #inspector .fx-row.fx-open > .fx-swipe-wrap > .fx-head';
+    const standIn = css(HEAD + ' > .fx-name { font-family: monospace !important; }');   // wider than the look's face, on any machine
+    const loose = css(HEAD + ' > :is(.fx-m6r-eye, .fx-icon-btn, .fx-del) { position: static !important; order: 9 !important; } ' + HEAD + ' > .fx-name { flex: 0 0 100% !important; order: 1 !important; }');
+    /* the 15 px a Windows scrollbar takes from the panel, on or off */
+    const bar = function (on) {
+      insp.style.removeProperty('padding-right');
+      if (on) insp.style.setProperty('padding-right', (parseFloat(getComputedStyle(insp).paddingRight) + 15) + 'px', 'important');
+      else if (pad0) insp.style.setProperty('padding-right', pad0, prio0);
+    };
+    /* the panel built new, TYPE open in it */
+    const build = async function (type) {
+      o.layer.effects.forEach(function (f) { f._expanded = f.type === type; });
+      FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(60);
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(120);
+      FM.inspector.openCategory('effects'); FM.inspector.refresh(); await sleep(200);
+      await still1286(card1286());
+      return T.settle();
+    };
+    /* where the open card H breaks the rule */
+    const misses = function (h) {
+      const out = [], cr = h.row.getBoundingClientRect(), first = T.text(h.name)[0], B = [];
+      Object.keys(h.parts).forEach(function (k) { if (h.parts[k]) B.push([k === 'Hide' ? 'eye' : k, h.parts[k].getBoundingClientRect()]); });
+      const foot = Math.min.apply(null, B.map(function (b) { return b[1].bottom; })), eye = h.parts.Hide ? h.parts.Hide.getBoundingClientRect() : null;
+      B.forEach(function (b) {
+        /* the grip's box is as tall as its dots (14 px), the others' are 34 and 40: centred with them on a name of three lines it starts
+           under the first of these, so it is held to the line of the eye instead */
+        if (b[0] === 'grip') { if (eye && Math.abs((b[1].top + b[1].bottom) / 2 - (eye.top + eye.bottom) / 2) > 1.5) out.push('its grip ' + H.px(b[1]) + ' is not on the line of its eye ' + H.px(eye)); }
+        else if (first && b[1].top >= first.bottom - 0.5) out.push('its ' + b[0] + ' ' + H.px(b[1]) + ' is under the first line of its name ' + H.px(first));
+        if (b[1].top >= foot - 0.5) out.push('its ' + b[0] + ' ' + H.px(b[1]) + ' is on a line under its other controls');
+        if (!(b[1].left >= cr.left - 0.5 && b[1].right <= cr.right + 0.5 && b[1].top >= cr.top - 0.5 && b[1].bottom <= cr.bottom + 0.5)) out.push('its ' + b[0] + ' ' + H.px(b[1]) + ' is not inside its card ' + H.px(cr));
+      });
+      T.broken(h.name).forEach(function (w) { out.push('its name breaks inside ' + hb2Say(w)); });
+      return out;
+    };
+    try {
+      /* Displacement Map, the two longest names and the three longest words of the registry */
+      const lib = FM.fxRegistry.all().map(function (e) { return [e.id, e.label]; }).filter(function (e) { return e[0] !== 'blur'; });
+      const word = function (e) { return Math.max.apply(null, String(e[1]).split(/\s+/).map(function (w) { return w.length; })); };
+      const names = [['displacemap', 'Displacement Map']];
+      lib.slice().sort(function (a, b) { return b[1].length - a[1].length; }).slice(0, 2)
+        .concat(lib.slice().sort(function (a, b) { return word(b) - word(a); }).slice(0, 3))
+        .forEach(function (e) { if (!names.some(function (n) { return n[0] === e[0]; })) names.push(e); });
+      o.layer = hb2Layer('M6r3 first line probe 1325', 0, 4);
+      o.layer.effects = names.map(function (n) { return FM.fxRegistry.makeInstance(n[0]); }).concat([FM.fxRegistry.makeInstance('blur')]);
+      if (o.layer.effects.some(function (f) { return !f; })) throw new Error('setup: the registry made no effect for one of ' + names.map(function (n) { return hb2Say(n[1]); }).join(', ') + ' and Gaussian Blur');
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const size of T.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of (size[0] <= 900 ? ['cutline', 'light'] : ['cutline'])) {
+            await H.setLook(lk); await sleep(150);
+            for (const n of names) {
+              const at = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', ' + hb2Say(n[1]) + ' open, ';
+              const read = function (h, how, beside) {
+                if (!h.row || !h.name) { bad.push(at + how + ': ' + (h.count || 0) + ' open effects with a name in the panel, not one'); return 0; }
+                misses(h).forEach(function (m) { bad.push(at + how + ': ' + m); });
+                const lines = T.check(at + how + ': ', bad, h);
+                if (beside && n[0] === 'displacemap' && lines !== 'one') bad.push(at + how + ': its name is not beside its controls');
+                return h.row.getBoundingClientRect().width;
+              };
+              bar(false);
+              const w0 = read(await build(n[0]), 'as first drawn', true);
+              bar(true);
+              const w1 = read(await build(n[0]), 'with a Windows scrollbar', true);
+              if (Math.abs(w0 - w1 - 15) > 0.6) throw new Error('setup: ' + at + 'its card is ' + w0.toFixed(1) + ' px wide, and ' + w1.toFixed(1) + ' with a Windows scrollbar, not 15 less');
+              document.head.appendChild(standIn);
+              read(await build(n[0]), 'with a Windows scrollbar and a wider face standing in', false);
+              standIn.remove();
+              const there = new Event('loadingdone'); there.fontfaces = [];
+              document.fonts.dispatchEvent(there);                                     // the look's own face has arrived
+              read(await T.settle(), 'with a Windows scrollbar, the look’s face just arrived', true);
+              bar(false); await sleep(80);
+              read(await T.settle(), 'with the Windows scrollbar gone again', true);
+            }
+          }
+          if (size[0] === 720) {
+            /* CONTROL: the eye, More and the bin in the head's flow again, after the name */
+            const h = await build('displacemap');
+            if (!h.row || !h.name) throw new Error('setup: no open Displacement Map at 720 px');
+            document.head.appendChild(loose);
+            const seen = misses(h).filter(function (m) { return /under the first line/.test(m); });
+            loose.remove();
+            if (seen.length < 3) throw new Error('CONTROL: with the eye, More and the bin put back in the head’s flow after the name the probe finds ' + seen.length + ' of them under it, so it cannot see what he saw');
+          }
+        });
+      }
+    } finally {
+      standIn.remove(); loose.remove(); bar(false);
+      try { if (o.layer) { const i = FM.scene.layers.findIndex(function (l) { return l.id === o.layer.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Item 2 (#1325), A CLOSED EFFECT'S EYE NEVER LEAVES ITS CARD. At 720 and 900 px the always first tag, which never shrank, pushed a
+   * closed Gaussian Blur's eye past the end of its card, further still with a Windows scrollbar's 15 px gone. */
+  test('1325 · a closed effect’s eye is inside its card: under the new look at 720 and 900 px wide, in Dark and in Light, as the panel is drawn and with the 15 px a Windows scrollbar takes, the eye of each of the nine effects that are always first, of Displacement Map, of the registry’s longest name, of a filter of his own with a long name, of the effects inside an open filter and of every audio effect, all closed, is whole inside its card and clear of its name and its tag, no name cut or broken inside a word; the always first tag is a pill with no words drawn and its title starts with them, and does nothing here keeps its words (CONTROL: with the tag’s words, the space after them and the eye’s old place put back the probe finds Gaussian Blur’s eye past its card; at 1280 the tag is drawn with its words; with the look off at 720 the row is as it was, the words drawn and the title without them)', { item: '1325', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, T = m6r3T, bad = [], was = await E.enter(), o = { layer: null, audio: null };
+    const insp = document.getElementById('inspector'), pad0 = insp.style.getPropertyValue('padding-right'), prio0 = insp.style.getPropertyPriority('padding-right');
+    const HEAD = 'html:root #inspector .fx-row:not(.fx-open) > .fx-swipe-wrap > .fx-head';
+    const old = document.createElement('style');
+    old.textContent = HEAD + ' { padding-right: 8px !important; } ' + HEAD + ' > .fx-eye { position: static !important; } '
+      + HEAD + ' > .fx-first-tag { width: auto !important; height: auto !important; padding: 3px 6px !important; margin-left: 6px !important; font-size: 10px !important; } ' + HEAD + ' > .fx-name { overflow: visible !important; } '
+      + HEAD + ' { justify-content: space-between !important; } ' + HEAD + ' > .fx-spacer { display: block !important; }';   // and the space between them, which took a gap of its own
+    const bar = function (on) {   // the 15 px a Windows scrollbar takes from the panel
+      insp.style.removeProperty('padding-right');
+      if (on) insp.style.setProperty('padding-right', (parseFloat(getComputedStyle(insp).paddingRight) + 15) + 'px', 'important');
+      else if (pad0) insp.style.setProperty('padding-right', pad0, prio0);
+    };
+    const show = async function (L, cat) {
+      FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(60);
+      FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(120);
+      FM.inspector.openCategory(cat); FM.inspector.refresh(); await sleep(200);
+      if (FM.inspector._full && FM.inspector._full.settle) FM.inspector._full.settle();
+      await still1286(card1286());
+    };
+    /* every closed effect in the panel: its row, its name, its tag and its eye */
+    const shut = function () {
+      return Array.from(document.querySelectorAll('#inspector .fx-row:not(.fx-open):not(.mask-item):not(.be-row)')).filter(function (r) { return !r.closest('.insp-full-ghost') && r.getClientRects().length > 0; }).map(function (r) {
+        const q = function (s) { return r.querySelector(':scope > .fx-swipe-wrap > .fx-head > ' + s); }, nm = q('.fx-name');
+        return { row: r, name: nm, first: q('.fx-first-tag'), dead: q('.fx-dead-tag'), eye: q('.fx-eye'), kid: !!r.parentElement.closest('.fx-row'), says: nm ? hb2Say(String(nm.textContent).trim()) : 'an effect with no name' };
+      });
+    };
+    const over = function (a, b) { return a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5; };
+    /* where the closed row C breaks the rule */
+    const misses = function (c) {
+      const out = [];
+      if (!c.eye || !c.name) return ['it has no ' + (c.eye ? 'name' : 'eye')];
+      const e = c.eye.getBoundingClientRect(), r = c.row.getBoundingClientRect();
+      if (!(e.width >= 31.5 && e.height >= 31.5)) out.push('its eye is ' + H.px(e) + ', not the 32 px it is');
+      if (!(e.left >= r.left - 0.5 && e.right <= r.right + 0.5 && e.top >= r.top - 0.5 && e.bottom <= r.bottom + 0.5)) out.push('its eye ' + H.px(e) + ' is not inside its card ' + H.px(r) + ' (' + (e.right - r.right).toFixed(1) + ' px past its right end)');
+      [['name', c.name]].concat(c.dead ? [['tag', c.dead]] : []).forEach(function (w) {
+        T.text(w[1]).forEach(function (t) { if (over(t, e)) out.push('its ' + w[0] + ' ' + H.px(t) + ' runs under its eye ' + H.px(e)); });
+        T.broken(w[1]).forEach(function (b) { out.push('its ' + w[0] + ' breaks inside ' + hb2Say(b)); });
+      });
+      if (c.name.scrollWidth > c.name.clientWidth + 1) out.push('its name is cut, ' + c.name.scrollWidth + ' px of it in ' + c.name.clientWidth);
+      const tag = c.first || c.dead;
+      if (tag) { const t = tag.getBoundingClientRect(); if (over(t, e)) out.push('its tag ' + H.px(t) + ' is under its eye ' + H.px(e)); T.text(c.name).forEach(function (n) { if (over(n, t)) out.push('its name ' + H.px(n) + ' runs into its tag ' + H.px(t)); }); }
+      return out;
+    };
+    try {
+      const lib = FM.fxRegistry.all().map(function (e) { return [e.id, e.label]; }), long = lib.reduce(function (a, b) { return b[1].length > a[1].length ? b : a; });
+      const make = function (id) { const f = FM.fxRegistry.makeInstance(id); if (!f) throw new Error('setup: the registry made no ' + id); return f; };
+      const box = make('filter'); box.effects = ['blur', 'saturate', 'displacemap'].map(make); box._expanded = true;
+      o.layer = hb2Layer('Closed heads probe 1325', 0, 4, '#ffffff');   // white: Saturation does nothing on it, and its row says so
+      const his = make('filter'); his.name = 'The film look of the old sea at dusk in May'; his.effects = [make('blur')];   // short words, so each line of it is full and ends where the head's words may
+      o.layer.effects = Object.keys(FM.CSS_FX).concat(['displacemap', long[0]]).map(make).concat([his, box]);
+      o.audio = FM.makeLayer('video', { name: 'Closed audio heads probe 1325' }); o.audio.start = 0; o.audio.duration = 4;
+      o.audio.audioFx = FM.audioFxRegistry.all().map(function (d) { return FM.audioFxRegistry.makeInstance(d.type); }).filter(Boolean);
+      FM.scene.layers.push(o.layer, o.audio); FM.refreshAll();
+      for (const size of [[720, 800], [900, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            for (const on of [false, true]) {
+              bar(on);
+              const at = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + (on ? ' with a Windows scrollbar, ' : ', ');
+              await show(o.layer, 'effects');
+              const all = shut(), kids = all.filter(function (c) { return c.kid; });
+              if (all.length < o.layer.effects.length - 1 + box.effects.length || !kids.some(function (c) { return c.first; }) || !all.some(function (c) { return c.dead && !c.kid; }) || !all.some(function (c) { return c.name && c.name.textContent.trim() === his.name; })) throw new Error('setup: ' + at + all.length + ' closed effects, ' + kids.length + ' of them in the open filter, ' + all.filter(function (c) { return c.first; }).length + ' tagged always first and ' + all.filter(function (c) { return c.dead; }).length + ' does nothing here');
+              all.forEach(function (c) {
+                const who = at + c.says + (c.kid ? ' in the open filter, closed: ' : ' closed: ');
+                misses(c).forEach(function (m) { bad.push(who + m); });
+                if (c.first) {
+                  const t = c.first.getBoundingClientRect();
+                  if (T.text(c.first).length) bad.push(who + 'its always first tag is drawn with its words');
+                  if (!(t.width >= 8 && t.height >= 4)) bad.push(who + 'its always first tag is ' + H.px(t) + ', not a pill he can see');
+                  if (!/^Always first\. /.test(c.first.title)) bad.push(who + 'its tag’s title does not start with its words (' + hb2Say(c.first.title).slice(0, 40) + ')');
+                }
+                if (c.dead && !T.text(c.dead).length) bad.push(who + 'does nothing here is drawn without its words');
+              });
+              await show(o.audio, 'audiofx');
+              const aud = shut();
+              if (!aud.length || aud.length < o.audio.audioFx.length) throw new Error('setup: ' + at + aud.length + ' closed audio effects in the panel, not ' + o.audio.audioFx.length);
+              aud.forEach(function (c) { misses(c).forEach(function (m) { bad.push(at + 'the audio effect ' + c.says + ' closed: ' + m); }); });
+            }
+            bar(false);
+          }
+          if (size[0] === 720) {
+            /* CONTROL: the tag's words and the eye's old place put back */
+            await H.setLook('cutline'); await sleep(150); await show(o.layer, 'effects');
+            document.head.appendChild(old);
+            const b = shut().filter(function (c) { return c.says === 'Gaussian Blur' && !c.kid; })[0], seen = b ? misses(b).filter(function (m) { return /past its right end/.test(m); }) : [];
+            old.remove();
+            if (!seen.length) throw new Error('CONTROL: with the tag’s words and the eye’s old place put back at 720 px the probe finds ' + (b ? 'Gaussian Blur’s eye inside its card' : 'no closed Gaussian Blur') + ', so it cannot see what he saw');
+            /* CONTROL: with the look off the row is as it was */
+            await H.setLook(''); await sleep(150); await show(o.layer, 'effects');
+            const n = shut().filter(function (c) { return c.first && !c.kid; })[0];
+            const why = !n ? 'has no always first tag' : (getComputedStyle(n.row).containerType !== 'normal' ? 'is a container' : (getComputedStyle(n.eye).position !== 'static' ? 'has its eye out of the head’s flow' : (!T.text(n.first).length ? 'has its tag without its words' : (/^Always first/.test(n.first.title) ? 'has the words in its tag’s title' : ''))));
+            if (why) throw new Error('CONTROL: with the look off at 720 × 800 a closed effect ' + why);
+          }
+        });
+      }
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150); await show(o.layer, 'effects');
+        const all = shut().filter(function (c) { return !c.kid; }), wordless = all.filter(function (c) { return c.first && !T.text(c.first).length; });
+        all.forEach(function (c) { misses(c).forEach(function (m) { bad.push('Dark at 1280 × 800, ' + c.says + ' closed: ' + m); }); });
+        if (wordless.length || !all.some(function (c) { return c.first; })) throw new Error('CONTROL: Dark at 1280 × 800: ' + (wordless.length ? wordless.length + ' closed effects have their always first tag without its words, where there is room for them' : 'no closed effect is tagged always first'));
+      });
+    } finally {
+      old.remove(); bar(false);
+      for (const L of [o.layer, o.audio]) { try { if (L) { const i = FM.scene.layers.findIndex(function (l) { return l.id === L.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {} }
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Item 3, THE SOUND PADS' PITCH BOX SHOWS ITS UNIT WHOLE. The look's 56 px box left 34 px for the value, and +5 st needs about 38 in
+   * the box's monospace face: it read +5 s. Each number's box now holds the widest value it can say. */
+  test('1351 · the sound pads’ Pitch box shows its value whole: under the new look at 390 × 844 and 1280 × 800, in Dark and in Light, Reverse whoosh’s Pitch typed +5, -12 and +12 reads +5 st, -12 st and +12 st with none of it past the box (it scrolls nothing), and so does the widest value of every other number the sounds’ options hold (CONTROL: held at the 56 px it had, the box cuts each of the three)', { item: '1351', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter();
+    const sheet = function () { return document.getElementById('msx-sheet'); };
+    /* the sound ID chosen, its options in sight */
+    const choose = async function (id) {
+      const S = sheet(), p = S && Array.from(S.querySelectorAll('.msx-pad')).find(function (b) { return b.dataset.sfxid === id; });
+      if (!p) throw new Error('setup: no pad for ' + id);
+      p.click(); await sleep(80); FM.sfx.stopPreview();
+      const opts = S.querySelector('.msx-dock .msx-opts'), more = S.querySelector('.msx-dock .msx-more');
+      if (!A.seen(opts) && A.seen(more)) more.click();
+      await still1286(S);
+      if (!A.seen(opts)) throw new Error('setup: ' + id + ' shows no options');
+    };
+    const boxOf = function (label) { return Array.from(sheet().querySelectorAll('.msx-oval')).find(function (i) { return i.getAttribute('aria-label') === label; }) || null; };
+    /* V typed in the box of LABEL: what it reads, and how far past the box it runs */
+    const type = async function (label, v) {
+      const b = boxOf(label);
+      if (!A.seen(b)) throw new Error('setup: no ' + label + ' box in sight');
+      b.value = String(v); b.dispatchEvent(new Event('change')); await sleep(30);
+      return { says: b.value, over: b.scrollWidth - b.clientWidth, box: H.px(b.getBoundingClientRect()) };
+    };
+    const WANT = [[5, '+5 st'], [-12, '-12 st'], [12, '+12 st']];
+    try {
+      /* one sound for each different number the options hold: its label, its range, its step and its unit */
+      const kinds = {};
+      FM.sfx.search('').forEach(function (d) {
+        FM.sfx.drawerFor(d).forEach(function (r) { const c = r.c; if (!c.values) { const k = [r.label, c.min, c.max, c.step, c.unit || ''].join('|'); if (!kinds[k]) kinds[k] = { id: d.id, label: r.label, c: c }; } });
+      });
+      const list = Object.keys(kinds).map(function (k) { return kinds[k]; });
+      if (!list.some(function (k) { return k.label === 'Pitch'; }) || list.length < 3) throw new Error('setup: the sounds’ options hold ' + list.length + ' different numbers, with ' + (list.some(function (k) { return k.label === 'Pitch'; }) ? 'a' : 'no') + ' Pitch');
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            FM.sfx.open(); await sleep(350); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(sheet());
+            if (!sheet()) throw new Error('setup: ' + who + 'Sound effects opened no pad sheet');
+            await choose('reverse-whoosh');
+            for (const w of WANT) {
+              const r = await type('Pitch', w[0]);
+              if (r.says !== w[1]) bad.push(who + 'Pitch typed ' + w[0] + ' reads ' + hb2Say(r.says) + ', not ' + w[1]);
+              if (r.over > 0) bad.push(who + 'the Pitch box ' + r.box + ' cuts ' + r.over + ' px of ' + w[1]);
+            }
+            if (lk === 'cutline') {
+              for (const k of list) {
+                /* the range's two ends, the steps beside them and one from the middle: the longest to read is among them */
+                await choose(k.id);
+                const c = k.c, tries = [c.min, c.max, c.min + c.step, c.max - c.step, (c.min + c.max) / 2 + c.step];
+                for (const v of tries) {
+                  const r = await type(k.label, v);
+                  if (r.over > 0) bad.push(who + hb2Say(k.id) + '’s ' + hb2Say(k.label) + ' box ' + r.box + ' cuts ' + r.over + ' px of ' + hb2Say(r.says));
+                }
+              }
+              /* CONTROL: the box held at the 56 px it had */
+              await choose('reverse-whoosh');
+              const st = A.css('#msx-sheet .msx-opts .msx-oval { width: 56px !important; }');
+              let cut = 0;
+              try { for (const w of WANT) if ((await type('Pitch', w[0])).over > 0) cut++; } finally { st.remove(); }
+              if (cut !== WANT.length) throw new Error('CONTROL: ' + who + 'held at 56 px the Pitch box cuts ' + cut + ' of the ' + WANT.length + ' values, so the probe cannot see what he saw');
+            }
+            A.shut(); await sleep(120);
+          }
+        });
+      }
+    } finally { A.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Item 4, RECORD VOICE'S ERROR NAMES THE BUTTON UNDER IT. Its messages said tap Retake while the button read Try again. */
+  test('1351 · Record voice’s error names the button that is under it: with the look off and under the new look, when the microphone is blocked, missing or taken by another app, each by both names a browser gives it, the message holds the words on the button that tries again, the one way forward in sight; no other error names a button that is not there (CONTROL: the words it had, then tap Retake, over a button that reads Try again fail the probe)', { item: '1351', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), real = FM.voiceRec._openMic;
+    const NAMES = ['NotAllowedError', 'PermissionDeniedError', 'NotFoundError', 'DevicesNotFoundError', 'OverconstrainedError', 'NotReadableError', 'TrackStartError'];
+    const shown = function (n) { return n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden'; };
+    /* what is wrong with the message SAID over a button reading LABEL; SENDS: it has to send him to it */
+    const wrong = function (said, label, sends) {
+      const tap = /\btap ([^.,]+)/.exec(said);
+      if (sends && said.indexOf(label) < 0) return 'says ‘' + hb2Say(said) + '’ over a button that reads ‘' + hb2Say(label) + '’';
+      if (tap && tap[1].trim() !== label) return 'sends him to tap ‘' + hb2Say(tap[1].trim()) + '’, and the button reads ‘' + hb2Say(label) + '’';
+      return '';
+    };
+    try {
+      if (!wrong('Microphone blocked. Allow mic access for this site, then tap Retake.', 'Try again', true)) throw new Error('CONTROL: the words it had, over a button that reads Try again, pass the probe');
+      for (const lk of ['', 'cutline']) {
+        await H.setLook(lk); await sleep(150);
+        for (const n of NAMES.concat(['SecurityError', 'AbortError'])) {
+          const who = (lk ? E.who(lk) : 'with the look off') + ', ' + n + ': ';
+          FM.voiceRec._openMic = function () { const e = new Error('no'); e.name = n; return Promise.reject(e); };
+          FM.voiceRec.open();
+          await vrWait(function () { return FM.voiceRec._state() === 'error'; }, 6000, n + ' to be reported');
+          const msg = vrEl('.vr-msg'), btns = Array.from(document.querySelectorAll('.vr-btn')).filter(function (b) { return shown(b) && !/^(Cancel|Discard)$/.test(b.textContent.trim()); });
+          if (!msg || !shown(msg) || !msg.textContent.trim()) bad.push(who + 'the panel says nothing');
+          else if (btns.length !== 1) bad.push(who + btns.length + ' buttons besides Cancel in sight, not the one that tries again');
+          else { const w = wrong(msg.textContent.trim(), btns[0].textContent.trim(), NAMES.indexOf(n) >= 0); if (w) bad.push(who + w); }
+          FM.voiceRec.close(); await sleep(60);
+        }
+      }
+    } finally {
+      FM.voiceRec._openMic = real;
+      try { FM.voiceRec.close(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Item 5, AUDIO REACT'S TIME LABELS NEVER REPEAT. The graph's five labels were the quarters of the sound in whole seconds: a 1.8 s
+   * sound read 0:00 0:00 0:01 0:01 0:02, a 0.4 s one 0:00 five times. */
+  test('1351 · the audio react graph’s time labels never repeat: under the new look at 1280 × 800 and 720 × 800, for a sound 0.4, 1.8, 7 and 65 s long, there are two labels or more, no two the same, each later than the one before by the same step, one of 0.1, 0.2, 0.5, 1, 2, 5, 10 and 30 s, with tenths when the sound is under 10 s and whole seconds when it is not, each standing at its own moment under the graph, inside its width and clear of the next (CONTROL: the five labels a 1.8 s sound had fail the probe)', { item: '1351', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 30];
+    const secs = function (t) { const m = /^(\d+):(\d\d(?:\.\d)?)$/.exec(t); return m ? +m[1] * 60 + parseFloat(m[2]) : NaN; };
+    /* what is wrong with the labels TEXTS of a sound DUR s long */
+    const wrong = function (texts, dur) {
+      const out = [], v = texts.map(secs);
+      if (texts.length < 2) out.push('there are ' + texts.length + ' labels');
+      if (v.some(isNaN)) out.push('a label is not a time');
+      if (texts.some(function (t, i) { return texts.indexOf(t) !== i; })) out.push('two labels read the same');
+      for (let i = 1; i < v.length; i++) if (!(v[i] > v[i - 1])) { out.push('the labels do not rise'); break; }
+      const step = v.length > 1 ? v[1] - v[0] : 0;
+      if (v[0] !== 0 || !STEPS.some(function (s) { return Math.abs(s - step) < 1e-6; }) || v.some(function (x, i) { return Math.abs(x - i * step) > 1e-6; })) out.push('the labels do not step from 0 by one of ' + STEPS.join(', ') + ' s');
+      if (texts.some(function (t) { return /\.\d$/.test(t) !== (dur < 10); })) out.push(dur < 10 ? 'a label has no tenths' : 'a label has tenths');
+      if (v[v.length - 1] > dur + 1e-6) out.push('a label is past the sound’s end');
+      return out;
+    };
+    try {
+      if (!wrong(['0:00', '0:00', '0:01', '0:01', '0:02'], 1.8).some(function (w) { return /the same/.test(w); })) throw new Error('CONTROL: the five labels a 1.8 s sound had pass the probe');
+      o.logo = hb2Layer('Time labels target 1351', 0, 4); o.song = A.beatLayer('Time labels beats 1351');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      for (const size of [[1280, 800], [720, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          for (const dur of [0.4, 1.8, 7, 65]) {
+            o.song.duration = dur; FM.refreshAll();
+            FM.audioReact.openSheet(o.song); await sleep(350); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(document.getElementById('ar-sheet'));
+            const who = 'Dark at ' + size[0] + ' × ' + size[1] + ', a ' + dur + ' s sound: ', tax = document.querySelector('#ar-sheet .ar2-tax'), plot = document.querySelector('#ar-sheet .ar2-plot');
+            if (!A.seen(tax) || !plot) throw new Error('setup: ' + who + 'the graph shows no time axis');
+            const spans = Array.from(tax.children), texts = spans.map(function (s) { return s.textContent; }), read = ' (' + texts.join(' ') + ')';
+            wrong(texts, dur).forEach(function (w) { bad.push(who + w + read); });
+            const pr = plot.getBoundingClientRect(), box = spans.map(function (s) { return s.getBoundingClientRect(); });
+            box.forEach(function (b, i) {
+              /* a label stands at its moment: at the same part of the plot as of its own width, so the first starts at the left end and one at the end ends at the right */
+              const f = secs(texts[i]) / dur, at = b.left + f * b.width, want = pr.left + f * pr.width;
+              if (!(Math.abs(at - want) <= 3)) bad.push(who + texts[i] + ' stands at ' + at.toFixed(1) + ', and its moment is at ' + want.toFixed(1));
+              if (b.left < pr.left - 1 || b.right > pr.right + 1) bad.push(who + texts[i] + ' ' + H.px(b) + ' is past the graph ' + H.px(pr));
+              if (i && b.left < box[i - 1].right + 4) bad.push(who + texts[i] + ' is ' + (b.left - box[i - 1].right).toFixed(1) + ' px after ' + texts[i - 1]);
+            });
+            A.shut(); await sleep(120);
+          }
+        });
+      }
+    } finally {
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Found looking at v18.81's pictures. The Threshold key, 24 px tall and centred on its line, stood 2 px past the graph's foot at Off, where
+   * it stands until he sets it, and lost its bottom edge; and a drag began with the line jumping to the finger. */
+  test('1351 · the audio react graph’s Threshold key is whole inside the graph, and a drag starts from the value it has: under the new look at 1280 × 800, 720 × 800 and 390 × 844, in Dark and in Light, at Off, 1%, 20% and 80% the key stands inside the graph on every side and over its own line, taken 9 px off its middle it keeps the value it has, and moved 30 px up from there it rises by 30 px of the graph (CONTROL: with the key on the lowest line itself the probe finds its foot past the graph)', { item: '1351', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null };
+    const key = function () { return document.querySelector('#ar-sheet .ar2-thh'); }, plot = function () { return document.querySelector('#ar-sheet .ar2-plot'); };
+    const says = function () { return key().querySelector('b').textContent; };
+    /* how many px of the key are past the graph, under 0 when it is inside it on every side */
+    const past = function () { const k = key().getBoundingClientRect(), p = plot().getBoundingClientRect(); return Math.max(p.top - k.top, k.bottom - p.bottom, p.left - k.left, k.right - p.right); };
+    const set = async function (v) {
+      const row = Array.from(document.querySelectorAll('#ar-sheet .ar2-irow')).find(function (r) { return /Threshold/.test(r.textContent); }), f = row.querySelector('.ar2-val');
+      f.value = v; f.dispatchEvent(new Event('change')); await sleep(60);
+    };
+    const hand = async function (type, y) {
+      const r = key().getBoundingClientRect();
+      key().dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1352, pointerType: 'mouse', isPrimary: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: r.left + r.width / 2, clientY: y }));
+      await sleep(30);
+    };
+    try {
+      o.logo = hb2Layer('Threshold key target 1351', 0, 4); o.song = A.beatLayer('Threshold key beats 1351');
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      for (const size of [[1280, 800], [720, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.audioReact.openSheet(o.song); await sleep(350); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(document.getElementById('ar-sheet'));
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            if (!A.seen(key()) || !A.seen(plot())) throw new Error('setup: ' + who + 'the graph shows no Threshold key');
+            for (const v of [['0', 'Off'], ['1', '1%'], ['20', '20%'], ['80', '80%']]) {
+              await set(v[0]);
+              if (says() !== v[1]) { bad.push(who + 'Threshold ' + v[0] + ' reads ' + hb2Say(says()) + ' on its key'); continue; }
+              const p = past(), k = key().getBoundingClientRect(), top = plot().getBoundingClientRect().top, d = document.querySelector('#ar-sheet .ar2-gr .gtl').getAttribute('d') || '', m = /^M0 ([\d.]+) H/.exec(d), y = m ? top + parseFloat(m[1]) : NaN;
+              if (p > -1) bad.push(who + 'at ' + v[1] + ' the key ' + H.px(k) + ' is ' + (p > 0 ? p.toFixed(1) + ' px past' : 'on the edge of') + ' the graph ' + H.px(plot().getBoundingClientRect()));
+              if (v[0] !== '0' && !(y >= k.top && y <= k.bottom)) bad.push(who + 'at ' + v[1] + ' the key ' + H.px(k) + ' is not over its line at ' + y.toFixed(1));
+            }
+            for (const v of [['0', 'Off', 0], ['20', '20%', 20]]) {
+              await set(v[0]);
+              const k = key().getBoundingClientRect(), y = (k.top + k.bottom) / 2 + (v[2] ? 9 : 0), hh = plot().getBoundingClientRect().height, want = v[2] + Math.round(3000 / (hh - 20));
+              await hand('pointerdown', y); await hand('pointermove', y); const held = says();
+              await hand('pointermove', y - 30); const up = parseInt(says(), 10); await hand('pointerup', y - 30);
+              if (held !== v[1]) bad.push(who + 'the key taken at ' + v[1] + ' and not moved reads ' + hb2Say(held));
+              if (!(Math.abs(up - want) <= 1)) bad.push(who + 'the key taken at ' + v[1] + ' and moved 30 px up reads ' + up + '%, not ' + want + '%');
+            }
+            if (size[0] === 1280 && lk === 'cutline') {
+              await set('0'); const kept = key().style.top; key().style.top = (plot().clientHeight - 10) + 'px'; const p = past(); key().style.top = kept;
+              if (!(p > 1)) throw new Error('CONTROL: the key on the lowest line itself is ' + p.toFixed(1) + ' px past the graph, so the probe would not find its foot cut');
+            }
+            A.shut(); await sleep(120);
+          }
+        });
+      }
+    } finally {
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Item 6, LOUD AND QUIET STOP WHERE THE BAKE STOPS. Loud took an opacity of 150% and the graph's top said so, while the bake stopped at
+   * 100%. */
+  test('1351 · the audio react graph’s Loud and Quiet stop at the property’s own range as he types: under the new look at 1280 × 800 and 390 × 844, for Opacity 150 typed in Loud a figure at a time is 100 as its last figure goes in and reads 100% once he leaves it, and -20 in Quiet 0 and 0%, for Scale -50 in Quiet reads 0% and 250 in Loud stays 250%, for an effect’s setting more than its highest and less than its lowest read its highest and its lowest, for one that starts at 0.1 the 0 on the way to 0.7 is not held there and 0.7 stays 0.7, and one his keyframes carry below its lowest at the clip’s start opens with Quiet at its lowest; Loud dragged up or sent up by the arrow keys past 100% stays there; after Apply the highest key baked is the value at the top of the graph’s curve, and the bake asked for more than a property holds writes no key past its ends (CONTROL: Position X, which has no end, keeps 5000 and is baked past 1000 both ways, and the probe finds a key of 100% under a graph that tops out at 150%)', { item: '1351', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), t0 = FM.time, o = { song: null, logo: null };
+    const card = function () { return document.querySelector('#ar-sheet .ar2-card'); };
+    const chip = function (which) { return card().querySelector('.ar2-chip-' + which + ' .ar2-chip-in'); };
+    /* TEXT typed into a chip a figure at a time; what it reads before it is left */
+    const typeIn = async function (which, text) {
+      const n = chip(which); n.focus(); n.value = '';
+      for (const ch of text) { n.value += ch; n.dispatchEvent(new Event('input', { bubbles: true })); }
+      const now = n.value; n.dispatchEvent(new Event('change', { bubbles: true })); n.blur(); n.dispatchEvent(new Event('blur')); await sleep(40);
+      return { now: now, left: n.value };
+    };
+    /* the box dragged up DY px with a mouse, or N presses of the up arrow in it; what it reads after */
+    const dragUp = async function (which, dy) {
+      const b = card().querySelector('.ar2-chip-' + which), r = b.getBoundingClientRect(), y = r.top + r.height / 2;
+      [['pointerdown', y], ['pointermove', y - dy], ['pointerup', y - dy]].forEach(function (e) { b.dispatchEvent(new PointerEvent(e[0], { cancelable: true, pointerId: 1351, pointerType: 'mouse', isPrimary: true, button: 0, buttons: e[0] === 'pointerup' ? 0 : 1, clientX: r.left + 4, clientY: e[1] })); });
+      await sleep(40); return chip(which).value;
+    };
+    const arrowUp = async function (which, n) {
+      const f = chip(which); f.focus();
+      for (let i = 0; i < n; i++) f.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', cancelable: true }));
+      f.blur(); f.dispatchEvent(new Event('blur')); await sleep(40); return f.value;
+    };
+    const pick = async function (value) { const s = card().querySelectorAll('.ar2-sel')[1]; s.value = value; s.dispatchEvent(new Event('change')); await sleep(60); return s.value === value; };
+    const num = function (t) { return parseFloat(String(t).replace(/[^0-9.+-]/g, '')); };
+    /* the value at the top of the graph's curve: its highest point between the quiet and the loud value the chips say */
+    const topOf = function () {
+      const plot = card().querySelector('.ar2-plot'), Hh = plot.clientHeight, d = card().querySelector('.ar2-gr .gl').getAttribute('d') || '', ys = (d.match(/-?[\d.]+ -?[\d.]+/g) || []).map(function (p) { return parseFloat(p.split(' ')[1]); });
+      if (!ys.length) return NaN;
+      const f = ((Hh - 10) - Math.min.apply(null, ys)) / (Hh - 20);
+      return num(chip('min').value) + f * (num(chip('max').value) - num(chip('min').value));
+    };
+    const agree = function (top, key) { return Math.abs(top - key) <= 2.5; };   // in percent; the bake thins its keys within 2 in 100
+    try {
+      if (agree(150, 100) || !agree(100, 100)) throw new Error('CONTROL: the probe does not tell a graph that tops out at 150% from a key of 100%');
+      o.logo = hb2Layer('Loud and Quiet target 1351', 0, 4); o.song = A.beatLayer('Loud and Quiet beats 1351');
+      /* an effect with a setting whose range has two ends */
+      let fx = null, sch = null;
+      FM.fxRegistry.all().some(function (e) {
+        const s = (e.params || []).filter(function (p) { return p.keyframable && p.type === 'range' && !p.retired && !p.follows && isFinite(p.default) && isFinite(p.min) && isFinite(p.max) && p.max > p.min; })[0];
+        if (s && e.id !== 'filter') { fx = FM.fxRegistry.makeInstance(e.id); sch = s; }
+        return !!fx;
+      });
+      if (!fx) throw new Error('setup: no effect has a setting with two ends');
+      o.logo.effects = [fx, FM.fxRegistry.makeInstance('gamma')];   // Gamma’s own setting starts at 0.1
+      const rest = Object.assign({}, o.logo.transform), s0 = o.song.start || 0, unit = sch.unit || '';
+      const say = function (v) { const n = Math.round(v * 100) / 100; return n + (unit === '%' || unit === '°' || !unit ? unit : ' ' + unit); };   // a value as the boxes say it
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); FM.setTime(s0 + 2, true); await sleep(150);
+      for (const size of [[1280, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          const who = 'Dark at ' + size[0] + ' × ' + size[1] + ', ';
+          Object.assign(o.logo.transform, rest); fx.params[sch.key] = sch.default;
+          FM.audioReact.openSheet(o.song); await sleep(350); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(document.getElementById('ar-sheet'));
+          if (!card()) throw new Error('setup: ' + who + 'Audio react opened no graph');
+          const aim = card().querySelectorAll('.ar2-sel')[0]; aim.value = o.logo.id; aim.dispatchEvent(new Event('change')); await sleep(60);
+          const want = async function (prop, which, text, says, now) {
+            const r = await typeIn(which, text), box = which === 'max' ? 'Loud' : 'Quiet';
+            if (now && num(r.now) !== num(says)) bad.push(who + prop + ': ' + text + ' typed in ' + box + ' reads ' + hb2Say(r.now) + ' as it is typed, not ' + num(says));
+            if (r.left !== says) bad.push(who + prop + ': ' + text + ' typed in ' + box + ' is left reading ' + hb2Say(r.left) + ', not ' + says);
+          };
+          /* Position X has no end */
+          if (!await pick('x')) throw new Error('setup: ' + who + 'no Position X to pick');
+          const far = await typeIn('max', '5000');
+          if (far.left !== '5000 px') throw new Error('CONTROL: ' + who + 'Position X’s Loud typed 5000 reads ' + hb2Say(far.left) + ', so the chips stop at an end it does not have');
+          if (!await pick('scale')) throw new Error('setup: ' + who + 'no Scale to pick');
+          await want('Scale', 'min', '-50', '0%', true); await want('Scale', 'max', '250', '250%', false);
+          /* an effect's setting: below its lowest at the clip's start, as an easing that swings past leaves it (the playhead stands at 2 s,
+             where it is its own), it opens at its lowest; then typed past its two ends */
+          fx.params[sch.key] = { kf: [{ t: s0, v: sch.min - (sch.max - sch.min), e: 'linear' }, { t: s0 + 1, v: sch.default, e: 'linear' }] };
+          const at = Array.from(card().querySelectorAll('.ar2-sel')[1].options).filter(function (op) { return op.textContent === sch.label && op.parentNode.label !== 'Transform'; })[0];
+          if (!at || !await pick(at.value)) throw new Error('setup: ' + who + 'no ' + hb2Say(sch.label) + ' to pick');
+          if (chip('min').value !== say(sch.min)) bad.push(who + hb2Say(sch.label) + ', below its lowest at the clip’s start, opens with Quiet at ' + hb2Say(chip('min').value) + ', not ' + say(sch.min));
+          fx.params[sch.key] = sch.default;
+          await want(hb2Say(sch.label), 'max', String(Math.abs(sch.max) * 3 + 7), say(sch.max), false);
+          await want(hb2Say(sch.label), 'min', '-' + (Math.abs(sch.min) * 3 + 7), say(sch.min), true);
+          /* a range that starts above nothing: the 0 of 0.7 is below it, and the next figures bring it back */
+          if (!await pick(FM.fxAddr([1], 'gamma', 'fx', ':'))) throw new Error('setup: ' + who + 'no Gamma to pick');
+          await want('Gamma', 'min', '0.7', '0.7', true); await want('Gamma', 'max', '0', '0.1', false);
+          /* Opacity, baked: every beat to the top of the graph */
+          if (!await pick('opacity')) throw new Error('setup: ' + who + 'no Opacity to pick');
+          await want('Opacity', 'max', '150', '100%', true); await want('Opacity', 'min', '-20', '0%', true);
+          const dragged = await dragUp('max', 90), sent = await arrowUp('max', 3);
+          if (dragged !== '100%' || sent !== '100%') bad.push(who + 'Opacity’s Loud at 100% reads ' + hb2Say(dragged) + ' dragged up and ' + hb2Say(sent) + ' after the up arrow');
+          const gain = Array.from(card().querySelectorAll('.ar2-irow')).find(function (r) { return /Sensitivity/.test(r.textContent); }).querySelector('.ar2-val');
+          gain.value = '4'; gain.dispatchEvent(new Event('change'));
+          await A.until(function () { const p = card().querySelector('.ar2-gr .gl'); return p && (p.getAttribute('d') || '').split('L').length > 10; }, 6000, 'the reaction curve');
+          const top = topOf();
+          card().querySelector('.ar2-pri').click();
+          await A.until(function () { return !document.getElementById('ar-sheet'); }, 8000, 'Apply to bake and close');
+          const op = o.logo.transform.opacity, keys = op && op.kf ? op.kf.map(function (k) { return k.v * 100; }) : [], most = keys.length ? Math.max.apply(null, keys) : NaN;
+          if (!(most > 0)) throw new Error('setup: ' + who + 'Apply baked no keys onto the target’s opacity');
+          if (!agree(top, most)) bad.push(who + 'the graph tops out at ' + top.toFixed(1) + '% and the highest key baked is ' + most.toFixed(1) + '%');
+          if (size[0] === 1280) {
+            /* the bake itself, asked for more than a property holds: no key past its ends, and Position X, which has none, is not stopped */
+            const span = sch.max - sch.min;
+            for (const a of [['opacity', -5, 1.5, 0, 1], ['scale', -5, 2.5, 0, 2.5], [at.value, sch.min - 5 * span, sch.max + span, sch.min, sch.max], ['x', -5000, 5000, -5000, 5000]]) {
+              const n = await FM.audioReact.bake(o.song, { targetLayerId: o.logo.id, prop: a[0], outMin: a[1], outMax: a[2] });
+              const p = a[0] === at.value ? fx.params[sch.key] : o.logo.transform[a[0]], v = p && p.kf ? p.kf.map(function (k) { return k.v; }) : [];
+              if (!n || v.length < 2) throw new Error('setup: ' + who + 'the bake wrote no keys onto ' + a[0]);
+              const lo = Math.min.apply(null, v), hi = Math.max.apply(null, v), from = a[0] + ' baked from ' + a[1] + ' to ' + a[2] + ' has keys from ' + lo.toFixed(2) + ' to ' + hi.toFixed(2);
+              if (lo < a[3] - 1e-6 || hi > a[4] + 1e-6) bad.push(who + from + ', past its ends ' + a[3] + ' and ' + a[4]);
+              if (a[0] === 'x' && !(lo < -1000 && hi > 1000)) throw new Error('CONTROL: ' + who + from + ', stopped at an end it does not have');
+            }
+          }
+          A.shut(); await sleep(150);
+        });
+      }
+    } finally {
+      A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      try { FM.setTime(t0, true); } catch (e) {}
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Item 6 on today's sheet too (the logger's call, 12 Dec): its two boxes took any number, and the bake stopped at the property's ends. */
+  test('1351 · with the look off today’s Audio react sheet stops its two Range boxes at the property’s own range too: at 1280 × 800, for Opacity 150 typed in the loud box is 100 at once and -20 in the quiet one is 0, and Apply bakes between them; for Gamma, whose range starts at 0.1, the 0 on the way to 0.7 is not held, 0.7 stays 0.7, and a 0 he leaves there reads 0.1 (CONTROL: Position X, which has no end, keeps 5000)', { item: '1351', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { song: null, logo: null }, bake0 = FM.audioReact.bake;
+    const sheet = function () { return document.getElementById('ar-sheet'); };
+    const boxes = function () { return sheet().querySelectorAll('input[type="number"]'); };
+    /* the numbers a box holds one after the other as he types, and what it reads after each; LEAVE fires the change, as leaving it does */
+    const typeIn = async function (i, texts, leave) {
+      const n = boxes()[i], out = [];
+      texts.forEach(function (x) { n.value = x; n.dispatchEvent(new Event('input', { bubbles: true })); out.push(n.value); });
+      if (leave) { n.dispatchEvent(new Event('change', { bubbles: true })); out.push(n.value); }
+      await sleep(20); return out.join(' ');
+    };
+    const pick = function (v) { const s = sheet().querySelectorAll('select')[1]; s.value = v; s.dispatchEvent(new Event('change')); if (s.value !== v) throw new Error('setup: the sheet offers no ' + v); };
+    const want = async function (what, i, texts, leave, says) { const r = await typeIn(i, texts, leave); if (r !== says) bad.push(what + ': ' + texts.join(', ') + ' typed in the ' + (i ? 'loud' : 'quiet') + ' box reads ' + r + ', not ' + says); };
+    try {
+      o.logo = hb2Layer('Old sheet target 1351', 0, 4); o.song = A.beatLayer('Old sheet beats 1351');
+      o.logo.effects = [FM.fxRegistry.makeInstance('gamma')];
+      FM.scene.layers.unshift(o.logo); FM.scene.layers.push(o.song); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        await H.setLook(''); await sleep(150);
+        FM.audioReact.openSheet(o.song); await sleep(200);
+        if (!sheet() || !sheet().querySelector('.ar-card') || boxes().length !== 2) throw new Error('setup: with the look off Audio react opened no sheet with two Range boxes');
+        const aim = sheet().querySelectorAll('select')[0]; aim.value = o.logo.id; aim.dispatchEvent(new Event('change'));
+        pick('x');
+        const far = await typeIn(1, ['5', '50', '500', '5000'], true);
+        if (far !== '5 50 500 5000 5000') throw new Error('CONTROL: Position X’s loud box typed 5000 reads ' + far + ', so the boxes stop at an end it does not have');
+        pick(FM.fxAddr([0], 'gamma', 'fx', ':'));
+        await want('Gamma', 0, ['0', '0.7'], true, '0 0.7 0.7'); await want('Gamma', 0, ['0'], true, '0 0.1');
+        pick('opacity');
+        await want('Opacity', 1, ['1', '15', '150'], false, '1 15 100'); await want('Opacity', 0, ['-2', '-20'], true, '0 0 0');
+        let got = null;
+        FM.audioReact.bake = async function (l, opts) { got = opts; return 1; };
+        const go = Array.from(sheet().querySelectorAll('button')).filter(function (b) { return b.textContent === 'Apply'; })[0];
+        if (!go) throw new Error('setup: the sheet has no Apply');
+        go.click(); await sleep(60);
+        if (!got) throw new Error('setup: Apply baked nothing');
+        if (got.prop !== 'opacity' || Math.abs(got.outMin) > 1e-9 || Math.abs(got.outMax - 1) > 1e-9) bad.push('Apply bakes ' + got.prop + ' from ' + got.outMin + ' to ' + got.outMax + ', not opacity from 0 to 1');
+      });
+    } finally {
+      FM.audioReact.bake = bake0; A.shut();
+      [o.song, o.logo].forEach(function (l) { if (!l) return; const i = FM.scene.layers.indexOf(l); if (i >= 0) FM.scene.layers.splice(i, 1); try { FM.media.remove(l.id); } catch (e) {} });
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 1351 ──
+
 })();

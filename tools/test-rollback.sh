@@ -36,8 +36,10 @@ cd "$TMP/work"
 # rollback.sh publishes `main`, and a clone's only branch is whatever the source checkout is on — main on the Mac, a work
 # or port branch anywhere else. Name it main here so the test exercises the publish, not a missing branch (no-op on main).
 git checkout -q -B main
-# the script under test is the WORKING COPY's, not HEAD's — this must catch a fault before it ships
+# the script under test is the WORKING COPY's, not HEAD's — this must catch a fault before it ships (and so is the effects
+# reader it calls, #1338)
 cp "$REPO/tools/rollback.sh" tools/rollback.sh
+[ -f "$REPO/tools/fx-ids.py" ] && cp "$REPO/tools/fx-ids.py" tools/fx-ids.py && git add tools/fx-ids.py
 git add tools/rollback.sh && git commit -q -m "fixture: the rollback.sh under test"
 git remote remove ssh 2>/dev/null; git remote remove origin 2>/dev/null
 git remote add ssh "$TMP/fake.git"; git push -q ssh HEAD:main; git fetch -q ssh
@@ -173,6 +175,35 @@ if command -v expect >/dev/null 2>&1; then
 else
   bad "expect is not installed, so the typed-back question cannot be exercised"
 fi
+
+# 11. THE EFFECTS A TARGET DOES NOT HAVE ARE NAMED BEFORE THE QUESTION (#1338). Opening a project, an older build drops every
+#     effect its registry does not know, and the project is saved without it. A fixture commit adds two rows to FM.EFFECTS, so
+#     the commit before it is a target missing both: the warning names both, with the version, before the question. A later
+#     commit that registers nothing makes a target with the same effects: no warning, and no "could not compare".
+#     FAILS BEFORE THE FIX: rollback.sh said nothing about effects (CONTROL, 11 Dec: this section run on the rollback.sh of
+#     85d475671 printed no warning, and its two checks of the warning failed).
+H_FX0="$(git rev-parse HEAD)"; L_FX0="$(label_now)"
+printf '%s\n' "FM.EFFECTS.push({ type: 'rbfixone', label: 'Fixture One' });" "FM.EFFECTS.push({ type: 'rbfixtwo', label: 'Fixture Two' });" >> js/compositor.js
+git commit -qam "fixture: two effects the commit before does not have"
+H_FX1="$(git rev-parse HEAD)"
+FX_NEW="$(python3 tools/fx-ids.py --missing "$H_FX0" 2>&1 | cut -f1 | tr '\n' ' ')"
+[ "$FX_NEW" = "rbfixone rbfixtwo " ] && ok "CONTROL: the fixture's two effects are read from its own compositor.js, and only they are new" \
+                                     || bad "CONTROL: tools/fx-ids.py does not read exactly the fixture's two effects as new (got: $FX_NEW)"
+FX_LINE="$(./tools/rollback.sh "$H_FX0" --check 2>&1 | grep 'lose them when opened in')"
+if printf '%s' "$FX_LINE" | grep -qF 'Fixture One' && printf '%s' "$FX_LINE" | grep -qF 'Fixture Two' && printf '%s' "$FX_LINE" | grep -qF "opened in $L_FX0."; then
+  ok "a target missing two effects: the warning names both (Fixture One, Fixture Two) and $L_FX0"
+else bad "a target missing two effects did not get a warning naming both (got: ${FX_LINE:-nothing})"; fi
+./tools/rollback.sh "$H_FX0" < /dev/null > "$TMP/fx-noty.txt" 2>&1
+FX_AT="$(grep -n 'lose them when opened in' "$TMP/fx-noty.txt" | head -1 | cut -d: -f1)"; ASK_AT="$(grep -n 'nothing here can answer' "$TMP/fx-noty.txt" | head -1 | cut -d: -f1)"
+if [ -n "$FX_AT" ] && [ -n "$ASK_AT" ] && [ "$FX_AT" -lt "$ASK_AT" ] && [ "$(git rev-parse HEAD)" = "$H_FX1" ] && [ -z "$(git status --porcelain)" ]; then
+  ok "the effects warning comes before the question (and nothing changed)"
+else bad "the effects warning does not come before the question: $(head -c 300 "$TMP/fx-noty.txt" | tr '\n' ' ')"; fi
+printf '%s\n' "// a change that registers nothing" >> js/compositor.js
+git commit -qam "fixture: a change that leaves the effects alone"
+FX_SAME="$(./tools/rollback.sh "$H_FX1" --check 2>&1)"
+if printf '%s' "$FX_SAME" | grep -qE 'lose them when opened in|could not compare the effects'; then
+  bad "a target with the same effects got an effects warning: $(printf '%s\n' "$FX_SAME" | grep 'effects' | head -2 | tr '\n' ' ')"
+else ok "a target with the same effects: no effects warning"; fi
 
 echo
 [ "$FAILED" = 0 ] && echo "✅ rollback.sh holds up." || echo "❌ rollback.sh is BROKEN — do not rely on it until this passes."

@@ -2236,11 +2236,12 @@ window.FM = window.FM || {};
   /* #1326 a + #1325, AN OPEN EFFECT'S HEAD ON A COMPUTER (option A+C; the logger's call of 9 Dec, "It never breaks a word, keeps every
      control in its row and leaves no blank slot"). The Full editor's open effect on a computer (m6r3On: shapeIA2rOn's test, and the
      window wider than 700 px when the panel is drawn, as fxFoldM6r asks) is marked .fx-m6r3, and tools/look/layout/effects.css lays its
-     head out by the card's own width: one line at the board's 34 px pitch from 200 px of card, option B's two lines under that. An
+     head out by the card's own width: the chevron, Hide, More and the bin pinned to the head's first line whatever the name is (#1351
+     item 1), the name between them from 200 px of card, under them on a line of its own in less. An
      audio effect's Hear is drawn in the card's first row (audioFxRow). CSS cannot measure a word, so m6r3Fit sizes the name: the largest
-     whole pixel from the card's own size (20 px) down to 12 at which its longest word fits the one line's middle (the ends effects.css
-     declares as --m6r3-l and --m6r3-r wherever that line can be drawn). When even 12 px cannot hold it there (a long name of his own)
-     the card is marked .fx-m6r3-own and takes the two lines, its name sized the same way to the line it has to itself. Never a broken
+     whole pixel from the card's own size (20 px) down to 12 at which its longest word fits the first line's middle (the ends effects.css
+     declares as --m6r3-l and --m6r3-r wherever that line can hold a name). When even 12 px cannot hold it there (a long name of his own)
+     the card is marked .fx-m6r3-own and the name takes the line under the controls, sized the same way to that line. Never a broken
      word. A panel's open cards are watched together as soon as it is built, and each one on the page is fitted then, before it is
      painted; after that ONE ResizeObserver per card fits it again when the card's width changes (the window, a scrollbar, the panel),
      on the next frame: a size changed inside the observer's own report is the loop error #970 met. A card that is not on the page when
@@ -2248,8 +2249,9 @@ window.FM = window.FM || {};
      review, 11 Dec). A card the panel was rebuilt without is released: its observer disconnects when it reports the card gone from the
      page (a card out of the page reports no size), and every panel built with an open card sweeps the cards not on the page, one never
      put there too, so a panel rebuilt any number of times keeps one observer per open card. A card grown by no more than M6R3_SLACK px
-     keeps its size (it still fits, with more room), so a scrollbar that comes and goes with the name's height cannot flip it back and
-     forth. */
+     whose name has no less room than it was fitted to keeps its size (it still fits), so a scrollbar that comes and goes with the
+     name's height cannot flip it back and forth. (The room can shrink as a card grows: at 240 px of card the ends go back to the
+     board's, which take 15 px more.) */
   const M6R3_FLOOR = 12, M6R3_SLACK = 20;
   const m6r3Cards = new Map();   // an open card watched (on the page, or not yet there), and its ResizeObserver
   let m6r3New = null;            // the open cards of the panel being built, watched together once it is built
@@ -2293,8 +2295,9 @@ window.FM = window.FM || {};
     if (!(w > 0)) return;   // not drawn (the panel folded away): fitted when it is
     const hs = getComputedStyle(head), L = parseFloat(hs.getPropertyValue('--m6r3-l')), R = parseFloat(hs.getPropertyValue('--m6r3-r'));
     const one = L >= 0 && R >= 0, st = card._m6r3;
-    if (again && st && st.one === one && w >= st.w - 0.5 && w <= st.w + M6R3_SLACK) return;   // the same width, or no more than a scrollbar wider
-    card._m6r3 = { w: w, one: one };
+    const room = one ? w - parseFloat(hs.borderLeftWidth) - parseFloat(hs.borderRightWidth) - L - R : 0;   // between the chevron and Hide
+    if (again && st && st.one === one && w >= st.w - 0.5 && w <= st.w + M6R3_SLACK && room >= st.room - 0.5) return;   // the same width, or no more than a scrollbar wider, with no less room
+    card._m6r3 = { w: w, one: one, room: room };
     const rg = document.createRange(), ws0 = name.style.whiteSpace;
     name.style.fontSize = '';
     const from = Math.max(M6R3_FLOOR, Math.round(parseFloat(getComputedStyle(name).fontSize)) || 20);
@@ -2306,7 +2309,7 @@ window.FM = window.FM || {};
       return most;
     };
     const fit = room => { for (let px = from; px >= M6R3_FLOOR; px--) if (widest(px) + 0.1 <= room) return px; return 0; };
-    let size = one ? fit(w - parseFloat(hs.borderLeftWidth) - parseFloat(hs.borderRightWidth) - L - R) : 0;
+    let size = one ? fit(room) : 0;
     card.classList.toggle('fx-m6r3-own', one && !size);
     if (!size) { name.style.fontSize = from + 'px'; size = fit(name.getBoundingClientRect().width) || M6R3_FLOOR; }
     name.style.whiteSpace = ws0;
@@ -2454,6 +2457,10 @@ window.FM = window.FM || {};
       active = vals.every(v => !!v);
       why = 'Overridden by ' + ((ctrl && ctrl.label) || p.overriddenBy);
     }
+    /* A SENTENCE OF ITS OWN (#1175, the logger's call on the 11 Dec pictures): ASCII Art's Picture brightness built Only used when
+       Background is The picture, dimmed, 48 capitals that broke onto two lines on a 390 phone. `ovrText` replaces the built sentence
+       whole (Only used with The picture, dimmed: the words of Lens Flare's liveAlsoText); a row that does not declare it is as before. */
+    if (p.ovrText) why = p.ovrText;
     /* A SECOND WAY TO BE LIVE (#1246 r5): Lens Flare's Rotation turns the rays AND the Hexagon ghosts, so at Rays 0 it is still the
        control while there are Hexagon ghosts — and greyed it was pointer-events:none while it turned them. `liveAlso` lists conditions
        (each { by, liveAbove | liveWhen }, judged over keyframes like the rest: one value that uses the row is enough); when every one
@@ -3062,7 +3069,8 @@ window.FM = window.FM || {};
       const dt = el('span', 'fx-dead-tag', 'does nothing here'); dt.title = deadWhy; head.appendChild(dt);
     } else if (FM.CSS_FX && FM.CSS_FX[fx.type] && !(FM.blurInStackOrder && FM.blurInStackOrder(fx))) {   // a Gaussian Blur off its defaults is not first any more (#482 15.7)
       const tag = el('span', 'fx-first-tag', 'always first');
-      tag.title = 'Blur, brightness, contrast, saturation, hue, greyscale, sepia, invert and glow are applied together before everything else — moving them up or down does not change the picture.';
+      /* #1351 item 2: under the look a narrow card on a computer draws the tag as its pill without its words, so its title starts with them */
+      tag.title = (frameLook() ? 'Always first. ' : '') + 'Blur, brightness, contrast, saturation, hue, greyscale, sepia, invert and glow are applied together before everything else — moving them up or down does not change the picture.';
       head.appendChild(tag);
     }
     head.appendChild(el('span', 'fx-spacer'));
@@ -4579,6 +4587,10 @@ window.FM = window.FM || {};
     spillsuppressor: 'it only takes down green (or blue) where it is stronger than both other colours, and nothing in this layer is — put it after a key, on the green or blue fringe',
     // #966 B51: Auto Grade stretches the range of tones it finds, and one flat colour has none (Colour can still turn a near-grey grey)
     autograde: 'it sets black, white and colour from the range of tones in the picture, and this layer is one flat colour with none — use it on a photo or video, or on an adjustment layer over one',
+    // #966 B10 (ported by #1175): the lights are drawn whatever the layer covers, so to show none they must be see-through or hidden by Draw
+    bokeh: 'its lights are see-through (Opacity 0, or a Twinkle at the bottom of its beat) or hidden (Behind a layer that fills the frame) — raise Opacity, or change Draw',
+    // #966 ASCII Art (ported by #1175): Mix 0 hands the layer back untouched; anything else redraws every cell as a character
+    asciiart: 'its Mix is 0, so the layer is drawn as it is — raise Mix',
   };
   /* THE REASON FOR THIS EFFECT AS SET, or null for the general sentence (#966 opts13). Channel Remap's Affects (`range`) and
      Protect skin (`skin`) can hold the whole swap back on a colour whose channels differ — Protect skin 100 on an orange —
@@ -6331,7 +6343,21 @@ window.FM = window.FM || {};
         r.appendChild(colorField(() => g[pair[1]] || '#ffffff', v => { g[pair[1]] = v; paintPrev(); }));
         body.appendChild(r);
       });
-      if (g.type !== 'radial') body.appendChild(rangeRow('Angle', () => g.angle || 0, v => { g.angle = v; paintPrev(); }, 0, 360, 1));
+      const angRow = g.type !== 'radial' ? rangeRow('Angle', () => g.angle || 0, v => { g.angle = v; paintPrev(); }, 0, 360, 1) : null;
+      /* #1287, IG-REC DESK (board inspector2/IG-REC-dark-desk .rfs .rf): on a computer under the new look, Angle and Opacity side by
+         side as two drag fields inside the card, each its name and value over the ruler, then Position. They are today's two rows
+         (rangeRow, so the same tickStrip and drag feel as every other ruler), regrouped and restyled by tools/look/layout/inspector.css;
+         the unit is the field's own small mark. Radial has no Angle, so its Opacity stays today's row. With the look off, and on a
+         phone, the order and the rows are today's. */
+      if (angRow && frameLook() && fullWanted()) {
+        const pair = el('div', 'grad-rfs'), opRow = opacityRow();
+        [[angRow, '°'], [opRow, '%']].forEach(f => { f[0].classList.add('grad-rf'); const r = f[0].querySelector('.prop-row'); if (r) r.appendChild(el('span', 'grad-rf-u', f[1])); });
+        pair.append(angRow, opRow);
+        body.appendChild(pair);
+        if (FM.fillDrag) { FM.fillDrag.start(layer.id, 'gradient'); body.appendChild(fillPosRow(layer, 'gradient')); }
+        return;
+      }
+      if (angRow) body.appendChild(angRow);
       if (FM.fillDrag) { FM.fillDrag.start(layer.id, 'gradient'); body.appendChild(fillPosRow(layer, 'gradient')); }
       body.appendChild(opacityRow());
       return;
@@ -6744,6 +6770,7 @@ window.FM = window.FM || {};
     crop:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 2v13a2 2 0 0 0 2 2h13M2 7h13a2 2 0 0 1 2 2v13"/></svg>',
   };
   function cropMediaOf(layer) { const m = FM.media && FM.media.get(layer.id); return (m && m.width && m.height) ? m : null; }
+  const DSRC_SEEK = new WeakMap();   // #1286: a video element -> the one 'seeked' listener redrawing its whole-clip preview
   function ensureCrop(layer) { const m = cropMediaOf(layer); if (!m) return null; if (!layer.crop) layer.crop = { x: 0, y: 0, w: m.width, h: m.height }; return m; }
   /* RESET AND CROP TO CANVAS WRITE THE RECT PER FIELD, like the scrubbers (queue 719, hunt HIGH #2). They did
      `layer.crop = {…}` — a whole-object replace — so a keyframed crop (the hint under the buttons says "Crop is
@@ -6833,8 +6860,8 @@ window.FM = window.FM || {};
     // center — Width / Height crop boxes (source px)
     const cur = () => FM.cropOf(layer, FM.time);
     const getW = () => Math.round(cur().w), getH = () => Math.round(cur().h);
-    let boxW, boxH;
-    const syncAll = () => { if (boxW) boxW._refresh(); if (boxH) boxH._refresh(); FM.requestRender(); if (FM.canvasEdit) FM.canvasEdit.update(); };
+    let boxW, boxH, keptSync = null;   // keptSync: #1286's kept area on the whole-clip preview, moved as Width and Height scrub
+    const syncAll = () => { if (boxW) boxW._refresh(); if (boxH) boxH._refresh(); if (keptSync) keptSync(); FM.requestRender(); if (FM.canvasEdit) FM.canvasEdit.update(); };
     /* The locked ratio is captured ONCE and held for the whole drag. It used to be re-derived from the
      * CURRENT crop on every call — `c.h / c.w` — while the same call wrote back an integer-rounded
      * height, so each step's rounding became the next step's ratio and the error compounded across
@@ -6898,9 +6925,10 @@ window.FM = window.FM || {};
 
     // Free crop (not in [the reference app]) — drag a box right on the playback area, iPhone-style.
     const tools = el('div', 'es-crop-tools');
+    const openFree = () => { if (FM.cropTool) FM.cropTool.start(layer.id); };   // this button's, and #1286's whole-clip preview's below
     const freeBtn = el('button', 'btn es-freecrop'); freeBtn.innerHTML = ES_ICONS.crop + '<span>Free crop</span>';
     freeBtn.title = 'Drag a crop box directly on the video';
-    freeBtn.addEventListener('click', () => { if (FM.cropTool) FM.cropTool.start(layer.id); });
+    freeBtn.addEventListener('click', openFree);
     tools.appendChild(freeBtn);
     /* ⚠️ CROP TO CANVAS (queue 580). Ezra: *"Add an option to the customise shape menu similar to the
        free crop button but an option to crop to canvas size."* He named the surface, the neighbour and
@@ -6935,6 +6963,53 @@ window.FM = window.FM || {};
       tools.appendChild(resetBtn);
     }
     center.appendChild(tools);
+    /* THE PLAYHEAD MOVES WITHOUT A REBUILD OF THIS PAGE, and a keyframed crop is another rect at each moment: the W and H figures (on
+       every screen, the look on or off) and #1286's kept area below (where it is built) are read again together, so the picture and its
+       numbers never disagree. While Free crop is open on the clip FM.cropOf answers the whole frame, for the canvas's sake only: the
+       page then keeps the crop the tool opened on, and Done or Cancel rebuilds it. updateReadout (js/app.js) calls the hook on every
+       time change, by a step, a scrub or a played frame, for a video and a picture alike (a picture clip never has a 'seeked' to wait
+       for), as Move & Transform and Volume have theirs called. No-op once this page is gone. */
+    const follow = () => { if (layer._cropEditing) return; boxW._refresh(); boxH._refresh(); if (keptSync) keptSync(); };
+    FM.inspector.syncTransform = () => { if (document.contains(panel)) follow(); };
+    /* #1286, IK2r DESK (board inspector3/IK2r-dark-desk .dsrc): on a computer under the new look the page opens with the WHOLE clip,
+       its frame at the playhead uncropped, and the kept area on it: outlined in white, the rest dimmed, as the board draws it. Nothing
+       is dragged on it; a click anywhere on it opens Free crop, by the button's own function. The kept area is read off FM.cropOf
+       again whenever the crop or the time changes: as Width and Height scrub (syncAll), on every move of the playhead (the hook
+       above), after a video's seek, and by the page's own rebuild, which Reset, Crop to canvas, Free crop's Done,
+       undo and redo all end in. Customise Shape is a big sub-menu, so it lives in the full-height card (under #1347's PC layout, the
+       full-height left panel). With the look off, and on a phone, nothing here is built. */
+    if (lookOn && fullWanted()) {
+      const box = el('div', 'es-dsrc'), src = el('div', 'es-src'), kept = el('b', 'es-kept');
+      /* pressed as the app's other clickable boxes are (paramName): a button by its role, reached with Tab, Enter and Space press it,
+         and the key stops here, because the app's Space lives on window and would start playback with the same press */
+      box.title = 'Free crop'; box.tabIndex = 0;
+      box.setAttribute('role', 'button'); box.setAttribute('aria-label', 'Free crop. The whole clip, with the kept area');
+      box.addEventListener('click', openFree);
+      box.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); openFree(); } });
+      src.style.aspectRatio = MW + ' / ' + MH;
+      src.style.width = 'min(calc(100% - 24px), ' + (Math.round(274 * MW / MH * 100) / 100) + 'px)';   // the board's 274 px tall clip, narrower where the card is
+      const cv = document.createElement('canvas');
+      cv.height = Math.max(1, Math.min(Math.round(MH), 548)); cv.width = Math.max(1, Math.round(cv.height * MW / MH));
+      const paint = () => { try { const g2 = cv.getContext('2d'); if (g2 && m.el) { g2.clearRect(0, 0, cv.width, cv.height); g2.drawImage(m.el, 0, 0, cv.width, cv.height); } } catch (e) {} };
+      paint();
+      if (m.el && typeof m.el.addEventListener === 'function') {
+        if (m.kind === 'video') {
+          /* a video's frame comes later than the page: drawn again when it has one and after every seek (a playhead move), by ONE
+             listener per video, which the next build replaces and which lets go once its preview has left the page */
+          if (m.el.readyState < 2) m.el.addEventListener('loadeddata', paint, { once: true });
+          const was1286 = DSRC_SEEK.get(m.el); if (was1286) m.el.removeEventListener('seeked', was1286);
+          const onSeek = () => { if (!cv.isConnected) { m.el.removeEventListener('seeked', onSeek); if (DSRC_SEEK.get(m.el) === onSeek) DSRC_SEEK.delete(m.el); return; } paint(); follow(); };
+          DSRC_SEEK.set(m.el, onSeek); m.el.addEventListener('seeked', onSeek);
+        } else if (m.el.complete === false) m.el.addEventListener('load', paint, { once: true });   // a picture still loading
+      }
+      keptSync = () => {
+        const c = cur(), pc = (v, of) => (Math.max(0, Math.min(1, v / of)) * 100) + '%';
+        kept.style.left = pc(c.x, MW); kept.style.top = pc(c.y, MH); kept.style.width = pc(c.w, MW); kept.style.height = pc(c.h, MH);
+      };
+      keptSync();
+      src.append(cv, kept); box.appendChild(src);
+      center.prepend(box);
+    }
     if (anim) center.appendChild(el('div', 'insp-hint', 'Crop is keyframed — it animates between keyframes along the easing curve.'));
     row.appendChild(center);
     panel.appendChild(row);

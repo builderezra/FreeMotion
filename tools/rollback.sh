@@ -22,7 +22,9 @@
 # off the end of the 300-tile list by newer imports (a build before v3.72 deletes every one, tile or not). So
 # "leave the tiles alone" is NOT a safe way to stay there. This script says so, plainly, BEFORE it asks to
 # publish, and for such a release a "y" is not enough: he types the version back, and -y cannot say it.
-# `tools/rollback.sh <version> --check` prints only the verdict and touches nothing.
+# `tools/rollback.sh <version> --check` prints only the verdicts and touches nothing.
+# ⚠️ AND AN OLDER BUILD DROPS EVERY EFFECT IT DOES NOT HAVE (#1338): opening a project there removes it, and the project is
+# saved without it. Which effects those are is read from both releases' own js/ (tools/fx-ids.py), and said BEFORE it asks.
 #
 # ⚠️ IT NEVER REWRITES HISTORY. It makes a NEW commit that restores the old files, so the record of what
 # happened stays intact and there is no force-push. Roll back the rollback the same way if need be.
@@ -88,6 +90,27 @@ if [ "$PREDATES" = 1 ]; then
   echo
 elif [ "${2:-}" = "--check" ]; then
   echo "✅ $WHO can read clips reused from Add → Media (v$READER_V or later)."
+fi
+# ── AN OLDER BUILD DROPS THE EFFECTS IT DOES NOT HAVE (#1338) ───────────────────────────────────────
+# Opening a project, a build removes every effect whose type its registry does not know (js/storage.js sanitizeEffects), and
+# the project is then saved without it, so rolling forward again does not bring it back. Which effects those are is read from
+# the two commits' OWN files (tools/fx-ids.py reads FM.EFFECTS from each with git show), never from a list kept by hand, and
+# said BEFORE the question like the warnings around it (--check says it too). A list it cannot read is said, not guessed.
+if [ -f tools/fx-ids.py ]; then
+  _FX="$(python3 tools/fx-ids.py --missing "$HASH" HEAD 2>&1)"; _FXRC=$?
+else
+  _FX="tools/fx-ids.py is missing"; _FXRC=2
+fi
+if [ "$_FXRC" = 0 ] && [ -n "$_FX" ]; then
+  _FXN="$(printf '%s\n' "$_FX" | wc -l | tr -d ' ')"
+  _FXS="$(printf '%s\n' "$_FX" | awk -F'\t' '{ printf("%s%s", NR > 1 ? ", " : "", $2) }')"
+  echo
+  echo "⚠️  $WHO DOES NOT HAVE $_FXN OF TODAY'S EFFECTS: projects using $_FXS lose them when opened in $WHO."
+  echo "   It drops an effect it does not know as it opens a project, and the project is saved without it, so rolling forward"
+  echo "   again does not bring it back."
+  echo
+elif [ "$_FXRC" != 0 ]; then
+  echo "⚠️  could not compare the effects of $WHO with today's: $(printf '%s\n' "$_FX" | tail -1 | cut -c1-140)"
 fi
 [ "${2:-}" = "--check" ] && exit 0
 

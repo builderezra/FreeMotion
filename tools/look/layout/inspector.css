@@ -652,7 +652,7 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
    first, then one size pair with the link between Width and Height (rule 23: the header's aspect toggle is not drawn at any width);
    the keyframe and easing buttons beside the size origin at the right of the title row. On a computer the actions are the desk's
    64 px tiles, each its drawing over its name (the block after this one). The board's picture of the whole clip with the kept area
-   (.dsrc) is not built: the app has no such preview yet. */
+   (.dsrc) is #1286's, on the computer only (the block after the next). */
 @media all {
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow { gap: 0; align-items: center; }
   html:root[data-ui="LOOK"][data-theme] #inspector > .cat-head-row > .es-toprow > .es-aspect { display: none; }
@@ -693,6 +693,48 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox:last-child::before { content: 'H'; }
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center > .mt-control { flex: none; min-height: 0; gap: 8px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center > .mt-control > .mt-scrub { height: 40px; border-radius: 9px; }
+}
+/* #1286, IK2r DESK (board inspector3/IK2r-dark-desk .dsrc .src .cr): on a computer the page opens with the whole clip, 300 px of
+   stage with the clip 274 px tall in it (narrower where the card is), the kept area outlined in white with the rest dimmed and a
+   short white mark on its top and bottom edges; then the actions, the size pair and its ruler. The whole box is a button that opens
+   Free crop, so it wears the pointer and, from the keyboard, the app's focus ring. js/inspector.js builds it on a computer only
+   (fullWanted), so the phone's page is today's. */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center > .es-dsrc { order: -2; position: relative; box-sizing: border-box; display: flex; align-items: center; justify-content: center; flex: none; height: 300px; margin: 0; border-radius: 9px; background: var(--n-stage); box-shadow: inset 0 0 0 1px var(--n-line); overflow: hidden; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .mt-center > .es-dsrc:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-dsrc > .es-src { position: relative; flex: none; max-height: 274px; border-radius: 4px; background: #000; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-dsrc > .es-src > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-dsrc .es-kept { position: absolute; z-index: 2; box-sizing: border-box; outline: 1.5px solid #fff; outline-offset: -1.5px; box-shadow: 0 0 0 999px rgba(8, 7, 6, .6); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-dsrc .es-kept::before,
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-dsrc .es-kept::after { content: ''; position: absolute; left: 50%; width: 18px; height: 3px; margin-left: -9px; border-radius: 2px; background: #fff; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-dsrc .es-kept::before { top: -2px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-dsrc .es-kept::after { bottom: -2px; }
+}
+/* #1287, IG-REC DESK (board inspector2/IG-REC-dark-desk .rfs .rf): on a computer Angle and Opacity side by side, two drag fields
+   54 px tall in the card, 8 px apart: the name at the top left (13.5 px, second ink), the value at the top right in figures with its
+   unit in the second ink, and the ruler's notches rising from the field's foot under the vermilion needle. The whole field is the
+   ruler (today's tickStrip, so the drag is every ruler's); the value is still the box he types in. js/inspector.js groups the two
+   rows in .grad-rfs on a computer only, so the phone's page is today's.
+   TWO HALVES ONLY WHILE BOTH NAMES CLEAR THEIR VALUES, by 8 px of ink at the least: a field is never narrower than its own name, 10 px
+   (9 here and the value box's own 1: the 8, and 2 for a last letter that overhangs its box or is rounded out), its three figures and
+   its unit. When half the row is less than that for either one, they give way to two full rows, as S70's colour columns above do on a
+   narrow card; but by what the text needs, not at a set card width, because the figures stand in each machine's own monospace face, and
+   those are not equally wide (halves 4.1 px short, not 4, so rounding never breaks a row that fits; they grow to even halves).
+   It stands here and not beside those columns: nothing goes between two blocks of a Simple release (tools/_fu_gate.py) */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs { display: flex; flex-wrap: wrap; gap: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap { flex: 1 1 calc(50% - 4.1px); min-width: max-content; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row { position: relative; box-sizing: border-box; display: flex; flex-wrap: nowrap; align-items: flex-start; gap: 0; height: 54px; min-width: 0; margin: 0; padding: 0 11px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > .fx-scrub { position: absolute; inset: 0; z-index: 1; box-sizing: border-box; height: auto; margin: 0; border: 1px solid var(--n-line); border-radius: 9px; background-color: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > .fx-scrub > .fx-scrub-ticks { top: auto; bottom: 4px; height: 20px; background-image: repeating-linear-gradient(90deg, var(--n-t3) 0 1px, transparent 1px 35px), repeating-linear-gradient(90deg, color-mix(in srgb, var(--n-t3) 78%, var(--n-s2)) 0 1px, transparent 1px 7px); background-size: auto 12px, auto 7px; background-position: 0 100%, 0 100%; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > .fx-scrub .fx-scrub-mark { top: 6px; bottom: 0; background: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > .fx-scrub .fx-scrub-mark.end { top: 2px; bottom: 0; background: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > .fx-scrub > .fx-scrub-notch { top: auto; bottom: 2px; height: 20px; z-index: 3; background: var(--n-accent); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > .fx-scrub > .fx-scrub-notch::before { content: ''; position: absolute; left: 50%; top: -4px; width: 9px; height: 5px; margin-left: -4.5px; background: var(--n-accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > label { position: relative; z-index: 2; flex: none; width: auto; min-width: 0; margin: 9px auto 0 0; padding: 0 9px 0 0; font-size: 13.5px; font-weight: 500; line-height: 1; color: var(--n-t2); white-space: nowrap; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > input.fx-scrub-val { position: relative; z-index: 2; flex: none; order: 0; box-sizing: content-box; width: 3ch; min-width: 0; height: 18px; margin: 7px 0 0; padding: 0 1px; border: 0; border-radius: 4px; background: transparent; box-shadow: none; color: var(--n-t1); font: 500 14px/18px ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; text-align: right; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > input.fx-scrub-val:focus { outline: none; background: var(--n-s1); box-shadow: 0 0 0 2px var(--n-focus); }
+  html:root[data-ui="LOOK"][data-theme] #inspector .grad-rfs > .prop-wrap > .prop-row > .grad-rf-u { position: relative; z-index: 2; flex: none; width: 10px; margin: 7px 0 0; font: 500 14px/18px ui-monospace, 'SF Mono', Menlo, monospace; color: var(--n-t2); pointer-events: none; }
 }
 
 /* IF2, every width: Effects with none added yet, Add Effect leading and the recent effects one tap away under it */

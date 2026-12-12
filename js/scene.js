@@ -400,7 +400,16 @@ window.FM = window.FM || {};
     }
     return sum;
   }
-  FM.integrateProp = function (props, t0, t1, f) {
+  FM.integrateProp = function (props, t0, t1, f) { return ipRun(props, t0, t1, f, false); };
+  /* #1175: THE CAPPED PATH, FOR AN EFFECT WITH NO OLDER RENDER TO KEEP. FM.integrateProp keeps v18.77's loop wherever that loop can
+     run, so a saved project draws as it always drew; but the loop cuts at most 400 passes of a looped track and takes the rest as
+     ONE piece of twelve samples, a guess that moves from frame to frame (#1345), and it pays for each of those passes. An effect
+     that never drew before (Bokeh Lights, #1175) takes integrateCapped on every input instead: the same cuts at every key inside
+     the range, and past the last key the whole periods counted, not cut (exact, a few hundred reads however long the clip) where
+     the loops keep one time; where they do not, the passes cut as the loop cuts them, within IP_PIECES. The same validation, memo
+     and cleaned copies as FM.integrateProp, and it always ends. */
+  FM.integrateExact = function (props, t0, t1, f) { return ipRun(props, t0, t1, f, true); };
+  function ipRun(props, t0, t1, f, exact) {
     if (!Array.isArray(props)) props = [props];
     if (!f) { const p0 = props[0]; f = function (tau) { return evalProp(p0, tau); }; }
     if (!(isFinite(t0) && isFinite(t1)) || t1 === t0) return 0;
@@ -421,7 +430,7 @@ window.FM = window.FM || {};
         if (ipMemo(p.kf).ok) { if (IP_OK === okWas) IP_OK = new Set(okWas); IP_OK.add(p.kf); }
         else { dirty = true; scan += p.kf.length; }
       }
-      const n = cutCount(props, t0, t1);
+      const n = exact ? Infinity : cutCount(props, t0, t1);
       if (n <= IP_CUTS && !(dirty && n * scan > IP_SCAN)) return sign * integrateLoop(props, t0, t1, f);
       const cp = props.slice();
       for (let i = 0; i < props.length; i++) {
@@ -437,7 +446,7 @@ window.FM = window.FM || {};
       }
       return sign * integrateCapped(cp, t0, t1, f);
     } finally { IP_OK = okWas; IP_CLEAN = cleanWas; }
-  };
+  }
   /* v18.77's loop, word for word but that the keys inside (t0, t1) of a list this call found in order are found by halving (the
      same cuts, in the same order): every key inside, every pass of a loop from c0 cut at its keys (capped at 400 passes past c0,
      the rest one piece), each piece in four sub-pieces of three Gauss-Legendre points */

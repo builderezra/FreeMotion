@@ -358,16 +358,8 @@ window.FM = window.FM || {};
       const range = outMax - outMin;
       const times = env.times, vals = env.values, N = vals.length;
 
-      const mapped = new Array(N);
-      for (let i = 0; i < N; i++) {
-        let v = outMin + vals[i] * range;
-        if (fxSchema) {                                                       // stay inside the control's own domain
-          if (fxSchema.min != null && v < fxSchema.min) v = fxSchema.min;
-          if (fxSchema.max != null && v > fxSchema.max) v = fxSchema.max;
-        } else if (prop === 'opacity') { if (v < 0) v = 0; else if (v > 1) v = 1; }   // sane domains; rotation/x/y unclamped
-        else if (prop === 'scale') { if (v < 0) v = 0; }
-        mapped[i] = v;
-      }
+      const mapped = new Array(N), lim = propLimits(prop, fxSchema);          // stay inside the control's own domain
+      for (let i = 0; i < N; i++) mapped[i] = Math.max(lim[0], Math.min(lim[1], outMin + vals[i] * range));
 
       // simplify like the tracker: sparse, hand-editable — never one keyframe per frame. Keep first & last.
       const keep = new Array(N).fill(0);
@@ -406,6 +398,24 @@ window.FM = window.FM || {};
     x:        { label: 'Position X', unit: 'px', def: null,       toStore: v => v },
     y:        { label: 'Position Y', unit: 'px', def: null,       toStore: v => v },
   };
+
+  /* The lowest and the highest value a property can hold, in the units the bake writes: an effect's setting its own min and max,
+     opacity 0 to 1, scale from 0, rotation and the position without an end. One place, read by the bake and by the graph's Loud and
+     Quiet (ar2Sheet), so what the graph says and what is baked cannot disagree (#1351 item 6: Loud took an opacity of 150%, and the
+     bake stopped at 100). */
+  function propLimits(prop, sch) {
+    if (sch) return [sch.min != null ? sch.min : -Infinity, sch.max != null ? sch.max : Infinity];
+    return prop === 'opacity' ? [0, 1] : prop === 'scale' ? [0, Infinity] : [-Infinity, Infinity];
+  }
+  // ...and the same two ends as the sheets' boxes show them: a percent for what the bake writes as 0 to 1
+  function boxLimits(prop, meta) { const k = meta.toStore(1), r = propLimits(prop, meta.schema); return [r[0] / k, r[1] / k]; }
+  /* A value as he types it in a box of the range R: the end it stops at once no further digit can bring it back (a number only grows as
+     its digits go in, and one with a minus only falls), or null while one can: 1 on the way to 12 where the range starts at 5, 0 on the
+     way to 0.7 where it starts at 0.1. */
+  function pastEnd(text, r) {
+    const v = parseFloat(String(text).replace(/[^0-9.+-]/g, '')), minus = /^[^0-9.]*-/.test(text);
+    return minus ? (v < r[0] ? r[0] : null) : (v > r[1] ? r[1] : null);
+  }
 
   function isAudioOnly(l) {
     if (!l || l.type !== 'video') return false;
@@ -651,16 +661,28 @@ window.FM = window.FM || {};
     sheet.appendChild(fieldLabel('Range (quiet → loud)'));
     const rangeRow = document.createElement('div');
     rangeRow.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:16px;';
-    const minIn = numField(st.min, v => { st.min = v; });
+    const minIn = rangeField('min');
     const arrow = document.createElement('span'); arrow.textContent = '→'; arrow.style.cssText = 'color:var(--text-dim);flex:0 0 auto;';
-    const maxIn = numField(st.max, v => { st.max = v; });
+    const maxIn = rangeField('max');
     const unit = document.createElement('span'); unit.style.cssText = 'color:var(--text-dim);flex:0 0 auto;min-width:20px;';
     unit.textContent = metaOf(st.prop).unit;
     rangeRow.appendChild(minIn); rangeRow.appendChild(arrow); rangeRow.appendChild(maxIn); rangeRow.appendChild(unit);
     sheet.appendChild(rangeRow);
 
+    /* Quiet and loud stop where the bake stops here too (#1351 item 6; the logger's call of 12 Dec: a box that takes 150 while the bake
+       stops at 100 says the same wrong thing in either look). A value past an end stops there as he types it, one that another digit can
+       still bring back waits until he leaves the box, and the box then says the value that is used. */
+    function rangeField(which) {
+      const inp = numField(st[which], v => {
+        const r = boxLimits(st.prop, metaOf(st.prop)), end = pastEnd(inp.value, r);
+        if (end != null) inp.value = end;
+        st[which] = Math.max(r[0], Math.min(r[1], v));
+      });
+      inp.addEventListener('change', () => { inp.value = st[which]; });
+      return inp;
+    }
     function resetRange() {
-      const r = defRange(st.prop);
+      const d = defRange(st.prop), ends = boxLimits(st.prop, metaOf(st.prop)), r = d.map(v => Math.max(ends[0], Math.min(ends[1], v)));
       st.min = r[0]; st.max = r[1];
       minIn.value = st.min; maxIn.value = st.max;
       unit.textContent = metaOf(st.prop).unit;
@@ -785,6 +807,13 @@ window.FM = window.FM || {};
   function ar2Svg(k, cls) { return '<svg class="ar2-ic' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" aria-hidden="true">' + AR2_ICO[k] + '</svg>'; }
   function ar2El(tag, cls, text) { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
   function ar2Clock(s) { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = Math.round(s - m * 60); return r === 60 ? (m + 1) + ':00' : m + ':' + (r < 10 ? '0' : '') + r; }
+  /* the time labels under the graph (#1351 item 5): their steps, in seconds, and one label; a sound under 10 s shows its tenths, 0:00.5 */
+  const AR2_STEPS = [0.1, 0.2, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600];
+  function ar2Tick(s, tenths) {
+    if (!tenths) return ar2Clock(s);
+    const d = Math.round(s * 10), m = Math.floor(d / 600), r = d - m * 600;
+    return m + ':' + (r < 100 ? '0' : '') + Math.floor(r / 10) + '.' + (r % 10);
+  }
   const AR2_NS = 'http://www.w3.org/2000/svg';
   function ar2Path(svg, cls) { const p = document.createElementNS(AR2_NS, cls === 'gt' ? 'rect' : cls === 'gpd' ? 'circle' : 'path'); p.setAttribute('class', cls); svg.appendChild(p); return p; }
 
@@ -870,7 +899,6 @@ window.FM = window.FM || {};
     const plot = ar2El('div', 'ar2-plot');
     gcard.append(yax, plot);
     const tax = ar2El('div', 'ar2-tax');
-    [0, 0.25, 0.5, 0.75, 1].forEach(f => tax.appendChild(ar2El('span', null, ar2Clock(f * dur))));
     graphBlk.append(gLbl, gcard, tax);
     const svg = document.createElementNS(AR2_NS, 'svg'); svg.setAttribute('class', 'ar2-gr'); svg.setAttribute('aria-hidden', 'true');
     plot.appendChild(svg);
@@ -884,6 +912,9 @@ window.FM = window.FM || {};
     // the range's two chips on the axis: drag up or down, or tap and type
     function unitOf() { return metaOf(st.prop).unit || ''; }
     function fmtV(v) { const u = unitOf(), n = Math.round(v * 100) / 100; return n + (u === '%' || u === '°' || !u ? u : ' ' + u); }
+    // the ends of the property's own range, as the chips show them, and a value held to them
+    function limits() { return boxLimits(st.prop, metaOf(st.prop)); }
+    function inRange(v) { const r = limits(); return Math.max(r[0], Math.min(r[1], v)); }
     function stepOf() { const m = metaOf(st.prop); if (m.schema && m.schema.step) return m.schema.step; if (m.schema) return Math.max(0.01, (m.schema.max - m.schema.min) / 200); return 1; }
     function chip(which, label) {
       const box = ar2El('span', 'ar2-chip ar2-chip-' + which);   // not a label: a label's click would hand a drag's end to the field
@@ -891,7 +922,8 @@ window.FM = window.FM || {};
       const inp = ar2El('input', 'ar2-chip-in'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.setAttribute('aria-label', label);
       box.appendChild(inp);
       box.insertAdjacentHTML('beforeend', ar2Svg('ud'));
-      const get = () => (which === 'max' ? st.max : st.min), put = v => { if (which === 'max') st.max = v; else st.min = v; paintRange(); drawGraph(); };
+      const get = () => (which === 'max' ? st.max : st.min), put = v => { v = inRange(v); if (which === 'max') st.max = v; else st.min = v; paintRange(); drawGraph(); };
+      const typed = () => parseFloat(String(inp.value).replace(/[^0-9.+-]/g, ''));
       let drag = null;
       box.addEventListener('pointerdown', e => {
         if (document.activeElement === inp) return;   // typing: the field has the pointer
@@ -913,7 +945,14 @@ window.FM = window.FM || {};
         if (tap) { inp.focus(); inp.select(); }
       };
       box.addEventListener('pointerup', up); box.addEventListener('pointercancel', up);
-      inp.addEventListener('change', () => { const v = parseFloat(String(inp.value).replace(/[^0-9.+-]/g, '')); if (isFinite(v)) put(v); else paintRange(); });
+      inp.addEventListener('change', () => { const v = typed(); if (isFinite(v)) put(v); else paintRange(); });
+      /* as he types, a value past an end of the range stops at that end at once, in the box too (pastEnd above); one that another digit
+         can still bring back waits for the change. The number alone, as he types it: its unit is back when he leaves the box */
+      inp.addEventListener('input', () => {
+        const end = pastEnd(inp.value, limits());
+        if (end == null) return;
+        put(end); inp.value = String(Math.round(get() * 100) / 100);
+      });
       inp.addEventListener('keydown', e => {
         if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
         else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); put(get() + (e.key === 'ArrowUp' ? 1 : -1) * stepOf()); }
@@ -939,11 +978,15 @@ window.FM = window.FM || {};
     thh.append(document.createTextNode('Threshold '), thhV);
     thh.insertAdjacentHTML('beforeend', ar2Svg('ud', 'ar2-ic-s'));
     plot.appendChild(thh);
-    let thDrag = null;
-    thh.addEventListener('pointerdown', e => { e.preventDefault(); thDrag = e.pointerId; try { thh.setPointerCapture(e.pointerId); } catch (err) {} });
+    let thDrag = null, thOff = 0;   // thOff: how far from its line he took the key, so a drag starts from the value it has
+    thh.addEventListener('pointerdown', e => {
+      const r = plot.getBoundingClientRect();
+      e.preventDefault(); thDrag = e.pointerId; thOff = e.clientY - r.top - yOf(st.floor, r.height);
+      try { thh.setPointerCapture(e.pointerId); } catch (err) {}
+    });
     thh.addEventListener('pointermove', e => {
       if (thDrag !== e.pointerId) return;
-      const r = plot.getBoundingClientRect(), H = r.height, v = ((H - 10) - (e.clientY - r.top)) / Math.max(1, H - 20);
+      const r = plot.getBoundingClientRect(), H = r.height, v = ((H - 10) - (e.clientY - r.top - thOff)) / Math.max(1, H - 20);
       setFloor(Math.round(Math.max(0, Math.min(0.8, v)) * 100) / 100);
     });
     const thUp = e => { if (thDrag === e.pointerId) thDrag = null; };
@@ -1040,7 +1083,8 @@ window.FM = window.FM || {};
       tgt.box.setAttribute('aria-label', 'Target layer: ' + (t.name || t.type || 'Layer'));
       prop.box.setAttribute('aria-label', 'Property: ' + metaOf(st.prop).label);
     }
-    function resetRange() { const r = defRange(st.prop); st.min = r[0]; st.max = r[1]; paintRange(); paintDD(); drawGraph(); }
+    // (a setting his own keyframes carry past an end at the clip's start opens at that end)
+    function resetRange() { const r = defRange(st.prop); st.min = inRange(r[0]); st.max = inRange(r[1]); paintRange(); paintDD(); drawGraph(); }
     propOptions();
     tgt.sel.addEventListener('change', () => { st.targetId = tgt.sel.value; propOptions(); resetRange(); });
     prop.sel.addEventListener('change', () => { st.prop = prop.sel.value; resetRange(); });
@@ -1173,7 +1217,7 @@ window.FM = window.FM || {};
       P.gt.setAttribute('y', yt.toFixed(1)); P.gt.setAttribute('height', Math.max(0, y0 - yt).toFixed(1));
       P.gt.style.display = P.gtl.style.display = fl > 0 ? '' : 'none';
       P.gtl.setAttribute('d', 'M0 ' + yt.toFixed(1) + ' H' + W);
-      thh.style.top = yt.toFixed(1) + 'px';
+      thh.style.top = Math.min(yt, H - 16).toFixed(1) + 'px';   // 24 px tall and centred there: on the lowest line itself (Off) its foot was past the graph
       thhV.textContent = fl > 0 ? Math.round(fl * 100) + '%' : 'Off';
       thh.setAttribute('aria-valuenow', String(Math.round(fl * 100))); thh.setAttribute('aria-valuetext', thhV.textContent);
       if (!raw || !raw.length) { ['graw', 'ga', 'gl'].forEach(k => P[k].setAttribute('d', '')); drawHead(true); return; }
@@ -1196,6 +1240,23 @@ window.FM = window.FM || {};
       P.ga.setAttribute('d', 'M0 ' + y0.toFixed(1) + ' L' + dl.slice(1) + ' L' + W + ' ' + y0.toFixed(1) + ' Z');
       P._post = post;
       drawHead(true);
+    }
+    /* the time labels under the plot: each stands at its own moment, the first at the plot's left end and one at the sound's end at its
+       right, and they step by the smallest of AR2_STEPS that leaves 8 px between two of them in the plot's width, a whole second or more
+       where the labels are whole seconds, so no two ever read the same (#1351 item 5: the quarters of a 1.8 s sound, in whole seconds,
+       read 0:00 0:00 0:01 0:01 0:02) */
+    function drawTax() {
+      const cs = getComputedStyle(tax), W = tax.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      if (!(W > 0)) return;   // a phone's sheet draws no time axis
+      const tenths = dur < 10, one = ar2El('span', null, ar2Tick(dur, tenths));
+      tax.textContent = ''; tax.appendChild(one);
+      const w = one.offsetWidth, step = AR2_STEPS.find(s => (tenths || s >= 1) && s / dur * (W - w) >= w + 8) || AR2_STEPS[AR2_STEPS.length - 1];
+      tax.textContent = '';
+      for (let i = 0; i * step <= dur + 1e-6; i++) {
+        const p = Math.min(1, i * step / dur) * 100, n = ar2El('span', null, ar2Tick(i * step, tenths));
+        n.style.left = p + '%'; n.style.transform = 'translateX(' + -p + '%)';
+        tax.appendChild(n);
+      }
     }
     // where the playhead is in the clip: the line, and the dot on the curve
     function drawHead(force) {
@@ -1250,7 +1311,7 @@ window.FM = window.FM || {};
     }
     if (window.ResizeObserver) {
       // the sheet's height changes with what it holds (a name on a second line): a phone's stage follows it
-      ro = new ResizeObserver(() => { drawGraph(); drawSound(); if (!desk && Math.abs(card.getBoundingClientRect().height - fitNeed) > 2) stageFit(); });
+      ro = new ResizeObserver(() => { drawGraph(); drawSound(); drawTax(); if (!desk && Math.abs(card.getBoundingClientRect().height - fitNeed) > 2) stageFit(); });
       ro.observe(plot); if (desk) ro.observe(wcard); else ro.observe(card);
     }
     const frame = () => {
@@ -1270,6 +1331,7 @@ window.FM = window.FM || {};
       else stageBack();   // the stage its own height again, the canvas re-fit with its pan and zoom kept
     };
     drawGraph();
+    drawTax();
     recompute();
   }
 

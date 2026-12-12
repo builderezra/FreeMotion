@@ -1371,6 +1371,20 @@ body.fm-moving .am-glint i, body.fm-playing .am-glint i, body.fm-moving .addmenu
 .kf-color-row { display: flex; align-items: center; gap: 8px; }
 .kf-color-row > label { flex: 0 0 auto; }
 .kf-color-row .color-field-wrap { flex: 1 1 auto; min-width: 0; }
+/* …ITS NAME ON ONE LINE (#1175, the logger's call on the 11 Dec pictures): the name sat in every prop-row's 66 px column, so Light
+   colour, Second colour and Background colour broke onto two lines on a 390 phone and in the 307 px desk card at 1280, while the
+   hex box beside them stood half empty. A colour row's name takes its own width now, never under the 66 px (a short one keeps its
+   column). Only colour rows: (0,2,1), over .prop-row label's (0,1,1). */
+.prop-row.kf-color-row > label { width: auto; min-width: 66px; white-space: nowrap; }
+/* …AND ITS VALUE WHOLE, A CARD'S SWATCHES IN ONE COLUMN (#1175, the logger's call on v18.81's pictures). The hex box gave way to the name:
+   at 1280 Background colour read #0000 of #000000, which is another colour, and every swatch stood where its own name ended. In an
+   effect's card the swatch, the box and the picker are one group on the right now, the box as wide as the seven characters it holds
+   (its face is monospaced, so 7ch is all of them; the 4 px are their letter spacing and the caret). A name that leaves the group too
+   little room keeps its line, and the group goes under it, on the right still: nothing cut, and the swatches in line all the same. */
+.fx-row .prop-row.kf-color-row { flex-wrap: wrap; row-gap: 6px; }
+.fx-row .prop-row.kf-color-row > label { flex: 1 0 auto; }
+.fx-row .prop-row.kf-color-row > .color-field-wrap { flex: 0 0 auto; width: min-content; margin-left: auto; }
+.fx-row .prop-row.kf-color-row .hex-input { flex: 0 0 auto; box-sizing: content-box; width: calc(7ch + 4px); }
 .te-color-wrap { padding: 2px; }
 .te-extras { padding: 6px 12px; font-size: 15px; }
 .te-extras .te-caret { display: none; }
@@ -2058,15 +2072,19 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
    row; one that fits is laid out exactly as before (a flex line breaks on the pill's full width either way). */
 .fx-scrub-row.fx-overridden .fx-ovr-tag, .fx-seg-row.fx-overridden .fx-ovr-tag { white-space: normal; max-width: calc(100% - 8px); box-sizing: border-box; }
 /* …AND A COLOUR ROW (#482 5.6): Gradient Map's Midtones does nothing while Colours is Two. Same dim, lock and pill as a
-   slider. The row keeps its one line — diamond, name, swatch and hex box exactly where the live rows have them — and the
-   pill goes on a line of its own under it: the ::after is a zero-height full-width break ordered between the two. Without
-   it the row wrapped at the hex box's natural width and the name sat alone on a line above the swatch (seen at 390). */
-.kf-color-row.fx-overridden { opacity: .38; pointer-events: none; position: relative; flex-wrap: wrap; row-gap: 6px; }
-.kf-color-row.fx-overridden .color-field-wrap { flex-basis: 0; }
+   slider. Diamond, name, swatch and hex box stay exactly where the live rows have them, and the pill goes on a line of its
+   own under them: the ::after is a zero-height full-width break ordered between the two. */
+.kf-color-row.fx-overridden { opacity: .38; pointer-events: none; position: relative; }
 .kf-color-row.fx-overridden::after { content: ''; order: 1; flex: 0 0 100%; height: 0; }
 .kf-color-row.fx-overridden .fx-ovr-tag { order: 2; pointer-events: none; font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
   color: var(--text-dim); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; white-space: normal;
   max-width: calc(100% - 8px); box-sizing: border-box; }
+/* …AND A NOTE THAT HAS TO WRAP IS A ROUNDED BOX, NEVER A BROKEN PILL (#1175, the logger's call on the 11 Dec pictures). At 99px the
+   corners of a two-line note met in the middle of each end: a stadium whose round ends cut into its words (ASCII Art's Picture
+   brightness at 390). The corner is half of ONE line's height now, half a line plus the 1 px padding and the 1 px edge (the half
+   pixel over keeps the ends whole): on one line the corners still meet, exactly the pill as before, and on two or more the note is
+   a box with round corners, its lines from the left. A browser without the lh unit keeps the 99px above. */
+.fx-scrub-row.fx-overridden .fx-ovr-tag, .fx-seg-row.fx-overridden .fx-ovr-tag, .kf-color-row.fx-overridden .fx-ovr-tag { border-radius: calc(.5lh + 2.5px); text-align: left; }
 
 /* WRAPS, so an option row can never put a button somewhere you cannot reach.
    Measured at 375px before this: Channel Remap's row was 686px wide and FIVE of its eight options sat
