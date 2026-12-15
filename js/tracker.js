@@ -171,7 +171,8 @@ window.FM = window.FM || {};
     pick(layer) {
       // No viewport reset (queue 770): the overlay is placed and mapped zoom-aware below.
       if (!layer || layer.type !== 'video') { if (FM.toast) FM.toast('Motion tracking works on a video/clip layer'); return; }
-      if (layer.parent) { if (FM.toast) FM.toast('Un-parent this layer first — tracking can’t account for a parent’s motion', 3500); return; }
+      if (layer.parent && FM.toolRow && FM.toolRow.on()) { if (FM.toast) FM.toast('Unlink its parent first: tracking cannot follow a parent’s motion', 3500); return; }   // #1255 TL2: no dash (rule 16)
+      if (layer.parent) { if (FM.toast) FM.toast('Un-parent this layer first. Tracking can’t account for a parent’s motion', 3500); return; }
       const m = FM.media.get(layer.id);
       if (!m || !m.el || !m.width) { if (FM.toast) FM.toast('This layer has no trackable footage'); return; }
       this.cancel();
@@ -190,6 +191,7 @@ window.FM = window.FM || {};
           const sp = contentToProj(layer, FM.time, picking.seed.x, picking.seed.y);
           const o = FM.projectToOverlay(cv, sp.x, sp.y);   // queue 770: the crop origin, not origin 0
           const bx = o.x, by = o.y, hw = (picking.boxPx || 60) * k / 2;
+          if (trkLook(g, bx, by, hw, sp)) return;   // #1255 TL2: TR2's corners and centre dot, and the row's magnifier (below)
           const ac = document.documentElement.getAttribute('data-ui') === 'light' ? '#d9411f' : document.documentElement.getAttribute('data-ui') === 'cutline' ? '#ffb29f' : '#29d9bb';   // #1255 (the design review's L7)   // #1255, the new light look
           g.strokeStyle = ac; g.lineWidth = 2; g.strokeRect(bx - hw, by - hw, hw * 2, hw * 2);
           g.fillStyle = ac; g.beginPath(); g.arc(bx, by, 3, 0, 6.2832); g.fill();
@@ -206,6 +208,7 @@ window.FM = window.FM || {};
         paint(); showBar();
       });
       showBar();
+      trkRow(layer);   // #1255 TL2: under the new look the bar's buttons stand in the add row's place (a phone) or on the card (a computer)
       window.addEventListener('resize', paint);
       picking._onResize = paint;
       wrap.addEventListener('fm-viewport', paint);   // queue 790: Fit / + / − / a pinch while picking re-place the box for the new crop
@@ -215,6 +218,7 @@ window.FM = window.FM || {};
     cancel() {
       if (overlay) { overlay.remove(); overlay = null; }
       if (bar) { bar.remove(); bar = null; }
+      if (FM.toolRow) FM.toolRow.close('track');   // #1255 TL2: the row or card that stood in for the bar
       if (picking && picking._onResize) window.removeEventListener('resize', picking._onResize);
       if (picking && picking._onViewport) { const w = document.getElementById('canvas-wrap'); if (w) w.removeEventListener('fm-viewport', picking._onViewport); }
       picking = null;
@@ -417,7 +421,8 @@ window.FM = window.FM || {};
         try {
           const n = await FM.tracker.track(L, seed, seedT, box, () => { done++; if (done % 8 === 0 && FM.toast) FM.toast('Tracking… ' + Math.min(99, Math.round(done / total * 100)) + '%', 0); });
           if (FM.hideToast) FM.hideToast();
-          if (FM.toast) FM.toast(n ? ('Tracked — ' + n + ' keyframes added, drag them to touch up') : 'Could not track — try a more distinct point', 3500);
+          if (FM.toolRow && FM.toolRow.on()) { if (FM.toast) FM.toast(n ? (n + ' keyframes added') : 'Could not track this point', 3500); return; }   // #1255 TL2: the result in plain words, no dash and no how-to (rules 16 and 14)
+          if (FM.toast) FM.toast(n ? ('Tracked: ' + n + ' keyframes added, drag them to touch up') : 'Could not track. Try a more distinct point', 3500);
         } catch (e) { if (FM.hideToast) FM.hideToast(); if (FM.toast) FM.toast('Tracking failed', 2500); }
       });
       bar.appendChild(go);
@@ -426,5 +431,92 @@ window.FM = window.FM || {};
     cancel.addEventListener('click', () => FM.tracker.cancel());
     bar.appendChild(cancel);
     document.body.appendChild(bar);
+    trkSync();   // #1255 TL2: the row's Track follows the bar's
   }
+
+  /* ═══ #1255 TL2: TR2, THE TRACKER'S PICK IN THE ADD ROW (his words, 24 Nov about 13:38: "TR2 is good."; boards editor2/TR2-dark-phone
+     and TR-REC-{light-phone,dark-desk,light-desk}). Under the new look, in the Full editor (FM.toolRow, js/motion-path.js): on a phone a
+     magnifier of the picked point, Cancel and Track in the add row's place; on a computer the card's head (the tool's name, the clip's
+     name) over a large magnifier beside Track and Cancel. Track waits, greyed, until a point is picked (the bar showed no Track until
+     then). Each presses the bar's own button. On the picture: the box's four corners and its centre in vermilion, paper ink on a dark
+     halo, the same in Dark and Light. ---- */
+  const TRK = { lp: null, go: null, mag: 2.4, t: null, n: 0 };
+  function trkPress(sel) { return () => { const b = bar && bar.querySelector(sel); if (b) b.click(); }; }
+  /* the playhead moved under an open pick (a scrub on a computer): the box and the magnifier follow the point, painted again over the
+     next three frames so the one that holds the new picture is among them */
+  function trkTick() {
+    if (!picking || !picking._paint) return;
+    if (TRK.t !== FM.time) { TRK.t = FM.time; TRK.n = 3; }
+    if (TRK.n > 0) { TRK.n--; picking._paint(); }
+  }
+  function trkSeedProj() {   // where the picked point is, in the project's pixels, at the playhead
+    if (!picking || !picking.seed || !picking.layer) return null;
+    return contentToProj(picking.layer, FM.time, picking.seed.x, picking.seed.y);
+  }
+  function trkRow(layer) {
+    TRK.lp = null; TRK.go = null; TRK.t = FM.time; TRK.n = 0;
+    if (!(FM.toolRow && FM.toolRow.on())) return;
+    const T = FM.toolRow;
+    T.open('track', {
+      build: (host, phone) => {
+        TRK.mag = phone ? 2.4 : 4;
+        const lp = document.createElement('span'), cnv = document.createElement('canvas'), xh = document.createElement('span'), cd = document.createElement('span');
+        lp.className = 'n-lp'; xh.className = 'n-xh'; cd.className = 'n-cd';
+        lp.setAttribute('role', 'img');
+        lp.append(cnv, xh, cd);
+        const cancel = T.btn('q', 'Cancel', null, trkPress('button.btn:not(.btn-accent)'));
+        const go = T.btn('dn', 'Track', 'track', trkPress('.btn-accent'));
+        TRK.lp = lp; TRK.go = go;
+        if (phone) {
+          const sp = document.createElement('span'); sp.className = 'n-sp';
+          host.append(lp, sp, cancel, go);
+        } else {
+          T.head(host, layer ? (layer.name || '') : '', []);
+          const row = document.createElement('div'), col = document.createElement('div');
+          row.className = 'n-trkd'; col.className = 'n-col';
+          col.append(go, cancel);
+          row.append(lp, col);
+          host.appendChild(row);
+        }
+        trkSync();
+        requestAnimationFrame(() => trkSync());   // a row or card made again (a phone turned computer) draws its magnifier once it is on the screen
+      },
+      leave: () => FM.tracker.cancel(),
+      tick: () => trkTick(),
+    });
+    trkSync();   // once it is on the screen, so the magnifier has its size
+  }
+  function trkSync() {   // Track live only once a point is picked; the magnifier says which
+    const has = !!(picking && picking.seed);
+    if (TRK.go) { TRK.go.disabled = !has; TRK.go.setAttribute('aria-disabled', has ? 'false' : 'true'); }
+    if (TRK.lp) { TRK.lp.setAttribute('aria-label', has ? 'Point set' : 'No point yet'); trkLoupe(has ? trkSeedProj() : null); }
+  }
+  /* the magnifier: what is under the picked point on the picture, drawn from the preview itself, 2.4 times on a phone (40 px) and 4
+     times on a computer (150 px), the cross and the vermilion centre over it */
+  function trkLoupe(sp) {
+    const lp = TRK.lp, cv = preview();
+    if (!lp || !lp.isConnected || !cv) return;
+    const cnv = lp.querySelector('canvas'); if (!cnv) return;
+    const L = lp.clientWidth || 40, dpr = window.devicePixelRatio || 1, W = Math.max(1, Math.round(L * dpr));
+    if (cnv.width !== W || cnv.height !== W) { cnv.width = W; cnv.height = W; }
+    const g = cnv.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, W, W);
+    lp.classList.toggle('n-lp-on', !!sp);
+    if (!sp) return;
+    const RS = cv.__fmRS || 1, ds = (FM.previewDispScale ? FM.previewDispScale() : 1) || 1;
+    const sx = (sp.x - (cv.__fmOX || 0)) * RS, sy = (sp.y - (cv.__fmOY || 0)) * RS, sw = L / TRK.mag * RS / ds;
+    try { g.drawImage(cv, sx - sw / 2, sy - sw / 2, sw, sw, 0, 0, W, W); } catch (e) {}
+  }
+  function trkLook(g, bx, by, hw, sp) {
+    if (!(FM.toolRow && FM.toolRow.on())) return false;
+    const T = FM.toolRow, leg = hw * 0.45, C = [[-1, -1], [1, -1], [-1, 1], [1, 1]];
+    const corners = () => { g.beginPath(); C.forEach(c => { const x = bx + c[0] * hw, y = by + c[1] * hw; g.moveTo(x - c[0] * leg, y); g.lineTo(x, y); g.lineTo(x, y - c[1] * leg); }); };
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    corners(); g.strokeStyle = T.halo; g.lineWidth = 4.4; g.stroke();
+    corners(); g.strokeStyle = T.paper; g.lineWidth = 2; g.stroke();
+    g.beginPath(); g.arc(bx, by, 4.2, 0, 6.2832); g.fillStyle = T.accent(); g.fill(); g.strokeStyle = T.paper; g.lineWidth = 1.6; g.stroke();
+    trkLoupe(sp);
+    return true;
+  }
+  FM._trkLook = { loupe: () => TRK.lp, track: () => TRK.go };   // suite seam (#1255 TL2)
 })(window.FM);

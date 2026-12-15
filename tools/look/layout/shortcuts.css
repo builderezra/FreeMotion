@@ -1,0 +1,131 @@
+/* tools/look/layout/shortcuts.css: THE KEYBOARD SHORTCUTS ON A COMPUTER, A WIDE SHEET HANGING FROM THE ? (#1255 FK2; 1255-PICKS.md 3.3,
+   FINAL, the recommended option; boards editor2/FK2-dark-desk and FK-REC-{dark,light}-desk, read for their sizes, colours and words).
+   js/shortcuts.js builds the board's grid into the sheet (.sc-grid, hidden until these rules draw it) and marks the card .sc-wide only
+   in the Full editor with the look on, opened from the editor on a computer (FM._fullLook, js/inspector.js). From Home, in the other
+   editor and on a phone the sheet is today's list in the look's colours. From 701 to 1099 px wide the four columns have no room, so the
+   same sheet stands in TWO (#1301, the logger's follow-up of 7 Dec, at the end of this file).
+   THE SAME 25 KEYS AND 7 MOUSE TIPS, regrouped as the board groups them: Play and move around, Layers and clips, Add, copy and undo,
+   each key in its own cap, then the mouse tips beside a hairline; the title with Tutorials and Close at its right; the board's pointer
+   (D1) under the sheet, on the ?.
+   HIS #927 GRIP STAYS (the board draws none): the corner arc, the eight edges and the BIG size he can leave it in, centred, with the
+   same grid in bigger type. Small is never wider than big (its width is capped at --pb-w, big's width). popFrom (js/popfrom.js)
+   still places it: on the ?, kept 12 px from the window's sides and capped to the room above the ?, where only the grid would scroll. */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #shortcuts-overlay:has(> .shortcuts-card.sc-wide) { background: var(--n-scrim); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
+    padding: 0; border: 1px solid var(--n-line-strong); border-radius: 14px; background: var(--n-menu); background-image: none; box-shadow: var(--n-menu-shadow);
+    color: var(--n-t1); font-family: var(--font-ui); text-align: left; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide:not(.pb-big) { width: min(1364px, var(--pb-w)); min-width: 0; max-width: none; }
+  /* the head: the title, and Tutorials and Close at its right (the board's .skh, 54 px) */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide > .shortcuts-title { grid-row: 1; grid-column: 1; display: flex; align-items: center; min-width: 0; min-height: 54px;
+    margin: 0; padding: 0 20px; color: var(--n-t1); font-family: var(--font-ui); font-size: 16px; font-weight: 600; line-height: 1.2; letter-spacing: 0; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide > .shortcuts-foot { grid-row: 1; grid-column: 2; align-self: stretch; display: flex; align-items: center; gap: 10px;
+    margin: 0; padding: 0 20px 0 0; border: 0; border-radius: 0; background: none; }
+  /* a top-right grip (the sheet opened with its ? left of the middle) would sit on Close: the buttons step clear of it */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide[data-pb-corner="tr"] > .shortcuts-foot { padding-right: 36px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide > .shortcuts-foot > .btn { position: static; flex: none; align-self: center; justify-content: center; box-sizing: border-box; width: 118px;
+    height: 34px; margin: 0; padding: 0 10px; border: 1px solid var(--n-line-strong); border-radius: 6px; background: transparent; background-image: none; box-shadow: none;
+    color: var(--n-t1); font-family: var(--font-ui); font-size: 13.5px; font-weight: 600; line-height: 1; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide > .shortcuts-foot > .btn.shortcuts-tut { border-color: var(--n-accent); background: var(--n-accent); color: var(--n-on-accent); }
+  /* the body: only the grid; today's list stays in the page for the other sizes and is not drawn here */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide > .shortcuts-scroll { grid-row: 2; grid-column: 1 / -1; min-height: 0; border-top: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .shortcuts-cols { display: none; }
+  /* the board's .skg: four columns (388, 350, the rest, 212 at 1440 wide), the overlines over them */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-grid { display: grid; grid-template-columns: minmax(0, 388fr) minmax(0, 350fr) minmax(0, 330fr) minmax(0, 212fr);
+    grid-template-rows: 20px auto; column-gap: 14px; padding: 12px 20px 6px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-over { grid-row: 1; display: flex; align-items: center; min-width: 0; height: 20px; padding-left: 8px; color: var(--n-t3);
+    font-family: var(--font-ui); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-over-keys { grid-column: 1 / 4; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-over-tips { grid-column: 4; margin-left: -18px; }
+  /* the two pairs js/shortcuts.js wraps the columns in are no boxes here: the four columns stand in the grid as the board draws them */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-pair { display: contents; }
+  /* a key column: one track for the keys (at least the board's width, wider if a key needs it, the same for every row), one for the words */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-col { grid-row: 2; display: grid; grid-template-columns: minmax(var(--sc-kw), auto) minmax(0, 1fr); column-gap: 10px;
+    align-content: start; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-col-0 { grid-column: 1; --sc-kw: 100px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-col-1 { grid-column: 2; --sc-kw: 144px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-col-2 { grid-column: 3; --sc-kw: 136px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-head { grid-column: 1 / -1; display: flex; align-items: center; min-width: 0; min-height: 30px; padding-left: 8px;
+    color: var(--n-t1); font-family: var(--font-ui); font-size: 13px; font-weight: 600; line-height: 1.2; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-row { grid-column: 1 / -1; display: grid; grid-template-columns: var(--sc-kw) minmax(0, 1fr);
+    grid-template-columns: subgrid; align-items: center; min-width: 0; min-height: 38px; padding: 4px; border-radius: 8px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-keys { display: flex; align-items: center; justify-content: flex-end; gap: 3px; flex-wrap: nowrap; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-cap { display: inline-flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box;
+    min-width: 22px; height: 22px; margin: 0; padding: 0 6px; border: 1px solid var(--n-line-strong); border-radius: 6px; background: var(--n-key-cap); box-shadow: none;
+    color: var(--n-t1); font-family: var(--font-ui); font-size: 11.5px; font-style: normal; font-weight: 600; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-join { flex: none; color: var(--n-t3); font-family: var(--font-ui); font-size: 11.5px; font-weight: 500; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-desc { min-width: 0; color: var(--n-t2); font-family: var(--font-ui); font-size: 12.5px; font-weight: 400; line-height: 1.35; }
+  /* the mouse tips: beside a hairline, each its bold name over its words */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-tips { grid-row: 2; grid-column: 4; display: flex; flex-direction: column; min-width: 0; margin-left: -18px;
+    padding-left: 18px; border-left: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-tip { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border-radius: 8px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-tip-k { color: var(--n-t1); font-family: var(--font-ui); font-size: 12.5px; font-weight: 600; line-height: 1.2; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-tip-d { color: var(--n-t2); font-family: var(--font-ui); font-size: 12.5px; font-weight: 400; line-height: 1.3; }
+  /* BIG (his #927): centred and most of the screen, as today; the same grid in bigger type and more air */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big > .shortcuts-title { min-height: 60px; padding: 0 28px; font-size: 18px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big > .shortcuts-foot { gap: 12px; padding-right: 28px; }
+  /* a top-right grip on the BIG sheet: Close keeps clear of it too (the rule above is as specific as the small sheet's and later), and a
+     touch grip (48 px) needs more room on either size (the logger's review, 7 Dec) */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big[data-pb-corner="tr"] > .shortcuts-foot { padding-right: 44px; }
+  @media (hover: none), (pointer: coarse) {
+    html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide[data-pb-corner="tr"] > .shortcuts-foot,
+    html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big[data-pb-corner="tr"] > .shortcuts-foot { padding-right: 54px; }
+  }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big > .shortcuts-foot > .btn { width: 128px; height: 38px; font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-grid { grid-template-rows: 24px auto; column-gap: 22px; padding: 16px 28px 12px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-over { height: 24px; font-size: 12px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-0 { --sc-kw: 112px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-1 { --sc-kw: 160px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-2 { --sc-kw: 150px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-head { min-height: 36px; font-size: 15px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-row { min-height: 46px; padding: 6px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-keys { gap: 4px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-cap { min-width: 26px; height: 26px; padding: 0 8px; border-radius: 7px; font-size: 13px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-join { font-size: 13px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-desc { font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-tip { gap: 5px; padding: 8px 10px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big :is(.sc-tip-k, .sc-tip-d) { font-size: 14px; }
+  /* the board's pointer under the sheet, its tip on the ?: the menu's fill over the sheet's hairline, its two sides in the hairline */
+  html:root[data-ui="LOOK"][data-theme] .pop-tail.sc-tail { width: 22px; height: 9px; border: 0; }
+  html:root[data-ui="LOOK"][data-theme] .pop-tail.sc-tail::after { content: none; }
+  html:root[data-ui="LOOK"][data-theme] .pop-tail.sc-tail > svg { display: block; position: absolute; left: 5px; top: -1px; width: 12px; height: 9px; overflow: visible; transform: scaleY(-1); }
+  html:root[data-ui="LOOK"][data-theme] .pop-tail.sc-tail.pop-tail-down > svg { top: 3px; transform: none; }
+  html:root[data-ui="LOOK"][data-theme] .pop-tail.sc-tail .sc-tail-fill { fill: var(--n-menu); stroke: none; }
+  html:root[data-ui="LOOK"][data-theme] .pop-tail.sc-tail .sc-tail-line { fill: none; stroke: var(--n-line-strong); stroke-width: 1; }
+}
+/* narrower than the board's 1440: the first column's short lines give room to the columns whose lines are long (Layers and clips,
+   the tips), so the tallest column stays short enough for a 1280 x 800 or a 1366 x 768 laptop to hold all of it above the ? */
+@media (min-width: 1100px) and (max-width: 1439px) {
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-grid { grid-template-columns: minmax(0, 250fr) minmax(0, 375fr) minmax(0, 300fr) minmax(0, 207fr); }
+}
+/* hover on a computer (rule 9): a row and a tip take the menu's hover, its words the first ink; the buttons as the board's */
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide :is(.sc-row, .sc-tip):hover { background: var(--n-s3); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-row:hover > .sc-desc { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide > .shortcuts-foot > .btn.shortcuts-tut:hover { filter: brightness(1.08) saturate(1.05); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide > .shortcuts-foot > .btn:not(.shortcuts-tut):hover { border-color: var(--n-t3);
+    background: color-mix(in srgb, var(--n-t1) 7%, transparent); }
+}
+/* #1301 (the logger's follow-up to FK2, 7 Dec): A COMPUTER WINDOW FROM 701 TO 1099 PX WIDE HAS THE SAME SHEET IN TWO COLUMNS, Play and
+   move around over Layers and clips beside Add, copy and undo over the mouse tips (the board's columns read left to right, two by two,
+   and the two halves come out within a few rows of each other). The same caps, head, pointer, grip, edges and BIG as the rules above;
+   placed by popFrom on the ? and capped to the room above it, where only the grid scrolls. The tips' hairline runs over them here. */
+@media (min-width: 701px) and (max-width: 1099px) {
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-over-keys { grid-column: 1 / -1; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-pair { grid-row: 2; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-pair-0 { grid-column: 1; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-pair-1 { grid-column: 2; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-pair > .sc-over-tips { height: auto; min-height: 20px; margin: 4px 0 0; padding: 12px 0 2px 8px;
+    border-top: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-pair > .sc-tips { margin-left: 0; padding-left: 0; border-left: 0; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-pair > .sc-tips > .sc-head { display: none; }
+  /* one key width for every group a column stacks (the logger's review of 1c4e70eca): Play and move around takes Layers and clips'
+     144 (164 big, what the longest key needs now that the digits read 1 to 9), so their words start at one x instead of jogging 44 px; the right column's keys take the same, so both columns
+     start their words the same distance in (the tips under them have no keys) */
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-col-0 { --sc-kw: 144px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide .sc-col-2 { --sc-kw: 144px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-0 { --sc-kw: 164px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-1 { --sc-kw: 164px; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-2 { --sc-kw: 164px; }
+}

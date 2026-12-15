@@ -711,6 +711,7 @@ window.FM = window.FM || {};
     if (bar) bar.classList.add('hidden');
     document.body.classList.remove('drawing');
     document.body.classList.remove('draw-vector');
+    document.body.classList.remove('n-td3', 'n-td3-side'); document.body.style.removeProperty('--n-td-h');   // #1255 TL1: the TD3 panel's layout goes with the session
     if (FM.resizeCanvas) FM.resizeCanvas();   // the stage shrinks back to its normal share of the window
     if (typeof endHook === 'function') { try { endHook(endId && FM.layerById(FM.scene, endId) ? endId : null); } catch (e) {} }
   }
@@ -755,7 +756,7 @@ window.FM = window.FM || {};
     if (cx) {
       cx.textContent = vec ? 'Cancel' : 'Close';
       cx.setAttribute('aria-label', vec ? 'Cancel this shape' : 'Close sketching');
-      cx.title = vec ? 'Cancel — throw away the points of this shape' : 'Close — your strokes are already on the canvas (↶ takes one back)';
+      cx.title = vec ? 'Cancel: throw away the points of this shape' : 'Close: your strokes are already on the canvas (↶ takes one back)';
     }
     var n = FM.drawTool.points.length;
     var hint = bar.querySelector('.db-hint');
@@ -772,6 +773,7 @@ window.FM = window.FM || {};
       /* #1255: and the same for a shape drawn point by point. Its line read "Tap the canvas or use the pad, then + Add point (2)" and
          then "Done / Enter to finish, or land on the first point (5)": two how-to sentences, there all the while. The COUNT stays. */
       : (n ? (n + ' point' + (n === 1 ? '' : 's')) : '');
+    td3Sync();   // #1255 TL1: the TD3 panel says what the bar says
   }
 
   function buildBar() {
@@ -835,6 +837,209 @@ window.FM = window.FM || {};
       set: function (x, y) { setCursor(x, y); redraw(); updateBar(); },
     });
   }
+
+  /* ═══ #1255 TL1 · TD3, THE SKETCHING PANEL (1255-PICKS.md line 208, his pick "td3": "Panel in the timeline's place"; boards
+     editor2/TD3-dark-phone and editor2/TD-REC-{light-phone,dark-desk,light-desk}). Under the new look, in the Full editor, for
+     Sketching (a Custom shape keeps its bar): on a phone the bar is a panel that rises in the timeline's place and hugs its rows,
+     and the picture grows into the room it leaves; on a computer it is a full-height card in the Add panel's column, and the
+     timeline stays where it is, still and dimmed. Its head is the tool's name and the stroke count with Close and Done (on a computer Undo and Redo, and Close and Done at
+     its foot); Brush or Erase is one row of two; Width is the drag ruler (M6r) with its value and a dot of that size; Colour is
+     a row of swatches, Any colour first.
+     TODAY'S CONTROLS STAY THE BAR'S OWN: Close, Done, Undo, Redo, the count, the eraser, the colour well and the width slider keep
+     every handler, so every way in and out of the tool is unchanged, and the panel's own parts drive them (Erase presses today's
+     eraser; a swatch, the ruler and the box write the same two values the well and the slider write). The new parts are made
+     here with `hidden` on, and only the look's rules (tools/look/layout/sketch-crop-mask.css, under body.n-td3) show them, so
+     with the look off, or in the Simple editor (FM._fullLook is "not Simple and the look on"), nothing here is on screen.
+     A computer whose picture would sit under the card (a wide project) stands the picture beside it instead (body.n-td3-side,
+     the inspector card's own layout), so no stroke is ever drawn behind the panel. ═══ */
+  const TD3_COLOURS = ['#ffffff', '#14110d', '#ff5a36', '#f2c14e', '#86b8dc', '#e2509a', '#93cc9b', '#c6a6f0', '#e9a07a', '#2f6e9e', '#bdb4a8', '#5b2333'];
+  const TD3_W = { min: 1, max: 40, tick: 7 };   // the slider's range, and the ruler's 7 px a step (the M6r board's notch)
+  const TD3_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  const TD3_ICO = {
+    brush: TD3_SVG + '<path d="M4.5 19.5 5.6 15 15.8 4.8a2.1 2.1 0 0 1 3 3L8.6 18z"/><path d="M13.8 6.8l3 3"/></svg>',
+    erase: TD3_SVG + '<path d="M8.5 20.5H20"/><path d="M15.4 4.6 4.6 15.4a2 2 0 0 0 0 2.8l2.2 2.2a2 2 0 0 0 2.8 0L20.4 9.6a2 2 0 0 0 0-2.8l-2.2-2.2a2 2 0 0 0-2.8 0z"/><path d="m10 10 4.5 4.5"/></svg>',
+    plus: TD3_SVG + '<path d="M12 5.5v13M5.5 12h13"/></svg>',
+  };
+  let td3 = null;   // the panel's own parts, made once with the bar
+  function td3On() { return document.body.classList.contains('n-td3'); }
+  function td3Arm(mode) {
+    const on = mode === 'freehand' && !!(FM._fullLook && FM._fullLook());
+    document.body.classList.toggle('n-td3', on);
+    document.body.classList.remove('n-td3-side');
+    if (on) td3Build();
+    if (mode === 'freehand' && document.documentElement.getAttribute('data-ui')) td3Watch();
+    /* …and once more when the layout has settled: a deselect can let the inspector card go a frame later, and the stage moves then */
+    if (on) requestAnimationFrame(function () { requestAnimationFrame(function () { if (FM.drawTool.active && td3On()) td3Place(); }); });
+  }
+  /* SKETCHING STAYS OPEN ACROSS AN EDITOR SWITCH (the switch's own STAYS list), so the panel follows the editor, not only the start
+     (the logger's review of 7 Dec, its one LOW): a switch to Simple mid-Sketch takes the panel's layout off at once (its classes and
+     its height: Simple shows today's bar), and a switch back to Full puts it back. The switch flips <body>'s class (and the look,
+     <html>'s data-ui), and this watches those two and nothing else; td3Place decides. The editor's own listeners are not used:
+     naming them here is the lock's to refuse. Installed once, the first time Sketching opens with the look on (with the look off
+     nothing here exists). */
+  let td3Obs = null;
+  function td3Watch() {
+    if (td3Obs || typeof MutationObserver !== 'function') return;
+    td3Obs = new MutationObserver(function () { if (FM.drawTool.active && FM.drawTool.mode === 'freehand') td3Place(); });
+    td3Obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    td3Obs.observe(document.documentElement, { attributes: true, attributeFilter: ['data-ui'] });
+  }
+  function td3Build() {
+    if (td3 || !bar) return;
+    const mk = function (tag, cls, html) { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; e.hidden = true; bar.appendChild(e); return e; };   // fixed strings only
+    td3 = {};
+    td3.title = mk('div', 'n-td-t', '<b>Sketching</b><span class="n-td-n"></span>');
+    td3.b1 = mk('i', 'n-td-b1');
+    td3.tool = mk('span', 'n-td-l n-td-tool', 'Tool');
+    td3.seg = mk('div', 'n-td-seg', '<button type="button" class="n-td-brush" role="radio">' + TD3_ICO.brush + '<span>Brush</span></button>' +
+      '<button type="button" class="n-td-erase" role="radio">' + TD3_ICO.erase + '<span>Erase</span></button>');
+    td3.seg.setAttribute('role', 'radiogroup'); td3.seg.setAttribute('aria-label', 'Brush or eraser');
+    td3.b2 = mk('i', 'n-td-b2');
+    td3.wh = mk('div', 'n-td-wh', '<span class="n-td-l">Width</span><span class="n-td-dot" aria-hidden="true"><i></i></span>' +
+      '<label class="n-td-vv"><input class="n-td-in" type="text" inputmode="numeric" maxlength="2" aria-label="Type Width"><span class="n-td-u">px</span></label>');
+    td3.vr = mk('div', 'n-td-vr', '<div class="n-td-tape"></div><i class="n-td-ndl"></i>');
+    td3.vr.setAttribute('role', 'slider'); td3.vr.tabIndex = 0; td3.vr.setAttribute('aria-label', 'Width');
+    td3.vr.setAttribute('aria-valuemin', String(TD3_W.min)); td3.vr.setAttribute('aria-valuemax', String(TD3_W.max));
+    td3.cl = mk('span', 'n-td-l n-td-cl', 'Colour');
+    td3.sw = mk('div', 'n-td-sws', '<label class="n-td-any" aria-label="Pick any colour"><input type="color" value="#ffffff">' + TD3_ICO.plus + '</label>' +
+      TD3_COLOURS.map(function (c) { return '<button type="button" class="n-td-sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '"></button>'; }).join(''));
+    td3.b3 = mk('i', 'n-td-b3');
+    // Brush or Erase: the side not chosen presses today's eraser, which clears a half-drawn stroke and redraws the bar
+    td3.seg.addEventListener('click', function (e) {
+      const b = e.target.closest('button'); if (!b) return;
+      const want = b.classList.contains('n-td-erase');
+      if (!!FM.drawTool.erasing !== want) { const er = bar.querySelector('.db-erase'); if (er) er.click(); }
+    });
+    // the ruler: a drag moves the tape under the needle, 7 px a step; the wheel and the arrow keys step it
+    let rd = null;
+    td3.vr.addEventListener('pointerdown', function (e) {
+      rd = { x: e.clientX, v: FM.drawTool.stroke, pid: e.pointerId };
+      try { td3.vr.setPointerCapture(e.pointerId); } catch (_) {}
+      e.preventDefault(); e.stopPropagation();
+    });
+    td3.vr.addEventListener('pointermove', function (e) {
+      if (!rd || e.pointerId !== rd.pid) return;
+      if (e.pointerType === 'mouse' && e.buttons === 0) { rd = null; return; }
+      td3Width(rd.v - (e.clientX - rd.x) / TD3_W.tick);
+    });
+    const rEnd = function (e) { if (rd && e.pointerId === rd.pid) { rd = null; try { td3.vr.releasePointerCapture(e.pointerId); } catch (_) {} } };
+    td3.vr.addEventListener('pointerup', rEnd); td3.vr.addEventListener('pointercancel', rEnd);
+    td3.vr.addEventListener('wheel', function (e) {
+      const d = Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      e.preventDefault(); e.stopPropagation();   // the canvas's own wheel pan stays out of it
+      if (d) td3Width(Math.round(FM.drawTool.stroke) - Math.sign(d));
+    }, { passive: false });
+    td3.vr.addEventListener('keydown', function (e) {
+      const k = e.key, v = Math.round(FM.drawTool.stroke);
+      const to = (k === 'ArrowRight' || k === 'ArrowUp') ? v + 1 : (k === 'ArrowLeft' || k === 'ArrowDown') ? v - 1 : k === 'PageUp' ? v + 5 : k === 'PageDown' ? v - 5 : k === 'Home' ? TD3_W.min : k === 'End' ? TD3_W.max : null;
+      if (to == null) return;
+      e.preventDefault(); e.stopPropagation(); td3Width(to);
+    });
+    // the typed value: Enter keeps it, Escape puts the brush's own back
+    const inp = td3.wh.querySelector('.n-td-in');
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+      else if (e.key === 'Escape') { e.preventDefault(); inp.value = String(Math.round(FM.drawTool.stroke)); inp.blur(); }
+    });
+    inp.addEventListener('change', function () { const n = parseInt(inp.value, 10); if (isFinite(n)) td3Width(n); else td3Sync(); });
+    // the swatches, and Any colour (the browser's own picker, laid over the first swatch)
+    td3.sw.addEventListener('click', function (e) { const b = e.target.closest('.n-td-sw'); if (b) td3Colour(b.getAttribute('data-c')); });
+    const any = td3.sw.querySelector('.n-td-any input');
+    any.addEventListener('input', function () { td3Colour(any.value); });
+    window.addEventListener('resize', function () { if (FM.drawTool.active && td3On()) td3Place(); });
+  }
+  function td3Width(v) {
+    v = Math.max(TD3_W.min, Math.min(TD3_W.max, Math.round(v)));
+    if (!isFinite(v)) return;
+    FM.drawTool.stroke = v;
+    const wd = bar && bar.querySelector('.db-width input'); if (wd) wd.value = String(v);   // today's slider says the same
+    redraw(); td3Sync();
+  }
+  function td3Colour(c) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(c))) return;
+    FM.drawTool.color = String(c).toLowerCase();
+    userPickedColor = true;   // a colour he chose outlives the default, as the well's does (queue 142)
+    const well = bar && bar.querySelector('.db-color input'); if (well) well.value = FM.drawTool.color;
+    redraw(); td3Sync();
+  }
+  // the Width box's own keys: the drawing's Enter (Done) and Escape (Close) wait while he types a width
+  function td3Typing(e) { return !!(e && e.target && e.target.classList && e.target.classList.contains('n-td-in')); }
+  function td3Sync() {
+    if (!td3 || !bar || !td3On()) return;
+    const hint = bar.querySelector('.db-hint');
+    td3.title.querySelector('.n-td-n').textContent = hint ? hint.textContent : '';
+    /* rule 14: Close's hover line explains what Close does (and carries a dash); the panel's Close is its word alone. Its name for a
+       screen reader (aria-label, Close sketching) stays. updateBar writes the title back each time, so it is taken off each time. */
+    const cx = bar.querySelector('.db-cancel'); if (cx) cx.removeAttribute('title');
+    const er = !!FM.drawTool.erasing;
+    [['.n-td-brush', !er], ['.n-td-erase', er]].forEach(function (p) {
+      const b = td3.seg.querySelector(p[0]); b.classList.toggle('on', p[1]); b.setAttribute('aria-checked', p[1] ? 'true' : 'false');
+    });
+    const v = Math.max(TD3_W.min, Math.min(TD3_W.max, Math.round(FM.drawTool.stroke || TD3_W.min)));
+    const inp = td3.wh.querySelector('.n-td-in');
+    if (document.activeElement !== inp) inp.value = String(v);
+    const dot = td3.wh.querySelector('.n-td-dot > i'), ds = Math.min(16, Math.max(2, v)) + 'px';
+    dot.style.width = ds; dot.style.height = ds;
+    td3.vr.style.setProperty('--n-v', String(v - TD3_W.min));
+    td3.vr.setAttribute('aria-valuenow', String(v));
+    const c = String(FM.drawTool.color || '').toLowerCase(), known = TD3_COLOURS.indexOf(c) >= 0;
+    td3.sw.querySelectorAll('.n-td-sw').forEach(function (b) {
+      const on = b.getAttribute('data-c') === c; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const any = td3.sw.querySelector('.n-td-any'), custom = !known && /^#[0-9a-f]{6}$/.test(c);
+    any.classList.toggle('on', custom);
+    any.style.background = custom ? c : '';
+    any.style.color = custom ? (td3Light(c) ? '#14110d' : '#ffffff') : '';
+    if (custom) any.querySelector('input').value = c;
+    td3Place();
+  }
+  function td3Light(c) { const n = parseInt(c.slice(1), 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) > 150; }
+  /* Where the panel stands. A phone (the logger's call of 7 Dec, the board's): the panel hugs its rows and the stage grows into the
+     room it leaves; the look's rows read the panel's height from --n-td-h, a value of this session only, put on <body> and taken
+     off by stop() on Done and on Close alike, never his timeline's height and never saved. A computer: the card is laid by the
+     look's rules; if the picture would lie under it, the picture is stood beside it, once a session.
+     FIRST, WHICH EDITOR IS ON SCREEN NOW (the logger's review of 7 Dec): Sketching stays open across a switch, so in Simple (or with
+     the look off) the panel's layout comes off at once, its two classes and its height, and the canvas is laid again for today's bar;
+     back in Full under the look it is armed again and placed. td3Watch calls this at the switch. */
+  function td3Place() {
+    if (!bar || !FM.drawTool.active || FM.drawTool.mode !== 'freehand') return;
+    if (!(FM._fullLook && FM._fullLook())) {
+      if (td3On() || document.body.classList.contains('n-td3-side') || document.body.style.getPropertyValue('--n-td-h')) {
+        document.body.classList.remove('n-td3', 'n-td3-side');
+        document.body.style.removeProperty('--n-td-h');
+        if (FM.resizeCanvas) FM.resizeCanvas();
+      }
+      return;
+    }
+    if (!td3On()) {
+      document.body.classList.add('n-td3');
+      td3Build();
+      if (FM.resizeCanvas) FM.resizeCanvas();
+      updateBar();   // the panel says what the bar says and is placed (td3Sync ends in this function, now with the class on)
+      return;
+    }
+    if (bar.classList.contains('hidden')) return;
+    const desk = !!(window.matchMedia && window.matchMedia('(min-width: 701px)').matches);
+    if (!desk) {
+      const h = bar.offsetHeight;
+      if (h && document.body.style.getPropertyValue('--n-td-h') !== h + 'px') {
+        document.body.style.setProperty('--n-td-h', h + 'px');
+        if (FM.resizeCanvas) FM.resizeCanvas();
+        syncOverlay(); redraw();
+      }
+      return;
+    }
+    if (document.body.classList.contains('n-td3-side')) return;
+    /* the card's own box, not its drawn one: while it slides in, its drawn right edge is up to 24 px short of where it rests */
+    const cv = preview(), cardW = bar.offsetWidth, cardRight = bar.offsetLeft + cardW;
+    if (!cv || !cardW) return;
+    if (cv.getBoundingClientRect().left < cardRight + 8) {
+      document.body.classList.add('n-td3-side');
+      if (FM.resizeCanvas) FM.resizeCanvas();
+      syncOverlay(); redraw();
+    }
+  }
+  FM.drawTool._td3 = function () { return td3; };   // suite seam: the panel's parts (null until a session under the look made them)
 
   /* ═══ #1255 — A SWIPE PAD SAYS WHAT IT IS WITH A DRAWN MARK, NOT A SENTENCE. His words (23 Nov): "There shouldn't be any explanations
      like that. We have tutorials for a reason… not, you know, constantly there." Every pad you swipe on to move something (this bar's,
@@ -926,6 +1131,7 @@ window.FM = window.FM || {};
      * The "grab the screen" half — panning — still needs its gesture chosen; see REQUESTS #165. */
     if (!overlay) FM.drawTools && FM.drawTools.init();
     if (!overlay) return;
+    if (document.body.classList.contains('n-aic-left') && FM.aiChat) FM.aiChat.hide();   // #1255 (12 Dec): a computer's left has room for one card, and Draw more is pressed with Ask & edit there
     FM.drawTool.active = true; FM.drawTool.mode = mode; FM.drawTool.points = []; drawing = false; erasing = false; FM.drawTool.erasing = false;
     FM.drawTool.snapX = FM.drawTool.snapY = null;
     /* START FROM HIS DEFAULT SHAPE COLOUR (queue 142). The entry claimed this already worked — *"It
@@ -1010,6 +1216,7 @@ window.FM = window.FM || {};
     // move from the moment the tool opens rather than only after a first tap.
     FM.drawTool.cursor = mode === 'vector' ? [FM.scene.project.width / 2, FM.scene.project.height / 2] : null;
     if (FM.selectLayer) FM.selectLayer(null);
+    td3Arm(mode);   // #1255 TL1: under the look, in Full, Sketching is the TD3 panel (set before the layout below is measured)
     document.body.classList.add('drawing');
     document.body.classList.toggle('draw-vector', mode === 'vector');   // taller bar → deeper stage margin
     // The class above hands the whole window to the stage, which changes the preview's box — so the
@@ -1022,7 +1229,8 @@ window.FM = window.FM || {};
     bar.classList.remove('hidden');
     bar.querySelector('.db-width').style.display = mode === 'freehand' ? '' : 'none';
     updateBar();
-    if (FM.toast) FM.toast(mode === 'freehand' ? 'Sketching: draw on the canvas' : 'Custom shape: tap the canvas, or nudge with the pad and + Add point', 2800);
+    /* #1255 TL1 (rule 14, no line that says how to use it): the TD3 panel names the tool itself, so its how-to toast is not raised */
+    if (FM.toast && !td3On()) FM.toast(mode === 'freehand' ? 'Sketching: draw on the canvas' : 'Custom shape: tap the canvas, or nudge with the pad and + Add point', 2800);
   };
 
   FM.drawTools = {
@@ -1059,6 +1267,7 @@ window.FM = window.FM || {};
       window.addEventListener('wheel', function (e) {
         if (!FM.drawTool.active || !FM.viewport) return;
         if (!overlay || overlay.style.display === 'none') return;
+        if (td3On() && e.target && e.target.closest && e.target.closest('#draw-bar')) return;   // #1255 TL1: a wheel over the TD3 card scrolls the card
         e.preventDefault();
         var c2 = preview();
         if (!c2) return;
@@ -1092,6 +1301,7 @@ window.FM = window.FM || {};
       // so the app's own Enter/Escape shortcuts don't also fire while you're mid-draw.
       window.addEventListener('keydown', function (e) {
         if (!FM.drawTool.active) return;
+        if (td3Typing(e)) return;   // #1255 TL1: the TD3 Width box keeps its own Enter and Escape
         if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finish(); }
         else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); stop(); }
         /* ⌘Z / CTRL+Z IS THE DRAWING'S OWN UNDO WHILE YOU DRAW (queue 690, sixth hunt). It used to fall through to

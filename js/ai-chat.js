@@ -142,6 +142,7 @@ window.FM = window.FM || {};
 
   // ---------- transcript UI ----------
   function bubble(who, text) {
+    if (who === 'ai') mac2Think(false);   // #1255 MAC2: the reply lands where the dots were
     var b = el('div', 'aic-msg aic-' + who);
     b.appendChild(el('div', 'aic-bubble', text));   // textContent — nothing the model says can inject markup
     listEl.appendChild(b);
@@ -158,7 +159,7 @@ window.FM = window.FM || {};
   /* #1243 F2: THE BUILD, REPORTED IN THE CHAT. js/ai.js generateScene reports through a sink (reset/row/note/done/error, the
      Director panel's shape); this one draws each agent row as an .aic-note that updates in place — Interpreter, Director, the
      builders, the critic — then says how it went in a bubble. Every word is textContent: labels come from the plan the MODEL wrote. */
-  var MARK = { queued: '·', active: '…', streaming: '…', done: '✓', skipped: '–' };
+  var MARK = { queued: '·', active: '…', streaming: '…', done: '✓', skipped: '' };   // #1304: a skipped step has no mark; rowMeta says skipped, once
   /* F3 review: the rows are lines in HIS chat, so they say what happened in his words. The engine's tags (Interpreter · Haiku,
      Director · Opus, "4 ops", "used scaffold") were small chips on the Director panel; here they would be jargon, and they
      brought back the word Director right after its door went. */
@@ -184,7 +185,9 @@ window.FM = window.FM || {};
         if (!r) { r = el('div', 'aic-note aic-row'); rows[id] = r; listEl.insertBefore(r, stop && stop.isConnected ? stop : null); }
         r.className = 'aic-note aic-row aic-row-' + (state || 'queued');
         var meta = rowMeta(state, count, tag);
-        r.textContent = (MARK[state] || '·') + ' ' + (label || '') + (meta ? ' · ' + meta : '');
+        var mark = Object.prototype.hasOwnProperty.call(MARK, state) ? MARK[state] : '·';
+        r.textContent = (mark ? mark + ' ' : '') + (label || '') + (meta ? ' · ' + meta : '');
+        mac2Row(r, state, (label || '') + (meta ? ' · ' + meta : ''));   // #1255 MAC2: the state drawn, not typed
         listEl.scrollTop = listEl.scrollHeight;
       },
       note: function (msg) { note(msg); },
@@ -219,8 +222,10 @@ window.FM = window.FM || {};
   function setBusy(on) {
     busy = on;
     if (sendBtn) sendBtn.disabled = on;
-    if (inputEl) inputEl.disabled = on;
+    if (inputEl) inputEl.disabled = on && !mac2();   // #1255 MAC2 desk: the next ask is typed while this reply is on its way; only Send rests (send() returns while busy)
     if (statusEl) statusEl.textContent = on ? 'Thinking…' : '';
+    mac2Think(on);          // #1255 MAC2: the dots where the reply will land
+    if (!on) mac2Ctx();     // …and a turn may have chosen another layer
   }
 
   /* A turn's edits, applied as ONE undo step through the one validated door. Returns a plain-English
@@ -333,6 +338,7 @@ window.FM = window.FM || {};
       var uses = blocks.filter(function (b) { return b.type === 'tool_use'; });
 
       messages.push({ role: 'assistant', content: blocks });
+      mac2Think(false);   // #1255 MAC2: the answer is here, whatever it holds
 
       var ops = [], builds = [];
       uses.forEach(function (u) {
@@ -346,6 +352,8 @@ window.FM = window.FM || {};
       else if (!summary && !moved && !builds.length) bubble('ai', 'Done.');
       if (moved && (ops.length || builds.length)) note('Not applied: you opened another project while I was answering. Ask again here if you want it in this one.', 'aic-warn');
       if (summary) note(summary, 'aic-applied');
+      if (summary) mac2Applied(listEl.lastElementChild);   // #1255 MAC2: what was skipped on its own line
+      if (!summary && !moved && !builds.length && !ops.length && said && mac2()) note('No changes', 'aic-none');   // #1255 MAC2: the board's result line for a reply that only talked
 
       /* #1243 F2: ONE build per sentence, its rows drawn here (chatSink), its own one undo step (generateScene commits once — it is
          never inside applyTurn's mute). A second build_scene in the same reply is answered, not run. */
@@ -430,6 +438,7 @@ window.FM = window.FM || {};
   function phone() { return !!(FM.mobile && FM.mobile.isPhone && FM.mobile.isPhone()); }
   function place() {
     if (!panelEl) return;
+    mac2Sync();   // #1255 MAC2: the editor or the look may have changed since
     var kb = FM.kbInset ? FM.kbInset() : 0;
     var kbWas = panelEl.style.getPropertyValue('--aic-kb');
     panelEl.style.setProperty('--aic-kb', kb + 'px');
@@ -441,6 +450,7 @@ window.FM = window.FM || {};
     panelEl.classList.toggle('aic-typing', typing);
     if (!phone()) { panelEl.style.removeProperty('--aic-top'); return; }
     var line = FM.mobile.sheetLine ? FM.mobile.sheetLine() : 0;
+    if (line > 0 && !typing && mac2()) line = mac2Line(line);   // #1255 MAC2: in the timeline's place while he is not typing
     if (line > 0) panelEl.style.setProperty('--aic-top', (line + off) + 'px');
     else panelEl.style.removeProperty('--aic-top');
     if (kbWas !== kb + 'px' || typingWas !== typing) { autosize(); if (listEl) listEl.scrollTop = listEl.scrollHeight; }   // the newest reply stays in view
@@ -454,6 +464,88 @@ window.FM = window.FM || {};
   function unwatchPlace() {
     if (unwatch) { try { unwatch(); } catch (e) {} unwatch = null; }
     if (stageRO) { try { stageRO.disconnect(); } catch (e) {} stageRO = null; }
+  }
+
+  /* ═══ #1255 MAC2, THE EDIT LOG (1255-PICKS.md 3.17, the AI Assistant chat row, FINAL: "MAC2 Edit log: no bubbles; rises in the
+     timeline's place"; boards menus2/MAC2-dark-phone and MAC-REC-{light-phone,dark-desk,light-desk}). Under the new look in the Full
+     editor only (FM._fullLook, js/inspector.js: not Simple, and a look on) the panel carries .aic-mac2 and tools/look/layout/ai.css
+     lays it out: each turn is his words over the reply, a drawn spark before the reply and a drawn check before what changed, with
+     no bubbles; the layer that "this" means rides in the box (.aic-ctx); the reply on its way is the spark and three dots where it
+     will land (.aic-think); a reply that changed nothing says so (.aic-none). On a phone the sheet stands on the transport row's
+     foot, in the timeline's place, while he is not typing; typing keeps the sheet line, the Add menu's line (#1243 F3), so the box
+     has the room it has today. On a computer it is a panel on the left, his words beside each reply, and the canvas and timeline
+     shrink to fit (body.n-aic-left, FM._aiLeft in js/ai-panel.js). Simple's Ask & edit and the look off are today's. Nothing here
+     touches what is sent to the model: every word drawn is textContent. */
+  var ctxEl = null, thinkEl = null, mac2Obs = null;
+  function mac2On() { return !!(FM._fullLook && FM._fullLook()); }
+  function mac2() { return !!(panelEl && panelEl.classList.contains('aic-mac2')); }
+  function mac2Layer() {
+    var s = FM.scene, id = s && s.selectedId;
+    if (!id) return null;
+    for (var i = 0; i < s.layers.length; i++) if (s.layers[i].id === id) return s.layers[i];
+    return null;
+  }
+  /* the layer "this" means, in the box: a text's T, any other kind a dot in its colour, and its name whole */
+  function mac2Ctx() {
+    var L = mac2() ? mac2Layer() : null;
+    if (!L || !inputEl || !inputEl.parentNode) { if (ctxEl && ctxEl.parentNode) ctxEl.parentNode.removeChild(ctxEl); return; }
+    if (!ctxEl) { ctxEl = el('span', 'aic-ctx'); ctxEl.appendChild(el('span', 'aic-ctx-k')); ctxEl.appendChild(el('span', 'aic-ctx-n')); }
+    if (ctxEl.parentNode !== inputEl.parentNode || ctxEl.nextSibling !== inputEl) inputEl.parentNode.insertBefore(ctxEl, inputEl);
+    /* written only when it changed: place() runs this on every move of the visual viewport */
+    var kind = String(L.type || ''), k = kind === 'text' ? 'T' : '', name = String(L.name || L.type || '');
+    if (ctxEl.getAttribute('data-kind') !== kind) ctxEl.setAttribute('data-kind', kind);
+    if (ctxEl.firstChild.textContent !== k) ctxEl.firstChild.textContent = k;
+    if (ctxEl.lastChild.textContent !== name) ctxEl.lastChild.textContent = name;
+  }
+  /* the reply on its way: the spark and three dots where it will land, gone when it lands */
+  function mac2Think(on) {
+    if (on && mac2() && listEl) {
+      if (!thinkEl) { thinkEl = el('div', 'aic-think'); thinkEl.setAttribute('role', 'status'); thinkEl.setAttribute('aria-label', 'Thinking'); for (var i = 0; i < 3; i++) thinkEl.appendChild(el('i')); }
+      listEl.appendChild(thinkEl);
+      listEl.scrollTop = listEl.scrollHeight;
+    } else if (thinkEl && thinkEl.parentNode) thinkEl.parentNode.removeChild(thinkEl);
+  }
+  /* what changed, and what was skipped on a line of its own under it (the board's); the separator is kept, so the words are the same */
+  function mac2Applied(n) {
+    if (!n || !mac2()) return;
+    var t = n.textContent, at = t.indexOf(' · ');
+    if (at < 0) return;
+    n.textContent = t.slice(0, at);
+    n.appendChild(el('span', 'aic-sep', ' · '));
+    n.appendChild(el('span', 'aic-skp', t.slice(at + 3)));
+  }
+  /* a build's row: its words alone, its state drawn before them by the look (tools/look/layout/ai.css), never a typed mark */
+  function mac2Row(r, state, words) {
+    if (!mac2()) { r.removeAttribute('data-state'); return; }
+    r.textContent = words;
+    r.setAttribute('data-state', ['queued', 'active', 'streaming', 'done', 'skipped'].indexOf(state) >= 0 ? state : 'queued');
+  }
+  /* on a phone, at rest: the transport row's foot, where it is just under the stage and leaves the sheet its room; else the line */
+  function mac2Line(line) {
+    var tr = document.getElementById('transport'), r = tr ? tr.getBoundingClientRect() : null;
+    if (!r || !(r.height > 0) || r.top < line - 1 || r.bottom > line + 120 || window.innerHeight - r.bottom < 200) return line;
+    return Math.round(r.bottom);
+  }
+  /* the class follows the editor and the look, also while it is open; parked shut, the panel changes sides without its slide, so it
+     never crosses the screen */
+  function mac2Sync() {
+    if (!panelEl) return;
+    var on = mac2On(), open = isOpen();
+    if (on !== mac2()) {
+      if (!open) panelEl.style.transition = 'none';
+      panelEl.classList.toggle('aic-mac2', on);
+      if (!open) { void panelEl.offsetWidth; panelEl.style.transition = ''; }
+      if (!on) mac2Think(false);
+    }
+    mac2Ctx();
+    if (FM._aiLeft) FM._aiLeft('n-aic-left', on && open && !phone());
+  }
+  /* an editor switch while it is open (the body's class moves): it follows at once */
+  function mac2Watch(on) {
+    if (mac2Obs) { mac2Obs.disconnect(); mac2Obs = null; }
+    if (!on || !window.MutationObserver) return;
+    mac2Obs = new MutationObserver(function () { if (panelEl && mac2On() !== mac2()) place(); });
+    mac2Obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
 
   function build() {
@@ -542,6 +634,12 @@ window.FM = window.FM || {};
       hide();
     });
 
+    /* #1255 MAC2: the look turned on or off follows at once; a tap or a key that may have chosen another layer refreshes the box's layer */
+    window.addEventListener('fm-look', function () { if (isOpen()) place(); else mac2Sync(); });
+    var ctxSoon = function () { if (isOpen() && mac2()) setTimeout(mac2Ctx, 0); };
+    document.addEventListener('pointerup', ctxSoon, true);
+    document.addEventListener('keyup', ctxSoon, true);
+
     greet();
   }
 
@@ -550,6 +648,8 @@ window.FM = window.FM || {};
        looks written by AI") */
     note('Tell me what to change and I will do it: "make the title bigger", "give it a soft glow", ' +
          '"start it half a second later". Or ask for a whole new video: "make a 6 second product reel".');
+    /* #1255 MAC2: under the look this line is not drawn (rule 14, no line that explains how to use something; the log starts empty) */
+    if (listEl.lastElementChild) listEl.lastElementChild.classList.add('aic-greet');
   }
 
   /* THE CHAT BOX TAKES THE FOCUS ONLY WHEN NOTHING ELSE HAS IT (queue 930 review, round 2). "Only when open" was not enough:
@@ -568,10 +668,15 @@ window.FM = window.FM || {};
   var KEYLIKE = /\bsk-ant-[A-Za-z0-9_\-]{16,}/;
   function openKeySettings() {
     hide();
+    /* #1255 SAK3: under the new look, in the Full editor, the key's own sheet rises in this panel's place (js/settings.js keySheet) */
+    if (FM.settings && FM.settings.keySheetOn && FM.settings.keySheetOn()) { FM.settings.keySheet({ onClose: show }); return; }
     if (FM.settings && FM.settings.openAt) FM.settings.openAt('aikey', { onClose: show });   // and it comes back when Settings closes
   }
   function show() {
     if (!panelEl) build();
+    /* #1255 (12 Dec): one tool at a time. Under the look a tool's card, row or sheet stands where this opens (a computer's left, a
+       phone's timeline): the words' card and the pads lay over it, and the motion path's only Done went with the inspector it hides */
+    if (mac2On() && FM.settleTools) FM.settleTools();
     // ONE AI PANEL AT A TIME (queue 930) — see js/ai-panel.js show()
     if (FM.aiPanel && FM.aiPanel.isOpen && FM.aiPanel.isOpen()) FM.aiPanel.hide();
     if (FM.mobile && FM.mobile.isPhone && FM.mobile.isPhone() && FM.mobile.close) FM.mobile.close();
@@ -579,6 +684,8 @@ window.FM = window.FM || {};
     panelEl.classList.add('open');
     panelEl.inert = false;
     document.body.classList.add('aic-open');
+    mac2Sync();       // #1255 MAC2: on a computer the canvas and timeline make room in the same step
+    mac2Watch(true);  // …and an editor switch while it is open is followed
     watchPlace();
     requestAnimationFrame(place);   // the layer sheet closing (FM.mobile.close above) can move the stage a frame later
     setTimeout(function () { if (canTakeFocus()) inputEl.focus({ preventScroll: true }); }, 120);   // #1243 F3: no pan up to the field
@@ -590,6 +697,7 @@ window.FM = window.FM || {};
     document.body.classList.remove('aic-open');
     if (inputEl) inputEl.blur();
     unwatchPlace();   // #1243 F3
+    mac2Watch(false); mac2Sync();   // #1255 MAC2: the canvas and timeline get their room back
   }
   function toggle() { (panelEl && panelEl.classList.contains('open')) ? hide() : show(); }
   function isOpen() { return !!(panelEl && panelEl.classList.contains('open')); }
@@ -609,6 +717,7 @@ window.FM = window.FM || {};
     show: show, hide: hide, toggle: toggle, isOpen: isOpen, askAbout: askAbout, reset: reset,
     send: send, _messages: function () { return messages; }, _scene: sceneBlock, _apply: applyTurn,
   };
+  FM.aiChat._sink = chatSink;   // #1255 AI2: a scene's rows as the chat draws them, for the suite
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', build);
   else build();

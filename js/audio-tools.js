@@ -185,7 +185,7 @@ window.FM = window.FM || {};
     // One audio copy per clip (#966 B24): never claim a Reduce noise copy as this toggle's own, nor stack an instrumental on
     // a clip whose sound that copy already replaces.
     if (layer.twinKind === 'denoise' || (FM.noiseReduction && FM.noiseReduction.twinOf(layer))) {
-      if (FM.toast) FM.toast('Turn Reduce noise off first — a clip can have Remove vocals or Reduce noise, not both', 4000);
+      if (FM.toast) FM.toast('Turn Reduce noise off first. A clip can have Remove vocals or Reduce noise, not both', 4000);
       return;
     }
     const restore = (srcId, twinId) => {
@@ -241,7 +241,7 @@ window.FM = window.FM || {};
     if (FM.toast) FM.toast('Removing vocals…', 0);
     const ab = await layerAudioBuffer(layer);
     if (!ab) { if (FM.hideToast) FM.hideToast(); if (FM.toast) FM.toast('This clip has no audio'); return; }
-    if (ab.numberOfChannels < 2) { if (FM.hideToast) FM.hideToast(); if (FM.toast) FM.toast('Vocal removal needs a STEREO track — this one is mono'); return; }
+    if (ab.numberOfChannels < 2) { if (FM.hideToast) FM.hideToast(); if (FM.toast) FM.toast('Vocal removal needs a STEREO track. This one is mono'); return; }
     let processed = null;
     try { processed = await vocalRemovedBuffer(ab); } catch (e) { processed = null; }
     if (!processed) { if (FM.hideToast) FM.hideToast(); if (FM.toast) FM.toast('Could not process this audio'); return; }
@@ -252,7 +252,7 @@ window.FM = window.FM || {};
     if (left()) {   // queue 690 (hunt 5): its source clip is in the project he left — nothing to add it to here
       if (FM.letGoMedia) FM.letGoMedia(rec);
       if (FM.hideToast) FM.hideToast();
-      if (FM.toast) FM.toast('Not added — you switched projects while the vocals were being removed', 4000);
+      if (FM.toast) FM.toast('Not added. You switched projects while the vocals were being removed', 4000);
       return;
     }
     /* ═══ bughunt3 #4: REMOVE VOCALS IS ONE UNDO STEP, AND IT WRITES TO THE LIVE CLIP ═══════════════════════════════════════
@@ -271,8 +271,8 @@ window.FM = window.FM || {};
       if (FM.hideToast) FM.hideToast();
       if (FM.toast) FM.toast(msg, 4000);
     };
-    if (!src) return drop('Not added — the clip was deleted while its vocals were being removed');
-    if (FM.karaokeTwinOf(src) || (FM.noiseReduction && FM.noiseReduction.twinOf(src))) return drop('Not added — the clip changed while its vocals were being removed');
+    if (!src) return drop('Not added. The clip was deleted while its vocals were being removed');
+    if (FM.karaokeTwinOf(src) || (FM.noiseReduction && FM.noiseReduction.twinOf(src))) return drop('Not added. The clip changed while its vocals were being removed');
     if (FM.history && FM.history.mute) FM.history.mute();
     let nl = null;
     try { FM.addMediaLayer(rec); nl = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null; }
@@ -303,7 +303,7 @@ window.FM = window.FM || {};
     if (FM.refreshAll) FM.refreshAll();
     if (FM.history) FM.history.commit();
     if (FM.hideToast) FM.hideToast();
-    if (FM.toast) FM.toast('Vocals removed — press again to restore');
+    if (FM.toast) FM.toast('Vocals removed. Press again to restore');
     } finally { if (km) km._karaokeBusy = 0; rendering(-1); }   // cleared on THROW too — a failed decode must not wedge the feature off
   };
   FM.removeVocals = FM.toggleKaraoke;   // back-compat alias

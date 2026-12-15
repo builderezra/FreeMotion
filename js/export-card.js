@@ -233,7 +233,7 @@
       });
     });
     if (f.kind !== 'picture') {
-      out.push({ value: 'custom', title: 'Exact size…', hint: 'any width × height — fitted in, never cropped', on: f.custom,
+      out.push({ value: 'custom', title: 'Exact size…', hint: 'any width × height, fitted in, never cropped', on: f.custom,
         right: f.custom ? dims(f).join('×') : '', pick: pickExactSize });
     }
     return out;
@@ -274,7 +274,7 @@
     return [
       { value: 'audio', title: 'WAV', hint: 'always works', rec: true, on: f.fmt === 'audio', right: 'about ' + mb(soundBytes(false, f.len)),
         pick: function () { ui.sound = 'wav'; setModel('exp-format', 'audio'); } },
-      { value: 'audiom4a', title: 'M4A', hint: 'about 10× smaller — if this browser cannot make it, you get the WAV', on: f.fmt === 'audiom4a',
+      { value: 'audiom4a', title: 'M4A', hint: 'about 10× smaller. If this browser cannot make it, you get the WAV', on: f.fmt === 'audiom4a',
         right: 'about ' + mb(soundBytes(true, f.len)), pick: function () { ui.sound = 'm4a'; setModel('exp-format', 'audiom4a'); } }
     ];
   }
@@ -370,7 +370,7 @@
     let t = '';
     if (f.kind === 'gif') {
       const d = dims(f), raw = dimsFor(f, 'frames', f.scale, f.outW, f.outH);
-      t = 'A GIF is at most 640 px on its longest side, 50 fps and 256 colours' + ((raw[0] !== d[0] || raw[1] !== d[1]) ? ' — so this one comes out ' + d[0] + '×' + d[1] + '.' : '.');
+      t = 'A GIF is at most 640 px on its longest side, 50 fps and 256 colours' + ((raw[0] !== d[0] || raw[1] !== d[1]) ? ', so this one comes out ' + d[0] + '×' + d[1] + '.' : '.');
     } else if (f.kind === 'sound') t = 'Just the soundtrack, no picture.';
     else if (f.kind === 'picture') t = 'The frame under the playhead, as a PNG. Slide to the moment you want first.';
     else if (f.kind === 'frames') t = framesOver(f) ? 'A ZIP of PNGs holds at most ' + framesMax() + ' frames, and this is ' + frameCount(f) + '. Shorten the Part or lower the Smoothness to export it.' : 'Every frame as its own PNG, all in one ZIP.';
@@ -423,7 +423,7 @@
     sw.disabled = !alphaOk;
     sw.setAttribute('aria-checked', alphaOn ? 'true' : 'false');
     // the reason it is greyed names the kind he picked: "a video can't hold it" under Picture was not true of a PNG (review)
-    $('xa-m-alpha-s').textContent = alphaOk ? 'Clear wherever nothing is drawn' : 'GIF and Frames only' + (f.kind === 'video' ? ' — a video can’t hold it' : '');
+    $('xa-m-alpha-s').textContent = alphaOk ? 'Clear wherever nothing is drawn' : 'GIF and Frames only' + (f.kind === 'video' ? ': a video can’t hold it' : '');
     $('xa-m-size').classList.toggle('hidden', !sizeOk);
     $('xa-m-fps').classList.toggle('hidden', !fpsOk);
     const sb = $('xa-m-size-b'), fb = $('xa-m-fps-b');
@@ -448,9 +448,9 @@
       const t = FM.frameExportTime ? FM.frameExportTime(FM.time || 0) : (FM.time || 0);
       what = 'a PNG of the frame under the playhead'; file = fileBase('frame') + '-' + (+t || 0).toFixed(2) + 's.png';
     }
-    else if (f.kind === 'sound') { what = m4a ? 'AAC at 160 kb/s 48 kHz in an .m4a — if this browser cannot make AAC you get the WAV' : '16-bit WAV, 48 kHz stereo'; file = fileBase('project') + (m4a ? '.m4a' : '.wav'); }
+    else if (f.kind === 'sound') { what = m4a ? 'AAC at 160 kb/s 48 kHz in an .m4a. If this browser cannot make AAC you get the WAV' : '16-bit WAV, 48 kHz stereo'; file = fileBase('project') + (m4a ? '.m4a' : '.wav'); }
     else { what = 'one PNG for every frame, in a ZIP, at most 900 frames'; file = fileBase('freemotion-export') + '_frames.zip'; }
-    txt($('xa-tech'), [['Technical details'], ' — ' + what + ', file named “' + file + '”.']);
+    txt($('xa-tech'), [['Technical details'], ': ' + what + ', file named “' + file + '”.']);
   }
   function goLabel(f) {
     const go = $('exp-go');
@@ -765,7 +765,10 @@
     FELL.forEach(function (f) { if (t.indexOf(f[0]) >= 0) { t = t.replace(f[0], ''); saved = f[1]; } });
     t = t.replace(/\s+[—–]\s+/g, ': ');
     t = wholeFacts(t);
-    if (t !== meta.textContent) meta.textContent = t;
+    if (t !== meta.textContent) {
+      meta.textContent = t;
+      if (FM._fullLook && FM._fullLook() && FM.drawSignIn) FM.drawSignIn(meta, '✓', 'check', 'fm-ic-sign xr-tick');   // #1255 EM2: the words set again take the drawn tick with them (js/app.js put it on)
+    }
     let res = meta.parentNode.querySelector(':scope > .xr-res');
     if (!res) { res = made('div', 'xr-res'); meta.parentNode.insertBefore(res, meta.nextSibling); }
     res.textContent = saved;

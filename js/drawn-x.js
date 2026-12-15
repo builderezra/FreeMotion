@@ -73,6 +73,58 @@ window.FM = window.FM || {};
     t.innerHTML = html;
     return t.content.firstChild;
   };
+  /* #1255 EM2, THE REST OF THE SET (his words on the sheet, 24 Nov: "the pen could definitely be different. The rest are fine"). Each is
+     the EM sheet's own drawing (text/EM-icons-{dark,light}), copied, never retyped: 24 grid, 1.6 stroke, round ends; a part the sheet
+     fills (its .fill and .dot) carries its fill here, so it is one colour with its line. next and caretRight are back and caret turned
+     the other way. The pen is not here: Q4 is still his. As above, only the ones the app draws are in the table: the sheet's keyframe
+     diamonds, refresh, paste graph and warning wait for the places that will draw them, and its spark and Send are drawn by Ask & edit's
+     own boards (tools/look/layout/ai.css). */
+  Object.assign(FM.ICON, {
+    star: '<path fill="currentColor" d="M12 3.5l2.63 5.32 5.87.86-4.25 4.14 1 5.85L12 16.9l-5.25 2.77 1-5.85L3.5 9.68l5.87-.86z"/>',
+    starOff: '<path d="M12 3.5l2.63 5.32 5.87.86-4.25 4.14 1 5.85L12 16.9l-5.25 2.77 1-5.85L3.5 9.68l5.87-.86z"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    swap: '<path d="M4 8h15"/><path d="M15.5 4.5 19 8l-3.5 3.5"/><path d="M20 16H5"/><path d="M8.5 12.5 5 16l3.5 3.5"/>',
+    grip: '<circle fill="currentColor" stroke="none" cx="9" cy="6" r="1.5"/><circle fill="currentColor" stroke="none" cx="15" cy="6" r="1.5"/><circle fill="currentColor" stroke="none" cx="9" cy="12" r="1.5"/><circle fill="currentColor" stroke="none" cx="15" cy="12" r="1.5"/><circle fill="currentColor" stroke="none" cx="9" cy="18" r="1.5"/><circle fill="currentColor" stroke="none" cx="15" cy="18" r="1.5"/>',
+    more: '<circle fill="currentColor" stroke="none" cx="5.5" cy="12" r="1.6"/><circle fill="currentColor" stroke="none" cx="12" cy="12" r="1.6"/><circle fill="currentColor" stroke="none" cx="18.5" cy="12" r="1.6"/>',
+    back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
+    next: '<path d="M9.5 5.5 16 12l-6.5 6.5"/>',
+    caret: '<path d="M6.5 9.5 12 15l5.5-5.5"/>',
+    caretRight: '<path d="M9.5 6.5 15 12l-5.5 5.5"/>',
+    top: '<path d="M5 4.5h14"/><path d="M12 20V9"/><path d="M7.5 13.5 12 9l4.5 4.5"/>',
+    bottom: '<path d="M5 19.5h14"/><path d="M12 4v11"/><path d="M7.5 10.5 12 15l4.5-4.5"/>',
+    none: '<circle cx="12" cy="12" r="8"/><path d="M6.4 17.6 17.6 6.4"/>',
+    /* the sheet's Sort order mark is one two-way drawing (a down arrow at x 8 beside an up arrow at x 16); a sort shows ONE way at a
+       time, so it is taken apart, the logger's call of 7 Dec: sortDown is its down half and sortUp its up half, each the sheet's own
+       strokes moved 4 units to the middle of the grid, nothing redrawn */
+    sortDown: '<path d="M12 4.5v15"/><path d="M8.5 16 12 19.5l3.5-3.5"/>',
+    sortUp: '<path d="M12 19.5v-15"/><path d="M8.5 8 12 4.5 15.5 8"/>',
+    nofill: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M5.2 18.8 18.8 5.2"/>',
+  });
+  /* #1255 EM2: a typed sign inside a line of words, drawn where it stands. Each text node of EL that holds CH is split round it: the
+     drawing (NAME, from the table above) goes in the sign's place, and the sign itself stays beside it for a screen reader only
+     (.fm-sr-only), so the line's words and its text are what they were. Built from nodes; the rest of the line is never markup. */
+  FM.drawSignIn = function (el, ch, name, cls) {
+    if (!el || !ch || !FM.drawnIcon) return 0;
+    let n = 0;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), hits = [];
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) if (t.nodeValue.indexOf(ch) >= 0 && !(t.parentNode && t.parentNode.classList && t.parentNode.classList.contains('fm-sr-only'))) hits.push(t);
+    hits.forEach(function (t) {
+      const parts = t.nodeValue.split(ch), frag = document.createDocumentFragment();
+      parts.forEach(function (p, i) {
+        if (p) frag.appendChild(document.createTextNode(p));
+        if (i === parts.length - 1) return;
+        const mark = FM.drawnIcon(name, cls || 'fm-ic-sign');
+        if (mark) { mark.setAttribute('data-em', name); frag.appendChild(mark); }
+        const say = document.createElement('span');
+        say.className = 'fm-sr-only';
+        say.textContent = ch;
+        frag.appendChild(say);
+        n++;
+      });
+      t.parentNode.replaceChild(frag, t);
+    });
+    return n;
+  };
 
   /* AN ICON NAMED INSIDE A SENTENCE ("Change it in [the cog] → Canvas"). The sentence carries ONE private-use character for the icon
      (FM.IC.cog), so it is still a plain string wherever it travels. The two places that show such a line, FM.toast and FM.ask's

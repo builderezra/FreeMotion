@@ -10,6 +10,7 @@ html:root[data-ui="light"][data-theme] {
   --n-sel: #ebe3d6;                         /* a row chosen in Select: a soft fill (HM2), never a line under it */
   /* a menu opened from a button (D1): its fill and its shadow */
   --n-menu: #fffcf6; --n-menu-shadow: 0 22px 44px -16px rgba(60, 40, 20, .38), 0 2px 6px -2px rgba(60, 40, 20, .2);
+  --n-key-cap: #f3eee5;                     /* a key's cap on a menu (FK2, tools/look/layout/shortcuts.css): the light board's .kbd ground */
   /* the search at the bottom (HS2): its bar, and the field in it with its edge */
   --n-sbar: #f3eee5; --n-field: #fffcf6; --n-field-edge: #c3b6a2;
   /* the stage a picture stands on in Home's panel on a computer (H9a): a warm grey under the paper, as a preview is */
@@ -94,3 +95,6 @@ html:root[data-ui="light"][data-theme] { --n-warn: #8f6400; --n-track: #91897e; 
 html:root[data-ui="light"][data-theme] { --n-shadow-3: 0 28px 60px -18px rgba(60, 40, 20, .4); --n-dlg-ring: #ddd3c3; }
 /* a voice take on its lane while it records (MRV2, tools/look/layout/audio-tools.css): the audio layer's colour and the bars' ink on it */
 html:root[data-ui="light"][data-theme] { --n-take: #e67b9a; --n-take-ink: rgba(20, 17, 13, .55); }
+/* Share live's and Join's panels on a computer (HL2, HJ3, tools/look/layout/share.css): the light boards' .pnl shadow, and the hairline
+   round the panel and its pointer, the plain one on paper (their .fm-light .pnl and .ptr .ps) */
+html:root[data-ui="light"][data-theme] { --n-pnl-shadow: 0 28px 60px -18px rgba(60, 40, 20, .4); --n-pnl-edge: #ddd3c3; }

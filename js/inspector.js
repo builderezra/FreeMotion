@@ -508,7 +508,7 @@ window.FM = window.FM || {};
     const onHere = FM.hasKeyframeAt(p, FM.time);
     const kf = el('button', 'kf-btn' + (animated ? ' active' : '') + (onHere ? ' here' : ''), '◆');
     keyframeName(kf, label, () => layer.transform[key]);
-    kf.title = animated ? 'Keyframe at playhead (click to remove)' : 'Animate this property — adds a keyframe at the playhead';
+    kf.title = animated ? 'Keyframe at playhead (click to remove)' : 'Animate this property: adds a keyframe at the playhead';
     kf.addEventListener('click', () => {
       FM.toggleKeyframe(layer, key, FM.time);
       FM.inspector.refresh();
@@ -542,7 +542,7 @@ window.FM = window.FM || {};
       eb.innerHTML = (typeof MT_ICONS !== 'undefined' && MT_ICONS.ease) ? MT_ICONS.ease : '∿';
       eb.disabled = !ready;
       eb.title = ready ? (label + ' easing curve')
-                       : (label + ' easing curve — add a keyframe (◆) first, then this shapes how it moves between them');
+                       : (label + ' easing curve. Add a keyframe (◆) first, then this shapes how it moves between them');
       if (ready) eb.addEventListener('click', () => { FM._opaEasing = { key: key, label: label }; FM.inspector.refresh(); });
       row.appendChild(eb);
     }
@@ -1020,7 +1020,7 @@ window.FM = window.FM || {};
     all() { try { const o = JSON.parse(localStorage.getItem(this._key) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch (e) { return {}; } },
     _write(o, quiet) {
       try { localStorage.setItem(this._key, JSON.stringify(o)); }
-      catch (e) { if (FM.toast) FM.toast('Storage full — tag not saved'); return; }
+      catch (e) { if (FM.toast) FM.toast('Storage full. Tag not saved'); return; }
       if (!quiet) presetsChanged();
     },
     get(key) { const t = this.all()[key]; return Array.isArray(t) ? t.filter(x => typeof x === 'string') : []; },
@@ -1085,7 +1085,7 @@ window.FM = window.FM || {};
     builtins: [],
     saved() { try { return JSON.parse(localStorage.getItem(this._key) || '[]'); } catch (e) { return []; } },
     list() { return this.builtins.concat(this.saved()); },
-    _write(arr) { try { localStorage.setItem(this._key, JSON.stringify(arr)); } catch (e) { if (FM.toast) FM.toast('Storage full — preset not saved'); return false; } presetsChanged(); return true; },
+    _write(arr) { try { localStorage.setItem(this._key, JSON.stringify(arr)); } catch (e) { if (FM.toast) FM.toast('Storage full. Preset not saved'); return false; } presetsChanged(); return true; },
     save(name, effects) { if (!name) return false; const arr = this.saved().filter(p => p.name !== name); arr.push({ name: name, effects: JSON.parse(JSON.stringify(effects || [], FM.jsonReplacer)) }); return this._write(arr); },   // jsonReplacer strips _expanded etc. from presets
     get(name) { return this.list().find(p => p.name === name); },
     /* Refused rather than resolved when the new name is taken: the name IS the key, so writing over it
@@ -1279,7 +1279,7 @@ window.FM = window.FM || {};
   FM.layerPresets = {
     _key: 'fm.layerpresets',
     list() { try { return JSON.parse(localStorage.getItem(this._key) || '[]'); } catch (e) { return []; } },
-    _write(arr) { try { localStorage.setItem(this._key, JSON.stringify(arr)); } catch (e) { if (FM.toast) FM.toast('Storage full — preset not saved'); return false; } presetsChanged(); return true; },
+    _write(arr) { try { localStorage.setItem(this._key, JSON.stringify(arr)); } catch (e) { if (FM.toast) FM.toast('Storage full. Preset not saved'); return false; } presetsChanged(); return true; },
     save(name, layer) {
       if (!name || !layer) return;
       const tr = layer.transform || {};
@@ -1628,7 +1628,6 @@ window.FM = window.FM || {};
     return (from != null && from >= gap) ? 0 : gap;
   }
   FM._offGapSnap = offGapSnap;   // suite seam
-  FM._tickStrip = o => tickStrip(o);   // #1255 AUD3: the drag ruler (M6r) for the audio sheets' number rows (js/sfx.js, js/audio-react.js)
   // re-scrolls the ruler (call after a typed value).
   function tickStrip(o) {
     const strip = el('div', 'fx-scrub');
@@ -1835,6 +1834,7 @@ window.FM = window.FM || {};
     strip._sync = sync;
     return strip;
   }
+  FM._tickStrip = tickStrip;   // #1255 TL2: the one ruler in the app, for the touch-up card's four values and its Angle (js/touchup-tool.js)
 
   /* WHERE AN EFFECT LIVES ON ITS LAYER (queue 690, sixth hunt) — the stacks a row can belong to, as a path the curve
      editor can follow again once undo has replaced every object: ['fx', i] top level, ['fx', i, j] inside the filter at
@@ -1909,7 +1909,7 @@ window.FM = window.FM || {};
     // easing curve for THIS parameter's keyframes (every effect param eases, like Move & Transform)
     if (p.keyframable && fxIdx != null) {
       const eb = el('button', 'fx-ease');
-      eb.innerHTML = MT_ICONS.ease; eb.title = 'Easing curve — ' + p.label;
+      eb.innerHTML = MT_ICONS.ease; eb.title = 'Easing curve: ' + p.label;
       /* THE EFFECT ITSELF, NOT ITS INDEX (queue 690, sixth hunt). fxIdx is the row's position in ITS OWN list — a
          filter's children, a caption cue's stack — and the editor used to look it up in the LAYER's list. So the curve
          button on the Blur inside his filter opened the editor on the Glow at the top of his stack, Ease In changed the
@@ -2788,7 +2788,7 @@ window.FM = window.FM || {};
       const fresh = FM.filters.makeInstance(lookId, layer.start || 0);   // his saved look's keys on THIS clip's clock (#1210)
       const fitted = fresh ? FM.fxRegistry.fitToLayer(fresh, layer) : null;
       const nm = fx.name || (FM.filters.get(lookId) || {}).name || 'filter';
-      if (!fitted || !Array.isArray(fitted.effects) || !fitted.effects.length) { if (FM.toast) FM.toast('Couldn’t reset “' + nm + '” — its look does not suit this layer', 2200); return; }
+      if (!fitted || !Array.isArray(fitted.effects) || !fitted.effects.length) { if (FM.toast) FM.toast('Couldn’t reset “' + nm + '”. Its look does not suit this layer', 2200); return; }
       fx.effects = fitted.effects;
       const orig = fitted.params || fresh.params || {};
       if (!fx.params || typeof fx.params !== 'object') fx.params = {};
@@ -2851,13 +2851,13 @@ window.FM = window.FM || {};
         // save() now reports its OWN failure (and any keyframe trim) on screen, so this only speaks
         // for the capture step and only when save() stayed quiet — otherwise a bare "Saved"/"Couldn't
         // save" would paint straight over the message that says what actually happened.
-        if (!p) { if (FM.toast) FM.toast('Couldn’t save “' + (reg ? reg.label : fx.type) + '” as a preset — it has no settings to store', 2600); return; }
+        if (!p) { if (FM.toast) FM.toast('Couldn’t save “' + (reg ? reg.label : fx.type) + '” as a preset. It has no settings to store', 2600); return; }
         if (!FM.effectPresets.save(p)) return;
         const note = FM.effectPresets.lastNote ? FM.effectPresets.lastNote() : '';
         // A filter is not in the Effects browser — the container is hidden there — so the toast must not send him to it (queue 986, hunt C9)
         const isFilter = !!(FM.isFxContainer && FM.isFxContainer(fx));
         // …and now that the Filters tab lists them (#482 4.3), it says where it went
-        if (!note && FM.toast) FM.toast(isFilter ? 'Saved — it’s under Your filters on the Filters tab' : 'Saved — hold ' + (reg ? reg.label : fx.type) + ' in the Effects browser to use it', 2400);
+        if (!note && FM.toast) FM.toast(isFilter ? 'Saved. It’s under Your filters on the Filters tab' : 'Saved. Hold ' + (reg ? reg.label : fx.type) + ' in the Effects browser to use it', 2400);
       } },
       { sep: true },
       { label: 'Delete', danger: true, action: () => { listFor().splice(idx, 1); done(); } },
@@ -3085,7 +3085,7 @@ window.FM = window.FM || {};
     // Tap ANYWHERE on the row header to open/close the editor — not just the ▸ arrow. The action
     // buttons (eye / ⋯ / delete) keep their own behaviour; the disc + name + empty space all toggle.
     head.addEventListener('click', (e) => { if (e.target.closest('.fx-icon-btn')) return; toggle(); });
-    if (listOf().length > 1) head.appendChild(el('span', 'fx-grip', '⠿'));   // drag affordance (press-hold to reorder) — on OPEN rows too, or the one you are editing looks unmovable
+    if (listOf().length > 1) head.appendChild(emIco(el('span', 'fx-grip', '⠿'), 'grip'));   // drag affordance (press-hold to reorder) — on OPEN rows too, or the one you are editing looks unmovable; #1255 EM2: drawn in Full under the look
     head.appendChild(disc); head.appendChild(name);
     /* Say when position does not matter. Nine effect types (FM.CSS_FX) are folded into a single CSS
        filter applied BEFORE the layer is drawn, so wherever you drag them the picture is the same —
@@ -3110,12 +3110,12 @@ window.FM = window.FM || {};
     } else if (FM.CSS_FX && FM.CSS_FX[fx.type] && !(FM.blurInStackOrder && FM.blurInStackOrder(fx))) {   // a Gaussian Blur off its defaults is not first any more (#482 15.7)
       const tag = el('span', 'fx-first-tag', 'always first');
       /* #1351 item 2: under the look a narrow card on a computer draws the tag as its pill without its words, so its title starts with them */
-      tag.title = (frameLook() ? 'Always first. ' : '') + 'Blur, brightness, contrast, saturation, hue, greyscale, sepia, invert and glow are applied together before everything else — moving them up or down does not change the picture.';
+      tag.title = (frameLook() ? 'Always first. ' : '') + 'Blur, brightness, contrast, saturation, hue, greyscale, sepia, invert and glow are applied together before everything else, so moving them up or down does not change the picture.';
       head.appendChild(tag);
     }
     head.appendChild(el('span', 'fx-spacer'));
     if (expanded) {
-      const more = el('button', 'fx-icon-btn', '⋯'); more.title = 'More';
+      const more = emIco(el('button', 'fx-icon-btn', '⋯'), 'more'); more.title = 'More';   // #1255 EM2: drawn in Full under the look
       more.addEventListener('click', (ev) => fxMoreMenu(layer, fx, idx, ev.currentTarget, stack));
       const del = el('button', 'fx-icon-btn fx-del'); del.title = 'Delete effect'; del.innerHTML = svgIcon('M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13');
       del.addEventListener('click', () => { listOf().splice(idx, 1); after(); });
@@ -3224,7 +3224,7 @@ window.FM = window.FM || {};
       });
       /* #482 15.7: Repeat edges, Direction, Mix or Blend off their defaults take this blur out of the CSS filter that runs before
          everything else, so where its row sits now matters — the row says so, in the note style a slider already uses. */
-      if (FM.blurInStackOrder && FM.blurInStackOrder(fx)) body.appendChild(el('div', 'fx-tog-note fx-range-note fx-blur-order', 'With these settings it runs in stack order, like the effects around it — not first.'));
+      if (FM.blurInStackOrder && FM.blurInStackOrder(fx)) body.appendChild(el('div', 'fx-tog-note fx-range-note fx-blur-order', 'With these settings it runs in stack order, like the effects around it, not first.'));
       // Remove Object: dragging a box on the canvas beats nudging four % sliders (esp. on a phone)
       if (fx.type === 'touchup' && FM.touchupTool) {
         const pick = el('button', 'fx-add-btn', 'Select area on canvas');
@@ -3243,7 +3243,7 @@ window.FM = window.FM || {};
         if (rangeRows.strength) rangeRows.strength.appendChild(compareButton(layer));
         const kids = el('div', 'fx-kids');
         const kl = fx.effects || [];
-        if (!kl.length) kids.appendChild(el('div', 'insp-hint', 'This filter is empty \u2014 add an effect to it below.'));
+        if (!kl.length) kids.appendChild(el('div', 'insp-hint', 'This filter is empty. Add an effect to it below.'));
         const KID_STACK = { list: () => fx.effects || [], after: afterFx };
         kl.forEach((ch, ci) => kids.appendChild(fxRow(layer, ch, ci, KID_STACK)));
         const addK = el('button', 'fx-add-btn fx-add-kid', '+ Add effect to this filter');
@@ -3255,7 +3255,7 @@ window.FM = window.FM || {};
       if (row.classList.contains('fx-noop')) {
         const why = noopWhy(fx);
         body.appendChild(el('div', 'insp-hint fx-noop-hint',
-          'This is on, but it changes nothing on this layer at these settings' + (why ? ' — ' + why : '') + '.'));
+          'This is on, but it changes nothing on this layer at these settings' + (why ? ': ' + why : '') + '.'));
       }
       m6rColumn(row, body);   // #1326 b: one width for every value box of this open effect (under the look only)
       wrap.appendChild(body);
@@ -3598,7 +3598,7 @@ window.FM = window.FM || {};
         }).filter(Boolean);
         // On the tile itself these would be three lines of text under a 62px picture at 380px wide, so
         // they move to the title — still there when you want them, not shouting over the grid.
-        row.title = f.name + (f.desc ? ' — ' + f.desc : '') + (made.length ? '\nMade of: ' + made.join(' · ') : '');
+        row.title = f.name + (f.desc ? ': ' + f.desc : '') + (made.length ? '\nMade of: ' + made.join(' · ') : '');
         row.dataset.fltid = f.id;
         row.addEventListener('click', () => {
           const i = _fltPicks.indexOf(f.id);
@@ -3754,8 +3754,8 @@ window.FM = window.FM || {};
       if (FM.toast) {
         const what = added === 1 ? '1 filter' : added + ' filters';
         FM.toast(failed.length
-          ? 'Added ' + what + ' — ' + failed.length + ' did not suit this layer'
-          : (dropped ? 'Added ' + what + ' — ' + dropped + ' part(s) did not suit this layer' : 'Added ' + what));
+          ? 'Added ' + what + '. ' + failed.length + ' did not suit this layer'
+          : (dropped ? 'Added ' + what + '. ' + dropped + ' part(s) did not suit this layer' : 'Added ' + what));
       }
     });
     /* #482 4.5 — the same picks, on every photo and video clip, in one history step (allTargets above). */
@@ -3778,7 +3778,7 @@ window.FM = window.FM || {};
       afterFx();   // ONE commit for every clip — one undo takes the lot back off
       if (FM.toast) {
         const what = picks.length === 1 ? 'the filter' : picks.length + ' filters';
-        FM.toast('Added ' + what + ' to ' + landed + (landed === 1 ? ' clip' : ' clips') + (missed ? ' — ' + missed + ' did not suit it' : ''), 2200);
+        FM.toast('Added ' + what + ' to ' + landed + (landed === 1 ? ' clip' : ' clips') + (missed ? '. ' + missed + ' did not suit it' : ''), 2200);
       }
     });
     /* LAYOUT A (#482 batch 4, decided 11 Oct under his rule): two lines, everything showing. The first is the Strength the
@@ -3990,7 +3990,7 @@ window.FM = window.FM || {};
       const cv = document.getElementById('preview');
       if (cv) {
         const r = cv.getBoundingClientRect();
-        tag = el('div', 'flt-cmp-tag', 'Original — no filters');
+        tag = el('div', 'flt-cmp-tag', 'Original, no filters');
         tag.style.left = Math.round(r.left + 8) + 'px'; tag.style.top = Math.round(r.top + 8) + 'px';
         document.body.appendChild(tag);
       }
@@ -4047,11 +4047,11 @@ window.FM = window.FM || {};
     if (cue) {
       const cueFx = cueFxList(layer, false) || [];
       const words = String(cue.text || '').trim();
-      const head = el('div', 'fx-cue-head', 'This cue' + (words ? ' — “' + (words.length > 22 ? words.slice(0, 21) + '…' : words) + '”' : ''));
+      const head = el('div', 'fx-cue-head', 'This cue' + (words ? ': “' + (words.length > 22 ? words.slice(0, 21) + '…' : words) + '”' : ''));
       s.appendChild(head);
       const clist = el('div', 'fx-list');
       cueFx.forEach((fx, idx) => clist.appendChild(fxRow(layer, fx, idx, CUE_STACK)));
-      if (!cueFx.length) clist.appendChild(el('div', 'insp-hint', 'Nothing on this cue yet — add an effect above, then ⋯ → Apply to this cue only.'));
+      if (!cueFx.length) clist.appendChild(el('div', 'insp-hint', 'Nothing on this cue yet. Add an effect above, then ⋯ → Apply to this cue only.'));
       s.appendChild(clist);
     }
     const add = el('button', 'fx-add-btn', '+ Add Effect');
@@ -4101,7 +4101,7 @@ window.FM = window.FM || {};
       afterFx();
       if (FM.toast) {
         FM.toast('Pasted ' + fitted.length + (fitted.length === 1 ? ' effect' : ' effects') +
-                 (dropped ? ' — ' + dropped + ' didn\u2019t suit this layer' : ''));
+                 (dropped ? '. ' + dropped + ' didn\u2019t suit this layer' : ''));
       }
     });
     /* "Save EFFECTS ONLY" (queue 406). This one really does store just `layer.effects` — see the call
@@ -4127,7 +4127,7 @@ window.FM = window.FM || {};
        him, rather than quietly delivering different words than he asked for**; the bare label is one
        word away if he would rather have it and lose the contrast. */
     const sv = el('button', 'fx-act', 'Save effects only as preset'); sv.disabled = !(layer.effects && layer.effects.length);
-    sv.title = 'Save every effect on this layer as one preset — without its animation';
+    sv.title = 'Save every effect on this layer as one preset, without its animation';
     sv.addEventListener('click', () => { const name = prompt('Preset name:', 'My look'); if (!name || !name.trim()) return; if (FM.fxPresets.save(name.trim(), layer.effects) && FM.toast) FM.toast('Saved preset “' + name.trim() + '”'); });
     tools.appendChild(cp); tools.appendChild(pa); tools.appendChild(sv);
     s.appendChild(tools);
@@ -4209,8 +4209,8 @@ window.FM = window.FM || {};
   // warnings: Stereo Width lands on a genuine no-op, but Vocal Remove has nothing to cancel and leaves
   // only its low-passed bass-keep path — i.e. it guts the clip rather than ignoring it.
   const AFX_MONO_HINT = {
-    width: 'This clip’s audio is mono — there’s no stereo image to widen, so this effect does nothing.',
-    vocalremove: 'This clip’s audio is mono — there’s no centred vocal to cancel, so this leaves only the deep bass and the clip comes back muffled. Needs a stereo track.',
+    width: 'This clip’s audio is mono: there’s no stereo image to widen, so this effect does nothing.',
+    vocalremove: 'This clip’s audio is mono: there’s no centred vocal to cancel, so this leaves only the deep bass and the clip comes back muffled. Needs a stereo track.',
   };
 
   function audioFxMoreMenu(layer, fx, idx, btn) {
@@ -4261,7 +4261,7 @@ window.FM = window.FM || {};
     track.setAttribute('role', 'meter');
     track.setAttribute('aria-label', 'Compressor turning the sound down, in dB');
     track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', String(AFX_GR_RANGE));
-    const val = el('span', 'afx-gr-val', '–');
+    const val = el('span', 'afx-gr-val', 'Off');
     row.appendChild(el('span', 'fx-kf-spacer')); row.appendChild(el('span', 'afx-gr-pad'));   // lines the name up with the slider names below
     row.appendChild(label); row.appendChild(track); row.appendChild(val);
     let shown = undefined, seen = false, waits = 0;
@@ -4278,7 +4278,7 @@ window.FM = window.FM || {};
         row.classList.toggle('idle', !on);
         row.dataset.db = on ? String(-down) : '';
         fill.style.width = on ? (Math.min(1, down / AFX_GR_RANGE) * 100).toFixed(1) + '%' : '0%';
-        val.textContent = on ? (down > 0 ? '-' + down.toFixed(1) : '0.0') + 'dB' : '–';   // '-' as the slider boxes write it (-30.0dB)
+        val.textContent = on ? (down > 0 ? '-' + down.toFixed(1) : '0.0') + 'dB' : 'Off';   // '-' as the slider boxes write it (-30.0dB)
         track.setAttribute('aria-valuenow', on ? String(down) : '0');
       }
       if (on) requestAnimationFrame(tick); else setTimeout(tick, 250);
@@ -4310,7 +4310,7 @@ window.FM = window.FM || {};
       FM.inspector.refresh();
     };
     head.addEventListener('click', (e) => { if (e.target.closest('.fx-icon-btn')) return; toggle(); });
-    if ((layer.audioFx || []).length > 1) head.appendChild(el('span', 'fx-grip', '⠿'));   // queue 754: the OPEN row keeps its grip too — v5.52 gave the visual rows exactly that
+    if ((layer.audioFx || []).length > 1) head.appendChild(emIco(el('span', 'fx-grip', '⠿'), 'grip'));   // queue 754: the OPEN row keeps its grip too — v5.52 gave the visual rows exactly that; #1255 EM2: drawn in Full under the look
     head.appendChild(disc); head.appendChild(name); head.appendChild(el('span', 'fx-spacer'));
     const m6r3 = expanded && m6r3On();   // #1326 a: the Full editor's open effect on a computer (see m6r3Watch)
     let hearRow = null;
@@ -4338,7 +4338,7 @@ window.FM = window.FM || {};
            below renders it lit before the audition's first frame looks for it. */
         const r = FM.audioFxLive.audition(layer, { control: '#inspector-panel .fx-hear.on' });
         const why = { reversed: 'A reversed clip\u2019s sound is rebuilt on playback, so it cannot be auditioned here',
-                      silent: 'This layer is hidden or muted \u2014 there is nothing to hear',
+                      silent: 'This layer is hidden or muted. There is nothing to hear',
                       solo: 'Another layer is soloed, so this one is silent' }[r];
         if (why) { if (FM.toast) FM.toast(why, 3600); return; }
         if (r !== true) { if (FM.toast) FM.toast('Could not start playback for this clip', 3000); return; }
@@ -4348,7 +4348,7 @@ window.FM = window.FM || {};
          while it plays); the head's middle keeps the room it took. Everywhere else it stays in the head, its mark alone. */
       if (m6r3) { hear.appendChild(el('span', 'fx-hear-w', live ? 'Stop' : 'Hear')); hearRow = el('div', 'fx-hear-row'); hearRow.appendChild(hear); }
       else head.appendChild(hear);
-      const more = el('button', 'fx-icon-btn', '⋯'); more.title = 'More';
+      const more = emIco(el('button', 'fx-icon-btn', '⋯'), 'more'); more.title = 'More';   // #1255 EM2: drawn in Full under the look
       more.addEventListener('click', (ev) => audioFxMoreMenu(layer, fx, idx, ev.currentTarget));
       const del = el('button', 'fx-icon-btn fx-del'); del.title = 'Delete effect'; del.innerHTML = svgIcon('M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13');
       del.addEventListener('click', () => { layer.audioFx.splice(idx, 1); afterAudioFx(); });
@@ -4574,7 +4574,7 @@ window.FM = window.FM || {};
     /* #1255 S70, rule 41 (the logger's check of aae1bdbe, must-fix 4b): under the look this is not a do-it button, so it is not
        vermilion: IC-REC / IG-REC desk's neutral bordered button, the filter drawing, Filters and a chevron (static markup) */
     if (frameLook()) { fb.classList.add('flt-look'); fb.innerHTML = FRAME_ICO.filter + '<span>Filters</span>' + FRAME_ICO.chev; }
-    fb.title = 'Ready-made looks — Cinematic, Retro, Glow, Stylised';
+    fb.title = 'Ready-made looks: Cinematic, Retro, Glow, Stylised';
     fb.addEventListener('click', () => FM.inspector.openCategory('filters'));
     return fb;
   }
@@ -4605,33 +4605,33 @@ window.FM = window.FM || {};
     dropshadow: 'the shadow is the same colour as what is behind it',
     matchgrade: 'it has no source layer to match yet',
     timeecho: 'it shows where the layer was a moment ago, and this layer does not move (animate it, or add a Shake, Drift or Orbit)',   // #966 B3
-    starglow: 'nothing here is brighter than its Threshold — lower the Threshold',   // #966 B6
+    starglow: 'nothing here is brighter than its Threshold. Lower the Threshold',   // #966 B6
     hslmixer: 'each slider moves only its own colour, and none of the colours here is one that is set (greys never move)',   // #966 B20: its kernel skips a colour no slider reaches, so this is the reason by construction
     // #966 B26: on one flat colour Clarity and Texture find no difference from the surroundings to push (transparency weighs nothing)
-    clarity: 'Clarity and Texture lift detail and edges, and this layer is one flat colour with none — try Dehaze, or put it on an adjustment layer over a picture',
+    clarity: 'Clarity and Texture lift detail and edges, and this layer is one flat colour with none. Try Dehaze, or put it on an adjustment layer over a picture',
     // #966 B33: a grey has no hue for the six sliders to weight, so on a layer that is already grey only Contrast and Tint can act
-    bwmixer: 'its sliders set how bright each colour turns, and this layer has no colour in it — it is already black and white (Contrast and Tint work on greys)',
+    bwmixer: 'its sliders set how bright each colour turns, and this layer has no colour in it: it is already black and white (Contrast and Tint work on greys)',
     // #966 B28: the rings are drawn whatever the layer covers, so to show none they must be off the frame, faded out, or hidden by Draw
-    radiowaves: 'its waves are off the frame, faded away, or hidden (Behind a layer that fills the frame, or Cut from a layer with nothing where they are) — move Centre X and Y, lower Speed, raise Lifetime or change Draw',
+    radiowaves: 'its waves are off the frame, faded away, or hidden (Behind a layer that fills the frame, or Cut from a layer with nothing where they are). Move Centre X and Y, lower Speed, raise Lifetime or change Draw',
     // #966 B29: with no Border and no Shadow the lens shows only the layer blown up, and one flat colour blown up is that colour
-    lensmag: 'the lens shows this layer blown up, and under it the layer is one flat colour (or nothing) — move it over some detail, or give it a Border or a Shadow',
+    lensmag: 'the lens shows this layer blown up, and under it the layer is one flat colour (or nothing). Move it over some detail, or give it a Border or a Shadow',
     // #966 B30: at Radius 0 with Face centre Off (and Scale step 100) every copy lands exactly on the layer itself
-    circlearray: 'every copy lands exactly on the layer itself — raise Radius or Spiral, or turn Face centre on',
+    circlearray: 'every copy lands exactly on the layer itself. Raise Radius or Spiral, or turn Face centre on',
     // #966 B49: at Keep brightness 100 the push has no brightness in it, so a channel already at 0 or 255 leaves it no room (its kernel's fit, by construction)
-    splittone: 'it adds colour without changing brightness, and pure black, pure white and colours already at full strength have no room for it — lower Keep brightness, or put it on an adjustment layer over a picture',
+    splittone: 'it adds colour without changing brightness, and pure black, pure white and colours already at full strength have no room for it. Lower Keep brightness, or put it on an adjustment layer over a picture',
     // #966 B37: the beam is drawn whatever the layer covers and ADDS light, so it shows nothing at Intensity 0 or over pure white
     // #966 opts6: …or at Draw on 0, where it has not left Start yet
-    laserbeam: 'its Intensity or its Draw on is 0, or the layer is white where the beam is (the beam adds light, and white cannot get brighter) — raise Intensity or Draw on, or move Start and End',
+    laserbeam: 'its Intensity or its Draw on is 0, or the layer is white where the beam is (the beam adds light, and white cannot get brighter). Raise Intensity or Draw on, or move Start and End',
     // #966 B40: Bend 0 returns every point, and a frame-filling flat colour has no outline for a bend to show
-    titlewarp: 'it bends the layer inside its own outline, and either Bend is 0 or this layer fills the frame with one flat colour, so there is no edge to see move — raise Bend, or put it on a title or a shape',
+    titlewarp: 'it bends the layer inside its own outline, and either Bend is 0 or this layer fills the frame with one flat colour, so there is no edge to see move. Raise Bend, or put it on a title or a shape',
     // #966 B54: it only cuts the spill colour where it is stronger than both other channels, so a layer with none of that has nothing to cut
-    spillsuppressor: 'it only takes down green (or blue) where it is stronger than both other colours, and nothing in this layer is — put it after a key, on the green or blue fringe',
+    spillsuppressor: 'it only takes down green (or blue) where it is stronger than both other colours, and nothing in this layer is. Put it after a key, on the green or blue fringe',
     // #966 B51: Auto Grade stretches the range of tones it finds, and one flat colour has none (Colour can still turn a near-grey grey)
-    autograde: 'it sets black, white and colour from the range of tones in the picture, and this layer is one flat colour with none — use it on a photo or video, or on an adjustment layer over one',
+    autograde: 'it sets black, white and colour from the range of tones in the picture, and this layer is one flat colour with none. Use it on a photo or video, or on an adjustment layer over one',
     // #966 B10 (ported by #1175): the lights are drawn whatever the layer covers, so to show none they must be see-through or hidden by Draw
-    bokeh: 'its lights are see-through (Opacity 0, or a Twinkle at the bottom of its beat) or hidden (Behind a layer that fills the frame) — raise Opacity, or change Draw',
+    bokeh: 'its lights are see-through (Opacity 0, or a Twinkle at the bottom of its beat) or hidden (Behind a layer that fills the frame). Raise Opacity, or change Draw',
     // #966 ASCII Art (ported by #1175): Mix 0 hands the layer back untouched; anything else redraws every cell as a character
-    asciiart: 'its Mix is 0, so the layer is drawn as it is — raise Mix',
+    asciiart: 'its Mix is 0, so the layer is drawn as it is. Raise Mix',
   };
   /* THE REASON FOR THIS EFFECT AS SET, or null for the general sentence (#966 opts13). Channel Remap's Affects (`range`) and
      Protect skin (`skin`) can hold the whole swap back on a colour whose channels differ — Protect skin 100 on an orange —
@@ -4722,7 +4722,7 @@ window.FM = window.FM || {};
           const body = openRow.querySelector('.fx-ed-body') || openRow.querySelector('.fx-swipe-wrap') || openRow;   // queue 738: the classes the row actually has (.fx-body / .fx-wrap existed nowhere)
           const why = noopWhy(lfx);
           body.appendChild(el('div', 'insp-hint fx-noop-hint',
-            'This is on, but it changes nothing on this layer at these settings' + (why ? ' — ' + why : '') + '.'));
+            'This is on, but it changes nothing on this layer at these settings' + (why ? ': ' + why : '') + '.'));
         }
       } else if (existing) existing.remove();
     }, NOOP_SETTLE);
@@ -4934,7 +4934,7 @@ window.FM = window.FM || {};
      <svg> with the eye and the slash inside it (two stacked <svg>s would sit side by side); timeline.js uses the same. */
   function eyeButton(off, what) {
     const eye = el('button', 'fx-icon-btn fx-eye' + (off ? ' off' : ''));
-    eye.title = off ? (what + ' off — enable') : (what + ' on — disable');
+    eye.title = off ? (what + ' off, enable') : (what + ' on, disable');
     eye.innerHTML = off
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M6.6 6.6A18 18 0 0 0 1 12s4 8 11 8a9 9 0 0 0 5.4-1.6"/><line x1="2" y1="2" x2="22" y2="22"/></svg>'
       : svgIcon('M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6');
@@ -5068,7 +5068,7 @@ window.FM = window.FM || {};
         FM.inspector.refresh();
       };
       head.addEventListener('click', (e) => { if (e.target.closest('.fx-icon-btn')) return; toggleMask(); });
-      if ((rowCount != null ? rowCount : masks.length) > 1) head.appendChild(el('span', 'fx-grip', '\u283f'));   // press-hold to reorder
+      if ((rowCount != null ? rowCount : masks.length) > 1) head.appendChild(emIco(el('span', 'fx-grip', '\u283f'), 'grip'));   // press-hold to reorder; #1255 EM2: drawn in Full under the look
       const eye = eyeButton(mask.enabled === false, 'Mask');   // queue 754: one eye renderer for every row in the list
       eye.addEventListener('click', () => { mask.enabled = mask.enabled === false; afterMasks(layer); });
       /* SAME ORDER AS AN EFFECT ROW (queue 560): chevron, then name, then the icons on the right. The
@@ -5082,7 +5082,7 @@ window.FM = window.FM || {};
       const here = anim && FM.hasKeyframeAt(mask.path, FM.time);
       const kf = el('button', 'kf-btn' + (anim ? ' active' : '') + (here ? ' here' : ''), '◆');
       keyframeName(kf, 'Mask path', () => mask.path);
-      kf.title = anim ? 'Path keyframe at playhead (click to remove)' : 'Animate the mask path — adds a keyframe at the playhead';
+      kf.title = anim ? 'Path keyframe at playhead (click to remove)' : 'Animate the mask path: adds a keyframe at the playhead';
       kf.addEventListener('click', () => { toggleMaskPathKf(mask, FM.time); afterMasks(layer); });
       head.appendChild(kf);
       const del = el('button', 'fx-icon-btn fx-del'); del.title = 'Delete mask';
@@ -5303,7 +5303,7 @@ window.FM = window.FM || {};
       }
       case 'effects': {
         const fx = (src.effects || []);
-        if (!fx.length) return 'The copied layer has no effects — pasting this would only delete the ones here';
+        if (!fx.length) return 'The copied layer has no effects, so pasting this would only delete the ones here';
         if (FM.fxRegistry && FM.fxRegistry.supportsLayer && !fx.some(f => FM.fxRegistry.supportsLayer(f.type, target))) {
           return 'None of the copied effects work on this kind of layer';
         }
@@ -5420,7 +5420,7 @@ window.FM = window.FM || {};
       const b = el('button', 'ps-cat' + (disabled ? ' dis' : ' on'));
       /* The tooltip is the only place the dialog can explain ITSELF. When the tile is live it names
          the aspect; when it is dead it says why, which is what the entry asked for. */
-      b.title = disabled ? (c.label + ' — ' + reason) : c.label;
+      b.title = disabled ? (c.label + ': ' + reason) : c.label;
       b.disabled = disabled;
       // Volume is the one glyph that depends on the layer, and the honest layer to ask is the one
       // being pasted ONTO — the tile describes what this paste will do to the target.
@@ -5766,7 +5766,7 @@ window.FM = window.FM || {};
       b.querySelector('.qr-cap').textContent = cap;   // textContent, never interpolated into the HTML above
       b.addEventListener('click', fn); (parent || tbar).appendChild(b);
     }
-    tb('Start together — all clips begin at the same time', 'Start together', 'M5 4v16M9 7h10M9 12h7M9 17h11', () => {
+    tb('Start together: all clips begin at the same time', 'Start together', 'M5 4v16M9 7h10M9 12h7M9 17h11', () => {
       if (!movable.length) { sayAllLocked(); return; }
       const s0 = Math.min.apply(null, movable.map(l => l.start));
       movable.forEach(l => setStart(l, s0));
@@ -5791,20 +5791,20 @@ window.FM = window.FM || {};
        that they are one control split down the middle, which is how he described it.
        `display: contents` on the phone, so the compact icon strip is laid out exactly as before. */
     const chain = el('div', 'align-chainpair');
-    tb('One after another, down — the top clip starts first and each next one follows', 'Chain down', 'M3 6h6M9 12h6M15 18h6', () => {
+    tb('One after another, down: the top clip starts first and each next one follows', 'Chain down', 'M3 6h6M9 12h6M15 18h6', () => {
       if (!movable.length) { sayAllLocked(); return; }
       let t = Math.min.apply(null, movable.map(l => l.start));
       movableRows.forEach(l => { setStart(l, t); t += l.duration; });
       done();
     }, chain);
-    tb('One after another, up — the bottom clip starts first and the chain climbs', 'Chain up', 'M3 18h6M9 12h6M15 6h6', () => {
+    tb('One after another, up: the bottom clip starts first and the chain climbs', 'Chain up', 'M3 18h6M9 12h6M15 6h6', () => {
       if (!movable.length) { sayAllLocked(); return; }
       let t = Math.min.apply(null, movable.map(l => l.start));
       movableRows.slice().reverse().forEach(l => { setStart(l, t); t += l.duration; });
       done();
     }, chain);
     tbar.appendChild(chain);
-    tb('End together — all clips finish at the same time', 'End together', 'M19 4v16M5 7h10M8 12h7M4 17h11', () => {
+    tb('End together: all clips finish at the same time', 'End together', 'M19 4v16M5 7h10M8 12h7M4 17h11', () => {
       if (!movable.length) { sayAllLocked(); return; }
       const e0 = Math.max.apply(null, movable.map(l => l.start + l.duration));
       movable.forEach(l => setStart(l, e0 - l.duration));
@@ -5914,18 +5914,18 @@ window.FM = window.FM || {};
     [['visual', 'Visual', okVisual], ['filters', 'Filters', okFilters], ['audio', 'Audio', okAudio]].forEach(([key, label, ok]) => {
       const b = el('button', 'fxmode-btn' + (current === key ? ' on' : '') + (ok ? '' : ' off'), label);
       b.title = ok ? (key === 'audio' ? 'Audio effects for this clip’s sound'
-                    : key === 'filters' ? 'Ready-made looks — a group of effects that act as one'
+                    : key === 'filters' ? 'Ready-made looks: a group of effects that act as one'
                     : 'Effects for the picture')
         : (key === 'audio' ? 'This layer has no audio'
-           : key === 'filters' ? 'This is an audio clip — a filter changes the picture'
-           : 'This is an audio clip — it has no picture');
+           : key === 'filters' ? 'This is an audio clip. A filter changes the picture'
+           : 'This is an audio clip. It has no picture');
       b.addEventListener('click', () => {
         if (!ok) {
           if (FM.toast) FM.toast(key === 'audio'
-            ? (layer && layer.type === 'video' ? 'This clip has no audio track — there’s nothing for an audio effect to work on' : 'This layer has no audio')
+            ? (layer && layer.type === 'video' ? 'This clip has no audio track. There’s nothing for an audio effect to work on' : 'This layer has no audio')
             : key === 'filters'
-            ? 'This is an audio clip — a filter changes the picture, and there isn’t one'
-            : 'This is an audio clip — there’s no picture for a visual effect to change', 1800);
+            ? 'This is an audio clip. A filter changes the picture, and there isn’t one'
+            : 'This is an audio clip. There’s no picture for a visual effect to change', 1800);
           return;
         }
         if (key !== current) onPick(key);
@@ -6271,7 +6271,7 @@ window.FM = window.FM || {};
       keyframeName(kfBtn, 'Position', () => ref.keys.map(k => ref.obj && ref.obj[k]));
       kfBtn.classList.toggle('on', !!anim);
       kfBtn.classList.toggle('here', !!at);
-      kfBtn.title = anim ? ('Position keyframes — tap to ' + (at ? 'remove the one here' : 'add one here'))
+      kfBtn.title = anim ? ('Position keyframes. Tap to ' + (at ? 'remove the one here' : 'add one here'))
         : 'Animate the fill position: add a keyframe at the playhead';
     };
     paintKf();
@@ -6341,7 +6341,7 @@ window.FM = window.FM || {};
         keyframeName(kfBtn, 'Color', () => layer[ckey]);
         kfBtn.classList.toggle('on', !!anim);
         kfBtn.classList.toggle('here', !!at);   // amber when the playhead is on a keyframe (press = delete)
-        kfBtn.title = anim ? (p.kf.length + ' colour keyframe' + (p.kf.length === 1 ? '' : 's') + ' — tap to ' + (at ? 'remove one here' : 'add one here')) : 'Animate colour: add a keyframe at the playhead';
+        kfBtn.title = anim ? (p.kf.length + ' colour keyframe' + (p.kf.length === 1 ? '' : 's') + '. Tap to ' + (at ? 'remove one here' : 'add one here')) : 'Animate colour: add a keyframe at the playhead';
       };
       paintKf();
       kfBtn.addEventListener('click', () => { FM.toggleProp(layer, ckey, FM.time, fillColorGet(layer)); paintKf(); FM.requestRender(); commitH(); if (FM.timeline) FM.timeline.rebuild(); });
@@ -6415,7 +6415,7 @@ window.FM = window.FM || {};
         if (FM.fillDrag) { FM.fillDrag.start(layer.id, 'media'); body.appendChild(fillPosRow(layer, 'media')); }
         body.appendChild(opacityRow());
       }
-      body.appendChild(el('div', 'insp-hint', 'The picture fills the shape — cover-fit and clipped to its outline.'));
+      body.appendChild(el('div', 'insp-hint', 'The picture fills the shape, cover-fit and clipped to its outline.'));
       return;
     }
   }
@@ -6566,9 +6566,9 @@ window.FM = window.FM || {};
       lab.setAttribute('role', 'button');
       lab.setAttribute('aria-pressed', String(on));
       lab.tabIndex = 0;
-      lab.title = (on ? 'Editing ' + labelText + ' — tap to deselect' : 'Select ' + labelText)
+      lab.title = (on ? 'Editing ' + labelText + '. Tap to deselect' : 'Select ' + labelText)
         + (opts.axis ? (opts.axis === 'z' ? ' (and edit Z on the pad)' : ' (and edit X/Y on the pad)') : '')
-        + ' — its keyframes become the ones you edit';
+        + '. Its keyframes become the ones you edit';
     } else if (opts.axis) {
       lab.title = opts.axis === 'z' ? 'Edit Z (depth) on the pad' : 'Edit X and Y on the pad';
     }
@@ -6829,11 +6829,11 @@ window.FM = window.FM || {};
     const top = el('div', 'es-toprow');
     const aspectBtn = el('button', 'es-toggle es-aspect' + (_szLock ? ' on' : ''));
     aspectBtn.innerHTML = frameLinkIcon(_szLock, MT_ICONS.link);   // #1255 S70: under the look the drawing says linked or apart (rule 23)
-    aspectBtn.title = _szLock ? 'Aspect Ratio Locked — the crop keeps its ratio' : 'Resize Freely — crop each side on its own';
+    aspectBtn.title = _szLock ? 'Aspect Ratio Locked: the crop keeps its ratio' : 'Resize Freely: crop each side on its own';
     aspectBtn.addEventListener('click', () => { _szLock = !_szLock; if (FM.toast) FM.toast(_szLock ? 'Aspect Ratio Locked' : 'Resize Freely'); FM.inspector.refresh(); });
     const originBtn = el('button', 'es-toggle' + (_szEdge ? '' : ' on'));
     originBtn.innerHTML = _szEdge ? ES_ICONS.edge : ES_ICONS.center;
-    originBtn.title = _szEdge ? 'Size from edge — the crop grows from the top-left corner' : 'Size from center — the crop grows around the middle';
+    originBtn.title = _szEdge ? 'Size from edge: the crop grows from the top-left corner' : 'Size from center: the crop grows around the middle';
     originBtn.addEventListener('click', () => { _szEdge = !_szEdge; if (FM.toast) FM.toast(_szEdge ? 'Size from edge' : 'Size from center'); FM.inspector.refresh(); });
     top.appendChild(aspectBtn); top.appendChild(originBtn);
     return top;
@@ -6985,7 +6985,7 @@ window.FM = window.FM || {};
        ever remove picture, never stretch it. */
     const canvasBtn = el('button', 'btn es-cropcanvas');
     canvasBtn.innerHTML = ES_ICONS.crop + '<span>Crop to canvas</span>';
-    canvasBtn.title = 'Crop to the project’s shape, centred — so the layer fills the canvas with no bars';
+    canvasBtn.title = 'Crop to the project’s shape, centred, so the layer fills the canvas with no bars';
     canvasBtn.addEventListener('click', () => {
       const P = FM.scene && FM.scene.project;
       writeCropRect(layer, FM.cropToCanvasRect(MW, MH, P && P.width, P && P.height));   // queue 719: per field — a keyframed crop keeps its keyframes
@@ -7051,7 +7051,7 @@ window.FM = window.FM || {};
       src.append(cv, kept); box.appendChild(src);
       center.prepend(box);
     }
-    if (anim) center.appendChild(el('div', 'insp-hint', 'Crop is keyframed — it animates between keyframes along the easing curve.'));
+    if (anim) center.appendChild(el('div', 'insp-hint', 'Crop is keyframed: it animates between keyframes along the easing curve.'));
     row.appendChild(center);
     panel.appendChild(row);
     body.appendChild(panel);
@@ -7101,15 +7101,15 @@ window.FM = window.FM || {};
     keyframeName(kfBtn, 'Points', () => layer.subs);
     kfBtn.title = subsHere ? 'Remove the point keyframe at the playhead'
       : subsAnim ? 'Keyframe these points at the playhead'
-      : 'Animate the points — adds a keyframe at the playhead';
+      : 'Animate the points: adds a keyframe at the playhead';
     kfBtn.addEventListener('click', () => {
       toggleShapeSubsKf(layer, FM.time);
       commitH(); FM.requestRender(); FM.inspector.refresh();
       if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
     });
     left.appendChild(kfBtn);
-    const curveBtn = el('button', 'pep-btn'); curveBtn.innerHTML = PEP_ICONS.curve; curveBtn.title = 'Curve — the outline flows smoothly through this point';
-    const cornerBtn = el('button', 'pep-btn'); cornerBtn.innerHTML = PEP_ICONS.corner; cornerBtn.title = 'Corner — the outline bends hard at this point';
+    const curveBtn = el('button', 'pep-btn'); curveBtn.innerHTML = PEP_ICONS.curve; curveBtn.title = 'Curve: the outline flows smoothly through this point';
+    const cornerBtn = el('button', 'pep-btn'); cornerBtn.innerHTML = PEP_ICONS.corner; cornerBtn.title = 'Corner: the outline bends hard at this point';
     const delBtn = el('button', 'pep-btn pep-del'); delBtn.innerHTML = PEP_ICONS.del; delBtn.title = 'Delete this point (double-tapping it on the canvas works too)';
     curveBtn.addEventListener('click', () => { pe.setSelSmooth(true); });
     cornerBtn.addEventListener('click', () => { pe.setSelSmooth(false); });
@@ -7270,10 +7270,10 @@ window.FM = window.FM || {};
       const active = ready && FM.motionPath.isActive && FM.motionPath.isActive();
       const mp = el('button', 'mt-ease mt-path' + (active ? ' on' : '') + (ready ? '' : ' mt-dim')); mp.innerHTML = MT_ICONS.path;
       if (!ready) mp.style.opacity = '0.38';
-      mp.title = !ready ? 'Motion path — keyframe X/Y first' : active ? 'Close the motion path editor' : 'Motion path — edit the trajectory on the canvas';
+      mp.title = !ready ? 'Motion path: keyframe X/Y first' : active ? 'Close the motion path editor' : 'Motion path: edit the trajectory on the canvas';
       mp.addEventListener('click', () => {
         if (!ready) {
-          if (FM.toast) FM.toast(layer.parent ? 'Motion path works on unparented layers — unlink Parent first' : 'Keyframe X or Y first (tap ◆), then edit the path here', 2600);
+          if (FM.toast) FM.toast(layer.parent ? 'Motion path works on unparented layers. Unlink Parent first' : 'Keyframe X or Y first (tap ◆), then edit the path here', 2600);
           return;
         }
         if (FM.motionPath.isActive && FM.motionPath.isActive()) FM.motionPath.stop();
@@ -7665,7 +7665,7 @@ window.FM = window.FM || {};
       reset.style.cssText = 'width:100%;justify-content:center;min-height:38px;';
       reset.addEventListener('click', () => { setAnchor(0.5, 0.5); refreshAllBoxes(); if (FM.canvasEdit) FM.canvasEdit.update(); commitH(); FM.inspector.refresh(); });
       control.appendChild(reset);
-      control.appendChild(el('div', 'insp-hint', 'Scaling and rotation happen around this point. The layer stays where it is — only its pivot moves.'));
+      control.appendChild(el('div', 'insp-hint', 'Scaling and rotation happen around this point. The layer stays where it is. Only its pivot moves.'));
     } else if (mode === 'skew') {
       const bsx = mtVBox('X Skew', () => mtEval(layer, 'skewX'), v => mtSet(layer, 'skewX', v), { dp: 2, unit: '°', scrub: 0.2, min: -80, max: 80, kfKey: 'skewX', layer: layer });
       const bsy = mtVBox('Y Skew', () => mtEval(layer, 'skewY'), v => mtSet(layer, 'skewY', v), { dp: 2, unit: '°', scrub: 0.2, min: -80, max: 80 , kfKey: 'skewY', layer: layer});
@@ -7682,7 +7682,7 @@ window.FM = window.FM || {};
       const on = (m === mode) || (m === 'move' && mode === 'anchor');
       const b = el('button', 'mt-mode' + (on ? ' on' : '') + (m === 'move' && mode === 'anchor' ? ' mt-mode-alt' : ''));
       b.innerHTML = MT_ICONS[m];
-      b.title = m === 'move' ? 'Move — press again for the anchor point' : MT_TITLES[m];
+      b.title = m === 'move' ? 'Move: press again for the anchor point' : MT_TITLES[m];
       b.dataset.name = MT_TITLES[m];   // #1255 IP2: the new look writes each mode's name under its drawing on a phone (its title says more for Move)
       b.addEventListener('click', () => {
         // Press Move while already on Move → the anchor placer. Press it again → back to Move.
@@ -7768,7 +7768,7 @@ window.FM = window.FM || {};
     const row = el('div', 'prop-row');
     row.appendChild(el('label', null, label));
     const sel = document.createElement('select');
-    const none = document.createElement('option'); none.value = ''; none.textContent = videoOnly ? 'None — pick a video' : 'None'; sel.appendChild(none);
+    const none = document.createElement('option'); none.value = ''; none.textContent = videoOnly ? 'None: pick a video' : 'None'; sel.appendChild(none);
     (FM.scene.layers || []).forEach(l => {
       if (l.id === layer.id) return;
       if (videoOnly ? l.type !== 'video' : l.type === 'camera') return;
@@ -7978,8 +7978,8 @@ window.FM = window.FM || {};
     const kState = FM.karaokeState ? FM.karaokeState(layer) : 'off';
     const karBtn = el('button', 'vol-tool-btn' + (kState === 'off' ? '' : ' on'),
       kState === 'off' ? 'Remove vocals (karaoke)' : 'Restore vocals');
-    karBtn.title = kState === 'twin' ? 'This is the karaoke track — restore the original vocals'
-      : kState === 'on' ? 'Vocals are removed — press to restore' : 'Mute the vocals and add an instrumental track (stereo only)';
+    karBtn.title = kState === 'twin' ? 'This is the karaoke track. Restore the original vocals'
+      : kState === 'on' ? 'Vocals are removed. Press to restore' : 'Mute the vocals and add an instrumental track (stereo only)';
     /* The button goes dead while the work runs, as well as the guard inside toggleKaraoke. Belt and
        braces on purpose: the guard is the correctness (any caller, any route), this is the honesty —
        a button that still looks pressable during a multi-second render is what invited the second tap. */
@@ -7999,9 +7999,9 @@ window.FM = window.FM || {};
     if (NR) {
       const nState = NR.state(layer), nOn = nState === 'on' || nState === 'twin';
       const nrBtn = el('button', 'vol-tool-btn' + (nOn ? ' on' : ''), nOn ? 'Restore original audio' : 'Reduce noise…');
-      nrBtn.title = nState === 'twin' ? 'This is the cleaned copy — press to go back to the original sound'
-        : nState === 'on' ? 'Noise is reduced — press to go back to the original sound'
-        : nState === 'blocked' ? 'Turn Remove vocals off first — a clip can have one or the other'
+      nrBtn.title = nState === 'twin' ? 'This is the cleaned copy. Press to go back to the original sound'
+        : nState === 'on' ? 'Noise is reduced. Press to go back to the original sound'
+        : nState === 'blocked' ? 'Turn Remove vocals off first. A clip can have one or the other'
         : 'Turn down steady hiss, hum or room noise under a voice';
       const nrBox = el('div', 'vol-noise');
       nrBox.hidden = nOn || nState === 'blocked' || !NR.isOpen(layer);
@@ -8013,7 +8013,7 @@ window.FM = window.FM || {};
           try { NR.restore(layer); } finally { nrBtn.disabled = false; if (FM.inspector) FM.inspector.refresh(); }
           return;
         }
-        if (nState === 'blocked') { if (FM.toast) FM.toast('Turn Remove vocals off first — a clip can have Remove vocals or Reduce noise, not both', 4000); return; }
+        if (nState === 'blocked') { if (FM.toast) FM.toast('Turn Remove vocals off first. A clip can have Remove vocals or Reduce noise, not both', 4000); return; }
         nrBox.hidden = !nrBox.hidden;
         NR.setOpen(layer, !nrBox.hidden);
         nrBtn.setAttribute('aria-expanded', String(!nrBox.hidden));
@@ -8024,7 +8024,7 @@ window.FM = window.FM || {};
         nrBox.appendChild(rangeRow('Reduction (dB)', () => s.reduction, v => { s.reduction = v; }, 0, 30, 1));
         nrBox.appendChild(rangeRow('Sensitivity', () => s.sensitivity, v => { s.sensitivity = v; }, 0, 1, 0.05));
         nrBox.appendChild(checkRow('Keep voice', !!s.keepVoice, c => { s.keepVoice = c; }));
-        nrBox.appendChild(el('div', 'vol-noise-note', 'Learns the noise from the pauses between words and turns it down. Makes a cleaned copy that plays instead — this clip is not changed.'));
+        nrBox.appendChild(el('div', 'vol-noise-note', 'Learns the noise from the pauses between words and turns it down. Makes a cleaned copy that plays instead. This clip is not changed.'));
         const listenBtn = el('button', 'vol-tool-btn', 'Listen to removed noise');
         const applyBtn = el('button', 'vol-tool-btn vol-noise-apply', 'Apply');
         let seen = false, misses = 0;
@@ -8108,7 +8108,7 @@ window.FM = window.FM || {};
       adBox.appendChild(goBtn);
       if (adOn) {
         const rmBtn = el('button', 'vol-tool-btn', 'Remove ducking');
-        rmBtn.title = 'Take away the keyframes Auto-duck wrote — your own stay';
+        rmBtn.title = 'Take away the keyframes Auto-duck wrote. Your own stay';
         rmBtn.addEventListener('click', () => { AD.remove(layer); if (FM.inspector) FM.inspector.refresh(); });
         adBox.appendChild(rmBtn);
       }
@@ -8242,6 +8242,18 @@ window.FM = window.FM || {};
   /* #1255 TX2 (js/text-edit.js): the text composer asks the same question as the shape page above (shapeIA2rOn): the new look on, in
      the Full editor. Called, never copied, so the two can never give different answers. */
   FM._fullLook = shapeIA2rOn;
+  /* #1255 EM2: a typed sign the EM sheet drew is its drawing (FM.ICON, js/drawn-x.js) in the Full editor under the look. These rows are
+     Simple's too (a text's Style opens this panel there), so the one mode test this release may use decides, shapeIA2rOn's: with the
+     look off, or in Simple, the sign is today's. The node keeps its class, title and name; data-em says which drawing it wears. */
+  function emIco(node, name) {
+    if (!node || !shapeIA2rOn() || !FM.drawnIcon) return node;
+    const d = FM.drawnIcon(name);
+    if (!d) return node;
+    node.textContent = '';
+    node.appendChild(d);
+    node.setAttribute('data-em', name);
+    return node;
+  }
 
   // ===== CAMERA OPTIONS — Camera View · Focus Blur · Fog =====
   // Three sub-screens behind one card, the way Move & Transform holds its modes: a rail of icons and
@@ -8285,7 +8297,7 @@ window.FM = window.FM || {};
   };
   function camHelp(body) {
     const row = el('div', 'cs-backrow cam-helprow');
-    const back = el('button', 'cs-backbtn', '‹'); back.type = 'button';
+    const back = emIco(el('button', 'cs-backbtn', '‹'), 'back'); back.type = 'button';   // #1255 EM2: the sheet's back chevron, in Full under the look
     back.setAttribute('aria-label', 'Back');
     back.addEventListener('click', () => { FM._camHelp = false; FM.inspector.refresh(); });
     row.appendChild(back);
@@ -8342,7 +8354,7 @@ window.FM = window.FM || {};
         l.transform.z != null && Math.abs(FM.evalProp(l.transform.z, FM.time) || 0) > 0.5);
       if (hasDepth) return null;
       const w = el('div', 'insp-hint insp-hint-warn');
-      w.textContent = 'Nothing in this scene has depth yet, so ' + whatIsDead + ' — every layer sits at the same Z. Give a layer some depth first: select it, open Move & Transform, and change Z beside X and Y.';
+      w.textContent = 'Nothing in this scene has depth yet, so ' + whatIsDead + ': every layer sits at the same Z. Give a layer some depth first: select it, open Move & Transform, and change Z beside X and Y.';
       return w;
     }
 
@@ -8470,7 +8482,7 @@ window.FM = window.FM || {};
         // A ramp is a curve through several speeds; there is no single speed to solve for, and
         // overwriting it would silently throw the ramp away.
         if (FM.isAnimated(layer.speed)) {
-          if (FM.toast) FM.toast('This clip has a speed ramp — solving one speed would throw the ramp away', 2800);
+          if (FM.toast) FM.toast('This clip has a speed ramp. Solving one speed would throw the ramp away', 2800);
           return;
         }
         const span = layer.duration * FM.speedAt(layer, layer.start);   // the footage, which re-timing never changes. speedAt, not `|| 1` (queue 451): a malformed prop is an object and this span would be NaN
@@ -8529,7 +8541,7 @@ window.FM = window.FM || {};
         if (sbar.children[0]) sbar.children[0].dataset.name = 'Start at playhead';
         if (sbar.children[1]) sbar.children[1].dataset.name = 'End at playhead';
         spCenter.appendChild(sbar);
-        spCenter.appendChild(el('div', 'insp-hint', 'Park the playhead, then press one of these — the speed is worked out so the clip begins or ends there.'));
+        spCenter.appendChild(el('div', 'insp-hint', 'Park the playhead, then press one of these. The speed is worked out so the clip begins or ends there.'));
       }
       const smSpeed = !!(FM.editor && FM.editor.isSimple && FM.editor.isSimple());
       const spdPct = () => Math.round((FM.evalProp(layer.speed, FM.time) || 1) * 100);
@@ -8562,7 +8574,7 @@ window.FM = window.FM || {};
       }
       if (spdDial) spCenter.appendChild(speedDial(() => (FM.evalProp(layer.speed, FM.time) || 1) * 100, setSpdPct, () => { commitH(); FM.inspector.refresh(); }, SPD_MIN * 100, SPD_MAX * 100));
       else spCenter.appendChild(rangeRow('Speed %', spdPct, setSpdPct, smSpeed ? 25 : SPD_MIN * 100, smSpeed ? 400 : SPD_MAX * 100, 5, () => FM.inspector.refresh(), 5));   // S4a: Simple's range is DESIGN's 0.25x to 4x; Full keeps 1 to 1000 %
-      if (spAnim) spCenter.appendChild(el('div', 'insp-hint', 'Speed is keyframed (ramp): the clip length stays fixed while playback speeds up and slows down along the curve — use the curve button to shape the easing.'));
+      if (spAnim) spCenter.appendChild(el('div', 'insp-hint', 'Speed is keyframed (ramp): the clip length stays fixed while playback speeds up and slows down along the curve. Use the curve button to shape the easing.'));
       spRow.appendChild(spCenter);
       body.appendChild(spRow);
       // Frame blend + Reverse are about VIDEO frames/audio. Since viewAllowed now gates the whole
@@ -8657,13 +8669,13 @@ window.FM = window.FM || {};
        * cue grid under it. This card does not own that UI, it hosts it: js/captions.js still builds
        * both, so the Aa sheet and this card can never drift into two different captions editors. */
       if (!FM.captionsEditor) {
-        body.appendChild(el('div', 'insp-hint', 'The captions editor failed to load — hard-refresh and try again.'));
+        body.appendChild(el('div', 'insp-hint', 'The captions editor failed to load. Hard-refresh and try again.'));
       } else if (Array.isArray(layer.captions)) {
         const host = el('div', 'cap-host');
         FM.captionsEditor.mount(host, layer);
         body.appendChild(host);
       } else {
-        body.appendChild(el('div', 'insp-hint', 'Turn this text layer into a caption track to give it timed cues — or detect them from a clip’s audio.'));
+        body.appendChild(el('div', 'insp-hint', 'Turn this text layer into a caption track to give it timed cues, or detect them from a clip’s audio.'));
         const mk = el('button', 'btn cap-make', '+ Use as caption track');
         mk.addEventListener('click', () => {
           if (FM.textEdit && FM.textEdit.isActive && FM.textEdit.isActive() && FM.textEdit.layerId() === layer.id) FM.textEdit.stop();
@@ -8857,7 +8869,7 @@ window.FM = window.FM || {};
         shL.appendChild(presetRow({
           name: p.name,
           key: 'lp:' + p.name + ':' + stamp(p.data),
-          title: 'Apply “' + p.name + '” — look + animations',
+          title: 'Apply “' + p.name + '”: look + animations',
           storeKey: p._k,
           // Its tags ARE the sub-line when it has any: on a filtered card "why is this one here" should
           // be answerable from the row, and 'Look + animations' is already the heading above it.
@@ -8901,7 +8913,7 @@ window.FM = window.FM || {};
        him, rather than quietly delivering different words than he asked for**; the bare label is one
        word away if he would rather have it and lose the contrast. */
     const sv = el('button', 'fx-act', 'Save effects only as preset'); sv.disabled = !(layer.effects && layer.effects.length);
-    sv.title = 'Save every effect on this layer as one preset — without its animation';
+    sv.title = 'Save every effect on this layer as one preset, without its animation';
       // No refresh() here: the store fires presetsChanged on write (queue 330).
       sv.addEventListener('click', () => { const name = prompt('Preset name:', 'My look'); if (!name || !name.trim()) return; if (FM.fxPresets.save(name.trim(), layer.effects) && FM.toast) FM.toast('Saved preset “' + name.trim() + '”'); });
       shF.appendChild(sv);
@@ -8928,16 +8940,16 @@ window.FM = window.FM || {};
           const why = raw.length
             ? ('its ' + raw.length + ' effect' + (raw.length === 1 ? ' is' : 's are') + ' not in this build')
             : 'it was saved empty, or in a format this panel doesn’t read';
-          const t0 = '“' + p.name + '” can’t be applied — ' + why + '. Applying it would wipe this layer’s effects, so it does nothing. Remove it with ✕.';
+          const t0 = '“' + p.name + '” can’t be applied: ' + why + '. Applying it would wipe this layer’s effects, so it does nothing. Remove it with ✕.';
           shF.appendChild(presetRow({
             name: p.name, cls: ' broken', title: t0, sub: why,
-            onTap: () => { if (FM.toast) FM.toast('“' + p.name + '” has no effects to apply — ' + why + '. Your effect stack is untouched.', 3600); },
+            onTap: () => { if (FM.toast) FM.toast('“' + p.name + '” has no effects to apply: ' + why + '. Your effect stack is untouched.', 3600); },
             onDelete: p.builtin ? null : (() => { FM.fxPresets.remove(p.name); })
           }));
           return;
         }
-        const t1 = (p.builtin ? 'Built-in — apply “' : 'Apply “') + p.name + '” (' + fx.length + ' effect' + (fx.length === 1 ? '' : 's') +
-          (skipped ? ', ' + skipped + ' skipped — not in this build' : '') + ')';
+        const t1 = (p.builtin ? 'Built-in: apply “' : 'Apply “') + p.name + '” (' + fx.length + ' effect' + (fx.length === 1 ? '' : 's') +
+          (skipped ? ', ' + skipped + ' skipped: not in this build' : '') + ')';
         shF.appendChild(presetRow({
           name: p.name,
           key: 'fp:' + p.name + ':' + stamp(fx),
@@ -8952,16 +8964,16 @@ window.FM = window.FM || {};
           applyTo: doc => { doc.effects = usableFx(p).map(e => JSON.parse(JSON.stringify(e))); },
           onTap: () => {
             const use = usableFx(p);   // re-read at click time: never assign an empty/unusable stack
-            if (!use.length) { if (FM.toast) FM.toast('“' + p.name + '” has no effects to apply — your effect stack is untouched.', 3600); return; }
+            if (!use.length) { if (FM.toast) FM.toast('“' + p.name + '” has no effects to apply. Your effect stack is untouched.', 3600); return; }
             layer.effects = use.map(e => JSON.parse(JSON.stringify(e)));
             FM.inspector.refresh(); FM.timeline.rebuild(); FM.requestRender(); if (FM.history) FM.history.commit();
-            if (FM.toast) FM.toast('Applied “' + p.name + '”' + (skipped ? ' (' + skipped + ' effect' + (skipped === 1 ? '' : 's') + ' skipped — not in this build)' : ''));
+            if (FM.toast) FM.toast('Applied “' + p.name + '”' + (skipped ? ' (' + skipped + ' effect' + (skipped === 1 ? '' : 's') + ' skipped: not in this build)' : ''));
           },
           onDelete: p.builtin ? null : (() => { FM.fxPresets.remove(p.name); })
         }));
       });
       // Say WHY there are no pictures rather than leaving a column of bare names looking half-built.
-      if (noPreview) pwrap.appendChild(el('div', 'insp-hint', 'No previews — nothing of this layer is on screen at the playhead.'));
+      if (noPreview) pwrap.appendChild(el('div', 'insp-hint', 'No previews: nothing of this layer is on screen at the playhead.'));
       body.appendChild(pwrap);
     } else if (key === 'effects') {
       // Two stacks, one card (queue 45): the toggle picks which one the panel is editing, and matches
@@ -9073,7 +9085,7 @@ window.FM = window.FM || {};
         if (bsPage === 'outline') {
           if (layer.type !== 'group' && !openKind) bsRows.appendChild(segRow('Position', [['inside', 'Inside'], ['center', 'Center'], ['outside', 'Outside']], () => stk.position, v => { stk.position = v; }));
           bsRows.appendChild(kfColorRow(stk, 'color', 'Color', stk.color || '#ffffff'));
-          if (openKind) bsRows.appendChild(el('div', 'insp-hint', 'Hugs the line from behind, as thick again as the line — set the line under Line width.'));   // queue 780
+          if (openKind) bsRows.appendChild(el('div', 'insp-hint', 'Hugs the line from behind, as thick again as the line. Set the line under Line width.'));   // queue 780
           else bsRows.appendChild(kfNumRow(stk, 'width', 'Size', 0, 100, 1, 6, ''));
         }
       }
@@ -9095,7 +9107,7 @@ window.FM = window.FM || {};
           bsRows.appendChild(kfScaledRow(tp, 'start', 'Start', 0, 100, 1, 0, '%', 100));
           bsRows.appendChild(kfScaledRow(tp, 'end', 'End', 0, 100, 1, 100, '%', 100));
           bsRows.appendChild(kfScaledRow(tp, 'offset', 'Offset', 0, 100, 1, 0, '%', 100));
-          bsRows.appendChild(el('div', 'insp-hint', hasStroke ? 'Keyframe End 0→100% to draw the stroke on.' : 'Trim shows on the stroke — turn on Outline too.'));
+          bsRows.appendChild(el('div', 'insp-hint', hasStroke ? 'Keyframe End 0→100% to draw the stroke on.' : 'Trim shows on the stroke. Turn on Outline too.'));
         }
         // Dashes live inside the stroke object (created lazily on first enable).
         if (!layer.stroke) layer.stroke = { enabled: false, width: 8, color: '#ffffff' };
@@ -9110,7 +9122,7 @@ window.FM = window.FM || {};
           bsRows.appendChild(rangeRow('Length', () => dh.length, v => { dh.length = Math.max(0, v); }, 0, 100, 1));
           bsRows.appendChild(rangeRow('Gap', () => dh.gap, v => { dh.gap = Math.max(0, v); }, 0, 100, 1));
           bsRows.appendChild(kfNumRow(dh, 'offset', 'Offset', -200, 200, 1, 0, ''));
-          if (!hasStroke) bsRows.appendChild(el('div', 'insp-hint', 'Dashes show on the stroke — turn on Outline too.'));
+          if (!hasStroke) bsRows.appendChild(el('div', 'insp-hint', 'Dashes show on the stroke. Turn on Outline too.'));
         }
       }
       // ===== SHADOW (parity, keyframeable) =====
@@ -9461,8 +9473,8 @@ window.FM = window.FM || {};
     n.setAttribute('role', 'button');
     n.setAttribute('aria-pressed', String(on));
     n.tabIndex = 0;
-    n.title = on ? 'Editing ' + text + ' — tap to deselect (its keyframes are the live ones)'
-                 : 'Select ' + text + ' — its keyframes become the ones you edit';
+    n.title = on ? 'Editing ' + text + '. Tap to deselect (its keyframes are the live ones)'
+                 : 'Select ' + text + '. Its keyframes become the ones you edit';
     n.addEventListener('click', e => { e.stopPropagation(); kfSetSel(layer, key, 'toggle'); });
     // stopPropagation, not just preventDefault: the app's Space shortcut lives on WINDOW and does not
     // count a role=button span as "in an editor", so a bare preventDefault would select the row AND

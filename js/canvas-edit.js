@@ -354,7 +354,7 @@ window.FM = window.FM || {};
       const s0 = FM.evalProp(sel.transform.scale, FM.time);
       if (!(s0 > 0.005)) {
         vpPinch = null;
-        if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead — move to a frame where you can see it, or set Scale in Move & Transform');
+        if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead. Move to a frame where you can see it, or set Scale in Move & Transform');
         return;
       }
       vpPinch.layer = sel;
@@ -577,7 +577,7 @@ window.FM = window.FM || {};
            is no handle to aim at either. */
         const s0 = FM.evalProp(layer.transform.scale, FM.time);
         if (!(s0 > 0.005)) {
-          if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead — move to a frame where you can see it, or set Scale in Move & Transform');
+          if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead. Move to a frame where you can see it, or set Scale in Move & Transform');
           return;
         }
         const arm = handleArm(pw, p, cx, cy);
@@ -1181,7 +1181,7 @@ window.FM = window.FM || {};
       ['w', 'e'].forEach(pos => {
         const h = document.createElement('div');
         h.className = 'sb-handle sb-wrap sb-' + pos;
-        h.title = 'Drag to set where the text wraps — double-click to turn wrapping off';
+        h.title = 'Drag to set where the text wraps. Double-click to turn wrapping off';
         h.addEventListener('pointerdown', startHandle('wrap'));
         // A wrap you can only ever tighten is a trap: once you have dragged one and made a few more
         // edits, undo is no longer a way back to "no wrapping at all".

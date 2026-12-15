@@ -32,7 +32,7 @@ window.FM = window.FM || {};
     const ok = await FM.elements.insert(e.id);
     // insert() returns false when the IndexedDB pack was evicted — say so instead of silently
     // doing nothing, the same way the template inserter had to be taught to.
-    if (FM.toast) FM.toast(ok === false ? 'Element data missing — re-save it from a project' : 'Inserted “' + (e.name || 'element') + '”');
+    if (FM.toast) FM.toast(ok === false ? 'Element data missing. Re-save it from a project' : 'Inserted “' + (e.name || 'element') + '”');
   }
 
   function tile(e, i) {
@@ -87,12 +87,12 @@ window.FM = window.FM || {};
       + '<rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>';   // static markup, no user data
     wrap.appendChild(mark);
     wrap.appendChild(el('div', 'elb-empty-title', 'No elements yet'));
-    wrap.appendChild(el('div', 'elb-empty-sub', 'An element is a piece you build once and drop into any project — a title, a logo lockup, a lower third.'));
+    wrap.appendChild(el('div', 'elb-empty-sub', 'An element is a piece you build once and drop into any project: a title, a logo lockup, a lower third.'));
 
     const ways = el('div', 'elb-ways');
     const way = (n, text) => { const r = el('div', 'elb-way'); r.appendChild(el('span', 'elb-way-n', n)); r.appendChild(el('span', 'elb-way-t', text)); return r; };
     ways.appendChild(way('1', 'In a project: select the layers, then ⋯ → Save selection as element.'));
-    ways.appendChild(way('2', 'On the home screen: Elements → + → a shape under Blank. Build it, then go back Home — it saves itself as an element.'));   // #948 fix 2; #1243 H3 made the shapes the buttons
+    ways.appendChild(way('2', 'On the home screen: Elements → + → a shape under Blank. Build it, then go back Home. It saves itself as an element.'));   // #948 fix 2; #1243 H3 made the shapes the buttons
     wrap.appendChild(ways);
 
     /* The button appears only when there is something for it to save. A permanently present control

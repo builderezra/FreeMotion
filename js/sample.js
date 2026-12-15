@@ -97,7 +97,7 @@ window.FM = window.FM || {};
       g.font = 'bold 200px sans-serif'; g.fillStyle = '#ffd34d';
       g.fillText(String(Math.floor(t * FPS)).padStart(3, '0'), W / 2, H * 0.74);
       g.font = '30px sans-serif'; g.fillStyle = '#9aa3b2';
-      g.fillText('SAMPLE — forward', W / 2, H * 0.84);
+      g.fillText('SAMPLE: forward', W / 2, H * 0.84);
     }
 
     // Timer-driven (not requestAnimationFrame) so it still records when the tab is

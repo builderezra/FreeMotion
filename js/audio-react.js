@@ -382,7 +382,7 @@ window.FM = window.FM || {};
       const propLabel = fxSchema
         ? (((FM.fxRegistry && FM.fxRegistry.get(fx.type) || {}).label || fx.type) + ' · ' + fxSchema.label)
         : ({ scale: 'Scale', opacity: 'Opacity', rotation: 'Rotation', x: 'Position X', y: 'Position Y' }[prop] || prop);
-      if (FM.toast) FM.toast('Baked ' + kf.length + ' keyframes onto ' + (target.name || 'layer') + ' · ' + propLabel + ' — undo to remove', 3200);
+      if (FM.toast) FM.toast('Baked ' + kf.length + ' keyframes onto ' + (target.name || 'layer') + ' · ' + propLabel + '. Undo to remove', 3200);
       return kf.length;
     },
 

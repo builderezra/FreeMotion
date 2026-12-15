@@ -13,12 +13,12 @@ window.FM = window.FM || {};
    * or rename of a tab or a tool cannot leave it behind. Capped at what that branch takes: 1–5 for the tabs
    * (with nothing selected) and ⇧1–4 for the tools. The typed text is only a fallback for a build where
    * addmenu.js is missing, and says what the keys do today. */
-  const ADD_TABS_ROW = ['1 – 5', 'Nothing selected: Add menu → Elements · Shape · Media · Audio · Template'];
+  const ADD_TABS_ROW = ['1 to 5', 'Nothing selected: Add menu → Elements · Shape · Media · Audio · Template'];
   const ADD_INSTANT_ROW = ['⇧ 1 / 2 / 3 / 4', 'Add Text · Captions · Sketching · Custom shape'];
   function addMenuRow(row) {
     if (row === ADD_TABS_ROW) {
       const labels = (FM._tabLabels ? FM._tabLabels() : []).slice(0, 5);
-      return labels.length ? ['1 – ' + labels.length, 'Nothing selected: Add menu → ' + labels.join(' · ')] : row;
+      return labels.length ? ['1 to ' + labels.length, 'Nothing selected: Add menu → ' + labels.join(' · ')] : row;
     }
     if (row === ADD_INSTANT_ROW) {
       const labels = (FM._instantLabels ? FM._instantLabels() : []).slice(0, 4);
@@ -30,7 +30,7 @@ window.FM = window.FM || {};
     ['Space', 'Play / pause'],
     ADD_TABS_ROW,      // 1 – 5 and ⇧ 1 – 4: written from the Add menu's own lists when the sheet is built — see addMenuRow()
     ADD_INSTANT_ROW,
-    ['1 – 9', 'Layer selected: open that panel card'],
+    ['1 to 9', 'Layer selected: open that panel card'],
     ['← / →', 'Nudge selected layer  (Shift = 10px)'],
     ['↑ / ↓', 'Nudge selected layer vertically'],
     [', / .', 'Step one frame back / forward'],
@@ -180,6 +180,101 @@ window.FM = window.FM || {};
   }
   function popShut() { if (popCleanup) { popCleanup(); popCleanup = null; } }
 
+  /* ═══ #1255 FK2: ON A COMPUTER, UNDER THE NEW LOOK, A WIDE SHEET HANGING FROM THE ? ════════════════════════════════
+   * His pick (1255-PICKS.md 3.3, FINAL; boards editor2/FK2-dark-desk and FK-REC-{dark,light}-desk): the same 25 keys and
+   * 7 mouse tips, regrouped into three headed key columns beside the tips, each key in its own cap, with Tutorials and
+   * Close up beside the title. It still hangs from the ? on its pointer. His #927 grip, the eight edges and the BIG size he
+   * can leave it in all stay (js/panelsize.js): the board draws none of them, so the sheet works round them.
+   * Only in the Full editor with the look on (FM._fullLook, js/inspector.js), opened from the editor on a computer:
+   * tools/look/layout/shortcuts.css draws it (four columns from 1100 px wide, two from 701, #1301) and the grid is `hidden`
+   * until it does, so with the look
+   * off, in the other editor, from Home and on a phone the sheet is today's list, untouched. The grid is made again at
+   * every open from the same rows today's list is made from (addMenuRow), so the Add menu's keys stay true (queue 690). */
+  const WIDE_COLS = [
+    ['Play and move around', [0, 6, 7, 9, 10, 11, 23, 24]],
+    ['Layers and clips', [3, 4, 5, 12, 13, 14, 15, 22]],
+    ['Add, copy and undo', [1, 2, 8, 16, 17, 18, 19, 20, 21]],
+  ];
+  const WIDE_JOIN = { '/': true, '+': true, to: true };   // to: the digits' '1 to 9' (#1304)
+  /* A row's keys as caps and the joiners between them: '⌘/Ctrl + ⇧ + Z' is ⌘/Ctrl, +, ⇧, +, Z. A joiner only stands
+     between two keys, so '+ / −' is the + key, /, the − key. The Add menu's tools ('⇧ 1 / 2 / 3 / 4') are drawn as the
+     board draws them: ⇧ and one cap per digit. */
+  function wideCaps(keys) {
+    const t = String(keys || '').trim().split(/\s+/).filter(Boolean);
+    if (t[0] === '⇧' && t.length > 2 && t.length % 2 === 0 && t.slice(1).every((s, i) => (i % 2 ? s === '/' : /^\d$/.test(s)))) {
+      return [{ cap: '⇧' }].concat(t.slice(1).filter(s => s !== '/').map(s => ({ cap: s })));
+    }
+    const out = [];
+    t.forEach((s, i) => {
+      const prev = out[out.length - 1];
+      if (WIDE_JOIN[s] && prev && prev.cap && i < t.length - 1) out.push({ join: s });
+      else out.push({ cap: s });
+    });
+    return out;
+  }
+  function wideEl(tag, cls, text) {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+  function wideRow(pair) {
+    const row = wideEl('div', 'sc-row');
+    const keys = wideEl('span', 'sc-keys');
+    wideCaps(pair[0]).forEach(p => keys.appendChild(p.cap ? wideEl('kbd', 'sc-cap', p.cap) : wideEl('span', 'sc-join', p.join)));
+    row.append(keys, wideEl('span', 'sc-desc', pair[1]));
+    return row;
+  }
+  function wideGrid() {
+    const g = wideEl('div', 'sc-grid');
+    g.hidden = true;   // shortcuts.css draws it; with no rule for it, it is not there
+    /* #1301: two pairs, the first two key columns and the last with the tips. From 1100 px wide they are no boxes and the four
+       columns stand side by side as the board draws them; from 701 to 1099 each pair is one of the sheet's two columns. */
+    const pairs = [wideEl('div', 'sc-pair sc-pair-0'), wideEl('div', 'sc-pair sc-pair-1')];
+    g.append(wideEl('div', 'sc-over sc-over-keys', 'Keyboard'), pairs[0], pairs[1]);
+    const rows = SHORTCUTS.map(addMenuRow), placed = {};
+    WIDE_COLS.forEach(c => c[1].forEach(i => { placed[i] = true; }));
+    const spare = rows.map((r, i) => i).filter(i => !placed[i]);   // a row added to the list later joins the last column, never lost
+    WIDE_COLS.forEach((c, n) => {
+      const col = wideEl('div', 'sc-col sc-col-' + n);
+      col.appendChild(wideEl('div', 'sc-head', c[0]));
+      c[1].concat(n === WIDE_COLS.length - 1 ? spare : []).forEach(i => { if (rows[i]) col.appendChild(wideRow(rows[i])); });
+      pairs[n < 2 ? 0 : 1].appendChild(col);
+    });
+    const tips = wideEl('div', 'sc-tips');
+    const blank = wideEl('div', 'sc-head');
+    blank.setAttribute('aria-hidden', 'true');
+    tips.appendChild(blank);
+    TIPS.forEach(t => {
+      const tip = wideEl('div', 'sc-tip');
+      tip.append(wideEl('span', 'sc-tip-k', t[0]), wideEl('span', 'sc-tip-d', t[1]));
+      tips.appendChild(tip);
+    });
+    pairs[1].append(wideEl('div', 'sc-over sc-over-tips', 'Mouse / stage'), tips);
+    return g;
+  }
+  /* Before the sheet is placed, so popFrom measures the size it will have. */
+  function wideSync() {
+    const card = overlay && overlay.querySelector('.shortcuts-card');
+    const scroll = card && card.querySelector('.shortcuts-scroll');
+    if (!card || !scroll) return;
+    const onHome = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
+    const want = !onHome && !!(FM._fullLook && FM._fullLook()) && window.matchMedia('(min-width: 701px)').matches;
+    scroll.querySelectorAll(':scope > .sc-grid').forEach(g => g.remove());
+    card.classList.toggle('sc-wide', want);
+    if (want) scroll.appendChild(wideGrid());
+  }
+  /* The board's pointer (D1) in place of the comic tail: popFrom keeps placing the tail under the ?, this only draws it.
+     The drawing is display="none" until shortcuts.css draws it, so a tail the look is not drawing is today's. */
+  const WIDE_TAIL = '<svg viewBox="0 0 12 9" display="none" aria-hidden="true" focusable="false"><path class="sc-tail-fill" d="M0 9V7.5L4.6 2.1Q6 .4 7.4 2.1L12 7.5V9z"/><path class="sc-tail-line" d="M0 7.5 4.6 2.1Q6 .4 7.4 2.1L12 7.5"/></svg>';
+  function wideTail() {
+    const card = overlay && overlay.querySelector('.shortcuts-card');
+    const tail = card && card.classList.contains('sc-wide') ? card._popTail : null;
+    if (!tail || tail.classList.contains('sc-tail')) return;
+    tail.classList.add('sc-tail');
+    tail.innerHTML = WIDE_TAIL;   // fixed markup, no project or user text in it
+  }
+
   /* CLOSING WHILE BIG FOLDS INTO THE ? (queue 927 clause 8). It counts as closed from the first frame — isOpen()
      is false and a second ? opens it again at once — and is hidden when the fold lands. */
   function shut(now) {
@@ -201,9 +296,11 @@ window.FM = window.FM || {};
   function open() {
     if (!overlay) build();
     if (folding) folding.finish();   // opened again mid-fold: end the fold, then open as normal
+    wideSync();                      // #1255 FK2: the wide sheet or today's list, before anything measures the card
     overlay.classList.remove('hidden');
     if (sizer) sizer.sync();         // before popOpen, so a panel he left big opens big and centred
     popOpen();
+    wideTail();                      // #1255 FK2: the board's pointer on the tail popFrom just made
     if (sizer) sizer.refresh();
   }
 

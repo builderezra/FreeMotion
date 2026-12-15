@@ -1349,7 +1349,7 @@ window.FM = window.FM || {};
          (FM.storage.saveUnreadableCopy), because once the card goes that text is all that is left of the project and a
          damaged one can still be recovered later. */
       if (!FM.storage.saveUnreadableCopy(p.id)) {
-        if (FM.toast) FM.toast('There was nothing left to save — that project is no longer on this device', 3200);
+        if (FM.toast) FM.toast('There was nothing left to save. That project is no longer on this device', 3200);
         render(); return;
       }
       answer = await FM.ask({ title: 'Delete project', message: said, ok: 'Delete', danger: true });
@@ -1773,7 +1773,7 @@ window.FM = window.FM || {};
        offset and the per-card tile pair moved to the background with the field itself, where there is
        one surface and so nothing to de-synchronise. The cards are smooth now; see #hm-grain. */
     card.setAttribute('role', 'button'); card.tabIndex = 0; card.dataset.pid = p.id;
-    card.setAttribute('aria-label', (p.name || 'Untitled') + ' — open project');
+    card.setAttribute('aria-label', (p.name || 'Untitled') + ', open project');
     const th = el('div', 'hm-thumb');
     // Thumbnails now live in IndexedDB (out of the autosave-hot index) — load async, placeholder first.
     const ph = drawnMark('span', 'hm-thumb-empty', 'play'); th.appendChild(ph);
@@ -1830,13 +1830,13 @@ window.FM = window.FM || {};
           /* #1091: a watch-only copy (FM.collab.watchOnly — shared to watch, exporting off) has nothing to keep, so
              Leave & delete is its one way out. */
           ...((FM.collab && FM.collab.watchOnly && FM.collab.watchOnly(p.id)) ? [] : [{ label: 'Keep as my own copy', action: async () => {
-            if (!await FM.ask({ title: 'Keep this as your own project?', message: 'It stops being a copy of ' + cx.host + '’s project and becomes yours — their changes stop arriving.', ok: 'Keep as mine' })) return;
+            if (!await FM.ask({ title: 'Keep this as your own project?', message: 'It stops being a copy of ' + cx.host + '’s project and becomes yours. Their changes stop arriving.', ok: 'Keep as mine' })) return;
             const s = FM.collab.session;
             if (s && !s.isOwner && s.gpid === p.id) { await FM.collab.leave({ keep: true }); }
             else {
               try { FM.projects.patchCollab(p.id, { ended: 'left' }); } catch (e) {}
               const nid = await FM.projects.detachLinked(p.id);
-              if (!nid && FM.toast) FM.toast('Could not make it your own — the device may be full');
+              if (!nid && FM.toast) FM.toast('Could not make it your own. The device may be full');
             }
             render();
           } }]),
@@ -1856,7 +1856,7 @@ window.FM = window.FM || {};
             if (!ok) {
               // queue 1003: storage is blamed only when a write was refused for room; a clip that could not be read is not "full"
               const full = FM.projects.lastDuplicateWhy && FM.projects.lastDuplicateWhy() === 'space';
-              if (FM.toast) FM.toast(full ? 'Could not make the copy — storage is full' : 'Could not make the copy');
+              if (FM.toast) FM.toast(full ? 'Could not make the copy. Storage is full' : 'Could not make the copy');
               return;
             }
             const made = FM.projects.list().find(x => !had.has(x.id));
@@ -1874,7 +1874,8 @@ window.FM = window.FM || {};
               } }
               : { label: 'Share live…', action: async () => {
                 const ok = await openProject(p.id);
-                if (!ok) { if (ok === false && FM.toast) FM.toast('Busy opening a project — try again'); return; }
+                if (!ok) { if (ok === false && FM.toast) FM.toast('Busy opening a project. Try again'); return; }
+                if (lookOn() && FM.collab.ui.shareHome) { setTimeout(() => { try { FM.collab.ui.shareHome(); } catch (e) {} }, 260); return; }   // #1255 HL2: its own sheet (the Friends block itself where it cannot be)
                 setTimeout(() => { try { (FM.collab.ui.openPeople || FM.collab.ui.share)(); } catch (e) {} }, 260);
               } }] : [])
         ]),
@@ -1926,7 +1927,7 @@ window.FM = window.FM || {};
         // should be standing.
         { label: 'Export video…', action: async () => {
           const ok = await openProject(p.id);
-          if (!ok) { if (ok === false && FM.toast) FM.toast('Busy opening a project — try again'); return; }   // null = he chose to stay (queue 690): nothing to add
+          if (!ok) { if (ok === false && FM.toast) FM.toast('Busy opening a project. Try again'); return; }   // null = he chose to stay (queue 690): nothing to add
           // let the editor finish laying out before the dialog measures the project for its presets
           setTimeout(() => { if (FM.showExportDialog) FM.showExportDialog(); }, 260);
         } },
@@ -1943,7 +1944,7 @@ window.FM = window.FM || {};
             return;
           }
           const ok = await openProject(p.id, true);   // his OPEN project: no switch — this only puts back any media Home released (queue 385)
-          if (!ok) { if (ok === false && FM.toast) FM.toast('Busy opening a project — try again'); return; }   // another open in flight: exporting now would serialize the WRONG scene
+          if (!ok) { if (ok === false && FM.toast) FM.toast('Busy opening a project. Try again'); return; }   // another open in flight: exporting now would serialize the WRONG scene
           await FM.storage.exportFile();
         } },
         /* #967 B3 (J4-10): a friend's copy has ONE delete — Leave & delete, above — not a second, generic Delete… beside it.
@@ -1955,8 +1956,8 @@ window.FM = window.FM || {};
           const sh = sharedOf([p.id]), who = sh.who, shared = sh.ids.length > 0;
           // #1004 + #1005: a project that can't be opened is asked about in its own words, with Save a copy first
           if (FM.projects.isUnreadable && FM.projects.isUnreadable(p.id)) { await deleteUnreadable(p, shared); return; }
-          const message = who.length ? namesOf(who) + (who.length === 1 ? ' is' : ' are') + ' working in this now — deleting ends it for everyone. This cannot be undone.'
-            : shared ? 'Delete "' + (p.name || 'Untitled') + '"? It is shared — deleting it stops sharing, and the link and short code stop working. This cannot be undone.'
+          const message = who.length ? namesOf(who) + (who.length === 1 ? ' is' : ' are') + ' working in this now. Deleting ends it for everyone. This cannot be undone.'
+            : shared ? 'Delete "' + (p.name || 'Untitled') + '"? It is shared, so deleting it stops sharing, and the link and short code stop working. This cannot be undone.'
             : 'Delete "' + (p.name || 'Untitled') + '"? This cannot be undone.';
           if (!await (lookOn() ? hxOpen('delete', p, { message: message, from: menuFrom }) : FM.ask({ title: 'Delete project', message: message, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look
           if (shared) endSharedFor(p.id);
@@ -2282,8 +2283,8 @@ window.FM = window.FM || {};
       const plan = dupPlan(ids), doable = plan.doable, drafts = plan.drafts;
       const noun = K.noun === 'template' ? 'a template' : 'an element';
       if (!doable.length) {
-        if (FM.toast) FM.toast(drafts === 1 ? 'That is a draft, not ' + noun + ' — open it and save it first, then it can be duplicated'
-                                            : 'Those are drafts, not ' + noun.replace(/^an? /, '') + 's — open one and save it first, then it can be duplicated');
+        if (FM.toast) FM.toast(drafts === 1 ? 'That is a draft, not ' + noun + '. Open it and save it first, then it can be duplicated'
+                                            : 'Those are drafts, not ' + noun.replace(/^an? /, '') + 's. Open one and save it first, then it can be duplicated');
         return;
       }
       if (FM.toast) FM.toast('Duplicating ' + doable.length + '…');
@@ -2292,7 +2293,7 @@ window.FM = window.FM || {};
       if (FM.toast) {
         const skipped = drafts ? ' · ' + drafts + ' draft' + (drafts === 1 ? '' : 's') + ' skipped' : '';
         FM.toast(done === doable.length ? 'Duplicated ' + done + skipped
-                                        : done + ' of ' + doable.length + ' duplicated — the rest could not be copied' + skipped);
+                                        : done + ' of ' + doable.length + ' duplicated. The rest could not be copied' + skipped);
       }
       exitSelect();
     });
@@ -2304,8 +2305,8 @@ window.FM = window.FM || {};
       const sh = K.noun === 'project' ? sharedOf(ids) : { ids: [], who: [], live: null };
       const liveName = sh.live ? ((FM.projects.list() || []).find(x => x.id === sh.live) || {}).name || 'Untitled' : '';
       const onlyName = sh.ids.length === 1 ? ((FM.projects.list() || []).find(x => x.id === sh.ids[0]) || {}).name || 'Untitled' : '';
-      const shareNote = sh.who.length ? ' ' + namesOf(sh.who) + (sh.who.length === 1 ? ' is' : ' are') + ' working in “' + liveName + '” now — deleting ends it for everyone.'
-        : sh.ids.length ? ' ' + (sh.ids.length === 1 ? '“' + onlyName + '” is shared' : sh.ids.length + ' of them are shared') + ' — deleting stops sharing, and the link and short code stop working.'
+      const shareNote = sh.who.length ? ' ' + namesOf(sh.who) + (sh.who.length === 1 ? ' is' : ' are') + ' working in “' + liveName + '” now. Deleting ends it for everyone.'
+        : sh.ids.length ? ' ' + (sh.ids.length === 1 ? '“' + onlyName + '” is shared' : sh.ids.length + ' of them are shared') + ', so deleting stops sharing, and the link and short code stop working.'
         : '';
       const bt = 'Delete ' + ids.length + ' ' + K.noun + (ids.length === 1 ? '' : 's'), bq = bt + '?' + shareNote + ' This cannot be undone.';
       if (!await (lookOn() ? hxOpen('delete', null, { title: bt, message: bq, from: del, item: hxMany(ids, K.noun) }) : FM.ask({ title: bt, message: bq, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look
@@ -2515,12 +2516,12 @@ window.FM = window.FM || {};
       const names = absent.concat(missing.filter(m => !m.missing)).slice(0, 2).map(m =>
         m.missing ? m.layer + ' (not stored)' : m.file + ' (' + m.mb + ' MB, too big)').join(', ');
       return { text: N + ' file saved WITHOUT ' + missing.length +
-        (missing.length === 1 ? ' media file — ' : ' media files — ') + names +
+        (missing.length === 1 ? ' media file: ' : ' media files: ') + names +
         (missing.length > 2 ? ' and more' : '') + '. ' +
         (absent.length ? 'Re-import or replace missing source media. ' : '') +
         (missing.length > absent.length ? 'Use a smaller clip for files that are too big.' : '') + (fontNote ? ' Also ' + fontNote : ''), ms: 12000 };
     }
-    return fonts.length ? { text: N + ' file saved ' + fontNote, ms: 12000 } : { text: N + ' file saved — send it to anyone' };
+    return fonts.length ? { text: N + ' file saved ' + fontNote, ms: 12000 } : { text: N + ' file saved. Send it to anyone' };
   }
 
   function templateCard(t) {
@@ -2543,7 +2544,7 @@ window.FM = window.FM || {};
       const r = btn.getBoundingClientRect();
       FM.contextMenu.show(Math.min(r.left, window.innerWidth - 210), r.bottom + 4, [
         { label: 'New project from template', action: use },
-        { label: 'Duplicate template', action: async () => { if (FM.toast) FM.toast('Duplicating…', 1200); const ok = await FM.templates.duplicate(t.id); render(); if (!ok && FM.toast) FM.toast('Could not duplicate — storage is full'); } },
+        { label: 'Duplicate template', action: async () => { if (FM.toast) FM.toast('Duplicating…', 1200); const ok = await FM.templates.duplicate(t.id); render(); if (!ok && FM.toast) FM.toast('Could not duplicate. Storage is full'); } },
         // Share it (queue 343). His choice over links: *"just project files that people can download"*.
         // Since #948 fix 4 it is a .fmtemplate.json, which opens straight into Templates (storage.js importParsed).
         { label: 'Save template file…', action: async () => {
@@ -2575,9 +2576,9 @@ window.FM = window.FM || {};
         if (!(await leaveOk())) return;   // #967 B3
         const pid = await FM.templates.openForEdit(t.id);
         if (pid === false) return;   // queue 690: his open project could not be saved and he chose to stay
-        if (!pid) { if (FM.toast) FM.toast('That template’s data is missing — save it again'); return; }
+        if (!pid) { if (FM.toast) FM.toast('That template’s data is missing. Save it again'); return; }
         FM.home.close({ push: true, lead: card });
-        if (FM.toast) FM.toast('Editing “' + (t.name || 'template') + '” — your changes save back to it when you go Home', 3600);
+        if (FM.toast) FM.toast('Editing “' + (t.name || 'template') + '”. Your changes save back to it when you go Home', 3600);
       } finally { clearPress(true); editing = false; }
     }
     async function use() {
@@ -2613,7 +2614,7 @@ window.FM = window.FM || {};
                shape layers are fillable slots, so reaching this line means the template has no media,
                no text and no shapes — very nearly an empty one — and the message has to say that
                instead, or it names a cause that is no longer the cause. */
-            if (FM.toast) FM.toast('That template has nothing to fill in — no clips, text or shapes — so it opened as a project.', 4600);
+            if (FM.toast) FM.toast('That template has nothing to fill in (no clips, text or shapes), so it opened as a project.', 4600);
           }, 420);
         } else if (FM.toast) FM.toast('Could not load that template');
       } finally { clearPress(true); }   // eased: on the push path startPush already took it, so this only runs when nothing happened
@@ -2651,7 +2652,7 @@ window.FM = window.FM || {};
       const r = btn.getBoundingClientRect();
       FM.contextMenu.show(Math.min(r.left, window.innerWidth - 210), r.bottom + 4, [
         { label: 'Add to the open project', action: use },
-        { label: 'Duplicate element', action: async () => { if (FM.toast) FM.toast('Duplicating…', 1200); const ok = await FM.elements.duplicate(e.id); render(); if (!ok && FM.toast) FM.toast('Could not duplicate — storage is full'); } },
+        { label: 'Duplicate element', action: async () => { if (FM.toast) FM.toast('Duplicating…', 1200); const ok = await FM.elements.duplicate(e.id); render(); if (!ok && FM.toast) FM.toast('Could not duplicate. Storage is full'); } },
         /* #948 fix 4: "Elements can't be shared at all" — now a file of their own, opened straight into Elements */
         { label: 'Save element file…', action: async () => {
           if (FM.toast) FM.toast('Packing…', 1200);
@@ -2690,9 +2691,9 @@ window.FM = window.FM || {};
         if (!(await leaveOk())) return;   // #967 B3
         const pid = await FM.elements.openForEdit(e.id);
         if (pid === false) return;   // queue 690: his open project could not be saved and he chose to stay
-        if (!pid) { if (FM.toast) FM.toast('That element’s data is missing — save it again'); return; }
+        if (!pid) { if (FM.toast) FM.toast('That element’s data is missing. Save it again'); return; }
         FM.home.close({ push: true, lead: card });
-        if (FM.toast) FM.toast('Editing “' + (e.name || 'element') + '” — your changes save back to it when you go Home', 3600);
+        if (FM.toast) FM.toast('Editing “' + (e.name || 'element') + '”. Your changes save back to it when you go Home', 3600);
       } finally { clearPress(true); }
     }
     async function use() {
@@ -2707,7 +2708,7 @@ window.FM = window.FM || {};
       try {
         const ok = await FM.elements.insert(e.id);
         if (ok) { FM.home.close({ push: true, lead: card }); if (FM.toast) FM.toast('Added “' + e.name + '”'); }
-        else if (FM.toast) FM.toast('That element’s data is missing — save it again');
+        else if (FM.toast) FM.toast('That element’s data is missing. Save it again');
       } finally { clearPress(true); }
     }
     if (look) {   // #1255 HE2 on a computer: the chosen element is the one the panel beside the list shows (renderSide)
@@ -2784,13 +2785,13 @@ window.FM = window.FM || {};
        Templates, so it must not tell him to save it as an element. */
     const looseT = !!(p.templateDraft && !p.ofTemplate);
     body.appendChild(el('div', 'hm-sub', p.ofTemplate
-      ? (orphanT ? 'Its template was deleted — open it to keep the work, or delete this draft' : ('Editing ' + (ofTpl ? '“' + ofTpl + '”' : 'a template') + ' — close it to save your changes back'))
+      ? (orphanT ? 'Its template was deleted. Open it to keep the work, or delete this draft' : ('Editing ' + (ofTpl ? '“' + ofTpl + '”' : 'a template') + '. Close it to save your changes back'))
       : p.ofElement
-      ? (orphanE ? 'Its element was deleted — open it to keep the work, or delete this draft' : ('Editing ' + (ofName ? '“' + ofName + '”' : 'an element') + ' — close it to save your changes back'))
+      ? (orphanE ? 'Its element was deleted. Open it to keep the work, or delete this draft' : ('Editing ' + (ofName ? '“' + ofName + '”' : 'an element') + '. Close it to save your changes back'))
       /* #948 fix 2: started from the + card — it saves itself, so the card says so rather than pointing at the ⋯ */
-      : (p.libNew === 'element' || p.libNew === 'template') ? 'Not saved yet — open it, then go back Home and it saves itself as ' + (p.libNew === 'template' ? 'a template' : 'an element')
-      : looseT ? 'Draft — open it, build it, then ⋯ → Save as template'
-      : 'Draft — open it, build it, then ⋯ → Save as element'));
+      : (p.libNew === 'element' || p.libNew === 'template') ? 'Not saved yet. Open it, then go back Home and it saves itself as ' + (p.libNew === 'template' ? 'a template' : 'an element')
+      : looseT ? 'Draft: open it, build it, then ⋯ → Save as template'
+      : 'Draft: open it, build it, then ⋯ → Save as element'));
     /* #1255 HT2 / HE2: under the new look a draft is a poster on Templates and a tile on Elements, its line a Draft tag and its
        state in words (the line above says the same with the instructions, and stays in the card, hidden by the look) */
     if (lookOn()) {
@@ -2997,7 +2998,7 @@ window.FM = window.FM || {};
     const b = el('button', 'hm-ln-pc');
     b.type = 'button';
     b.dataset.pid = p.id;
-    b.setAttribute('aria-label', (p.name || 'Untitled') + (which === 'templates' ? ' — save it as a template' : ' — save it as an element'));
+    b.setAttribute('aria-label', (p.name || 'Untitled') + (which === 'templates' ? ', save it as a template' : ', save it as an element'));
     const th = el('span', 'hm-ln-th');
     const ph = drawnMark('span', 'hm-thumb-empty', 'play');   // the placeholder projectCard shows until the picture has painted
     th.appendChild(ph);
@@ -3077,7 +3078,7 @@ window.FM = window.FM || {};
       if (!(await leaveOk())) return;   // #967 B3: a new workspace is another project too
       const store = which === 'templates' ? FM.templates : FM.elements;
       const pid = await store.startNew(lnFreeName(which), { width: s[1], height: s[2] });
-      if (!pid) { if (pid !== false && FM.toast) FM.toast('Could not start that — the device may be full', 4200); return; }   // false = he chose to stay (queue 690)
+      if (!pid) { if (pid !== false && FM.toast) FM.toast('Could not start that. The device may be full', 4200); return; }   // false = he chose to stay (queue 690)
       FM.home.close({ push: true });   // #1243 H3: no toast — the bar at the top already says New element: / New template:
     } finally { lnBusy = false; }
   }
@@ -3164,7 +3165,7 @@ window.FM = window.FM || {};
     b.dataset.kind = s.kind;
     b.querySelector('.lb-what').textContent = s.what;
     libBarName(FM.scene.project.name);
-    b.querySelector('.lb-done').setAttribute('aria-label', s.saves ? 'Done — back to Home, where this ' + s.kind + ' is saved' : 'Done — back to Home');
+    b.querySelector('.lb-done').setAttribute('aria-label', s.saves ? 'Done: back to Home, where this ' + s.kind + ' is saved' : 'Done: back to Home');
   }
   FM.libEditSync = libEditSync;
   async function lnFromProject(which, p) {
@@ -3176,11 +3177,11 @@ window.FM = window.FM || {};
       if (FM.toast) FM.toast('Saving…', 1200);
       if (which === 'templates') {
         const ok = await FM.templates.save(name, p.id);
-        if (FM.toast) FM.toast(ok ? 'Saved “' + name + '” as a template' : 'Could not save that template — the device may be full', ok ? 3200 : 4600);
+        if (FM.toast) FM.toast(ok ? 'Saved “' + name + '” as a template' : 'Could not save that template. The device may be full', ok ? 3200 : 4600);
       } else {
         const ok = await FM.elements.saveFromProject(p.id, name);
         // an element is layers, so an empty project makes none — say that, not a storage error (storage.js refuses it)
-        if (FM.toast) FM.toast(ok ? 'Saved “' + name + '” as an element' : p.layers === 0 ? 'That project is empty — there is nothing in it to make an element from' : 'Could not save that element — the device may be full', ok ? 3200 : 4600);
+        if (FM.toast) FM.toast(ok ? 'Saved “' + name + '” as an element' : p.layers === 0 ? 'That project is empty. There is nothing in it to make an element from' : 'Could not save that element. The device may be full', ok ? 3200 : 4600);
       }
       tab = which;
       render();
@@ -3403,7 +3404,7 @@ window.FM = window.FM || {};
         const strong = scored.filter(x => x.exact);
         const shown = strong.length ? strong : scored.slice(0, 5);   // never a dead end: fall back to the closest few
         grid.appendChild(el('div', 'hm-note', strong.length
-          ? (strong.length + (strong.length === 1 ? ' match' : ' matches') + (range ? ' for that date' : '') + ' — best first')
+          ? (strong.length + (strong.length === 1 ? ' match' : ' matches') + (range ? ' for that date' : '') + ', best first')
           : 'Nothing matched “' + query + '” exactly. Closest projects:'));
         shown.forEach(x => { shownIds.push(x.p.id); grid.appendChild(projectCard(x.p, x.why || undefined)); });
         pruneSelection();
@@ -3424,7 +3425,7 @@ window.FM = window.FM || {};
       const h = FM.projects.health && FM.projects.health();
       if (h && h.level !== 'ok') {
         const msg = h.level === 'full'
-          ? 'You have ' + h.count + ' projects. Things still run fast — use a project’s ⋯ menu to select any you don’t need.'
+          ? 'You have ' + h.count + ' projects. Things still run fast. Use a project’s ⋯ menu to select any you don’t need.'
           : 'You have ' + h.count + ' projects. Use a project’s ⋯ menu to select, bulk-delete or duplicate.';
         grid.appendChild(el('div', 'hm-note', msg));
       }
@@ -3442,7 +3443,7 @@ window.FM = window.FM || {};
         const scored = list.map(t => ({ t: t, score: nameScore(t.name, query) })).sort((a, b) => b.score - a.score);
         const strong = scored.filter(x => x.score >= 0.45);
         const shown = strong.length ? strong : scored.slice(0, 5);
-        grid.appendChild(el('div', 'hm-note', strong.length ? (strong.length + (strong.length === 1 ? ' match' : ' matches') + ' — best first') : 'Nothing matched “' + query + '” exactly. Closest templates:'));
+        grid.appendChild(el('div', 'hm-note', strong.length ? (strong.length + (strong.length === 1 ? ' match' : ' matches') + ', best first') : 'Nothing matched “' + query + '” exactly. Closest templates:'));
         shown.forEach(x => { shownIds.push(x.t.id); grid.appendChild(templateCard(x.t)); });
         pruneSelection();   // queue 828: a search hides ticked items, and Delete would still take them
         renderSelBar();
@@ -3472,7 +3473,7 @@ window.FM = window.FM || {};
         const scored = list.map(e => ({ e: e, score: nameScore(e.name, query) })).sort((a, b) => b.score - a.score);
         const strong = scored.filter(x => x.score >= 0.45);
         const shown = strong.length ? strong : scored.slice(0, 5);
-        grid.appendChild(el('div', 'hm-note', strong.length ? (strong.length + (strong.length === 1 ? ' match' : ' matches') + ' — best first') : 'Nothing matched “' + query + '” exactly. Closest elements:'));
+        grid.appendChild(el('div', 'hm-note', strong.length ? (strong.length + (strong.length === 1 ? ' match' : ' matches') + ', best first') : 'Nothing matched “' + query + '” exactly. Closest elements:'));
         shown.forEach(x => { shownIds.push(x.e.id); grid.appendChild(elementCard(x.e)); });
         pruneSelection();   // queue 828: same as above — Templates and Elements never called this, Projects always did
         renderSelBar();
@@ -3486,7 +3487,7 @@ window.FM = window.FM || {};
          the truth about what it holds. Tapping one reopens it to keep building; it becomes a real
          element when you save it from the project's ⋯ menu, and the draft goes with it. */
       const drafts = (FM.projects.list() || []).filter(p => p.elementDraft);
-      if (!list.length && !drafts.length) grid.appendChild(emptyState('element', 'No elements yet', 'An element is a saved piece — a watermark, a logo, a lower-third — that you drop into any edit.'));
+      if (!list.length && !drafts.length) grid.appendChild(emptyState('element', 'No elements yet', 'An element is a saved piece (a watermark, a logo, a lower-third) that you drop into any edit.'));
       drafts.forEach(p => { shownIds.push(p.id); grid.appendChild(elementDraftCard(p)); });
       list.forEach(e => { shownIds.push(e.id); grid.appendChild(elementCard(e)); });
       pruneSelection();   // queue 828: the elements list too — see the note on the templates branch
@@ -3702,7 +3703,7 @@ window.FM = window.FM || {};
     b.querySelector('.hm-profile-initials').textContent = initials.toLocaleUpperCase();
     if (p) b.style.setProperty('--hm-profile-color', p.color);
     else b.style.removeProperty('--hm-profile-color');
-    b.setAttribute('aria-label', p ? p.name + ' — local profile and friends' : 'Set up local profile and join friends');
+    b.setAttribute('aria-label', p ? p.name + ': local profile and friends' : 'Set up local profile and join friends');
   }
 
   // A Home portrait is a small local image, separate from fm.profile. The latter is shared with
@@ -4773,7 +4774,7 @@ window.FM = window.FM || {};
            media toast. The draft is kept either way, and it lives under Elements, so that is where he lands. */
         FM.elements.commitDraft().then((ok) => {
           tab = 'elements';
-          if (!ok && FM.toast) FM.toast('Could not save that edit back to the element — your work is kept as a draft under Elements', 4600);
+          if (!ok && FM.toast) FM.toast('Could not save that edit back to the element. Your work is kept as a draft under Elements', 4600);
           if (root && !root.classList.contains('hidden')) render();
         }).catch(() => {});
       }
@@ -4781,7 +4782,7 @@ window.FM = window.FM || {};
         // Same funnel, same landing rule: he was editing a template, so Templates is where he gets back to.
         FM.templates.commitDraft().then((ok) => {
           tab = 'templates';                       // either way he lands where the template — or its kept draft — is
-          if (!ok && FM.toast) FM.toast('Could not save that edit back to the template — your work is kept as a draft under Templates', 4600);
+          if (!ok && FM.toast) FM.toast('Could not save that edit back to the template. Your work is kept as a draft under Templates', 4600);
           if (root && !root.classList.contains('hidden')) render();
         }).catch(() => {});
       }
@@ -4797,7 +4798,7 @@ window.FM = window.FM || {};
           if (FM.toast) {
             if (res === 'saved') FM.toast('Saved “' + startedName + '” as ' + a, 3200);
             else if (res === 'empty') FM.toast('Nothing was added, so no ' + startedNew + ' was made', 3200);
-            else FM.toast('Could not save that as ' + a + ' — your work is kept as a draft under ' + tabName, 4600);
+            else FM.toast('Could not save that as ' + a + '. Your work is kept as a draft under ' + tabName, 4600);
           }
           if (root && !root.classList.contains('hidden')) render();
         }).catch(() => {});

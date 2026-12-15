@@ -133,6 +133,10 @@ html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-t
    support yellow when on (today's glyph, outlined by its stroke); its 32 px square is its tap area */
 html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star { grid-column: 2; grid-row: 2; align-self: start; justify-self: end; position: relative; top: auto; right: auto; bottom: auto; box-sizing: border-box; width: 32px; height: 32px; margin: 0 -8px 0 0; padding: 0; display: grid; place-items: center; background: transparent; border-radius: 0; text-shadow: none; font-size: 16px; line-height: 1; color: transparent; -webkit-text-stroke: 1.3px var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star.on { color: var(--n-support); -webkit-text-stroke: 0; }
+/* #1255 EM2: in the Full editor the star is the EM sheet's drawing (js/audio-fx-browser.js emStar), not the glyph: the drawing takes
+   the outline's ink when off and the support yellow when on, at the glyph's 16 px, since the transparent fill above was the glyph's */
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star > svg.fm-ic { width: 16px; height: 16px; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .fxb-tile > .fxb-star.on > svg.fm-ic { color: var(--n-support); }
 /* his own voice's delete: the boards' 22 px disc on the third surface in the strong hairline, over the picture's corner */
 html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del { top: -4px; right: -4px; z-index: 2; box-sizing: border-box; width: 30px; height: 30px; padding: 4px; display: grid; place-items: center; }
 html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview .afxb-voice-tile > .afxb-voice-del > svg { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--n-line-strong); }
@@ -201,7 +205,9 @@ html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw > .afxb-bars > i { back
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-top .fxb-back > svg { flex: none; width: 20px; height: 20px; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-catview-scroll { box-sizing: border-box; padding: 12px 16px 30px; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav { box-sizing: content-box; display: flex; align-items: center; justify-content: space-between; gap: 0; height: 44px; min-height: 0; padding: 0 4px env(safe-area-inset-bottom); background: var(--n-s1); border-top: 1px solid var(--n-line); }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-btn { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; height: 44px; min-height: 0; padding: 0 10px 0 6px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; font-size: 12.5px; font-weight: 600; line-height: 1; color: var(--n-t2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* #1282: a neighbour's name whole (#1279's rule): a name that does not fit takes a second line, broken at a space, never an
+     ellipsis; a button narrows to its longest word and no further */
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-btn { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: auto; height: 44px; min-height: 0; padding: 0 10px 0 6px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; font-size: 12.5px; font-weight: 600; line-height: 1; color: var(--n-t2); white-space: normal; overflow-wrap: normal; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-btn:last-child { padding: 0 6px 0 10px; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-btn > svg { flex: none; width: 16px; height: 16px; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .afxb-catnav-pos { flex: none; font-size: 11.5px; font-weight: 500; color: var(--n-t3); font-variant-numeric: tabular-nums; }
@@ -320,7 +326,8 @@ html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw > .afxb-bars > i { back
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .fxb-catview .afxb-voice-tile > :is(.fxb-thumb, .afxb-pic) { min-height: 96px; aspect-ratio: 1 / 1; }
   /* the 48 px bar of arrows under the list, the chevrons drawn, a hover the second surface */
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav { box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: 0; width: auto; height: 48px; min-height: 0; margin: 0; padding: 0 8px; background: var(--n-s1); border: 0; border-top: 1px solid var(--n-line); border-radius: 0; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; height: 40px; min-height: 0; padding: 0 12px 0 8px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; font-size: 13px; font-weight: 600; line-height: 1; color: var(--n-t2); white-space: nowrap; }
+  /* #1282: the same on a computer (#1279's rule): a second line, never cut */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: auto; height: 40px; min-height: 0; padding: 0 12px 0 8px; background: transparent; border: 0; border-radius: 9px; box-shadow: none; font-size: 13px; font-weight: 600; line-height: 1; color: var(--n-t2); white-space: normal; overflow-wrap: normal; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn:last-child { padding: 0 8px 0 12px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn:hover { background: var(--n-s2); color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-catnav-btn > svg { flex: none; width: 16px; height: 16px; }

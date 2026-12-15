@@ -303,7 +303,7 @@ window.FM = window.FM || {};
 
     // Said on the panel, not only in a changelog: this is the question anyone sensible asks before
     // letting an app hear them.
-    card.appendChild(el('div', 'vr-privacy', 'Stays on this device — stored beside your imported files. Nothing is uploaded.'));
+    card.appendChild(el('div', 'vr-privacy', 'Stays on this device, stored beside your imported files. Nothing is uploaded.'));
 
     ui.msg = el('div', 'vr-msg hidden');
     card.appendChild(ui.msg);
@@ -315,7 +315,7 @@ window.FM = window.FM || {};
     card.appendChild(meter);
     ui.meter = meter;
 
-    ui.quiet = el('div', 'vr-quiet hidden', 'No sound is reaching the mic — check it isn’t muted or in use by another app.');
+    ui.quiet = el('div', 'vr-quiet hidden', 'No sound is reaching the mic. Check it isn’t muted or in use by another app.');
     card.appendChild(ui.quiet);
 
     var timeRow = el('div', 'vr-timerow');
@@ -471,9 +471,9 @@ window.FM = window.FM || {};
     if (!rec) ui.quiet.classList.add('hidden');
     ui.status.textContent =
       arming ? 'Asking for the microphone…'
-      : state === 'idle' ? 'Mic is live — tap to record'
+      : state === 'idle' ? 'Mic is live. Tap to record'
       : rec ? 'Recording…'
-      : rev ? 'Recorded ' + seconds.toFixed(1) + 's — mic released'
+      : rev ? 'Recorded ' + seconds.toFixed(1) + 's, mic released'
       : '';
   }
 
@@ -590,7 +590,7 @@ window.FM = window.FM || {};
       var m = n === 'NotAllowedError' || n === 'PermissionDeniedError' ? 'Microphone blocked. Allow mic access for this site, then tap ' + AGAIN + '.'
         : n === 'SecurityError' ? 'Recording needs a secure page (https, or localhost). Import an audio file instead.'
         : n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError' ? 'No microphone found. Connect one, then tap ' + AGAIN + '.'
-        : n === 'NotReadableError' || n === 'TrackStartError' ? 'The microphone is busy — another app is using it. Close it, then tap ' + AGAIN + '.'
+        : n === 'NotReadableError' || n === 'TrackStartError' ? 'The microphone is busy: another app is using it. Close it, then tap ' + AGAIN + '.'
         : 'Could not open the microphone' + (n ? ' (' + n + ')' : '') + '.';
       fail(m);
     });
@@ -679,8 +679,8 @@ window.FM = window.FM || {};
       ui.time.textContent = clock(seconds);
       var left = MAX_SECONDS - seconds;
       ui.time.classList.toggle('warn', left <= WARN_AT);
-      if (left <= WARN_AT && left > 0) say(Math.ceil(left) + 's left — ' + capWords() + ' is the limit for one take.');
-      if (seconds >= MAX_SECONDS) stop('Stopped at the ' + capWords() + ' limit — everything up to here is kept.');
+      if (left <= WARN_AT && left > 0) say(Math.ceil(left) + 's left. ' + capWords() + ' is the limit for one take.');
+      if (seconds >= MAX_SECONDS) stop('Stopped at the ' + capWords() + ' limit. Everything up to here is kept.');
     }, 200);
   }
   function stopTick() { if (tickId) { clearInterval(tickId); tickId = 0; } }
@@ -724,7 +724,7 @@ window.FM = window.FM || {};
     if (!blob || !blob.size || seconds < MIN_SECONDS) {
       blob = null;
       state = 'idle';
-      say('Too short — nothing was recorded. Hold the take for at least a moment.', 'bad');
+      say('Too short: nothing was recorded. Hold the take for at least a moment.', 'bad');
       ui.time.textContent = '0:00';
       paint();
       // Put the mic back so the next tap works — keeping the message. NOT while the page is hidden:
@@ -749,7 +749,7 @@ window.FM = window.FM || {};
     landsAt = FM.time || 0;
     ui.lands.textContent = landsFirst
       ? 'Will start the composition at 0:00.'
-      : 'Lands at ' + clockFine(landsAt) + ' — where the playhead is, same as an import.';
+      : 'Lands at ' + clockFine(landsAt) + ': where the playhead is, same as an import.';
   }
 
   /* 1193 (hunt LOW #8): A TAKE WHOSE ADD FAILED COMES BACK, IT IS NOT THROWN AWAY. commit() closes the panel before the add
@@ -773,7 +773,7 @@ window.FM = window.FM || {};
     if (FM.pause && FM.playing) { try { FM.pause(); } catch (e) {} }
     paintLands();
     state = 'review';
-    say('It did not go in, so the take is still here — tap Add to timeline to try again.', 'bad');
+    say('It did not go in, so the take is still here. Tap Add to timeline to try again.', 'bad');
     paint();
     vr2Begin();
     return true;
@@ -817,7 +817,7 @@ window.FM = window.FM || {};
       } catch (e) {}
       if (!landed) { try { reviewAgain(b, secs); } catch (e) {} }
       if (FM.reportError) FM.reportError('adding a voice recording', err);   // queue 674
-      if (FM.toast) FM.toast('Could not add the recording \u2014 the details are in Settings \u2192 Last error \u2192 Copy', 6000);
+      if (FM.toast) FM.toast('Could not add the recording. The details are in Settings \u2192 Last error \u2192 Copy', 6000);
     });
   }
 
@@ -836,7 +836,7 @@ window.FM = window.FM || {};
     var rec = await FM.loadVideoFile(file);
     if (!(rec.duration > 0) && measured > 0) rec.duration = measured;
     FM.addMediaLayer(rec);
-    if (FM.toast) FM.toast('Recording added — ' + (rec.duration || measured || 0).toFixed(1) + 's');
+    if (FM.toast) FM.toast('Recording added: ' + (rec.duration || measured || 0).toFixed(1) + 's');
     return rec;
     } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
   }

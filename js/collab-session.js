@@ -1025,7 +1025,11 @@ window.FM = window.FM || {};
       }
       /* §8.9: a guest queues WHOLE incoming messages while frozen or busy, so an export or a half-built
          paste never sees a document somebody else is changing underneath it. */
-      if ((frozen() || busy() || msgQueueGap) && msg.t !== 'welcome') { holdMessage({ kind: 'msg', msg: msg }); return; }
+      /* #1343 (c): …but a refusal for the VERSION is heard at once. It changes nothing in the document (the UI closes this link and says whose
+         FreeMotion is older), and held until an export ended it left the copy dialling again every three seconds, refused each time, each one
+         putting the owner's dismissed line back. Every other refusal may end the copy, so it waits as before. */
+      const oldVersion = msg.t === 'deny' && (msg.why === 'host-older' || msg.why === 'guest-older');
+      if ((frozen() || busy() || msgQueueGap) && msg.t !== 'welcome' && !oldVersion) { holdMessage({ kind: 'msg', msg: msg }); return; }
       switch (msg.t) {
         case 'welcome':
           S.mid = msg.mid || S.mid;
@@ -1216,7 +1220,7 @@ window.FM = window.FM || {};
          given the wrong permission to ask for (queue 921 S3 review). */
       /* …and an Editor is not a Commenter: the one thing an Editor is refused is a comment's author, time or
          pin, which only the host writes (S7 review). */
-      if (role) toast(S.role === 'viewer' ? 'View only — ask for edit access' : S.role === 'commenter' ? 'You can only comment in this project' : 'That change to a comment wasn’t allowed, so it was put back');
+      if (role) toast(S.role === 'viewer' ? 'View only. Ask for edit access' : S.role === 'commenter' ? 'You can only comment in this project' : 'That change to a comment wasn’t allowed, so it was put back');
       else if (lease) leaseToast(ack.rej, entry && entry.ops, 'that layer');
       else if (big) simpleSay('Part of that change was too big to share, so it was put back.');   // 2.6 (Q29 item 4); the host's own repair already fixed the data
       if (lost || gone) {
@@ -1229,7 +1233,7 @@ window.FM = window.FM || {};
            tap could only refuse, so the toast says what happened and offers nothing. */
         const keepsNone = !!(A.watchOnly && A.watchOnly());
         if (mv && A.toastAction && A.saveVersion && !keepsNone) {
-          try { A.toastAction(said + ' — tap to save your version as a copy', function () { A.saveVersion(mv.D); }, 10000); } catch (e) {}
+          try { A.toastAction(said + '. Tap to save your version as a copy', function () { A.saveVersion(mv.D); }, 10000); } catch (e) {}
         } else toast(said);
       }
     }
@@ -1301,7 +1305,7 @@ window.FM = window.FM || {};
       sendToHost({ t: 'resync', seq: S.bs, h: S.baseHash() });
       if (resyncAt.length >= LIM.HASH_ESCALATE) {
         S.hashPausedUntil = t + LIM.HASH_WINDOW;
-        toast('Sync had trouble — a report was saved');
+        toast('Sync had trouble. A report was saved');
       }
     }
     function differingPaths() {
@@ -1487,7 +1491,7 @@ window.FM = window.FM || {};
         /* All-or-nothing when a structural rec cannot be honoured, so an ungroup is never half-undone.
            The step is consumed either way (§10.2) — offering it again would just fail again. */
         const who = whoChanged(hardFail);
-        toast(who ? "Can't undo — " + who + ' changed it since' : "Can't undo — it has changed since");
+        toast(who ? "Can't undo: " + who + ' changed it since' : "Can't undo: it has changed since");
         return false;
       }
       /* 2.6 (§10.2 door 2a): THE LEASE HALF OF UNDO'S PRE-FLIGHT, for every step Simple made while a session runs, arranging or not. A split is live and not arranging, so
@@ -1676,7 +1680,7 @@ window.FM = window.FM || {};
        overwritten by the next snapshot. Back off, keep trying, and say so once (queue 921). */
     function persistFailed() {
       persistFails++;
-      if (persistFails === 3) toast('Your offline backup could not be saved — this device is low on storage');
+      if (persistFails === 3) toast('Your offline backup could not be saved. This device is low on storage');
       if (persistTimer || isOwner || !A.persistBase) return false;
       const wait = Math.min(30000, 2000 * Math.pow(2, Math.min(4, persistFails)));
       persistTimer = setTimeout(function () { persistTimer = null; S.persist(); }, wait);
@@ -2024,7 +2028,7 @@ window.FM = window.FM || {};
       const t = now();
       if (t - refusedAt < 1500) return;
       refusedAt = t;
-      toast(S.role === 'viewer' ? 'View only — ask ' + ownerWord() + ' for edit access' : 'You can comment here — ask ' + ownerWord() + ' for edit access to change the project', 3000);
+      toast(S.role === 'viewer' ? 'View only. Ask ' + ownerWord() + ' for edit access' : 'You can comment here. Ask ' + ownerWord() + ' for edit access to change the project', 3000);
     }
     function ownerWord() { return (S.hostName && typeof S.hostName === 'string') ? S.hostName : 'the owner'; }
 
@@ -2050,7 +2054,7 @@ window.FM = window.FM || {};
       if (del && A.toastAction) {
         const L = D.valueAt(S.base, ['L', del]);
         const nm = (L && typeof L.name === 'string' && L.name) ? '“' + L.name.slice(0, 40) + '”' : 'that layer';
-        try { A.toastAction(who + ' is editing ' + nm + ' — it wasn’t deleted. Tap to delete anyway', function () { S.forceDelete(del); }); } catch (e) {}
+        try { A.toastAction(who + ' is editing ' + nm + '. It wasn’t deleted. Tap to delete anyway', function () { S.forceDelete(del); }); } catch (e) {}
         return;
       }
       toast(who + ' is editing ' + (what || 'this'));

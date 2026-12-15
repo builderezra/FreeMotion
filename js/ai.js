@@ -131,7 +131,7 @@ window.FM = window.FM || {};
       }
       var info = {}; try { info = await res.json(); } catch (e) {}
       var msg = (info && info.error && info.error.message) || res.statusText;
-      if (res.status === 401) msg = 'Check your API key — it was rejected (401).';
+      if (res.status === 401) msg = 'Check your API key. It was rejected (401).';
       else if (res.status === 403) msg = 'Your key lacks access to that model (403).';
       throw new Error(msg);   // 400/401/403 → no retry; never logs the request body or key
     }
@@ -320,7 +320,7 @@ window.FM = window.FM || {};
       if (!opts.skipCritic) {
         for (var pass = 0; pass < maxPasses; pass++) {
           if (aborted()) break;
-          if (FM.aiBudget && FM.aiBudget.spentCents() >= FM.aiBudget.capCents) { P.note && P.note('Budget cap reached — stopping before the critic.'); break; }
+          if (FM.aiBudget && FM.aiBudget.spentCents() >= FM.aiBudget.capCents) { P.note && P.note('Budget cap reached. Stopping before the critic.'); break; }
           P.row('critic', 'Reviewing the look', 'active', null, 'Critic · Opus');
           var png = renderToBase64(FM.scene, beat);
           var crit;
@@ -356,7 +356,7 @@ window.FM = window.FM || {};
          may be closed (he closed it to go Home), so the toast is what he actually sees. */
       if (left()) {
         P.done({ cancelled: true, left: homeName, layersAdded: 0 });
-        if (FM.toast) FM.toast('The scene build stopped — you opened another project. What it had built is kept in “' + homeName + '”.', 5200);   // #1243 F2: no "Director" door any more
+        if (FM.toast) FM.toast('The scene build stopped. You opened another project. What it had built is kept in “' + homeName + '”.', 5200);   // #1243 F2: no "Director" door any more
         return { error: err, left: true };
       }
       // commit whatever applied so the user keeps it (cancel = keep)
@@ -413,10 +413,10 @@ window.FM = window.FM || {};
       if (FM.history) FM.history.commit();
       P.row(task.id, task.label, 'done', log.appliedCount, 'Builder · Haiku', true);
     } catch (e) {
-      if (e && e.left) { P.row(task.id, task.label, 'done', null, 'stopped — you opened another project', true); return; }   // queue 690: FM.scene is the other project — touch nothing
+      if (e && e.left) { P.row(task.id, task.label, 'done', null, 'stopped: you opened another project', true); return; }   // queue 690: FM.scene is the other project — touch nothing
       if (prevLayers) { FM.scene.layers = prevLayers; lb.refMap = prevRefMap; }   // restore — the reroll genuinely kept the content now
       FM.refreshAll();
-      P.row(task.id, task.label, 'done', null, 're-roll failed — kept', true);
+      P.row(task.id, task.label, 'done', null, 're-roll failed, kept', true);
     } finally {
       state.running = false; state.dry = false; state.abort = false;   // a Cancel belongs to the run it cancelled — left set, the Assistant's later calls lose their 429/5xx retries (queue 930 review)
     }
@@ -454,14 +454,14 @@ window.FM = window.FM || {};
           { type: 'text', text: 'USER REQUEST: "' + instruction.trim() + '"\nINTENT: ' + JSON.stringify(intent) + '\nLAYERS (id, type, name): ' + JSON.stringify(layerSummary(FM.scene)) + '\nApply the user request via emit_critique fix-ops (target a layer by its id as the ref).' },
         ],
       }], M.tools.critique, { maxTokens: 1500, mock: { refine: true, instruction: instruction.trim() } })).out;
-      if (leftSince(home)) { P.row('refine', 'Refine stopped — you opened another project', 'done', null, 'nothing changed'); return; }   // queue 690: its ops name the project he left
+      if (leftSince(home)) { P.row('refine', 'Refine stopped: you opened another project', 'done', null, 'nothing changed'); return; }   // queue 690: its ops name the project he left
       var ops = (crit && Array.isArray(crit.ops)) ? crit.ops.slice(0, 8) : [];
       var log = FM.aiOps.applyOps(ops, refMap, { at: beat });   // at: the frame it was shown — a setProp on an animated channel means "this, there" (queue 690, hunt d)
       FM.refreshAll(); if (FM.history) FM.history.commit();
       P.row('refine', log.appliedCount ? 'Refined your scene' : 'No change needed', 'done', log.appliedCount, 'Critic · Opus');
     } catch (e) {
       FM.refreshAll();
-      P.row('refine', 'Refine failed — scene unchanged', 'done', null, (e && e.message) || 'error');
+      P.row('refine', 'Refine failed. Scene unchanged', 'done', null, (e && e.message) || 'error');
     } finally {
       state.running = false; state.dry = false; state.abort = false;   // a Cancel belongs to the run it cancelled — left set, the Assistant's later calls lose their 429/5xx retries (queue 930 review)
     }

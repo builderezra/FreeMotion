@@ -402,7 +402,7 @@ window.FM = window.FM || {};
 
   function redraw() {
     if (!canvas) return;
-    if (!cur.kfs.length) { hint.style.display = ''; canvas.style.display = 'none'; presetWrap.style.opacity = '.4'; if (carLabel) carLabel.textContent = '—'; return; }
+    if (!cur.kfs.length) { hint.style.display = ''; canvas.style.display = 'none'; presetWrap.style.opacity = '.4'; if (carLabel) carLabel.textContent = ''; return; }
     hint.style.display = 'none'; canvas.style.display = ''; presetWrap.style.opacity = '1';
     const Pdef = curPresetDef(), prm = curParams();
     if (Pdef && prm) drawEzCurve(canvas.getContext('2d'), canvas.width, canvas.height, Pdef, prm);

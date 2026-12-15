@@ -1,0 +1,319 @@
+/* #1255 HL2 + HJ3, SHARE LIVE FROM HOME AND JOIN A FRIEND'S PROJECT IN THE NEW LOOK. His picks, 24 Nov: "HL2 is good, but I don't like
+   the text saying they tap it, you're both editing … let's go with start editing together." (about 12:29) and "go with HJ3." (about
+   12:30); of the sharing card, about 15:27: "as clean and simple as possible, with no explanations at all. And just you can have a
+   question mark that takes you to the tutorial page that explains it all there."
+   js/collab-ui.js draws both only while a look is on, over Home or the Full editor: U.shareHome puts the Friends block's own drawing in
+   a frame of its own (#shr-hl2 in .shr-scrim; not shared yet, drawFriendsHL2's steps), and drawJoinHJ3 lays out the Join card
+   (#collab-join.cj-hj3). With the look off neither class exists and nothing here applies.
+   HL2 ON A PHONE (home2/HL2-dark-phone, HL-REC-light-phone, 390 x 844): a sheet from the bottom on the surface colour, 16 px corners at its
+   top, the handle 36 x 5, 8 px from the top; the title 18 px at 600, the state 13 px with a 7 px dot; three numbered steps 18 px apart,
+   each number a 26 px ring (the current one vermilion), the label 15 px at 600 and what the step holds under it: Start sharing full
+   width 48 px on the accent with its corner cut, the link, QR and short code as three dashed 40 px slots, and you as a 28 px dot with
+   your name and Set up; under a hairline, New people join as with its 44 px pick and the privacy line in 12.5 px, the way in for a
+   friend as a 56 px row with its drawings, the Work with friends switch 51 x 31 and Done full width. Live (no board draws it; the
+   board's "slots under 2" read as the invite to come), step 1 carries a drawn tick, the invite fills step 2 and the people step 3.
+   HL2 ON A COMPUTER (HL-REC-dark-desk, HL-REC-light-desk, 1440 x 900): one 820 px panel hung 9 px under the cog on a 12 x 9 pointer, 14 px
+   corners; the head 72 px over a hairline; the steps in a 400 px column on the left, who joins and the way in on the right; the switch
+   and Done at the foot over a hairline. No drag handle (rule 10).
+   HJ3 ON A PHONE (home2/HJ3-dark-phone, HJ-REC-light-phone): a sheet sitting on the keyboard, Cancel and the title in a 50 px head, the
+   48 px field with Paste and Scan, then (the first time only) What should others see?, the 44 px picture in the chosen colour beside
+   the name, the eight colours across in 44 px catches, and Join full width 48 px.
+   HJ3 ON A COMPUTER (HJ-REC-dark-desk, HJ-REC-light-desk): a 520 px panel hung 9 px under the profile button on its pointer, no dim; a
+   60 px head, the field row, the picture 40 px, the name 44 px and the colours 24 px on one row, Cancel and Join at the foot.
+   A chosen colour is a ring in the first ink (paper in Dark, ink in Light), never vermilion (rule 41). Every drawing is a line drawing
+   in the text's own colour; the "?" and the back arrow are drawn here, the typed signs under them hidden. The board's Esc key cap is a
+   hint, which rule 14 takes out. Motion (O2's family): a sheet rises 28 px in 260 ms as the dim fades in and slides away down; a panel
+   drops from its pointer in 200 ms; with less motion asked for, everything only fades. */
+
+/* ── HL2: the dim, and the frame ── */
+html:root[data-ui="LOOK"][data-theme] body > .shr-scrim { position: fixed; inset: 0; z-index: 100; background: var(--n-scrim); }
+html:root[data-ui="LOOK"][data-theme] body > .shr-scrim.shr-arrive { animation: shr-n-fade 200ms ease both; }
+html:root[data-ui="LOOK"][data-theme] body > .shr-scrim.shr-leave { animation: shr-n-out 220ms ease both; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] body:has(> .shr-scrim) > #toast { z-index: 225; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 { position: fixed; display: flex; flex-direction: column; box-sizing: border-box; margin: 0; background: var(--n-s1); color: var(--n-t1);
+  font-family: var(--font-ui); font-size: 14px; line-height: 1.3; text-align: left; -webkit-font-smoothing: antialiased; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 *,
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 *::before,
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 *::after { box-sizing: border-box; }
+/* Only what stands between the head and the foot scrolls: the switch, the cog, Stop sharing and Done are on screen in every state. A state with no body of its own (a friend's
+   copy with no session) scrolls whole, and so does every state in a frame too low for that (.shr-low, shrHang). */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow-y: auto; overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-body { flex: 1 1 auto; min-height: 0; margin: 0; padding: 12px 0 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-body.shr-body { padding-top: 20px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-low > .shr-host > .cs-body { flex: none; min-height: auto; overflow: visible; }
+/* a name is never cut: on a second line where one is not enough (the people sharing, as the block draws them once sharing starts) */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-pname { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 button:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+
+/* the phone's sheet */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-sheet { left: 0; right: 0; bottom: 0; max-height: calc(100% - env(safe-area-inset-top, 0px) - 48px);
+  padding: 0 16px max(16px, env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; box-shadow: var(--n-sheet-shadow); }
+/* as wide as the sheet, so the ring round a button at its side is not cut */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-sheet > .shr-host { margin: 0 -16px; padding: 0 16px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-sheet > .shr-host > .cs-body { margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-grab { display: block; flex: none; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-sheet.shr-arrive { animation: shr-n-rise 260ms cubic-bezier(.2, .8, .2, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-sheet.shr-leave { animation: shr-n-fall 220ms cubic-bezier(.4, 0, 1, 1) both; pointer-events: none; }
+
+/* the head: the title, the state, a note said once, and the drawn "?" that opens lesson 17 */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-head { position: relative; flex: none; margin: 0; padding: 14px 44px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-head .fm-ask-title { margin: 0; color: var(--n-t1); font: 600 18px/1.2 var(--font-ui); letter-spacing: -.005em;
+  text-transform: none; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-head > .cs-state { display: flex; align-items: center; gap: 7px; margin: 8px 0 0; color: var(--n-t3); font: 500 13px/1.2 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-head > .cs-state.shr-state::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-head > .cs-note,
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-head > .cs-keepnote { margin: 8px 0 0; color: var(--n-t2); font: 500 12.5px/1.4 var(--font-ui); overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-head > .cs-help { position: absolute; top: 10px; right: 0; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%;
+  background: transparent; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: transparent; font-size: 0; line-height: 0; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-head > .cs-help::after { content: ""; position: absolute; left: 7px; top: 7px; width: 18px; height: 18px; background: var(--n-t2);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.1 9.3a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4.4'/%3E%3Ccircle cx='12' cy='17.7' r='1.05' fill='%23000' stroke='none'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.1 9.3a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4.4'/%3E%3Ccircle cx='12' cy='17.7' r='1.05' fill='%23000' stroke='none'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+/* the "?" page's and the settings' back arrow, drawn */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-backrow { display: flex; align-items: center; gap: 4px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-backbtn { position: relative; flex: none; width: 44px; height: 44px; margin: 0 0 0 -12px; padding: 0; border: 0; border-radius: 12px;
+  background: transparent; color: transparent; font-size: 0; line-height: 0; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-backbtn::after { content: ""; position: absolute; left: 11px; top: 11px; width: 22px; height: 22px; background: var(--n-t2);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 5l-7 7 7 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+
+/* the steps */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-steps { display: flex; flex-direction: column; gap: 18px; margin: 0; padding: 0; list-style: none; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-steps > li { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 12px; row-gap: 10px; align-items: center; margin: 0; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-n { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--n-t3); color: var(--n-t2);
+  font: 600 13px/1 var(--font-ui); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-cur > .shr-n { box-shadow: inset 0 0 0 1.5px var(--n-accent); color: var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-l { min-width: 0; color: var(--n-t1); font: 600 15px/1.25 var(--font-ui); overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-later > .shr-l { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-c { grid-column: 2; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-start { display: flex; align-items: center; justify-content: center; width: 100%; height: 48px; margin: 0; padding: 0 18px; border: 0; border-radius: 9px;
+  background: var(--n-accent); box-shadow: none; color: var(--n-on-accent); font: 600 15px/1 var(--font-ui); letter-spacing: 0; text-transform: none; cursor: pointer;
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-start:disabled { opacity: .55; cursor: default; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slot { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px; padding: 4px; border: 1px dashed var(--n-line-strong);
+  border-radius: 9px; color: var(--n-t3); font: 600 12.5px/1.1 var(--font-ui); text-align: center; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-ic { display: block; flex: none; width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slot > .shr-ic { width: 17px; height: 17px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-you { display: flex; align-items: center; gap: 12px; min-height: 52px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-dot { flex: none; width: 28px; height: 28px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-ytx { display: flex; flex: 1 1 auto; flex-direction: column; gap: 4px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-yname { color: var(--n-t1); font: 600 15px/1.2 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-ysub { color: var(--n-t3); font: 500 12.5px/1.3 var(--font-ui); overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-setup,
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side .cs-joinas { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px; height: 44px; margin: 0; padding: 0 14px;
+  border: 0; border-radius: 9px; background: transparent; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font: 600 14px/1 var(--font-ui); white-space: nowrap;
+  cursor: pointer; transition: background-color .12s ease; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side .cs-joinas { padding: 0 10px 0 12px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-joinas > .shr-chev { width: 16px; height: 16px; color: var(--n-t3); }
+
+/* live: the first step done (a drawn tick in its ring), the invite and the people inside their steps, and the swap door right under the invite: the red line of a link that
+   cannot get through says "Swap codes instead, below" */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-done > .shr-n > .shr-tick { width: 16px; height: 16px; stroke-width: 2; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-done > .shr-l { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-c > .cs-invite,
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-c > .cs-people { margin: 0; }
+/* a role wears the drawn chevron in the sheet, in the cog's Friends block and on a card of its own; the picked choice for the link is the paper chip in Dark and the
+   ink chip in Light in each of them (rule 41) */
+html:root[data-ui="LOOK"][data-theme] .cs-role:has(> .shr-chev) { display: inline-flex; align-items: center; gap: 4px; }
+html:root[data-ui="LOOK"][data-theme] .cs-role > .shr-chev { flex: none; width: 14px; height: 14px; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] .cs-segbtn.on { background: var(--n-t1); color: var(--n-bg); }
+html:root[data-ui="LOOK"][data-theme] .cs-relay.warn { color: var(--n-danger); }   /* the link cannot get through: the look's red, not a plain one */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-c > .cs-add { width: 100%; margin: 10px 0 0; }
+
+/* who joins as what, the privacy line (Q22), and the way in for a friend */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-row:not(.cs-joinrow) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; min-height: 52px;
+  margin: 0; padding: 8px 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-row:not(.cs-joinrow) > .cs-rowlabel { flex: 1 1 auto; min-width: 0; color: var(--n-t2); font: 500 15px/1.2 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side { margin: 18px 0 0; padding: 0; border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-joinrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 0; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-joinrow > .cs-rowlabel { display: flex; flex: 1 1 auto; align-items: center; min-width: 0; min-height: 52px; color: var(--n-t2);
+  font: 500 15px/1.2 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-joinrow > .cs-rowhint { flex: 1 1 100%; margin: 0 0 4px; color: var(--n-t3); font: 500 12.5px/1.4 var(--font-ui); overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--n-t1); font: 500 15px/1.25 var(--font-ui); text-align: left; cursor: pointer; transition: background-color .12s ease; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow > .shr-lead { width: 20px; height: 20px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow > .shr-navt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow > .shr-chev { width: 18px; height: 18px; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-comments { border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-comments > .cs-add-sub { display: none; }   /* HN: what the row is for is lesson 17's */
+
+/* the switch that stays, and Done */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-offrow { display: flex; flex: none; align-items: center; gap: 12px; min-height: 56px; margin: 0; padding: 0;
+  border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-offrow .cs-stext { flex: 1 1 auto; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-offrow .cs-slabel { color: var(--n-t1); font: 600 15px/1.2 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-offrow .cs-shint { margin: 4px 0 0; color: var(--n-t3); font: 500 12.5px/1.3 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-offrow .cs-switch { position: relative; flex: none; width: 51px; height: 31px; margin: 0; padding: 0; border: 0; border-radius: 999px;
+  background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-offrow .cs-switch.on { background: var(--n-accent); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-offrow .cs-switch > .set-knob { top: 3px; left: 3px; width: 25px; height: 25px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .3); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-offrow .cs-switch.on > .set-knob { transform: translateX(20px); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot { position: static; display: flex; flex: none; gap: 10px; margin: 0; padding: 12px 0 0; background: none; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot > button { display: inline-flex; flex: 1 1 0; align-items: center; justify-content: center; min-width: 0; height: 44px; min-height: 44px;
+  margin: 0; padding: 0 18px; border: 0; border-radius: 9px; background: transparent; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font: 600 15px/1 var(--font-ui);
+  letter-spacing: 0; text-transform: none; cursor: pointer; transition: background-color .12s ease, filter .12s ease; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot > .cs-gear { flex: 0 0 48px; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot > .cs-stop { box-shadow: inset 0 0 0 1px var(--n-danger); color: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot > .cs-done.accent { background: var(--n-accent); box-shadow: none; color: var(--n-on-accent);
+  clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
+
+/* the computer's panel, hung from the cog. Its left column is the board's 400 from a 760 px window up; under that the column gives way and the right one keeps
+   the 336 its foot needs (the live gear, Stop sharing and Done in a row) */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl { left: var(--shr-x, 12px); top: var(--shr-y, 12px); width: min(820px, calc(100vw - 24px)); padding: 0; border-radius: 14px;
+  box-shadow: var(--n-pnl-shadow), 0 0 0 1px var(--n-pnl-edge); transform-origin: var(--shr-ox, 50%) 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl.shr-up { transform-origin: var(--shr-ox, 50%) 100%; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl.shr-mid { transform-origin: 50% 50%; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl.shr-arrive { animation: shr-n-drop 200ms cubic-bezier(.2, .9, .3, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl.shr-up.shr-arrive { animation-name: shr-n-lift; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-ptr { position: absolute; top: -9px; left: calc(var(--shr-ox, 50%) - 6px); display: block; width: 12px; height: 9px; overflow: visible; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-up > .shr-ptr { top: auto; bottom: -9px; transform: scaleY(-1); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-mid > .shr-ptr { display: none; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-ptr .shr-pf { fill: var(--n-s1); stroke: none; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-ptr .shr-ps { fill: none; stroke: var(--n-pnl-edge); stroke-width: 1; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host { display: grid; grid-template-columns: minmax(0, 400px) minmax(336px, 1fr); align-content: start; border-radius: 14px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl:not(.shr-low) > .shr-host:has(> .cs-body) { grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > * { grid-column: 1 / -1; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-head { display: flex; flex-direction: column; justify-content: center; min-height: 72px; padding: 14px 64px 14px 24px;
+  border-bottom: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl .cs-head > .cs-help { top: 50%; right: 20px; margin-top: -16px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-body { margin: 0; padding: 20px 24px; }
+/* a friend's copy with no session draws its title, state and line straight into the card (drawLinkedPanel): the panel's side room */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > :is(.fm-ask-title, .cs-state, .collab-sub, .cs-navrow) { margin-left: 24px; margin-right: 24px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .fm-ask-title:first-child { margin-top: 14px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .fm-ask-title:first-child { margin-top: 20px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-body.shr-body { margin: 0; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl .shr-cols { display: grid; grid-template-columns: minmax(0, 400px) minmax(336px, 1fr); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl .shr-steps { padding: 24px 28px 26px 24px; border-right: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl .shr-side { margin: 0; padding: 12px 24px 18px 28px; border-top: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl .shr-side > .cs-joinrow > .cs-rowhint { margin-bottom: 10px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl .shr-side > .cs-navrow { border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-offrow { grid-column: 1; padding: 0 24px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-foot { grid-column: 2; align-items: center; justify-content: flex-end; padding: 14px 20px 16px 24px; border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host:not(:has(> .cs-offrow)) > .cs-foot { grid-column: 1 / -1; }   /* the step that swaps codes has no switch row */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-foot > button { flex: 0 0 auto; height: 40px; min-height: 40px; padding: 0 20px; font-size: 14px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-foot > .cs-done { padding: 0 28px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-foot > .cs-gear { flex: 0 0 44px; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl > .shr-host > .cs-foot > .cs-done.accent { clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+
+/* ── HJ3: the Join card, one sheet ── */
+html:root[data-ui="LOOK"][data-theme] .collab-scrim:has(> #collab-join.cj-hj3) { background: var(--n-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html:root[data-ui="LOOK"][data-theme] .collab-scrim:has(> #collab-join.cj-pnl) { background: transparent; }
+/* …but a panel with no button to hang from (the cog's Got an invite in the editor, Settings' Join row) sits in the middle, over the dim */
+html:root[data-ui="LOOK"][data-theme] .collab-scrim:has(> #collab-join.cj-pnl.cj-mid) { background: var(--n-scrim); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 { box-sizing: border-box; display: flex; flex-direction: column; border: 0; background: var(--n-s1); color: var(--n-t1);
+  font-family: var(--font-ui); font-size: 14px; line-height: 1.3; text-align: left; -webkit-font-smoothing: antialiased; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 *,
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 *::before,
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 *::after { box-sizing: border-box; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 > .cj-head > .fm-ask-title { margin: 0; color: var(--n-t1); font: 600 16px/1.2 var(--font-ui); letter-spacing: -.005em; text-align: center;
+  text-transform: none; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 > .cj-body { margin: 0 -4px; padding: 0 4px 4px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 > .cj-body > .collab-sub { margin: 0 0 12px; color: var(--n-t2); font: 500 13px/1.45 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow { display: flex; align-items: center; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .fm-ask-input { width: auto; height: 48px; margin: 0; padding: 0 14px; border: 0; border-radius: 9px; background: var(--n-s2);
+  box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font: 500 16px/1 var(--font-ui); letter-spacing: 0; outline: none; -webkit-appearance: none; appearance: none; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .fm-ask-input:focus { box-shadow: inset 0 0 0 1.5px var(--n-accent); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .fm-ask-input::placeholder { color: var(--n-t3); opacity: 1; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-code { flex: 1 1 auto; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-paste,
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-scan { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px; height: 44px; min-height: 44px;
+  margin: 0; padding: 0 14px; border: 0; border-radius: 9px; background: transparent; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font: 600 15px/1 var(--font-ui);
+  white-space: nowrap; cursor: pointer; transition: background-color .12s ease; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-scan { width: 44px; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-scan.on { background: var(--n-t1); box-shadow: none; color: var(--n-bg); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-paste > svg,
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-scan > svg { display: block; flex: none; width: 19px; height: 19px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-scan > svg path { stroke-width: 1.6; stroke-linejoin: round; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fold { margin: 18px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-foldt { margin: 0 0 10px; color: var(--n-t2); font: 600 13px/1.2 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-av { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: #1d0904; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-av > svg { display: block; width: 22px; height: 22px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-who > .cj-name { flex: 1 1 auto; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-sws { display: grid; grid-template-columns: repeat(8, minmax(0, 44px)); justify-content: space-between; gap: 0; margin: 12px 0 0; padding: 0 3px;
+  flex-wrap: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-sw { width: 100%; height: auto; aspect-ratio: 1; margin: 0; padding: 5px; border: 0; border-radius: 50%; background-clip: content-box !important;
+  box-shadow: none; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-sw.on { box-shadow: inset 0 0 0 1.5px var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-sw:focus-visible,
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 button:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-err { margin: 8px 0 0; color: var(--n-danger); font: 500 13px/1.35 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-err.hidden { display: none; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-status { min-height: 0; margin: 10px 0 0; color: var(--n-t2); font: 500 13px/1.4 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-status:empty { display: none; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 > .fm-ask-actions > .cj-go { display: inline-flex; align-items: center; justify-content: center; height: 48px; min-height: 48px; margin: 0;
+  padding: 0 18px; border: 0; border-radius: 9px; background: var(--n-accent); box-shadow: none; color: var(--n-on-accent); font: 600 15px/1 var(--font-ui); letter-spacing: 0; text-transform: none;
+  cursor: pointer; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); transition: filter .12s ease; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 > .fm-ask-actions > .cj-go:disabled { opacity: .55; cursor: default; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .fm-ask-cancel { display: inline-flex; align-items: center; justify-content: center; height: 44px; margin: 0; padding: 0 14px; border: 0;
+  border-radius: 9px; background: transparent; box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); font: 600 15px/1 var(--font-ui); cursor: pointer; transition: background-color .12s ease; }
+
+/* the phone's sheet, on the keyboard */
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-sheet { flex: 1 1 auto; width: auto; min-width: 0; max-width: none; margin: 0 0 var(--cj-kb, 0px);
+  max-height: calc(100% - var(--cj-kb, 0px) - env(safe-area-inset-top, 0px) - 12px); padding: 0 16px max(16px, calc(env(safe-area-inset-bottom, 0px) - var(--cj-kb, 0px)));
+  border-radius: 16px 16px 0 0; box-shadow: 0 -1px 0 var(--n-line-strong); animation: shr-n-rise 260ms cubic-bezier(.2, .8, .2, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-sheet > .cj-grab { display: block; flex: none; width: 36px; height: 5px; margin: 8px auto 0; border-radius: 3px; background: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-sheet > .cj-head { display: grid; flex: none; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; min-height: 50px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-sheet > .cj-head > .fm-ask-cancel { justify-self: start; padding: 0 6px; box-shadow: none; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-sheet > .fm-ask-actions { display: block; flex: none; margin: 16px 0 0; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-sheet > .fm-ask-actions > .cj-go { width: 100%; }
+
+/* the computer's panel, hung from the profile button */
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl { position: fixed; left: var(--cj-x, 12px); top: var(--cj-y, 12px); flex: none; width: min(520px, calc(100vw - 24px)); max-width: none;
+  max-height: calc(100vh - 24px); margin: 0; padding: 0; border-radius: 14px; box-shadow: var(--n-pnl-shadow), 0 0 0 1px var(--n-pnl-edge); transform-origin: var(--cj-ox, 50%) 0;
+  animation: shr-n-drop 200ms cubic-bezier(.2, .9, .3, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl.cj-up { transform-origin: var(--cj-ox, 50%) 100%; animation-name: shr-n-lift; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl.cj-mid { transform-origin: 50% 50%; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .cj-ptr { position: absolute; top: -9px; left: calc(var(--cj-ox, 50%) - 6px); display: block; width: 12px; height: 9px; overflow: visible; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl.cj-up > .cj-ptr { top: auto; bottom: -9px; transform: scaleY(-1); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl.cj-mid > .cj-ptr { display: none; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .cj-ptr .shr-pf { fill: var(--n-s1); stroke: none; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .cj-ptr .shr-ps { fill: none; stroke: var(--n-pnl-edge); stroke-width: 1; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .cj-head { display: flex; flex: none; align-items: center; min-height: 60px; padding: 0 20px 0 24px; border-bottom: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .cj-head > .fm-ask-title { font-size: 17px; text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .cj-body { margin: 0; padding: 20px 24px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-fieldrow > .cj-paste,
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-fieldrow > .cj-scan { height: 40px; min-height: 40px; font-size: 14px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-fold { margin-top: 20px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-who { gap: 12px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-av { width: 40px; height: 40px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-who > .cj-name { height: 44px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-sws { display: flex; flex: none; gap: 5px; margin: 0; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-sw { flex: none; width: 24px; height: 24px; padding: 0; aspect-ratio: auto; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl .cj-sw.on { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .fm-ask-actions { display: flex; flex: none; align-items: center; justify-content: flex-end; gap: 10px; margin: 0; padding: 14px 20px 16px 24px;
+  border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .fm-ask-actions > button { height: 40px; min-height: 40px; font-size: 14px; }
+html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl > .fm-ask-actions > .cj-go { flex: none; padding: 0 26px; clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%); }
+
+/* a subtle change on hover where there is a pointer (rule 9) */
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-setup:hover,
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side .cs-joinas:hover,
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-head > .cs-help:hover,
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-backbtn:hover,
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot > button:not(.accent):not(.cs-stop):hover,
+  html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-paste:hover,
+  html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .cj-fieldrow > .cj-scan:not(.on):hover,
+  html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 .fm-ask-cancel:hover { background: color-mix(in srgb, var(--n-t1) 7%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow:hover { background: color-mix(in srgb, var(--n-t1) 4%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot > .cs-stop:hover { background: color-mix(in srgb, var(--n-danger) 10%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-start:not(:disabled):hover,
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-foot > .cs-done.accent:hover,
+  html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3 > .fm-ask-actions > .cj-go:not(:disabled):hover { filter: brightness(1.09) saturate(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-sheet.shr-arrive,
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl.shr-arrive,
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-pnl.shr-up.shr-arrive,
+  html:root[data-ui="LOOK"][data-theme] #collab-join.cj-hj3,
+  html:root[data-ui="LOOK"][data-theme] #collab-join.cj-pnl.cj-up { animation: shr-n-fade 160ms ease both; }
+  html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-sheet.shr-leave { animation: shr-n-out 160ms ease both; }
+}
+@keyframes shr-n-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes shr-n-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes shr-n-rise { from { transform: translateY(28px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shr-n-fall { from { transform: none; opacity: 1; } to { transform: translateY(100%); opacity: 1; } }
+@keyframes shr-n-drop { from { transform: translateY(-6px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes shr-n-lift { from { transform: translateY(6px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }

@@ -1650,7 +1650,7 @@ window.FM = window.FM || {};
     params: [
       PCT(P('amount', 'Amount', 0, 1, 0.01, 0.5, '', true)),
       P('delay', 'Delay', 1, 30, 0.5, 12, 'ms', true),
-      TOGGLE('monoSafe', 'Mono-safe', 1, { note: 'On: on a phone’s one speaker, or anything else that plays in mono, it sounds exactly as it did. Off: the right side’s highs come a moment late instead — it can sound wider in headphones, but on one speaker some notes go hollow.' }),
+      TOGGLE('monoSafe', 'Mono-safe', 1, { note: 'On: on a phone’s one speaker, or anything else that plays in mono, it sounds exactly as it did. Off: the right side’s highs come a moment late instead. It can sound wider in headphones, but on one speaker some notes go hollow.' }),
       P('lowcut', 'Low cut', 20, 1000, 10, 150, 'Hz', true),
     ],
     build: function (ctx, inst) {
@@ -3645,7 +3645,7 @@ window.FM = window.FM || {};
     { id: 'chipmunk', name: 'Chipmunk', desc: 'High and quick-sounding, like a cartoon chipmunk.',
       tags: ['chipmunk', 'squeaky', 'cartoon', 'high voice', 'high pitched'],
       stack: [vfx('pitch', { semitones: 7 }), vfx('eq3', { high: 3 })] },
-    { id: 'helium', name: 'Helium', desc: 'A whole octave up — the balloon voice.',
+    { id: 'helium', name: 'Helium', desc: 'A whole octave up: the balloon voice.',
       tags: ['helium', 'balloon', 'squeaky', 'high voice', 'high pitched'],
       stack: [vfx('pitch', { semitones: 12 })] },
     { id: 'deep', name: 'Deep', desc: 'Lower and heavier, with more chest.',
@@ -3659,7 +3659,7 @@ window.FM = window.FM || {};
       tags: ['robot', 'robot voice', 'machine', 'metallic', 'dalek', 'cyborg', 'android'],
       // a 60 Hz SQUARE carrier (batch 7.7) at 60 % wet, then a short, slow, resonant flange for the metal ring
       stack: [vfx('ringmod', { freq: 60, shape: 1, mix: 0.6 }), vfx('flanger', { rate: 0.05, depth: 0.15, feedback: 0.7, mix: 0.5 })] },
-    { id: 'alien', name: 'Alien', desc: 'Up a little, ringing and swirling — not from here.',
+    { id: 'alien', name: 'Alien', desc: 'Up a little, ringing and swirling, not from here.',
       tags: ['alien', 'martian', 'ufo', 'sci fi', 'outer space', 'extraterrestrial'],
       stack: [vfx('pitch', { semitones: 4 }), vfx('ringmod', { freq: 400, mix: 0.35 }), vfx('phaser', { rate: 0.8, depth: 0.7, feedback: 0.6, mix: 0.5 })] },
     { id: 'megaphone', name: 'Megaphone', desc: 'Shouted through a loudhailer.',
@@ -3669,7 +3669,7 @@ window.FM = window.FM || {};
     { id: 'walkie', name: 'Walkie-talkie', desc: 'Over a handheld radio, a bit of hiss behind it.',
       tags: ['walkie', 'walkie talkie', 'two way radio', 'police radio', 'cb radio'],
       stack: [vfx('telephone', { style: 3, lowcut: 400, highcut: 2600, grit: 55, noise: 0.1 })] },
-    { id: 'radio', name: 'Radio', desc: 'An old AM radio — thin, a little dirty, hissing.',
+    { id: 'radio', name: 'Radio', desc: 'An old AM radio: thin, a little dirty, hissing.',
       tags: ['radio', 'am radio', 'old radio', 'broadcast', 'transistor', 'wireless'],
       stack: [vfx('bandpass', { freq: 1800, q: 0.7 }), vfx('distortion', { drive: 15, curve: 2, autogain: 1 }),
               vfx('telephone', { style: 1, lowcut: 150, highcut: 5000, grit: 20, noise: 0.3 })] },
@@ -3683,7 +3683,7 @@ window.FM = window.FM || {};
     { id: 'stadium', name: 'Stadium', desc: 'Over the PA in a huge open stadium.',
       tags: ['stadium', 'arena', 'announcer', 'pa system', 'sports', 'big crowd'],
       stack: [vfx('reverb', { size: 1, decay: 3.5, mix: 0.45 }), vfx('delay', { time: 0.12, feedback: 0.15, mix: 0.25 })] },
-    { id: 'oldrecord', name: 'Old record', desc: 'A worn old record — narrow, crunchy and slightly warbling.',
+    { id: 'oldrecord', name: 'Old record', desc: 'A worn old record: narrow, crunchy and slightly warbling.',
       tags: ['old record', 'record', 'vinyl', 'gramophone', 'phonograph', 'vintage', 'old timey', '1920s'],
       // Lo-Fi .7 (its band closes to ~360–8800 Hz) + a record's top end gone (24 dB at 4.5 kHz) + a slow 0.55 Hz wow; no crackle yet (9.5)
       stack: [vfx('lofi', { amount: 0.7 }), vfx('lowpass', { freq: 4500, slope: 24 }), vfx('vibrato', { rate: 0.55, depth: 0.25 })] },
@@ -3795,7 +3795,7 @@ window.FM = window.FM || {};
       const arr = readMine().filter(x => !(x && x.type === inst.type && typeof x.name === 'string' && x.name.trim() === nm)).slice(0, AFX_PRESET_MAX - 1);
       arr.unshift({ type: inst.type, name: nm, params: params });
       try { localStorage.setItem(AFX_PRESET_KEY, JSON.stringify(arr)); return true; }
-      catch (e) { if (FM.toast) FM.toast('Storage full — preset not saved', 3200); return false; }
+      catch (e) { if (FM.toast) FM.toast('Storage full. Preset not saved', 3200); return false; }
     },
     remove: function (id, name) {
       const nm = String(name || '').trim();
@@ -3918,7 +3918,7 @@ window.FM = window.FM || {};
       const arr = raw.filter(x => !(x && x.id === id)).slice(0, VOICE_SAVE_MAX - 1);
       arr.unshift({ id: id, name: nm, stack: stack });
       try { localStorage.setItem(VOICE_KEY, JSON.stringify(arr)); return id; }
-      catch (e) { if (FM.toast) FM.toast('Storage full — voice not saved', 3200); return null; }
+      catch (e) { if (FM.toast) FM.toast('Storage full. Voice not saved', 3200); return null; }
     },
     // Only his: a shipped voice cannot be removed, and neither can anything in the store that is not one of his ids.
     remove: function (id) {

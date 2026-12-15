@@ -28,7 +28,7 @@
        The sort chips of the Faves view are 30 px pills, the chosen one a paper chip in Dark and an ink chip in Light.
      - AN EFFECT'S PRESETS (B1r -presets): rows with a hairline between them instead of cards (the note at its rules).
    ON A COMPUTER (B4r, his pick, boards browser/B4r-{dark,light}-desk and browser/B4r-C2-{dark,light}-desk; rule 28): the
-   browser is a full-height LEFT panel, 460 px of a 1440 x 900 screen (a third of the width, at least 380 px), opened fully,
+   browser is a full-height LEFT panel, 460 px of a 1440 x 900 screen (a third of the width, never under the shared column), opened fully,
    no drag; Esc and its close button leave it. js/fx-browser.js (b4r) puts body.fxb-b4r-open on while it is up; the rules
    below move #app right by the panel's width and fold the inspector's column to nothing (--insp-w, the variable every
    rule that places that column derives from, so the timeline divider's reach folds with it), so the stage and the band
@@ -143,7 +143,10 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
 /* B4r: the panel on a computer (the note at the top). body.fxb-b4r-open is js/fx-browser.js's, on only while a browser is up
    as this panel; the shrink is two lines and a fold, so closing (the class gone) is today's layout to the pixel. */
 @media (min-width: 701px) {
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open { --fxb-w: clamp(380px, 32vw, 460px); --insp-w: 0px; }
+  /* #1285 (the logger's call, 7 Dec): the board's width in this one variable, a third of the window (32 %) up to its 460, never
+     narrower than the shared column the ADD card and the inspector's card keep (add.css --insp-w): 300 from 701 to 937, 409.6 at 1280,
+     460 from 1437.5 up. Wider than the card it stood over, the stage slides by the room it really loses (b4rSlide). */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open { --fxb-w: min(460px, max(32vw, clamp(300px, calc(85px + 21.875vw), 400px))); --insp-w: 0px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #app { margin-left: var(--fxb-w); width: calc(100% - var(--fxb-w)); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #inspector-panel { display: none !important; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-sheet.fxb-b4r { top: 0; bottom: 0; left: 0; right: auto; width: var(--fxb-w); box-sizing: border-box; background: var(--n-s1); border: 0; border-right: 1px solid var(--n-line-strong); border-radius: 0; box-shadow: none; animation: none; transform: none; }
@@ -194,7 +197,7 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
      corners, the name under it 12.5 px at 500, two lines at most; four across inside a category, 12 px apart, 14 px between rows.
      A picked tile has a 2 px ring in the vermilion ink round its picture and its name in that ink at 600 (rule 11: a ring, never a
      line); hover a 2 px ring in the first ink (rule 9). The board's grouped shelves, its chips and its category bar are code. */
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-catview .fxb-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 12px; row-gap: 14px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-catview .fxb-grid { column-gap: 12px; row-gap: 14px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile { display: flex; flex-direction: column; gap: 6px; padding: 0; background: transparent; border: 0; border-radius: 9px; box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-thumb { height: auto; aspect-ratio: 5 / 4; border-radius: 9px; overflow: hidden; background: var(--n-s3); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile:hover > .fxb-thumb { box-shadow: 0 0 0 2px var(--n-t1); }
@@ -207,7 +210,9 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
   /* #1276: the names WHOLE on a computer too (the phone's rule; the name's rule above, in every grid of the panel): no two-line
      clamp, so a name that needs a third line takes it rather than ending in an ellipsis (none does at 1280 or 1440 on the category
      pages, measured 4 Dec); a row as tall as its tallest tile; the star keeps its place on the picture's corner */
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-grid { align-items: stretch; }
+  /* as many across as hold the longest name whole (--tile), four at most: four from a 400 px panel, three in the 300 px one a window under 938 has; the tag wraps by word */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-grid { --tile: 82px; grid-template-columns: repeat(auto-fill, minmax(max(var(--tile), calc((100% - 36px) / 4)), 1fr)); align-items: stretch; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-needs { white-space: normal; overflow: visible; text-overflow: clip; }
 
   /* the multi-pick add bar at the panel's foot: 68 px, as the board draws it */
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit { box-sizing: border-box; min-height: 68px; gap: 6px; padding: 0 16px 0 10px; background: var(--n-s1); border-top: 1px solid var(--n-line-strong); box-shadow: none; }
@@ -526,6 +531,7 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big >
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-star { position: absolute; right: 8px; top: 8px; z-index: 2; box-sizing: border-box; display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; font-size: 17px; line-height: 1; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-star.on { color: #f2c14e; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-star.hot { box-shadow: 0 0 0 2px #fff; }
+html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-star > .fm-ic { width: 18px; height: 18px; }   /* #1255 EM2: the sheet's star, the typed one's size and a little */
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-no { position: absolute; left: 10px; top: 10px; z-index: 1; padding: 4px 5px 3px; border-radius: 3px; background: rgba(0, 0, 0, .55); color: #fff; font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-bd { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-nm { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 26px; font-weight: 500; line-height: 1; letter-spacing: -.02em; color: var(--n-t1); }

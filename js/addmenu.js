@@ -281,11 +281,11 @@ window.FM = window.FM || {};
            at 24px far better than a dashed box, whose dashes blur into a solid rim at that size.
            🔒 THE RED IS UNTOUCHED AND MUST STAY — "Null being red is good" is his, from queue 416. */
         { label: 'Controller', icon: ico('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M12 9.5v5M9.5 12h5"/>'),
-          desc: 'An invisible handle — parent layers to it, then move it to move them all together.',
+          desc: 'An invisible handle. Parent layers to it, then move it to move them all together.',
           add: function () { FM.addNullLayer && FM.addNullLayer(); if (FM.toast) FM.toast('Controller: an invisible handle. Parent layers to it, then move it to move them all at once.', 4200); } },
         { label: 'Adjustment', icon: ico('<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/>'),
           desc: 'Applies its effects to everything BELOW it, so one grade can cover the whole video.',
-          add: function () { FM.addAdjustmentLayer && FM.addAdjustmentLayer(); if (FM.toast) FM.toast('Adjustment: its effects apply to every layer BELOW it — one grade over the whole video.', 4200); } },
+          add: function () { FM.addAdjustmentLayer && FM.addAdjustmentLayer(); if (FM.toast) FM.toast('Adjustment: its effects apply to every layer BELOW it. One grade over the whole video.', 4200); } },
         // An EMPTY group: grouping used to require selecting two layers first, so there was no way to
         // make the container and then fill it. Drag layers onto it, or parent them to it.
         // "New group", not "Empty group" (queue 412) — his words: "Rename empty group to new group".
@@ -543,7 +543,7 @@ window.FM = window.FM || {};
           // capture that failed, or an imported file whose picture was refused). It was still the old frame with a crossbar, a third
           // Templates icon beside the tab's and Home's ("I just want them to be consistent").
           icon: ico((FM.ICON && FM.ICON.template) || ''),
-          add: async function () { const ok = await FM.templates.insertInto(t.id); if (FM.toast) FM.toast(ok === false ? 'Template data missing \u2014 re-save it from a project' : 'Inserted \u201c' + t.name + '\u201d'); } };   // await the result \u2014 insertInto returns false when the IDB pack was evicted; the toast used to lie
+          add: async function () { const ok = await FM.templates.insertInto(t.id); if (FM.toast) FM.toast(ok === false ? 'Template data missing. Re-save it from a project' : 'Inserted \u201c' + t.name + '\u201d'); } };   // await the result \u2014 insertInto returns false when the IDB pack was evicted; the toast used to lie
       });
       /* AN EMPTY PANEL THAT EXPLAINS ITSELF, NOT A BUTTON THAT POPS A TOAST (queue 651). Ezra, with a
          screenshot of this exact panel: "also log to explain how templates work in here if u have no
@@ -558,7 +558,7 @@ window.FM = window.FM || {};
         /* #1255: the Stacked cards, drawn, as Home's empty Templates tab draws them (was a typed mark) */
         icon: 'template',
         title: 'No templates yet',
-        lines: ['A template is a whole project saved as a starting point \u2014 its layers, effects and timing, ready to drop into whatever you are working on.',
+        lines: ['A template is a whole project saved as a starting point: its layers, effects and timing, ready to drop into whatever you are working on.',
                 'To make one: go to the home screen, open a project\u2019s \u22ef menu and choose Save as template.'] } });
       return out;
     } },
@@ -1870,4 +1870,88 @@ window.FM = window.FM || {};
     // Shift+1..4 → the instant rail: Text / Captions / Sketching / Custom shape.
     instant: function (i) { if (INSTANT[i]) INSTANT[i].add(); },
   };
+})(window.FM);
+
+/* #1288 (hunt MEDIUM; the logger's call, 5 Dec): THE PICTURE KEEPS CLEAR OF THE ADD CARD ON A COMPUTER. Under the look, with nothing
+   chosen, Full's own panel is the detached ADD card (A2r, tools/look/layout/add.css): the inspector's column at the window's foot on
+   the left, rising over the stage to show its tiles. The picture is centred in the whole stage, so at 1280 a wide project's lower
+   left corner lay under the card (about 150 by 210 px of a 16:9 picture, in s70's watch pictures). Here the picture's box as the
+   stylesheet centres it in the whole stage is worked out (the stage's content box, the wrap's own max width and height, the
+   project's shape); when that box would reach under the card, the stage gives the card column's width up on its left
+   (body.a2r-room, and --a2r-room on #stage), so the picture is fitted and centred in the room right of the column. When it would
+   not (a 9:16 picture), nothing moves. With the look off, on a phone, with a layer chosen (the card is not up) or with the card
+   hidden, the room is 0 and the class is off: the stage is today's to the pixel. Decided on the next frame after a change of the
+   window, the look, the card's box, the stage's or the picture's (a project's new shape), and written only when the answer
+   changes, so its own change cannot loop: the answer never reads the room it set. */
+(function (FM) {
+  'use strict';
+  var queued = 0, room = 0;
+  /* a max width or height as the wrap's stylesheet gives it: a percentage of the stage's content box, px, or none */
+  function limit(v, of) {
+    if (!v || v === 'none') return Infinity;
+    var n = parseFloat(v);
+    if (!isFinite(n)) return Infinity;
+    return /%$/.test(v) ? n / 100 * of : n;
+  }
+  /* the ADD card: Full's own PC panel drawn as A2r (js/addmenu.js puts .addmenu--a2r on it only there, never on a menu with its own
+     tab list), at the stage's left */
+  function cardOf(sr) {
+    var p = document.getElementById('inspector-panel');
+    if (!p || !p.querySelector(':scope > #inspector > .addmenu--a2r')) return null;
+    var cr = p.getBoundingClientRect();
+    if (!(cr.width > 0 && cr.height > 0) || cr.left > sr.left + 1) return null;
+    return cr;
+  }
+  function want() {
+    var look = FM.newLook && FM.newLook.on ? FM.newLook.on() : '';
+    if (!look || (window.matchMedia && !window.matchMedia('(min-width: 701px)').matches)) return 0;
+    var stage = document.getElementById('stage'), wrap = document.getElementById('canvas-wrap'), P = FM.scene && FM.scene.project;
+    if (!stage || !wrap || !P || !(P.width > 0 && P.height > 0)) return 0;
+    /* the stage's laid out box: a slide of MO1 (the card's or a panel's, a transform on #main) may be on its first frame right now */
+    var sr = stage.getBoundingClientRect(), main = document.getElementById('main'), mt = main ? getComputedStyle(main).transform : '';
+    var mx = /^matrix\(([^)]+)\)$/.exec(mt || ''), tx = mx ? (parseFloat(mx[1].split(',')[4]) || 0) : 0;
+    sr = { left: sr.left - tx, top: sr.top, width: sr.width, height: sr.height };
+    if (!(sr.width > 0 && sr.height > 0)) return 0;
+    var cr = cardOf(sr);
+    if (!cr) return 0;
+    var ss = getComputedStyle(stage), ws = getComputedStyle(wrap);
+    var pt = parseFloat(ss.paddingTop) || 0, pb = parseFloat(ss.paddingBottom) || 0, pr = parseFloat(ss.paddingRight) || 0;
+    /* the whole stage's content box: clientWidth holds the room's own padding, so the answer is the same with the room on or off */
+    var W = stage.clientWidth - pr, H = stage.clientHeight - pt - pb, a = P.width / P.height;
+    if (!(W > 0 && H > 0)) return 0;
+    var pw = Math.min(limit(ws.maxWidth, W), limit(ws.maxHeight, H) * a, W), ph = pw / a;
+    var x0 = sr.left + stage.clientLeft + (W - pw) / 2, y0 = sr.top + stage.clientTop + pt + (H - ph) / 2;
+    var under = x0 < cr.right - 0.5 && x0 + pw > cr.left + 0.5 && y0 < cr.bottom - 0.5 && y0 + ph > cr.top + 0.5;
+    return under ? Math.max(0, Math.round(cr.right - sr.left - stage.clientLeft)) : 0;
+  }
+  function decide() {
+    queued = 0;
+    var stage = document.getElementById('stage');
+    if (!stage || !document.body) return;
+    var w = want();
+    if (w === room && document.body.classList.contains('a2r-room') === (w > 0)) return;
+    room = w;
+    stage.style.setProperty('--a2r-room', w + 'px');
+    document.body.classList.toggle('a2r-room', w > 0);
+    /* the picture's new box: its backing store, the overlays laid on it and the preview's scale, as a resize of the stage does */
+    try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
+    try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
+    try { if (FM.refreshPreviewScale) FM.refreshPreviewScale(); } catch (e) {}
+  }
+  function soon() { if (!queued) queued = window.requestAnimationFrame ? window.requestAnimationFrame(decide) : setTimeout(decide, 16); }
+  /* NOT HERE: the picture's motion while it stands in the room (a layer chosen, deselected, or a B4r panel opened from the ADD card).
+     Those slides are s70's (js/inspector.js fullSlide, js/fx-browser.js b4rSlide), to be set in their own lines: REQUESTS #1305. */
+  function watch() {
+    window.addEventListener('resize', soon);
+    window.addEventListener('fm-look', soon);
+    if (typeof ResizeObserver !== 'undefined') {
+      var ro = new ResizeObserver(soon);
+      ['inspector-panel', 'stage', 'canvas-wrap'].forEach(function (id) { var el = document.getElementById(id); if (el) ro.observe(el); });
+    }
+    soon();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', watch, { once: true });
+  else watch();
+  /* the suite: decide at once, and the room the stage gives up (px, 0 when none) */
+  FM.a2rRoom = { now: decide, room: function () { return room; } };
 })(window.FM);

@@ -36,13 +36,25 @@ window.FM = window.FM || {};
 
   // One star for every tile builder — the featured carousel had none, so the featured audio
   // effects were unfavouritable for no reason the user could see. (#62)
+  /* #1255 EM2: in the Full editor under the look a tile's star is the EM sheet's drawing, Favourite filled and Not a favourite in its
+     line, as the effects browser's (js/fx-browser.js emStar); with the look off, or in Simple, today's typed star (FM._fullLook) */
+  function emStar(star, on) {
+    if (!(FM._fullLook && FM._fullLook() && FM.drawnIcon)) return;
+    const d = FM.drawnIcon(on ? 'star' : 'starOff');
+    if (!d) return;
+    star.textContent = '';
+    star.appendChild(d);
+    star.setAttribute('data-em', on ? 'star' : 'starOff');
+  }
   function starFor(id, onStarChange) {
     const star = el('span', 'fxb-star' + (isFav(id) ? ' on' : '')); star.textContent = '★';
     star.title = 'Favourite';
+    emStar(star, isFav(id));
     star.addEventListener('click', (e) => {
       e.stopPropagation();
       const on = toggleFav(id);
       star.classList.toggle('on', on);
+      emStar(star, on);
       if (onStarChange) onStarChange();
     });
     return star;
@@ -120,7 +132,7 @@ window.FM = window.FM || {};
     const have = (layer && Array.isArray(layer.audioFx)) ? layer.audioFx.length : 0;
     const n = Math.max(1, need | 0);
     if (have + n <= max) return true;
-    if (FM.toast) FM.toast('A clip holds ' + max + ' audio effects — this one has ' + have + (n === 1 ? ' already' : ', and the paste needs ' + n + ' more'), 2600);
+    if (FM.toast) FM.toast('A clip holds ' + max + ' audio effects. This one has ' + have + (n === 1 ? ' already' : ', and the paste needs ' + n + ' more'), 2600);
     return false;
   };
 
@@ -306,7 +318,7 @@ window.FM = window.FM || {};
       tileEl.classList.remove('afxb-held');
       // the Hear button's own words (js/inspector.js): auditioning a clip the project keeps silent would be a lie about it
       const why = { reversed: 'A reversed clip’s sound is rebuilt on playback, so it cannot be auditioned here',
-                    silent: 'This layer is hidden or muted — there is nothing to hear',
+                    silent: 'This layer is hidden or muted. There is nothing to hear',
                     solo: 'Another layer is soloed, so this one is silent' }[r] || 'Could not start playback for this clip';
       if (FM.toast && by !== 'hover') FM.toast(why, 3000);
       return false;
@@ -420,7 +432,7 @@ window.FM = window.FM || {};
      in the library) the board's My voice drawing. In both looks. */
   function voiceTile(v, onRemoved) {
     const wrap = el('button', 'fxb-tile afxb-voice-tile');
-    wrap.title = v.desc ? v.name + ' — ' + v.desc : v.name;
+    wrap.title = v.desc ? v.name + ': ' + v.desc : v.name;
     wrap.dataset.voice = v.id;
     wrap.appendChild(v.mine ? voicePic(v) : thumb({ category: 'voice', type: v.stack[0] && v.stack[0].type }, v.id));
     wrap.appendChild(el('span', 'fxb-tile-name', v.name));
@@ -466,7 +478,7 @@ window.FM = window.FM || {};
     if (!layer) { FM.audioFxBrowser.close(); return null; }
     const r = FM.audioVoices ? FM.audioVoices.addTo(layer, id) : { ok: false, why: 'unknown' };
     if (!r.ok) {
-      const msg = r.why === 'full' ? 'A clip holds ' + FM.audioVoices.max + ' audio effects — this one has ' + r.have + ', and ' + r.name + ' needs ' + r.need + ' more'
+      const msg = r.why === 'full' ? 'A clip holds ' + FM.audioVoices.max + ' audio effects. This one has ' + r.have + ', and ' + r.name + ' needs ' + r.need + ' more'
         : r.why === 'nosound' ? 'Audio effects only work on a clip with sound' : 'That voice isn’t in this version of the app';
       if (FM.toast) FM.toast(msg, 2600);
       return null;
@@ -513,7 +525,7 @@ window.FM = window.FM || {};
     row.appendChild(name); row.appendChild(ok); row.appendChild(cancel);
     const clip = () => (FM.scene && _layer) ? FM.scene.layers.find(l => l.id === _layer.id) : null;
     const hide = () => { row.classList.add('hidden'); open.classList.remove('hidden'); };
-    const nothingOn = () => { if (FM.toast) FM.toast('This clip has no audio effects on yet — add some, then save them as a voice', 2600); };
+    const nothingOn = () => { if (FM.toast) FM.toast('This clip has no audio effects on yet. Add some, then save them as a voice', 2600); };
     open.addEventListener('click', () => {
       if (!FM.audioVoices.stackOf(clip()).length) { nothingOn(); return; }
       name.value = 'My voice';
@@ -526,7 +538,7 @@ window.FM = window.FM || {};
       const id = FM.audioVoices.save(clip(), nm);
       if (!id) { if (!FM.audioVoices.stackOf(clip()).length) nothingOn(); return; }   // a full disk says so itself (save)
       hide();
-      if (FM.toast) FM.toast('Saved “' + nm.slice(0, 40) + '” — it’s under Your voices', 1800);
+      if (FM.toast) FM.toast('Saved “' + nm.slice(0, 40) + '”. It’s under Your voices', 1800);
       onSaved();
     };
     ok.addEventListener('click', save);
@@ -758,7 +770,7 @@ window.FM = window.FM || {};
     const next = cats[(ci + 1) % cats.length];
     const nav = el('div', 'fxb-catnav afxb-catnav');
     const mkBtn = (label, target, ahead) => {
-      const b = el('button', 'fxb-back afxb-catnav-btn', look ? null : (ahead ? label + ' ›' : '‹ ' + label));
+      const b = el('button', 'fxb-back afxb-catnav-btn', look ? null : (ahead ? label + ' ›' : '‹ ' + label));   // #1282: the arrow held to its word by a no break space (#1279's rule)
       if (look) {   // #1274: the boards' drawn chevrons, before the name going back and after it going on
         const ch = lineIcon(ahead ? 'M9.5 6l6 6-6 6' : 'M14.5 6l-6 6 6 6');
         if (!ahead) b.appendChild(ch);

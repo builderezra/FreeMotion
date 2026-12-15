@@ -12,14 +12,18 @@ window.FM = window.FM || {};
 
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function isPhone() { return window.matchMedia('(max-width: 700px)').matches; }
+  /* #1255 SAK3: under the new look no part of the key is put in the page, the Director's key line included (it is built at boot
+     and kept, hidden, so it is said again when the look changes) */
+  function lookKeyless() { return !!(FM.newLook && FM.newLook.on && FM.newLook.on()); }
+  window.addEventListener('fm-look', function () { if (panelEl && mode === 'compose') setMode('compose'); });
 
   var EXAMPLES = [
-    '30s product reel — three fast cuts, punch-in on the name, upbeat captions',
-    'Elegant event intro — the date slides in, the venue pops, a gold seal spins on',
-    'Bold quote card — big kinetic text on a gradient, slow zoom, energetic',
-    'Calm wellness opener — soft palette, gentle float, fade-up title',
-    'Retro VHS title — neon colours, glitchy slide-in, scanline vibe',
-    'Sale announcement — “50% OFF” pops huge, accent shapes orbit, fast pacing',
+    '30s product reel: three fast cuts, punch-in on the name, upbeat captions',
+    'Elegant event intro: the date slides in, the venue pops, a gold seal spins on',
+    'Bold quote card: big kinetic text on a gradient, slow zoom, energetic',
+    'Calm wellness opener: soft palette, gentle float, fade-up title',
+    'Retro VHS title: neon colours, glitchy slide-in, scanline vibe',
+    'Sale announcement: “50% OFF” pops huge, accent shapes orbit, fast pacing',
   ];
 
   var panelEl, bodyEl, keyForm, compose, progress, promptInput, ringFill, ringText, rowsWrap, doneBar, fields = {};
@@ -32,6 +36,10 @@ window.FM = window.FM || {};
     buildPanel();
     if (FM.aiBudget) FM.aiBudget.onChange(updateRing);
     window.addEventListener('resize', function () { if (!isPhone()) {} });
+    /* #1255 MAD2: the look changed, or the window crossed between a phone and a computer: the panel follows */
+    window.addEventListener('fm-look', mad2Sync);
+    window.addEventListener('resize', mad2Sync);
+    mad2Sync();   // under the look from the start, so the key note never holds the key's letters
   }
 
   /* #1243 F2 — "we don't really need the AI scene button… the AI assistant button should be able to do everything". The Director
@@ -93,7 +101,7 @@ window.FM = window.FM || {};
     promptInput = el('textarea', 'ai-prompt'); promptInput.placeholder = 'Describe the video you want…'; promptInput.rows = 3;
     compose.appendChild(promptInput);
     var exWrap = el('div', 'ai-examples');
-    EXAMPLES.forEach(function (ex) { var c = el('button', 'ai-chip', ex.split(' — ')[0]); c.title = ex; c.addEventListener('click', function () { promptInput.value = ex; promptInput.focus(); }); exWrap.appendChild(c); });
+    EXAMPLES.forEach(function (ex) { var c = el('button', 'ai-chip', ex.split(': ')[0]); c.title = ex; c.addEventListener('click', function () { promptInput.value = ex; promptInput.focus(); }); exWrap.appendChild(c); });
     compose.appendChild(exWrap);
 
     var grid = el('div', 'ai-fields');
@@ -105,7 +113,7 @@ window.FM = window.FM || {};
 
     var polishRow = el('label', 'ai-polish');
     fields.deep = el('input'); fields.deep.type = 'checkbox';
-    polishRow.appendChild(fields.deep); polishRow.appendChild(el('span', null, 'Deep polish (extra critic pass — costs a little more)'));
+    polishRow.appendChild(fields.deep); polishRow.appendChild(el('span', null, 'Deep polish (extra critic pass, costs a little more)'));
     compose.appendChild(polishRow);
 
     var genBtn = el('button', 'ai-btn ai-btn-accent ai-generate');   // #1255: a drawn spark and the words, no emoji
@@ -151,9 +159,15 @@ window.FM = window.FM || {};
     keyForm.classList.toggle('on', m === 'key');
     compose.classList.toggle('on', m === 'compose');
     progress.classList.toggle('on', m === 'running' || m === 'done');
-    if (m === 'compose' && compose._keyNote) {
-      compose._keyNote.textContent = FM.aiKey.has() ? ('Key: ' + FM.aiKey.masked() + ' · change in Settings') : 'No key — using demo/templates · add one in Settings';
+    var mine = m === 'compose' && compose._keyNote && !panelEl.classList.contains('aid-mad2');   // #1255 MAD2 writes its own note (mad2Key): no part of the key
+    if (mine && lookKeyless()) compose._keyNote.textContent = FM.aiKey.has() ? 'Key set · change in Settings' : 'No key yet · add one in Settings';   // #1255 SAK3: no part of the key in the page
+    else if (mine) {
+      compose._keyNote.textContent = FM.aiKey.has() ? ('Key: ' + FM.aiKey.masked() + ' · change in Settings') : 'No key: using demo/templates · add one in Settings';
     }
+    /* #1255 MAD2: the key note never shows the key (mad2Key); on a computer the brief stays beside the build, so Generate rests while one runs */
+    if (m === 'compose') mad2Key();
+    var gen = compose.querySelector('.ai-generate');
+    if (gen) gen.disabled = m === 'running' && panelEl.classList.contains('aid-mad2');
   }
 
   function gatherChips() {
@@ -198,7 +212,7 @@ window.FM = window.FM || {};
   // ---- progress API (called by ai.js) ----
   function reset() {
     rows = {}; rowsWrap.textContent = ''; doneBar.textContent = ''; setMode('running'); updateRing();
-    var cancel = el('button', 'ai-btn ai-cancel', 'Cancel — keep what\'s built');
+    var cancel = el('button', 'ai-btn ai-cancel', 'Cancel and keep what\'s built');
     cancel.addEventListener('click', function () { FM.ai.cancel(); cancel.disabled = true; cancel.textContent = 'Finishing…'; });
     doneBar.appendChild(cancel);
   }
@@ -243,15 +257,17 @@ window.FM = window.FM || {};
 
   function done(info) {
     mode = 'done';
+    { const gen = compose.querySelector('.ai-generate'); if (gen) gen.disabled = false; }   // #1255 MAD2: Generate is free again once the build ends
     doneBar.textContent = '';
-    var msg = info && info.left ? 'Stopped — you opened another project. What was built is kept in “' + info.left + '”.'   // queue 690 (textContent: his project name prints as typed)
-      : info && info.cancelled ? 'Stopped — kept what was built.' : (info && info.template ? 'Template ready — edit anything.' : 'Done! ' + ((info && info.layersAdded) || 0) + ' layers — all editable.');
+    var msg = info && info.left ? 'Stopped. You opened another project. What was built is kept in “' + info.left + '”.'   // queue 690 (textContent: his project name prints as typed)
+      : info && info.cancelled ? 'Stopped. Kept what was built.' : (info && info.template ? 'Template ready. Edit anything.' : 'Done! ' + ((info && info.layersAdded) || 0) + ' layers. All editable.');
     var summary = el('div', 'ai-summary', msg);
+    if (!(info && (info.left || info.cancelled))) summary.classList.add('aid-ok');   // #1255 MAD2: only a finished build wears the drawn check
     doneBar.appendChild(summary);
 
     // refine — tweak the finished scene in plain language (a scoped vision-critic pass)
     var refineWrap = el('div', 'ai-refine');
-    var ri = el('input', 'ai-input ai-refine-input'); ri.type = 'text'; ri.placeholder = 'Refine — e.g. “make the title gold”'; ri.spellcheck = false;
+    var ri = el('input', 'ai-input ai-refine-input'); ri.type = 'text'; ri.placeholder = 'Refine: e.g. “make the title gold”'; ri.spellcheck = false;
     var rb = el('button', 'ai-btn', 'Refine');
     var go = function () {
       var v = ri.value.trim(); if (!v) return;
@@ -289,6 +305,152 @@ window.FM = window.FM || {};
     if (ringText) ringText.textContent = FM.aiBudget ? FM.aiBudget.spentLabel() : '0¢';
   }
 
+  /* ═══ #1255 MAD2, THE BRIEF BOX (1255-PICKS.md 3.17, the AI Director panel row, FINAL: "MAD2 Brief box: one box holds the prompt,
+     with Style, Pacing, Duration, Aspect and Deep polish as pills; rises in the timeline's place; no emoji, no glow"; boards
+     menus2/MAD2-dark-phone and MAD-REC-{light-phone,dark-desk,light-desk}). Under the new look in the Full editor only (FM._fullLook,
+     js/inspector.js: not Simple, and a look on) the panel carries .aid-mad2 and tools/look/layout/ai.css lays it out:
+       · on a phone the prompt and five pills share one box (.aid-box). Style is typed in its own pill; Pacing, Duration and Aspect
+         each open a menu that hangs from the pill on a pointer (FM.contextMenu, D1), the chosen one ticked; Deep polish turns on and
+         off. The examples are one row that scrolls sideways, and the one the prompt holds is the chosen chip. The sheet stands on
+         the transport row's foot, in the timeline's place (--aid-top);
+       · on a computer it is a panel on the left, the brief beside the build (the fields as today's grid, each example with its
+         words under its name), and the canvas and timeline shrink to fit (body.n-aid-left, FM._aiLeft below).
+     Every pill writes today's own field (fields.*), so a build is sent exactly what today's form sends. The key note says only
+     whether a key is in use: never the key, nor any part of it. Nothing in the app opens this panel since #1243 F2 (FM.aiPanel.show
+     does), and Simple never does; with the look off every line of today's panel is as it was. */
+  var AID_CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7.5 10l4.5 4.5 4.5-4.5"/></svg>';
+  var AID_TICK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  var aidBox = null, aidPills = null, aidPill = {}, aidPolish = null;
+  function mad2On() { return !!(FM._fullLook && FM._fullLook()); }
+  function aidMark(cls, markup) { var s = el('span', cls); s.innerHTML = markup; return s; }   // a constant drawing, never data
+  function mad2Build() {
+    if (aidBox) return;
+    aidBox = el('div', 'aid-box');
+    aidPills = el('div', 'aid-pills');
+    aidPills.setAttribute('role', 'group'); aidPills.setAttribute('aria-label', 'Brief');
+    var sw = el('label', 'aid-pill aid-pill-style');
+    var si = el('input', 'aid-style'); si.type = 'text'; si.placeholder = 'Style'; si.size = 5; si.spellcheck = false; si.autocomplete = 'off';
+    si.setAttribute('aria-label', 'Style');
+    si.addEventListener('input', function () { fields.style.value = si.value; promptInput.classList.remove('bad'); mad2Pills(); });
+    sw.appendChild(si); aidPills.appendChild(sw); aidPill.style = si;
+    [['pacing', 'Pacing'], ['duration', 'Duration'], ['aspect', 'Aspect']].forEach(function (p) {
+      var b = el('button', 'aid-pill'); b.type = 'button'; b.setAttribute('data-field', p[0]); b.setAttribute('aria-haspopup', 'menu');
+      b.appendChild(el('span', 'aid-pill-l', p[1])); b.appendChild(el('span', 'aid-pill-v'));
+      b.appendChild(aidMark('aid-chev', AID_CHEV));
+      b.addEventListener('click', function () { mad2Menu(p[0], b); });
+      aidPills.appendChild(b); aidPill[p[0]] = b;
+    });
+    var dp = el('button', 'aid-pill aid-pill-deep', 'Deep polish'); dp.type = 'button';
+    dp.addEventListener('click', function () { fields.deep.checked = !fields.deep.checked; mad2Pills(); });
+    aidPills.appendChild(dp); aidPill.deep = dp;
+    aidBox.appendChild(aidPills);
+    /* on a computer each example is a row: its name, and under it its own words (the part after the name in EXAMPLES) */
+    [].forEach.call(compose.querySelectorAll('.ai-examples > .ai-chip'), function (c) {
+      var at = String(c.title || '').indexOf(': ');   // the first one only: the words may hold another
+      if (at > 0 && !c.querySelector('.aid-ex-d')) c.appendChild(el('span', 'aid-ex-d', c.title.slice(at + 2)));
+    });
+    promptInput.addEventListener('input', function () { if (aidBox && panelEl.classList.contains('aid-mad2')) mad2Pills(); });
+    [].forEach.call(compose.querySelectorAll('.ai-examples > .ai-chip'), function (c) { c.addEventListener('click', function () { if (panelEl.classList.contains('aid-mad2')) mad2Pills(); }); });
+    /* Deep polish on a computer is today's box drawn as a switch, its name alone beside it (the words after it explain, rule 14) */
+    var pr = compose.querySelector('.ai-polish');
+    if (pr) { aidPolish = el('span', 'aid-polish-l', 'Deep polish'); pr.appendChild(aidPolish); }
+  }
+  /* each pill says what its field holds; a field set is the soft chip, Deep polish on and the example in the prompt the chosen chip */
+  function mad2Pills() {
+    if (!aidPills) return;
+    var si = aidPill.style;
+    if (document.activeElement !== si) si.value = fields.style.value;
+    si.size = Math.max(5, si.value.length + 1);
+    si.parentNode.classList.toggle('on', !!fields.style.value.trim());
+    ['pacing', 'duration', 'aspect'].forEach(function (k) {
+      var sel = fields[k], b = aidPill[k], o = sel.options[sel.selectedIndex], v = o ? o.textContent : 'auto';
+      b.querySelector('.aid-pill-v').textContent = v;
+      b.classList.toggle('on', !!sel.value);
+      b.setAttribute('aria-label', b.firstChild.textContent + ': ' + v);
+    });
+    aidPill.deep.classList.toggle('on', !!fields.deep.checked);
+    aidPill.deep.setAttribute('aria-pressed', fields.deep.checked ? 'true' : 'false');
+    var p = promptInput.value;
+    [].forEach.call(compose.querySelectorAll('.ai-examples > .ai-chip'), function (c) {
+      var on = !!p && c.title === p;
+      c.classList.toggle('aid-on', on);
+      c.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  /* a field's choices on a menu that hangs from its pill (D1), opening above it where it fits, the chosen one ticked */
+  function mad2Menu(key, b) {
+    var sel = fields[key];
+    if (!sel || !FM.contextMenu) return;
+    var r = b.getBoundingClientRect();
+    var items = [].map.call(sel.options, function (o) {
+      var on = o.value === sel.value;
+      return { label: o.textContent, iconEl: on ? aidMark('ctx-ic aid-tick', AID_TICK) : el('span', 'ctx-ic'),
+        action: function () { sel.value = o.value; mad2Pills(); if (b.isConnected) b.focus({ preventScroll: true }); } };
+    });
+    FM.contextMenu.show(r.left, r.bottom + 4, items, { from: r, opener: b, up: true });
+  }
+  /* the key note: whether a key is in use, and the door to Settings; never the key or a piece of it */
+  function mad2Key() {
+    var n = compose && compose._keyNote;
+    if (!n || !panelEl.classList.contains('aid-mad2')) return;
+    var s = (FM.aiKey && FM.aiKey.has()) ? 'Key in use' : 'No key';
+    if (!n.firstElementChild || !n.firstElementChild.classList.contains('aid-key-s')) {
+      n.textContent = '';
+      n.appendChild(el('span', 'aid-key-s'));
+      n.appendChild(el('span', 'aid-key-d', ' · '));
+      n.appendChild(el('span', 'aid-key-go', 'Settings'));
+    }
+    if (n.firstElementChild.textContent !== s) n.firstElementChild.textContent = s;
+    n.setAttribute('aria-label', s + ', Settings');
+  }
+  /* on a phone the sheet's top is the transport row's foot: the timeline's place, where it fits; else the sheet line */
+  function mad2Place(on) {
+    if (!on) { panelEl.style.removeProperty('--aid-top'); return; }
+    var line = FM.mobile && FM.mobile.sheetLine ? FM.mobile.sheetLine() : 0;
+    var tr = document.getElementById('transport'), r = tr ? tr.getBoundingClientRect() : null;
+    if (line > 0 && r && r.height > 0 && r.top >= line - 1 && r.bottom <= line + 120 && window.innerHeight - r.bottom >= 200) line = Math.round(r.bottom);
+    if (line > 0) panelEl.style.setProperty('--aid-top', line + 'px'); else panelEl.style.removeProperty('--aid-top');
+  }
+  /* the class follows the editor and the look; parked shut, the panel changes sides without its slide, so it never crosses the screen */
+  function mad2Sync() {
+    if (!panelEl) return;
+    var on = mad2On(), had = panelEl.classList.contains('aid-mad2'), open = panelEl.classList.contains('open');
+    if (on) mad2Build();
+    if (on !== had) {
+      if (!open) panelEl.style.transition = 'none';
+      panelEl.classList.toggle('aid-mad2', on);
+      if (!open) { void panelEl.offsetWidth; panelEl.style.transition = ''; }
+      if (on) { compose.insertBefore(aidBox, compose.firstChild); aidBox.insertBefore(promptInput, aidPills); }
+      else {
+        compose.insertBefore(promptInput, aidBox);
+        if (aidBox.parentNode) aidBox.parentNode.removeChild(aidBox);
+        if (compose._keyNote) compose._keyNote.removeAttribute('aria-label');
+        if (mode === 'compose') setMode(mode);   // today's key note again
+      }
+    }
+    if (on && (on !== had || open)) { mad2Pills(); mad2Key(); }   // (a resize with it shut writes nothing)
+    if (FM._aiLeft) FM._aiLeft('n-aid-left', on && open && !isPhone());
+    mad2Place(on && open && isPhone());
+  }
+
+  /* ═══ #1255 MAD2 and MAC2 ON A COMPUTER: THE PANEL ON THE LEFT, THE CANVAS AND TIMELINE SHRINK TO FIT (the boards' desk pictures,
+     "canvas and timeline shrink to fit"). body.<cls> (n-aid-left for this panel, n-aic-left for Ask & edit, js/ai-chat.js) is on
+     only while that panel is open under the look in the Full editor on a computer; tools/look/layout/ai.css moves #app over by the
+     panel's width, as the effects browser's panel does (body.fxb-b4r-open). The canvas is fitted again in the same step and its
+     pan and zoom put back, as the inspector card's step does (js/inspector.js fullSet). */
+  FM._aiLeft = function (cls, on) {
+    var b = document.body;
+    if (!b || b.classList.contains(cls) === !!on) return;
+    var vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
+    b.classList.toggle(cls, !!on);
+    try { if (FM.pcTransportRoom) FM.pcTransportRoom(); } catch (e) {}
+    try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
+    if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
+    try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
+    try { if (FM.fitBarsTogether) FM.fitBarsTogether(); } catch (e) {}
+    try { if (FM.refreshPreviewScale) FM.refreshPreviewScale(); } catch (e) {}
+  };
+
   // While the pipeline runs, mirror "streaming" rows: add a live cancel control in the done bar.
   /* The door to Settings → AI key. The Director steps aside while Settings is up — they would otherwise stack — and when he
      comes back it shows whichever mode the key now allows. */
@@ -308,11 +470,13 @@ window.FM = window.FM || {};
        on top of each other, you should make it when you open one or the other, the other one closes." */
     if (FM.aiChat && FM.aiChat.isOpen && FM.aiChat.isOpen()) FM.aiChat.hide();
     if (FM.mobile && FM.mobile.isPhone && FM.mobile.isPhone() && FM.mobile.close) FM.mobile.close();
+    mad2Sync();   // #1255 MAD2: parked on the side it opens from before it slides
     panelEl.classList.add('open'); panelEl.inert = false;
     document.body.classList.add('ai-open');
+    mad2Sync();   // #1255 MAD2: the computer's step (FM._aiLeft) and the phone's top (mad2Place)
     if (mode === 'running') {} else setMode(FM.aiKey.has() ? 'compose' : 'key');
   }
-  function hide() { panelEl.classList.remove('open'); panelEl.inert = true; document.body.classList.remove('ai-open'); }   // closed = unreachable (queue 930 review)
+  function hide() { panelEl.classList.remove('open'); panelEl.inert = true; document.body.classList.remove('ai-open'); mad2Sync(); }   // closed = unreachable (queue 930 review); #1255 MAD2: the canvas gets its room back
   function toggle() { panelEl.classList.contains('open') ? hide() : show(); }
 
   FM.aiPanel = { show: show, hide: hide, toggle: toggle, refreshKey: refreshKey, isOpen: function () { return !!(panelEl && panelEl.classList.contains('open')); }, reset: reset, row: row, note: note, criticThumbs: criticThumbs, done: done, error: error,

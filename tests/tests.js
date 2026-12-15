@@ -3356,7 +3356,7 @@
       // and says nothing about why".
       const dead = [].slice.call(document.querySelectorAll('.ps-cat.dis'));
       dead.forEach(function (b2) {
-        if (b2.title.indexOf(' — ') < 0) throw new Error('the disabled tile "' + b2.title + '" does not say why it is disabled (queue 569)');
+        if (b2.title.indexOf(': ') < 0) throw new Error('the disabled tile "' + b2.title + '" does not say why it is disabled (queue 569)');
       });
       document.querySelectorAll('.ps-overlay').forEach(function (o) { o.remove(); });
     } finally {
@@ -34968,6 +34968,720 @@
     return out;
   }
 
+  /* ═══ #1255 SHR2 · SHARE LIVE FROM HOME AND JOIN A FRIEND'S PROJECT IN THE NEW LOOK (his picks HL2 and HJ3, 24 Nov) ═══════════════════
+   * His words: "HL2 is good, but I don't like the text saying they tap it, you're both editing … let's go with start editing together"
+   * (about 12:29), "go with HJ3." (about 12:30), and of the card, "as clean and simple as possible, with no explanations at all" (about
+   * 15:27). js/collab-ui.js U.shareHome puts the Friends block's own drawing in a sheet on a phone or a panel hung from the cog on a
+   * computer, the steps its layout before anything is shared (drawFriendsHL2); drawJoinHJ3 makes Join one sheet, the name and colour
+   * folded into it the first time (tools/look/layout/share.css). Only under the look, over Home or the Full editor. Every test reads
+   * the look off as a CONTROL, and puts the old drawing back to show its probe can fail. No network: nothing here starts sharing, and the
+   * one join tapped carries a code that is refused before anything connects. */
+  const shr1255 = {
+    INK: {
+      cutline: { s1: 'rgb(27, 26, 24)', t1: 'rgb(245, 240, 232)', accent: 'rgb(255, 90, 54)' },
+      light: { s1: 'rgb(255, 252, 246)', t1: 'rgb(30, 26, 21)', accent: 'rgb(198, 60, 27)' },
+    },
+    rect: function (n) { return n.getBoundingClientRect(); },
+    vw: function () { return document.documentElement.clientWidth; },
+    vh: function () { return window.visualViewport ? window.visualViewport.height : window.innerHeight; },
+    /* every box inside ROOT that runs past its left or right edge */
+    out: function (root) {
+      const b = root.getBoundingClientRect();
+      return Array.from(root.querySelectorAll('*')).filter(function (n) { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && (r.left < b.left - 1 || r.right > b.right + 1); });
+    },
+    /* at rest: every entrance brought to its end */
+    rest: async function () {
+      await sleep(300);
+      document.getAnimations().forEach(function (a) { try { const t = a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming() : null; if (t && isFinite(t.endTime)) a.finish(); } catch (e) {} });
+      await sleep(80);
+    },
+    noProfile: function () { try { localStorage.removeItem('fm.profile'); } catch (e) {} },
+    /* every sheet, card and the cog put away */
+    shut: async function () {
+      try { FM.collab.ui.close(); } catch (e) {}
+      try { const d = document.getElementById('canvas-dialog'); if (d && !d.classList.contains('hidden') && FM.closeCanvasDialog) FM.closeCanvasDialog(); } catch (e) {}
+      await sleep(450);
+    },
+    mask: function (s) { return String((s.maskImage && s.maskImage !== 'none') ? s.maskImage : (s.webkitMaskImage || 'none')); },
+    /* HJ3 on a phone (home2/HJ3-dark-phone, HJ-REC-light-phone); every miss goes into BAD, each line starting with WHO */
+    joinPhone: function (c, lk, who, bad) {
+      const H = home1255, ink = shr1255.INK[lk], say = function (s) { bad.push(who + s); };
+      if (!c) { say('no Join card opened'); return; }
+      if (!c.classList.contains('cj-hj3') || !c.classList.contains('cj-sheet')) say('the Join card is not the one sheet (' + c.className + ')');
+      const r = c.getBoundingClientRect(), cs = getComputedStyle(c), vw = shr1255.vw(), vh = shr1255.vh();
+      if (!H.near(r.left, 0, 1) || !H.near(r.right, vw, 1) || !H.near(r.bottom, vh, 1)) say('the sheet is ' + H.px(r) + ', not full width on the bottom of a ' + vw + ' × ' + Math.round(vh) + ' screen');
+      if (cs.borderTopLeftRadius !== '16px' || cs.borderTopRightRadius !== '16px' || cs.borderBottomLeftRadius !== '0px') say('its corners are ' + cs.borderTopLeftRadius + ' over ' + cs.borderBottomLeftRadius + ', not 16 px at the top only');
+      if (cs.backgroundColor !== ink.s1) say('the sheet is ' + cs.backgroundColor + ', not the surface ' + ink.s1);
+      const grab = c.querySelector(':scope > .cj-grab'), gr = grab && grab.getBoundingClientRect();
+      if (!gr || !H.near(gr.width, 36) || !H.near(gr.height, 5)) say('there is no 36 × 5 handle at its top');
+      const head = c.querySelector(':scope > .cj-head'), cancel = head && head.querySelector(':scope > .fm-ask-cancel'), title = head && head.querySelector(':scope > .fm-ask-title');
+      if (!cancel || !title || title.textContent !== 'Join a friend’s project') say('the head does not hold Cancel and the title');
+      else if (!(cancel.getBoundingClientRect().right <= title.getBoundingClientRect().left + 1) || !(head.getBoundingClientRect().height >= 49.5)) say('Cancel is not to the left of the title in a 50 px head');
+      const body = c.querySelector(':scope > .cj-body'), sub = body && body.querySelector(':scope > .collab-sub');
+      if (sub) say('a line telling him what to type is still there: ' + editor1255.q(sub.textContent).slice(0, 60));
+      const code = c.querySelector('.cj-fieldrow > .cj-code'), paste = c.querySelector('.cj-fieldrow > .cj-paste');
+      if (!code || !H.near(code.getBoundingClientRect().height, 48, 1)) say('the field is not 48 px tall');
+      if (!paste || !paste.querySelector('svg') || !H.near(paste.getBoundingClientRect().height, 44, 1)) say('Paste is not a 44 px button with its drawing');
+      const fold = c.querySelector('.cj-fold');
+      if (!fold) { say('there is no What should others see? in the sheet: joining is two steps'); return; }
+      const label = fold.querySelector('.cj-foldt'), av = fold.querySelector('.cj-av'), name = fold.querySelector('.cj-name'), sws = Array.from(fold.querySelectorAll('.cj-sw'));
+      if (!label || label.textContent !== 'What should others see?') say('the step is not headed What should others see?');
+      const ar = av && av.getBoundingClientRect();
+      if (!ar || !H.near(ar.width, 44) || !H.near(ar.height, 44) || !av.querySelector('svg') || getComputedStyle(av).borderTopLeftRadius !== '50%') say('the picture beside the name is not a 44 px round with its drawing');
+      if (!name || !H.near(name.getBoundingClientRect().height, 48, 1) || name.placeholder !== 'Your name') say('the name is not a 48 px field saying Your name');
+      if (sws.length !== 8) say(sws.length + ' colours, not eight');
+      else {
+        const tops = sws.map(function (s) { return s.getBoundingClientRect().top; });
+        if (Math.max.apply(null, tops) - Math.min.apply(null, tops) > 1) say('the eight colours are not on one row');
+        const odd = sws.filter(function (s) { const q = s.getBoundingClientRect(); return q.width < 38 || q.width > 44.5 || !H.near(q.width, q.height, 0.6); });
+        if (odd.length) say(odd.length + ' colour catches are not squares up to 44 px (' + H.px(odd[0].getBoundingClientRect()) + ')');
+        const on = sws.filter(function (s) { return s.getAttribute('aria-pressed') === 'true'; });
+        if (on.length !== 1 || getComputedStyle(on[0]).boxShadow.indexOf(ink.t1) < 0) say('the chosen colour is not one ring in the first ink ' + ink.t1 + ' (' + (on[0] ? getComputedStyle(on[0]).boxShadow : 'none chosen') + ')');
+        const right = sws[7].getBoundingClientRect().right, left = sws[0].getBoundingClientRect().left;
+        if (left < r.left + 15 || right > r.right - 15) say('the colours run past the sheet’s side room');
+      }
+      const go = c.querySelector('.cj-go'), q = go && go.getBoundingClientRect();
+      if (!q || !H.near(q.height, 48, 1) || getComputedStyle(go).backgroundColor !== ink.accent) say('Join is not a 48 px key on the accent');
+      else if (!(q.top >= fold.getBoundingClientRect().bottom - 1)) say('Join is not under the colours');
+      else if (q.width < r.width - 32 - 2) say('Join is ' + Math.round(q.width) + ' px wide, not the sheet’s full width');
+      const o = shr1255.out(c);
+      if (o.length) say(o.length + ' thing(s) stick out of the sheet sideways, the first ' + o[0].className + ' at ' + H.px(o[0].getBoundingClientRect()));
+    },
+    /* HJ3 on a computer (HJ-REC-dark-desk, HJ-REC-light-desk) */
+    joinPc: function (c, lk, who, bad) {
+      const H = home1255, ink = shr1255.INK[lk], say = function (s) { bad.push(who + s); };
+      if (!c) { say('no Join card opened'); return; }
+      if (!c.classList.contains('cj-hj3') || !c.classList.contains('cj-pnl')) say('the Join card is not the panel (' + c.className + ')');
+      const r = c.getBoundingClientRect(), vw = shr1255.vw();
+      if (!H.near(r.width, 520, 1)) say('the panel is ' + Math.round(r.width) + ' px wide, not 520');
+      const dim = c.parentNode ? getComputedStyle(c.parentNode).backgroundColor : '';
+      if (dim !== 'rgba(0, 0, 0, 0)') say('the screen behind the panel is dimmed (' + dim + '): a panel from a button does not dim it');
+      if (getComputedStyle(c).backgroundColor !== ink.s1) say('the panel is ' + getComputedStyle(c).backgroundColor + ', not the surface ' + ink.s1);
+      const b = document.getElementById('hm-profile-btn'), ptr = c.querySelector(':scope > .cj-ptr');
+      if (!b || !b.getClientRects().length) say('setup: Home’s profile button is not on screen');
+      else {
+        const br = b.getBoundingClientRect(), pr = ptr ? ptr.getBoundingClientRect() : null;
+        if (!pr || !pr.width) say('the panel has no pointer');
+        else {
+          if (!H.near(pr.left + pr.width / 2, br.left + br.width / 2, 1)) say('the pointer is at ' + Math.round(pr.left + pr.width / 2) + ', not under the profile button’s middle at ' + Math.round(br.left + br.width / 2));
+          if (!c.classList.contains('cj-up') && !H.near(r.top, br.bottom + 9, 1)) say('the panel hangs at ' + Math.round(r.top) + ', not 9 px under the button at ' + Math.round(br.bottom));
+        }
+      }
+      if (r.left < 11 || r.right > vw - 11) say('the panel runs to the screen’s edge (' + H.px(r) + ')');
+      const head = c.querySelector(':scope > .cj-head');
+      if (!head || !(head.getBoundingClientRect().height >= 59.5) || getComputedStyle(head).borderBottomStyle !== 'solid') say('there is no 60 px head over a hairline');
+      const fold = c.querySelector('.cj-fold');
+      if (!fold) { say('there is no What should others see? in the panel: joining is two steps'); return; }
+      const av = fold.querySelector('.cj-av'), name = fold.querySelector('.cj-name'), sws = Array.from(fold.querySelectorAll('.cj-sw'));
+      if (!av || !H.near(av.getBoundingClientRect().width, 40)) say('the picture beside the name is not 40 px');
+      if (!name || !H.near(name.getBoundingClientRect().height, 44, 1)) say('the name is not a 44 px field');
+      if (sws.length !== 8 || sws.some(function (s) { const q = s.getBoundingClientRect(); return !H.near(q.width, 24) || !H.near(q.height, 24); })) say('the colours are not eight 24 px discs');
+      else if (name) { const nm = name.getBoundingClientRect(); if (sws.some(function (s) { const q = s.getBoundingClientRect(); return Math.abs(q.top + q.height / 2 - (nm.top + nm.height / 2)) > 2; })) say('the colours are not on the name’s row'); }
+      const acts = c.querySelector(':scope > .fm-ask-actions'), cancel = acts && acts.querySelector('.fm-ask-cancel'), go = acts && acts.querySelector('.cj-go');
+      if (!cancel || !go || !(cancel.getBoundingClientRect().right <= go.getBoundingClientRect().left) || !H.near(go.getBoundingClientRect().right, r.right - 20, 1.5) || getComputedStyle(go).backgroundColor !== ink.accent)
+        say('the foot is not Cancel then Join at its right, Join on the accent');
+      const o = shr1255.out(c);
+      if (o.length) say(o.length + ' thing(s) stick out of the panel sideways, the first ' + o[0].className);
+    },
+    /* HL2's steps (the same on a phone and a computer): numbered, the current one vermilion, each holding its control */
+    steps: function (root, lk, who, bad) {
+      const H = home1255, ink = shr1255.INK[lk], say = function (s) { bad.push(who + s); };
+      const lis = Array.from(root.querySelectorAll('.shr-steps > li'));
+      const want = ['Tap Start sharing', 'Send your friend the link', 'Start editing together'];
+      if (lis.length !== 3) { say(lis.length + ' steps, not three'); return; }
+      lis.forEach(function (li, i) {
+        const n = li.querySelector('.shr-n'), l = li.querySelector('.shr-l'), nr = n && n.getBoundingClientRect();
+        if (!n || n.textContent !== String(i + 1) || !H.near(nr.width, 26) || !H.near(nr.height, 26)) say('step ' + (i + 1) + ' has no 26 px number');
+        if (!l || l.textContent !== want[i]) say('step ' + (i + 1) + ' says ' + editor1255.q(l ? l.textContent : '(nothing)') + ', not ' + want[i]);
+      });
+      const ring = getComputedStyle(lis[0].querySelector('.shr-n')).boxShadow;
+      if (!lis[0].classList.contains('shr-cur') || ring.indexOf(ink.accent) < 0) say('the first step is not the current one in vermilion (' + ring + ')');
+      const start = lis[0].querySelector('.shr-c > .cs-start'), cc = lis[0].querySelector('.shr-c');
+      if (!start || !H.near(start.getBoundingClientRect().height, 48, 1) || !H.near(start.getBoundingClientRect().width, cc.getBoundingClientRect().width, 1) || getComputedStyle(start).backgroundColor !== ink.accent)
+        say('Start sharing is not the 48 px vermilion key across step 1');
+      const slots = Array.from(lis[1].querySelectorAll('.shr-slot'));
+      if (slots.map(function (s) { return s.textContent; }).join('|') !== 'Link|Short code' || slots.some(function (s) { return !s.querySelector('svg') || getComputedStyle(s).borderTopStyle !== 'dashed'; }))
+        say('step 2 does not hold the dashed Link and Short code, each with its drawing');
+      const you = lis[2].querySelector('.shr-you'), dot = you && you.querySelector('.shr-dot');
+      if (!you || !dot || !H.near(dot.getBoundingClientRect().width, 28) || you.querySelector('.shr-yname').textContent !== 'You' || !you.querySelector('.shr-setup')) say('step 3 does not hold you, your colour and Set up');
+      const txt = root.textContent;
+      if (new RegExp('[' + String.fromCharCode(0x2014, 0x2013, 0x25be) + ']').test(txt)) say('the card still has a long dash or a typed down arrow in it');
+      const pick = root.querySelector('.shr-side .cs-joinas');
+      if (!pick || !pick.querySelector('svg') || !H.near(pick.getBoundingClientRect().height, 44, 1)) say('New people join as has no 44 px pick with a drawn chevron');
+      const hint = root.querySelector('.shr-side .cs-rowhint');
+      if (!hint || !/notes and reminders/.test(hint.textContent)) say('the privacy line (Q22, kept) is missing');
+      const nav = root.querySelector('.shr-side .cs-joinlink');
+      if (!nav || nav.querySelectorAll('svg').length !== 2 || !(nav.getBoundingClientRect().height >= 55.5)) say('the way in for a friend is not a 56 px row with its two drawings');
+      const shint = root.querySelector('.cs-offrow .cs-shint'), sw = root.querySelector('.cs-offrow .cs-switch'), swr = sw && sw.getBoundingClientRect();
+      if (!shint || shint.textContent !== 'On') say('the switch says ' + editor1255.q(shint ? shint.textContent : '(nothing)') + ', not On');
+      if (!swr || !H.near(swr.width, 51) || !H.near(swr.height, 31) || getComputedStyle(sw).backgroundColor !== ink.accent) say('Work with friends is not the 51 × 31 switch, on in vermilion');
+      const help = root.querySelector('.cs-head > .cs-help'), hs = help && getComputedStyle(help), ha = help && getComputedStyle(help, '::after');
+      if (!help || !H.near(help.getBoundingClientRect().width, 32) || hs.fontSize !== '0px' || shr1255.mask(ha).indexOf('svg') < 0) say('the head has no drawn 32 px ? (the typed sign shows, or nothing is drawn)');
+    },
+    /* HL2 on a phone (home2/HL2-dark-phone, HL-REC-light-phone) */
+    sharePhone: function (root, lk, who, bad) {
+      const H = home1255, ink = shr1255.INK[lk], say = function (s) { bad.push(who + s); };
+      if (!root || !root.classList.contains('shr-sheet')) { say('Share live drew no sheet of its own (' + (root ? root.className : 'none') + ')'); return; }
+      const r = root.getBoundingClientRect(), cs = getComputedStyle(root), vw = shr1255.vw(), vh = shr1255.vh();
+      if (!H.near(r.left, 0, 1) || !H.near(r.right, vw, 1) || !H.near(r.bottom, vh, 1)) say('the sheet is ' + H.px(r) + ', not full width on the bottom of a ' + vw + ' × ' + Math.round(vh) + ' screen');
+      if (cs.borderTopLeftRadius !== '16px' || cs.borderBottomLeftRadius !== '0px' || cs.backgroundColor !== ink.s1) say('the sheet is ' + cs.backgroundColor + ' with ' + cs.borderTopLeftRadius + ' corners, not the surface with 16 px corners at its top');
+      const grab = root.querySelector(':scope > .shr-grab'), gr = grab && grab.getBoundingClientRect();
+      if (!gr || !H.near(gr.width, 36) || !H.near(gr.height, 5)) say('there is no 36 × 5 handle at its top');
+      const title = root.querySelector('.cs-head .fm-ask-title'), st = root.querySelector('.cs-head > .shr-state');
+      if (!title || !/^Share “.+” live$/.test(title.textContent) || getComputedStyle(title).fontSize !== '18px') say('the title is not Share “…” live at 18 px');
+      if (!st || st.textContent !== 'Not sharing') say('the state is not Not sharing');
+      shr1255.steps(root, lk, who, bad);
+      const done = root.querySelector('.cs-foot > .cs-done');
+      if (!done || !H.near(done.getBoundingClientRect().height, 44, 1) || done.getBoundingClientRect().width < r.width - 34) say('Done is not full width and 44 px tall');
+      const o = shr1255.out(root);
+      if (o.length) say(o.length + ' thing(s) stick out of the sheet sideways, the first ' + o[0].className + ' at ' + H.px(o[0].getBoundingClientRect()));
+    },
+    /* HL2 on a computer (HL-REC-dark-desk, HL-REC-light-desk) */
+    sharePc: function (root, lk, who, bad) {
+      const H = home1255, say = function (s) { bad.push(who + s); };
+      if (!root || !root.classList.contains('shr-pnl')) { say('Share live drew no panel of its own (' + (root ? root.className : 'none') + ')'); return; }
+      const r = root.getBoundingClientRect(), vw = shr1255.vw(), vh = shr1255.vh();
+      if (!H.near(r.width, Math.min(820, vw - 24), 1)) say('the panel is ' + Math.round(r.width) + ' px wide, not 820');
+      if (r.left < 11 || r.right > vw - 11 || r.top < 0 || r.bottom > vh + 1) say('the panel is not inside the screen (' + H.px(r) + ')');
+      const cog = document.getElementById('btn-settings'), ptr = root.querySelector(':scope > .shr-ptr');
+      if (cog && cog.getClientRects().length && cog.getBoundingClientRect().width > 0) {
+        const cr = cog.getBoundingClientRect(), pr = ptr ? ptr.getBoundingClientRect() : null, up = root.classList.contains('shr-up');
+        if (!pr || !pr.width || !H.near(pr.left + pr.width / 2, cr.left + cr.width / 2, 1)) say('the pointer is not on the cog’s middle at ' + Math.round(cr.left + cr.width / 2));
+        if (up ? !H.near(r.bottom, cr.top - 9, 1.5) : !H.near(r.top, cr.bottom + 9, 1.5)) say('the panel does not hang 9 px from the cog (' + H.px(r) + ' against ' + H.px(cr) + ')');
+        if (r.left > 12.5 && r.right < vw - 12.5 && !H.near(r.right - (cr.left + cr.width / 2), 126, 1.5)) say('the cog is ' + Math.round(r.right - (cr.left + cr.width / 2)) + ' px in from the panel’s right edge, not the board’s 126');
+        /* the cog is lit above the dim, so a press there lands on it */
+        const hit = document.elementFromPoint(cr.left + cr.width / 2, cr.top + cr.height / 2);
+        if (!hit || !(hit === cog || cog.contains(hit))) say('the cog is under the dim: a press there lands on ' + (hit ? (hit.id || hit.getAttribute('class') || hit.localName) : 'nothing'));
+      } else say('the cog is not on screen, so the panel has nothing to hang from');
+      const head = root.querySelector(':scope > .shr-host > .cs-head');
+      if (!head || !(head.getBoundingClientRect().height >= 71.5) || getComputedStyle(head).borderBottomStyle !== 'solid') say('there is no 72 px head over a hairline');
+      const ol = root.querySelector('.shr-steps'), side = root.querySelector('.shr-side');
+      if (!ol || !H.near(ol.getBoundingClientRect().width, 400, 1) || getComputedStyle(ol).borderRightStyle !== 'solid') say('the steps are not a 400 px column with a hairline at its right');
+      else if (!side || !H.near(side.getBoundingClientRect().left, ol.getBoundingClientRect().right, 1)) say('who joins is not in the column to the right of the steps');
+      shr1255.steps(root, lk, who, bad);
+      const off = root.querySelector(':scope > .shr-host > .cs-offrow'), done = root.querySelector(':scope > .shr-host > .cs-foot > .cs-done');
+      if (!off || off.getBoundingClientRect().right > r.left + 401) say('the switch is not in the left column of the foot');
+      if (!done || !H.near(done.getBoundingClientRect().height, 40, 1) || !H.near(done.getBoundingClientRect().right, r.right - 20, 1.5)) say('Done is not the 40 px key at the right of the foot');
+      else if (off && !H.near(off.getBoundingClientRect().top, done.parentNode.getBoundingClientRect().top, 1)) say('the switch and Done are not on one foot');
+      const o = shr1255.out(root);
+      if (o.length) say(o.length + ' thing(s) stick out of the panel sideways, the first ' + o[0].className);
+    },
+  };
+
+  test('1255 SHR2 · under the new look on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, Join a friend’s project the first time is one sheet on the bottom of the screen: Cancel and the title in its head, the 48 px field with Paste and Scan, What should others see? with the 44 px picture, the name and the eight colours on one row, and Join full width under them, with no line telling him what to type (CONTROL: the look off asks the name in a card of its own first, and the sheet with its name step taken out fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await withLabs921(async function (ui) {
+        shr1255.noProfile();
+        await H.open();
+        for (const size of [[390, 844], [440, 956]]) {
+          await atSize921(size[0], size[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk);
+              await ui.join(); await shr1255.rest();
+              shr1255.joinPhone(document.getElementById('collab-join'), lk, editor1255.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+              await shr1255.shut();
+            }
+            if (size[0] === 390) {
+              /* CONTROL · the look off: the name is asked first, in a card of its own, and no sheet is laid out */
+              await H.setLook('');
+              const p = ui.join(); await sleep(300);
+              const two = !!document.getElementById('collab-profile') && !document.querySelector('#collab-join.cj-hj3');
+              await shr1255.shut(); await p;
+              if (!two) throw new Error('CONTROL: with the look off Join did not ask the name in its own card first');
+              /* CONTROL · the old two steps put back under the look (the name step taken out of the sheet): the probe must fail */
+              await H.setLook('cutline');
+              await ui.join(); await shr1255.rest();
+              const c = document.getElementById('collab-join'), f = c && c.querySelector('.cj-fold'), old = [];
+              if (f) f.parentNode.removeChild(f);
+              shr1255.joinPhone(c, 'cutline', '', old);
+              await shr1255.shut();
+              if (!old.length) throw new Error('CONTROL: with the name step taken out of the sheet the probe finds nothing wrong');
+            }
+          });
+        }
+      });
+    } finally { await shr1255.shut(); await H.restore(was); unlook1255(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 SHR2 · under the new look at 1280 × 800 and 1440 × 900, in Dark and in Light, Join a friend’s project from Home is a 520 px panel hung 9 px under the profile button on its pointer with no dim behind it: a 60 px head, the field with Paste and Scan, the 40 px picture, the 44 px name and eight 24 px colours on one row, and Cancel then Join at its foot; with no profile button to hang from (Settings over Home, the editor) it sits in the middle over the dim (CONTROL: the look off asks the name in a card of its own first, and the old centred card put back fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await withLabs921(async function (ui) {
+        shr1255.noProfile();
+        for (const size of [[1280, 800], [1440, 900]]) {
+          await atSize921(size[0], size[1], async function () {
+            await H.open();
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await sleep(200);
+              await ui.join(); await shr1255.rest();
+              shr1255.joinPc(document.getElementById('collab-join'), lk, editor1255.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+              await shr1255.shut();
+            }
+            if (size[0] === 1280) {
+              await H.setLook('');
+              const p = ui.join(); await sleep(300);
+              const two = !!document.getElementById('collab-profile') && !document.querySelector('#collab-join.cj-hj3');
+              await shr1255.shut(); await p;
+              if (!two) throw new Error('CONTROL: with the look off Join did not ask the name in its own card first');
+              /* CONTROL · the old centred card put back under the look: the probe must fail */
+              await H.setLook('light'); await sleep(200);
+              await ui.join(); await shr1255.rest();
+              const c = document.getElementById('collab-join'), old = [];
+              if (c) c.classList.remove('cj-pnl');
+              await sleep(60);
+              shr1255.joinPc(c, 'light', '', old);
+              await shr1255.shut();
+              if (!old.length) throw new Error('CONTROL: with the old centred card put back the probe finds nothing wrong');
+              /* CONTROL · the panel put 20 px lower than its button: the hang is measured, not assumed */
+              await ui.join(); await shr1255.rest();
+              const c2 = document.getElementById('collab-join'), low = [];
+              if (c2) c2.style.setProperty('--cj-y', Math.round(c2.getBoundingClientRect().top + 20) + 'px');
+              await sleep(60);
+              shr1255.joinPc(c2, 'light', '', low);
+              await shr1255.shut();
+              if (!low.some(function (m) { return m.indexOf('9 px under the button') >= 0; })) throw new Error('CONTROL: with the panel 20 px off its button the probe does not see it (' + low.join(' · ') + ')');
+              /* with no profile button to hang from, the panel sits in the middle over the dim: Settings’ Join row over Home, and the
+                 editor (the cog’s Got an invite) */
+              await H.setLook('cutline'); await sleep(150);
+              const mid = async function (where) {
+                await ui.join(); await shr1255.rest();
+                const cm = document.getElementById('collab-join');
+                const ok = !!cm && cm.classList.contains('cj-pnl') && cm.classList.contains('cj-mid') && getComputedStyle(cm.parentNode).backgroundColor === 'rgba(8, 7, 6, 0.68)';
+                const r = cm ? cm.getBoundingClientRect() : null;
+                await shr1255.shut();
+                if (!ok || !r || Math.abs(r.left + r.width / 2 - shr1255.vw() / 2) > 1.5) bad.push('Dark at 1280: from ' + where + ' Join is not the panel in the middle over the dim' + (r ? ' (' + H.px(r) + ')' : ''));
+              };
+              if (FM.settings && FM.settings.open) {
+                FM.settings.open(); await sleep(400);
+                await mid('Settings over Home');
+                try { FM.settings.close(); } catch (e) {}
+                await sleep(400);
+              }
+              FM.home.close(); await sleep(500);
+              await mid('the editor');
+              await H.open();
+            }
+          });
+        }
+      });
+    } finally { await shr1255.shut(); await H.restore(was); unlook1255(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 SHR2 · under the new look, Join’s first time saves the name and colour picked in the sheet when Join is tapped, and a missing name stops the join with the profile prompt’s own line, before anything is tried, and an invite he was sent comes with its code in the field and his name asked first (CONTROL: the look off asks the name first, and the sheet without its name step saves nothing)', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const profile = function () { try { return JSON.parse(localStorage.getItem('fm.profile') || 'null'); } catch (e) { return null; } };
+    try {
+      await withLabs921(async function (ui) {
+        await atSize921(390, 844, async function () {
+          await H.open();
+          await H.setLook('cutline');
+          shr1255.noProfile();
+          await ui.join(); await shr1255.rest();
+          const c = document.getElementById('collab-join');
+          const name = c && c.querySelector('.cj-name'), go = c && c.querySelector('.cj-go'), code = c && c.querySelector('.cj-code'), status = c && c.querySelector('.cj-status');
+          if (!name || !go || !code || !status) throw new Error('the sheet has no name, Join, field or status line');
+          /* no name: the join is stopped before it starts */
+          code.value = 'not an invite';
+          go.click(); await sleep(150);
+          const err = c.querySelector('.cj-err');
+          if (!err || err.classList.contains('hidden') || err.textContent !== 'Type a name so people know who you are.') throw new Error('Join with no name did not say Type a name so people know who you are. (' + (err ? editor1255.q(err.textContent) : 'no line') + ')');
+          if (profile()) throw new Error('Join with no name saved a profile');
+          if (status.textContent) throw new Error('Join with no name still tried to join: ' + editor1255.q(status.textContent));
+          if (go.disabled) throw new Error('Join with no name was left switched off');
+          /* a name and a colour: saved by the tap, then the join runs and refuses the code before anything connects */
+          const sw = c.querySelectorAll('.cj-sw')[3];
+          sw.click(); await sleep(60);
+          const av = c.querySelector('.cj-av');
+          if (getComputedStyle(av).backgroundColor !== 'rgb(167, 139, 250)') throw new Error('the picture is ' + getComputedStyle(av).backgroundColor + ' after choosing the fourth colour, not rgb(167, 139, 250)');
+          name.value = 'Mia';
+          /* what the join holds at the moment it reads the code (classify runs inside Join's own handler): a copy taken then */
+          const S = FM.collab.signal, d0 = Object.getOwnPropertyDescriptor(S, 'classify'), real = S.classify;
+          let handed = null;
+          S.classify = function () { handed = Object.assign({}, c._hj3Who); return real.apply(this, arguments); };
+          try { go.click(); await sleep(200); } finally { if (d0) Object.defineProperty(S, 'classify', d0); else S.classify = real; }
+          const p = profile();
+          if (!p || p.name !== 'Mia' || p.color !== '#a78bfa') throw new Error('Join did not save Mia in #a78bfa (' + editor1255.q(String(p && p.name)) + ', ' + editor1255.q(String(p && p.color)) + ')');
+          if (!handed) throw new Error('the join never read the code, so what it was handed was not seen');
+          if (handed.name !== 'Mia' || handed.color !== '#a78bfa' || !handed.mk) throw new Error('the join was handed ' + editor1255.q(String(handed.name)) + ' in ' + editor1255.q(String(handed.color)) + ' when it ran, not the profile the tap saved');
+          if (status.textContent !== 'That doesn’t look like a link, a short code or a swap code.') throw new Error('the join did not run on to refuse the code: ' + editor1255.q(status.textContent));
+          await shr1255.shut();
+          /* an invite he was sent, the first time: the sheet comes with the code in its field and his name to fill in first */
+          shr1255.noProfile();
+          let pj0 = null;
+          try { pj0 = localStorage.getItem('fm.pendingJoin'); } catch (e) {}
+          try {
+            const code0 = FM.collab.signal.newRoomCode();
+            localStorage.setItem('fm.pendingJoin', JSON.stringify({ at: Date.now(), c: code0 }));
+            await ui.resumePendingJoin({ again: true, here: true }); await shr1255.rest();
+            const cp = document.getElementById('collab-join'), nm = cp && cp.querySelector('.cj-name'), cd = cp && cp.querySelector('.cj-code');
+            if (!cp || !cp.classList.contains('cj-hj3') || !nm) throw new Error('an invite sent the first time did not open the one sheet with its name step');
+            if (!cd || FM.collab.signal.normRoomCode(cd.value) !== FM.collab.signal.normRoomCode(code0)) throw new Error('the invite’s code is not in the field');
+            if (document.activeElement !== nm) throw new Error('with the invite in the field the name is not the one asked first (focus is on ' + (document.activeElement ? (document.activeElement.className || document.activeElement.localName) : 'nothing') + ')');
+            await shr1255.shut();
+          } finally { try { if (pj0 === null) localStorage.removeItem('fm.pendingJoin'); else localStorage.setItem('fm.pendingJoin', pj0); } catch (e) {} }
+          /* CONTROL · the sheet with its name step taken out (the old two steps): the tap saves nothing */
+          shr1255.noProfile();
+          await ui.join(); await shr1255.rest();
+          const c2 = document.getElementById('collab-join'), f2 = c2 && c2.querySelector('.cj-fold');
+          if (!f2) throw new Error('setup: the second sheet has no name step to take out');
+          f2.parentNode.removeChild(f2);
+          c2.querySelector('.cj-code').value = 'not an invite';
+          c2.querySelector('.cj-go').click(); await sleep(200);
+          const p2 = profile();
+          await shr1255.shut();
+          if (p2) throw new Error('CONTROL: with the name step taken out a profile was still saved, so the probe cannot tell');
+          /* CONTROL · the look off asks first */
+          await H.setLook('');
+          const pr = ui.join(); await sleep(300);
+          const two = !!document.getElementById('collab-profile') && !document.querySelector('#collab-join .cj-fold');
+          await shr1255.shut(); await pr;
+          if (!two) throw new Error('CONTROL: with the look off Join did not ask the name in its own card first');
+        });
+      });
+    } finally { await shr1255.shut(); await H.restore(was); unlook1255(); }
+  });
+
+  test('1255 SHR2 · under the new look in the Full editor on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, Share live is a sheet of its own on the bottom of the screen and not shared yet the steps are its layout: 1 Tap Start sharing over the vermilion key, 2 Send your friend the link over the dashed Link, QR and Short code, 3 Start editing together over you, then who joins with the privacy line, the way in for a friend, the switch and Done, with the ? drawn and no dash (CONTROL: the look off opens the cog’s Friends block, and the cog’s own drawing fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, bad = [], was = await E.enter();
+    try {
+      await withLabs921(async function (ui) {
+        if (!ui.shareHome) throw new Error('FM.collab.ui.shareHome is missing');
+        for (const size of [[390, 844], [440, 956]]) {
+          await atSize921(size[0], size[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk);
+              await ui.shareHome(); await shr1255.rest();
+              shr1255.sharePhone(document.getElementById('shr-hl2'), lk, E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+              await shr1255.shut();
+              if (document.getElementById('shr-hl2')) bad.push(E.who(lk) + ': the sheet stayed in the page after it closed');
+            }
+            if (size[0] === 390) {
+              /* CONTROL · the look off: Share live opens the cog's Friends block, as before */
+              await home1255.setLook('');
+              await ui.shareHome(); await shr1255.rest();
+              const d = document.getElementById('canvas-dialog');
+              const cog = !!d && !d.classList.contains('hidden') && d.classList.contains('cv-fr-big') && !document.getElementById('shr-hl2');
+              await shr1255.shut();
+              if (!cog) throw new Error('CONTROL: with the look off Share live did not open the cog’s Friends block');
+              /* CONTROL · the cog's own drawing under the look (the old card, and Q14's page is not built): the probe must fail */
+              await home1255.setLook('cutline');
+              FM.openCanvasDialog({ block: 'friends' }); await shr1255.rest();
+              const old = [];
+              shr1255.sharePhone(document.getElementById('cv-friends'), 'cutline', '', old);
+              shr1255.steps(document.getElementById('cv-friends'), 'cutline', '', old);
+              await shr1255.shut();
+              if (!old.length) throw new Error('CONTROL: the cog’s own Friends drawing passes the probe');
+              /* CONTROL · the sheet lifted 20 px off the bottom: its place is measured, not assumed */
+              await ui.shareHome(); await shr1255.rest();
+              const sh = document.getElementById('shr-hl2'), lifted = [];
+              if (sh) sh.style.bottom = '20px';
+              await sleep(60);
+              shr1255.sharePhone(sh, 'cutline', '', lifted);
+              await shr1255.shut();
+              if (!lifted.some(function (m) { return m.indexOf('not full width on the bottom') >= 0; })) throw new Error('CONTROL: with the sheet 20 px off the bottom the probe does not see it (' + lifted.join(' · ') + ')');
+            }
+          });
+        }
+      });
+    } finally { await shr1255.shut(); await E.leave(was); unlook1255(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 SHR2 · under the new look in the Full editor at 1280 × 800 and 1440 × 900, in Dark and in Light, Share live is one 820 px panel hung 9 px from the cog on its pointer: a 72 px head, the steps in a 400 px column with who joins to its right, and the switch and Done on one foot, and the cog pressed again closes it (CONTROL: the look off opens the cog’s Friends block, and the cog’s own drawing fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, bad = [], was = await E.enter();
+    try {
+      await withLabs921(async function (ui) {
+        for (const size of [[1280, 800], [1440, 900]]) {
+          await atSize921(size[0], size[1], async function () {
+            if (FM.pcTransportLayout) FM.pcTransportLayout();
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk); await sleep(150);
+              await ui.shareHome(); await shr1255.rest();
+              shr1255.sharePc(document.getElementById('shr-hl2'), lk, E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+              /* the cog pressed again closes the panel hung from it, and does not open its own menu over it */
+              const cog = document.getElementById('btn-settings'), dlg = document.getElementById('canvas-dialog');
+              if (cog && cog.getClientRects().length && document.getElementById('shr-hl2')) {
+                cog.click(); await sleep(300);
+                if (document.getElementById('shr-hl2')) bad.push(E.who(lk) + ' at ' + size[0] + ': the cog pressed again left the panel up');
+                if (dlg && !dlg.classList.contains('hidden')) bad.push(E.who(lk) + ' at ' + size[0] + ': the cog pressed again opened its own menu');
+              }
+              await shr1255.shut();
+            }
+            if (size[0] === 1280) {
+              await home1255.setLook('');
+              await ui.shareHome(); await shr1255.rest();
+              const d = document.getElementById('canvas-dialog');
+              const cog = !!d && !d.classList.contains('hidden') && d.classList.contains('cv-fr-big') && !document.getElementById('shr-hl2');
+              await shr1255.shut();
+              if (!cog) throw new Error('CONTROL: with the look off Share live did not open the cog’s Friends block');
+              await home1255.setLook('light'); await sleep(150);
+              FM.openCanvasDialog({ block: 'friends' }); await shr1255.rest();
+              const old = [];
+              shr1255.sharePc(document.getElementById('cv-friends'), 'light', '', old);
+              shr1255.steps(document.getElementById('cv-friends'), 'light', '', old);
+              await shr1255.shut();
+              if (!old.length) throw new Error('CONTROL: the cog’s own Friends drawing passes the probe');
+              /* CONTROL · the panel moved 20 px along, its pointer with it: the hang is measured, not assumed */
+              await ui.shareHome(); await shr1255.rest();
+              const pn = document.getElementById('shr-hl2'), moved = [];
+              if (pn) pn.style.setProperty('--shr-x', Math.round(pn.getBoundingClientRect().left + 20) + 'px');
+              await sleep(60);
+              shr1255.sharePc(pn, 'light', '', moved);
+              await shr1255.shut();
+              if (!moved.some(function (m) { return m.indexOf('the pointer is not on the cog') >= 0; })) throw new Error('CONTROL: with the panel 20 px along the probe does not see its pointer off the cog (' + moved.join(' · ') + ')');
+            }
+          });
+        }
+      });
+    } finally { await shr1255.shut(); await E.leave(was); unlook1255(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 SHR2 · under the new look, Share live’s sheet keeps the block’s ways: its ? opens lesson 17 in the sheet with a drawn back arrow, a role picked for new people redraws it, Got an invite closes it and opens Join as the one sheet, Escape, the cog opening and Done each close it and let the block go, the look turned off takes it away, and nothing is armed (CONTROL: with the look off Share live opens the cog’s block and no sheet, so the probe fails at its first step)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, was = await E.enter();
+    /* every way out of the sheet, read on whatever Share live opened; returns what went wrong */
+    const ways = async function (ui) {
+      const bad = [];
+      const sheet = function () { return document.getElementById('shr-hl2'); };
+      await ui.shareHome(); await shr1255.rest();
+      if (!sheet()) return ['Share live opened no sheet of its own'];
+      const q = sheet().querySelector('.cs-head > .cs-help');
+      if (!q) return ['the sheet’s head has no ?'];
+      q.click(); await sleep(200);
+      const back = sheet() && sheet().querySelector('.cs-backbtn');
+      if (!sheet() || !sheet().querySelector('.cs-helpbody') || !back) bad.push('the ? did not open the lesson in the sheet');
+      else {
+        if (getComputedStyle(back).fontSize !== '0px' || shr1255.mask(getComputedStyle(back, '::after')).indexOf('svg') < 0) bad.push('the back arrow is the typed sign, not drawn');
+        back.click(); await sleep(150);
+        if (!sheet() || !sheet().querySelector('.shr-steps')) bad.push('back did not bring the steps again');
+      }
+      /* the role picked before anything is shared redraws the sheet: the block's own redraws reach it */
+      const pick = sheet() && sheet().querySelector('.shr-side .cs-joinas');
+      if (!pick) bad.push('no New people join as pick');
+      else {
+        pick.click(); await sleep(200);
+        const item = Array.from(document.querySelectorAll('#ctx-menu .ctx-item')).filter(function (n) { return /^Viewer/.test(n.textContent); })[0];
+        if (!item) bad.push('the pick opened no menu with Viewer in it');
+        else {
+          item.click(); await sleep(250);
+          const now = sheet() && sheet().querySelector('.shr-side .cs-joinas');
+          if (!now || !/^Viewer/.test(now.textContent)) bad.push('choosing Viewer did not redraw the sheet (it says ' + editor1255.q(now ? now.textContent : 'nothing') + ')');
+        }
+      }
+      /* a class touched on the hidden cog does not close the sheet: nothing watches the cog for it */
+      const dlg = document.getElementById('canvas-dialog');
+      if (dlg && sheet()) {
+        dlg.classList.add('shr-probe'); dlg.classList.remove('shr-probe'); await sleep(150);
+        if (!sheet()) bad.push('a class touched on the hidden cog closed the sheet');
+      }
+      const nav = sheet() && sheet().querySelector('.shr-side .cs-joinlink');
+      if (!nav) bad.push('no Got an invite row');
+      else {
+        nav.click(); await sleep(500);
+        if (sheet()) bad.push('Got an invite left the sheet up');
+        if (!document.querySelector('#collab-join.cj-hj3')) bad.push('Got an invite did not open Join as the one sheet');
+        await shr1255.shut();
+      }
+      await ui.shareHome(); await shr1255.rest();
+      (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); await sleep(500);   // from where a key would come
+      if (sheet()) bad.push('Escape left the sheet up');
+      /* the cog opening lets the block go, and the sheet goes with it rather than staying up empty */
+      await ui.shareHome(); await shr1255.rest();
+      if (sheet()) {
+        FM.openCanvasDialog({ block: 'none' }); await sleep(500);
+        if (sheet()) bad.push('the cog opening left the sheet up');
+        await shr1255.shut();
+      }
+      await ui.shareHome(); await shr1255.rest();
+      const host = sheet() && sheet().querySelector('.shr-host');
+      const done = sheet() && sheet().querySelector('.cs-foot > .cs-done');
+      if (!done) bad.push('no Done');
+      else {
+        done.click(); await sleep(500);
+        if (sheet()) bad.push('Done left the sheet up');
+        if (host && host.childNodes.length) bad.push('the block was not let go (its host still holds ' + host.childNodes.length + ' node(s))');
+      }
+      if (FM.collab.session) bad.push('something was armed: a session is live');
+      return bad;
+    };
+    try {
+      await withLabs921(async function (ui) {
+        await atSize921(390, 844, async function () {
+          for (const lk of ['cutline', 'light']) {
+            await home1255.setLook(lk);
+            const bad = await ways(ui);
+            if (bad.length) throw new Error(E.who(lk) + ': ' + bad.join(' · '));
+          }
+          /* the look turned off while the sheet is up takes the sheet away with its rules */
+          await ui.shareHome(); await shr1255.rest();
+          if (!document.getElementById('shr-hl2')) throw new Error('setup: the sheet did not open again');
+          await home1255.setLook(''); await sleep(500);
+          if (document.getElementById('shr-hl2')) throw new Error('the look turned off left the sheet up without its rules');
+          await shr1255.shut();
+          /* CONTROL · the look off: the block stays in the cog, so the same probe fails at its first step */
+          await home1255.setLook('');
+          const off = await ways(ui);
+          await shr1255.shut();
+          if (!off.length) throw new Error('CONTROL: with the look off the probe still found Share live’s own sheet');
+          if (FM.collab.session) throw new Error('CONTROL: opening the cog’s block armed a session');
+        });
+      });
+    } finally { await shr1255.shut(); await E.leave(was); unlook1255(); }
+  });
+
+  test('1255 SHR2 · in the Simple editor under the new look, Share live and Join keep today’s drawing: Share live opens the cog’s Friends block and Join asks the name first in a card of its own (CONTROL: the same calls in the Full editor give the sheet and the one sheet, so the probe can tell)', { item: '1255', budgetMs: 90000 }, async function () {
+    const was = await editor1255.enter();      // the Full editor with Home put away: over Home there is no Share live to open
+    const read = async function (ui) {
+      const out = {};
+      await ui.shareHome(); await shr1255.rest();
+      const d = document.getElementById('canvas-dialog');
+      out.sheet = !!document.getElementById('shr-hl2');
+      out.cog = !!d && !d.classList.contains('hidden') && d.classList.contains('cv-fr-big');
+      await shr1255.shut();
+      shr1255.noProfile();
+      const p = ui.join(); await sleep(300);
+      out.prompt = !!document.getElementById('collab-profile');
+      out.one = !!document.querySelector('#collab-join.cj-hj3');
+      await shr1255.shut(); await p;
+      return out;
+    };
+    try {
+      await withLabs921(async function (ui) {
+        await atPhoneWidth(async function () {
+          await home1255.setLook('cutline');
+          const simple = await s4InSimple(async function () { return read(ui); });
+          if (simple.sheet || !simple.cog) throw new Error('in the Simple editor Share live drew ' + (simple.sheet ? 'its own sheet' : 'nothing') + ', not the cog’s Friends block');
+          if (!simple.prompt || simple.one) throw new Error('in the Simple editor Join did not ask the name first in its own card');
+          /* CONTROL · the Full editor under the same look */
+          const full = await read(ui);
+          if (!full.sheet || full.cog || full.prompt || !full.one) throw new Error('CONTROL: in the Full editor the calls did not give the sheet and the one sheet, so the probe cannot tell');
+        }, 390);
+      });
+    } finally { await shr1255.shut(); await editor1255.leave(was); unlook1255(); }
+  });
+
+  test('1255 SHR2 · under the new look on a 390 × 844 phone, Home’s Share live on a project opens it and then Share live’s own sheet over the Full editor, with Home put away (CONTROL: the look off opens the cog’s Friends block, and with the sheet’s door taken away the same menu item opens the cog)', { item: '1255', budgetMs: 90000 }, async function () {
+    const H = home1255, was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    const ui = FM.collab && FM.collab.ui;
+    if (!ui || !ui.shareHome) throw new Error('FM.collab.ui.shareHome is missing');
+    /* the ⋯ items of the project open in this tab, read off its card as Home draws it under the look */
+    const item = function () {
+      const id = FM.storage.openProjectId(), rec = (FM.projects.list() || []).filter(function (p) { return p.id === id; })[0];
+      if (!rec) throw new Error('setup: no project is open in this tab');
+      const card = FM.home._projectCard(rec), side = card && card._fmSide;
+      const list = !side ? [] : (typeof side.items === 'function' ? side.items() : (side.items || []));   // Home builds them when the menu opens
+      const it = list.filter(function (x) { return x && x.label === 'Share live…'; })[0];
+      if (!it) throw new Error('setup: the open project’s menu has no Share live… (' + (side ? list.map(function (x) { return x && x.label; }).join(', ') : 'no menu') + ')');
+      return it;
+    };
+    const run = async function (it) {
+      await H.open();
+      await it.action(); await sleep(900); await shr1255.rest();
+      const d = document.getElementById('canvas-dialog');
+      return { sheet: !!document.getElementById('shr-hl2'), cog: !!d && !d.classList.contains('hidden') && d.classList.contains('cv-fr-big'), home: FM.home.isOpen() };
+    };
+    try {
+      await withLabs921(async function () {
+        await atSize921(390, 844, async function () {
+          await H.setLook('cutline');
+          await H.open();
+          const it = item();
+          const on = await run(it);
+          await shr1255.shut();
+          if (!on.sheet || on.cog || on.home) throw new Error('Home’s Share live gave ' + (on.sheet ? 'the sheet' : 'no sheet') + (on.cog ? ' and the cog' : '') + (on.home ? ' with Home still up' : ''));
+          /* CONTROL · the sheet's door taken away, as before this lane: the same item opens the cog */
+          const door = ui.shareHome;
+          ui.shareHome = undefined;
+          let off = null;
+          try { off = await run(it); } finally { ui.shareHome = door; }
+          await shr1255.shut();
+          if (off.sheet || !off.cog) throw new Error('CONTROL: with the sheet’s door taken away the item did not open the cog');
+          /* CONTROL · the look off (the item is read under the look; it asks again when it runs) */
+          await H.open();
+          const it2 = item();
+          await H.setLook('');
+          const lo = await run(it2);
+          await shr1255.shut();
+          if (lo.sheet || !lo.cog) throw new Error('CONTROL: with the look off Home’s Share live did not open the cog’s Friends block');
+        });
+      });
+    } finally { await shr1255.shut(); await H.restore(was); unlook1255(); }
+  });
+
+  test('1255 SHR2 · under the new look on a 390 × 844 phone, in Dark and in Light, once sharing is live Share live’s sheet keeps the steps as its layout: Live in its head, step 1 done with its drawn tick, the invite under 2 with its label said once, the people under 3 with a long name whole on two lines, one step current, and Stop sharing in its rose outline beside Done at its foot (CONTROL: the look off draws the block in the cog with no sheet, and the name cut with an ellipsis fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, was = await E.enter(), bad = [];
+    const LONG = 'Alexandra Montgomery Fitzwilliam';   // 32 characters, the most a name may have
+    const ROSE = { cutline: 'rgb(255, 92, 122)', light: 'rgb(184, 40, 74)' };
+    const probe = function (root, lk, who, into) {
+      const say = function (s) { into.push(who + s); };
+      if (!root) { say('Share live drew no sheet of its own'); return; }
+      const st = root.querySelector('.cs-head > .cs-state');
+      if (!st || !/^Live/.test(st.textContent)) say('the head does not say Live (' + editor1255.q(st ? st.textContent : 'nothing') + ')');
+      const lis = Array.from(root.querySelectorAll('.shr-steps > li'));
+      if (lis.length !== 3 || !lis[0].classList.contains('shr-done') || !lis[0].querySelector('.shr-n > svg')) say('the steps are not the layout once live (step 1 done with its drawn tick)');
+      else {
+        if (!lis[1].querySelector('.shr-c > .cs-invite')) say('step 2 does not hold the invite');
+        if (!lis[2].querySelector('.shr-c > .cs-people')) say('step 3 does not hold the people');
+        if (lis.filter(function (li) { return li.classList.contains('shr-cur'); }).length !== 1) say('not exactly one step is the current one');
+      }
+      const said = Array.from(root.querySelectorAll('*')).filter(function (k) { return !k.children.length && k.textContent === 'Send your friend the link'; }).length;
+      if (said !== 1) say('Send your friend the link is said ' + said + ' times, not once');
+      const typed = Array.from(root.querySelectorAll('.cs-people .cs-role')).filter(function (b) { return b.textContent.indexOf(String.fromCharCode(0x25be)) >= 0 || !b.querySelector('svg'); });
+      if (typed.length) say(typed.length + ' role button(s) in the people still show the typed down arrow, not the drawn one');
+      const nm = Array.from(root.querySelectorAll('.cs-pname')).filter(function (n) { return n.textContent === LONG; })[0];
+      if (!nm) say('the person who joined is not in the sheet');
+      else if (nm.scrollWidth > nm.clientWidth + 1 || getComputedStyle(nm).textOverflow === 'ellipsis') say('the name is cut (' + nm.scrollWidth + ' px of it in ' + nm.clientWidth + ')');
+      const stop = root.querySelector('.cs-foot > .cs-stop'), done = root.querySelector('.cs-foot > .cs-done');
+      if (!stop || !done) say('the foot has no Stop sharing and Done');
+      else if (getComputedStyle(stop).color !== ROSE[lk] || getComputedStyle(stop).boxShadow.indexOf(ROSE[lk]) < 0) say('Stop sharing is not in its rose outline (' + getComputedStyle(stop).color + ')');
+      const o = shr1255.out(root);
+      if (o.length) say(o.length + ' thing(s) stick out of the sheet sideways, the first ' + o[0].className);
+    };
+    try {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          ctx.S.host.join('mx', { role: 'editor', name: LONG, color: '#ff9f43' });
+          await atSize921(390, 844, async function () {
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk);
+              await ui.shareHome(); await shr1255.rest();
+              probe(document.getElementById('shr-hl2'), lk, E.who(lk) + ': ', bad);
+              await shr1255.shut();
+            }
+            /* with Swap codes only on there is no link to send: step 2 says the swap is the way in */
+            const co0 = FM.settings.get('collabCodesOnly');
+            try {
+              await ui.shareHome(); await shr1255.rest();
+              FM.settings.set('collabCodesOnly', true); await sleep(400);
+              const two = document.querySelector('#shr-hl2 .shr-steps > li:nth-child(2)');
+              const lab = two && two.querySelector('.shr-l');
+              if (!two || !two.querySelector('.cs-invite-off') || !lab || lab.textContent !== 'Swap codes with your friend') bad.push('with Swap codes only on, step 2 says ' + editor1255.q(lab ? lab.textContent : '(no step)') + ', not Swap codes with your friend');
+            } finally { FM.settings.set('collabCodesOnly', !!co0); await sleep(200); await shr1255.shut(); }
+            /* CONTROL · the look off: the cog's block holds the live drawing, and there is no sheet */
+            await home1255.setLook('');
+            await ui.shareHome(); await shr1255.rest();
+            const inCog = !!document.querySelector('#cv-fr-body .cs-pname') && !document.getElementById('shr-hl2');
+            await shr1255.shut();
+            if (!inCog) throw new Error('CONTROL: with the look off the live drawing is not in the cog’s block');
+            /* CONTROL · the name cut with an ellipsis, as it is drawn elsewhere: the probe must see it */
+            await home1255.setLook('cutline');
+            await ui.shareHome(); await shr1255.rest();
+            const st = document.createElement('style'), cut = [];
+            st.textContent = '#shr-hl2 .cs-pname { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }';
+            document.head.appendChild(st);
+            try { await sleep(60); probe(document.getElementById('shr-hl2'), 'cutline', '', cut); } finally { st.remove(); }
+            await shr1255.shut();
+            if (!cut.some(function (m) { return m.indexOf('the name is cut') >= 0; })) throw new Error('CONTROL: with the name cut with an ellipsis the probe does not see it (' + cut.join(' · ') + ')');
+          });
+        });
+      });
+    } finally { await shr1255.shut(); await E.leave(was); unlook1255(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
   test('921 S3 a name full of HTML is printed, never parsed — in the people list and in the knock card', { item: '921', budgetMs: 120000 }, async function () {
     /* Under 32 characters ON PURPOSE: §14.9 clamps a peer name to FM.collab.LIMITS.NAME, so a longer
        fixture would come back truncated and this test would be measuring the clamp instead of the
@@ -38945,7 +39659,7 @@
         /* §22: silent past six seconds is offline, and Follow says so as it stops. */
         k.step(3000); C.presence.tick();
         if (C.presence.following()) throw new Error('Sam has been silent for 6.5 s (§22: offline) and Follow is still on');
-        if (!toasts.some(function (t) { return /Stopped watching along — Sam Lee went offline/.test(t); })) throw new Error('Follow ended without a word — toasts: ' + JSON.stringify(toasts));
+        if (!toasts.some(function (t) { return /Stopped watching along: Sam Lee went offline/.test(t); })) throw new Error('Follow ended without a word — toasts: ' + JSON.stringify(toasts));
         const b = document.getElementById('collab-banner');
         if (b && /Following/.test(b.textContent)) throw new Error('Follow ended and the banner still says ' + JSON.stringify(b.textContent));
       } finally { FM.setTime = realSet; FM.toast = realToast; C.presence.unfollow(); if (FM.playing) FM.pause(); }
@@ -39014,7 +39728,7 @@
         if (g.G.online !== false) throw new Error('CONTROL: the guest did not go offline');
         k.step(100); C.presence.tick(); C.presence._draw();
         if (C.presence.following()) throw new Error('the live link dropped and Follow is still obeying the owner’s last frame');
-        if (!toasts.some(function (t) { return /Stopped watching along — the live link dropped/.test(t); })) throw new Error('Follow ended without saying why — toasts: ' + JSON.stringify(toasts));
+        if (!toasts.some(function (t) { return /Stopped watching along: the live link dropped/.test(t); })) throw new Error('Follow ended without saying why — toasts: ' + JSON.stringify(toasts));
         if (document.querySelector('#tl-tracks .clip[data-id="' + tid + '"] .peer-lock')) throw new Error('offline, the lock from the last roster is still painted on Title — a lock nobody behind it is holding');
         toasts.length = 0;
         FM.textEdit.start(tid);
@@ -39357,7 +40071,7 @@
           gs.send('ctl', rosterMsg921([]));
           k.step(100); C.presence.tick();
           if (C.presence.following()) throw new Error('CONTROL: Sam left and Follow is still on');
-          if (!toasts.some(function (t) { return /Stopped watching along — Sam Lee left/.test(t); })) throw new Error('Sam left and Follow simply stopped — the banner vanished without a word: ' + JSON.stringify(toasts));
+          if (!toasts.some(function (t) { return /Stopped watching along: Sam Lee left/.test(t); })) throw new Error('Sam left and Follow simply stopped — the banner vanished without a word: ' + JSON.stringify(toasts));
           /* 2. A Follow on somebody who left while the panel was open. */
           const kai = { mid: 'm9', name: 'Kai', color: '#a78bfa', role: 'editor', st: 'here', ls: null };
           gs.send('ctl', rosterMsg921([kai]));
@@ -40674,10 +41388,10 @@
           await ui.join();
           document.querySelector('.cj-code').value = S.inviteLink(inv);
           document.querySelector('.cj-go').click();
-          const st = await until921S6('the Join sheet to say what went wrong', function () { const x = document.querySelector('.cj-status'); return x && /Update to join/.test(x.textContent) ? x : null; }, 30000);
-          if (!/Ezra/.test(st.textContent)) throw new Error('the guest-older line does not name the owner: "' + st.textContent + '"');
+          const st = await until921S6('the Join sheet to say what went wrong', function () { const x = document.querySelector('.cj-status'); return x && /FreeMotion is newer than yours/.test(x.textContent) ? x : null; }, 30000);
+          if (!/^Ezra’s FreeMotion is newer than yours\. Update, then tap Join\./.test(st.textContent)) throw new Error('the guest-older line reads "' + st.textContent + '": whose is newer, and what to do');
           const up = st.querySelector('.cj-alt');
-          if (!up || !/Update/.test(up.textContent)) throw new Error('“Update to join” came with no [Update] to press (§14.7)');
+          if (!up || !/Update/.test(up.textContent)) throw new Error('“Update, then tap Join” came with no [Update] to press (§14.7)');
           const realUpd = ui.updateNow; let asked = null;
           ui.updateNow = function (j) { asked = j === undefined ? null : j; };
           try { up.click(); } finally { ui.updateNow = realUpd; }
@@ -40687,8 +41401,9 @@
           await ui.join();
           document.querySelector('.cj-code').value = S.inviteLink(inv);
           document.querySelector('.cj-go').click();
-          const st2 = await until921S6('the owner-is-older line', function () { const x = document.querySelector('.cj-status'); return x && /needs an update/.test(x.textContent) ? x : null; }, 30000);
-          if (!/Ezra’s FreeMotion needs an update/.test(st2.textContent) || !/tap the version number/.test(st2.textContent)) throw new Error('the host-older line reads "' + st2.textContent + '" — §14.7: “Ezra’s FreeMotion needs an update before you can join — ask Ezra to tap the version number”');
+          const st2 = await until921S6('the owner-is-older line', function () { const x = document.querySelector('.cj-status'); return x && /FreeMotion is older than yours/.test(x.textContent) ? x : null; }, 30000);
+          if (st2.textContent !== 'Ezra’s FreeMotion is older than yours. Ask Ezra to update, then tap Join.') throw new Error('the host-older line reads "' + st2.textContent + '": whose is older, and what to ask for');
+          if (document.querySelector('.cj-go').disabled) throw new Error('the line says to tap Join, and Join cannot be tapped');
           ui.close();
         } finally { host.stop(); ui.close(); }
       });
@@ -40735,6 +41450,233 @@
         });
       });
     });
+  });
+
+  /* ═══ #1343 · TWO BUILDS, ONE SWAP CODE ════════════════════════════════════════════════════════════════════════════
+   * Every release that raises SCHEMA_REV opens the window: his phone's installed app updates later than his PC. The link's and the short
+   * code's doors ask the version first (admitRelay, above); the swap code's door did not. */
+  test('921 S6 #1343 · a swap code answered from another build is refused before anybody is added: no joined, no project sent, the five-character check goes, and the owner is told which FreeMotion is older', { item: '921', budgetMs: 150000 }, async function () {
+    const C = need921S3('the version check on a swap code');
+    await withLabs921(async function (ui) {
+      await withCollab921([layer921('A')], async function (ctx) {
+        await withFakeLinks921(C, function () { return fakeLink921({ code: 'VER' }); }, async function (fl) {
+          C.signal.handshake = function () { return Promise.resolve({ mode: 'conn', sas: 'H7K2M' }); };
+          const got = toasts921();
+          /* One exchange as far as the five characters, and then Sam's device says hello from the build `schema`. */
+          async function swap(schema) {
+            await ui.share();
+            document.querySelector('.cs-add').click();
+            await until921S6('the owner’s swap code', function () { const c = document.getElementById('collab-offer-code'); return c && /^FM1-/.test(c.textContent) ? c : null; });
+            const l = fl[fl.length - 1];
+            document.querySelector('.cs-answer').value = 'FM1-ANSWER';
+            document.querySelector('.cs-connect').click();
+            await until921S6('the five characters on the owner’s card', function () { return ui._sasPending() && typeof l.onmessage === 'function' ? 1 : 0; });
+            l.onmessage('ctl', { t: 'hello', role: 'editor', name: 'Sam', color: '#ff9f43', have: { epoch: null, seq: 0 }, proto: C.PROTO, schema: schema });
+            return l;
+          }
+          try {
+            const CASES = [
+              [C.SCHEMA_REV + 1, 'host-older', 'Sam’s FreeMotion is newer than yours. Update, then swap codes again.'],
+              [C.SCHEMA_REV - 1, 'guest-older', 'Sam’s FreeMotion is older than yours. Ask Sam to update, then swap codes again.']
+            ];
+            for (const p of CASES) {
+              got.length = 0;
+              const l = await swap(p[0]);
+              try { await until921S6('the check to go', function () { return ui._sasPending() ? 0 : 1; }, 2500); }
+              catch (e) { throw new Error('Sam’s build (' + p[0] + ', mine ' + C.SCHEMA_REV + ') cannot join, and the owner is still asked to compare five characters with him'); }
+              await settle921(500);
+              const sent = l.sent.map(function (m) { return (m.msg && m.msg.t) || m.ch; });
+              const deny = l.sent.filter(function (m) { return m.msg && m.msg.t === 'deny'; }).map(function (m) { return m.msg; })[0];
+              if (!deny || deny.why !== p[1] || deny.schema !== C.SCHEMA_REV || !/^v\d/.test(deny.app || '')) throw new Error('Sam on build ' + p[0] + ' was sent ' + JSON.stringify(deny || sent).replace(/"/g, '') + ', not a refusal that says ' + p[1]);
+              if (sent.length !== 1) throw new Error('besides the refusal Sam was sent ' + sent.join() + ': the project must not go to a device that cannot read it');
+              if (ctx.S.peerIds().length) throw new Error('Sam is in the people list although his build cannot join');
+              if (got.some(function (t) { return /joined/.test(t); })) throw new Error('the owner was told ' + got.join(' / ') + ' about somebody who was refused');
+              if (!l.closed) throw new Error('the link to a refused device was left open');
+              if (ui._offer()) throw new Error('the swap code is used up, and the card still holds it');
+              const note = document.querySelector('.cs-note'), words = note && note.firstChild ? note.firstChild.textContent : 'nothing', up = note && note.querySelector('button');
+              if (words !== p[2]) throw new Error('the owner’s card says ' + words + ' about ' + p[1]);
+              if (p[1] === 'guest-older' && up) throw new Error('Sam’s FreeMotion is the older one, and the owner is offered an Update that would change nothing');
+              if (p[1] === 'host-older') {
+                if (!up || up.textContent !== 'Update') throw new Error('the card tells the owner to update, and has no Update to press');
+                const real = ui.updateNow; let pressed = 0;
+                ui.updateNow = function () { pressed++; };
+                try { up.click(); } finally { ui.updateNow = real; }
+                if (pressed !== 1) throw new Error('Update on the owner’s card did not update');
+                const ban = document.getElementById('collab-banner'), act = ban && ban.querySelector('.cb-act');
+                if (!ban || !/^Sam (has a newer FreeMotion|is newer)/.test(ban.textContent) || !act || !/Update now/.test(act.textContent)) throw new Error('the owner’s FreeMotion is the older one and nothing offers the update (the line reads ' + (ban ? ban.textContent : 'nothing') + ')');
+              }
+              ui.close();
+            }
+            /* CONTROL: the same build is asked about, and They match lets it in, so the refusals above are about the version. */
+            got.length = 0;
+            const l = await swap(C.SCHEMA_REV);
+            await settle921(400);
+            if (!ui._sasPending()) throw new Error('CONTROL: a friend on the same build lost the five-character check too');
+            document.querySelector('.cs-sasyes').click();
+            await until921S6('Sam to be in', function () { return ctx.S.peerIds().length === 1 ? 1 : 0; }, 5000);
+            if (!l.sent.some(function (m) { return m.msg && m.msg.t === 'welcome'; })) throw new Error('CONTROL: Sam was let in with no welcome');
+            if (!got.some(function (t) { return /^Sam joined/.test(t); })) throw new Error('CONTROL: nobody said Sam joined (' + got.join(' / ') + ')');
+          } finally { got.restore(); ui.close(); }
+        });
+      });
+    });
+  });
+
+  test('921 S6 #1343 · a swap code join turned away for its version says whose FreeMotion is older, with an Update button when it is this one, and an owner from before the check is read the same way', { item: '921', budgetMs: 120000 }, async function () {
+    const C = need921S3('the version words on the Join sheet');
+    await withLabs921(async function (ui) {
+      await withFakeLinks921(C, function () { return fakeLink921({ code: 'JVER' }); }, async function (made) {
+        C.signal.handshake = function () { return Promise.resolve({ sas: 'Q4T7N', host: { sid: 'r1343', nm: 'Sam', cl: '#a3e635' } }); };
+        const realUpd = ui.updateNow, asked = [];
+        ui.updateNow = function (p) { asked.push(p); };
+        /* The swap code typed, the handshake done, and the owner's device answering the hello with `reply`: what the sheet says then. */
+        async function join(reply) {
+          await ui.join();
+          document.querySelector('.cj-code').value = 'FM1-ABCDEFG';
+          document.querySelector('.cj-go').click();
+          const l = await until921S6('this device’s hello', function () { const x = made[made.length - 1]; return x && x.sent.some(function (m) { return m.msg && m.msg.t === 'hello'; }) ? x : null; });
+          l.onmessage('ctl', reply);
+          await until921S6('the join to give up', function () { return l.closed ? 1 : 0; }, 4000);
+          await settle921(60);
+          const st = document.querySelector('.cj-status');
+          return { words: st && st.firstChild ? st.firstChild.textContent : '', up: st && st.querySelector('.cj-alt') };
+        }
+        try {
+          const a = await join({ t: 'deny', why: 'guest-older', app: 'v99.99', schema: C.SCHEMA_REV + 1 });
+          if (a.words !== 'Sam’s FreeMotion is newer than yours. Update, then swap codes again.') throw new Error('turned away because this FreeMotion is older, the sheet says: ' + a.words);
+          if (!a.up || a.up.textContent !== 'Update') throw new Error('this device is the one to update, and there is no Update to press');
+          a.up.click();
+          if (asked.length !== 1 || asked[0] !== undefined) throw new Error('Update asked for ' + JSON.stringify(asked).replace(/"/g, '') + ': one update, with no join kept for after it, as the swap code is used up');
+          ui.close();
+          const HOST = 'Sam’s FreeMotion is older than yours. Ask Sam to update, then swap codes again.';
+          const b = await join({ t: 'deny', why: 'host-older', app: 'v1.00', schema: C.SCHEMA_REV - 1 });
+          if (b.words !== HOST) throw new Error('turned away because the owner’s FreeMotion is older, the sheet says: ' + b.words);
+          if (b.up) throw new Error('the owner’s FreeMotion is the older one, and this device is offered an Update that would change nothing');
+          ui.close();
+          /* An owner on a build from before the check lets the join through and says welcome: this device is the one that notices. */
+          const c = await join({ t: 'welcome', mid: 'm1', epoch: 'e1', seq: 0, role: 'editor', proto: C.PROTO, schema: C.SCHEMA_REV - 1 });
+          if (c.words !== HOST) throw new Error('let in by an owner on an older build, the sheet says: ' + c.words);
+          ui.close();
+          /* CONTROL: a refusal that is not about the version keeps its own words. */
+          const d = await join({ t: 'refused', why: 'denied' });
+          if (d.words !== 'They did not let you in.' || d.up) throw new Error('CONTROL: a plain refusal now reads: ' + d.words);
+        } finally { ui.updateNow = realUpd; ui.close(); }
+      });
+    });
+  });
+
+  test('921 S6 #1343 · a copy turned away because the owner’s FreeMotion is older says so even in the middle of an export, stops dialling, and comes back by itself once the owner has updated', { item: '921', budgetMs: 240000 }, async function () {
+    const C = need921S6('the reconnect to an older owner');
+    const S = C.signal;
+    await withFakeNet921(async function () {
+      await withLabs921(async function (ui) {
+        const wasHome = FM.home.isOpen(), orig = FM.projects.currentId(), wasExporting = FM._exporting;
+        if (wasHome) FM.home.close();
+        const inv = S.newRoom(), M = await member921(S);
+        const lc = linkedCopy921(C, { meta: { hostName: 'Sam', sid: inv.sid, sk: inv.sk, rid: M.RID, tok: M.TOK, hub: M.HUB } });
+        const o = { doc: lc.D, sid: inv.sid, rid: M.RID, tok: M.TOK, hub: M.HUB, mroom: M.mroom };
+        let asks = 0;
+        /* The owner's device back on an older build: it answers, and turns this copy away for its version. */
+        const older = function (link) {
+          asks++;
+          link.send('ctl', { t: 'deny', why: 'host-older', app: 'v1.00', schema: C.SCHEMA_REV - 1 });
+          setTimeout(function () { try { link.close(); } catch (e) {} }, 250);
+        };
+        const host = scriptedHost921(C, null, o);
+        const line = function () { const x = document.getElementById('collab-banner'); return x && /^Sam needs to update$|^Sam’s FreeMotion is older than yours\. Ask Sam to update\. Your copy will come back by itself$/.test(x.textContent) ? x : null; };
+        try {
+          if (typeof ui._versionWait === 'function') ui._versionWait(null);
+          host.start();
+          await host.rv.ready(5000);
+          await FM.projects.open(lc.gpid);
+          const s1 = await until921S6('the copy to be live', function () { const s = C.session; return s && s.gpid === lc.gpid && s.online && host.admitted === 1 ? s : null; }, 20000);
+          await until921S6('its reconnect to stand down', function () { return ui._recon() ? 0 : 1; }, 4000);
+          /* He is exporting when the link drops, and the owner comes back on the older build. */
+          o.onHello = older;
+          FM._exporting = true;
+          s1.endpoint().close();
+          await until921S6('the first refusal', function () { return asks; }, 20000);
+          try { await until921S6('the line', line, 2500); }
+          catch (e) { throw new Error('the owner’s FreeMotion is the older one, and while an export runs the copy says ' + JSON.stringify((document.getElementById('collab-banner') || {}).textContent || 'nothing').replace(/"/g, '')); }
+          /* Two of the ordinary three-second asks would fit in this. */
+          const n0 = asks;
+          await settle921(7000);
+          if (asks !== n0) throw new Error('turned away for the version, the copy asked again ' + (asks - n0) + ' time(s) in seven seconds: each one is refused, and each one tells the owner about it again');
+          if (!line()) throw new Error('the line went away although nothing has changed');
+          FM._exporting = wasExporting;
+          const R = ui._recon();
+          if (!R || R.gpid !== lc.gpid) throw new Error('the copy stopped listening for its owner for good: it would go on saying so until the project is opened again');
+          /* The owner's device says it is here, still on the older build: one ask, refused, and quiet again. */
+          let fast = null;
+          const kick = R.kick;
+          R.kick = function () { fast = R.delay(); return kick.apply(R, arguments); };
+          await host.rv.here();
+          await until921S6('one ask in answer to the owner’s here', function () { return asks === n0 + 1; }, 8000);
+          if (!(fast <= C.LIMITS.RETRY_SLOW)) throw new Error('the owner said here, and an ask that fails now would wait ' + fast + ' ms for the next: five minutes is for a build that is known to be old');
+          await settle921(600);
+          if (!line()) throw new Error('refused again, and the line is gone');
+          /* A here that was missed: the slow ask, set short, comes by itself. */
+          ui._versionWait(500);
+          await host.rv.here();
+          await until921S6('the ask after that here', function () { return asks >= n0 + 2; }, 8000);
+          await until921S6('an ask with nobody saying here', function () { return asks >= n0 + 3; }, 8000);
+          /* The owner updates. */
+          o.onHello = null;
+          await until921S6('the copy to come back by itself', function () { return C.session === s1 && s1.online && host.admitted === 2; }, 20000);
+          await until921S6('the line to go', function () { return line() ? 0 : 1; }, 4000);
+          await until921S6('the reconnect to stand down once the owner has welcomed it', function () { return ui._recon() ? 0 : 1; }, 4000);
+        } finally {
+          FM._exporting = wasExporting;
+          if (typeof ui._versionWait === 'function') ui._versionWait(null);
+          host.stop();
+          try { if (C.session) { C.session.stop('left'); C.detach(); } } catch (e) {}
+          C._undoHandover(false);
+          await q915aCleanup([lc.gpid], orig, wasHome, [], [], []);
+        }
+      });
+    });
+  });
+
+  test('921 S6 #1343 · once the owner has closed the line about a friend’s newer FreeMotion, the same friend on the same build does not bring it back, and a newer one does', { item: '921', budgetMs: 120000 }, async function () {
+    const C = need921S6('the owner’s newer-FreeMotion line');
+    await withFakeNet921(async function () {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          const H = await relayHost921(ui, ctx);
+          const line = function () { const x = document.getElementById('collab-banner'); return x && /^Newer (has a newer FreeMotion|is newer)/.test(x.textContent) ? x : null; };
+          /* A joiner on `up` builds above this one knocks and is turned away. */
+          async function knock(up) {
+            const g = await relayGuest921(C, H.room, { key: H.room.keys.auth, mode: 'link', name: 'Newer', hello: { schema: C.SCHEMA_REV + up } });
+            const d = await g.wait('deny');
+            if (d.why !== 'host-older') throw new Error('setup: a newer joiner was answered ' + d.why);
+            g.close();
+            await settle921(200);
+          }
+          await knock(1);
+          const ban = await until921S6('the line', line, 4000);
+          ban.querySelector('.cb-x').click();
+          if (line()) throw new Error('setup: Dismiss left the line up');
+          await knock(1);
+          if (line()) throw new Error('he closed the line about this friend’s build, and the friend’s next try put it back');
+          await knock(2);
+          if (!line()) throw new Error('a build newer than the one he closed the line for says nothing');
+        });
+      });
+    });
+  });
+
+  test('921 S6 #1343 · Update on a live-session line answers the tap at once, before the version label has asked the network', { item: '921', budgetMs: 60000 }, async function () {
+    const C = need921S3('Update');
+    const v = document.querySelector('.ver');
+    if (!v) throw new Error('setup: there is no version label to press');
+    const got = toasts921();
+    let pressed = 0;
+    v.click = function () { pressed++; };          // the real label would reload the page the suite runs in
+    try {
+      C.ui.updateNow();
+      if (pressed !== 1) throw new Error('setup: Update pressed the version label ' + pressed + ' times');
+      if (!got.some(function (t) { return /^Updating FreeMotion/.test(t); })) throw new Error('Update was tapped and nothing on screen says so (' + (got.join(' / ') || 'no message') + ')');
+    } finally { delete v.click; got.restore(); }
   });
 
   test('921 S6 an invite opened in Safari on an iPhone offers the installed app first, and nowhere else does', { item: '921', budgetMs: 90000 }, async function () {
@@ -41409,7 +42351,7 @@
           await ui.join();
           document.querySelector('.cj-code').value = S.fmtRoomCode(code);
           document.querySelector('.cj-go').click();
-          const st = await until921S6('Update to join', function () { const x = document.querySelector('.cj-status'); return x && /Update to join/.test(x.textContent) ? x : null; }, 30000);
+          const st = await until921S6('the line with Update', function () { const x = document.querySelector('.cj-status'); return x && /Update, then tap Join/.test(x.textContent) ? x : null; }, 30000);
           st.querySelector('.cj-alt').click();
           const pj = JSON.parse(localStorage.getItem('fm.pendingJoin') || 'null');
           if (!pj || pj.c !== code) throw new Error('[Update] kept ' + JSON.stringify(pj) + ' for after the reload — the code he typed is lost with the old build');
@@ -42816,10 +43758,10 @@
         const toasts = toasts921();
         try {
           FM.scene.layers[0].name = 'flip one'; g.tick();
-          const n1 = toasts.filter(function (t) { return /View only — ask/.test(t); }).length;
+          const n1 = toasts.filter(function (t) { return /View only\. Ask/.test(t); }).length;
           await settle921(1700);
           FM.scene.layers[0].name = 'flip two'; g.tick();
-          const n2 = toasts.filter(function (t) { return /View only — ask/.test(t); }).length;
+          const n2 = toasts.filter(function (t) { return /View only\. Ask/.test(t); }).length;
           if (FM.scene.layers[0].name !== 'A') throw new Error('CONTROL: the Viewer’s change was not put back');
           if (n1 !== 1 || n2 !== 2) throw new Error('two changes put back 1.7 s apart were said ' + n2 + ' time(s) — the second snapped back without a word');
         } finally { toasts.restore(); }
@@ -42947,7 +43889,7 @@
           if (cr < 3) throw new Error('“' + n.textContent.slice(0, 40) + '” is ' + getComputedStyle(n).color + ' on a ' + getComputedStyle(card).backgroundColor + ' card — ' + cr.toFixed(2) + ':1, unreadable');
         });
         if (/Today|Yesterday/.test(nid.name) || /Today|Yesterday/.test(msg)) throw new Error('the restored project is named “' + nid.name + '” — “Today” is wrong from tomorrow on');
-        if (nid.name.indexOf('FX921 S7r versions — ') !== 0) throw new Error('the restored project is named “' + nid.name + '”');
+        if (nid.name.indexOf('FX921 S7r versions, ') !== 0) throw new Error('the restored project is named “' + nid.name + '”');
         ui.close();
       } finally {
         try { ui.close(); } catch (e) {}
@@ -44345,7 +45287,7 @@
           net.dead['0.peerjs.com'] = true; net.dead['broker.emqx.io'] = true;
           types = ['host', 'host'];
           L = await run(row);
-          if (L[0].st !== 'no' || !/Links don’t work on this network/.test(L[0].text) || !/swap codes/.test(L[0].text)) throw new Error('with no relay reachable the first line says: ' + L[0].text);
+          if (L[0].st !== 'no' || !/Links don’t work on this network/.test(L[0].text) || !/Swap codes/.test(L[0].text)) throw new Error('with no relay reachable the first line says: ' + L[0].text);
           if (L[1].st !== 'no' || !/same Wi-Fi/.test(L[1].text)) throw new Error('with no public address the second line says: ' + L[1].text);
 
           /* 3. Codes only: no relay, no address lookup — not one socket, not one STUN request. */
@@ -50193,7 +51135,7 @@
     const RENAMED = [
       { file: 'js/timeline.js',   gone: "'Add null (rig control)'",                                   now: "'Add controller (rig control)'" },
       { file: 'js/fx-browser.js', gone: 'Camera & null layers have no pixels',                         now: 'Camera & controller layers have no pixels' },
-      { file: 'js/fx-browser.js', gone: 'camera/null/group can',                                       now: 'camera/controller/group can' },
+      { file: 'js/fx-browser.js', gone: 'camera/null/group can',                                       now: 'Camera/controller/group can' },
       { file: 'js/shortcuts.js',  gone: 'adjustment layer, null, or sample',                           now: 'adjustment layer, controller, or sample' },
     ];
     const cache = {};
@@ -50458,7 +51400,7 @@
       const pd2 = (t, x) => new PointerEvent(t, { bubbles: true, clientX: x, clientY: y2, pointerId: 1, isPrimary: true, button: 0 });
       grip2.dispatchEvent(pd2('pointerdown', x2)); await sleep(60);
       window.dispatchEvent(pd2('pointermove', x2 + 20)); await sleep(150);
-      if (val('in') !== '—') throw new Error('a shape has no source, but In shows "' + val('in') + '" — the readout is inventing a number');
+      if (val('in') !== '') throw new Error('a shape has no source, but In shows "' + val('in') + '" — the readout is inventing a number');
       window.dispatchEvent(pd2('pointerup', x2 + 20)); await sleep(150);
     } finally {
       madeMedia.forEach(id => { try { FM.media.remove(id); } catch (e) {} });
@@ -61153,7 +62095,7 @@
       var L = txt('#ffffff'); var inst = FM.fxRegistry.makeInstance(t); L.effects = [inst];
       var why = FM.fxDeadOnLayer(inst, L, 0);
       if (!why) throw new Error(t + ' does nothing to white text at its default, and the app said nothing');
-      if (!/can’t change|drag it/.test(why)) throw new Error(t + ': unhelpful message — ' + why);
+      if (!/can’t change|Drag it/.test(why)) throw new Error(t + ': unhelpful message — ' + why);
     });
 
     // …and the two that DO work on white must stay silent, or the hint is noise.
@@ -80929,7 +81871,7 @@
           'aac-unavailable': 'this browser cannot encode AAC',
           'encode-failed': 'the audio encoder failed',
         };
-        return out.audioDropped ? ('NO SOUND — ' + (AUDIO_WHY[out.audioDropped] || out.audioDropped))
+        return out.audioDropped ? ('NO SOUND: ' + (AUDIO_WHY[out.audioDropped] || out.audioDropped))
              : out.hasAudio ? 'Sound ✓' : 'no soundtrack';
       };
       /* ⚠️ THIS MIRRORS app.js AND MUST NOT DRIFT FROM IT — so the test asserts the real card too,
@@ -84927,7 +85869,7 @@
       if (!/rate writes\/s/.test(r)) throw new Error('the AUDIO section does not report the rate-write rate — the one number that separates our controller from the decoder');
       if (!/2 seeks/.test(r)) throw new Error('the AUDIO section does not report seeks');
       if (!/sync error 20ms median/.test(r)) throw new Error('the AUDIO section did not report the MEDIAN sync error (expected 20ms from the sample):\n' + r);
-      if (!/this is ours/.test(r)) throw new Error('a churning rate controller was not called out as ours:\n' + r);
+      if (!/This is ours/.test(r)) throw new Error('a churning rate controller was not called out as ours:\n' + r);
 
       /* A QUIET controller. Same question, opposite answer — and this is the reading that would
          exonerate the sync loop and send the next pass at the decoder, which is exactly the fork
@@ -84935,7 +85877,7 @@
       FM.playbackStats = { syncs: 0, renders: 40, drops: 0, seeks: 0, trims: 0,
                            rateWrites: 0, errs: [0.005, 0.006, 0.007] };
       r = await report(() => { FM.playbackStats.syncs += 40; });
-      if (/this is ours/.test(r)) throw new Error('a QUIET controller was still blamed for the scratchiness:\n' + r);
+      if (/This is ours/.test(r)) throw new Error('a QUIET controller was still blamed for the scratchiness:\n' + r);
       if (!/NOT our/.test(r)) throw new Error('a quiet controller did not exonerate the rate correction, so the report leaves the question open:\n' + r);
 
       /* CONTROL: nothing played during the sample. Then there is no audio evidence and the report
@@ -85234,7 +86176,7 @@
       let r = await report();
       if (!/SPLIT/.test(r)) throw new Error('the report has no SPLIT section, so it still pools playing and scrubbing into one median:\n' + r);
       if (!/playing [0-9]/.test(r)) throw new Error('the playing bucket was not reported: ' + r.split('\n').filter(l => /SPLIT/.test(l))[0]);
-      if (!/scrubbing — not sampled/.test(r)) throw new Error('nothing was scrubbing, but the report claims a scrubbing figure — that would be a confident number about something that never happened');
+      if (!/scrubbing: not sampled/.test(r)) throw new Error('nothing was scrubbing, but the report claims a scrubbing figure — that would be a confident number about something that never happened');
 
       /* SCRUBBING only — in motion but not playing. This is the half he says is FINE, and it must be
          counted separately or the comparison is meaningless. */
@@ -85242,7 +86184,7 @@
       FM.playbackQualityInfo = () => ({ inMotion: true, tier: 0, factor: 1, effective: 1, avgFrameMs: 0, avgGapMs: 0, mode: 'auto', dropFrom: 0, locked: false, lockAt: 0, costCtx: 'drag' });
       r = await report();
       if (!/scrubbing [0-9]/.test(r)) throw new Error('a sample taken while dragging did not report a scrubbing figure:\n' + r);
-      if (!/playing — not sampled/.test(r)) throw new Error('nothing was playing, but the report claims a playing figure');
+      if (!/playing: not sampled/.test(r)) throw new Error('nothing was playing, but the report claims a playing figure');
 
       /* CONTROL: sitting still. Neither bucket fills, and the report must not invent a comparison —
          a SPLIT line quoting two medians from an idle sample is exactly the confident-nonsense this
@@ -86551,7 +87493,7 @@
 
       /* AND THE VERDICT IT DRIVES. 3 writes in 1.2s is 2.5/s, under the 4/s bar, so the report must NOT
          be accusing us — that sentence is the whole reason this number matters. */
-      if (/this is ours/.test(text)) {
+      if (/This is ours/.test(text)) {
         throw new Error('the report blames FreeMotion ("this is ours") on a sample with only ' + ADD_RATE + ' rate writes in ' + (DUR / 1000) + 's:\n' + text);
       }
     } finally {
@@ -93722,8 +94664,8 @@
   test('603: a dead effect tile says WHY, in words a phone can read', { item: '603' }, async function () {
     if (!FM._fxDeadShortLabel) throw new Error('FM._fxDeadShortLabel is gone — the badge wording this test is about no longer has a seam');
     const cases = [
-      ['Grayscale can’t change this layer — it has no colour to work on. Give the layer a colour first.', 'layer has no colour'],
-      ['Contrast is turned UP and this layer is already pure white — drag it below 1 to see anything.', 'layer is pure white'],
+      ['Grayscale can’t change this layer: it has no colour to work on. Give the layer a colour first.', 'layer has no colour'],
+      ['Contrast is turned UP and this layer is already pure white. Drag it below 1 to see anything.', 'layer is pure white'],
     ];
     cases.forEach(function (c) {
       const got = FM._fxDeadShortLabel(c[0]);
@@ -103669,7 +104611,7 @@
         FM.shortcuts.show(); await sleep(250);
         const rows = [].slice.call(document.querySelectorAll('#shortcuts-overlay .shortcut-row')).map(r => ({ k: (r.querySelector('.shortcut-key') || {}).textContent || '', d: (r.querySelector('.shortcut-desc') || {}).textContent || '' }));
         FM.shortcuts.hide(); await sleep(150);
-        const tabRow = rows.find(r => /^1\s*[–-]\s*5$/.test(r.k.trim()));
+        const tabRow = rows.find(r => /^1\s*to\s*5$/.test(r.k.trim()));
         const shRow = rows.find(r => /⇧/.test(r.k) && /1/.test(r.k) && /Text/.test(r.d));
         if (!tabRow || !shRow) throw new Error('setup: the sheet has no 1–5 row or no ⇧1/2/3 row to check (' + rows.map(r => r.k).join(' | ') + ')');
         /* 1–5 with nothing selected: which Add-menu tab opens */
@@ -118755,7 +119697,7 @@
           await settle921(60);
           if (!/Connecting/.test(st.textContent)) throw new Error('once the owner’s side started the sheet says “' + st.textContent + '”, not Connecting…');
           await settle921(600);
-          if (!/Your swap code timed out — ask them for a fresh one/.test(st.textContent)) throw new Error('the connect that never finished opening says “' + st.textContent + '” — it must say the code timed out, not “They did not answer”');
+          if (!/Your swap code timed out\. Ask them for a fresh one/.test(st.textContent)) throw new Error('the connect that never finished opening says “' + st.textContent + '” — it must say the code timed out, not “They did not answer”');
           if (!back.classList.contains('hidden') || back.querySelector('.cs-code').textContent) throw new Error('the dead answer code and its Copy button are still on the sheet after it timed out');
           if (!made[0].closed) throw new Error('the timed-out link was not closed');
           ui.close();
@@ -118767,7 +119709,7 @@
           document.querySelector('#collab-join .cj-go').click();
           await settle921(900);
           const st2 = document.querySelector('#collab-join .cj-status');
-          if (!/Your swap code timed out — ask them for a fresh one/.test(st2.textContent)) throw new Error('a wait the owner never started did not end at its outer limit: “' + st2.textContent + '”');
+          if (!/Your swap code timed out\. Ask them for a fresh one/.test(st2.textContent)) throw new Error('a wait the owner never started did not end at its outer limit: “' + st2.textContent + '”');
           if (!document.querySelector('#collab-join .cj-back').classList.contains('hidden')) throw new Error('the expired answer code is still on the sheet');
           if (!(C.LIMITS.CODE_ANSWER_WAIT >= 5 * 60000)) throw new Error('the outer wait is ' + C.LIMITS.CODE_ANSWER_WAIT + ' ms — a code has to survive being sent in a message and pasted on another phone');
         });
@@ -118824,7 +119766,7 @@
                 FM.closeCanvasDialog();
                 await settle921(400);
               } finally { got.restore(); }
-              if (!got.some(function (t) { return /Not let in — they’ll need a fresh swap code/.test(t); })) throw new Error('closing the block mid-check said nothing (' + JSON.stringify(got) + ') — the guest was silently abandoned');
+              if (!got.some(function (t) { return /Not let in\. They’ll need a fresh swap code/.test(t); })) throw new Error('closing the block mid-check said nothing (' + JSON.stringify(got) + ') — the guest was silently abandoned');
               if (!made[0].sent.some(function (m) { return m.msg && m.msg.t === 'refused'; })) throw new Error('the guest was never told it was not let in');
               if (ui._offer()) throw new Error('the abandoned code is still live');
               if (ctx.S.peerIds().length) throw new Error('somebody was admitted without “They match”');
@@ -118913,7 +119855,7 @@
         const msg = document.getElementById('fm-ask-msg').textContent;
         if (!/leaves Ezra’s project/.test(msg) || !/copy/.test(msg)) throw new Error('the question reads “' + msg + '”');
         document.querySelector('#fm-ask .fm-ask-ok').click();
-        await until921S6('the “You left” toast', function () { return got.some(function (t) { return /You left Ezra’s project — your copy is kept/.test(t); }); }, 6000)
+        await until921S6('the “You left” toast', function () { return got.some(function (t) { return /You left Ezra’s project\. Your copy is kept/.test(t); }); }, 6000)
           .catch(function () { throw new Error('the guest was never told they left (' + JSON.stringify(got) + ')'); });
         if (C.active) throw new Error('the guest session is still running');
         const said = row.querySelector('.set-labs-said');
@@ -119048,7 +119990,7 @@
       if (s2.pid !== s0.pid) throw new Error('the resume shared a different project (' + s2.pid + ', not ' + s0.pid + ')');
       /* #967 B3 review: the LONG code — the question just promised the same link and SHORT code. An app that died while
          sharing cannot know who was in by a long code, so it says it. */
-      if (!s2.toasts.some(function (t) { return /anyone who joined with a swap code needs a new one/.test(t); })) throw new Error('with nobody who can come back by themselves the resume said ' + q(s2.toasts) + ' (J4-2)');
+      if (!s2.toasts.some(function (t) { return /Anyone who joined with a swap code needs a new one/.test(t); })) throw new Error('with nobody who can come back by themselves the resume said ' + q(s2.toasts) + ' (J4-2)');
     } finally { R.drop(tag); }
   });
 
@@ -119119,7 +120061,7 @@
           (await askOk921()).click();
           await until921S6('sharing to resume', function () { return C.session && C.session.isOwner ? 1 : 0; }, 8000);
           await until921S6('the resume toast', function () { return got.some(function (t) { return /^Sharing is on again/.test(t); }); }, 4000);
-          if (!got.some(function (t) { return /people can reconnect/.test(t); })) throw new Error('CONTROL: with a link member the resume says ' + JSON.stringify(got));
+          if (!got.some(function (t) { return /People can reconnect/.test(t); })) throw new Error('CONTROL: with a link member the resume says ' + JSON.stringify(got));
         } finally {
           if (ui._booted) ui._booted(true);
           got.restore();
@@ -119239,7 +120181,7 @@
         document.querySelector('#collab-share .cs-stop').click();
         (await askOk921()).click();
         await until921S6('the Leave toast', function () { return got2.some(function (t) { return /^You left/.test(t); }); }, 8000);
-        if (!got2.some(function (t) { return /You left Ezra’s project — your copy is kept/.test(t); })) throw new Error('Leave says ' + JSON.stringify(got2.filter(function (t) { return /left/.test(t); })));
+        if (!got2.some(function (t) { return /You left Ezra’s project\. Your copy is kept/.test(t); })) throw new Error('Leave says ' + JSON.stringify(got2.filter(function (t) { return /left/.test(t); })));
       } finally {
         got2.restore();
         await dropFixture967(C, FM.projects.list().filter(function (p) { return /Ezra’s film 967/.test(p.name || ''); }).map(function (p) { return p.id; }));
@@ -119300,7 +120242,7 @@
         if (card && card.collab) throw new Error('setup: the project opened is a shared copy');
         const still = document.getElementById('collab-banner');
         if (still) throw new Error('the guest’s own, unshared project shows “' + still.textContent + '” — a banner from the session it left');
-        if (!got.some(function (t) { return /You left Ezra’s project — your copy is kept/.test(t); })) throw new Error('opening another project left the session in silence (' + JSON.stringify(got) + ')');
+        if (!got.some(function (t) { return /You left Ezra’s project\. Your copy is kept/.test(t); })) throw new Error('opening another project left the session in silence (' + JSON.stringify(got) + ')');
       } finally {
         got.restore();
         await dropFixture967(C, [fx.gpid]);
@@ -119915,7 +120857,7 @@
           made[0].pc.fail();
           await settle921(150);
           if (/The connection dropped while you were waiting/.test(st.textContent)) throw new Error('the FIRST “failed” ended the wait — Chrome comes back out of “failed” when the owner does, and an owner fetching this code from Messages is away that long (round 2, A)');
-          if (!/Lost touch with them — this swap code still works if they come back/.test(st.textContent)) throw new Error('the connection failed and the sheet says “' + st.textContent + '” — it should say it lost touch, softly, and keep the code');
+          if (!/Lost touch with them\. This swap code still works if they come back/.test(st.textContent)) throw new Error('the connection failed and the sheet says “' + st.textContent + '” — it should say it lost touch, softly, and keep the code');
           if (!codeOn()) throw new Error('the answer code was taken off the sheet at the first “failed” — it still works if they come back');
           if (made[0].closed) throw new Error('the link was closed at the first “failed”');
           /* It comes back: the wait carries on as before. */
@@ -120120,7 +121062,7 @@
           const ok = await askOk921();
           const ask = document.getElementById('fm-ask').textContent;
           if (!/another FreeMotion tab/.test(ask) || /Stop sharing\?/.test(ask)) throw new Error('with another tab sharing A, Stop sharing from Home asked “' + ask.slice(0, 160) + '” — it can only stop THIS tab’s session, so it must say where A is being shared from');
-          if (!/stop it there/.test(ask)) throw new Error('the other-tab message does not say where to stop it: “' + ask.slice(0, 160) + '”');
+          if (!/Stop it there/.test(ask)) throw new Error('the other-tab message does not say where to stop it: “' + ask.slice(0, 160) + '”');
           ok.click();
           await settle921(300);
           if (!localStorage.getItem('fm.collab.host.' + ctx.pid)) throw new Error('Stop sharing dropped A’s room while another tab is sharing it — that tab goes on running and writes it straight back');
@@ -120177,7 +121119,7 @@
           const ok = await askOk921();
           const ask = document.getElementById('fm-ask').textContent;
           if (!/another FreeMotion tab/.test(ask) || /Turn off Work with friends\?/.test(ask)) throw new Error('with another tab sharing A, the Labs switch asked “' + ask.slice(0, 180) + '” — it cannot stop that tab’s session, so it must say where A is being shared from');
-          if (!/stop it there/.test(ask)) throw new Error('the other-tab message does not say where to stop it: “' + ask.slice(0, 180) + '”');
+          if (!/Stop it there/.test(ask)) throw new Error('the other-tab message does not say where to stop it: “' + ask.slice(0, 180) + '”');
           ok.click();
           await settle921(350);
           if (!FM.settings.get('collabLabs')) throw new Error('the switch went off while another tab is still sharing A');
@@ -121255,7 +122197,7 @@
                  Read after a further wait, so a late redraw cannot pass this by being slow. */
               await settle921(300);
               const said = fr().querySelector('.cs-head .cs-note');
-              if (!said || !/^Sharing stopped — .+ no longer shared\.$/.test(said.textContent.trim()))
+              if (!said || !/^Sharing stopped: .+ no longer shared\.$/.test(said.textContent.trim()))
                 throw new Error('turning it off from the block while sharing said nothing afterwards — the head reads “' + (said ? said.textContent : 'no note') + '”; Stop sharing says it, so this must too');
               FM.closeCanvasDialog(); await settle921(80);
               await openFr();
@@ -122167,7 +123109,7 @@
     });
   });
 
-  test('967 B3 4 opening another project while a friend who joined with a swap code is in asks first — the owner: “Sam joined with a swap code — opening another project ends it for them; they’ll need a new swap code”, from a card and from New project; Stay keeps Sam in; the friend’s side is asked the same; a friend who joined by the link is not asked about', { item: '967', budgetMs: 150000 }, async function () {
+  test('967 B3 4 opening another project while a friend who joined with a swap code is in asks first — the owner: “Sam joined with a swap code. Opening another project ends it for them; they’ll need a new swap code”, from a card and from New project; Stay keeps Sam in; the friend’s side is asked the same; a friend who joined by the link is not asked about', { item: '967', budgetMs: 150000 }, async function () {
     /* J4-2 (pick 4, A): any project switch dropped a code-joined friend for good, with no word to either side. */
     const C = need921S3('the ask before a switch');
     await withLabs921(async function (ui) {
@@ -122197,7 +123139,7 @@
             const q = await until921S6('the question before the switch', ask967b3, 5000).catch(function () {
               throw new Error('opening another project while Sam (who joined with a code) is in asked nothing — ' + (FM.projects.currentId() === other ? 'it switched, and Sam is gone for good' : 'and nothing happened') + ' (J4-2)');
             });
-            if (!/^Sam joined with a swap code — opening another project ends it for them; they’ll need a new swap code/.test(q.msg)) throw new Error('the question says “' + q.title + ' / ' + q.msg + '”');
+            if (!/^Sam joined with a swap code\. Opening another project ends it for them; they’ll need a new swap code/.test(q.msg)) throw new Error('the question says “' + q.title + ' / ' + q.msg + '”');
             q.cancel.click();
             await settle921(500);
             if (FM.projects.currentId() !== ctx.pid) throw new Error('Stay switched project anyway');
@@ -122232,7 +123174,7 @@
           const g = await until921S6('the friend’s question', ask967b3, 5000).catch(function () {
             throw new Error('a friend who joined with a code opened another project with no question — the session ended and their way back with it (J4-2)');
           });
-          if (!/^You joined Ezra’s project with a swap code — opening another project ends it for you; you’ll need a new swap code/.test(g.msg)) throw new Error('the friend is asked “' + g.msg + '”');
+          if (!/^You joined Ezra’s project with a swap code\. Opening another project ends it for you; you’ll need a new swap code/.test(g.msg)) throw new Error('the friend is asked “' + g.msg + '”');
           g.cancel.click();
           await settle921(400);
           if (C.session !== fx.G || !C.active || FM.projects.currentId() !== fx.gpid) throw new Error('Stay took the friend out of the session anyway');
@@ -122294,7 +123236,7 @@
           it = menu967b3(ctx.pid);
           it.filter(function (x) { return x.textContent.trim() === 'Delete…'; })[0].click();
           const q = await until921S6('the live delete question', ask967b3, 3000);
-          if (!/^Sam is working in this now — deleting ends it for everyone/.test(q.msg)) throw new Error('deleting the project Sam is working in says only “' + q.msg + '” (J4-10)');
+          if (!/^Sam is working in this now\. Deleting ends it for everyone/.test(q.msg)) throw new Error('deleting the project Sam is working in says only “' + q.msg + '” (J4-10)');
           void g;
           q.ok.click();
           await until921S6('the project to go', function () { return FM.projects.list().some(function (p) { return p.id === ctx.pid; }) ? 0 : 1; }, 6000);
@@ -122348,7 +123290,7 @@
           await settle921(150);
           if (r2 !== false) throw new Error('setup: the unanswered knock answered ' + r2);
           if (document.getElementById('collab-knock')) throw new Error('the knock card stayed up after it declined itself');
-          if (!got.some(function (t) { return /^Jordan asked to join and was not let in — the request timed out/.test(t); })) throw new Error('a knock nobody answered was declined in silence (' + JSON.stringify(got) + ') (J4-13)');
+          if (!got.some(function (t) { return /^Jordan asked to join and was not let in\. The request timed out/.test(t); })) throw new Error('a knock nobody answered was declined in silence (' + JSON.stringify(got) + ') (J4-13)');
         } finally {
           ui._knockWait(null);
           got.restore();
@@ -122514,7 +123456,7 @@
           await until921S6('the resume', function () { const s = C.session; return s && s.isOwner && s.pid === ctx.pid ? 1 : 0; }, 8000);
           await until921S6('the resume toast', function () { return got.some(function (t) { return /^Sharing is on again/.test(t); }); }, 4000);
           const t1 = got.filter(function (t) { return /^Sharing is on again/.test(t); }).pop();
-          if (!/anyone who joined with a swap code needs a new one/.test(t1)) throw new Error('Sam had joined with a long code when the room stood down, and Share again says only “' + t1 + '”');
+          if (!/Anyone who joined with a swap code needs a new one/.test(t1)) throw new Error('Sam had joined with a long code when the room stood down, and Share again says only “' + t1 + '”');
           /* The friend's side: the owner's `switched` arrives. */
           const fx = guest967(C); madeCopies.push(fx.gpid);
           await FM.projects.open(fx.gpid);
@@ -122530,7 +123472,7 @@
           if (!/new swap code/.test(btxt) || /Offline/.test(btxt)) throw new Error('after the owner opened another project the friend’s banner reads “' + btxt + '” — it has to say it ended, and to ask for a new code');
           const bt = bn.querySelector('.cb-text');
           if (bt && bt.scrollWidth > bt.clientWidth + 1) throw new Error('“' + btxt + '” is cut off in its banner (' + bt.scrollWidth + ' px in ' + bt.clientWidth + ') — the half that says what to do is the half that goes');
-          if (!got.some(function (t) { return /^Ezra opened another project — ask them for a new swap code/.test(t); })) throw new Error('nothing told the friend the owner had opened another project (' + JSON.stringify(got) + ')');
+          if (!got.some(function (t) { return /^Ezra opened another project\. Ask them for a new swap code/.test(t); })) throw new Error('nothing told the friend the owner had opened another project (' + JSON.stringify(got) + ')');
           const sa = ui.switchAsk();
           if (sa) throw new Error('the friend is still asked “' + sa.message + '” about a session that has ended');
         } finally {
@@ -122561,7 +123503,7 @@
           if (!del || del.disabled) throw new Error('setup: Select mode shows no Delete to press');
           del.click();
           const q = await until921S6('the Select → Delete question', ask967b3, 3000);
-          if (!/Sam is working in “Live B3 10” now — deleting ends it for everyone/.test(q.msg)) throw new Error('Select → Delete on the project Sam is working in asks only “' + q.msg + '” — the ⋯ Delete… names him, this door did not');
+          if (!/Sam is working in “Live B3 10” now\. Deleting ends it for everyone/.test(q.msg)) throw new Error('Select → Delete on the project Sam is working in asks only “' + q.msg + '” — the ⋯ Delete… names him, this door did not');
           q.ok.click();
           await until921S6('the project to go', function () { return FM.projects.list().some(function (p) { return p.id === ctx.pid; }) ? 0 : 1; }, 6000);
           if (C.session && C.session.pid === ctx.pid) throw new Error('deleting the live project left its session running');
@@ -122861,7 +123803,7 @@
               if (!s3 || s3.textContent !== 'Step 3 · check you both see the same 5 characters') throw new Error('Step 3 reads “' + (s3 && s3.textContent) + '” — H7K2M has digits in it, and “five” said five what?');
               const s3t = seen967b4(st);
               if (/letters|same five/i.test(s3t)) throw new Error('Step 3 still says “letters” or “the same five”: “' + s3t + '”');
-              if (!/They don’t match/.test(s3t.replace(/They don’t match They match$/, '')) || !/someone else might be trying to get in/.test(s3t)) throw new Error('Step 3 does not say what “They don’t match” is for: “' + s3t + '”');
+              if (!/They don’t match/.test(s3t.replace(/They don’t match They match$/, '')) || !/Someone else might be trying to get in/.test(s3t)) throw new Error('Step 3 does not say what “They don’t match” is for: “' + s3t + '”');
               bareCode967b4(s3t, 'Step 3');
               fr.querySelector('.cs-sasno').click(); await settle921(300);
               const note = fr.querySelector('.cs-head .cs-note');
@@ -122904,7 +123846,7 @@
     /* J1-4, J5-5 (major), J2-12, J4-14: a 68-word paragraph naming PeerJS/EMQX/HiveMQ/Google/Cloudflare led the first card, and a
        57-word variant was the Settings switch's hint. The S6 review rule stays true behind the tap: every service is named. */
     const C = need921S7('the privacy line');
-    const PLAIN = 'Your project goes straight from phone to phone, encrypted. A few free online helpers let the phones find each other — they see your internet address, never your project.';
+    const PLAIN = 'Your project goes straight from phone to phone, encrypted. A few free online helpers let the phones find each other. They see your internet address, never your project.';
     const NAMES = ['PeerJS', 'EMQX', 'HiveMQ', 'Google', 'Cloudflare'];
     async function check(root, where) {
       const all = root.querySelectorAll('.cs-privacy');
@@ -122982,7 +123924,7 @@
     });
   });
 
-  test('967 B4 4 no relay words in the status lines or Test connection — “Getting your link ready…”, “Your link can’t get through on this network — swap codes instead, below”, Test connection answers yes or no with the numbers left in the report, and Swap codes only says what it does in one line', { item: '967', budgetMs: 150000 }, async function () {
+  test('967 B4 4 no relay words in the status lines or Test connection — “Getting your link ready…”, “Your link can’t get through on this network. Swap codes instead, below”, Test connection answers yes or no with the numbers left in the report, and Swap codes only says what it does in one line', { item: '967', budgetMs: 150000 }, async function () {
     /* J1-4, J5-5, J4-14: "Starting the relay…", "Couldn’t reach the free connection service", Test connection's "3.1 MB/s between two
        connections here, messages up to 256 KB", and "Connect with codes only" / "No free relay at all". */
     const C = need921S8('plain status lines');
@@ -123013,7 +123955,7 @@
         await until921S6('the link to be unreachable', function () { const r = C.ui._relay(); return r && r.status === 'unreachable' ? 1 : 0; }, 12000);
         await settle921(120);
         const t = document.getElementById('collab-relay-status').textContent;
-        if (t !== 'Your link can’t get through on this network — swap codes instead, below.') throw new Error('with the link unreachable the panel says “' + t + '”');
+        if (t !== 'Your link can’t get through on this network. Swap codes instead, below.') throw new Error('with the link unreachable the panel says “' + t + '”');
         ui.close();
       });
     });
@@ -123050,7 +123992,7 @@
           ['PeerJS up', 'MB/s', 'maxMessageSize'].forEach(function (w) { if (rep.indexOf(w) < 0) throw new Error('the numbers left the report too — it has no “' + w + '”: ' + rep); });
           ['0.peerjs.com', 'broker.emqx.io', 'broker.hivemq.com'].forEach(function (h) { net.dead[h] = true; });
           L = await run(row);
-          if (L[0].st !== 'no' || L[0].text !== 'Links don’t work on this network — swap codes instead.') throw new Error('with no helper reachable the first line says “' + L[0].text + '” — a plain no, and what to do');
+          if (L[0].st !== 'no' || L[0].text !== 'Links don’t work on this network. Swap codes instead.') throw new Error('with no helper reachable the first line says “' + L[0].text + '” — a plain no, and what to do');
           /* 4 · Swap codes only, in one line. */
           const co = Array.prototype.filter.call(document.querySelectorAll('#set-friends .set-row'), function (r) { const l = r.querySelector('.set-label'); return l && /codes only/i.test(l.textContent); })[0];
           const cl = co && co.querySelector('.set-label').textContent, ch = co && co.querySelector('.set-hint').textContent;
@@ -123070,7 +124012,7 @@
   test('967 B4 5 roles and Watch along are explained where they are picked — “Editor — can change anything”, “Commenter — can leave notes only”, “Viewer — can only watch” in every role menu; Follow is “Watch along”, its menu entry saying your screen follows theirs with no line under the people, and the banner says “Watching along with Sam Lee”', { item: '967', budgetMs: 120000 }, async function () {
     /* J5-9: three bare words in the role menu, and a Follow with no hint of what it does (it drives your playhead to theirs). */
     const C = need921S5('roles and Watch along');
-    const ROLES = [/^Editor — can change anything/, /^Commenter — can leave notes only/, /^Viewer — can only watch/];
+    const ROLES = [/^Editor: can change anything/, /^Commenter: can leave notes only/, /^Viewer: can only watch/];
     const roles = function (items, where) {
       ROLES.forEach(function (re) { if (!items.some(function (t) { return re.test(t); })) throw new Error(where + ' offers ' + JSON.stringify(items) + ' — no “' + re.source.slice(1) + '”'); });
     };
@@ -123091,7 +124033,7 @@
         row.querySelector('.cs-role').click(); await settle921(60);
         const items = menuLabels967b4();
         roles(items, 'Sam’s menu');
-        if (items.indexOf('Watch along — your screen follows theirs') < 0 || items.some(function (t) { return /^Follow\b/.test(t); })) throw new Error('Sam’s menu offers ' + JSON.stringify(items) + ' — Follow is “Watch along — your screen follows theirs”');
+        if (items.indexOf('Watch along: your screen follows theirs') < 0 || items.some(function (t) { return /^Follow\b/.test(t); })) throw new Error('Sam’s menu offers ' + JSON.stringify(items) + ' — Follow is “Watch along — your screen follows theirs”');
         FM.contextMenu.hide(); await settle921(60);
         ui.close();
       });
@@ -123106,7 +124048,7 @@
         await ui.share();
         let card = document.getElementById('collab-share');
         const mine = card.querySelector('.cs-myrole');
-        if (!mine || mine.textContent !== 'You’re an Editor — you can change anything.') throw new Error('the friend’s role line reads “' + (mine && mine.textContent) + '”');
+        if (!mine || mine.textContent !== 'You’re an Editor: you can change anything.') throw new Error('the friend’s role line reads “' + (mine && mine.textContent) + '”');
         const f = card.querySelector('.cs-person[data-mid="m8"] .cs-follow');
         if (!f || f.textContent !== 'Watch along' || f.getAttribute('aria-label') !== 'Watch along with Sam Lee') throw new Error('Sam’s button reads “' + (f && f.textContent) + '” / “' + (f && f.getAttribute('aria-label')) + '”');
         /* #1255 (24 Nov, his words on this card: “as clean and simple as possible, with no explanations at all… a question mark that takes you to the tutorial page”): the line under the people that said what Watch along does
@@ -123747,7 +124689,7 @@
         await ui.share(); await settle921(120);
         const mine = document.querySelector('.cs-myrole'), hint = document.querySelector('.cs-rolehint');
         if (!hint || !/export a video/.test(hint.textContent)) throw new Error('CONTROL: the Viewer’s panel no longer says they can export (' + (hint && hint.textContent) + ')');
-        if (!mine || mine.textContent !== 'You’re a Viewer — you can watch, not change the edit.') throw new Error('a Viewer’s panel says “' + (mine && mine.textContent) + '” and then “' + hint.textContent + '”');
+        if (!mine || mine.textContent !== 'You’re a Viewer: you can watch, not change the edit.') throw new Error('a Viewer’s panel says “' + (mine && mine.textContent) + '” and then “' + hint.textContent + '”');
         ui.close(); await settle921(80);
       });
       await with945(async function () {
@@ -184920,12 +185862,12 @@
     const plain = box.querySelector('.cs-privplain');
     const lines = Array.prototype.map.call(box.querySelectorAll('.cs-privfull li'), function (li) { return li.textContent; });
     const bad = [];
-    const PLAIN = 'Your project goes straight from phone to phone, encrypted. A few free online helpers let the phones find each other — they see your internet address, never your project.';
+    const PLAIN = 'Your project goes straight from phone to phone, encrypted. A few free online helpers let the phones find each other. They see your internet address, never your project.';
     if (!plain || plain.textContent !== PLAIN) bad.push('CONTROL: the plain sentence changed: “' + (plain && plain.textContent) + '”');
     [
-      'Your project — every edit and every clip — goes straight between the devices, encrypted. The helpers below never see your project.',
+      'Your project, every edit and every clip, goes straight between the devices, encrypted. The helpers below never see your project.',
       'To find each other, the devices use free public services: PeerJS, EMQX and HiveMQ pass the first hello between them, and Google and Cloudflare tell each device its internet address.',
-      'Those services see your internet address and when a project is being shared — and so can anyone watching those services.',
+      'Those services see your internet address and when a project is being shared, and so can anyone watching those services.',
       'Swap codes only skips them all: links and short codes stop working, and you swap codes with each person instead.'
     ].forEach(function (t) { if (lines.indexOf(t) < 0) bad.push('CONTROL: the list no longer says “' + t + '”'); });
     if (lines.length !== 5) bad.push('CONTROL: the list has ' + lines.length + ' lines, not 5: ' + JSON.stringify(lines));
@@ -186610,7 +187552,7 @@
         const on = await tryDoors(w.G);
         if (on.pngs !== 1) bad.push('CONTROL: with exporting on the camera button saved ' + on.pngs + ' PNGs, not one');
         if (on.card) bad.push('CONTROL: with exporting on the camera button brought up ' + on.card);
-        if (on.clash && (on.clash.length !== 1 || !on.clash[0].fn || !/tap to save your version/.test(on.clash[0].m))) bad.push('CONTROL: with exporting on an offline clash said ' + JSON.stringify(on.clash) + ', not the offer to save their version with its tap');
+        if (on.clash && (on.clash.length !== 1 || !on.clash[0].fn || !/Tap to save your version/.test(on.clash[0].m))) bad.push('CONTROL: with exporting on an offline clash said ' + JSON.stringify(on.clash) + ', not the offer to save their version with its tap');
         if (!on.banner || !/Too many offline changes/.test(on.banner) || !on.act || !/Save m/.test(on.act)) bad.push('CONTROL: with exporting on the full outbox’s banner reads ' + JSON.stringify(on.banner) + ' with ' + (on.act ? 'a [' + on.act + '] button' : 'no button') + ', not its Save my version');
       } finally {
         const a = ask967b3(); if (a) a.ok.click();
@@ -188079,7 +189021,7 @@
     if (r.dropped !== 'track-undecodable') bad.push('the export was flagged ' + JSON.stringify(r.dropped) + ', not track-undecodable');
     if (r.ready.hasAudio) bad.push('the card is told hasAudio true for a file whose audio track no player can decode');
     if (r.ready.audioDropped !== 'track-undecodable') bad.push('the card got audioDropped ' + JSON.stringify(r.ready.audioDropped));
-    if (!r.card || r.card.indexOf('Sound ✓') >= 0 || r.card.indexOf('NO SOUND — the audio track in the file cannot be played') < 0) bad.push('the card reads ' + JSON.stringify(r.card));
+    if (!r.card || r.card.indexOf('Sound ✓') >= 0 || r.card.indexOf('NO SOUND: the audio track in the file cannot be played') < 0) bad.push('the card reads ' + JSON.stringify(r.card));
     if (!/^dropped\s+track-undecodable$/m.test(r.report)) bad.push('the report reads ' + JSON.stringify(line215(r.report, 'dropped')));
     if (!/^file audio\s+esds 39 B 03 80 80 80 22 00 00 00 = object type 0, 22050 Hz, 0 ch ✗ /m.test(r.report)) bad.push('the report reads ' + JSON.stringify(line215(r.report, 'file audio')));
     if (!r.toasts.some(function (t) { return /NO SOUND/.test(t); })) bad.push('nothing said so on screen: ' + JSON.stringify(r.toasts));
@@ -196751,6 +197693,8 @@
   }
   /* the last 'Project imported' toast, cut into its sentences (no layer name here holds a full stop) */
   function sentences1189(msg) { return String(msg || '').split(/(?<=\.)\s+/); }
+  /* what is said of the footage that could not be kept: that sentence, and the one after it, which names the clips (Keep the file: …) */
+  function lost1189(msg) { const p = sentences1189(msg), i = p.findIndex(function (s) { return /could not be kept here\.$/.test(s); }); return i < 0 || !/^Keep the file: /.test(p[i + 1] || '') ? '' : p[i] + ' ' + p[i + 1]; }
   function layer1189(name) {
     const L = FM.makeLayer('image', { name: name, start: 0, duration: 2 });
     L.name = name; L.start = 0; L.duration = 2;
@@ -196938,7 +197882,7 @@
       if (msg.indexOf('FX1189 full opens') >= 0) throw new Error('CONTROL: the import warning names the clip that opened: ' + JSON.stringify(msg));
       /* fold 2: the kept and the not-kept are named apart */
       const parts = sentences1189(msg);
-      const lost = parts.filter(function (s) { return s.indexOf('could not be kept here') >= 0; })[0] || '';
+      const lost = lost1189(msg);
       const kept = parts.filter(function (s) { return s.indexOf('kept with the project') >= 0; })[0] || '';
       if (!lost || lost.indexOf('FX1189 full cannot') < 0) throw new Error('the footage of FX1189 full cannot was NOT stored on this device, and the import does not say so: he would delete the file believing the clip is kept: ' + JSON.stringify(msg));
       if (lost.indexOf('FX1189 full kept') >= 0) throw new Error('the not-kept sentence names FX1189 full kept, whose footage WAS stored: ' + JSON.stringify(msg));
@@ -196999,7 +197943,7 @@
       const noFootage = (i >= 0 && j > i) ? msg.slice(i, j) : '';
       if (!noFootage || noFootage.indexOf('FX1189 absent') < 0) throw new Error('CONTROL: the layer whose footage is not in the file is not named as having no footage in this file: ' + JSON.stringify(msg));
       if (noFootage.indexOf('FX1189 unread') >= 0) throw new Error('the import says FX1189 unread has no footage in this file, and its footage WAS in the file: he would be told to restore from a full backup about the full backup itself: ' + JSON.stringify(msg));
-      const lost = sentences1189(msg).filter(function (s) { return s.indexOf('could not be kept here') >= 0; })[0] || '';
+      const lost = lost1189(msg);
       if (!lost || lost.indexOf('FX1189 unread') < 0) throw new Error('the import does not say FX1189 unread came in the file and its footage could not be kept here: ' + JSON.stringify(msg));
       if (msg.indexOf('kept with the project') >= 0) throw new Error('the import says footage is kept with the project, and nothing of FX1189 unread was read or stored: ' + JSON.stringify(msg));
     } finally {
@@ -199403,10 +200347,10 @@
       const good = await line({ audioMissing: [] });
       if (!/Sound ✓/.test(good.text) || good.warned) throw new Error('CONTROL: with every clip in the file the card reads ' + good.text);
       const one = await line({ audioMissing: ['song (its audio would not decode)'] });
-      if (/Sound ✓/.test(one.text) || !/Sound — 1 clip missing/.test(one.text)) throw new Error('with one clip’s sound missing the card reads ' + one.text);
+      if (/Sound ✓/.test(one.text) || !/Sound: 1 clip missing/.test(one.text)) throw new Error('with one clip’s sound missing the card reads ' + one.text);
       if (!one.warned) throw new Error('the missing-sound line is not drawn as a warning');
       const two = await line({ audioMissing: ['a', 'b'] });
-      if (!/Sound — 2 clips missing/.test(two.text)) throw new Error('with two missing the card reads ' + two.text);
+      if (!/Sound: 2 clips missing/.test(two.text)) throw new Error('with two missing the card reads ' + two.text);
       const none = await line({ hasAudio: false, audioMissing: ['a'], audioDropped: 'all-unreadable' });
       if (!/NO SOUND/.test(none.text)) throw new Error('CONTROL: an export with no sound at all reads ' + none.text);
     } finally { if (hidden) card.classList.add('hidden'); }
@@ -200074,7 +201018,7 @@
       full = true; said.length = 0;
       const result = FM.fxPresets.save('full1045', []);
       FM.savePresetPrompt(layer);
-      if (result !== false || said.length !== 2 || said.some(m => m !== 'Storage full — preset not saved')) throw new Error('failed saves must report storage full only: ' + JSON.stringify(said));
+      if (result !== false || said.length !== 2 || said.some(m => m !== 'Storage full. Preset not saved')) throw new Error('failed saves must report storage full only: ' + JSON.stringify(said));
       if (keys.some((k, i) => localStorage.getItem(k) !== intact[i])) throw new Error('failed save changed a preset list');
       for (const category of ['effects', 'presets']) {
         for (const refuse of [false, true]) {
@@ -200092,7 +201036,7 @@
           if (!refuse) {
             if (FM.fxPresets.saved().length !== count + 1 || said.indexOf('Saved preset “' + name + '”') < 0) throw new Error('CONTROL: ' + category + ' button did not save and announce success with room');
           } else {
-            if (localStorage.getItem(keys[0]) !== list || said.some(m => m.indexOf('Saved preset') === 0) || said.indexOf('Storage full — preset not saved') < 0) throw new Error(category + ' button claims success on a full phone');
+            if (localStorage.getItem(keys[0]) !== list || said.some(m => m.indexOf('Saved preset') === 0) || said.indexOf('Storage full. Preset not saved') < 0) throw new Error(category + ' button claims success on a full phone');
           }
         }
       }
@@ -200165,8 +201109,8 @@
       FM.shortcuts.show();
       const rows = Array.from(document.querySelectorAll('#shortcuts-overlay .shortcut-row')).map(r => [r.querySelector('.shortcut-key').textContent, r.querySelector('.shortcut-desc').textContent]);
       if (!FM.shortcuts.isOpen() || !rows.some(r => r[0] === 'Space' && r[1] === 'Play / pause')) throw new Error('CONTROL: open sheet lost its correct Space row');
-      if (!rows.some(r => r[0] === '1 – 5' && r[1].indexOf('Nothing selected: Add menu →') === 0)) throw new Error('Add tabs need the nothing selected condition');
-      if (!rows.some(r => r[0] === '1 – 9' && r[1] === 'Layer selected: open that panel card')) throw new Error('selected-layer card keys missing');
+      if (!rows.some(r => r[0] === '1 to 5' && r[1].indexOf('Nothing selected: Add menu →') === 0)) throw new Error('Add tabs need the nothing selected condition');
+      if (!rows.some(r => r[0] === '1 to 9' && r[1] === 'Layer selected: open that panel card')) throw new Error('selected-layer card keys missing');
       if (!rows.some(r => r[0] === 'Delete / Backspace' && r[1] === 'Delete selected layer')) throw new Error('Backspace missing');
       if (!['⌘/Ctrl + ⇧ + Z', '⌘/Ctrl + Y'].every(key => rows.some(r => r[0] === key && r[1] === 'Redo'))) throw new Error('separate redo keys missing');
       FM.shortcuts.hide({ now: true });
@@ -200185,6 +201129,420 @@
       FM.scene = saved; FM.refreshAll(); if (wasHome) FM.home.open();
       if (open) FM.shortcuts.show(); else FM.shortcuts.hide({ now: true });
     }
+  });
+
+  /* ═══ #1255 FK2: THE COMPUTER'S KEYBOARD SHORTCUTS, A WIDE SHEET HANGING FROM THE ? (1255-PICKS.md 3.3; boards editor2/FK2-dark-desk and
+   * FK-REC-{dark,light}-desk; js/shortcuts.js and tools/look/layout/shortcuts.css). The probe reads what the board draws: the grid with its
+   * three headed key columns and the tips beside a hairline, every key whole in a cap of its own, Tutorials and Close beside the title, the
+   * pointer on the ?, the menu's colours and dim, all of it inside the window with nothing to scroll. Today's list stays in the page under
+   * the grid, so the grid's rows are checked one for one against it (keys compared without their spaces and slashes: the board draws the
+   * Add menu's tools as ⇧ and a cap per digit). */
+  const fk2t = {
+    INK: {
+      cutline: { menu: 'rgb(35, 33, 32)', cap: 'rgb(27, 26, 24)', accent: 'rgb(255, 90, 54)', hover: 'rgb(45, 42, 39)', scrim: 'rgba(8, 7, 6, 0.68)' },
+      light: { menu: 'rgb(255, 252, 246)', cap: 'rgb(243, 238, 229)', accent: 'rgb(198, 60, 27)', hover: 'rgb(235, 227, 214)', scrim: 'rgba(30, 24, 16, 0.34)' },
+    },
+    HEADS: ['Play and move around', 'Layers and clips', 'Add, copy and undo'],
+    /* each key column as the board groups it: how many rows, and two of its words */
+    GROUPS: [[8, 'Play / pause', 'Show / hide this help'], [8, 'Delete selected layer', 'Select next / previous layer'], [9, 'Undo', 'Copy / paste layer(s)']],
+    norm: function (k) { return String(k).replace(/[\s/]+/g, ''); },
+    tx: function (el, sel) { const e = el ? el.querySelector(sel) : null; return e ? e.textContent : ''; },
+    els: function () { const ov = document.getElementById('shortcuts-overlay'); return { ov: ov, card: ov ? ov.querySelector('.shortcuts-card') : null }; },
+    open: async function () { FM.shortcuts.hide({ now: true }); await sleep(80); FM.shortcuts.show(); await rest1286(520); return fk2t.els(); },
+    shut: async function () { try { FM.shortcuts.hide({ now: true }); } catch (e) {} await sleep(80); },
+    /* today's list as key|words pairs, its keys and its mouse tips apart */
+    today: function (card) {
+      const k = [], t = [];
+      [].slice.call(card.querySelectorAll('.shortcuts-cols .shortcut-row')).forEach(function (r) {
+        const key = r.querySelector('.shortcut-key'), d = r.querySelector('.shortcut-desc');
+        (key && key.classList.contains('wide') ? t : k).push(fk2t.norm(key ? key.textContent : '') + '|' + (d ? d.textContent : ''));
+      });
+      return { keys: k.sort(), tips: t.sort() };
+    },
+    /* FK2 as the board draws it; every miss goes into INTO, each line starting with WHO */
+    probe: function (lk, who, into, two) {
+      const H = home1255, E = editor1255, S = fk2t.els(), card = S.card, say = function (s) { into.push(who + s); };
+      if (!card || !FM.shortcuts.isOpen()) { say('the sheet is not open'); return; }
+      const ink = fk2t.INK[lk] || {}, grid = card.querySelector('.sc-grid'), sc = card.querySelector('.shortcuts-scroll');
+      if (!card.classList.contains('sc-wide') || !grid) say('the sheet is not the wide one (' + (card.classList.contains('sc-wide') ? 'a' : 'no') + ' wide mark, ' + (grid ? 'a' : 'no') + ' grid)');
+      if (!grid || getComputedStyle(grid).display !== 'grid') say('the grid is not drawn');
+      const old = card.querySelector('.shortcuts-cols');
+      if (old && old.getClientRects().length) say('today’s single column is still drawn');
+      const cr = card.getBoundingClientRect(), btn = document.getElementById('btn-help'), br = btn ? btn.getBoundingClientRect() : null;
+      /* it hangs from the ?, on the board's pointer */
+      if (!br || !(br.width > 0)) say('the ? is not on screen');
+      else {
+        const gap = br.top - cr.bottom, tail = card._popTail, svg = tail ? tail.querySelector('svg') : null, bc = br.left + br.width / 2;
+        if (!card.classList.contains('pop-up') || !(gap >= 6 && gap <= 14)) say('the sheet’s foot is ' + gap.toFixed(1) + ' px over the ?, not hanging from it');
+        if (!tail || !tail.classList.contains('sc-tail') || !svg || getComputedStyle(svg).display === 'none') say('there is no pointer under the sheet');
+        else {
+          const tr = svg.getBoundingClientRect(), ts = getComputedStyle(tail);
+          if (!H.near(tr.left + tr.width / 2, bc, 2) || !H.near(tr.width, 12, 1) || !H.near(tr.height, 9, 1) || !H.near(tr.top, cr.bottom - 1, 1.5)) say('the pointer is ' + H.px(tr) + ', not 12 × 9 from the sheet’s foot with its tip over the ? at ' + bc.toFixed(1));
+          if (parseFloat(ts.borderTopWidth) > 0 || parseFloat(ts.borderBottomWidth) > 0 || parseFloat(ts.borderLeftWidth) > 0) say('the comic tail is drawn beside the pointer');
+        }
+      }
+      /* inside the window, wide, all of it at once */
+      if (cr.left < 11.5 || cr.right > window.innerWidth - 11.5 || cr.top < 11.5 || cr.bottom > window.innerHeight) say('the sheet is ' + H.px(cr) + ', past the window’s ' + window.innerWidth + ' × ' + window.innerHeight);
+      if (!(cr.width > window.innerWidth * 0.85)) say('the sheet is ' + cr.width.toFixed(0) + ' px wide in a ' + window.innerWidth + ' px window, not the wide sheet');
+      if (!two && (!sc || sc.scrollHeight > sc.clientHeight + 1)) say('the grid scrolls (' + (sc ? sc.scrollHeight + ' in ' + sc.clientHeight : 'no body') + '), not all of it at once');
+      /* two columns (#1301) may not fit above the ?: then only the grid scrolls, the sheet and its head stay put */
+      if (two && (!sc || card.scrollHeight > card.clientHeight + 1 || card.scrollTop > 0)) say('the sheet itself scrolls (' + card.scrollHeight + ' in ' + card.clientHeight + '), not only its grid');
+      const ccs = getComputedStyle(card);
+      if (ccs.backgroundColor !== ink.menu) say('the sheet is ' + ccs.backgroundColor + ', not the menu’s ' + ink.menu);
+      if (S.ov && getComputedStyle(S.ov).backgroundColor !== ink.scrim) say('the dim behind it is ' + getComputedStyle(S.ov).backgroundColor + ', not the board’s ' + ink.scrim);
+      /* the head: Tutorials and Close at the right of the title, over the grid, the board's 54 with two 118 × 34 */
+      const title = card.querySelector('.shortcuts-title'), btns = [].slice.call(card.querySelectorAll('.shortcuts-foot > .btn'));
+      const tut = btns.filter(function (b) { return b.classList.contains('shortcuts-tut'); })[0], close = btns.filter(function (b) { return !b.classList.contains('shortcuts-tut'); })[0];
+      if (!title || !tut || !close || !sc) say('the head has no title, Tutorials or Close');
+      else {
+        const t = title.getBoundingClientRect(), a = tut.getBoundingClientRect(), c = close.getBoundingClientRect(), s = sc.getBoundingClientRect(), mid = t.top + t.height / 2;
+        if (!H.near(a.top + a.height / 2, mid, 3) || !H.near(c.top + c.height / 2, mid, 3) || !(a.bottom <= s.top + 0.5) || !(a.right <= c.left + 0.5) || !(c.right <= cr.right - 12) || !(a.left > t.left + 120))
+          say('Tutorials ' + H.px(a) + ' and Close ' + H.px(c) + ' are not at the right of the title ' + H.px(t) + ', over the grid');
+        if (!card.classList.contains('pb-big') && (!H.near(t.height, 54, 1.5) || !H.near(a.width, 118, 1) || !H.near(a.height, 34, 1) || !H.near(c.width, 118, 1) || !H.near(c.height, 34, 1)))
+          say('the head is ' + t.height.toFixed(1) + ' tall with buttons ' + H.px(a) + ' and ' + H.px(c) + ', not the board’s 54 with two 118 × 34');
+        if (getComputedStyle(tut).backgroundColor !== ink.accent) say('Tutorials is ' + getComputedStyle(tut).backgroundColor + ', not the vermilion ' + ink.accent);
+      }
+      if (!grid) return;
+      /* the overlines, the three headed key columns side by side as the board groups them, the tips beside a hairline */
+      const ok = grid.querySelector('.sc-over-keys'), ot = grid.querySelector('.sc-over-tips');
+      if (!ok || ok.textContent !== 'Keyboard' || !ot || ot.textContent !== 'Mouse / stage' || !ok.getClientRects().length || !ot.getClientRects().length) say('the overlines are not Keyboard over the keys and Mouse / stage over the tips');
+      const cols = [].slice.call(grid.querySelectorAll('.sc-col')), tipsCol = grid.querySelector('.sc-tips');
+      const heads = cols.map(function (c) { const h = c.querySelector(':scope > .sc-head'); return h ? h.textContent : ''; });
+      if (heads.join(' | ') !== fk2t.HEADS.join(' | ')) say('the key columns are headed ' + heads.join(', ') + ', not ' + fk2t.HEADS.join(', '));
+      if (!two) {
+        const boxes = cols.concat(tipsCol ? [tipsCol] : []).map(function (c) { return c.getBoundingClientRect(); });
+        if (boxes.length !== 4 || !boxes.every(function (b, i) { return b.width > 60 && Math.abs(b.top - boxes[0].top) < 2 && (i === 0 || b.left > boxes[i - 1].right - 20); })) say('the three key columns and the tips are not side by side (' + boxes.map(H.px).join(' | ') + ')');
+        if (!tipsCol || getComputedStyle(tipsCol).borderLeftWidth !== '1px') say('no hairline before the mouse tips');
+      } else {
+        /* #1301: two columns, Play and move around over Layers and clips beside Add, copy and undo over Mouse / stage and its tips,
+           Keyboard over both, the two halves within a quarter of each other, the tips' hairline over them */
+        const R = function (e) { return e ? e.getBoundingClientRect() : null; }, a = R(grid.querySelector('.sc-pair-0')), b = R(grid.querySelector('.sc-pair-1'));
+        if (!a || !b || !(a.width > 120) || !(b.width > 120) || Math.abs(a.top - b.top) > 2 || !(b.left >= a.right + 8)) say('the sheet is not two columns side by side (' + (a ? H.px(a) : 'none') + ' | ' + (b ? H.px(b) : 'none') + ')');
+        else {
+          const c0 = R(cols[0]), c1 = R(cols[1]), c2 = R(cols[2]), t = R(tipsCol), o = R(ot), k = R(ok);
+          const inA = function (q) { return !!q && q.width > 0 && q.left >= a.left - 1 && q.right <= a.right + 1; }, inB = function (q) { return !!q && q.width > 0 && q.left >= b.left - 1 && q.right <= b.right + 1; };
+          if (!inA(c0) || !inA(c1) || !(c1.top >= c0.bottom - 1)) say('the first column is not Play and move around over Layers and clips');
+          if (!inB(c2) || !inB(o) || !inB(t) || !(o.top >= c2.bottom - 1) || !(t.top >= o.bottom - 1)) say('the second column is not Add, copy and undo over Mouse / stage and its tips');
+          if (!k || Math.abs(k.left - a.left) > 1.5 || Math.abs(k.right - b.right) > 1.5) say('Keyboard does not run over both columns (' + (k ? H.px(k) : 'none') + ')');
+          const hA = c1 ? c1.bottom - a.top : 0, hB = t ? t.bottom - b.top : 0;
+          if (!(hA > 0 && hB > 0) || Math.abs(hA - hB) > Math.max(hA, hB) * 0.25) say('the two columns hold ' + hA.toFixed(0) + ' and ' + hB.toFixed(0) + ' px, not balanced');
+          const first = tipsCol ? R(tipsCol.querySelector('.sc-tip')) : null;
+          if (!first || !o || first.top - o.bottom > 12) say('there is a gap over the first mouse tip');
+          /* the logger's review of 1c4e70eca: within each column every key's words start at one x (the groups a column stacks share
+             one key width), and both columns start them the same distance in */
+          const xs = function (p) { return p ? [].slice.call(p.querySelectorAll('.sc-row > .sc-desc')).map(function (d) { return d.getBoundingClientRect().left; }) : []; };
+          const spread = function (v) { return v.length ? Math.max.apply(null, v) - Math.min.apply(null, v) : Infinity; };
+          const xa = xs(grid.querySelector('.sc-pair-0')), xb = xs(grid.querySelector('.sc-pair-1'));
+          if (!(spread(xa) <= 0.5) || !(spread(xb) <= 0.5)) say('within a column the words start at different x: ' + spread(xa).toFixed(1) + ' px apart on the left, ' + spread(xb).toFixed(1) + ' on the right');
+          else if (Math.abs((xa[0] - a.left) - (xb[0] - b.left)) > 0.5) say('the two columns start their words ' + (xa[0] - a.left).toFixed(1) + ' and ' + (xb[0] - b.left).toFixed(1) + ' px in, not the same');
+        }
+        if (!tipsCol || getComputedStyle(tipsCol).borderLeftWidth !== '0px' || !ot || getComputedStyle(ot).borderTopWidth !== '1px') say('the tips’ hairline is not over them (one over Mouse / stage, none beside the tips)');
+      }
+      fk2t.GROUPS.forEach(function (g, i) {
+        const ds = cols[i] ? [].slice.call(cols[i].querySelectorAll('.sc-row')).map(function (r) { return fk2t.tx(r, '.sc-desc'); }) : [];
+        if (ds.length !== g[0] || ds.indexOf(g[1]) < 0 || ds.indexOf(g[2]) < 0) say('the column ' + (fk2t.HEADS[i] || i) + ' holds ' + ds.length + ' keys (' + ds.slice(0, 3).join(', ') + '), not the board’s ' + g[0]);
+      });
+      /* the same 25 keys and 7 mouse tips as today's list, one for one */
+      const rows = [].slice.call(grid.querySelectorAll('.sc-col .sc-row')), tips = [].slice.call(grid.querySelectorAll('.sc-tips .sc-tip')), want = fk2t.today(card);
+      const got = rows.map(function (r) { return fk2t.norm(fk2t.tx(r, '.sc-keys')) + '|' + fk2t.tx(r, '.sc-desc'); }).sort();
+      const gotT = tips.map(function (t) { return fk2t.norm(fk2t.tx(t, '.sc-tip-k')) + '|' + fk2t.tx(t, '.sc-tip-d'); }).sort();
+      if (rows.length !== 25 || tips.length !== 7) say(rows.length + ' keys and ' + tips.length + ' mouse tips, not 25 and 7');
+      if (want.keys.length !== 25 || got.join('\n') !== want.keys.join('\n')) say('the keys are not today’s 25: ' + got.filter(function (x) { return want.keys.indexOf(x) < 0; }).slice(0, 3).join(' · '));
+      if (want.tips.length !== 7 || gotT.join('\n') !== want.tips.join('\n')) say('the mouse tips are not today’s 7');
+      /* each key in a cap of its own, and whole: on one line, inside its row, clear of its words */
+      let cut = 0, firstCut = '', lone = 0;
+      rows.forEach(function (r) {
+        const de = r.querySelector('.sc-desc'), ke = r.querySelector('.sc-keys');
+        if (!de || !ke) { cut++; if (!firstCut) firstCut = 'a row with no keys or no words'; return; }
+        const rr = r.getBoundingClientRect(), d = de.getBoundingClientRect(), parts = [].slice.call(ke.children);
+        const caps = parts.filter(function (p) { return p.classList.contains('sc-cap'); });
+        if (!caps.length) { cut++; if (!firstCut) firstCut = 'a row with no cap'; }
+        parts.forEach(function (p, i) {
+          const tx = p.textContent;
+          if (p.classList.contains('sc-cap') && (tx === '/' || tx === '–' || tx === 'to' || (tx === '+' && i > 0) || /\s(?:[\/+–]|to)\s/.test(tx))) lone++;
+          if (p.classList.contains('sc-join') && (i === 0 || i === parts.length - 1)) lone++;
+        });
+        caps.forEach(function (c) {
+          const b = c.getBoundingClientRect(), cs = getComputedStyle(c);
+          const whole = !!c.textContent.trim() && c.scrollWidth <= c.clientWidth + 0.5 && b.left >= rr.left - 0.5 && b.right <= d.left + 0.5 && b.top >= rr.top - 0.5 && b.bottom <= rr.bottom + 0.5 && cs.whiteSpace === 'nowrap' && b.height >= 20 && b.height <= 28;
+          if (!whole) { cut++; if (!firstCut) firstCut = c.textContent + ' at ' + H.px(b) + ' in its row ' + H.px(rr) + ', its words from ' + d.left.toFixed(1); }
+        });
+      });
+      if (cut) say(cut + ' key(s) not whole in a cap of their own (' + firstCut + ')');
+      if (lone) say(lone + ' joiner(s) drawn as a key, or at the end of a row');
+      const tools = rows.filter(function (r) { const t = fk2t.tx(r, '.sc-desc'); return /^Add /.test(t) && t.indexOf(' · ') > 0; })[0];
+      if (!tools || tools.querySelectorAll('.sc-join').length || tools.querySelectorAll('.sc-cap').length < 2 || tools.querySelector('.sc-cap').textContent !== '⇧') say('the Add menu’s tools are not ⇧ and a cap for each digit, as the board draws them');
+      const cap0 = grid.querySelector('.sc-cap');
+      if (cap0) { const k = getComputedStyle(cap0); if (k.backgroundColor !== ink.cap || !/^["']?Newsreader/.test(k.fontFamily)) say('a cap is ' + k.backgroundColor + ' in ' + E.q(k.fontFamily).slice(0, 24) + ', not ' + ink.cap + ' in Newsreader'); }
+    },
+  };
+
+  test('1255 FK2 · under the new look at 1280 × 800 and 1440 × 900, in Dark and in Light, the keyboard shortcuts are FK2’s wide sheet hanging from the ?: the same 25 keys and 7 mouse tips under Keyboard and Mouse / stage, three headed key columns as the board groups them and the tips beside a hairline, every key whole in a cap of its own, Tutorials and Close beside the title, the board’s pointer on the ?, the menu’s colours, a row under the mouse lit, all of it inside the window with nothing to scroll; and his grip and edges still work: a real click on the grip makes it big and centred with the same grid in bigger type, and a real drag of its top edge brings it back small where it was (CONTROL: the look off is today’s list and fails the probe, and today’s single column put back under the look fails it)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter();
+    let store0 = null;
+    try { store0 = localStorage.getItem(FM.panelSize.STORE); localStorage.removeItem(FM.panelSize.STORE); } catch (e) {}
+    try {
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          await onScreen924(async function () {
+            const at = ' at ' + size[0] + ' × ' + size[1] + ': ';
+            if (size[0] === 1280) {
+              /* CONTROL 1 · the look off: today's list, untouched, and the probe fails it */
+              await H.setLook(''); await rest1286(150);
+              const S0 = await fk2t.open(), off = [];
+              if (!S0.card || S0.card.classList.contains('sc-wide') || S0.card.querySelector('.sc-grid')) bad.push('the look off' + at + 'the sheet carries the wide grid, not today’s list');
+              const list0 = S0.card ? S0.card.querySelector('.shortcuts-cols') : null;
+              if (!list0 || !list0.getClientRects().length || S0.card.querySelectorAll('.shortcuts-cols .shortcut-row').length !== 32) bad.push('the look off' + at + 'today’s list of 32 rows is not drawn');
+              fk2t.probe('', '', off);
+              if (off.length < 4) throw new Error('CONTROL: with the look off the probe finds only ' + off.length + ' faults, so it cannot tell today’s list from the wide sheet');
+              await fk2t.shut();
+            }
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await rest1286(150);
+              const who = E.who(lk) + at, S = await fk2t.open(), card = S.card;
+              fk2t.probe(lk, who, bad);
+              if (!card) continue;
+              if (lk === 'light' && size[0] === 1280) {
+                /* CONTROL 2 · today's single column put back under the look: the probe must fail it */
+                card.classList.remove('sc-wide'); await rest1286(250);
+                const old = []; fk2t.probe(lk, '', old);
+                card.classList.add('sc-wide'); await rest1286(250);
+                if (old.length < 4) throw new Error('CONTROL: with today’s single column put back under the look the probe finds only ' + old.length + ' faults, so it would pass it');
+              }
+              /* the board's hover: the S row under a real mouse takes the menu's hover, its words the first ink */
+              const sRow = [].slice.call(card.querySelectorAll('.sc-row')).filter(function (r) { return fk2t.tx(r, '.sc-desc').indexOf('Split clip') === 0; })[0];
+              if (!sRow) bad.push(who + 'there is no S row to hover');
+              else {
+                const q = sRow.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
+                aim927(x);
+                await realInput924([{ t: 'mouseMove', x: x, y: y, ms: 160 }], 'the mouse over the S row');
+                const hb = getComputedStyle(sRow).backgroundColor, hd = getComputedStyle(sRow.querySelector('.sc-desc')).color;
+                if (hb !== fk2t.INK[lk].hover || hd !== E.INK[lk].t1) bad.push(who + 'the S row under the mouse is ' + hb + ' with its words in ' + hd + ', not the menu’s hover ' + fk2t.INK[lk].hover + ' with the first ink');
+              }
+              /* his #927 grip and edges, small: the arc in the top-left corner with the diagonal cursor, the top and left edges beside
+                 it, the bottom-right (facing the ?) not a handle, and a real press on each reaching it, nothing of the head over them */
+              const small = card.getBoundingClientRect(), grip = card.querySelector('.pb-grip');
+              const eN = card.querySelector('.pb-z-n'), eW = card.querySelector('.pb-z-w'), eSE = card.querySelector('.pb-z-se');
+              const g = grip ? grip.getBoundingClientRect() : null;
+              if (!g || card.getAttribute('data-pb-corner') !== 'tl' || getComputedStyle(grip).cursor !== 'nwse-resize' || !H.near(g.left, small.left, 2) || !H.near(g.top, small.top, 2)) { bad.push(who + 'the grip is not the top-left resize corner of the sheet'); await fk2t.shut(); continue; }
+              if (!eN || !eW || getComputedStyle(eN).display === 'none' || getComputedStyle(eW).display === 'none' || getComputedStyle(eN).cursor !== 'ns-resize' || getComputedStyle(eW).cursor !== 'ew-resize') bad.push(who + 'small, the top and left edges beside the grip do not take the drag');
+              if (!eSE || getComputedStyle(eSE).display !== 'none') bad.push(who + 'small, the bottom-right corner (facing the ?) takes the drag');
+              const gx = g.left + g.width / 2, gy = g.top + g.height / 2;
+              try {
+                hitIs927(gx, gy, grip, who + 'the grip');
+                const n = eN.getBoundingClientRect(); hitIs927(n.left + Math.min(160, n.width / 2), n.top + n.height / 2, eN, who + 'the top edge');
+                const w = eW.getBoundingClientRect(); hitIs927(w.left + w.width / 2, w.top + Math.min(120, w.height / 2), eW, who + 'the left edge');
+              } catch (e) { bad.push(e.message); }
+              if (lk === 'cutline' && size[0] === 1440) {
+                /* a grip in the top-right corner (a ? left of the middle) would sit on Close: the buttons step clear of it */
+                card.setAttribute('data-pb-corner', 'tr'); await rest1286(60);
+                const gt = grip.getBoundingClientRect(), cl = [].slice.call(card.querySelectorAll('.shortcuts-foot > .btn')).filter(function (b) { return !b.classList.contains('shortcuts-tut'); })[0];
+                const cb = cl ? cl.getBoundingClientRect() : null;
+                if (!cb || !(cb.right <= gt.left + 0.5 || cb.top >= gt.bottom - 0.5)) bad.push(who + 'with the grip in the top-right corner it sits on Close (' + H.px(gt) + ' over ' + (cb ? H.px(cb) : 'no Close') + ')');
+                card._panelSize.refresh(); await rest1286(60);
+                if (card.getAttribute('data-pb-corner') !== 'tl') bad.push(who + 'the grip did not go back to the top-left corner');
+              }
+              /* a real click on the grip: big and centred, the same grid in bigger type, every edge but the grip's own corner */
+              aim927(gx);
+              await realInput924([{ t: 'mouseMove', x: gx, y: gy, ms: 40 }, { t: 'mouseDown', x: gx, y: gy, ms: 50 }, { t: 'mouseUp', x: gx, y: gy, ms: 0 }], 'a click on the shortcuts grip');
+              await rest1286(700);
+              if (!card.classList.contains('pb-big') || !FM.panelSize.isBig('shortcuts')) { bad.push(who + 'a real click on the grip did not make the sheet big'); await fk2t.shut(); continue; }
+              const big = card.getBoundingClientRect(), scr = S.ov.getBoundingClientRect();
+              if (!H.near(big.left + big.width / 2, scr.left + scr.width / 2, 2) || !H.near(big.top + big.height / 2, scr.top + scr.height / 2, 2) || !(big.height > small.height + 60) || !(big.width >= small.width - 1))
+                bad.push(who + 'big is ' + H.px(big) + ' against small ' + H.px(small) + ', not bigger and centred on the screen');
+              const bigBad = []; fk2t.probe(lk, who + 'big, ', bigBad);
+              /* big is centred, so it no longer hangs from the ? or points at it: those findings are big's own, every other one counts */
+              bigBad.filter(function (m) { return !/not hanging from it|no pointer under the sheet|the pointer is /.test(m); }).forEach(function (m) { bad.push(m); });
+              if (card._popTail && getComputedStyle(card._popTail).display !== 'none') bad.push(who + 'big, the pointer still points at the ? from the middle of the screen');
+              const cap = card.querySelector('.sc-cap');
+              if (!cap || !H.near(cap.getBoundingClientRect().height, 26, 1)) bad.push(who + 'big, a cap is ' + (cap ? cap.getBoundingClientRect().height.toFixed(1) : 'missing') + ' px tall, not the bigger 26');
+              ['pb-z-n', 'pb-z-w', 'pb-z-e', 'pb-z-s', 'pb-z-ne', 'pb-z-sw', 'pb-z-se'].forEach(function (z) { const h = card.querySelector('.' + z); if (!h || getComputedStyle(h).display === 'none') bad.push(who + 'big has no ' + z.slice(5) + ' edge to take it back in'); });
+              /* a real drag of the big sheet's top edge back in: small again, exactly where it was, on its pointer */
+              const top2 = card.querySelector('.pb-z-n'), n2 = top2.getBoundingClientRect(), xe = n2.left + Math.min(160, n2.width / 2), ye = n2.top + n2.height / 2;
+              try { hitIs927(xe, ye, top2, who + 'big, the top edge'); } catch (e) { bad.push(e.message); }
+              aim927(xe);
+              await realInput924(mouseDrag927(xe, ye, 0, 70, 8), 'dragging the top edge of the big shortcuts sheet back in');
+              await rest1286(700);
+              if (card.classList.contains('pb-big') || FM.panelSize.isBig('shortcuts')) { bad.push(who + 'a real drag of the top edge back in left the sheet big'); FM.panelSize._setBig('shortcuts', false); await fk2t.shut(); continue; }
+              const back = card.getBoundingClientRect();
+              if (!H.near(back.left, small.left, 2) || !H.near(back.top, small.top, 2) || !H.near(back.width, small.width, 2) || !H.near(back.height, small.height, 2)) bad.push(who + 'back to small the sheet is ' + H.px(back) + ', not where it was at ' + H.px(small));
+              fk2t.probe(lk, who + 'small again, ', bad);
+              await fk2t.shut();
+            }
+          });
+        });
+      }
+    } finally {
+      await fk2t.shut();
+      try { if (store0 === null) localStorage.removeItem(FM.panelSize.STORE); else localStorage.setItem(FM.panelSize.STORE, store0); } catch (e) {}
+      document.querySelectorAll('.pb-ghost').forEach(function (n) { n.remove(); });
+      document.documentElement.removeAttribute('data-pb-cursor');
+      await E.leave(was); unlook1255();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 FK2 · the wide sheet is the Full editor’s on a computer only: under the new look, in Dark and in Light, on a 390 × 844 and a 440 × 956 phone, at 1280 × 800 over Home, and at 1280 × 800 in the Simple editor, the keyboard shortcuts are today’s list, all 32 rows drawn inside the window (CONTROL: the wide grid forced onto the sheet fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter();
+    const probe = function (who, into) {
+      const card = fk2t.els().card;
+      if (!card || !FM.shortcuts.isOpen()) { into.push(who + 'the sheet is not open'); return; }
+      if (card.classList.contains('sc-wide') || card.querySelector('.sc-grid')) into.push(who + 'the sheet carries the wide grid');
+      const list = card.querySelector('.shortcuts-cols');
+      if (!list || !list.getClientRects().length) into.push(who + 'today’s list is not drawn');
+      const n = card.querySelectorAll('.shortcuts-cols .shortcut-row').length;
+      if (n !== 32) into.push(who + 'today’s list has ' + n + ' rows, not its 25 keys and 7 tips');
+      const r = card.getBoundingClientRect();
+      if (r.left < -0.5 || r.right > window.innerWidth + 0.5 || r.top < -0.5 || r.bottom > window.innerHeight + 0.5) into.push(who + 'the sheet is ' + H.px(r) + ', past the window');
+      if (r.width > 460) into.push(who + 'the sheet is ' + r.width.toFixed(0) + ' px wide, not today’s card');
+    };
+    let store0 = null;
+    try { store0 = localStorage.getItem(FM.panelSize.STORE); localStorage.removeItem(FM.panelSize.STORE); } catch (e) {}
+    try {
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const S = await fk2t.open();
+            probe(E.who(lk) + ' on the ' + size[0] + ' × ' + size[1] + ' phone: ', bad);
+            if (lk === 'cutline' && size[0] === 390 && S.card) {
+              /* CONTROL: the wide grid forced onto the sheet; the probe must fail it */
+              const sc = S.card.querySelector('.shortcuts-scroll'), fake = document.createElement('div');
+              fake.className = 'sc-grid'; fake.textContent = 'wide'; S.card.classList.add('sc-wide'); sc.appendChild(fake);
+              const ctl = []; probe('', ctl);
+              fake.remove(); S.card.classList.remove('sc-wide');
+              if (ctl.length < 1) throw new Error('CONTROL: with the wide grid forced onto the sheet the probe finds nothing');
+            }
+            await fk2t.shut();
+          }
+        });
+      }
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          /* over Home there is no ? to hang from */
+          FM.home.open(); await sleep(700);
+          await fk2t.open(); probe(E.who(lk) + ' at 1280 × 800 over Home: ', bad);
+          await fk2t.shut();
+          FM.home.close(); await sleep(400);
+          /* the Simple editor's sheet waits for a window of its own */
+          await s4InSimple(async function () {
+            await fk2t.open(); probe(E.who(lk) + ' at 1280 × 800 in the Simple editor: ', bad);
+            await fk2t.shut();
+          });
+        }
+      });
+    } finally {
+      await fk2t.shut();
+      try { if (store0 === null) localStorage.removeItem(FM.panelSize.STORE); else localStorage.setItem(FM.panelSize.STORE, store0); } catch (e) {}
+      try { if (!was.open && FM.home.isOpen()) { FM.home.close(); await sleep(300); } } catch (e) {}
+      await E.leave(was); unlook1255();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1301 (the logger's follow-up to FK2, 7 Dec): a computer window from 701 to 1099 px wide gets the same sheet in TWO columns, Play and
+   * move around over Layers and clips beside Add, copy and undo over the mouse tips, with the head, the caps, the pointer, his grip, its
+   * edges and BIG as at 1100 and wider. Where it does not fit above the ? only its grid scrolls. */
+  test('1255 FK2 · under the new look on a 701, a 900 and a 1099 × 800 computer window, in Dark and in Light, the keyboard shortcuts are the wide sheet in two columns (#1301): Play and move around over Layers and clips beside Add, copy and undo over the mouse tips, Keyboard over both, the halves balanced, every key’s words in a column starting at one x (small and big), the same 25 keys and 7 tips, every key whole in a cap of its own, Tutorials and Close beside the title, hanging from the ? on its pointer and inside the window with only its grid scrolling, a row under the mouse lit; and his grip still works: a real click makes it big and centred in two columns, a top-right grip on either size keeps clear of Close, and a real drag of its top edge brings it back where it was (CONTROL: the look off is today’s list and fails the probe, and today’s list put back under the look at 900 fails it)', { item: '1255', budgetMs: 240000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter();
+    let store0 = null;
+    try { store0 = localStorage.getItem(FM.panelSize.STORE); localStorage.removeItem(FM.panelSize.STORE); } catch (e) {}
+    const closeClear = function (card, who, what) {
+      const grip = card.querySelector('.pb-grip');
+      card.setAttribute('data-pb-corner', 'tr');
+      const gt = grip ? grip.getBoundingClientRect() : null, cl = [].slice.call(card.querySelectorAll('.shortcuts-foot > .btn')).filter(function (b) { return !b.classList.contains('shortcuts-tut'); })[0];
+      const cb = cl ? cl.getBoundingClientRect() : null;
+      if (!gt || !cb || !(cb.right <= gt.left + 0.5 || cb.top >= gt.bottom - 0.5)) bad.push(who + what + ', a grip in the top-right corner sits on Close (' + (gt ? H.px(gt) : 'no grip') + ' over ' + (cb ? H.px(cb) : 'no Close') + ')');
+      card._panelSize.refresh();
+      if (card.getAttribute('data-pb-corner') !== 'tl') bad.push(who + what + ', the grip did not go back to the top-left corner');
+    };
+    try {
+      for (const size of [[701, 800], [900, 800], [1099, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          await onScreen924(async function () {
+            const at = ' at ' + size[0] + ' × ' + size[1] + ': ';
+            if (size[0] === 900) {
+              /* CONTROL 1 · the look off: today's list, untouched, and the probe fails it */
+              await H.setLook(''); await rest1286(150);
+              const S0 = await fk2t.open(), off = [];
+              if (!S0.card || S0.card.classList.contains('sc-wide') || S0.card.querySelector('.sc-grid')) bad.push('the look off' + at + 'the sheet carries the wide grid, not today’s list');
+              fk2t.probe('', '', off, true);
+              if (off.length < 4) throw new Error('CONTROL: with the look off the probe finds only ' + off.length + ' faults, so it cannot tell today’s list from the two columns');
+              await fk2t.shut();
+            }
+            for (const lk of ['cutline', 'light']) {
+              await H.setLook(lk); await rest1286(150);
+              const who = E.who(lk) + at, S = await fk2t.open(), card = S.card;
+              fk2t.probe(lk, who, bad, true);
+              if (!card) continue;
+              if (lk === 'light' && size[0] === 900) {
+                /* CONTROL 2 · today's list put back under the look at 900: the probe must fail it */
+                card.classList.remove('sc-wide'); await rest1286(250);
+                const old = []; fk2t.probe(lk, '', old, true);
+                card.classList.add('sc-wide'); await rest1286(250);
+                if (old.length < 4) throw new Error('CONTROL: with today’s list put back under the look the probe finds only ' + old.length + ' faults, so it would pass it');
+              }
+              /* a row under a real mouse takes the menu's hover, its words the first ink */
+              const row = [].slice.call(card.querySelectorAll('.sc-row')).filter(function (r) { return fk2t.tx(r, '.sc-desc') === 'Play / pause'; })[0];
+              if (!row) bad.push(who + 'there is no Space row to hover');
+              else {
+                const q = row.getBoundingClientRect(), x = q.left + q.width / 2, y = q.top + q.height / 2;
+                aim927(x);
+                await realInput924([{ t: 'mouseMove', x: x, y: y, ms: 160 }], 'the mouse over the Space row');
+                const hb = getComputedStyle(row).backgroundColor, hd = getComputedStyle(row.querySelector('.sc-desc')).color;
+                if (hb !== fk2t.INK[lk].hover || hd !== E.INK[lk].t1) bad.push(who + 'the Space row under the mouse is ' + hb + ' with its words in ' + hd + ', not the menu’s hover ' + fk2t.INK[lk].hover + ' with the first ink');
+              }
+              /* his #927 grip and edges, small: the arc in the top-left corner, the top and left edges beside it, the bottom-right not a
+                 handle, a real press on each reaching it */
+              const small = card.getBoundingClientRect(), grip = card.querySelector('.pb-grip'), eN = card.querySelector('.pb-z-n'), eW = card.querySelector('.pb-z-w'), eSE = card.querySelector('.pb-z-se');
+              const g = grip ? grip.getBoundingClientRect() : null;
+              if (!g || card.getAttribute('data-pb-corner') !== 'tl' || getComputedStyle(grip).cursor !== 'nwse-resize' || !H.near(g.left, small.left, 2) || !H.near(g.top, small.top, 2)) { bad.push(who + 'the grip is not the top-left resize corner of the sheet'); await fk2t.shut(); continue; }
+              if (!eN || !eW || getComputedStyle(eN).display === 'none' || getComputedStyle(eW).display === 'none' || getComputedStyle(eN).cursor !== 'ns-resize' || getComputedStyle(eW).cursor !== 'ew-resize') bad.push(who + 'small, the top and left edges beside the grip do not take the drag');
+              if (!eSE || getComputedStyle(eSE).display !== 'none') bad.push(who + 'small, the bottom-right corner (facing the ?) takes the drag');
+              const gx = g.left + g.width / 2, gy = g.top + g.height / 2;
+              try {
+                hitIs927(gx, gy, grip, who + 'the grip');
+                const n = eN.getBoundingClientRect(); hitIs927(n.left + Math.min(160, n.width / 2), n.top + n.height / 2, eN, who + 'the top edge');
+                const w = eW.getBoundingClientRect(); hitIs927(w.left + w.width / 2, w.top + Math.min(120, w.height / 2), eW, who + 'the left edge');
+              } catch (e) { bad.push(e.message); }
+              if (lk === 'cutline' && size[0] === 900) closeClear(card, who, 'small');
+              /* a real click on the grip: big, centred, still two columns, every edge but the grip's own corner */
+              aim927(gx);
+              await realInput924([{ t: 'mouseMove', x: gx, y: gy, ms: 40 }, { t: 'mouseDown', x: gx, y: gy, ms: 50 }, { t: 'mouseUp', x: gx, y: gy, ms: 0 }], 'a click on the grip of the two-column sheet');
+              await rest1286(700);
+              if (!card.classList.contains('pb-big') || !FM.panelSize.isBig('shortcuts')) { bad.push(who + 'a real click on the grip did not make the sheet big'); await fk2t.shut(); continue; }
+              const big = card.getBoundingClientRect(), scr = S.ov.getBoundingClientRect();
+              if (!H.near(big.left + big.width / 2, scr.left + scr.width / 2, 2) || !H.near(big.top + big.height / 2, scr.top + scr.height / 2, 2) || !(big.height > small.height + 40) || !(big.width >= small.width - 1))
+                bad.push(who + 'big is ' + H.px(big) + ' against small ' + H.px(small) + ', not bigger and centred on the screen');
+              const bigBad = []; fk2t.probe(lk, who + 'big, ', bigBad, true);
+              bigBad.filter(function (m) { return !/not hanging from it|no pointer under the sheet|the pointer is /.test(m); }).forEach(function (m) { bad.push(m); });
+              if (card._popTail && getComputedStyle(card._popTail).display !== 'none') bad.push(who + 'big, the pointer still points at the ? from the middle of the screen');
+              ['pb-z-n', 'pb-z-w', 'pb-z-e', 'pb-z-s', 'pb-z-ne', 'pb-z-sw', 'pb-z-se'].forEach(function (z) { const h = card.querySelector('.' + z); if (!h || getComputedStyle(h).display === 'none') bad.push(who + 'big has no ' + z.slice(5) + ' edge to take it back in'); });
+              if (lk === 'cutline' && size[0] === 900) closeClear(card, who, 'big');
+              /* a real drag of the big sheet's top edge back in: small again, exactly where it was */
+              const top2 = card.querySelector('.pb-z-n'), n2 = top2.getBoundingClientRect(), xe = n2.left + Math.min(160, n2.width / 2), ye = n2.top + n2.height / 2;
+              try { hitIs927(xe, ye, top2, who + 'big, the top edge'); } catch (e) { bad.push(e.message); }
+              aim927(xe);
+              await realInput924(mouseDrag927(xe, ye, 0, 70, 8), 'dragging the top edge of the big two-column sheet back in');
+              await rest1286(700);
+              if (card.classList.contains('pb-big') || FM.panelSize.isBig('shortcuts')) { bad.push(who + 'a real drag of the top edge back in left the sheet big'); FM.panelSize._setBig('shortcuts', false); await fk2t.shut(); continue; }
+              const back = card.getBoundingClientRect();
+              if (!H.near(back.left, small.left, 2) || !H.near(back.top, small.top, 2) || !H.near(back.width, small.width, 2) || !H.near(back.height, small.height, 2)) bad.push(who + 'back to small the sheet is ' + H.px(back) + ', not where it was at ' + H.px(small));
+              fk2t.probe(lk, who + 'small again, ', bad, true);
+              await fk2t.shut();
+            }
+          });
+        });
+      }
+    } finally {
+      await fk2t.shut();
+      try { if (store0 === null) localStorage.removeItem(FM.panelSize.STORE); else localStorage.setItem(FM.panelSize.STORE, store0); } catch (e) {}
+      document.querySelectorAll('.pb-ghost').forEach(function (n) { n.remove(); });
+      document.documentElement.removeAttribute('data-pb-cursor');
+      await E.leave(was); unlook1255();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
   });
   /* #1218: manual links exercise the real sessions without opening a socket. */
   async function deadline1218(name, job, ms) {
@@ -213203,6 +214561,9 @@
      type" on an empty caption cue. (Still to come, listed in the entry: the trackpads' words, the mask tool's lines, the paragraphs
      under the camera's controls.) CONTROLS: each surface is really open and still works. */
   test('1255 hints · in the Full editor the crop bar and the touch-up bar hold only their buttons with no gesture line beside them, starting a crop raises no pop-up, the sound effects sheet opens with no line of explanation, and an empty caption cue reads Empty in the list (CONTROL: Done on the crop bar still writes a crop, the touch-up bar still has Cancel and Done, and the sheet still lists sounds)', { item: '1255', budgetMs: 60000 }, async function () {
+    /* #1255 TL1: TODAY'S crop bar is read here, so this runs with the look off only. Under the look (a run with ?look= in
+       tests/run.html's address) the Full editor's crop is TC2's panel, read by the 1255 TL1 · TC2 test. */
+    if (FM.newLook && FM.newLook.on && FM.newLook.on()) return;
     const _isoK = isoKeep(); try {
     const S = FM.scene, keep = S.layers.slice(), keepSel = S.selectedId, keepT = FM.time, fails = [];
     const wasCrop = FM.cropTool.isActive(), wasTouch = FM.touchupTool.isOpen(), wasSfx = !!document.querySelector('.sfx-card');
@@ -213727,6 +215088,9 @@
      count of strokes is: queue 535), the tracker's bar says what IS (a point set, or not yet), the mask bar and Insert your Media
      hold their controls only. CONTROLS: every bar is really open with its own buttons, and the pen bar's count really counts. */
   test('1255 hints · the tool bars of the Full editor hold their buttons and no how-to: the pen bar’s pad wears the mark and its line only counts the points, the mask bar has no gesture line with the mask open or closed and its nudge pad wears the mark, the tracker’s bar says only whether a point is set, and Insert your Media opens with no line above its slots (CONTROLS: each bar is open with its own buttons, and the count counts)', { item: '1255', budgetMs: 90000 }, async function () {
+    /* #1255 TL1: TODAY'S mask bar is read here, so this runs with the look off only. Under the look (a run with ?look= in
+       tests/run.html's address) the Full editor's mask editor is TM2's panel, read by the 1255 TL1 · TM2 test. */
+    if (FM.newLook && FM.newLook.on && FM.newLook.on()) return;
     const _isoK = isoKeep(); try {
     const S = FM.scene, P = S.project, keep = S.layers.slice(), keepSel = S.selectedId, keepT = FM.time, dur0 = P.duration, size0 = { w: P.width, h: P.height }, fails = [], mediaSet = [];
     const HOWTO = /tap the canvas|use the pad|land on the first point|tap to add|tap the first point|drag points|double-tap|tap an edge|swipe|tap the head|any feature|tap again|track to follow|tap a slot/i;
@@ -215525,6 +216889,13 @@
       return rows.length === 1 ? rows[0] : null;
     },
   };
+  /* A look's stylesheet stays linked once the look was on (index.html's new-look script), and two tests further down this file judge the
+     page as it loads, without it: the ring of 1132's Tab test and the next one. A test above them that turns the look on calls this last. */
+  function unlook1255() {
+    if (look1255.ui() !== null || FM.settings.get('newLook')) return;
+    look1255.sheets().forEach(function (l) { l.remove(); });
+    performance.clearResourceTimings();
+  }
   test('1255 look · with New look (preview) off nothing of the new look is in the page: html has no data-ui, neither generated stylesheet is linked or was asked for, and Settings shows the row with Off pressed (CONTROL: the page as shipped names both files, stamped, in its new-look script, and both are served)', { item: '1255' }, async function () {
     if (FM.settings.get('newLook')) throw new Error('setup: this profile has New look (preview) on (' + FM.settings.get('newLook') + '), so off cannot be judged');
     if (look1255.ui() !== null) throw new Error('with the preview off html carries data-ui=' + look1255.ui());
@@ -220239,8 +221610,9 @@
    * made 16:9 for the canvas tests, because a portrait comp at 1280 is limited by the stage's HEIGHT both ways, so the shrink
    * would only move it and a stale canvas could not be told from a re-fit one. */
   const b4r1255 = {
-    /* the panel's width as the stylesheet sets it: a third of the window, at least 380, at most 460 (the board's 460 at 1440) */
-    panelW: function (vw) { return Math.max(380, Math.min(460, vw * 0.32)); },
+    /* the panel's width as the stylesheet sets it (tools/look/layout/effects.css, #1285): the board's, a third of the window (32 %) up
+       to its 460, never narrower than the shared column (300 to 400): 300 from 701 to 937, 409.6 at 1280, 460 from 1437.5 up */
+    panelW: function (vw) { return Math.min(460, Math.max(vw * 0.32, Math.max(300, Math.min(400, 85 + 0.21875 * vw)))); },
     rect: function (id) { const e = document.getElementById(id); if (!e) throw new Error('setup: the editor has no #' + id); return e.getBoundingClientRect(); },
     open: async function (o) {
       FM.selectLayer(o.layer.id); await sleep(250);
@@ -220536,6 +221908,10 @@
           const who = E.who(lk) + ' at 1280 × 800: ';
           await H.setLook(lk); await sleep(150);
           FM.selectLayer(o.layer.id); await sleep(250);
+          /* the picture at rest first: opening the browser paints a frame itself, and while frames still come the preview's quality ladder can take a
+             step in that very task, so the next re-fit would draw a smaller picture. That is the ladder, not the layout; at rest it draws at full size. */
+          for (const t0 = performance.now(); performance.now() - t0 < 8000 && FM._perfState().inMotion; ) await sleep(50);
+          if (FM._perfState().inMotion) throw new Error('setup: ' + who + 'the preview was still repainting 8 s after the layer was picked');
           /* #1255 S70 (the logger's round 3, the overshoot): the stage slides by half the room it really lost. With a layer chosen the
              inspector's full-height card (S70 B) already stands on the left, so that room is the panel's width less the card's; with
              nothing on the left it is the panel's whole width, as B4r first had it. Read with the card's own move ended. */
@@ -232688,6 +234064,1664 @@
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });
+
+  /* ═══ #1255 TL1 · THE TOOLS ON THE PICTURE: TD3 the Sketching panel, TC2 the Crop panel with shapes, TM2 the Mask panel with a big
+     pad (1255-PICKS.md lines 208 to 210; boards editor2/TD3-dark-phone, TC2-dark-phone, TM2-dark-phone and their -REC- light phone
+     and desk boards). What the boards draw, read off the page at two phones and two computers, in Dark and in Light; each test has
+     the look off as a control, and today's bar put back under the look (the tool's body class taken off) as a control that must
+     fail. js/draw-tool.js, js/crop-tool.js and js/mask-tool.js; tools/look/layout/sketch-crop-mask.css. ═══ */
+  const tools1255 = {
+    INK: {
+      cutline: { s1: 'rgb(27, 26, 24)', t1: 'rgb(245, 240, 232)', bg: 'rgb(18, 17, 16)', accent: [255, 90, 54], acc: 'rgb(255, 90, 54)', danger: 'rgb(255, 92, 122)' },
+      light: { s1: 'rgb(255, 252, 246)', t1: 'rgb(30, 26, 21)', bg: 'rgb(243, 238, 229)', accent: [198, 60, 27], acc: 'rgb(198, 60, 27)', danger: 'rgb(184, 40, 74)' },
+    },
+    SIZES: [[390, 844], [440, 956], [1280, 800], [1440, 900]],
+    cs: function (e, p) { return e ? String(getComputedStyle(e)[p]) : ''; },
+    vis: function (e) { return !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== 'none' && getComputedStyle(e).visibility !== 'hidden'; },
+    near: function (a, b, t) { return Math.abs(a - b) <= (t == null ? 1 : t); },
+    px: function (r) { return r ? Math.round(r.left) + ',' + Math.round(r.top) + ' ' + Math.round(r.width) + ' × ' + Math.round(r.height) : 'none'; },
+    rect: function (e) { return e ? e.getBoundingClientRect() : null; },
+    desk: function () { return matchMedia('(min-width: 701px)').matches; },
+    col: function () { return Math.max(300, Math.min(400, 85 + 0.21875 * window.innerWidth)); },
+    settle: async function () { await sleep(60); document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) {} }); await sleep(60); },
+    /* the card in the left column (a computer): 12 px in from the window's left, top and foot, the column less 24 wide, 16 px corners */
+    card: function (el, who, into) {
+      const r = tools1255.rect(el), W = tools1255.col() - 24;
+      if (!r || tools1255.cs(el, 'position') !== 'fixed' || !tools1255.near(r.left, 12) || !tools1255.near(r.top, 12) || !tools1255.near(r.bottom, window.innerHeight - 12) || !tools1255.near(r.width, W, 1.5) || tools1255.cs(el, 'borderTopLeftRadius') !== '16px')
+        into.push(who + 'the card is at ' + tools1255.px(r) + ' with ' + tools1255.cs(el, 'borderTopLeftRadius') + ' corners, not 12 px in from the left, top and foot, ' + Math.round(W) + ' px wide, with 16 px corners');
+    },
+    /* a panel from the bottom (a phone): the full width, on the foot, 16 px top corners, the hairline over it */
+    sheet: function (el, who, into) {
+      const r = tools1255.rect(el);
+      if (!r || tools1255.cs(el, 'position') !== 'fixed' || !tools1255.near(r.left, 0) || !tools1255.near(r.right, window.innerWidth) || !tools1255.near(r.bottom, window.innerHeight) || tools1255.cs(el, 'borderTopLeftRadius') !== '16px' || tools1255.cs(el, 'borderTopWidth') !== '1px')
+        into.push(who + 'the panel is at ' + tools1255.px(r) + ' with ' + tools1255.cs(el, 'borderTopLeftRadius') + ' corners, not across the foot with 16 px top corners and a hairline over it');
+    },
+    /* rule 41: a chosen option is the first ink with the ground's ink on it (the paper chip in Dark, the ink chip in Light) */
+    chip: function (b, ink, who, what, into) {
+      if (!tools1255.vis(b) || tools1255.cs(b, 'backgroundColor') !== ink.t1 || tools1255.cs(b, 'color') !== ink.bg) into.push(who + what + ' is ' + (b ? tools1255.cs(b, 'backgroundColor') + ' with ' + tools1255.cs(b, 'color') : 'missing') + ', not the paper chip (Dark) or the ink chip (Light)');
+    },
+    key: function (b, ink, who, what, into) {
+      if (!tools1255.vis(b) || tools1255.cs(b, 'backgroundColor') !== ink.acc) into.push(who + what + ' is ' + (b ? tools1255.cs(b, 'backgroundColor') : 'missing') + ', not the vermilion key');
+    },
+    mid: function (e) { const r = e ? e.getBoundingClientRect() : null; return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; },
+    /* what is really at the point, if it lies inside WITHIN (a hidden control is not reached, and nothing else is pressed instead) */
+    at: function (pt, within) { const t = pt ? document.elementFromPoint(pt[0], pt[1]) : null; return t && within && within.contains(t) ? t : null; },
+    /* a press there as a mouse: down, two moves, up */
+    drag: function (x0, y0, x1, y1, within) {
+      const t = tools1255.at([x0, y0], within);
+      if (!t) return null;
+      const o = { bubbles: true, cancelable: true, composed: true, pointerId: 41, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
+      t.dispatchEvent(new PointerEvent('pointerdown', Object.assign({}, o, { clientX: x0, clientY: y0 })));
+      t.dispatchEvent(new PointerEvent('pointermove', Object.assign({}, o, { clientX: (x0 + x1) / 2, clientY: (y0 + y1) / 2 })));
+      t.dispatchEvent(new PointerEvent('pointermove', Object.assign({}, o, { clientX: x1, clientY: y1 })));
+      t.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, o, { clientX: x1, clientY: y1, buttons: 0 })));
+      return t;
+    },
+    tap: function (pt, within) { const t = tools1255.at(pt, within); if (t) t.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window, clientX: pt[0], clientY: pt[1] })); return t; },
+    /* a pixel of an overlay canvas at a point in its own CSS px */
+    pixel: function (cv, x, y) {
+      const k = cv.width / (cv.getBoundingClientRect().width || 1);
+      const d = cv.getContext('2d').getImageData(Math.round(x * k), Math.round(y * k), 1, 1).data;
+      return [d[0], d[1], d[2], d[3]];
+    },
+    /* a layer chosen with its inspector on a page, as the S70 overlay test chooses it */
+    choose: async function (L, cat) {
+      FM.selectMode = false; FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(300);
+      FM.inspector.openCategory(cat); await sleep(350); if (FM._hugSeam) FM._hugSeam.settle(); await sleep(100);
+    },
+  };
+
+  test('1255 TL1 · TD3 · Sketching is the board’s panel under the new look, on a 390 × 844 and a 440 × 956 phone and a 1280 × 800 and a 1440 × 900 computer, in Dark and in Light: on a phone it hugs its rows and the stage grows into the room it leaves, on a computer it is the card in the Add panel’s column with Redo 14 px in, the timeline where it was, still and dimmed, and the picture never under it; it says Sketching, has Close (with no hover line explaining it) and the vermilion Done, Brush or Erase with the chosen side the first ink, the 40 px Width ruler with its vermilion needle and the swatches (8 on a phone, 13 on a computer), and none of today’s slider, well, eraser key or count line; the timeline takes no press, a wheel over the card does not pan the picture, a wide project’s picture stands beside the card, it hugs its rows with Sharp top on too, Close and Done put everything back and nothing is saved as the timeline’s height, and on a 375 phone the swatches stay one row (CONTROLS: the look off keeps today’s bar, and today’s bar put back under the look fails the probe)', { item: '1255', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, T = tools1255, bad = [], was = await E.enter();
+    const bar = function () { return document.getElementById('draw-bar'); };
+    const q = function (s) { const b = bar(); return b ? b.querySelector(s) : null; };
+    const judge = function (lk, who, into, before) {
+      const ink = T.INK[lk], b = bar();
+      if (!document.body.classList.contains('n-td3')) into.push(who + 'Sketching is not the TD3 panel (body.n-td3 is off)');
+      if (T.desk()) {
+        T.card(b, who, into);
+        const tl = document.getElementById('timeline-panel'), pv = document.getElementById('preview');
+        if (!T.vis(tl)) into.push(who + 'the timeline is not on screen');
+        else {
+          if (before && before.tl && !T.near(T.rect(tl).left, before.tl.left, 1.5)) into.push(who + 'the timeline moved from x ' + Math.round(before.tl.left) + ' to ' + Math.round(T.rect(tl).left));
+          /* still: nothing in it takes a press while sketching (its head tap sets its own pointer events) */
+          const live = Array.from(tl.querySelectorAll('*')).filter(function (e) { return getComputedStyle(e).pointerEvents !== 'none'; });
+          if (live.length) into.push(who + live.length + ' parts of the timeline still take a press (' + (live[0].id || String(live[0].getAttribute('class') || '') || live[0].tagName) + ')');
+          /* …and it SHOWS it is not live: dimmed (the logger's call of 7 Dec) */
+          if (parseFloat(getComputedStyle(tl).opacity) > 0.6) into.push(who + 'the still timeline is not dimmed (opacity ' + getComputedStyle(tl).opacity + ')');
+        }
+        if (pv && b && T.rect(pv).left < T.rect(b).right - 1) into.push(who + 'the picture lies under the card (its left ' + Math.round(T.rect(pv).left) + ', the card’s right ' + Math.round(T.rect(b).right) + ')');
+        /* the head's Redo 14 px in from the card's right, the board's .lhd (and the card's 1 px edge) */
+        const rdo = q('.db-redo');
+        if (!b || !T.vis(rdo) || !T.near(T.rect(b).right - T.rect(rdo).right, 15, 1)) into.push(who + 'Redo is ' + (b && rdo ? Math.round(T.rect(b).right - T.rect(rdo).right) : '?') + ' px in from the card’s right, not the board’s 14 inside its 1 px edge');
+        /* the twelve swatches and Any colour fit inside the card (22 px in from its edge) */
+        const sws0 = q('.n-td-sws'), last = sws0 ? Array.from(sws0.children).filter(T.vis).pop() : null;
+        if (last && b && T.rect(last).right > T.rect(b).right - 22) into.push(who + 'the last swatch runs past the card’s inside (its right ' + Math.round(T.rect(last).right) + ', the inside’s ' + Math.round(T.rect(b).right - 23) + ')');
+      } else {
+        T.sheet(b, who, into);
+        const st = T.rect(document.getElementById('stage')), r = T.rect(b), pv = T.rect(document.getElementById('preview')), sw1 = q('.n-td-sws');
+        if (!st || !r || !T.near(r.top, st.bottom, 1.5)) into.push(who + 'the panel’s top is ' + (r ? Math.round(r.top) : '?') + ', not the stage’s foot ' + (st ? Math.round(st.bottom) : '?'));
+        /* it HUGS its rows (the logger's call of 7 Dec): under the swatches only its own 16 px foot, no empty band */
+        if (!r || !T.vis(sw1) || r.bottom - T.rect(sw1).bottom > 16 + 2) into.push(who + 'the panel does not hug its rows: ' + (r && sw1 ? Math.round(r.bottom - T.rect(sw1).bottom) : '?') + ' px under the swatches');
+        /* …and the stage grows into the room it leaves, the picture with it (never smaller) */
+        if (before && before.st && st && st.height < before.st.height + 1) into.push(who + 'the stage did not grow: ' + Math.round(before.st.height) + ' px before, ' + Math.round(st.height) + ' with the panel up');
+        if (before && before.pv && pv && pv.height < before.pv.height - 1) into.push(who + 'the picture shrank: ' + T.px(before.pv) + ' before, ' + T.px(pv) + ' with the panel up');
+      }
+      if (!b || T.cs(b, 'backgroundColor') !== ink.s1) into.push(who + 'the panel is ' + T.cs(b, 'backgroundColor') + ', not the first surface');
+      const t = q('.n-td-t > b');
+      if (!T.vis(t) || t.textContent !== 'Sketching') into.push(who + 'the panel does not say Sketching');
+      T.key(q('.db-done'), ink, who, 'Done', into);
+      if (!T.vis(q('.db-cancel'))) into.push(who + 'Close is not on screen');
+      else if (q('.db-cancel').hasAttribute('title')) into.push(who + 'Close still carries a hover line that explains it');
+      T.chip(q('.n-td-brush'), ink, who, 'Brush, the chosen side,', into);
+      if (q('.n-td-erase') && T.cs(q('.n-td-erase'), 'backgroundColor') === ink.t1) into.push(who + 'Erase is drawn chosen as well');
+      const vr = q('.n-td-vr');
+      if (!T.vis(vr) || !T.near(T.rect(vr).height, 40, 1)) into.push(who + 'the Width ruler is ' + (vr ? T.px(T.rect(vr)) : 'missing') + ', not 40 px tall');
+      const ndl = q('.n-td-ndl');
+      if (!T.vis(ndl) || T.cs(ndl, 'backgroundColor') !== ink.acc) into.push(who + 'the ruler’s needle is not the vermilion');
+      const sws = q('.n-td-sws'), sw = sws ? Array.from(sws.children).filter(T.vis) : [], want = T.desk() ? 13 : 8;
+      if (sw.length !== want || !sw.every(function (s) { return T.near(T.rect(s).width, 32, 0.5); })) into.push(who + sw.length + ' swatches on screen, not ' + want + ' of 32 px');
+      ['.db-width', '.db-color', '.db-erase', '.db-hint'].forEach(function (s) { if (T.vis(q(s))) into.push(who + 'today’s ' + s.slice(4) + ' is still on screen'); });
+    };
+    /* what the editor holds besides the panel: the timeline's height as the app keeps it (inline on #app and on the root) */
+    const held = function () { const app = document.getElementById('app') || document.body; return { stageH: app.style.getPropertyValue('--stage-h'), tlH: document.documentElement.style.getPropertyValue('--tl-h') }; };
+    /* PUT BACK on Close and on Done: the session's layout is off, the picture where it was, and nothing saved as the timeline's height */
+    const back = function (who, before, keep, into) {
+      const pv = T.rect(document.getElementById('preview')), now = held();
+      if (FM.drawTool.active) into.push(who + 'the drawing is still open');
+      if (document.body.classList.contains('n-td3') || document.body.style.getPropertyValue('--n-td-h') !== '') into.push(who + 'the panel’s layout was not taken off (body.n-td3 ' + document.body.classList.contains('n-td3') + ', --n-td-h ' + E.q(document.body.style.getPropertyValue('--n-td-h') || 'none') + ')');
+      if (before.pv && pv && (!T.near(pv.top, before.pv.top, 1.5) || !T.near(pv.height, before.pv.height, 1.5))) into.push(who + 'the picture is not back where it was: ' + T.px(before.pv) + ' before, ' + T.px(pv) + ' after');
+      if (now.stageH !== keep.stageH || now.tlH !== keep.tlH) into.push(who + 'the timeline’s height changed (' + E.q(keep.stageH + ' ' + keep.tlH) + ' before, ' + E.q(now.stageH + ' ' + now.tlH) + ' after)');
+    };
+    try {
+      for (const size of T.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          const at = ' at ' + size[0] + ' × ' + size[1] + ': ', ctl = size[0] === 390 || size[0] === 1280;
+          if (ctl) {
+            /* CONTROL 1 · the look off: today's bar, its slider and well on screen and none of the panel's parts */
+            await H.setLook(''); await sleep(150);
+            FM.startDraw('freehand'); await T.settle();
+            const off = []; judge('cutline', '', off, null);
+            const today = T.vis(q('.db-width')) && T.vis(q('.db-color')) && !T.vis(q('.n-td-t')) && !T.vis(q('.n-td-vr')) && !document.body.classList.contains('n-td3');
+            FM.drawTools.stop(); await sleep(150);
+            if (!today) bad.push('the look off' + at + 'Sketching is not today’s bar');
+            if (off.length < 4) throw new Error('CONTROL: with the look off the probe finds only ' + off.length + ' faults, so it cannot tell today’s bar from the panel');
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + at, keep = held();
+            const before = { pv: T.rect(document.getElementById('preview')), st: T.rect(document.getElementById('stage')), tl: T.rect(document.getElementById('timeline-panel')) };
+            FM.startDraw('freehand'); await T.settle();
+            judge(lk, who, bad, before);
+            if (T.desk() && lk === 'cutline' && FM.viewport) {
+              /* a wheel over the card scrolls the card; it does not pan the picture */
+              const t0 = T.at(T.mid(q('.n-td-t')), bar()), vx = FM.viewport.x, vy = FM.viewport.y;
+              if (t0) t0.dispatchEvent(new WheelEvent('wheel', { deltaY: 60, bubbles: true, cancelable: true }));
+              await sleep(40);
+              if (!t0 || FM.viewport.x !== vx || FM.viewport.y !== vy) { bad.push(who + 'a wheel over the card panned the picture'); FM.viewport.x = vx; FM.viewport.y = vy; FM.viewport.apply(); }
+            }
+            if (ctl && lk === 'light') {
+              /* CONTROL 2 · today's bar put back under the look (its class taken off): the probe must fail */
+              const full = FM._fullLook, old = [];
+              FM._fullLook = function () { return false; };   // the panel watches its own class: taken off alone, it comes straight back
+              try { document.body.classList.remove('n-td3', 'n-td3-side'); if (FM.resizeCanvas) FM.resizeCanvas(); await sleep(120); judge(lk, '', old, before); } finally { FM._fullLook = full; }
+              if (old.length < 4) { FM.drawTools.stop(); throw new Error('CONTROL: with today’s bar put back the probe finds only ' + old.length + ' faults'); }
+              FM.drawTools.stop(); await sleep(150);
+              continue;
+            }
+            /* out by Close in Dark and by Done in Light: everything put back */
+            const out = q(lk === 'cutline' ? '.db-cancel' : '.db-done');
+            if (out) out.click(); else FM.drawTools.stop();
+            await sleep(150);
+            back(who + (lk === 'cutline' ? 'after Close: ' : 'after Done: '), before, keep, bad);
+          }
+          if (size[0] === 1280) {
+            /* a wide project on a computer: its picture would lie under the card, so it stands beside it and the timeline stays */
+            await H.setLook('cutline'); await sleep(150);
+            const Pj = FM.scene.project, w0 = Pj.width, h0 = Pj.height;
+            try {
+              Pj.width = 1920; Pj.height = 1080; if (FM.resizeCanvas) FM.resizeCanvas(); FM.refreshAll(); await sleep(250);
+              const who = 'Dark, a 16 by 9 project' + at;
+              const before = { tl: T.rect(document.getElementById('timeline-panel')) };
+              FM.startDraw('freehand'); await T.settle();
+              judge('cutline', who, bad, before);
+              if (!document.body.classList.contains('n-td3-side')) bad.push(who + 'the picture was not stood beside the card');
+              FM.drawTools.stop(); await sleep(150);
+            } finally { Pj.width = w0; Pj.height = h0; if (FM.resizeCanvas) FM.resizeCanvas(); FM.refreshAll(); await sleep(200); }
+          }
+          if (size[0] === 390) {
+            /* Sharp top on, with a tall top strip: the panel still hugs its rows under the taller bar and the stage takes the rest;
+               Close puts it all back */
+            await H.setLook('cutline'); await sleep(150);
+            const de = document.documentElement, had = de.classList.contains('fm-sharp'), v0 = de.style.getPropertyValue('--fm-sharp-top');
+            try {
+              de.classList.add('fm-sharp'); de.style.setProperty('--fm-sharp-top', '200px'); if (FM.resizeCanvas) FM.resizeCanvas(); await sleep(150);
+              const who = 'Dark, Sharp top on' + at, keep = held(), before = { pv: T.rect(document.getElementById('preview')), st: T.rect(document.getElementById('stage')) };
+              FM.startDraw('freehand'); await T.settle();
+              judge('cutline', who, bad, before);
+              const out = q('.db-cancel'); if (out) out.click(); else FM.drawTools.stop();
+              await sleep(150);
+              back(who + 'after Close: ', before, keep, bad);
+            } finally {
+              if (!had) de.classList.remove('fm-sharp');
+              if (v0) de.style.setProperty('--fm-sharp-top', v0); else de.style.removeProperty('--fm-sharp-top');
+              if (FM.resizeCanvas) FM.resizeCanvas(); await sleep(100);
+            }
+          }
+        });
+      }
+      /* a 375 px phone: Any colour and the seven swatches stay one row */
+      await atSize921(375, 812, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        FM.startDraw('freehand'); await T.settle();
+        const sw = q('.n-td-sws') ? Array.from(q('.n-td-sws').children).filter(T.vis) : [], tops = sw.map(function (s) { return Math.round(T.rect(s).top); });
+        if (sw.length !== 8 || tops.some(function (t) { return Math.abs(t - tops[0]) > 1; })) bad.push('Dark at 375 × 812: the ' + sw.length + ' swatches are not one row (their tops ' + tops.join(', ') + ')');
+        FM.drawTools.stop(); await sleep(150);
+      });
+    } finally {
+      try { if (FM.drawTool.active) FM.drawTools.stop(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 TL1 · TD3 · the panel’s own controls drive the brush under the new look, on a 390 × 844 phone and a 1280 × 800 computer, in Dark and in Light: a drag of 21 px to the left on the Width ruler adds 3 to the width, an arrow key steps it, a width typed in the box and Enter keep the drawing open, a swatch sets the colour and is ringed, Erase turns the eraser on and Brush off again, no how-to toast is raised, and a toast raised while it is up shows over it (CONTROLS: the look off, today’s bar put back, and the Simple editor’s Sketching: the same presses reach nothing of the panel)', { item: '1255', budgetMs: 200000 }, async function () {
+    const E = editor1255, H = home1255, T = tools1255, bad = [], was = await E.enter();
+    const bar = function () { return document.getElementById('draw-bar'); };
+    const q = function (s) { const b = bar(); return b ? b.querySelector(s) : null; };
+    /* the drives, at the points the panel's parts are at under the look (kept for the controls) */
+    const where = function () { return { vr: T.mid(q('.n-td-vr')), sw: T.mid(q('.n-td-sw[data-c="#f2c14e"]')), er: T.mid(q('.n-td-erase')), br: T.mid(q('.n-td-brush')) }; };
+    const drive = async function (P, who, into) {
+      const n0 = 8;
+      const box = q('.n-td-in');
+      if (box) { box.value = String(n0); box.dispatchEvent(new Event('change', { bubbles: true })); }
+      FM.drawTool.stroke = n0; await sleep(30);
+      if (P.vr) T.drag(P.vr[0], P.vr[1], P.vr[0] - 21, P.vr[1], bar());
+      await sleep(60);
+      if (Math.round(FM.drawTool.stroke) !== n0 + 3) into.push(who + 'a 21 px drag to the left on the ruler made the width ' + FM.drawTool.stroke + ', not ' + (n0 + 3));
+      const vr = T.at(P.vr, bar());
+      if (vr) vr.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      await sleep(30);
+      if (Math.round(FM.drawTool.stroke) !== n0 + 4) into.push(who + 'the right arrow on the ruler made the width ' + FM.drawTool.stroke + ', not ' + (n0 + 4));
+      const b2 = q('.n-td-in');
+      if (T.vis(b2)) {
+        b2.focus(); b2.value = '15';
+        b2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+        b2.dispatchEvent(new Event('change', { bubbles: true })); await sleep(40);
+      }
+      if (!FM.drawTool.active) into.push(who + 'Enter in the width box finished the drawing');
+      else if (Math.round(FM.drawTool.stroke) !== 15) into.push(who + 'the width typed in the box made it ' + FM.drawTool.stroke + ', not 15');
+      FM.drawTool.color = '#ffffff';
+      T.tap(P.sw, bar()); await sleep(40);
+      const swEl = q('.n-td-sw[data-c="#f2c14e"]'), well = q('.db-color input');
+      if (FM.drawTool.color !== '#f2c14e' || !swEl || !swEl.classList.contains('on') || !well || well.value !== '#f2c14e') into.push(who + 'the yellow swatch made the colour ' + FM.drawTool.color + (swEl && swEl.classList.contains('on') ? '' : ', unringed'));
+      T.tap(P.er, bar()); await sleep(40);
+      const erOn = !!FM.drawTool.erasing;
+      T.tap(P.br, bar()); await sleep(40);
+      if (!erOn || FM.drawTool.erasing) into.push(who + 'Erase then Brush left the eraser ' + (erOn ? 'on' : 'off') + ' then ' + (FM.drawTool.erasing ? 'on' : 'off'));
+    };
+    const P0 = {};
+    try {
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          const at = ' at ' + size[0] + ' × ' + size[1] + ': ';
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + at;
+            /* what starting the tool says, caught as it is said (a toast still on screen from an earlier start must not count) */
+            const said = [], own = Object.getOwnPropertyDescriptor(FM, 'toast');
+            FM.toast = function (m) { said.push(String(m)); };
+            try { FM.startDraw('freehand'); } finally { if (own) Object.defineProperty(FM, 'toast', own); else delete FM.toast; }
+            if (said.some(function (m) { return /draw on the canvas/.test(m); })) bad.push(who + 'the how-to toast was raised: ' + E.q(said.join(' | ')));
+            await T.settle();
+            const P = where();
+            if (!P.vr || !P.sw || !P.er || !P.br) bad.push(who + 'the panel’s ruler, swatch or Brush and Erase are not on screen');
+            else { P0[size[0]] = P; await drive(P, who, bad); }
+            if (size[0] === 390 && lk === 'cutline' && FM.toast) {
+              /* a toast raised while the panel is up is drawn over it (a phone's toast stands where the panel is) */
+              FM.toast('TL1 toast probe', 1500); await sleep(80);
+              const tt = document.getElementById('toast'); if (tt) tt.style.pointerEvents = 'auto';   // a plain toast lets a tap through, and so would this question
+              const c = T.mid(tt), hit = c ? document.elementFromPoint(c[0], c[1]) : null;
+              if (tt) tt.style.pointerEvents = '';
+              if (!tt || !hit || !tt.contains(hit)) bad.push(who + 'a toast raised while the panel is up lies under it (at its middle: ' + (hit ? (hit.id || String(hit.getAttribute('class') || '') || hit.tagName) : 'nothing') + ')');
+              if (FM.hideToast) FM.hideToast();
+            }
+            FM.drawTools.stop(); await sleep(150);
+          }
+          const P = P0[size[0]];
+          if (P) {
+            /* CONTROL 1 · the look off: the same presses at the same points */
+            await H.setLook(''); await sleep(150);
+            FM.startDraw('freehand'); await T.settle();
+            const off = []; await drive(P, '', off);
+            FM.drawTools.stop(); await sleep(150);
+            if (off.length < 3) throw new Error('CONTROL: with the look off the same presses still drive the brush (' + off.length + ' faults)');
+            /* CONTROL 2 · today's bar put back under the look */
+            await H.setLook('cutline'); await sleep(150);
+            FM.startDraw('freehand'); await T.settle();
+            const full = FM._fullLook, old = [];
+            FM._fullLook = function () { return false; };   // the panel watches its own class: taken off alone, it comes straight back
+            try { document.body.classList.remove('n-td3', 'n-td3-side'); if (FM.resizeCanvas) FM.resizeCanvas(); await sleep(120); await drive(P, '', old); } finally { FM._fullLook = full; }
+            FM.drawTools.stop(); await sleep(150);
+            if (old.length < 3) throw new Error('CONTROL: with today’s bar put back the same presses still drive the brush (' + old.length + ' faults)');
+          }
+        });
+      }
+      /* CONTROL 3 · the Simple editor's Sketching (Text, Draw) keeps today's bar under the look */
+      await H.setLook('cutline'); await sleep(150);
+      await s4InSimple(async function () {
+        FM.startDraw('freehand'); await T.settle();
+        const simple = !document.body.classList.contains('n-td3') && !T.vis(q('.n-td-t')) && !T.vis(q('.n-td-vr')) && T.vis(q('.db-width'));
+        FM.drawTools.stop(); await sleep(150);
+        if (!simple) bad.push('Dark, the Simple editor: Sketching is not today’s bar');
+      });
+    } finally {
+      try { if (FM.drawTool.active) FM.drawTools.stop(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* the logger's review of 7 Dec (its one LOW): Sketching stays open across an editor switch, so the panel must follow the editor */
+  test('1255 TL1 · TD3 · a switch to the Simple editor in the middle of Sketching takes the panel off at once and a switch back to Full puts it back, under the new look in Dark on a 390 × 844 phone and a 1280 × 800 computer: in Simple no n-td3 or n-td3-side class, no --n-td-h and no part of the panel on screen, with Sketching still open; back in Full the panel is up again, on a phone with its height (CONTROLS: a run that stays in Full keeps the panel as long, and with the look off there is never a panel)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, T = tools1255, bad = [], was = await E.enter();
+    const bar = function () { return document.getElementById('draw-bar'); };
+    const q = function (s) { const b = bar(); return b ? b.querySelector(s) : null; };
+    const probe = function () { const B = document.body; return { on: B.classList.contains('n-td3'), side: B.classList.contains('n-td3-side'), h: B.style.getPropertyValue('--n-td-h'), panel: T.vis(q('.n-td-t')) || T.vis(q('.n-td-vr')) }; };
+    const say = function (p) { return 'n-td3 ' + p.on + ', n-td3-side ' + p.side + ', --n-td-h ' + E.q(p.h || 'none') + ', the panel ' + (p.panel ? 'on screen' : 'off'); };
+    try {
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          const at = 'Dark at ' + size[0] + ' × ' + size[1] + ': ', phone = size[0] < 701;
+          /* CONTROL 1 · the look off: never a panel */
+          await H.setLook(''); await sleep(150);
+          FM.startDraw('freehand'); await T.settle();
+          const off = probe();
+          FM.drawTools.stop(); await sleep(150);
+          if (off.on || off.h || off.panel) bad.push('the look off, ' + at + 'a panel: ' + say(off));
+          await H.setLook('cutline'); await sleep(150);
+          FM.startDraw('freehand'); await T.settle();
+          const p0 = probe();
+          if (!p0.on || !p0.panel || (phone && !p0.h)) { FM.drawTools.stop(); throw new Error('setup: ' + at + 'Sketching did not open as the panel in Full (' + say(p0) + ')'); }
+          /* CONTROL 2 · a run that stays in Full keeps the panel for as long as the switch takes */
+          await sleep(600); await T.settle();
+          const stay = probe();
+          if (!stay.on || !stay.panel || (phone && !stay.h)) { FM.drawTools.stop(); throw new Error('CONTROL: ' + at + 'staying in Full, the panel did not hold (' + say(stay) + '), so its going in Simple would prove nothing'); }
+          /* the switch to Simple and back (s4InSimple switches, and puts Full back as it leaves), Sketching open across both */
+          let inSimple = null, simpleUp = false;
+          await s4InSimple(async function () {
+            await T.settle();
+            simpleUp = !(FM._fullLook && FM._fullLook());
+            inSimple = probe();
+            if (!FM.drawTool.active) bad.push(at + 'Sketching closed at the switch to Simple');
+          });
+          await T.settle(); await sleep(150);
+          if (!simpleUp) bad.push(at + 'setup: the editor did not switch to Simple');
+          else if (!inSimple || inSimple.on || inSimple.side || inSimple.h || inSimple.panel) bad.push(at + 'in Simple mid-Sketch the panel stays: ' + (inSimple ? say(inSimple) : 'not read'));
+          const back = probe();
+          if (!FM.drawTool.active) bad.push(at + 'Sketching closed at the switch back to Full');
+          else if (!back.on || !back.panel || (phone && !back.h)) bad.push(at + 'back in Full mid-Sketch the panel is not up again: ' + say(back));
+          if (FM.drawTool.active) FM.drawTools.stop();
+          await sleep(150);
+        });
+      }
+    } finally {
+      try { if (FM.drawTool.active) FM.drawTools.stop(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 TL1 · TC2 · the crop is the board’s panel with shapes under the new look, on a 390 × 844 and a 440 × 956 phone and a 1280 × 800 and a 1440 × 900 computer, in Dark and in Light: from the bottom and never over the stage on a phone, the card in the inspector card’s place on a computer, the inspector hidden under it; Crop, the six shapes Free, Original, 1:1, 4:5, 9:16 and 16:9 with Free the first ink, Reset, Cancel, the vermilion Done and the crop’s size; 1:1 makes the box square and a corner drag keeps it square from the opposite corner, 16:9 makes it 16 by 9, Reset gives the whole picture and Free; on the picture the look’s warm dim outside the box; on a 360 phone the shapes shrink to stay inside, and on a 1024 computer Reset, Cancel and Done stay one row (CONTROLS: the look off keeps today’s three buttons and a free box, today’s bar put back under the look fails the probe, and the Simple editor’s Crop keeps today’s bar)', { item: '1255', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, T = tools1255, bad = [], was = await E.enter(), pc = { layer: null }, P = FM.scene.project;
+    const bar = function () { return document.getElementById('crop-bar'); };
+    const q = function (s) { const b = bar(); return b ? b.querySelector(s) : null; };
+    const NAMES = ['Free', 'Original', '1:1', '4:5', '9:16', '16:9'];
+    const tile = function (n) { const b = bar(); return b ? Array.from(b.querySelectorAll('.n-tc-sh > button')).filter(function (x) { return x.getAttribute('aria-label') === n; })[0] : null; };
+    /* a corner of the box in client px (through the app's own maps, as the tool draws it) */
+    const corner = function (u, v) {
+      const L = FM.layerById(FM.scene, pc.layer.id), cv = document.getElementById('preview'), ov = document.getElementById('crop-overlay');
+      const p = FM.layerUVToCanvas(L, u, v, 400, 300), o = FM.projectToOverlay(cv, p.x, p.y), r = ov.getBoundingClientRect();
+      return [r.left + o.x, r.top + o.y, o.x, o.y];
+    };
+    const judge = function (lk, who, into) {
+      const ink = T.INK[lk], b = bar(), R = FM.cropTool._rect();
+      if (!document.body.classList.contains('n-tc2')) into.push(who + 'the crop is not the TC2 panel (body.n-tc2 is off)');
+      if (T.desk()) T.card(b, who, into);
+      else {
+        T.sheet(b, who, into);
+        const st = T.rect(document.getElementById('stage')), r = T.rect(b);
+        if (!st || !r || r.top < st.bottom - 1.5) into.push(who + 'the panel’s top ' + (r ? Math.round(r.top) : '?') + ' is over the stage, whose foot is ' + (st ? Math.round(st.bottom) : '?'));
+      }
+      if (!b || T.cs(b, 'backgroundColor') !== ink.s1) into.push(who + 'the panel is ' + T.cs(b, 'backgroundColor') + ', not the first surface');
+      if (T.vis(document.getElementById('inspector-panel'))) into.push(who + 'the inspector is still on screen beside the panel');
+      const t = q('.n-tc-t > b');
+      if (!T.vis(t) || t.textContent !== 'Crop') into.push(who + 'the panel does not say Crop');
+      if (T.desk() && (!T.vis(q('.n-tc-n')) || q('.n-tc-n').textContent !== pc.layer.name)) into.push(who + 'the card does not name the layer');
+      const shown = NAMES.filter(function (n) { return T.vis(tile(n)); });
+      if (shown.length !== 6) into.push(who + 'the shapes on screen are ' + shown.join(', ') + ', not the six');
+      T.chip(tile('Free'), ink, who, 'Free, the chosen shape,', into);
+      T.key(q('.cb-done'), ink, who, 'Done', into);
+      if (!T.vis(q('.cb-cancel')) || !T.vis(q('.cb-reset'))) into.push(who + 'Cancel or Reset is not on screen');
+      const w = R ? String(Math.round(R.w)) : '?', h = R ? String(Math.round(R.h)) : '?';
+      const said = T.desk() ? (T.vis(q('.n-tc-w')) && q('.n-tc-w').textContent === w && q('.n-tc-h').textContent === h) : (T.vis(q('.n-tc-szp')) && q('.n-tc-szp').textContent === w + ' × ' + h + ' px');
+      if (!said) into.push(who + 'the size does not say ' + w + ' × ' + h);
+    };
+    const ov = function () { return document.getElementById('crop-overlay'); };
+    const shapes = async function (who, into, lk1) {
+      T.tap(T.mid(tile('1:1')), bar()); await sleep(80);
+      let R = FM.cropTool._rect();
+      if (!R || Math.abs(R.w - R.h) > 1) into.push(who + '1:1 made the box ' + (R ? Math.round(R.w) + ' × ' + Math.round(R.h) : 'missing') + ', not square');
+      if (!tile('1:1') || !tile('1:1').classList.contains('on')) into.push(who + '1:1 is not the chosen shape after it was chosen');
+      if (R) {
+        const a = corner((R.x + R.w) / 400, (R.y + R.h) / 300), nw = [R.x, R.y];
+        T.drag(a[0] - 1, a[1] - 1, a[0] - 31, a[1] - 9, ov()); await sleep(80);
+        R = FM.cropTool._rect();
+        if (!R || Math.abs(R.w - R.h) > 1 || !T.near(R.x, nw[0], 1) || !T.near(R.y, nw[1], 1)) into.push(who + 'a drag on the bottom right corner under 1:1 left the box ' + (R ? Math.round(R.x) + ',' + Math.round(R.y) + ' ' + Math.round(R.w) + ' × ' + Math.round(R.h) : 'missing') + ', not square from its top left');
+      }
+      T.tap(T.mid(tile('16:9')), bar()); await sleep(80);
+      R = FM.cropTool._rect();
+      if (!R || Math.abs(R.w / R.h - 16 / 9) > 0.02) into.push(who + '16:9 made the box ' + (R ? Math.round(R.w) + ' × ' + Math.round(R.h) : 'missing'));
+      /* the board's box on the picture: outside it the look's warm dim (8, 7, 6 at 62 in 100 in Dark, 58 in Light), where today's
+         is a cold one (6, 9, 14): read under the 16 by 9 box, in the picture's middle, 12 in 300 above its foot */
+      await sleep(60);
+      const d = corner(0.5, 288 / 300), px = T.pixel(ov(), d[2], d[3]), wantA = lk1 === 'light' ? 148 : 158;
+      if (!(px[0] <= 10 && px[1] <= 10 && px[2] <= 10 && Math.abs(px[3] - wantA) <= 3)) into.push(who + 'outside the box the dim is rgba ' + px.join(', ') + ', not the look’s warm dim');
+      T.tap(T.mid(q('.cb-reset')), bar()); await sleep(80);
+      R = FM.cropTool._rect();
+      if (!R || R.x !== 0 || R.y !== 0 || R.w !== 400 || R.h !== 300 || !tile('Free') || !tile('Free').classList.contains('on')) into.push(who + 'Reset did not give the whole picture with Free chosen');
+      /* the positive control for the drag: under Free the same kind of drag changes the box's shape */
+      R = FM.cropTool._rect();
+      const a = corner(1, 1);
+      T.drag(a[0] - 1, a[1] - 1, a[0] - 61, a[1] - 9, ov()); await sleep(80);
+      const R2 = FM.cropTool._rect();
+      if (!R2 || Math.abs((R2.w / R2.h) - (R.w / R.h)) < 0.05) into.push(who + 'under Free a corner drag did not change the box’s shape, so the drag above proved nothing');
+    };
+    try {
+      pc.layer = FM.makeLayer('image', { name: 'Crop panel probe 1255', x: P.width / 2, y: P.height / 2, start: 0, duration: 4 });
+      FM.media.set(pc.layer.id, { kind: 'image', el: document.createElement('canvas'), width: 400, height: 300, duration: 0 });
+      FM.scene.layers.push(pc.layer); FM.time = 1; FM.refreshAll();
+      for (const size of T.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          const at = ' at ' + size[0] + ' × ' + size[1] + ': ', ctl = size[0] === 390 || size[0] === 1280;
+          if (ctl) {
+            /* CONTROL 1 · the look off: today's three buttons, and the box stays free */
+            await H.setLook(''); await sleep(150);
+            await T.choose(pc.layer, 'element');
+            FM.cropTool.start(pc.layer.id); await T.settle();
+            const off = []; judge('cutline', '', off);
+            const today = !document.body.classList.contains('n-tc2') && FM.cropTool._tc2() === null && T.vis(q('.cb-done')) && T.cs(bar(), 'borderTopLeftRadius') === '999px';
+            FM.cropTool.stop(); await sleep(120);
+            if (!today) bad.push('the look off' + at + 'the crop is not today’s bar');
+            if (off.length < 4) throw new Error('CONTROL: with the look off the probe finds only ' + off.length + ' faults');
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + at;
+            await T.choose(pc.layer, 'element');
+            FM.cropTool.start(pc.layer.id); await T.settle();
+            if (!FM.cropTool.isActive()) { bad.push(who + 'the crop did not open'); continue; }
+            judge(lk, who, bad);
+            await shapes(who, bad, lk);
+            if (ctl && lk === 'light') {
+              /* CONTROL 2 · today's bar put back under the look (its class taken off): the probe must fail */
+              document.body.classList.remove('n-tc2'); await sleep(100);
+              const old = []; judge(lk, '', old);
+              if (old.length < 4) { FM.cropTool.stop(); throw new Error('CONTROL: with today’s bar put back the probe finds only ' + old.length + ' faults'); }
+            }
+            FM.cropTool.stop(); await sleep(120);
+          }
+        });
+      }
+      /* a 360 px phone: the six shapes shrink to stay inside the panel; a 1024 px computer: Reset, Cancel and Done stay one row,
+         whole and apart, inside the card */
+      for (const size of [[360, 740], [1024, 768]]) {
+        await atSize921(size[0], size[1], async function () {
+          const who = 'Dark at ' + size[0] + ' × ' + size[1] + ': ';
+          await H.setLook('cutline'); await sleep(150);
+          await T.choose(pc.layer, 'element');
+          FM.cropTool.start(pc.layer.id); await T.settle();
+          const b = bar(), br = T.rect(b);
+          if (!b || !br) bad.push(who + 'the crop did not open');
+          else if (!T.desk()) {
+            const out = NAMES.filter(function (n) { const r = T.rect(tile(n)); return !r || r.right > br.right - 16 + 0.5 || r.left < br.left + 16 - 0.5; });
+            if (out.length) bad.push(who + 'the shapes ' + out.join(', ') + ' run outside the panel’s inside');
+          } else {
+            const k = ['.cb-reset', '.cb-cancel', '.cb-done'].map(function (s) { return q(s); }), r = k.map(T.rect);
+            const cut = k.filter(function (e) { return !e || e.scrollWidth > e.clientWidth + 1; });
+            if (cut.length || r[0].right > r[1].left + 0.5 || r[1].right > r[2].left + 0.5 || r[2].right > br.right - 22 + 0.5) bad.push(who + 'Reset, Cancel and Done are not one row, whole and apart, inside the card (' + r.map(function (x) { return Math.round(x.left) + '–' + Math.round(x.right); }).join(', ') + ')');
+          }
+          FM.cropTool.stop(); await sleep(120);
+        });
+      }
+      /* CONTROL 3 · the Simple editor's Crop keeps today's bar under the look (no panel, no shapes, a free box) */
+      await H.setLook('cutline'); await sleep(150);
+      await s4InSimple(async function (v) {
+        const own = !FM.media.get(v.c2.id);
+        if (own) FM.media.set(v.c2.id, { kind: 'image', el: document.createElement('canvas'), width: 400, height: 300, duration: 0 });
+        try {
+          FM.cropTool.start(v.c2.id); await T.settle();
+          if (!FM.cropTool.isActive()) bad.push('Dark, the Simple editor: the crop did not open');
+          else if (document.body.classList.contains('n-tc2') || FM.cropTool._tc2() !== null || !T.vis(q('.cb-done')) || T.cs(bar(), 'borderTopLeftRadius') !== '999px') bad.push('Dark, the Simple editor: its Crop is not today’s bar');
+        } finally {
+          try { if (FM.cropTool.isActive()) FM.cropTool.stop(); } catch (e) {}
+          if (own) { try { FM.media.remove(v.c2.id); } catch (e) {} }
+          await sleep(120);
+        }
+      });
+    } finally {
+      try { if (FM.cropTool.isActive()) FM.cropTool.stop(); } catch (e) {}
+      try { FM.media.remove(pc.layer.id); } catch (e) {}
+      await inspector1255.shut(pc); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 TL1 · TM2 · the mask editor is the board’s panel with a big pad under the new look, on a 390 × 844 and a 440 × 956 phone and a 1280 × 800 and a 1440 × 900 computer, in Dark and in Light: from the bottom and never over the stage on a phone, the card in the inspector card’s place on a computer, the inspector hidden under it; Mask and its count, the vermilion Done, and with no point chosen a still row and a still pad; a corner point chosen shows Corner as the first ink, Delete in the rose, the pad 112 px on a phone and 220 on a computer with no how-to hover line, and the point’s X and Y; Smooth makes it smooth; on the picture the chosen point is the vermilion; on a 1024 computer Smooth or Corner and Delete stay one row, every word whole (CONTROLS: the look off keeps today’s pill, and today’s bar put back under the look fails the probe and draws the point in today’s colour)', { item: '1255', budgetMs: 300000 }, async function () {
+    const _isoK = isoKeep();   // Smooth and Done commit to history with the probe layer in it: put the scene and its history back after
+    const E = editor1255, H = home1255, T = tools1255, bad = [], was = await E.enter(), sh = { layer: null }, P = FM.scene.project;
+    const bar = function () { return document.getElementById('mask-bar'); };
+    const q = function (s) { const b = bar(); return b ? b.querySelector(s) : null; };
+    let mk = null;
+    const judge = function (lk, who, into, chosen) {
+      const ink = T.INK[lk], b = bar();
+      if (!document.body.classList.contains('n-tm2')) into.push(who + 'the mask editor is not the TM2 panel (body.n-tm2 is off)');
+      if (T.desk()) T.card(b, who, into);
+      else {
+        T.sheet(b, who, into);
+        const st = T.rect(document.getElementById('stage')), r = T.rect(b);
+        if (!st || !r || r.top < st.bottom - 1.5) into.push(who + 'the panel’s top ' + (r ? Math.round(r.top) : '?') + ' is over the stage, whose foot is ' + (st ? Math.round(st.bottom) : '?'));
+      }
+      if (!b || T.cs(b, 'backgroundColor') !== ink.s1) into.push(who + 'the panel is ' + T.cs(b, 'backgroundColor') + ', not the first surface');
+      if (T.vis(document.getElementById('inspector-panel'))) into.push(who + 'the inspector is still on screen beside the panel');
+      const t = q('.n-tm-t > b'), n = q('.n-tm-n');
+      if (!T.vis(t) || t.textContent !== 'Mask' || !n || n.textContent !== '4 points') into.push(who + 'the panel does not say Mask and 4 points');
+      T.key(q('.mk-done'), ink, who, 'Done', into);
+      const sm = q('.n-tm-smooth'), co = q('.n-tm-corner');
+      if (!T.vis(sm) || !T.vis(co)) into.push(who + 'Smooth and Corner are not on screen');
+      if (!chosen) {
+        if (!T.vis(q('.n-tm-pad0')) || !T.vis(q('.n-tm-del0')) || (sm && !sm.disabled)) into.push(who + 'with no point chosen the row and the pad are not there and still');
+        return;
+      }
+      T.chip(co, ink, who, 'Corner, the chosen point’s type,', into);
+      const del = q('.mk-del');
+      if (!T.vis(del) || T.cs(del, 'color') !== ink.danger) into.push(who + 'Delete is ' + (del ? T.cs(del, 'color') : 'missing') + ', not the rose');
+      const pad = q('.mk-pad'), want = T.desk() ? 220 : 112;
+      if (!T.vis(pad) || !T.near(T.rect(pad).height, want, 1)) into.push(who + 'the pad is ' + (pad ? T.px(T.rect(pad)) : 'missing') + ', not ' + want + ' px tall');
+      if (pad && pad.hasAttribute('title')) into.push(who + 'the pad still carries a hover line that says how to use it');
+      const p = FM.maskTool._points()[1], xs = Array.from(document.querySelectorAll('#mask-bar .n-tm-x')).filter(T.vis);
+      if (!p || !xs.length || xs[0].textContent !== String(Math.round(p[0]))) into.push(who + 'the point’s X is not shown (' + (xs.length ? E.q(xs[0].textContent) : 'none') + ')');
+    };
+    /* the chosen point on the picture, at its middle */
+    const dot = function () {
+      const p = FM.maskTool._points()[1], cv = document.getElementById('preview'), ov = document.getElementById('mask-overlay');
+      const o = FM.projectToOverlay(cv, p[0], p[1]);
+      return T.pixel(ov, o.x, o.y);
+    };
+    const vermilion = function (px, ink) { return Math.abs(px[0] - ink.accent[0]) < 30 && Math.abs(px[1] - ink.accent[1]) < 30 && Math.abs(px[2] - ink.accent[2]) < 30; };
+    try {
+      sh.layer = hb2Layer('Mask panel probe 1255', 0, 4);
+      mk = (FM.masks && FM.masks.make) ? FM.masks.make('add') : { id: 'mtl1probe1255', enabled: true, mode: 'add', feather: 0, opacity: 1, invert: false, closed: true, path: [] };
+      sh.layer.masks = [mk];
+      sh.layer.effects = (sh.layer.effects || []).concat([{ type: 'penmask', maskId: mk.id }]);
+      FM.scene.layers.push(sh.layer); FM.time = 1; FM.refreshAll();
+      const fresh = function () { mk.path = [[P.width * 0.35, P.height * 0.4], [P.width * 0.65, P.height * 0.4], [P.width * 0.65, P.height * 0.6], [P.width * 0.35, P.height * 0.6]]; mk.closed = true; };
+      for (const size of T.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          const at = ' at ' + size[0] + ' × ' + size[1] + ': ', ctl = size[0] === 390 || size[0] === 1280;
+          if (ctl) {
+            /* CONTROL 1 · the look off: today's pill */
+            await H.setLook(''); await sleep(150);
+            fresh(); await T.choose(sh.layer, 'element');
+            FM.maskTool.open(sh.layer.id, mk.id); await T.settle(); FM.maskTool._select(1); await sleep(60);
+            const off = []; judge('cutline', '', off, true);
+            const today = !document.body.classList.contains('n-tm2') && T.cs(bar(), 'borderTopLeftRadius') === '999px' && !T.vis(q('.n-tm-t'));
+            FM.maskTool.stop(); await sleep(120);
+            if (!today) bad.push('the look off' + at + 'the mask editor is not today’s pill');
+            if (off.length < 4) throw new Error('CONTROL: with the look off the probe finds only ' + off.length + ' faults');
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + at;
+            fresh(); await T.choose(sh.layer, 'element');
+            FM.maskTool.open(sh.layer.id, mk.id); await T.settle();
+            if (!FM.maskTool.isActive()) { bad.push(who + 'the mask editor did not open'); continue; }
+            judge(lk, who, bad, false);
+            FM.maskTool._select(1); await sleep(80);
+            judge(lk, who, bad, true);
+            await sleep(60);
+            const px = dot();
+            if (!vermilion(px, T.INK[lk])) bad.push(who + 'the chosen point is drawn rgba ' + px.join(', ') + ', not the vermilion');
+            if (ctl && lk === 'cutline') {
+              /* CONTROL 2 · today's bar put back under the look: the probe fails and the point is today's colour */
+              document.body.classList.remove('n-tm2'); FM.maskTool._select(1); await sleep(100);
+              const old = []; judge(lk, '', old, true);
+              const was2 = dot();
+              document.body.classList.add('n-tm2'); FM.maskTool._select(1); await sleep(80);
+              if (old.length < 4) { FM.maskTool.stop(); throw new Error('CONTROL: with today’s bar put back the probe finds only ' + old.length + ' faults'); }
+              if (vermilion(was2, T.INK[lk])) { FM.maskTool.stop(); throw new Error('CONTROL: with today’s marks the chosen point still reads as the vermilion'); }
+            }
+            const sm = q('.n-tm-smooth');
+            T.tap(T.mid(sm), bar()); await sleep(80);
+            const p1 = FM.maskTool._points()[1];
+            if (!p1 || p1[2] !== 1 || !q('.n-tm-smooth') || !q('.n-tm-smooth').classList.contains('on')) bad.push(who + 'Smooth did not make the chosen point smooth');
+            FM.maskTool.stop(); await sleep(120);
+          }
+        });
+      }
+      /* a 1024 px computer: Smooth or Corner and Delete stay one row, every word whole, Delete beside them inside the card */
+      await atSize921(1024, 768, async function () {
+        const who = 'Dark at 1024 × 768: ';
+        await H.setLook('cutline'); await sleep(150);
+        fresh(); await T.choose(sh.layer, 'element');
+        FM.maskTool.open(sh.layer.id, mk.id); await T.settle(); FM.maskTool._select(1); await sleep(80);
+        const b = bar(), seg = q('.n-tm-seg'), del = q('.mk-del'), btns = seg ? Array.from(seg.querySelectorAll('button')) : [];
+        const cut = btns.filter(function (e) { return e.scrollWidth > e.clientWidth + 1; });
+        if (!b || !seg || !del || btns.length !== 2 || cut.length || T.rect(del).left < T.rect(seg).right - 0.5 || T.rect(del).right > T.rect(b).right - 22 + 0.5)
+          bad.push(who + 'Smooth or Corner and Delete are not one row, whole, inside the card (' + cut.length + ' cut)');
+        FM.maskTool.stop(); await sleep(120);
+      });
+    } finally {
+      try { if (FM.maskTool.isActive()) FM.maskTool.stop(); } catch (e) {}
+      await inspector1255.shut(sh); await E.leave(was);
+      _isoK.put();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 TL2: THE MOTION PATH, THE TRACKER'S PICK AND THE TOUCH-UP BOX IN THE ADD ROW'S PLACE (1255-PICKS.md 3.8: TP2, TR2 and
+   * TU2, "In the add row", FINAL; boards editor2/T{P,R,U}2-dark-phone and T{P,R,U}-REC-{light-phone,dark-desk,light-desk}). Under the
+   * new look in the Full editor, js/motion-path.js FM.toolRow builds #n-tool: on a phone a row over the add row's own box (the docked
+   * sheet aside, the whole list shown), on a computer a card over the inspector card. Each test has a look-off CONTROL and a CONTROL
+   * that puts the old drawing or the old place back, which its probe must fail. */
+  const tl21255 = {
+    /* the tool's row or card on screen: never the likeness of the inspector card that slides out on a deselect (js/inspector.js
+       fullGhostTake copies the card with its ids for its 320 ms move) */
+    live: function () { return Array.from(document.querySelectorAll('#n-tool')).filter(function (e) { return !e.closest('.insp-full-ghost'); })[0] || null; },
+    /* a picture of the overlay canvas: the pixel that holds overlay px (x, y), as [r, g, b, a] */
+    px: function (cv, x, y) {
+      const dpr = window.devicePixelRatio || 1;   // every overlay keeps its backing at the screen's pixels and draws in CSS px through it
+      const d = cv.getContext('2d').getImageData(Math.max(0, Math.floor(x * dpr)), Math.max(0, Math.floor(y * dpr)), 1, 1).data;
+      return [d[0], d[1], d[2], d[3]];
+    },
+    /* the brightest pixel in a short column about (x, y): a thin line drawn there, whatever its antialiasing */
+    peak: function (cv, x, y) { return tl21255.best(cv, x, y - 3, x, y + 3); },
+    /* the brightest pixel (its darkest channel the highest, half covered or more) in the box x0..x1, y0..y1, in half pixels */
+    best: function (cv, x0, y0, x1, y1) {
+      let best = [0, 0, 0, 0];
+      for (let y = y0; y <= y1 + 1e-6; y += 0.5) for (let x = x0; x <= x1 + 1e-6; x += 0.5) {
+        const p = tl21255.px(cv, x, y);
+        if (p[3] > 128 && Math.min(p[0], p[1], p[2]) > Math.min(best[0], best[1], best[2])) best = p;
+      }
+      return best;
+    },
+    paper: function (p) { return p[3] > 200 && p[0] > 205 && p[1] > 200 && p[2] > 190; },   // a thin line between two rows of pixels is a little darker than its ink
+    rgb: function (p) { return p.slice(0, 3).join(', ') + ' at ' + p[3]; },
+    frame: function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { r(); }); }); }); },
+    settle: async function () { if (FM._hugSeam && FM._hugSeam.settle) FM._hugSeam.settle(); if (FM.inspector._full && FM.inspector._full.settle) FM.inspector._full.settle(); await sleep(60); },
+    choose: async function (L, cat) {
+      FM.selectMode = false; FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      FM.inspector.openCategory(cat); await sleep(350); await tl21255.settle();
+    },
+    /* the row on a phone: in the add row's box, across the timeline's width, the board's buttons, the sheet aside, the whole list */
+    rowProbe: function (who, names, into) {
+      const H = home1255, el = tl21255.live(), ar = document.querySelector('#tl-tracks .tl-addrow'), tl = document.getElementById('timeline');
+      if (!el || !el.classList.contains('n-tool-row')) { into.push(who + 'no row stands in the add row’s place'); return; }
+      if (!ar || !tl) { into.push(who + 'the list has no add row while the row is up'); return; }
+      const r = el.getBoundingClientRect(), a = ar.getBoundingClientRect(), v = tl.getBoundingClientRect();
+      if (!H.near(r.top, a.top, 1) || !H.near(r.height, a.height, 1)) into.push(who + 'the row is at ' + H.px(r) + ', not in the add row’s box ' + H.px(a));
+      if (!H.near(r.left, Math.max(0, v.left), 1) || !H.near(r.right, Math.min(v.right, window.innerWidth), 1)) into.push(who + 'the row runs from ' + r.left.toFixed(1) + ' to ' + r.right.toFixed(1) + ', not across the timeline from ' + v.left.toFixed(1) + ' to ' + v.right.toFixed(1));
+      const got = Array.from(el.querySelectorAll('button')).map(function (b) { return b.textContent.trim(); });
+      if (got.join(', ') !== names.join(', ')) into.push(who + 'the row’s buttons read ' + got.join(', ') + ', not ' + names.join(', '));
+      Array.from(el.querySelectorAll('button')).forEach(function (b) { const q = b.getBoundingClientRect(); if (q.top < r.top - 0.5 || q.bottom > r.bottom + 0.5 || q.right > r.right + 0.5) into.push(who + b.textContent.trim() + ' is at ' + H.px(q) + ', outside the row ' + H.px(r)); });
+      const sh = document.getElementById('inspector-panel');
+      if (sh && getComputedStyle(sh).visibility !== 'hidden') into.push(who + 'the docked sheet is still on screen over the list');
+      if (FM._soloLayerId && FM._soloLayerId() !== null) into.push(who + 'the timeline is still the chosen layer’s one row');
+      if (document.querySelectorAll('#tl-tracks .track-row').length < 3) into.push(who + 'the list shows ' + document.querySelectorAll('#tl-tracks .track-row').length + ' rows, not every layer’s');
+    },
+    /* the primary key: the vermilion with its top right corner cut (rule 41) */
+    keyProbe: function (who, btn, ink, into) {
+      const s = btn && btn.querySelector('.n-dn-in');
+      if (!s) { into.push(who + 'no primary key'); return; }
+      s.getAnimations().forEach(function (a) { a.finish(); });   // at rest: it fades in over 140 ms when it comes to life
+      const cs = getComputedStyle(s), cp = String(cs.clipPath || '');
+      if (cs.backgroundColor !== ink.accent || cs.color !== ink.on || cp.indexOf('polygon(') !== 0 || cp.indexOf('10px') < 0) into.push(who + btn.textContent.trim() + ' is ' + cs.backgroundColor + ' with ' + cs.color + ' words, clipped ' + E1255q(cp).slice(0, 60) + ', not the vermilion key with its corner cut');
+      if (!btn.querySelector('svg.n-ic')) into.push(who + btn.textContent.trim() + ' has no drawing');
+    },
+    /* the card on a computer: over the inspector card's inside, the tool's name in small capitals, the layer's whole name, then the head's buttons */
+    cardProbe: function (who, kicker, name, heads, into) {
+      const H = home1255, el = tl21255.live(), card = document.getElementById('inspector-panel');
+      if (!el || !el.classList.contains('n-tool-card') || !card || !card.contains(el)) { into.push(who + 'no card lies over the inspector card'); return; }
+      const r = el.getBoundingClientRect(), c = card.getBoundingClientRect(), L = c.left + card.clientLeft, T = c.top + card.clientTop;
+      if (!H.near(r.left, L, 1) || !H.near(r.top, T, 1) || !H.near(r.width, card.clientWidth, 1) || !H.near(r.height, card.clientHeight, 1)) into.push(who + 'the card is ' + H.px(r) + ', not over the inspector card’s inside ' + L.toFixed(1) + ',' + T.toFixed(1) + ' ' + card.clientWidth + ' × ' + card.clientHeight);
+      const k = el.querySelector('.n-tool-h > .n-tool-k'), n = el.querySelector('.n-tool-h > .n-tool-n');
+      if (!k || k.textContent !== kicker || getComputedStyle(k).textTransform !== 'uppercase' || getComputedStyle(k).fontSize !== '11px') into.push(who + 'the head’s first line is ' + (k ? k.textContent + ' in ' + getComputedStyle(k).fontSize + ' ' + getComputedStyle(k).textTransform : 'missing') + ', not ' + kicker + ' small in capitals');
+      if (!n || n.textContent !== name || getComputedStyle(n).whiteSpace !== 'normal' || getComputedStyle(n).textOverflow === 'ellipsis' || n.scrollWidth > n.clientWidth + 1) into.push(who + 'the head’s name is ' + (n ? n.textContent + ' (' + getComputedStyle(n).whiteSpace + ', ' + n.scrollWidth + ' of ' + n.clientWidth + ' px)' : 'missing') + ', not the layer’s whole name');
+      const hb = Array.from(el.querySelectorAll('.n-tool-h > button')).map(function (b) { return b.textContent.trim(); });
+      if (hb.join(', ') !== heads.join(', ')) into.push(who + 'the head’s buttons read ' + hb.join(', ') + ', not ' + heads.join(', '));
+      const nr = n && n.getBoundingClientRect();
+      Array.from(el.querySelectorAll('.n-tool-h > button')).forEach(function (b) { const q = b.getBoundingClientRect(); if (nr && !(q.left >= nr.right - 0.5)) into.push(who + b.textContent.trim() + ' is not at the right of the name'); });
+    },
+  };
+  function E1255q(v) { return String(v).replace(/"/g, '”'); }
+
+  test('1255 TL2 · the motion path on a 390 × 844 and a 440 × 956 phone, in Dark and in Light: its row stands in the add row’s own box (its top and height, across the timeline, within 1 px) with Smooth path, Straighten and Done, Done the vermilion key with its corner cut, the docked sheet aside and every layer’s row in the list (from a list scrolled before the layer was chosen) with the picture where it was, today’s floating bar hidden, and the path drawn in paper ink; Done closes it and puts the sheet and the chosen layer’s one row back, the picture still where it was (CONTROL: the look off builds no row and shows today’s bar; the row moved off the add row, and the old colours of the path, fail the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, X = tl21255, bad = [], was = await E.enter(), o = { layers: [] };
+    const P = FM.scene.project, NAMES = ['Smooth path', 'Straighten', 'Done'];
+    /* the list scrolled before the layer is chosen (the one-row view keeps where it was), the layer's Customise Shape page up (a short
+       page, so the docked sheet's hug has room to move the picture), then the path; the picture read before and after it opens */
+    const open = async function () {
+      if (FM.motionPath.isActive()) FM.motionPath.stop();
+      FM.selectMode = false; FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      const tlv = document.getElementById('timeline'); if (tlv) { tlv.scrollTop = 60; await sleep(60); }
+      if (tlv && Math.abs(tlv.scrollTop - 60) > 1) throw new Error('setup: the list scrolls only ' + tlv.scrollTop + ' px');
+      FM.selectLayer(o.layers[0].id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      FM.inspector.openCategory('element'); await sleep(350); await X.settle();
+      o.st0 = document.getElementById('preview').getBoundingClientRect();
+      FM.motionPath.open(o.layers[0].id); await sleep(450); await X.settle();
+      o.st1 = document.getElementById('preview').getBoundingClientRect();
+      const ar = document.querySelector('#tl-tracks .tl-addrow'); if (ar) { ar.scrollIntoView({ block: 'nearest' }); await X.frame(); }
+    };
+    const still = function (who, when, b, into) {
+      const a = o.st0;
+      if (!a || !b || !H.near(a.top, b.top, 1) || !H.near(a.height, b.height, 1)) into.push(who + when + ' the picture moved from ' + (a ? H.px(a) : 'nowhere') + ' to ' + (b ? H.px(b) : 'nowhere'));
+    };
+    /* the path between its first two keyframes, half way: paper ink on a dark halo, not the old teal or the old vermilion line */
+    const pathProbe = function (who, into) {
+      const ov = document.getElementById('mpath-overlay'), cv = document.getElementById('preview');
+      if (!ov || !cv) { into.push(who + 'no path is drawn'); return; }
+      FM._motionPathDraw();
+      const a = FM.projectToOverlay(cv, P.width * 0.3, P.height * 0.4), b = FM.projectToOverlay(cv, P.width * 0.5, P.height * 0.4);
+      const p = X.peak(ov, (a.x + b.x) / 2, a.y);
+      if (!X.paper(p)) into.push(who + 'the path is drawn in ' + X.rgb(p) + ', not paper ink');
+    };
+    try {
+      for (let i = 0; i < 14; i++) { const L = hb2Layer('Path row probe ' + (i + 1) + ' 1255', 0, 4); o.layers.push(L); FM.scene.layers.push(L); }   // a list taller than the timeline, so it can be scrolled
+      o.layers[0].transform.x = { kf: [{ t: 0, v: P.width * 0.3, e: 'linear' }, { t: 1, v: P.width * 0.5, e: 'linear' }, { t: 2, v: P.width * 0.7, e: 'linear' }] };
+      o.layers[0].transform.y = P.height * 0.4;
+      FM.time = 2; FM.refreshAll();
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390) {
+            /* CONTROL 1 · the look off: no row, today's bar, and the probe fails */
+            await H.setLook(''); await sleep(150); await open();
+            if (tl21255.live()) throw new Error('CONTROL: with the look off a row was built for the motion path');
+            const b0 = document.getElementById('mpath-bar');
+            if (!b0 || getComputedStyle(b0).display === 'none') throw new Error('CONTROL: with the look off today’s floating bar is not on screen');
+            const off = []; X.rowProbe('', NAMES, off);
+            if (!off.length) throw new Error('CONTROL: with the look off the row probe passes');
+            FM.motionPath.stop(); await sleep(150);
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150); await open();
+            const at = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', ink = E.INK[lk];
+            if (!FM.motionPath.isActive()) { bad.push(at + 'the motion path did not open'); continue; }
+            still(at, 'as the row came', o.st1, bad);
+            X.rowProbe(at, NAMES, bad);
+            const el = tl21255.live();
+            if (el) {
+              X.keyProbe(at, el.querySelector('.n-dn'), ink, bad);
+              Array.from(el.querySelectorAll('.n-tb')).forEach(function (b) { if (b.querySelectorAll('svg circle.n-dot').length !== 3) bad.push(at + b.textContent.trim() + ' does not wear its drawing of a path through three points'); });
+            }
+            const bar = document.getElementById('mpath-bar');
+            if (!bar || getComputedStyle(bar).display !== 'none') bad.push(at + 'today’s floating bar is still on screen beside the row');
+            pathProbe(at, bad);
+            if (lk === 'light' && size[0] === 390 && el) {
+              /* CONTROL 2 · the row moved off the add row: the row probe must fail it */
+              const t0 = el.style.top, moved = [];
+              el.style.top = (parseFloat(t0) - 60) + 'px';
+              try { X.rowProbe('', NAMES, moved); } finally { el.style.top = t0; }
+              if (!moved.length) throw new Error('CONTROL: with the row moved 60 px off the add row the row probe passes it');
+              /* CONTROL 3 · the old path (the overlays' drawing with the look's row turned off): the path probe must fail it */
+              const d = Object.getOwnPropertyDescriptor(FM.toolRow, 'on'), old = [];
+              Object.defineProperty(FM.toolRow, 'on', { configurable: true, enumerable: true, writable: true, value: function () { return false; } });
+              try { pathProbe('', old); } finally { Object.defineProperty(FM.toolRow, 'on', d); FM._motionPathDraw(); }
+              if (!old.length) throw new Error('CONTROL: with the old path drawn the path probe passes it');
+            }
+            /* Done: the tool closed, the sheet back, the list the chosen layer's one row again */
+            const dn = el && el.querySelector('.n-dn');
+            if (dn) {
+              dn.click(); await sleep(400);
+              if (FM.motionPath.isActive()) bad.push(at + 'Done left the motion path open');
+              if (tl21255.live()) bad.push(at + 'the row stayed after Done');
+              const sh = document.getElementById('inspector-panel');
+              if (sh && getComputedStyle(sh).visibility === 'hidden') bad.push(at + 'the docked sheet did not come back after Done');
+              if (FM._soloLayerId() !== o.layers[0].id) bad.push(at + 'after Done the timeline is not the chosen layer’s one row again');
+              await X.settle(); await sleep(120);
+              still(at, 'after Done', document.getElementById('preview').getBoundingClientRect(), bad);
+              /* …and the list kept its place: with nothing chosen it is scrolled where it was before the layer was chosen */
+              FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+              const tlv = document.getElementById('timeline');
+              if (tlv && Math.abs(tlv.scrollTop - 60) > 1) bad.push(at + 'with nothing chosen after Done the list is scrolled to ' + tlv.scrollTop + ', not where it was (60)');
+            }
+          }
+        });
+      }
+    } finally {
+      try { if (FM.motionPath.isActive()) FM.motionPath.stop(); } catch (e) {}
+      for (const L of o.layers) await inspector1255.shut({ layer: L });
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 TL2 · the motion path on a computer at 1280 × 800 and 1440 × 900, in Dark and in Light: its card lies over the inspector card (opened with the layer chosen, and from nothing chosen, the card coming after it), MOTION PATH small in capitals over the layer’s whole name and Done at the right of the head; a row for each keyframe in time order with its number, its time and its X and Y, the one at the playhead alone flagged; a press on a row chooses that point and marks it, its keyframe diamond in the timeline ringed, and the pointer over a point on the picture marks its row; Smooth path and Straighten share a row under the list and Smooth path smooths the path (CONTROL: the look off builds no card; the rows in the wrong order fail the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, X = tl21255, bad = [], was = await E.enter(), o = { layer: null };
+    const P = FM.scene.project, f = P.fps || 30, p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+    const tc = function (t) { const tot = Math.round(t * f), s = Math.floor(tot / f); return p2(Math.floor(s / 60)) + ':' + p2(s % 60) + ':' + p2(tot % f); };
+    const XS = [Math.round(P.width * 0.25), Math.round(P.width * 0.5), Math.round(P.width * 0.75)], Y = Math.round(P.height * 0.4);
+    const listProbe = function (who, into) {
+      const rows = Array.from(document.querySelectorAll('#n-tool .n-pl > .n-plr'));
+      if (rows.length !== 3) { into.push(who + 'the card lists ' + rows.length + ' points, not 3'); return; }
+      rows.forEach(function (r, i) {
+        const no = r.querySelector('.n-no'), tm = r.querySelector('.n-tm'), xy = Array.from(r.querySelectorAll('.n-xy')).map(function (s) { return s.textContent; });
+        const want = [String(i + 1), tc(i), 'X' + XS[i], 'Y' + Y];
+        const got = [no && no.textContent, tm && tm.textContent].concat(xy);
+        if (got.join(' ') !== want.join(' ')) into.push(who + 'point row ' + (i + 1) + ' reads ' + got.join(' ') + ', not ' + want.join(' '));
+        const flag = !!r.querySelector('.n-atph');
+        if (flag !== (i === 2)) into.push(who + 'point row ' + (i + 1) + (flag ? ' carries' : ' lacks') + ' the playhead’s flag (the playhead is on point 3)');
+      });
+      for (let i = 1; i < rows.length; i++) if (!(rows[i].getBoundingClientRect().top >= rows[i - 1].getBoundingClientRect().bottom - 0.5)) into.push(who + 'point row ' + (i + 1) + ' is not under row ' + i);
+    };
+    try {
+      o.layer = hb2Layer('Path card probe 1255', 0, 4);
+      o.layer.transform.x = { kf: [{ t: 0, v: XS[0], e: 'linear' }, { t: 1, v: XS[1], e: 'linear' }, { t: 2, v: XS[2], e: 'linear' }] };
+      o.layer.transform.y = Y;
+      FM.scene.layers.push(o.layer); FM.time = 2; FM.refreshAll();
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 1280) {
+            /* CONTROL 1 · the look off: no card, and the probes fail */
+            await H.setLook(''); await sleep(150); await X.choose(o.layer, 'transform');
+            FM.motionPath.open(o.layer.id); await sleep(300);
+            if (tl21255.live()) throw new Error('CONTROL: with the look off a card was built for the motion path');
+            const off = []; X.cardProbe('', 'Motion path', o.layer.name, ['Done'], off); listProbe('', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the card probe passes');
+            FM.motionPath.stop(); await sleep(150);
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            /* at 1440 from nothing chosen: the tool opens before the inspector card comes (a microtask later), and its card must move
+               onto the card once it is there */
+            if (size[0] === 1440) { FM.selectMode = false; FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(300); await X.settle(); }
+            else await X.choose(o.layer, 'transform');
+            FM.motionPath.open(o.layer.id); await sleep(350); await X.settle(); await X.frame();
+            const at = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', ink = E.INK[lk], el = tl21255.live();
+            X.cardProbe(at, 'Motion path', o.layer.name, ['Done'], bad);
+            if (el) X.keyProbe(at, el.querySelector('.n-tool-h > .n-dn'), ink, bad);
+            listProbe(at, bad);
+            /* a press on point 2 chooses it, and only it is marked */
+            const r2 = document.querySelectorAll('#n-tool .n-pl > .n-plr')[1];
+            if (r2) {
+              r2.click(); await X.frame();
+              const rows = Array.from(document.querySelectorAll('#n-tool .n-pl > .n-plr')), on = rows.map(function (r) { return r.classList.contains('on') && r.getAttribute('aria-pressed') === 'true'; });
+              if (on.join() !== 'false,true,false') bad.push(at + 'after a press on point 2 the marks are ' + on.join(', '));
+              const no = rows[1] && rows[1].querySelector('.n-no');
+              if (no && getComputedStyle(no).backgroundColor !== ink.accent) bad.push(at + 'the chosen point’s number sits on ' + getComputedStyle(no).backgroundColor + ', not the vermilion its dot wears');
+              /* …and in the timeline its keyframe diamond on the layer's row wears the ring, the others none */
+              const eye = document.querySelector('#tl-tracks [data-lid="' + o.layer.id + '"]'), lrow = eye && eye.closest('.track-row');
+              const dots = lrow ? Array.from(lrow.querySelectorAll('.kf-dot')) : [];
+              const ringed = dots.filter(function (d) { return getComputedStyle(d).outlineStyle === 'solid'; }).map(function (d) { return +d.dataset.t; });
+              if (!dots.length || !ringed.length || ringed.some(function (t) { return t !== 1; })) bad.push(at + 'in the timeline the ringed diamonds are at ' + (ringed.join(', ') || 'none') + ' of ' + dots.length + ', not the chosen point’s alone (1 s)');
+            }
+            /* the pointer over point 1 on the picture: its row in the list wears the hover too, and only it (rule 9) */
+            const ov = document.getElementById('mpath-overlay'), cvp = document.getElementById('preview');
+            if (ov && cvp) {
+              const q = FM.projectToOverlay(cvp, XS[0], Y), orr = ov.getBoundingClientRect();
+              ov.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, cancelable: true, clientX: orr.left + q.x, clientY: orr.top + q.y, pointerId: 7, pointerType: 'mouse' }));
+              await X.frame();
+              const hr = Array.from(document.querySelectorAll('#n-tool .n-pl > .n-plr')).map(function (r) { return r.classList.contains('is-hover'); });
+              if (hr.join() !== 'true,false,false') bad.push(at + 'with the pointer over point 1 on the picture the rows’ hover reads ' + hr.join(', '));
+              ov.dispatchEvent(new PointerEvent('pointerleave', { bubbles: false, pointerId: 7, pointerType: 'mouse' }));
+              await X.frame();
+            }
+            if (lk === 'light' && size[0] === 1280) {
+              /* CONTROL 2 · the rows in the wrong order: the list probe must fail it */
+              const pl = document.querySelector('#n-tool .n-pl'), wrong = [];
+              if (pl) { Array.from(pl.children).reverse().forEach(function (c) { pl.appendChild(c); }); listProbe('', wrong); FM._mpLook.sync(); }
+              if (!wrong.length) throw new Error('CONTROL: with the rows reversed the list probe passes them');
+            }
+            /* Smooth path and Straighten share one row under the list, and Smooth path smooths */
+            const acts = Array.from(document.querySelectorAll('#n-tool .n-acts > .n-tb')), pl = document.querySelector('#n-tool .n-pl');
+            if (acts.map(function (b) { return b.textContent.trim(); }).join(', ') !== 'Smooth path, Straighten') bad.push(at + 'under the list the buttons read ' + acts.map(function (b) { return b.textContent.trim(); }).join(', '));
+            else {
+              const a0 = acts[0].getBoundingClientRect(), a1 = acts[1].getBoundingClientRect();
+              if (!H.near(a0.top, a1.top, 0.5) || !H.near(a0.width, a1.width, 1) || (pl && !(a0.top >= pl.getBoundingClientRect().bottom - 0.5))) bad.push(at + 'Smooth path ' + H.px(a0) + ' and Straighten ' + H.px(a1) + ' do not share one row under the list');
+              const real = FM.smoothPathTangents; let n = 0;
+              FM.smoothPathTangents = function () { n++; return real.apply(this, arguments); };
+              try { acts[0].click(); } finally { FM.smoothPathTangents = real; }
+              if (n !== 1) bad.push(at + 'Smooth path on the card smoothed ' + n + ' times');
+            }
+            const dn = el && el.querySelector('.n-tool-h > .n-dn');
+            if (dn) { dn.click(); await sleep(250); }
+            if (FM.motionPath.isActive() || tl21255.live()) bad.push(at + 'Done on the card did not close the motion path and its card');
+            /* the layer no longer chosen: the tool leaves by its own way out, its card with it */
+            FM.motionPath.open(o.layer.id); await sleep(250);
+            if (!tl21255.live()) bad.push(at + 'the card did not come back for a second open');
+            FM.selectLayer(null); await X.frame(); await sleep(80);
+            if (FM.motionPath.isActive() || tl21255.live()) bad.push(at + 'with its layer no longer chosen the motion path and its card stayed open');
+          }
+        });
+      }
+    } finally {
+      try { if (FM.motionPath.isActive()) FM.motionPath.stop(); } catch (e) {}
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 TL2 · the tracker’s pick on a 390 × 844 and a 440 × 956 phone and on a computer at 1280 × 800 and 1440 × 900, in Dark and in Light: in the add row’s box on a phone a 40 px magnifier, Cancel and Track, on the card the head over a 150 px magnifier beside Track and Cancel; Track waits greyed until a point is picked, the magnifier then shows the preview’s own pixel under the point, the picture marks the box by its four corners and a vermilion centre that follows the point as the playhead moves, Cancel closes it, and Track and a parented clip say what happened with no dash (CONTROL: the look off builds neither; the old box outline, and a magnifier that shows something else, fail the probe)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, X = tl21255, bad = [], was = await E.enter(), o = { clip: null, mark: null, others: [] };
+    const P = FM.scene.project;
+    const pick = async function () {
+      const ov = document.getElementById('trk-overlay'), cv = document.getElementById('preview');
+      if (!ov || !cv) return null;
+      const r = cv.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      ov.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 41, pointerType: 'mouse', button: 0, buttons: 1 }));
+      /* …and its release: a press inside #main on a computer holds the inspector's build back until one comes (js/inspector.js
+         fullRelease), and a press left open would hold every later test's card */
+      ov.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 41, pointerType: 'mouse', button: 0, buttons: 0 }));
+      await X.frame();
+      return FM.eventToProject({ clientX: x, clientY: y });
+    };
+    /* the picture: the corners of the box in paper ink, its edges' middles bare, the centre vermilion */
+    const boxProbe = function (who, sp, ink, into) {
+      const ov = document.getElementById('trk-overlay'), cv = document.getElementById('preview');
+      if (!ov || !cv || !sp) { into.push(who + 'no point to read'); return; }
+      const o2 = FM.projectToOverlay(cv, sp.x, sp.y), hw = Math.round(Math.max(40, Math.min(1600, 1200) * 0.16)) * FM.previewDispScale() / 2;   // the clip's 1600 x 1200 media: the box 192 of its pixels
+      const corner = X.best(ov, o2.x - hw - 0.5, o2.y - hw - 0.5, o2.x - hw + 0.5, o2.y - hw + 0.5), mid = X.px(ov, o2.x, o2.y - hw), c = X.px(ov, o2.x, o2.y);
+      if (!X.paper(corner)) into.push(who + 'the box’s top left corner is ' + X.rgb(corner) + ', not paper ink');
+      if (mid[3] > 40) into.push(who + 'the middle of the box’s top edge is drawn (' + X.rgb(mid) + '): the box is outlined, not marked by its corners');
+      if ('rgb(' + c.slice(0, 3).join(', ') + ')' !== ink.accent) into.push(who + 'the centre is ' + X.rgb(c) + ', not the vermilion ' + ink.accent);
+    };
+    /* the magnifier shows the preview's own pixel under the point */
+    const lensProbe = function (who, sp, into) {
+      const lp = document.querySelector('#n-tool .n-lp'), cv = document.getElementById('preview');
+      if (!lp || !sp) { into.push(who + 'no magnifier'); return; }
+      const lc = lp.querySelector('canvas'), RS = cv.__fmRS || 1;
+      const pv = cv.getContext('2d').getImageData(Math.round((sp.x - (cv.__fmOX || 0)) * RS), Math.round((sp.y - (cv.__fmOY || 0)) * RS), 1, 1).data;
+      const lv = lc.getContext('2d').getImageData(Math.floor(lc.width / 2), Math.floor(lc.height / 2), 1, 1).data;
+      if ([0, 1, 2].some(function (k) { return Math.abs(pv[k] - lv[k]) > 24; })) into.push(who + 'the magnifier’s centre is ' + [lv[0], lv[1], lv[2]].join(', ') + ', not the preview’s ' + [pv[0], pv[1], pv[2]].join(', ') + ' under the point');
+      if (!lp.classList.contains('n-lp-on')) into.push(who + 'the magnifier draws no cross and centre once a point is picked');
+    };
+    try {
+      /* a clip whose media is large enough that the box is drawn well apart from its centre on a phone (192 media px), moving right
+         by 200 project px over two seconds so the box can be seen to follow the playhead; a mark at the centre; a third layer, so the
+         list on a phone has rows to show */
+      o.clip = FM.makeLayer('video', { name: 'Track lens probe clip 1255', x: P.width / 2, y: P.height / 2, start: 0, duration: 4 });
+      o.clip.transform.x = { kf: [{ t: 0, v: P.width / 2 - 100, e: 'linear' }, { t: 2, v: P.width / 2 + 100, e: 'linear' }] };
+      const pc = document.createElement('canvas'); pc.width = 1600; pc.height = 1200;
+      const pg = pc.getContext('2d'); pg.fillStyle = '#2f6e9e'; pg.fillRect(0, 0, 1600, 1200);
+      FM.media.set(o.clip.id, { kind: 'video', el: pc, width: 1600, height: 1200, duration: 4 });
+      o.mark = FM.makeLayer('shape', { name: 'Track lens probe mark 1255', shape: 'rect', x: P.width / 2, y: P.height / 2, shapeW: P.width * 0.4, shapeH: P.height * 0.3, fill: '#d4a017', start: 0, duration: 4 });
+      o.others.push(hb2Layer('Track lens probe filler 1255', 0, 4));
+      FM.scene.layers.push(o.clip, o.mark, o.others[0]); FM.time = 1; FM.refreshAll();
+      for (const size of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        const phone = size[0] < 700;
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390 || size[0] === 1280) {
+            /* CONTROL 1 · the look off: no row or card, and today's bar */
+            await H.setLook(''); await rest1286(150); await X.choose(o.clip, 'transform');
+            FM.tracker.pick(FM.layerById(FM.scene, o.clip.id)); await rest1286(200);
+            if (tl21255.live()) throw new Error('CONTROL: with the look off a ' + (phone ? 'row' : 'card') + ' was built for the tracker');
+            if (!document.getElementById('trk-bar')) throw new Error('CONTROL: with the look off the tracker shows no bar');
+            FM.tracker.cancel(); await rest1286(150);
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await rest1286(150); await X.choose(o.clip, 'transform');
+            const at = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', ink = E.INK[lk];
+            if (lk === 'cutline' && size[0] === 390) {
+              /* a parented clip: one line that says what to do first, with no dash (rule 16), and no pick */
+              const said = [], ts = Object.getOwnPropertyDescriptor(FM, 'toast'), L = FM.layerById(FM.scene, o.clip.id), p0 = L.parent;
+              FM.toast = function (m) { said.push(String(m)); };
+              L.parent = 'tl2-no-such-parent-1255';
+              try { FM.tracker.pick(L); } finally { if (p0 === undefined) delete L.parent; else L.parent = p0; if (ts) Object.defineProperty(FM, 'toast', ts); else delete FM.toast; }
+              if (said.length !== 1 || /[—–]/.test(said[0])) bad.push(at + 'a parented clip’s message reads ' + (said.join(' | ') || 'nothing') + ', not one line with no dash');
+              if (FM.tracker.isPicking()) { bad.push(at + 'a parented clip opened the pick'); FM.tracker.cancel(); }
+            }
+            FM.tracker.pick(FM.layerById(FM.scene, o.clip.id)); await rest1286(250);
+            if (!FM.tracker.isPicking()) { bad.push(at + 'the tracker’s pick did not open'); continue; }
+            const go = document.querySelector('#n-tool .n-dn'), lp = document.querySelector('#n-tool .n-lp');
+            if (phone) {
+              const ar = document.querySelector('#tl-tracks .tl-addrow'); if (ar) { ar.scrollIntoView({ block: 'nearest' }); await X.frame(); }
+              X.rowProbe(at, ['Cancel', 'Track'], bad);
+              if (lp) {   // square, and as tall as the row lets it be: 2 px clear above and under (the add row is 40 px, the board's was 52)
+                const q = lp.getBoundingClientRect(), w = document.getElementById('n-tool').getBoundingClientRect();
+                if (!H.near(q.width, q.height, 0.6) || q.height < 34 || q.height > 40.5 || q.top < w.top + 1 || q.bottom > w.bottom - 1) bad.push(at + 'the magnifier is ' + H.px(q) + ' in a row of ' + H.px(w) + ', not a square that fits it');
+              }
+            } else {
+              X.cardProbe(at, 'Motion track', o.clip.name, [], bad);
+              const col = document.querySelector('#n-tool .n-trkd > .n-col');
+              if (!lp || !H.near(lp.getBoundingClientRect().width, 150, 0.6) || !H.near(lp.getBoundingClientRect().height, 150, 0.6)) bad.push(at + 'the magnifier is ' + (lp ? H.px(lp.getBoundingClientRect()) : 'missing') + ', not 150 px square');
+              if (!col || Array.from(col.children).map(function (b) { return b.textContent.trim(); }).join(', ') !== 'Track, Cancel' || (lp && !(col.getBoundingClientRect().left >= lp.getBoundingClientRect().right))) bad.push(at + 'Track and Cancel are not stacked beside the magnifier');
+            }
+            if (!go || !go.disabled) bad.push(at + 'Track is live before a point is picked');
+            else if (getComputedStyle(go.querySelector('.n-dn-in')).backgroundColor === ink.accent) bad.push(at + 'Track is the vermilion key before a point is picked');
+            const sp = await pick(); await rest1286(60);
+            if (!go || go.disabled) bad.push(at + 'Track is still greyed once a point is picked');
+            else X.keyProbe(at, go, ink, bad);
+            boxProbe(at, sp, ink, bad);
+            lensProbe(at, sp, bad);
+            if (lk === 'light' && (size[0] === 390 || size[0] === 1280)) {
+              /* CONTROL 2 · the old box outline (the look's drawing turned off for one paint): the box probe must fail it */
+              const d = Object.getOwnPropertyDescriptor(FM.toolRow, 'on'), old = [];
+              Object.defineProperty(FM.toolRow, 'on', { configurable: true, enumerable: true, writable: true, value: function () { return false; } });
+              try { FM._trackerPaint(); boxProbe('', sp, ink, old); } finally { Object.defineProperty(FM.toolRow, 'on', d); FM._trackerPaint(); }
+              if (!old.length) throw new Error('CONTROL: with the old box outline drawn the box probe passes it');
+              /* CONTROL 3 · a magnifier that shows something else: the lens probe must fail it */
+              const lc = document.querySelector('#n-tool .n-lp canvas'), other = [];
+              if (lc) { const g = lc.getContext('2d'); g.fillStyle = '#ff00ff'; g.fillRect(0, 0, lc.width, lc.height); lensProbe('', sp, other); FM._trackerPaint(); }
+              if (!other.length) throw new Error('CONTROL: with the magnifier painted another colour the lens probe passes it');
+            }
+            if (lk === 'light' && sp) {
+              /* the playhead moved under the open pick (a scrub): the box follows the point on the moving clip, 100 project px right */
+              FM.time = 2; FM.requestRender(); await X.frame(); await X.frame(); await sleep(40);
+              const ov2 = document.getElementById('trk-overlay'), o3 = FM.projectToOverlay(document.getElementById('preview'), sp.x + 100, sp.y), c3 = ov2 ? X.px(ov2, o3.x, o3.y) : [0, 0, 0, 0];
+              if ('rgb(' + c3.slice(0, 3).join(', ') + ')' !== ink.accent) bad.push(at + 'after the playhead moved, the point’s new place holds ' + X.rgb(c3) + ', not the box’s vermilion centre');
+              FM.time = 1; FM.requestRender(); await X.frame(); await X.frame();
+            }
+            if (lk === 'cutline' && size[0] === 440) {
+              /* Track (the track itself stubbed to five keyframes): the result in plain words, no dash and no how-to (rules 16 and 14) */
+              const said = [], tr = Object.getOwnPropertyDescriptor(FM.tracker, 'track'), ts = Object.getOwnPropertyDescriptor(FM, 'toast');
+              Object.defineProperty(FM.tracker, 'track', { configurable: true, enumerable: true, writable: true, value: async function () { return 5; } });
+              FM.toast = function (m) { said.push(String(m)); };
+              try { if (go) go.click(); await rest1286(150); } finally { Object.defineProperty(FM.tracker, 'track', tr); if (ts) Object.defineProperty(FM, 'toast', ts); else delete FM.toast; }
+              if (said[said.length - 1] !== '5 keyframes added') bad.push(at + 'after Track the last message is ' + (said[said.length - 1] || 'nothing') + ', not 5 keyframes added');
+              if (said.some(function (s) { return /[—–]/.test(s); })) bad.push(at + 'a message after Track carries a dash: ' + said.join(' | '));
+              if (FM.tracker.isPicking() || tl21255.live()) bad.push(at + 'Track did not close the pick and its row');
+              continue;
+            }
+            const cancel = Array.from(document.querySelectorAll('#n-tool button')).filter(function (b) { return b.textContent.trim() === 'Cancel'; })[0];
+            if (cancel) { cancel.click(); await rest1286(250); }
+            if (FM.tracker.isPicking() || tl21255.live()) bad.push(at + 'Cancel did not close the pick and its ' + (phone ? 'row' : 'card'));
+          }
+        });
+      }
+    } finally {
+      try { if (FM.tracker.isPicking()) FM.tracker.cancel(); } catch (e) {}
+      try { FM.media.remove(o.clip.id); } catch (e) {}
+      for (const L of o.others) await inspector1255.shut({ layer: L });
+      await inspector1255.shut({ layer: o.mark }); await inspector1255.shut({ layer: o.clip }); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 TL2 · the touch-up box on a 390 × 844 and a 440 × 956 phone and on a computer at 1280 × 800 and 1440 × 900, in Dark and in Light: Box or Oval, Cancel and Done in the add row’s box (the chosen one the paper chip in Dark and the ink chip in Light), on the card the head with Cancel and Done, Shape, X, Y, Width and Height reading the box and Angle; the frame dimmed warm round the region and paper pills at its sides; a pick of Oval (then counted as an edit the editor switch asks about), a drag of X and a typed Angle reach the effect, and Cancel puts the box, Shape and Angle back (CONTROL: the look off builds neither; the old drawing and a vermilion chosen chip fail the probe)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, X = tl21255, bad = [], was = await E.enter(), o = { layer: null }, fx = { type: 'touchup', enabled: true, params: { x: 30, y: 30, w: 30, h: 20 } };
+    /* the picture: the frame outside the region dimmed warm (the boards' 8, 7, 6 at 56 in 100), a paper pill on the top side */
+    const drawProbe = function (who, into) {
+      const ov = document.getElementById('touchup-overlay');
+      if (!ov) { into.push(who + 'no box on the picture'); return; }
+      const W = parseFloat(ov.style.width), Hh = parseFloat(ov.style.height), dim = X.px(ov, 3, 3);
+      if (Math.abs(dim[0] - 8) > 3 || Math.abs(dim[1] - 7) > 3 || Math.abs(dim[2] - 6) > 3 || Math.abs(dim[3] - 143) > 6) into.push(who + 'the frame round the region is dimmed ' + X.rgb(dim) + ', not the warm 8, 7, 6 at 143');
+      /* along the top side's handle, past where a round handle would reach and just above the edge's own line: only a pill is there */
+      const nx = (fx.params.x + fx.params.w / 2) / 100 * W, ny = fx.params.y / 100 * Hh, pill = X.best(ov, nx + 5.5, ny - 2.2, nx + 7, ny - 1.2);
+      if (!(pill[3] > 230 && pill[0] > 235 && pill[1] > 230 && pill[2] > 220)) into.push(who + 'beside the top side’s middle the picture is ' + X.rgb(pill) + ', not the paper pill of its handle');
+    };
+    const chipProbe = function (who, ink, into) {
+      document.querySelectorAll('#n-tool .n-sg').forEach(function (k) { getComputedStyle(k).backgroundColor; k.getAnimations().forEach(function (a) { a.finish(); }); });   // at rest
+      const segs = Array.from(document.querySelectorAll('#n-tool .n-seg > .n-sg'));
+      if (segs.map(function (b) { return b.textContent.trim(); }).join(', ') !== 'Box, Oval') { into.push(who + 'the pair reads ' + segs.map(function (b) { return b.textContent.trim(); }).join(', ') + ', not Box, Oval'); return; }
+      const on = segs.filter(function (b) { return b.classList.contains('on'); });
+      if (on.length !== 1) { into.push(who + on.length + ' of the pair are chosen'); return; }
+      const cs = getComputedStyle(on[0]), want = ink.t1, wantInk = H.INK[ink === E.INK.cutline ? 'cutline' : 'light'].bg;
+      if (cs.backgroundColor !== want || cs.color !== wantInk) into.push(who + 'the chosen ' + on[0].textContent.trim() + ' is ' + cs.backgroundColor + ' with ' + cs.color + ' words, not the ' + (ink === E.INK.cutline ? 'paper' : 'ink') + ' chip ' + want + ' with ' + wantInk + ' words');
+      if (segs.some(function (b) { return !b.querySelector('svg.n-ic'); })) into.push(who + 'Box or Oval wears no drawing');
+    };
+    try {
+      o.layer = hb2Layer('Touch-up probe 1255', 0, 4);
+      o.layer.effects = [fx];
+      o.fill = [hb2Layer('Touch-up probe filler 1 1255', 0, 4), hb2Layer('Touch-up probe filler 2 1255', 0, 4)];   // rows for the list on a phone
+      FM.scene.layers.push(o.layer, o.fill[0], o.fill[1]); FM.time = 1; FM.refreshAll();
+      for (const size of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        const phone = size[0] < 700;
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390 || size[0] === 1280) {
+            /* CONTROL 1 · the look off: no row or card, today's bar */
+            await H.setLook(''); await rest1286(150); await X.choose(o.layer, 'effects');
+            FM.touchupTool.open(o.layer.id, fx); await rest1286(250);
+            if (tl21255.live()) throw new Error('CONTROL: with the look off a ' + (phone ? 'row' : 'card') + ' was built for the touch-up box');
+            const b0 = document.getElementById('touchup-bar');
+            if (!b0 || getComputedStyle(b0).display === 'none') throw new Error('CONTROL: with the look off today’s touch-up bar is not on screen');
+            const off = []; drawProbe('', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the drawing probe passes today’s box');
+            FM.touchupTool.close(); await rest1286(150);
+          }
+          for (const lk of ['cutline', 'light']) {
+            fx.params = { x: 30, y: 30, w: 30, h: 20 };
+            await H.setLook(lk); await rest1286(150); await X.choose(o.layer, 'effects');
+            FM.touchupTool.open(o.layer.id, fx); await rest1286(300);
+            const at = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', ink = E.INK[lk];
+            if (!FM.touchupTool.isOpen()) { bad.push(at + 'the touch-up box did not open'); continue; }
+            if (phone) {
+              const ar = document.querySelector('#tl-tracks .tl-addrow'); if (ar) { ar.scrollIntoView({ block: 'nearest' }); await X.frame(); }
+              X.rowProbe(at, ['Box', 'Oval', 'Cancel', 'Done'], bad);
+            } else {
+              X.cardProbe(at, 'Touch-up', o.layer.name, ['Cancel', 'Done'], bad);
+              const nums = Array.from(document.querySelectorAll('#n-tool .n-xy4 .n-xyc')).map(function (c) { return c.querySelector('.n-lb').textContent + ' ' + c.querySelector('.n-num').textContent; });
+              if (nums.join(', ') !== 'X 30%, Y 30%, Width 30%, Height 20%') bad.push(at + 'the four values read ' + nums.join(', ') + ', not X 30%, Y 30%, Width 30%, Height 20%');
+              const vv = document.querySelector('#n-tool .n-vrow .n-vv');
+              if (!vv || vv.value !== '0°') bad.push(at + 'Angle reads ' + (vv ? vv.value : 'nothing') + ', not 0°');
+            }
+            X.keyProbe(at, document.querySelector('#n-tool .n-dn'), ink, bad);
+            chipProbe(at, ink, bad);
+            drawProbe(at, bad);
+            if (lk === 'light' && (size[0] === 390 || size[0] === 1280)) {
+              /* CONTROL 2 · the old drawing (the look's drawing off for one repaint, forced by a turn of Angle): the probe must fail it */
+              const d = Object.getOwnPropertyDescriptor(FM.toolRow, 'on'), old = [];
+              Object.defineProperty(FM.toolRow, 'on', { configurable: true, enumerable: true, writable: true, value: function () { return false; } });
+              try { fx.params.angle = 0.0001; await X.frame(); drawProbe('', old); } finally { Object.defineProperty(FM.toolRow, 'on', d); delete fx.params.angle; await X.frame(); }
+              if (!old.length) throw new Error('CONTROL: with the old drawing on the picture the drawing probe passes it');
+              /* CONTROL 3 · a vermilion chosen chip: the chip probe must fail it */
+              const st = document.createElement('style'), red = [];
+              st.textContent = '#n-tool .n-seg > .n-sg.on { background: ' + ink.accent + ' !important; }';
+              document.head.appendChild(st);
+              try { chipProbe('', ink, red); } finally { st.remove(); }
+              if (!red.length) throw new Error('CONTROL: with a vermilion chosen chip the chip probe passes it');
+            }
+            /* Oval, X dragged and Angle typed reach the effect; Cancel puts all of it back */
+            const oval = Array.from(document.querySelectorAll('#n-tool .n-seg > .n-sg')).filter(function (b) { return b.textContent.trim() === 'Oval'; })[0];
+            if (oval) { oval.click(); await X.frame(); }
+            if (fx.params.shape !== 1) bad.push(at + 'Oval did not reach the effect (shape ' + fx.params.shape + ')');
+            if (!FM.touchupTool.changed()) bad.push(at + 'after Oval the box says it holds no edit, so a switch of editors would close it without asking');
+            if (!phone) {
+              const xs = document.querySelector('#n-tool .n-xy4 .n-xyc .fx-scrub');
+              if (xs && xs._drag) { xs._drag([-70]); await X.frame(); }
+              if (!(fx.params.x > 30)) bad.push(at + 'a drag of X on the card left the box at ' + fx.params.x + '%');
+              const vv = document.querySelector('#n-tool .n-vrow .n-vv');
+              if (vv) { vv.value = '15'; vv.dispatchEvent(new Event('change')); await X.frame(); }
+              if (fx.params.angle !== 15) bad.push(at + 'a typed Angle of 15 reached the effect as ' + fx.params.angle);
+            }
+            const cancel = Array.from(document.querySelectorAll('#n-tool button')).filter(function (b) { return b.textContent.trim() === 'Cancel'; })[0];
+            if (cancel) { cancel.click(); await rest1286(250); }
+            if (FM.touchupTool.isOpen() || tl21255.live()) bad.push(at + 'Cancel did not close the box and its ' + (phone ? 'row' : 'card'));
+            if (fx.params.x !== 30 || 'shape' in fx.params || 'angle' in fx.params) bad.push(at + 'Cancel left the effect at x ' + fx.params.x + ', shape ' + fx.params.shape + ', angle ' + fx.params.angle + ', not as it was');
+          }
+        });
+      }
+    } finally {
+      try { if (FM.touchupTool.isOpen()) FM.touchupTool.close(); } catch (e) {}
+      for (const L of (o.fill || [])) await inspector1255.shut({ layer: L });
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 COG2: Settings (SET2, SEE2), the AI key (SAK3) and the cog on a phone (FC3), 1255-PICKS.md lines 271 to 274 ═══════
+   * js/settings.js ixBuild and keySection, js/app.js's FC3 block; tools/look/layout/settings.css and cog.css. */
+  const cog2 = {
+    NAMES: ['Work with friends', 'Home and look', 'Recording', 'Editing', 'Playback quality', 'Import history', 'AI, your Anthropic key', 'Files and backup', 'Keyboard shortcuts', 'Reports'],
+    INK: { cutline: { chip: 'rgba(245, 240, 232, 0.09)', menu: 'rgb(35, 33, 32)', accent: 'rgb(255, 90, 54)' }, light: { chip: 'rgba(30, 26, 21, 0.09)', menu: 'rgb(255, 252, 246)', accent: 'rgb(198, 60, 27)' } },
+    shut: async function () { if (FM.settings.isOpen()) FM.settings.close({ handBack: false }); await rest1286(340); },
+    seen: function (el) { return !!(el && el.getClientRects().length); },
+    /* every row of the cog as it stands: Canvas, Friends, the Editor block (found from its parent, a group that is neither), App settings */
+    blocks: function () {
+      const d = document.getElementById('canvas-dialog');
+      return { d: d, canvas: d.querySelector(':scope > .export-card'), friends: document.getElementById('cv-friends'), app: document.getElementById('cv-app'), editor: d.querySelector(':scope > [role=group]:not(#cv-friends):not(#cv-app)') };
+    },
+    cogShut: async function () { const d = document.getElementById('canvas-dialog'); if (d && !d.classList.contains('hidden') && FM.closeCanvasDialog) FM.closeCanvasDialog(); await rest1286(200); },
+  };
+
+  /* SET2 and SEE2 on a phone (menus2/SET2-dark-phone, SET-REC-light-phone, SEE2-dark-phone, SEE-REC-light-phone): from Home a sheet
+   * from the bottom with one short index in two cards, a row slides its page in under the back to Settings; from the Full editor This
+   * project heads the index. CONTROLS: the look off is today's list; the old long list put back under the look fails; Simple keeps it. */
+  test('1255 COG2 · Settings on a 390 × 844 and a 440 × 956 phone under the new look, in Dark and in Light: from Home a sheet from the bottom with one short index of named rows and their values in two cards, a row opens its page under a back to Settings, and from the Full editor This project heads the index (CONTROL: the look off and the Simple editor keep the old list, and the old list put back under the look fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, C2 = cog2, bad = [], was = await E.enter();
+    const probe = function (who, into, fromHome) {
+      const p = document.querySelector('.set-panel'), say = function (s) { into.push(who + s); };
+      if (!p || !p.classList.contains('set-ix-on')) { say('Settings is not the index'); return; }
+      const pr = p.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+      if (!H.near(pr.left, 0, 1) || !H.near(pr.width, vw, 1) || !H.near(pr.bottom, vh, 1) || !(pr.top > 4)) say('the sheet is ' + H.px(pr) + ', not the full width up from the foot of the screen');
+      if (!(parseFloat(getComputedStyle(p).borderTopLeftRadius) >= 15)) say('the sheet’s top corners are ' + getComputedStyle(p).borderTopLeftRadius + ', not 16 px');
+      const rows = Array.from(p.querySelectorAll('.set-ix .set-ixrow')).filter(C2.seen), names = rows.map(function (r) { return (r.querySelector('.set-ixname') || {}).textContent; });
+      C2.NAMES.forEach(function (n) { if (names.indexOf(n) < 0) say('the index has no row named ' + n); });
+      if (names.filter(function (n) { return C2.NAMES.indexOf(n) >= 0; }).join('|') !== C2.NAMES.filter(function (n) { return names.indexOf(n) >= 0; }).join('|')) say('the rows stand in the order ' + names.join(', '));
+      rows.forEach(function (r) { const b = r.getBoundingClientRect(); if (!(b.height >= 47.5) || !(b.right <= vw + 0.5)) say('the ' + r.dataset.ix + ' row is ' + H.px(b)); });
+      rows.forEach(function (r) { const ic = r.querySelector('.set-ixic > svg'); if (!ic || !ic.querySelector('path, circle, rect')) say('the ' + r.dataset.ix + ' row has no drawn icon'); });
+      const cards = Array.from(p.querySelectorAll('.set-ix > .set-ixcard')).filter(C2.seen);
+      if (cards.length !== 2) say(cards.length + ' cards of rows, not 2');
+      const v = function (k) { const r = p.querySelector('.set-ixrow[data-ix="' + k + '"] .set-ixval'); return r ? r.textContent : '(none)'; };
+      if (v('look') !== (FM.settings.get('newLook') === 'light' ? 'Light' : 'Dark')) say('Home and look says ' + v('look'));
+      if (v('editing') !== FM.settings.get('layerDuration') + 's') say('Editing says ' + v('editing'));
+      if (v('ai') !== (FM.aiKey && FM.aiKey.has() ? 'Key set' : 'No key yet')) say('the AI row says ' + v('ai'));
+      if (Array.from(p.querySelectorAll('.set-ixpages > .set-ixpage')).filter(C2.seen).length) say('a page shows with the index');
+      const proj = p.querySelector('.set-ix > .set-ixproj');
+      if (fromHome && C2.seen(proj)) say('This project shows on Home');
+      if (!fromHome && (!C2.seen(proj) || !/This project/.test(proj.textContent) || !/Save a project file/.test(proj.textContent))) say('This project does not head the index');
+      if (!fromHome && C2.seen(proj) && rows[0] && !(proj.getBoundingClientRect().bottom <= rows[0].getBoundingClientRect().top + 0.5)) say('This project is not above the index');
+    };
+    const page = async function (who, into) {
+      const p = document.querySelector('.set-panel');
+      for (const k of ['look', 'recording']) {
+        const want = k === 'look' ? 'Home and look' : 'Recording', row = p && p.querySelector('.set-ixrow[data-ix="' + k + '"]');
+        if (!row) { into.push(who + 'no ' + want + ' row'); continue; }
+        row.click(); await rest1286(320);
+        const pg = p.querySelector('.set-ixpage[data-ix="' + k + '"]'), back = p.querySelector('.set-ixback'), ix = p.querySelector('.set-ix');
+        if (!C2.seen(pg)) into.push(who + 'the ' + want + ' page does not show');
+        if (C2.seen(ix)) into.push(who + 'the index still shows with the ' + want + ' page');
+        if (!C2.seen(back) || !/Settings/.test(back.textContent)) into.push(who + 'there is no back to Settings on the ' + want + ' page');
+        const t = pg && pg.querySelector('.set-ixptitle');
+        if (!t || t.textContent !== want || !C2.seen(t)) into.push(who + 'the page’s title is ' + (t ? t.textContent : 'missing') + ', not ' + want);
+        const seg = pg && pg.querySelector('.set-segbtn.on'), ink = C2.INK[FM.settings.get('newLook')];
+        if (seg && ink && getComputedStyle(seg).backgroundColor === ink.accent) into.push(who + 'a chosen segment is vermilion');
+        if (pg && Array.from(pg.querySelectorAll('.set-hint')).filter(C2.seen).length) into.push(who + 'an explanation line shows on the ' + want + ' page');
+        if (back) { back.click(); await rest1286(150); }
+        if (C2.seen(pg) || !C2.seen(ix)) into.push(who + 'back to Settings from ' + want + ' does not bring the index back');
+      }
+    };
+    try {
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390) {
+            await H.setLook(''); await H.open();
+            FM.settings.open(); await rest1286(420);
+            const off = []; probe('', off, true);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe finds the index');
+            await C2.shut(); FM.home.close(); await rest1286(400);
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await H.open();
+            FM.settings.open(); await rest1286(420);
+            probe(E.who(lk) + ' at ' + size[0] + ' from Home: ', bad, true);
+            await page(E.who(lk) + ' at ' + size[0] + ' from Home: ', bad);
+            if (size[0] === 390 && lk === 'cutline') {
+              /* the look switched off and on again with Settings up: the panel is made again in each look's shape, never left half */
+              FM.settings.set('newLook', ''); await rest1286(450);
+              const p0 = document.querySelector('.set-panel');
+              if (!p0 || p0.classList.contains('set-ix-on') || p0.querySelector('.set-ixrow')) bad.push('at 390 the look turned off with Settings up leaves the index in a panel with no look');
+              await H.setLook('cutline'); await rest1286(450);
+              const p1 = document.querySelector('.set-panel');
+              if (!p1 || !p1.classList.contains('set-ix-on') || !C2.seen(p1.querySelector('.set-ixpage[data-ix="look"]'))) bad.push('at 390 the look turned on with Settings up does not make the index, on Home and look');
+            }
+            if (size[0] === 390 && lk === 'light') {
+              const st = document.createElement('style'), old = [];
+              st.textContent = 'html body .set-scrim .set-panel.set-ix-on .set-ixwrap { display: none !important; } html body .set-scrim .set-panel.set-ix-on { width: min(380px, 88vw) !important; height: 100% !important; border-radius: 0 !important; }';
+              document.head.appendChild(st);
+              try { await rest1286(60); probe('', old, true); } finally { st.remove(); }
+              if (!old.length) throw new Error('CONTROL: with the old long list put back the probe passes it');
+            }
+            await C2.shut(); FM.home.close(); await rest1286(400);
+            FM.settings.open(); await rest1286(420);
+            probe(E.who(lk) + ' at ' + size[0] + ' from the editor: ', bad, false);
+            await C2.shut();
+            if (size[0] === 390 && lk === 'cutline') {
+              /* opened from the cog's App settings: on a page, one way back (‹ Settings) and one close, the cog's ‹ drawn as the cross it
+                 also is. CONTROL: on the index the cog's ‹ is still its way back, as #1243 ST5 drew it */
+              FM.settings.open({ fromCog: true }); await rest1286(420);
+              const pc = document.querySelector('.set-panel'), cx = pc && pc.querySelector('.set-head .set-close.set-back');
+              if (!cx || cx.getAttribute('aria-label') !== 'Back to the settings cog' || getComputedStyle(cx).fontSize === '0px') throw new Error('CONTROL: opened from the cog, the index has no ‹ back to the cog as before');
+              const r2 = pc.querySelector('.set-ixrow[data-ix="look"]'); if (r2) { r2.click(); await rest1286(320); }
+              const hb = Array.from(pc.querySelectorAll('.set-head button')).filter(C2.seen);
+              const backs = hb.filter(function (b) { return /^Back/.test(b.getAttribute('aria-label') || ''); }), closes = hb.filter(function (b) { return /^Close/.test(b.getAttribute('aria-label') || ''); });
+              const xs = getComputedStyle(cx), xb = getComputedStyle(cx, '::before');
+              if (backs.length !== 1 || closes.length !== 1 || xs.fontSize !== '0px' || E.mask(xb).indexOf('svg') < 0)
+                bad.push('at 390 from the cog, a page shows ' + backs.length + ' ways back and ' + closes.length + ' close' + (xs.fontSize !== '0px' ? ', the cog’s ‹ still drawn as text' : '') + (E.mask(xb).indexOf('svg') < 0 ? ', no drawn cross' : ''));
+              await C2.shut();
+            }
+          }
+          if (size[0] === 390) {
+            await H.setLook('cutline');
+            await s4InSimple(async function () {
+              FM.settings.open(); await rest1286(420);
+              const p = document.querySelector('.set-panel');
+              if (!p || p.classList.contains('set-ix-on') || p.querySelector('.set-ixrow')) throw new Error('CONTROL: in the Simple editor Settings is the index');
+              await C2.shut();
+            });
+          }
+        });
+      }
+    } finally {
+      await C2.shut(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* SET2 and SEE2 on a computer (SET-REC-dark-desk, SET-REC-light-desk, SEE-REC-dark-desk, SEE-REC-light-desk): the index a 260 px
+   * column, the page beside it; the open page's row a soft chip with a thin ring; from the editor This project is the first page.
+   * CONTROLS: the look off is today's panel, and the old single column put back under the look fails the probe. */
+  test('1255 COG2 · Settings at 1280 × 800 and 1440 × 900 under the new look, in Dark and in Light: the index a 260 px column with the page beside it, the open page’s row a soft chip with a thin ring and no line under it, a row’s press opens its page, and from the Full editor This project comes first (CONTROL: the look off, and the old single column put back under the look, fail the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, C2 = cog2, bad = [], was = await E.enter();
+    const probe = function (lk, who, into, first) {
+      const p = document.querySelector('.set-panel'), say = function (s) { into.push(who + s); };
+      if (!p || !p.classList.contains('set-ix-on')) { say('Settings is not the index and its page'); return; }
+      const ix = p.querySelector('.set-ix'), box = p.querySelector('.set-ixpages'), pr = p.getBoundingClientRect();
+      if (!C2.seen(ix) || !C2.seen(box)) { say('the index or the page is not shown'); return; }
+      const ir = ix.getBoundingClientRect(), br = box.getBoundingClientRect();
+      if (!H.near(pr.width, Math.min(1000, window.innerWidth - 40), 1.5) || !H.near(pr.left, 0, 1)) say('the panel is ' + H.px(pr) + ', not ' + Math.min(1000, window.innerWidth - 40) + ' px from the left edge');
+      if (!H.near(ir.width, 260, 1) || !(br.left >= ir.right - 0.5) || !(br.width > 400)) say('the index is ' + H.px(ir) + ' and the page ' + H.px(br) + ', not a 260 px column with the page beside it');
+      const pages = Array.from(box.querySelectorAll(':scope > .set-ixpage')).filter(C2.seen);
+      if (pages.length !== 1 || pages[0].dataset.ix !== first) say((pages.length === 1 ? 'the page ' + pages[0].dataset.ix : pages.length + ' pages') + ' show, not the one page ' + first);
+      const on = Array.from(ix.querySelectorAll('.set-ixrow.on'));
+      if (on.length !== 1 || on[0].dataset.ix !== first) { say(on.length + ' rows are marked open, not ' + first); return; }
+      const cs = getComputedStyle(on[0]);
+      if (cs.backgroundColor !== C2.INK[lk].chip || String(cs.boxShadow).indexOf('inset') < 0 || parseFloat(cs.borderBottomWidth) > 0 || String(cs.textDecorationLine).indexOf('underline') >= 0) say('the open row is ' + cs.backgroundColor + ' with ' + E.q(cs.boxShadow).slice(0, 50) + ' and a ' + cs.borderBottomWidth + ' line under it, not the soft chip with a thin ring');
+    };
+    try {
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 1280) {
+            await H.setLook(''); FM.settings.open(); await rest1286(400);
+            const off = []; probe('cutline', '', off, 'project');
+            if (!off.length) throw new Error('CONTROL: with the look off the probe finds the index and its page');
+            await C2.shut();
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk);
+            FM.settings.open(); await rest1286(400);
+            probe(lk, E.who(lk) + ' at ' + size[0] + ' from the editor: ', bad, 'project');
+            const pp = document.querySelector('.set-ixpage[data-ix="project"]');
+            if (!pp || !/Save a project file/.test(pp.textContent)) bad.push(E.who(lk) + ' at ' + size[0] + ': This project’s page has no Save a project file');
+            const row = document.querySelector('.set-ixrow[data-ix="playback"]');
+            if (row) { row.click(); await rest1286(320); probe(lk, E.who(lk) + ' at ' + size[0] + ' after Playback quality: ', bad, 'playback'); } else bad.push(E.who(lk) + ': no Playback quality row');
+            if (size[0] === 1280 && lk === 'cutline') {
+              /* a change made on a page is said at once by the index beside it: a press (Playback quality) and a list's change (Editing's
+                 Default layer duration). CONTROL: before either, the index says what the settings hold */
+              const ixv = function (k) { const r = document.querySelector('.set-ixrow[data-ix="' + k + '"] .set-ixval'); return r ? r.textContent : '(none)'; };
+              const QN = { auto: 'Auto', smooth: 'Smooth', detail: 'Sharp' }, q0 = FM.settings.get('playbackQuality'), d0 = FM.settings.get('layerDuration');
+              if (ixv('playback') !== QN[q0] || ixv('editing') !== d0 + 's') throw new Error('CONTROL: the index says ' + ixv('playback') + ' and ' + ixv('editing') + ' for ' + q0 + ' and ' + d0 + ' s');
+              try {
+                const q1 = q0 === 'smooth' ? 'detail' : 'smooth';
+                const seg = Array.from(document.querySelectorAll('.set-ixpage[data-ix="playback"] .set-segbtn')).filter(function (b) { return b.textContent === QN[q1]; })[0];
+                if (seg) { seg.click(); await rest1286(80); if (ixv('playback') !== QN[q1]) bad.push('at 1280 the index still says ' + ixv('playback') + ' after ' + QN[q1] + ' was pressed on its page'); }
+                else bad.push('at 1280 Playback quality has no ' + QN[q1]);
+                const er = document.querySelector('.set-ixrow[data-ix="editing"]'); if (er) { er.click(); await rest1286(150); }
+                const sel = document.querySelector('.set-ixpage[data-ix="editing"] .set-select');
+                const d1 = sel ? Array.from(sel.options).map(function (o) { return o.value; }).filter(function (v) { return +v !== d0; })[0] : null;
+                if (sel && d1) { sel.value = d1; sel.dispatchEvent(new Event('change', { bubbles: true })); await rest1286(80); if (ixv('editing') !== d1 + 's') bad.push('at 1280 the index still says ' + ixv('editing') + ' after ' + d1 + ' s was picked on its page'); }
+                else bad.push('at 1280 Editing has no Default layer duration list');
+                /* Import history after a confirmed Clear: the press repaints the index before its ask is answered, so the count beside
+                   the page must be read again once the Clear is done. The library's count and clear are stood in for (nothing he
+                   imported is forgotten) and put back. CONTROLS: before the Clear the index says the stand-in's 5; after it the row's own
+                   line says the songs went, so a stale index is the index's fault; and a row that changes at once (Playback quality)
+                   still repaints it */
+                const ML = FM.mediaLib, dc = ML && Object.getOwnPropertyDescriptor(ML, 'counts'), dl = ML && Object.getOwnPropertyDescriptor(ML, 'clear');
+                if (!dc || !dl) bad.push('at 1280 there is no import history to stand in for');
+                else {
+                  let fa = 3, fv = 2, went = '';
+                  try {
+                    ML.counts = function () { return { audio: fa, visual: fv, total: fa + fv }; };
+                    ML.clear = function (kind) { went += kind + ' '; const n = kind === 'audio' ? fa : fv; if (kind === 'audio') fa = 0; else fv = 0; return n; };
+                    await C2.shut(); FM.settings.open(); await rest1286(400);
+                    const ir = document.querySelector('.set-ixrow[data-ix="imports"]'); if (ir) { ir.click(); await rest1286(150); }
+                    if (ixv('imports') !== '5') throw new Error('CONTROL: before the Clear the index says ' + ixv('imports') + ' for 5 remembered files');
+                    const cb = document.querySelector('.set-ixpage[data-ix="imports"] .set-action[aria-label="Clear songs"]');
+                    if (!cb || cb.disabled) throw new Error('CONTROL: Import history has no Clear songs to press');
+                    cb.click(); await rest1286(150);
+                    const ok = document.querySelector('#fm-ask:not(.hidden) .fm-ask-ok');
+                    if (!ok) throw new Error('CONTROL: Clear songs asks nothing');
+                    ok.click(); await rest1286(150);
+                    const said = cb.closest('.set-row').querySelector('.set-hint');
+                    if (went !== 'audio ' || !said || said.textContent !== 'No songs remembered') throw new Error('CONTROL: the Clear was not done (cleared: ' + (went || 'nothing') + ', the row says ' + (said ? said.textContent : 'nothing') + ')');
+                    if (ixv('imports') !== '2') bad.push('at 1280 the index still says ' + ixv('imports') + ' for Import history after a confirmed Clear left 2');
+                    const pb = document.querySelector('.set-ixrow[data-ix="playback"]'); if (pb) { pb.click(); await rest1286(150); }
+                    const sg = Array.from(document.querySelectorAll('.set-ixpage[data-ix="playback"] .set-segbtn')).filter(function (b) { return b.textContent === QN[q0]; })[0];
+                    if (sg) { sg.click(); await rest1286(80); }
+                    if (!sg || ixv('playback') !== QN[q0]) throw new Error('CONTROL: a row that changes at once no longer repaints the index (it says ' + ixv('playback') + ' after ' + QN[q0] + ' was pressed)');
+                  } finally {
+                    if (FM.ask && FM.ask.isOpen && FM.ask.isOpen()) { const no = document.querySelector('#fm-ask .fm-ask-cancel'); if (no) no.click(); }
+                    Object.defineProperty(ML, 'counts', dc); Object.defineProperty(ML, 'clear', dl);
+                  }
+                }
+              } finally { FM.settings.set('playbackQuality', q0); FM.settings.set('layerDuration', d0); }
+            }
+            if (size[0] === 1440 && lk === 'cutline') {
+              const st = document.createElement('style'), old = [];
+              st.textContent = 'html body .set-scrim .set-panel.set-ix-on .set-ixwrap { display: block !important; } html body .set-scrim .set-panel.set-ix-on { width: min(380px, 88vw) !important; }';
+              document.head.appendChild(st);
+              try { await rest1286(60); probe(lk, '', old, 'playback'); } finally { st.remove(); }
+              if (!old.length) throw new Error('CONTROL: with the old single column put back the probe passes it');
+            }
+            await C2.shut();
+            await H.open(); FM.settings.open(); await rest1286(400);
+            probe(lk, E.who(lk) + ' at ' + size[0] + ' from Home: ', bad, 'friends');
+            await C2.shut(); FM.home.close(); await rest1286(400);
+          }
+        });
+      }
+    } finally {
+      await C2.shut(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* SAK3, the security half (his brief: the key is never shown). A made-up key is typed into the field and saved; then nothing in the
+   * page holds any part of it: the document's markup, every field's value, every title and label, in Settings, in the key's own sheet
+   * and in the Director's line. The section says a key is set and offers Replace and Remove; Replace opens an empty field; Remove
+   * forgets it. The key he had (if any) is put back. CONTROLS: the look off shows the masked tail as before; that tail put back under
+   * the look fails the probe. */
+  test('1255 COG2 · the AI key under the new look on a 390 × 844 phone and at 1280 × 800, in Dark and in Light: once a key is saved no part of it is anywhere in the page, as text, a field’s value, a title or a label, in Settings, in its own sheet or in the Director, and the section says a key is set and offers Replace and Remove; on the phone its sheet clears the home bar and takes no room for it over the keyboard (CONTROL: the look off shows the masked tail as before, and that tail put back under the look fails the probe)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, C2 = cog2, bad = [], was = await E.enter();
+    const had = FM.aiKey.get(), hadRem = FM.aiKey.remembered();
+    /* a made-up key built here, so no piece of it is written in this file (the runner puts this file in the page as a script) */
+    const ALPHA = 'Qz7Lm2Xc9Rv4';
+    const KEY = ['sk', 'ant', 'api03', ''].join('-') + Array.from({ length: 30 }, function (_, i) { return ALPHA.charAt((i * 7 + 3) % 12); }).join('');
+    /* the whole key, three long pieces of it, and its masked form's tail (the ellipsis and the last four, as masked() writes it): none
+       of these can turn up by chance, not even inside a picture's data address */
+    const parts = [KEY, KEY.slice(7, 19), KEY.slice(13, 25), KEY.slice(-10), '…' + KEY.slice(-4)];
+    /* anywhere in the page: every text (not the scripts and styles), every attribute (titles, labels, values), every field's live value */
+    const leak = function (who, into) {
+      const seen = [], tw = document.createTreeWalker(document.documentElement, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+      for (let n = tw.currentNode; n; n = tw.nextNode()) {
+        if (n.nodeType === 3) { const p = n.parentNode; if (!p || (p.nodeName !== 'SCRIPT' && p.nodeName !== 'STYLE')) seen.push(n.nodeValue); continue; }
+        Array.prototype.forEach.call(n.attributes || [], function (a) { seen.push(a.value); });
+        if (n.nodeName === 'INPUT' || n.nodeName === 'TEXTAREA') seen.push(String(n.value));
+      }
+      const all = seen.join('\n');
+      parts.forEach(function (s) { if (all.indexOf(s) >= 0) into.push(who + 'the page holds a piece of the key (' + s.length + ' characters of it)'); });
+    };
+    const say = function (who, into) {
+      const k = document.querySelector('.set-panel .set-key') || document.querySelector('.set-ksheet .set-key');
+      if (!k) { into.push(who + 'no key section'); return; }
+      const st = k.querySelector('.set-key-stat'), field = k.querySelector('.set-key-field'), rp = k.querySelector('.set-key-replace'), rm = k.querySelector('.set-key-remove');
+      if (!st || !/^Key set/.test(st.textContent)) into.push(who + 'the section says ' + (st ? st.textContent : 'nothing') + ', not that a key is set');
+      if (C2.seen(field)) into.push(who + 'the field is still offered with a key set');
+      if (!C2.seen(rp) || !C2.seen(rm)) into.push(who + 'Replace and Remove are not both offered');
+    };
+    try {
+      FM.aiKey.forget();
+      await atSize921(390, 844, async function () {
+        await H.setLook(''); FM.aiKey.set(KEY, false);
+        FM.settings.openAt('aikey'); await sleep(400);
+        const off = []; leak('', off);
+        if (!off.length) throw new Error('CONTROL: with the look off the masked tail is not found in Settings');
+        await C2.shut(); FM.aiKey.forget();
+      });
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ': ';
+            await H.setLook(lk); FM.aiKey.forget();
+            FM.settings.openAt('aikey'); await sleep(420);
+            const k = document.querySelector('.set-panel .set-key'), input = k && k.querySelector('.set-key-input'), save = k && k.querySelector('.set-key-save');
+            if (!k || !input || !save) { bad.push(who + 'the AI page has no key field'); await C2.shut(); continue; }
+            const pg = k.closest('.set-ixpage');
+            if (!C2.seen(pg) || pg.dataset.ix !== 'ai') bad.push(who + 'Settings did not open at the AI page');
+            if (input.type !== 'password' || input.value !== '') bad.push(who + 'the field is a ' + input.type + ' field holding ' + input.value.length + ' characters');
+            input.value = KEY; save.click(); await sleep(150);
+            if (!FM.aiKey.has()) { bad.push(who + 'Save key did not keep the key'); await C2.shut(); continue; }
+            if (input.value !== '') bad.push(who + 'the field keeps what was typed after Save');
+            leak(who + 'in Settings, ', bad); say(who + 'in Settings, ', bad);
+            { const f1 = k.querySelector('.set-key-facts'), f4 = k.querySelector('.set-key-facts4'), wide = size[0] > 700;
+              const four = f4 ? Array.from(f4.children).filter(function (li) { return C2.seen(li) && li.querySelector('svg path, svg circle, svg rect'); }).length : 0;
+              if (wide ? (four !== 4 || C2.seen(f1)) : (!C2.seen(f1) || C2.seen(f4))) bad.push(who + 'the facts are ' + (wide ? four + ' drawn lines' : 'not the one sentence') + ', not as SAK3 draws them at this width');
+              const sk = k.querySelector('.set-key-stat');
+              if (wide && C2.seen(f4) && sk && !(f4.getBoundingClientRect().left - sk.getBoundingClientRect().right >= 26)) bad.push(who + 'the facts start ' + (f4.getBoundingClientRect().left - sk.getBoundingClientRect().right).toFixed(1) + ' px from the field’s column, not beside it at SAK-REC desk’s 28'); }
+            const v = document.querySelector('.set-ixrow[data-ix="ai"] .set-ixval');
+            if (!v || v.textContent !== 'Key set') bad.push(who + 'the AI row says ' + (v ? v.textContent : 'nothing'));
+            const rp = k.querySelector('.set-key-replace');
+            if (rp) { rp.click(); await sleep(60); if (!C2.seen(k.querySelector('.set-key-field')) || input.value !== '') bad.push(who + 'Replace does not open an empty field'); const cc = k.querySelector('.set-key-cancel'); if (cc) { cc.click(); await sleep(60); } }
+            if (lk === 'light' && size[0] === 390) {
+              const n = document.createElement('div'), old = [];
+              n.textContent = 'Connected: sk-ant-…' + KEY.slice(-4); k.appendChild(n);
+              try { leak('', old); } finally { n.remove(); }
+              if (!old.length) throw new Error('CONTROL: with the masked tail put back under the look the probe passes it');
+            }
+            await C2.shut();
+            leak(who + 'in the Director, ', bad);
+            const note = document.querySelector('#ai-panel .ai-keynote');
+            if (note && note.textContent && !/^Key (set|in use)/.test(note.textContent)) bad.push(who + 'the Director’s key line says ' + note.textContent.slice(0, 40));
+            if (size[0] === 390 && lk === 'cutline') {
+              /* where MAD2 is not drawn (the Simple editor) the Director keeps today’s form, and its note names no part of the key either */
+              const full = FM._fullLook;
+              try {
+                FM._fullLook = function () { return false; };
+                FM.aiPanel.show(); await sleep(350);
+                const p = document.getElementById('ai-panel'), kn = p && p.querySelector('.ai-keynote');
+                if (!p || p.classList.contains('aid-mad2') || !kn) throw new Error('setup: with MAD2 off the Director is not today’s form');
+                if (kn.textContent.indexOf('Key set') !== 0) bad.push(who + 'the Simple editor’s Director says ' + kn.textContent.slice(0, 40));
+                leak(who + 'in the Simple editor’s Director, ', bad);
+              } finally { FM._fullLook = full; FM.aiPanel.hide(); await sleep(250); }
+            }
+            FM.settings.keySheet({}); await sleep(380);
+            const sh = document.querySelector('.set-ksheet');
+            if (!C2.seen(sh)) bad.push(who + 'the key’s own sheet did not open');
+            leak(who + 'in its sheet, ', bad); say(who + 'in its sheet, ', bad);
+            if (size[0] === 390 && sh) {
+              /* its foot clears the phone's home bar, and once the keyboard lifts it the bar is under the keyboard and takes no room. A test
+                 browser has no home bar, so the sheet's own rule is read back with 34 px standing in for it */
+              const own = [], st = document.createElement('style'), kb = sh.style.getPropertyValue('--ks-kb');
+              Array.from(document.styleSheets).forEach(function (ss) { let rs = []; try { rs = ss.cssRules; } catch (e) {} Array.from(rs).forEach(function (r) { if (r.selectorText && /\.set-ksheet$/.test(r.selectorText) && r.cssText.indexOf('safe-area-inset-bottom') >= 0) own.push(r.cssText); }); });
+              if (!own.length) throw new Error('setup: the key sheet’s rule does not name the home bar');
+              st.textContent = own.join('\n').replace(/env\(safe-area-inset-bottom(, 0px)?\)/g, '34px'); document.head.appendChild(st);
+              try {
+                const foot = function (up) { sh.style.setProperty('--ks-kb', up + 'px'); return Math.round(parseFloat(getComputedStyle(sh).paddingBottom)); };
+                const down = foot(0), lifted = foot(291);
+                if (!(down >= 34) || lifted !== 16) bad.push(who + 'the key sheet keeps ' + down + ' px under it, and ' + lifted + ' px over the keyboard where the home bar is out of sight, not 16');
+              } finally { st.remove(); if (kb) sh.style.setProperty('--ks-kb', kb); else sh.style.removeProperty('--ks-kb'); }
+            }
+            const x = document.querySelector('.set-ksheet-x'); if (x) { x.click(); await sleep(120); }
+            if (document.querySelector('.set-ksheet')) bad.push(who + 'the sheet’s cross leaves it up');
+            if (size[0] === 390 && lk === 'cutline' && FM.aiChat && FM.aiChat.show) {
+              /* Ask & edit's own door to the key (a key typed into its box) raises the key's sheet in its place, and its back returns to it */
+              FM.aiChat.show(); await sleep(300);
+              const ta = document.querySelector('#ai-chat textarea');
+              if (ta) {
+                ta.value = KEY; await FM.aiChat.send(); await sleep(120);
+                if (ta.value !== '') bad.push(who + 'Ask & edit keeps a key typed into its box');
+                const kb = Array.from(document.querySelectorAll('#ai-chat .aic-linkbtn')).filter(function (b) { return /AI key/.test(b.textContent); }).pop();
+                if (kb) {
+                  kb.click(); await sleep(420);
+                  if (!C2.seen(document.querySelector('.set-ksheet')) || FM.settings.isOpen()) bad.push(who + 'Ask & edit’s door opened ' + (FM.settings.isOpen() ? 'Settings' : 'nothing') + ', not the key’s sheet in its place');
+                  leak(who + 'from Ask & edit, ', bad);
+                  const bk = document.querySelector('.set-ksheet-back'); if (bk) { bk.click(); await sleep(300); }
+                  if (!FM.aiChat.isOpen()) bad.push(who + 'the sheet’s back does not return to Ask & edit');
+                } else bad.push(who + 'Ask & edit offers no door to the key');
+              } else bad.push(who + 'Ask & edit has no box');
+              await C2.shut(); FM.aiChat.hide(); await sleep(200);
+            }
+            FM.settings.openAt('aikey'); await sleep(420);
+            const rm = document.querySelector('.set-panel .set-key-remove');
+            if (rm) {
+              rm.click(); await sleep(250);
+              const ok = Array.from(document.querySelectorAll('#fm-ask button')).filter(function (b) { return b.textContent === 'Remove'; })[0];
+              if (ok) { ok.click(); await sleep(250); } else bad.push(who + 'Remove asks nothing');
+              if (FM.aiKey.has()) bad.push(who + 'Remove left the key');
+              const st = document.querySelector('.set-panel .set-key-stat');
+              if (!st || st.textContent !== 'No key yet') bad.push(who + 'after Remove the section says ' + (st ? st.textContent : 'nothing'));
+            } else bad.push(who + 'no Remove');
+            await C2.shut();
+          }
+        });
+      }
+    } finally {
+      await C2.shut();
+      try { const s = document.querySelector('.set-ksheet-x'); if (s) s.click(); } catch (e) {}
+      try { if (FM.aiChat && FM.aiChat.isOpen()) FM.aiChat.hide(); if (FM.aiChat && FM.aiChat.reset) FM.aiChat.reset(); } catch (e) {}
+      if (had) FM.aiKey.set(had, hadRem); else FM.aiKey.forget();
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* FC3 on a phone (editor2/FC-REC-light-phone, FC3-dark-phone): the cog's blocks, all closed, are one menu card under the cog with its
+   * pointer on the cog, Canvas, Editor, Friends and App settings in that order, nothing dimmed or blurred; Canvas rises as a page in
+   * the timeline's place with the picture above it, a picked size is a dashed frame of that shape on the picture, and Done is at the
+   * page's foot (Q13); Friends' page has the same Done, which closes the cog. CONTROLS: the look off and the Simple editor keep the old
+   * cog, and the old separate cards put back under the look fail the probe. */
+  test('1255 COG2 · the cog on a 390 × 844 and a 440 × 956 phone under the new look in the Full editor, in Dark and in Light: one menu card under the cog with its pointer on the cog, the rows Canvas, Editor, Friends and App settings in that order, nothing dimmed; Canvas rises as a page in the timeline’s place with the picture above it, a picked size a dashed frame of that shape, and Done at its foot (CONTROL: the look off and the Simple editor keep the old cog, and the old separate cards put back under the look fail the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, C2 = cog2, bad = [], was = await E.enter();
+    const menu = function (lk, who, into) {
+      const B = C2.blocks(), d = B.d, say = function (s) { into.push(who + s); };
+      if (!d.classList.contains('fc3')) { say('the cog is not FC3’s (no fc3)'); return; }
+      const ds = getComputedStyle(d);
+      if (ds.backgroundColor !== 'rgba(0, 0, 0, 0)' || (ds.backdropFilter && ds.backdropFilter !== 'none')) say('the cog dims or blurs what it covers: ' + ds.backgroundColor + ' ' + ds.backdropFilter);
+      const order = ['canvas', 'editor', 'friends', 'app'], R = {};
+      for (const k of order) { if (!C2.seen(B[k])) { say('the ' + k + ' row is not shown'); return; } R[k] = B[k].getBoundingClientRect(); }
+      /* FC-REC: a 300 px card 8 in from the right, its rows inside its hairline and 6 of padding */
+      const vw = window.innerWidth, w = Math.min(286, vw - 42);
+      order.forEach(function (k) { const t = B[k].querySelector('.cv-mini-t'); if (!C2.seen(t) || !t.textContent.trim()) say('the ' + k + ' row shows no name'); });
+      order.forEach(function (k, i) {
+        if (!H.near(R[k].width, w, 1) || !H.near(R[k].right, vw - 15, 1)) say('the ' + k + ' row is ' + H.px(R[k]) + ', not ' + w + ' px wide inside a card 8 px in from the right');
+        if (i && !H.near(R[k].top, R[order[i - 1]].bottom, 1)) say('the ' + k + ' row starts ' + (R[k].top - R[order[i - 1]].bottom).toFixed(1) + ' px from the row above it, not in one card');
+        if (!(R[k].height >= 51.5)) say('the ' + k + ' row is ' + R[k].height.toFixed(1) + ' px tall');
+      });
+      const card = getComputedStyle(d, '::before'), ptr = getComputedStyle(d, '::after');
+      if (card.backgroundColor !== C2.INK[lk].menu || card.borderTopLeftRadius !== '12px' || !H.near(parseFloat(card.top), R.canvas.top - 7, 1) || !H.near(parseFloat(card.height), R.app.bottom - R.canvas.top + 14, 1.5) || !H.near(parseFloat(card.left) + parseFloat(card.width), vw - 8, 1.5))
+        say('the card under the rows is ' + card.backgroundColor + ' with ' + card.borderTopLeftRadius + ' corners at ' + card.top + ', ' + card.height + ' tall, not the menu’s card round them');
+      const cog = document.getElementById('m-settings'), cr = cog && cog.getBoundingClientRect();
+      if (!cr || !H.near(parseFloat(ptr.left) + 6, (cr.left + cr.right) / 2, 1.5) || !(parseFloat(ptr.top) + 9 <= R.canvas.top - 4)) say('the pointer is at ' + ptr.left + ', ' + ptr.top + ', not on the cog’s middle above the card');
+    };
+    const pageProbe = function (who, into) {
+      const B = C2.blocks(), say = function (s) { into.push(who + s); }, vw = window.innerWidth, vh = window.innerHeight;
+      if (!C2.seen(B.canvas)) { say('the Canvas page is not shown'); return; }
+      const r = B.canvas.getBoundingClientRect(), top = parseFloat(B.d.style.getPropertyValue('--fc3-page'));
+      if (!H.near(r.left, 0, 1) || !H.near(r.width, vw, 1) || !H.near(r.bottom, vh, 1) || !H.near(r.top, top, 1.5)) say('the Canvas page is ' + H.px(r) + ', not the full width from ' + top + ' to the foot');
+      ['friends', 'app', 'editor'].forEach(function (k) { if (C2.seen(B[k])) say('the ' + k + ' row shows beside the page'); });
+      const st = document.getElementById('stage').getBoundingClientRect();
+      if (!(st.top < r.top - 100)) say('the picture has ' + (r.top - st.top).toFixed(0) + ' px above the page');
+      const go = document.getElementById('cv-go'), cancel = document.getElementById('cv-cancel'), gr = go && go.getBoundingClientRect();
+      if (!go || go.textContent !== 'Done' || !gr || !(gr.bottom <= vh + 0.5) || !(gr.bottom >= vh - 40) || !(gr.width >= vw - 40)) say('the page’s foot is ' + (go ? go.textContent + ' at ' + H.px(gr) : 'missing') + ', not one Done across it');
+      if (C2.seen(cancel)) say('Cancel is still offered beside Done');
+      const grab = getComputedStyle(B.canvas, '::before');
+      if (grab.content === 'none' || grab.width !== '36px' || grab.height !== '4px') say('the page has no handle (its ::before is ' + E.q(grab.content) + ' ' + grab.width + ' × ' + grab.height + ')');
+      /* Resolution and Frame rate are chips that press the lists, the chosen one the paper chip in Dark and the ink chip in Light */
+      const lk = FM.settings.get('newLook'), resOff = document.getElementById('cv-res-row').classList.contains('hidden');
+      const rows = Array.from(B.canvas.querySelectorAll('.fc3-chips')).filter(C2.seen);
+      if (rows.length !== (resOff ? 1 : 2) || C2.seen(document.getElementById('cv-res')) || C2.seen(document.getElementById('cv-fps'))) { say(rows.length + ' rows of chips show, and the lists are ' + (C2.seen(document.getElementById('cv-fps')) ? 'still shown' : 'put away')); return; }
+      [[resOff ? null : rows[0], 'cv-res', 4, 'resolution'], [rows[rows.length - 1], 'cv-fps', 7, 'frame rate']].forEach(function (q) {
+        if (!q[0]) return;
+        const sel = document.getElementById(q[1]), on = q[0].querySelector('.fc3-chip.on');
+        if (q[0].querySelectorAll('.fc3-chip').length !== q[2] || !on || on.dataset.v !== sel.value) { say('the ' + q[3] + ' chips do not show the list’s ' + sel.value); return; }
+        const bg = getComputedStyle(on).backgroundColor;
+        if (bg !== E.INK[lk].t1 || bg === E.INK[lk].accent) say('the chosen ' + q[3] + ' is ' + bg + ', not the ' + (lk === 'light' ? 'ink' : 'paper') + ' chip');
+      });
+    };
+    try {
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390) {
+            await H.setLook(''); FM.openCanvasDialog({ block: 'none' }); await rest1286(500);
+            const off = []; menu('cutline', '', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe finds FC3’s menu');
+            await C2.cogShut();
+            await H.setLook('cutline');
+            await s4InSimple(async function () {
+              FM.openCanvasDialog({ block: 'none' }); await rest1286(500);
+              const d = document.getElementById('canvas-dialog');
+              if (d.classList.contains('fc3') || document.getElementById('fc3-done')) throw new Error('CONTROL: in the Simple editor the cog is FC3’s');
+              await C2.cogShut();
+            });
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ': ';
+            await H.setLook(lk);
+            const dg = document.getElementById('canvas-dialog');
+            if (getComputedStyle(dg).display !== 'none') bad.push(who + 'the closed cog is drawn after the look changed (' + getComputedStyle(dg).display + ')');
+            FM.openCanvasDialog({ block: 'none' }); await rest1286(600);
+            menu(lk, who + 'the menu: ', bad);
+            /* closed from the menu, the cog is gone: nothing of it drawn, nothing over the editor to catch a tap */
+            FM.closeCanvasDialog(); await rest1286(200);
+            if (getComputedStyle(dg).display !== 'none') bad.push(who + 'the cog closed from its menu is still drawn (' + getComputedStyle(dg).display + ')');
+            FM.openCanvasDialog({ block: 'none' }); await rest1286(600);
+            if (C2.seen(C2.blocks().canvas.querySelector('.fc3-chips'))) bad.push(who + 'the Canvas row in the menu shows its chips');
+            if (size[0] === 390 && lk === 'cutline') {
+              const st = document.createElement('style'), old = [];
+              st.textContent = 'html:root body #canvas-dialog#canvas-dialog.fc3.fc3.cv-none.cv-none > :is(.export-card, [role=group]) { margin: 10px 0 0 !important; }';
+              document.head.appendChild(st);
+              try { await rest1286(60); menu(lk, '', old); } finally { st.remove(); }
+              if (!old.length) throw new Error('CONTROL: with the old separate cards put back the probe passes them');
+            }
+            document.getElementById('cv-mini').click(); await rest1286(700);
+            pageProbe(who + 'the Canvas page: ', bad);
+            /* a viewer or a commenter in a live project: Done is off (what cvRoleNote does), so Cancel comes back as the way out;
+               CONTROL: with Done working again, Cancel goes */
+            { const go = document.getElementById('cv-go'), cancel = document.getElementById('cv-cancel');
+              go.disabled = true; await rest1286(60);
+              const cr2 = cancel.getBoundingClientRect();
+              if (!C2.seen(cancel) || !(cr2.bottom <= window.innerHeight + 0.5) || !(cr2.width > 40)) bad.push(who + 'a viewer’s Canvas page offers only its dead Done, no Cancel');
+              go.disabled = false; await rest1286(60);
+              if (C2.seen(cancel)) throw new Error('CONTROL: Cancel still shows beside a Done that works'); }
+            { const fps = document.getElementById('cv-fps'), want60 = fps.value === '60' ? '50' : '60', c60 = document.querySelector('#canvas-dialog .fc3-chip[data-v="' + want60 + '"]');
+              if (c60) { c60.click(); await rest1286(120); const sub = document.getElementById('cv-mini-sub');
+                if (fps.value !== want60 || !c60.classList.contains('on') || !sub || sub.textContent.indexOf(want60 + ' fps') < 0) bad.push(who + 'the ' + want60 + ' chip leaves the frame rate at ' + fps.value + ' and the Canvas row at ' + (sub ? sub.textContent : '')); }
+              else bad.push(who + 'no ' + want60 + ' chip'); }
+            const P = FM.scene.project, want = P.width === P.height ? '16:9' : '1:1', chip = document.querySelector('#canvas-dialog .aspect-chip[data-aspect="' + want + '"]');
+            if (chip) {
+              chip.click(); await rest1286(400);
+              const pv = document.getElementById('fc3-pv'), pr = pv && pv.getBoundingClientRect(), st = document.getElementById('stage').getBoundingClientRect(), ratio = want === '1:1' ? 1 : 16 / 9;
+              if (!C2.seen(pv) || !pr || !(Math.abs(pr.width / pr.height - ratio) < 0.03) || getComputedStyle(pv).outlineStyle !== 'dashed' || !(pr.top >= st.top - 0.5) || !(pr.bottom <= C2.blocks().canvas.getBoundingClientRect().top + 0.5))
+                bad.push(who + 'the picked ' + want + ' is ' + (pr ? H.px(pr) + ' ' + getComputedStyle(pv).outlineStyle : 'not drawn') + ', not a dashed frame of that shape on the picture above the page');
+            } else bad.push(who + 'no ' + want + ' chip on the Canvas page');
+            await C2.cogShut();
+            if (document.getElementById('fc3-pv') || document.getElementById('cv-go').textContent !== 'Apply') bad.push(who + 'the frame or Done outlives the cog');
+            FM.openCanvasDialog({ block: 'none' }); await rest1286(600);
+            document.getElementById('cv-fr-bar').click(); await rest1286(700);
+            const done = document.getElementById('fc3-done'), dr = done && done.getBoundingClientRect();
+            const dones = Array.from(document.querySelectorAll('#canvas-dialog button')).filter(function (b) { return C2.seen(b) && b.textContent.trim() === 'Done'; });
+            if (dones.length !== 1) bad.push(who + 'the Friends page shows ' + dones.length + ' Done buttons, not the one');
+            if (!C2.seen(done) || !(dr.bottom >= window.innerHeight - 40)) bad.push(who + 'the Friends page has no Done at its foot');
+            else { done.click(); await rest1286(250); if (!document.getElementById('canvas-dialog').classList.contains('hidden')) bad.push(who + 'the Friends page’s Done leaves the cog up'); }
+            await C2.cogShut();
+          }
+        });
+      }
+    } finally {
+      await C2.cogShut(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
   /* 1271 · HIS WORDS (30 Nov): the big-canvas box "is very large and ai feeling, make it short and sweet". On a project too big to
    * draw smoothly the cog's Canvas page said, in a tinted box: This project is 59.0 megapixels (7680 x 7680) and every frame has to
    * draw all of it. Pick a smaller size below, leave Scale the layers to fit on and your work comes with it. Now it is ONE quiet line
@@ -233046,7 +236080,7 @@
       const head = R.row.closest('.fx-row') && R.row.closest('.fx-row').querySelector(':scope > .fx-swipe-wrap > .fx-head');
       const nm = head && head.querySelector(':scope > .fx-name'), eye = head && head.querySelector(':scope > .fx-m6r-eye'), ns2 = nm ? getComputedStyle(nm) : null;
       if (!ns2 || !/^["']?Newsreader/.test(ns2.fontFamily) || ns2.fontSize !== (pc ? '20px' : '22px')) into.push(who + 'the open effect’s name is ' + (ns2 ? ns2.fontSize + ' in ' + editor1255.q(ns2.fontFamily).slice(0, 24) : 'missing') + ', not Newsreader at ' + (pc ? 20 : 22) + ' px');
-      if (!eye || !eye.nextElementSibling || eye.nextElementSibling.textContent !== '⋯') into.push(who + 'the open effect’s head has ' + (eye ? 'its Hide away from More' : 'no Hide'));
+      if (!eye || !eye.nextElementSibling || eye.nextElementSibling.title !== 'More') into.push(who + 'the open effect’s head has ' + (eye ? 'its Hide away from More' : 'no Hide'));
       if (pc && head) { const hs = getComputedStyle(head); if (hs.backgroundColor !== ink.s2 || hs.borderBottomWidth !== '1px' || !(head.getBoundingClientRect().height >= 47.5)) into.push(who + 'the open effect’s head is ' + hs.backgroundColor + ' over a ' + hs.borderBottomWidth + ' line, ' + head.getBoundingClientRect().height + ' px tall, not the desk card’s 48 px band on the second surface over a hairline'); }
     },
     /* a featured card of the open browser that is a real effect this layer can take */
@@ -241341,6 +244375,8 @@
       await beat();
     }
   }
+  /* a wait before a reading: MS as before, then whatever still moves or fades anywhere on the page has come to its end (#1352) */
+  async function rest1286(ms) { await sleep(ms); await still1286(document.documentElement); }
   /* the move from one page of the inspector to another ends on its own: until no part of it runs (`parts` = the test's own list), 4 s at most */
   async function moved1255(parts) {
     for (const t0 = performance.now(); performance.now() - t0 < 4000 && parts().length; ) await sleep(20);
@@ -242582,7 +245618,7 @@
           button(view, '.afxb-voice-save', 'Save this stack as a voice').click(); await sleep(120);
           button(view, '.afxb-voice-name', 'the voice’s name field').value = 'Voice 1346';
           button(view, '.afxb-voice-ok', 'the Save button').click();
-          await read(who, 'it’s under Your voices', afx, true);
+          await read(who, 'It’s under Your voices', afx, true);
           delete o.layer.audioFx; S.shut('audio'); await sleep(150);
 
           localStorage.removeItem('fm.fx.presetHint');
@@ -243800,8 +246836,9 @@
           let g = await W.finger(W.tile(), W.line(0, far, 10), 24, who + 'a slow pull of ' + far + ' px from a tile');
           closes('a slow pull of 40 % of the sheet from a tile', g);
           if (!(g.far > far * 0.8)) bad.push(who + 'the sheet followed a ' + far + ' px pull only ' + g.far + ' px' + took(g));
-          await W.fresh('object');
-          g = await W.finger(W.tile(), W.line(0, 60, 3), 4, who + 'a 60 px flick from a tile');
+          /* each move of a real finger waits for the page here, 30 to 55 ms by which of its three drawings the empty canvas has: three steps of 20 px
+             came at 0.4 to 0.5 px a ms, so the last step is 40 px. One that still comes too slowly is made again, and only a real flick is judged */
+          for (let i = 0; i < 6; i++) { await W.fresh('object'); g = await W.finger(W.tile(), [[0, 20], [0, 60]], 4, who + 'a 60 px flick from a tile'); if (g.cancels || g.speed > 0.5) break; }
           if (!g.cancels && !(g.speed > 0.5)) throw new Error('CONTROL: ' + who + 'the 60 px flick went at ' + g.speed.toFixed(2) + ' px a ms on this machine, too slow to be one');
           closes('a 60 px flick from a tile', g);
           await W.fresh('object', 110);
@@ -244163,10 +247200,13 @@
             if (g.end !== 600) bad.push(who + 'a tap makes it ' + g.end);
             g = await S.real('touch', S.spot(S.dv(), 0.5), [-2, -4], 24, who + 'a 4 px drag');
             if (Math.abs(g.end - 600) > 2) bad.push(who + 'a 4 px drag makes it ' + g.end);
-            g = await S.real('touch', S.spot(S.dv(), 0.95), S.line(-40, 5), 4, who + 'a flick to the left');
-            if (!(g.speed > 0.7)) throw new Error('CONTROL: ' + who + 'the flick went at ' + g.speed.toFixed(2) + ' px a ms on this machine, too slow to be one');
-            if (!(g.end > g.up + 40)) bad.push(who + 'a flick made it ' + g.up + ' as the finger lifted and ' + g.end + ' in the end: it did not go on');
           });
+          /* a move that waits too long for the page makes a flick a slow drag: it is made again on a fresh 600, and only a real flick is judged */
+          const him = E.who(lk) + ', 600 on a 1080 canvas: ';
+          let f = null;
+          for (let i = 0; i < 6 && !(f && f.speed > 0.7); i++) await S.on(1080, 1920, 600, async function () { f = await S.real('touch', S.spot(S.dv(), 0.95), S.line(-40, 5), 4, him + 'a flick to the left'); });
+          if (!(f.speed > 0.7)) throw new Error('CONTROL: ' + him + 'the flick went at ' + f.speed.toFixed(2) + ' px a ms on this machine, too slow to be one');
+          if (!(f.end > f.up + 40)) bad.push(him + 'a flick made it ' + f.up + ' as the finger lifted and ' + f.end + ' in the end: it did not go on');
         }
         await H.setLook(''); await sleep(150);
         await S.on(1080, 1920, 600, async function () {
@@ -244884,6 +247924,2472 @@
       FM.scene.layers.length = 0; keep.forEach(function (l) { FM.scene.layers.push(l); }); P.duration = dur0; FM.selectLayer(null); FM.refreshAll(); FM.setTime(t0);
       await editor1255.leave(was);
     }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+
+  /* ═══ #1255 EM2 · THE EM SHEET'S DRAWINGS WHERE THE FULL EDITOR TYPED A SIGN (PICKS 3.15 row 300, section 6) ═══════════════════
+   * His words on the sheet, 24 Nov about 13:42: "I'm looking at all the new emojis, and the pen could definitely be different. The
+   * rest are fine." Each spot is read against the app's one icon table (FM.ICON, js/drawn-x.js), so a drawing that is not the
+   * sheet's fails as surely as a typed sign. The Full editor's own surfaces wear them with the look off and on; the surfaces Simple
+   * shares wear them in the Full editor under the look only (FM._fullLook), and keep today's sign with the look off and in Simple.
+   * Phones at 390 x 844 and 440 x 956, the computer at 1280 x 800, Dark and Light. */
+  const em2 = {
+    /* every typed sign the sheet replaced on these surfaces */
+    SIGNS: /[✓⊘⤒⤓▸▾✕⇄⠿⋯★☆✦↑↓‹›]/,
+    SIZES: [[390, 844], [440, 956], [1280, 800]],
+    inner: function (svg) { return svg ? svg.innerHTML.replace(/\s+/g, ' ').trim() : ''; },
+    want: function (name) { const s = FM.drawnIcon && FM.drawnIcon(name); if (!s) throw new Error('setup: the icon table has no ' + name); return em2.inner(s); },
+    /* the words a node shows: every text node outside the hidden ones only a screen reader is given */
+    shown: function (host) {
+      let out = '';
+      const w = document.createTreeWalker(host, NodeFilter.SHOW_TEXT);
+      for (let t = w.nextNode(); t; t = w.nextNode()) if (!(t.parentElement && t.parentElement.closest('.fm-sr-only'))) out += t.nodeValue;
+      return out;
+    },
+    /* '' when HOST wears the sheet's drawing NAME, on screen, and shows no typed sign; otherwise what is wrong, said as WHO */
+    drawn: function (host, name, who) {
+      if (!host) return who + ' is not on the page';
+      const svgs = Array.from(host.querySelectorAll('svg')), svg = svgs.filter(function (s) { return s.getAttribute('data-em') === name; })[0] || svgs[0];
+      const sh = em2.shown(host);
+      if (!svg) return who + ' wears no drawing (it shows ' + editor1255.q(sh.trim() || 'nothing') + ')';
+      if (em2.inner(svg) !== em2.want(name)) return who + ' wears a drawing that is not the sheet’s ' + name + ' (' + editor1255.q(em2.inner(svg)).slice(0, 48) + ')';
+      if (em2.SIGNS.test(sh)) return who + ' still shows a typed sign beside its drawing (' + editor1255.q(sh.trim()) + ')';
+      if (host.getClientRects().length) {
+        const r = svg.getBoundingClientRect();
+        if (!(r.width >= 6 && r.height >= 6)) return who + '’s drawing is ' + home1255.px(r) + ', too small to see';
+        if (getComputedStyle(svg).color === 'rgba(0, 0, 0, 0)') return who + '’s drawing is in a transparent ink, so it cannot be seen';
+      }
+      return '';
+    },
+    /* '' when HOST is drawn once, by its own board: one drawing in all (an svg of its own, or the look's mask on it or on its ::before), and no typed sign in
+       sight. Two pieces each drew these, one over the other, until they met (12 Dec) */
+    board: function (host, who) {
+      if (!host) return who + ' is not on the page';
+      const cs = getComputedStyle(host), b = getComputedStyle(host, '::before'), mask = function (c) { return String(c.webkitMaskImage || c.maskImage || '').indexOf('svg') >= 0 ? 1 : 0; };
+      const n = host.querySelectorAll('svg').length + mask(cs) + (b.content !== 'none' ? mask(b) : 0);
+      if (n !== 1) return who + ' wears ' + n + ' drawings, not one';
+      const gone = parseFloat(cs.fontSize) === 0 || cs.color === 'rgba(0, 0, 0, 0)' || cs.webkitTextFillColor === 'rgba(0, 0, 0, 0)';
+      if (em2.SIGNS.test(em2.shown(host)) && !gone) return who + ' still shows a typed sign beside its drawing (' + editor1255.q(em2.shown(host).trim()) + ')';
+      return '';
+    },
+    /* '' when HOST shows today's typed sign CH and no drawing of the sheet */
+    typed: function (host, ch, who) {
+      if (!host) return who + ' is not on the page';
+      if (host.querySelector('svg.fm-ic')) return who + ' wears a drawing where today’s sign stays';
+      if (em2.shown(host).indexOf(ch) < 0) return who + ' does not show today’s ' + ch + ' (it shows ' + editor1255.q(em2.shown(host).trim()) + ')';
+      return '';
+    },
+    /* a menu entry by the words it shows */
+    item: function (label) {
+      return Array.from(document.querySelectorAll('#ctx-menu .ctx-item')).filter(function (n) {
+        const lb = n.querySelector(':scope > .ctx-icon-label, :scope > .ctx-split-label');
+        return em2.shown(lb || n).replace(em2.SIGNS, '').trim() === label;   // with a typed sign before it too: the control puts one back
+      })[0] || null;
+    },
+    put: function (into, s) { if (s) into.push(s); },
+  };
+
+  test('1255 EM2 · the Full editor’s own marks are the EM sheet’s drawings on a 390 × 844 and a 440 × 956 phone and at 1280 × 800, with the look off and in Dark and in Light: a chosen menu entry wears the drawn tick before its words (Flip Horizontally, Create Clipping Mask, the parent picker’s None, the keyframe menu’s Loop: off) and an entry not chosen wears none, the parent picker’s None and the paste picker’s On top and At the bottom wear their drawings, Paste on timeline’s arrow is the drawn caret, the layer colour strip’s No fill the drawn square struck through, and the slip pill on a video clip the drawn swap (CONTROL: the typed tick put back on Flip Horizontally, the typed cross put back on No fill and the typed arrows put back on the slip pill fail the probe)', { item: '1255', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layers: [], vid: null };
+    const savedLayers = FM.scene.layers.slice(), savedSel = FM.scene.selectedId, clip0 = FM.clipboard;
+    const shut = function () { try { FM.contextMenu.hide(true); } catch (e) {} };
+    /* the layer menu, plain and hanging from a button */
+    const layerMenu = function (who, into, hang) {
+      const fh = em2.item('Flip Horizontally'), fv = em2.item('Flip Vertically'), cm = em2.item('Create Clipping Mask');
+      if (!fh || !fv || !cm) { into.push(who + 'the layer menu shows ' + (fh ? '' : 'no Flip Horizontally, ') + (fv ? '' : 'no Flip Vertically, ') + (cm ? '' : 'no Create Clipping Mask, ') + 'so its ticks cannot be read'); return; }
+      em2.put(into, em2.drawn(fh, 'check', who + 'Flip Horizontally, chosen,'));
+      em2.put(into, em2.drawn(cm, 'check', who + 'Create Clipping Mask, chosen,'));
+      if (fh.querySelector('svg') && fh.firstChild !== fh.querySelector('svg')) into.push(who + 'Flip Horizontally’s tick is not before its words');
+      if (fv.querySelector('svg') || em2.SIGNS.test(em2.shown(fv))) into.push(who + 'Flip Vertically, not chosen, wears a tick');
+      if (!hang) em2.put(into, em2.drawn(document.querySelector('#ctx-menu .ctx-swatch-none'), 'nofill', who + 'the layer colour strip’s No fill'));
+    };
+    const slipPill = function () {
+      const clip = Array.from(document.querySelectorAll('#tl-tracks .clip')).filter(function (c) { return c.dataset && c.dataset.id === o.vid.id; })[0];
+      return clip ? clip.querySelector('.clip-slip') : null;
+    };
+    try {
+      const L = hb2Layer('EM2 menu probe 1255', 0, 4), P = hb2Layer('EM2 parent probe 1255', 0, 4);
+      L.flipH = true; L.blendMode = 'mask-include';
+      L.transform.x = { kf: [{ t: 0, v: 200, e: 'linear' }, { t: 2, v: 800, e: 'linear' }] };
+      o.vid = FM.makeLayer('video', { name: 'EM2 slip probe 1255', start: 0, duration: 4 });
+      /* ten seconds of source under a four-second clip: the slack the pill is drawn for (as queue 822's test sets it) */
+      FM.media.set(o.vid.id, { kind: 'video', el: document.createElement('video'), width: 640, height: 360, duration: 10, layerId: o.vid.id });
+      o.vid.trimStart = 1;
+      FM.scene.layers.push(L, P, o.vid); o.layers.push(L, P, o.vid); FM.time = 1; FM.refreshAll();
+      for (const size of em2.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await rest1286(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await rest1286(200);
+            /* the layer menu, plain (the strip of colours) and hanging from a button (the polished menu under the look) */
+            FM.contextMenu.show(40, 60, FM.layerMoreItems(L)); await rest1286(80);
+            layerMenu(who, bad, false);
+            if (size[0] === 390 && lk === '') {
+              const fh = em2.item('Flip Horizontally'), tk = fh && fh.querySelector('svg'), nf = document.querySelector('#ctx-menu .ctx-swatch-none'), back = [];
+              if (!tk || !nf) throw new Error('CONTROL: the layer menu has no tick or no No fill to put the typed sign back on · ' + bad.join(' · '));
+              tk.replaceWith(document.createTextNode('✓ '));
+              nf.textContent = '✕';
+              layerMenu('', back, false);
+              if (back.length < 2) throw new Error('CONTROL: with the typed tick and the typed cross put back the probe finds ' + back.length + ' fault(s) (' + back.join(' · ') + '), so it cannot tell a typed sign from a drawing');
+            }
+            shut(); await rest1286(60);
+            const lm = document.getElementById('btn-layermenu');
+            if (lm) {
+              FM.contextMenu.show(40, 60, FM.layerMoreItems(L), { from: lm.getBoundingClientRect(), opener: lm }); await rest1286(260);
+              layerMenu(who + '(hanging from its button) ', bad, true);
+              shut(); await rest1286(60);
+            }
+            /* the parent picker: None is chosen (the layer has no parent) and wears its mark; the other layer is not chosen */
+            FM.openParentPicker(L, 40, 60); await rest1286(120);
+            const none = em2.item('None'), cand = em2.item('EM2 parent probe 1255');
+            if (!none || !cand) bad.push(who + 'the parent picker shows ' + (none ? '' : 'no None, ') + (cand ? '' : 'not the other layer, ') + 'so it cannot be read');
+            else {
+              em2.put(bad, em2.drawn(none.querySelector(':scope > .ctx-icon-label'), 'check', who + 'the parent picker’s None, chosen,'));
+              em2.put(bad, em2.drawn(none.querySelector(':scope > .ctx-thumb-glyph'), 'none', who + 'the parent picker’s None mark'));
+              if (cand.querySelector(':scope > .ctx-icon-label svg') || em2.SIGNS.test(em2.shown(cand))) bad.push(who + 'the other layer, not the parent, wears a tick');
+            }
+            shut(); await rest1286(60);
+            /* Layer actions: Paste on timeline's arrow, and the paste picker it opens */
+            if (!lm) bad.push(who + 'there is no Layer actions button (#btn-layermenu)');
+            else {
+              FM.clipboard = [{ layer: { id: 'em2-probe' } }];
+              lm.click(); await rest1286(260);
+              const sp = em2.item('Paste on timeline'), arr = sp && sp.querySelector('.ctx-split-arrow');
+              em2.put(bad, em2.drawn(arr, 'caretRight', who + 'Paste on timeline’s arrow'));
+              if (arr) {
+                arr.click(); await rest1286(260);
+                const top = em2.item('On top'), bot = em2.item('At the bottom');
+                em2.put(bad, em2.drawn(top && top.querySelector(':scope > .ctx-thumb-glyph'), 'top', who + 'the paste picker’s On top'));
+                em2.put(bad, em2.drawn(bot && bot.querySelector(':scope > .ctx-thumb-glyph'), 'bottom', who + 'the paste picker’s At the bottom'));
+              }
+              shut(); FM.clipboard = clip0; await rest1286(60);
+            }
+            /* the keyframe menu: Loop: off is chosen (the layer has no loop), Loop: cycle is not */
+            FM.selectLayer(L.id); FM.refreshAll(); FM.timeline.rebuild(); await rest1286(200);
+            const clipL = Array.from(document.querySelectorAll('#tl-tracks .clip')).filter(function (c) { return c.dataset && c.dataset.id === L.id; })[0];
+            const rowL = clipL && (clipL.closest('.track-row') || clipL.parentElement), dot = rowL ? rowL.querySelector('.kf-dot') : null;
+            if (!dot) bad.push(who + 'the keyframed layer draws no keyframe diamond on its row to open its menu from');
+            else {
+              const dr = dot.getBoundingClientRect();
+              dot.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2, clientX: Math.round(dr.left + dr.width / 2), clientY: Math.round(dr.top + dr.height / 2) }));
+              await rest1286(160);
+              const off = em2.item('Loop: off'), cyc = em2.item('Loop: cycle');
+              if (!off || !cyc) bad.push(who + 'the keyframe menu shows ' + (off ? '' : 'no Loop: off, ') + (cyc ? '' : 'no Loop: cycle, ') + 'so its ticks cannot be read');
+              else {
+                em2.put(bad, em2.drawn(off, 'check', who + 'the keyframe menu’s Loop: off, chosen,'));
+                if (cyc.querySelector('svg') || em2.SIGNS.test(em2.shown(cyc))) bad.push(who + 'Loop: cycle, not chosen, wears a tick');
+              }
+              shut(); await rest1286(60);
+            }
+            /* the slip pill on the selected video clip */
+            FM.selectLayer(o.vid.id); FM.refreshAll(); FM.timeline.rebuild(); await rest1286(220);
+            const pill = slipPill();
+            em2.put(bad, em2.drawn(pill, 'swap', who + 'the slip pill'));
+            if (pill && size[0] === 440 && lk === 'light') {
+              const keep = pill.innerHTML, back = [];
+              pill.textContent = '⇄';
+              em2.put(back, em2.drawn(pill, 'swap', 'the slip pill'));
+              pill.innerHTML = keep;
+              if (!back.length) throw new Error('CONTROL: with the typed arrows put back on the slip pill the probe passes it · ' + bad.join(' · '));
+            }
+          }
+        });
+      }
+    } finally {
+      shut();
+      FM.clipboard = clip0;
+      try { if (o.vid) FM.media.remove(o.vid.id); } catch (e) {}
+      FM.scene.layers.length = 0; savedLayers.forEach(function (l) { FM.scene.layers.push(l); });
+      try { FM.selectLayer(savedSel || null); FM.timeline.rebuild(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 EM2 · the surfaces Simple shares wear the EM sheet’s drawings in the Full editor under the look, on a 390 × 844 and a 440 × 956 phone and at 1280 × 800, in Dark and in Light: an effect row’s grip and an open row’s More, the camera’s help page back and an effects browser tile’s star; a filter’s star, the text bar’s Done and its two carets, and Ask & edit’s spark and Send are drawn once, by their own boards; with the look off each of them, and a sound’s star and More, keeps today’s typed sign, and in Simple under the look the text bar’s Done keeps it too (CONTROL: the typed star put back on the tile fails the one probe, and a second drawing on the tile the other)', { item: '1255', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], keep = hb2Keep(['fm.fx.recents', 'fm.afx.recents']), was = await E.enter();
+    const savedLayers = FM.scene.layers.slice(), savedSel = FM.scene.selectedId;
+    if (!FM._fullLook) throw new Error('the editor exports no mode test for the look (FM._fullLook), so a shared surface cannot tell Full from Simple');
+    /* each spot: where to find it, the drawing it wears under the look, and today's sign it keeps with the look off */
+    const read = async function (who, lk, L, T, K) {
+      const look = lk !== '', check = function (host, name, ch, what) { em2.put(bad, look ? em2.drawn(host, name, who + what) : em2.typed(host, ch, who + what)); };
+      const own = function (host, ch, what) { em2.put(bad, look ? em2.board(host, who + what) : em2.typed(host, ch, who + what)); };   // another board's one drawing
+      /* the inspector's effect rows */
+      FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(160);
+      L.effects[0]._expanded = true; FM.inspector.openCategory('effects'); await sleep(260);
+      const head = document.querySelector('#inspector .fx-row .fx-head');
+      check(head && head.querySelector('.fx-grip'), 'grip', '⠿', 'an effect row’s grip');
+      check(head && Array.from(head.querySelectorAll('.fx-icon-btn')).filter(function (b) { return b.title === 'More'; })[0], 'more', '⋯', 'an open effect row’s More');
+      /* the Filters page: a filter's star */
+      FM.inspector.openCategory('filters'); await sleep(320);
+      const fs = document.querySelector('#inspector .flt-tile .flt-fave');
+      own(fs, fs && fs.classList.contains('on') ? '★' : '☆', 'a filter’s star');
+      FM.inspector.openCategory('home'); await sleep(120);
+      /* the camera's help page: its back */
+      FM.selectLayer(K.id); FM.refreshAll(); await sleep(160);
+      FM._camTab = 'view'; FM.inspector.openCategory('cameraopts'); await sleep(300);
+      FM._camHelp = true; FM._camHelpFor = K.id; FM.inspector.refresh(); await sleep(200);
+      check(document.querySelector('#inspector .cam-helprow .cs-backbtn'), 'back', '‹', 'the camera’s help page back');
+      FM._camHelp = false; FM.inspector.openCategory('home'); await sleep(120);
+      FM.selectLayer(L.id); FM.refreshAll(); await sleep(120);
+      /* the effects browser: a tile's star */
+      localStorage.setItem('fm.fx.recents', JSON.stringify(['blur']));   // the front page shows a tile only once something was used
+      FM.fxBrowser.open(FM.layerById(FM.scene, L.id)); await sleep(800);
+      const bs = document.querySelector('#fx-browser .fxb-tile .fxb-star');
+      check(bs, bs && bs.classList.contains('on') ? 'star' : 'starOff', '★', 'an effects browser tile’s star');
+      if (look && who.indexOf('440') >= 0 && lk === 'cutline') {
+        const svg = bs && bs.querySelector('svg'), back = [], twice = [];
+        if (!svg) throw new Error('CONTROL: an effects browser tile’s star has no drawing to put the typed star back over · ' + bad.join(' · '));
+        bs.appendChild(svg.cloneNode(true)); em2.put(twice, em2.board(bs, 'the star')); bs.lastChild.remove();
+        svg.replaceWith(document.createTextNode('★')); em2.put(back, em2.drawn(bs, 'starOff', 'the star'));
+        if (!back.length || !twice.length) throw new Error('CONTROL: with the typed star put back ' + (back.length ? 'the first probe fails it' : 'the first probe passes it') + ', and with a second drawing on it ' + (twice.length ? 'the second fails it' : 'the second passes it') + ' · ' + bad.join(' · '));
+      }
+      FM.fxBrowser.close(); await sleep(400);
+      /* the text bar */
+      FM.textEdit.start(T.id); await sleep(400);
+      own(document.querySelector('.te-bar .te-done'), '✓', 'the text bar’s Done');
+      own(document.querySelector(look ? '.te-bar .te-font' : '.te-bar .te-font .te-caret'), '▾', 'the text bar’s font caret');
+      own(document.querySelector(look ? '.te-bar .te-size' : '.te-bar .te-size .te-caret'), '▾', 'the text bar’s size caret');
+      FM.textEdit.stop(); await sleep(300);
+      /* the sound effects sheet: a sound's star and its More (under the look in Full the pads open instead, MSX2's own) */
+      if (!look) {
+        FM.sfx.open(); await sleep(500);
+        em2.put(bad, em2.typed(document.querySelector('.sfx-row .sfx-star'), '★', who + 'a sound’s star'));
+        em2.put(bad, em2.typed(document.querySelector('.sfx-row .sfx-more'), '⋯', who + 'a sound’s More'));
+        FM.sfx.close(); await sleep(250);
+      }
+      /* Ask & edit: the title's spark and Send */
+      FM.aiChat.show(); await sleep(350);
+      own(document.querySelector('#ai-chat .aic-spark'), '✦', 'Ask & edit’s spark');
+      own(document.querySelector('#ai-chat .aic-send'), '↑', 'Ask & edit’s Send');
+      FM.aiChat.hide(); await sleep(250);
+    };
+    try {
+      const L = hb2Layer('EM2 shared probe 1255', 0, 4), T = FM.makeLayer('text', { name: 'EM2 text probe 1255', text: 'Probe', color: '#ffffff' });
+      const K = FM.makeLayer('camera', { name: 'EM2 camera probe 1255', start: 0, duration: 4 });
+      L.effects = [{ type: 'blur', enabled: true }, { type: 'shake', enabled: true }];
+      T.start = 0; T.duration = 4;
+      FM.scene.layers.push(L, T, K); FM.time = 1; FM.refreshAll();
+      for (const size of em2.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            if (!!FM._fullLook() !== (lk !== '')) bad.push(E.who(lk) + ' at ' + size[0] + ': the mode test says ' + FM._fullLook() + ' in the Full editor');
+            await read(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', lk, L, T, K);
+          }
+        });
+      }
+    } finally {
+      try { if (FM.textEdit.isActive && FM.textEdit.isActive()) FM.textEdit.stop(); } catch (e) {}
+      try { FM.sfx.close(); } catch (e) {}
+      try { FM.aiChat.hide(); } catch (e) {}
+      try { if (FM.fxBrowser.isOpen()) FM.fxBrowser.close(); } catch (e) {}
+      FM.scene.layers.length = 0; savedLayers.forEach(function (l) { FM.scene.layers.push(l); });
+      try { FM.selectLayer(savedSel || null); FM.refreshAll(); } catch (e) {}
+      hb2Restore(keep);
+      await E.leave(was);
+    }
+    /* SIMPLE, under the look: the mode test says not Full, and the text bar keeps today's tick */
+    const was2 = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await atSize921(390, 844, async function () {
+        await s4InSimple(async function (v) {
+          await H.setLook('cutline'); await sleep(150);
+          if (FM._fullLook()) bad.push('in Simple under the look the mode test says Full');
+          FM.textEdit.start(v.title.id); await sleep(400);
+          em2.put(bad, em2.typed(document.querySelector('.te-bar .te-done'), '✓', 'in Simple under the look the text bar’s Done'));
+          FM.textEdit.stop(); await sleep(250);
+        });
+      });
+    } finally {
+      try { if (FM.textEdit.isActive && FM.textEdit.isActive()) FM.textEdit.stop(); } catch (e) {}
+      await H.restore(was2);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 EM2 · more of the surfaces Simple shares wear the EM sheet’s drawings in the Full editor under the look, on a 390 × 844 and a 440 × 956 phone and at 1280 × 800, in Dark and in Light: the effects browser’s Faves button (its caret, and its star the app’s one star), a category page’s Back and its neighbours’ chevrons, and an audio effects tile’s star; a caption’s previous and next cue are drawn once, by the composer’s own board; with the look off each of them, and Favourites’ star on the sound effects sheet’s chip and heading, keeps today’s typed sign (CONTROL: the typed caret put back on the Faves button fails the probe)', { item: '1255', budgetMs: 300000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], keep = hb2Keep(['fm.fx.recents', 'fm.afx.recents']), was = await E.enter();
+    const savedLayers = FM.scene.layers.slice(), savedSel = FM.scene.selectedId;
+    let favs0 = null;
+    try { favs0 = localStorage.getItem('fm.sfx.fav'); } catch (e) {}
+    const read = async function (who, lk, L, C, V) {
+      const look = lk !== '', check = function (host, name, ch, what) { em2.put(bad, look ? em2.drawn(host, name, who + what) : em2.typed(host, ch, who + what)); };
+      /* the effects browser's Faves button */
+      FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(160);
+      FM.fxBrowser.open(FM.layerById(FM.scene, L.id)); await sleep(800);
+      const face = document.querySelector('#fx-browser .fxb-favmore .fxb-favmore-face'), chev = face && face.querySelector('.fxb-favmore-chev');
+      check(chev, 'caret', '▾', 'the Faves button’s caret');
+      if (look) {
+        em2.put(bad, em2.drawn(face, 'star', who + 'the Faves button’s star'));
+        if (chev && lk === 'light' && who.indexOf('1280') >= 0) {
+          const d = chev.querySelector('svg'), back = [];
+          if (!d) throw new Error('CONTROL: the Faves button’s caret has no drawing to put the typed caret back over · ' + bad.join(' · '));
+          d.replaceWith(document.createTextNode('▾'));
+          em2.put(back, em2.drawn(chev, 'caret', 'the Faves button’s caret'));
+          if (!back.length) throw new Error('CONTROL: with the typed caret put back the probe passes the Faves button · ' + bad.join(' · '));
+        }
+      }
+      /* a category page: its Back and its neighbours' names under the list */
+      FM.fxBrowser._openCategory(FM.fxRegistry.categories()[0].key); await sleep(450);
+      const cv = Array.from(document.querySelectorAll('#fx-browser .fxb-catview')).pop();
+      const cb = cv && cv.querySelector('.fxb-catview-top .fxb-back'), nb = cv ? Array.from(cv.querySelectorAll('.fxb-catnav .fxb-back')) : [];
+      check(cb, 'back', '‹', 'a category page’s Back');
+      check(nb[0], 'back', '‹', 'a category page’s previous category');
+      check(nb[1], 'next', '›', 'a category page’s next category');
+      if (cb && cb.textContent.indexOf('Back') < 0) bad.push(who + 'a category page’s Back lost its word (' + editor1255.q(cb.textContent) + ')');
+      FM.fxBrowser.close(); await sleep(400);
+      /* an audio effects tile's star (on a clip with sound) */
+      FM.selectLayer(V.id); FM.refreshAll(); await sleep(160);
+      localStorage.setItem('fm.afx.recents', JSON.stringify(['gain']));
+      FM.audioFxBrowser.open(FM.layerById(FM.scene, V.id)); await sleep(700);
+      const as = document.querySelector('#afx-browser .fxb-tile .fxb-star');
+      check(as, as && as.classList.contains('on') ? 'star' : 'starOff', '★', 'an audio effects tile’s star');
+      /* …and on a category page, where the look draws the glyph's outline with a transparent fill: the drawing must take a visible ink */
+      const banner = Array.from(document.querySelectorAll('#afx-browser .fxb-cats > .fxb-banner[data-cat]')).filter(function (b) { return b.dataset.cat !== 'voice'; })[0];
+      if (!banner) bad.push(who + 'the audio effects browser shows no category to open');
+      else {
+        const view = await mvo1274.openCat(V, banner.dataset.cat), cs = view.querySelector('.fxb-tile > .fxb-star');
+        check(cs, cs && cs.classList.contains('on') ? 'star' : 'starOff', '★', 'an audio effects tile’s star on its category page');
+      }
+      await mvo1274.shut();
+      /* a caption track's previous and next cue */
+      FM.textEdit.start(C.id); await sleep(400);
+      const cue = Array.from(document.querySelectorAll('.te-cue-nav .te-cue-btn, .te-dock > .te-cue-btn')).filter(function (b) { return !b.classList.contains('te-cue-add'); });
+      [[cue[0], '‹', 'a caption’s previous cue'], [cue[1], '›', 'a caption’s next cue']].forEach(function (c) { em2.put(bad, look ? em2.board(c[0], who + c[2]) : em2.typed(c[0], c[1], who + c[2])); });
+      FM.textEdit.stop(); await sleep(300);
+      /* the sound effects sheet with one favourite: Favourites' chip and heading (under the look in Full the pads open instead, MSX2's own) */
+      if (look) return;
+      FM.sfx.open(); await sleep(500);
+      const chip = Array.from(document.querySelectorAll('.sfx-chips .sfx-chip')).filter(function (c) { return c.textContent === '★ Favourites'; })[0];
+      const head = Array.from(document.querySelectorAll('.sfx-cat')).filter(function (c) { return c.textContent === '★ Favourites'; })[0];
+      if (!chip || !head) bad.push(who + 'the sound effects sheet shows ' + (chip ? '' : 'no Favourites chip, ') + (head ? '' : 'no Favourites heading, ') + 'with one favourite sound, or its words changed');
+      em2.put(bad, em2.typed(chip, '★', who + 'Favourites’ chip'));
+      em2.put(bad, em2.typed(head, '★', who + 'Favourites’ heading'));
+      FM.sfx.close(); await sleep(250);
+    };
+    let V = null;
+    try {
+      localStorage.setItem('fm.sfx.fav', JSON.stringify(['ding']));
+      const L = hb2Layer('EM2 shared probe two 1255', 0, 4), C = FM.makeLayer('text', { name: 'EM2 caption probe 1255', text: 'One', color: '#ffffff' });
+      C.start = 0; C.duration = 4; C.captions = [{ start: 0, end: 1.5, text: 'One' }, { start: 1.5, end: 3, text: 'Two' }];
+      V = FM.makeLayer('video', { name: 'EM2 sound probe 1255', start: 0, duration: 4 });
+      FM.media.set(V.id, { kind: 'video', el: document.createElement('video'), width: 640, height: 360, duration: 10, layerId: V.id, hasAudioTrack: true });
+      FM.scene.layers.push(L, C, V); FM.time = 1; FM.refreshAll();
+      for (const size of em2.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await read(E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', lk, L, C, V);
+          }
+        });
+      }
+    } finally {
+      try { if (FM.textEdit.isActive && FM.textEdit.isActive()) FM.textEdit.stop(); } catch (e) {}
+      try { FM.sfx.close(); } catch (e) {}
+      try { FM.audioFxBrowser.close(); } catch (e) {}
+      try { if (V) FM.media.remove(V.id); } catch (e) {}
+      try { if (FM.fxBrowser.isOpen()) FM.fxBrowser.close(); } catch (e) {}
+      try { if (favs0 == null) localStorage.removeItem('fm.sfx.fav'); else localStorage.setItem('fm.sfx.fav', favs0); } catch (e) {}
+      FM.scene.layers.length = 0; savedLayers.forEach(function (l) { FM.scene.layers.push(l); });
+      try { FM.selectLayer(savedSel || null); FM.refreshAll(); } catch (e) {}
+      hb2Restore(keep);
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 EM2 · starring an effect from the card a hold raises, under the new look on a 390 × 844 phone in Dark and in Light, draws the star on the card as the sheet draws it and relights the one on its tile, filled when it is a favourite and in its line when it is not (CONTROL: the tile’s star with only its class changed, as it was, fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, bad = [], was = await E.enter(), o = { layer: null };
+    const favs = function () { try { const a = JSON.parse(localStorage.getItem('fm.fx.fav') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+    const fav0 = localStorage.getItem('fm.fx.fav');
+    /* '' when STAR says ON the way the sheet draws it */
+    const says = function (star, on, who) { return em2.drawn(star, on ? 'star' : 'starOff', who) || (star.getAttribute('data-em') !== (on ? 'star' : 'starOff') ? who + ' is marked ' + star.getAttribute('data-em') : ''); };
+    try {
+      o.layer = hb2Layer('EM2 hold probe 1255', 0, 4); FM.scene.layers.push(o.layer); FM.refreshAll();
+      FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+      await atSize921(390, 844, async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(150);
+          o.layer.effects = []; FM.fxBrowser.open(o.layer); await sleep(500);
+          for (const turn of ['once', 'twice']) {
+            const who = E.who(lk) + ', starred ' + turn + ': ', tile = M.card(o.layer);
+            if (!tile) throw new Error('setup: the open browser shows no New card this layer can take');
+            const id = tile.dataset.fxid, r = tile.getBoundingClientRect(), on0 = favs().indexOf(id) >= 0;
+            M.ptr(tile, 'pointerdown', r.left + r.width / 2, r.top + r.height / 2); await sleep(480);
+            const sb = document.querySelector('#fx-browser > .fxb-m5-card .fxb-m5-star'), b = sb && sb.getBoundingClientRect();
+            if (!b || !(b.width > 0)) { bad.push(who + 'holding ' + id + ' raised no card with a star'); break; }
+            em2.put(bad, says(sb, on0, who + 'the card’s star'));
+            M.ptr(tile, 'pointerup', b.left + b.width / 2, b.top + b.height / 2); await sleep(150);
+            if ((favs().indexOf(id) >= 0) === on0) { bad.push(who + 'a lift on the star left ' + id + ' as it was'); break; }
+            const ts = tile.isConnected ? tile.querySelector('.fxb-star') : (M.card(o.layer) || tile).querySelector('.fxb-star');
+            em2.put(bad, says(ts, !on0, who + 'its tile’s star'));
+            if (lk === 'cutline' && turn === 'once' && ts) {   // CONTROL: as it was, the class moved and the drawing left
+              const c = ts.cloneNode(false); c.appendChild(FM.drawnIcon(on0 ? 'star' : 'starOff')); ts.parentNode.appendChild(c);
+              const missed = !em2.drawn(c, !on0 ? 'star' : 'starOff', 'the star'); c.remove();
+              if (missed) throw new Error('CONTROL: a tile’s star with only its class changed passes the probe');
+            }
+          }
+          await M.shutBrowser();
+        }
+      });
+    } finally {
+      try { await M.shutBrowser(); } catch (e) {}
+      try { if (fav0 == null) localStorage.removeItem('fm.fx.fav'); else localStorage.setItem('fm.fx.fav', fav0); } catch (e) {}
+      try { const k = FM.scene.layers.findIndex(function (l) { return o.layer && l.id === o.layer.id; }); if (k >= 0) FM.scene.layers.splice(k, 1); FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 EM2 · the finished export card’s Sound tick is the EM sheet’s drawing in the Full editor under the look, on a 390 × 844 and a 440 × 956 phone and at 1280 × 800, in Dark and in Light, with the typed tick kept for a screen reader only so the line’s words are unchanged; with the look off the line is today’s (CONTROL: the typed tick put back in sight fails the probe, and a line with no sound has no tick)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter();
+    const out = function (extra) { return Object.assign({ blob: new Blob(['x']), name: 'em2.mp4', poster: null, width: 8, height: 8, fps: 10, seconds: 1, hasAudio: true, audioDropped: null, audioMissing: [], thinned: [], save: function () { return Promise.resolve('downloaded'); } }, extra); };
+    const card = async function (extra, probe) {
+      const p = FM._showExportReady(out(extra));
+      const meta = document.getElementById('xr-meta');
+      try { await probe(meta); } finally { document.getElementById('xr-discard').click(); await p; }
+    };
+    try {
+      for (const size of em2.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await card({}, async function (meta) {
+              await sleep(60);
+              if (meta.textContent.replace(/\s/g, ' ').indexOf('Sound ✓') < 0) bad.push(who + 'the line’s text reads ' + editor1255.q(meta.textContent) + ', not Sound with its tick');
+              if (lk === '') em2.put(bad, em2.typed(meta, '✓', who + 'the card’s Sound tick'));
+              else {
+                em2.put(bad, em2.drawn(meta, 'check', who + 'the card’s Sound tick'));
+                const svg = meta.querySelector('svg'), sr = svg && svg.nextElementSibling;
+                if (!sr || !sr.classList.contains('fm-sr-only') || sr.textContent !== '✓') bad.push(who + 'the typed tick is not kept beside the drawing for a screen reader');
+                if (size[0] === 390 && lk === 'cutline' && svg) {
+                  const back = [];
+                  svg.replaceWith(document.createTextNode('✓'));
+                  em2.put(back, em2.drawn(meta, 'check', 'the card’s Sound tick'));
+                  if (!back.length) throw new Error('CONTROL: with the typed tick put back in sight the probe passes the card · ' + bad.join(' · '));
+                }
+              }
+            });
+            await card({ hasAudio: false }, async function (meta) {
+              if (meta.querySelector('svg') || /✓/.test(meta.textContent)) throw new Error('CONTROL: a card with no soundtrack (' + editor1255.q(meta.textContent) + ') wears a tick');
+            });
+          }
+        });
+      }
+    } finally {
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 EM2 · every Templates spot carries the same drawing, his Stacked cards, with the look off and in Dark and in Light, on a 390 × 844 and a 440 × 956 phone and at 1280 × 800: Home’s Templates tab, the Add menu’s Template tab as the editor draws it, and the Templates tool of the Simple editor’s project row, each read against the app’s one icon table (CONTROLS: Home’s Projects tab is a different drawing, and a copy of the Stacked cards with one line moved fails the comparison)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), want = em2.want('template');
+    const house = document.querySelector('#home-screen .hm-tab[data-tab="projects"] svg.hm-tab-ico');
+    if (!house) throw new Error('CONTROL: Home has no Projects tab drawing');
+    if (em2.inner(house) === want) throw new Error('CONTROL: Home’s Projects tab reads as the Stacked cards, so the comparison cannot tell two drawings apart');
+    const moved = FM.drawnIcon('template'), p0 = moved && moved.querySelector('path');
+    if (!p0) throw new Error('setup: the Stacked cards have no line to move');
+    p0.setAttribute('d', p0.getAttribute('d').replace(/^M7\.5/, 'M8.5'));
+    if (em2.inner(moved) === want) throw new Error('CONTROL: a copy with one line moved reads as the Stacked cards');
+    const same = function (svg, who) { if (!svg) bad.push(who + ' draws nothing'); else if (em2.inner(svg) !== want) bad.push(who + ' draws a different picture from the Stacked cards (' + editor1255.q(em2.inner(svg)).slice(0, 44) + ')'); };
+    try {
+      for (const size of em2.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            same(document.querySelector('#home-screen .hm-tab[data-tab="templates"] svg.hm-tab-ico'), who + 'Home’s Templates tab');
+            /* the editor's Add menu, with nothing chosen: its Template tab */
+            FM.selectMode = false; FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+            let tab = document.querySelector('#inspector .addmenu-tab[data-key="template"]');
+            if (!tab && FM.addMenu && FM.addMenu.render) {
+              const box = document.createElement('div'); box.setAttribute('data-em2', '1'); document.body.appendChild(box);
+              try { FM.addMenu.render(box, { variant: 'panel' }); tab = box.querySelector('.addmenu-tab[data-key="template"]'); if (tab) same(tab.querySelector('svg'), who + 'the Add menu’s Template tab'); } finally { box.remove(); }
+            } else same(tab && tab.querySelector('svg'), who + 'the Add menu’s Template tab');
+            if (!tab) bad.push(who + 'the Add menu has no Template tab');
+          }
+        });
+      }
+    } finally {
+      await E.leave(was);
+    }
+    /* the Simple editor's project row: its Templates tool, with nothing chosen */
+    const was2 = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      for (const lk of ['', 'cutline']) {
+        await atSize921(390, 844, async function () {
+          await s4InSimple(async function (v) {
+            await H.setLook(lk); await sleep(150);
+            if (FM.simpleTools && FM.simpleTools._reset) FM.simpleTools._reset();
+            FM.selectLayer(null); FM.refreshAll(); await sleep(300);
+            const tool = smTool('templates');
+            same(tool && tool.querySelector('svg'), E.who(lk) + ': the Templates tool of the Simple editor’s project row');
+          });
+        });
+      }
+    } finally {
+      await H.restore(was2);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1255 EM2, the logger's call of 7 Dec on the sort: the sheet's Sort order mark is one two-way drawing, and a sort shows one way at a
+     time, so it is taken apart: its down half while the order runs as the sort says, its up half once a second tap turns it round
+     (FM.ICON sortDown, sortUp). The only sort in the Full editor is the effects browser's Faves page, which Simple shares, so it is drawn
+     in the Full editor under the look (FM._fullLook) and keeps today's typed arrows with the look off. */
+  test('1255 EM2 · the Faves page’s sort direction is drawn in the Full editor under the look, on a 390 × 844 and a 440 × 956 phone and at 1280 × 800, in Dark and in Light: the chosen sort wears the down half of the sheet’s Sort order mark, a second tap on it turns it round to the up half, and no other sort wears either; with the look off it keeps today’s typed arrows (CONTROLS: the two halves are different drawings and the probe tells them apart; the typed arrow put back fails the probe)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter();
+    const savedLayers = FM.scene.layers.slice(), savedSel = FM.scene.selectedId, KEYS = ['fm.fx.fav', 'fm.fx.favSort'], kept = {};
+    KEYS.forEach(function (k) { try { kept[k] = localStorage.getItem(k); } catch (e) { kept[k] = null; } });
+    if (!FM._fxOpenFavourites) throw new Error('setup: the effects browser has no seam to open its Faves page (FM._fxOpenFavourites)');
+    if (em2.want('sortDown') === em2.want('sortUp')) throw new Error('CONTROL: the down half and the up half are the same drawing, so no direction can be read');
+    /* the Faves page's sort row: the chosen sort, its direction, and how many sorts not chosen carry one */
+    const row = function (view) {
+      const btns = Array.from(view.querySelectorAll('.fxb-favsort .fxb-sortbtn')), on = btns.filter(function (b) { return b.classList.contains('on'); });
+      const others = btns.filter(function (b) { return !b.classList.contains('on') && (b.querySelector('.fxb-sortdir, svg') || /[↑↓]/.test(b.textContent)); });
+      return { n: btns.length, on: on.length === 1 ? on[0] : null, dir: on.length === 1 ? on[0].querySelector('.fxb-sortdir') : null, others: others.length };
+    };
+    try {
+      const regs = FM.fxRegistry.all().slice(0, 3);
+      localStorage.setItem('fm.fx.fav', JSON.stringify(regs.map(function (r) { return r.type; })));
+      const L = hb2Layer('EM2 sort probe 1255', 0, 4);
+      FM.scene.layers.push(L); FM.time = 1; FM.refreshAll();
+      for (const size of em2.SIZES) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', look = lk !== '';
+            localStorage.setItem('fm.fx.favSort', JSON.stringify({ key: 'recent', inv: false }));
+            FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(160);
+            FM.fxBrowser.open(FM.layerById(FM.scene, L.id)); await sleep(700);
+            const view = FM._fxOpenFavourites(); await sleep(300);
+            let r = row(view);
+            if (r.n !== 3 || !r.on || !r.dir) {
+              bad.push(who + 'the Faves page shows ' + r.n + ' sorts, ' + (r.on ? 'one chosen' : 'none chosen') + (r.dir ? '' : ' and no direction on it'));
+              FM.fxBrowser.close(); await sleep(300);
+              continue;
+            }
+            em2.put(bad, look ? em2.drawn(r.dir, 'sortDown', who + 'the chosen sort’s direction') : em2.typed(r.dir, '↓', who + 'the chosen sort’s direction'));
+            if (r.others) bad.push(who + r.others + ' sort(s) not chosen carry a direction');
+            if (look && size[0] === 390 && lk === 'cutline') {
+              /* CONTROLS: the probe tells the two halves apart, and the typed arrow put back fails it */
+              if (!em2.drawn(r.dir, 'sortUp', 'the down half')) throw new Error('CONTROL: the probe passes the down half as the up half · ' + bad.join(' · '));
+              if (!r.dir.querySelector('svg')) throw new Error('CONTROL: the chosen sort’s direction has no drawing to put the typed arrow back over · ' + bad.join(' · '));
+              const keep = r.dir.innerHTML, back = [];
+              r.dir.textContent = ' ↓';
+              em2.put(back, em2.drawn(r.dir, 'sortDown', 'the chosen sort’s direction'));
+              r.dir.innerHTML = keep;
+              if (!back.length) throw new Error('CONTROL: with the typed arrow put back the probe passes the sort · ' + bad.join(' · '));
+            }
+            /* a second tap on the chosen sort turns it round */
+            r.on.click(); await sleep(200);
+            r = row(view);
+            if (!r.on || !r.dir) bad.push(who + 'after a second tap the chosen sort shows no direction');
+            else em2.put(bad, look ? em2.drawn(r.dir, 'sortUp', who + 'the chosen sort’s direction, turned round') : em2.typed(r.dir, '↑', who + 'the chosen sort’s direction, turned round'));
+            if (r.others) bad.push(who + 'after a second tap ' + r.others + ' sort(s) not chosen carry a direction');
+            FM.fxBrowser.close(); await sleep(300);
+          }
+        });
+      }
+    } finally {
+      try { if (FM.fxBrowser.isOpen()) FM.fxBrowser.close(); } catch (e) {}
+      KEYS.forEach(function (k) { try { if (kept[k] == null) localStorage.removeItem(k); else localStorage.setItem(k, kept[k]); } catch (e) {} });
+      FM.scene.layers.length = 0; savedLayers.forEach(function (l) { FM.scene.layers.push(l); });
+      try { FM.selectLayer(savedSel || null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1255 AI2: THE AI PAGES IN THE NEW LOOK (1255-PICKS.md 3.17: row 321, the Director, MAD2 Brief box; row 322, Ask & edit,
+   * MAC2 Edit log). Ask & edit is driven with FM.ai.call stubbed (no network) and the key stubbed too (FM.aiKey.has and
+   * FM.aiKey.masked answer for the test; no key is ever set or stored). The Director is opened by FM.aiPanel.show, as nothing in
+   * the app opens it since #1243 F2. Each probe pushes its misses into BAD, each line starting with WHO. ═══ */
+  const ai2T = {
+    INK: {
+      cutline: { t1: 'rgb(245, 240, 232)', t2: 'rgb(189, 180, 168)', s2: 'rgb(35, 33, 32)', bg: 'rgb(18, 17, 16)', accent: 'rgb(255, 90, 54)', ok: 'rgb(134, 209, 143)' },
+      light: { t1: 'rgb(30, 26, 21)', t2: 'rgb(86, 77, 66)', s2: 'rgb(248, 243, 234)', bg: 'rgb(243, 238, 229)', accent: 'rgb(198, 60, 27)', ok: 'rgb(47, 122, 60)' },
+    },
+    NAME: 'AI2 probe title on two lines',
+    FAKE: 'sk-ant-…Q7zW',
+    clear: function (c) { return c === 'rgba(0, 0, 0, 0)' || c === 'transparent'; },
+    finish: function () { document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) {} }); },
+    /* the model and the key stubbed: each reply in turn (a function is called, and may wait); returns the undo */
+    stub: function (replies) {
+      const real = { call: FM.ai.call, has: FM.aiKey.has, masked: FM.aiKey.masked, dry: FM.ai.DRY_RUN };
+      let n = 0;
+      FM.ai.DRY_RUN = false;
+      FM.aiKey.has = function () { return true; };
+      FM.aiKey.masked = function () { return ai2T.FAKE; };
+      FM.ai.call = async function () { const r = replies[Math.min(n++, replies.length - 1)]; await sleep(20); return typeof r === 'function' ? r() : r; };
+      return function () { FM.ai.call = real.call; FM.aiKey.has = real.has; FM.aiKey.masked = real.masked; FM.ai.DRY_RUN = real.dry; };
+    },
+    /* two replies: an edit with one op that lands and one that is skipped, then a reply that only talks */
+    replies: function (L) {
+      return [
+        { content: [{ type: 'text', text: 'Made the title bigger.' }, { type: 'tool_use', id: 'toolu_ai2_1', name: 'emit_ops', input: { ops: [{ op: 'setProp', ref: L.id, path: 'transform.scale', value: 1.2 }, { op: 'explode', ref: L.id }] } }] },
+        { content: [{ type: 'text', text: 'That is the title layer.' }] },
+      ];
+    },
+    layer: function () {
+      const L = FM.makeLayer('text', { name: ai2T.NAME, text: 'Golden hour', x: 540, y: 600 });
+      L.start = 0; L.duration = 4; FM.scene.layers.unshift(L); FM.refreshAll();
+      return L;
+    },
+    drop: function (L) {
+      try { if (L) { const i = FM.scene.layers.findIndex(function (l) { return l.id === L.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+    },
+    send: async function (text) {
+      const input = document.querySelector('#ai-chat .aic-input');
+      if (!input) throw new Error('setup: Ask & edit has no box');
+      input.value = text; await FM.aiChat.send(); await sleep(60);
+    },
+    /* Ask & edit opened on the chosen layer (the layer menu’s door: chosen first, then opened), and the two turns sent */
+    turns: async function (L) {
+      FM.aiChat.hide(); FM.aiChat.reset();
+      FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(400);
+      FM.aiChat.show(); await sleep(450); ai2T.finish();
+      await ai2T.send('make the title bigger');
+      await ai2T.send('which layer is this');
+      await sleep(80); ai2T.finish();
+    },
+    /* the Director’s brief as today’s form starts it */
+    dirReset: function () {
+      const p = document.getElementById('ai-panel');
+      if (FM.contextMenu && FM.contextMenu.hide) FM.contextMenu.hide();
+      if (!p) return;
+      p.querySelectorAll('.ai-field select').forEach(function (s) { s.value = ''; });
+      p.querySelectorAll('.ai-field input, .aid-style').forEach(function (i) { i.value = ''; });
+      const d = p.querySelector('.ai-polish input'); if (d) d.checked = false;
+      const pr = p.querySelector('.ai-prompt'); if (pr) { pr.value = ''; pr.dispatchEvent(new Event('input', { bubbles: true })); }
+    },
+    /* MAC2 on a phone: a turn with no bubbles, the drawn marks, the layer in the box, the sheet in the timeline’s place */
+    phone: function (lk, who, bad) {
+      const I = ai2T.INK[lk], E = editor1255, H = home1255, say = function (s) { bad.push(who + s); };
+      const p = document.getElementById('ai-chat');
+      if (!p || !p.classList.contains('open')) { say('Ask & edit is not open'); return; }
+      if (!p.classList.contains('aic-mac2')) say('the panel is not MAC2’s edit log');
+      const mes = p.querySelectorAll('.aic-list > .aic-me'), ais = p.querySelectorAll('.aic-list > .aic-ai'), ok = p.querySelector('.aic-list > .aic-applied');
+      if (mes.length !== 2 || ais.length !== 2 || !ok) { say('the log holds ' + mes.length + ' of his lines, ' + ais.length + ' replies and ' + (ok ? 'a' : 'no') + ' line of what changed, not two turns'); return; }
+      const me = mes[0].querySelector('.aic-bubble'), ai = ais[0].querySelector('.aic-bubble');
+      const ms = getComputedStyle(me), as = getComputedStyle(ai), ab = getComputedStyle(ai, '::before'), os = getComputedStyle(ok), ob = getComputedStyle(ok, '::before');
+      if (!ai2T.clear(ms.backgroundColor) || !ai2T.clear(as.backgroundColor) || ms.borderTopWidth !== '0px' || as.borderTopWidth !== '0px' || ms.paddingLeft !== '0px' || as.paddingLeft !== '0px')
+        say('a turn is still in bubbles (his words on ' + ms.backgroundColor + ', the reply on ' + as.backgroundColor + ' in a ' + as.borderTopWidth + ' edge)');
+      if (ms.color !== I.t1 || ms.fontSize !== '16px' || ms.fontWeight !== '500') say('his words are ' + ms.fontSize + ' at ' + ms.fontWeight + ' in ' + ms.color + ', not 16 px at 500 in the first ink');
+      if (as.color !== I.t2 || as.fontSize !== '14.5px') say('the reply is ' + as.fontSize + ' in ' + as.color + ', not 14.5 px in the second ink');
+      if (E.mask(ab).indexOf('svg') < 0 || ab.width !== '14px') say('the reply has no drawn 14 px spark before it (' + ab.width + ', ' + E.q(E.mask(ab)).slice(0, 30) + ')');
+      if (os.color !== I.ok || E.mask(ob).indexOf('svg') < 0 || os.marginLeft !== '22px') say('what changed is in ' + os.color + ' with ' + E.q(E.mask(ob)).slice(0, 30) + ' before it, ' + os.marginLeft + ' in, not the support green after a drawn check 22 px in');
+      const skp = ok.querySelector('.aic-skp');
+      if (!skp) say('what was skipped is not a line of its own');
+      else if (!(skp.getBoundingClientRect().top >= ok.getBoundingClientRect().top + 10)) say('what was skipped shares the line of what changed');
+      const none = p.querySelector('.aic-list > .aic-none');
+      if (!none || none.textContent !== 'No changes') say('a reply that changed nothing does not say No changes');
+      const g = p.querySelector('.aic-greet');
+      if (g && g.getClientRects().length) say('the greeting, a line that explains, is drawn');
+      /* 6 px inside a turn, 16 px between turns */
+      const r0 = mes[0].getBoundingClientRect(), r1 = ais[0].getBoundingClientRect(), r2 = mes[1].getBoundingClientRect(), rOk = ok.getBoundingClientRect();
+      if (!H.near(r1.top - r0.bottom, 6, 1) || !H.near(r2.top - rOk.bottom, 16, 1)) say('a turn’s lines are ' + (r1.top - r0.bottom).toFixed(1) + ' px apart and the turns ' + (r2.top - rOk.bottom).toFixed(1) + ' px, not 6 and 16');
+      const ctx = p.querySelector('.aic-compose > .aic-ctx'), nm = ctx && ctx.querySelector('.aic-ctx-n');
+      if (!ctx || !nm || nm.textContent !== ai2T.NAME) say('the chosen layer is not in the box (' + (nm ? E.q(nm.textContent) : 'no chip') + ')');
+      else {
+        const ns = getComputedStyle(nm), r = nm.getBoundingClientRect(), cr = ctx.getBoundingClientRect(), comp = p.querySelector('.aic-compose').getBoundingClientRect();
+        if (ns.textOverflow === 'ellipsis' || nm.scrollWidth > nm.clientWidth + 1 || nm.scrollHeight > nm.clientHeight + 1 || r.right > cr.right + 0.5 || cr.right > comp.right || cr.left < comp.left)
+          say('the layer’s name is cut (' + H.px(r) + ' in a chip ' + H.px(cr) + ')');
+      }
+      const tr = document.getElementById('transport').getBoundingClientRect(), pr = p.getBoundingClientRect();
+      if (Math.abs(pr.top - tr.bottom) > 1) say('the sheet’s top is at ' + pr.top.toFixed(1) + ', not the transport row’s foot ' + tr.bottom.toFixed(1));
+      const sb = p.querySelector('.aic-send'), ss = getComputedStyle(sb), sbb = getComputedStyle(sb, '::before');
+      if (ss.fontSize !== '0px' || E.mask(sbb).indexOf('svg') < 0) say('Send is the typed arrow (' + ss.fontSize + '), not the drawn one');
+      const sp = p.querySelector('.aic-spark'), sps = getComputedStyle(sp);
+      if (sps.fontSize !== '0px' || E.mask(sps).indexOf('svg') < 0) say('the title’s mark is the typed star, not the board’s drawing');
+    },
+    /* MAC2 on a computer: the full-height panel on the left, the canvas and timeline beside it, a turn a row, the box the board’s card */
+    pc: function (lk, W, who, bad) {
+      const E = editor1255, H = home1255, say = function (s) { bad.push(who + s); };
+      const p = document.getElementById('ai-chat');
+      if (!p || !p.classList.contains('open')) { say('Ask & edit is not open'); return; }
+      if (!p.classList.contains('aic-mac2')) say('the panel is not MAC2’s edit log');
+      const pr = p.getBoundingClientRect(), app = document.getElementById('app').getBoundingClientRect(), want = Math.min(560, Math.max(400, 0.389 * W));
+      if (Math.abs(pr.left) > 0.5 || Math.abs(pr.top) > 0.5 || Math.abs(pr.bottom - vh921()) > 1 || Math.abs(pr.width - want) > 1) say('the panel is ' + H.px(pr) + ', not the full-height panel on the left ' + want.toFixed(1) + ' px wide');
+      if (Math.abs(app.left - pr.right) > 1) say('the canvas and timeline start at ' + app.left.toFixed(1) + ', not at the panel’s edge ' + pr.right.toFixed(1));
+      const ip = document.getElementById('inspector-panel');
+      if (ip && ip.getClientRects().length && getComputedStyle(ip).display !== 'none') say('the inspector’s column is still drawn beside the panel');
+      const head = p.querySelector('.aic-head').getBoundingClientRect();
+      if (Math.abs(head.height - 64) > 0.5) say('the header is ' + head.height.toFixed(1) + ' px, not 64');
+      const me = p.querySelector('.aic-list > .aic-me'), ai = p.querySelector('.aic-list > .aic-ai');
+      if (!me || !ai) { say('the log holds no turn'); return; }
+      const mr = me.getBoundingClientRect(), ar = ai.getBoundingClientRect();
+      if (Math.abs(mr.width - 176) > 0.5 || Math.abs(ar.left - (mr.left + 196)) > 1 || Math.abs(ar.top - mr.top) > 1) say('a turn is not a row: his words ' + H.px(mr) + ', the reply ' + H.px(ar));
+      const box = p.querySelector('.aic-compose'), bb = getComputedStyle(box, '::before'), ctx = box.querySelector('.aic-ctx'), inp = box.querySelector('.aic-input'), snd = box.querySelector('.aic-send');
+      const ir = inp.getBoundingClientRect(), cr = ctx ? ctx.getBoundingClientRect() : null, sr = snd.getBoundingClientRect();
+      if (!cr || !(cr.top >= ir.bottom - 0.5) || !(sr.top >= ir.bottom - 0.5) || Math.abs(sr.width - 38) > 0.5 || bb.borderTopLeftRadius !== '12px')
+        say('the box is not the board’s card: the words ' + H.px(ir) + ', the layer ' + (cr ? H.px(cr) : 'missing') + ', Send ' + H.px(sr) + ', corners ' + bb.borderTopLeftRadius);
+    },
+    /* MAD2 on a phone: one box with the prompt and five pills, the sheet in the timeline’s place, the vermilion key, a key note with no key */
+    dirPhone: function (lk, who, bad) {
+      const I = ai2T.INK[lk], E = editor1255, H = home1255, say = function (s) { bad.push(who + s); };
+      const p = document.getElementById('ai-panel');
+      if (!p || !p.classList.contains('open')) { say('the Director is not open'); return; }
+      if (!p.classList.contains('aid-mad2')) say('the panel is not MAD2’s brief box');
+      const box = p.querySelector('.ai-compose > .aid-box'), pr = box && box.querySelector(':scope > .ai-prompt'), pills = box ? Array.from(box.querySelectorAll(':scope > .aid-pills > .aid-pill')) : [];
+      const names = pills.map(function (x) { const l = x.querySelector('.aid-pill-l'); return x.classList.contains('aid-pill-style') ? 'Style' : (l ? l.textContent : x.textContent); }).join(', ');
+      if (!box || !pr || names !== 'Style, Pacing, Duration, Aspect, Deep polish' || !box.getClientRects().length) say('the prompt and its five pills are not in one box (' + (box ? 'pills: ' + names : 'no box') + ')');
+      else {
+        const bs = getComputedStyle(box);
+        if (bs.borderTopLeftRadius !== '12px' || bs.backgroundColor !== I.s2) say('the box has ' + bs.borderTopLeftRadius + ' corners on ' + bs.backgroundColor + ', not 12 px on the second surface');
+        const tall = pills.filter(function (x) { return !H.near(x.getBoundingClientRect().height, 30, 0.6); });
+        if (tall.length) say(tall.length + ' pills are not 30 px tall');
+      }
+      const grid = p.querySelector('.ai-compose > .ai-fields');
+      if (grid && grid.getClientRects().length) say('today’s fields are still drawn beside the pills');
+      const tr = document.getElementById('transport').getBoundingClientRect(), r = p.getBoundingClientRect();
+      if (Math.abs(r.top - tr.bottom) > 1) say('the sheet’s top is at ' + r.top.toFixed(1) + ', not the transport row’s foot ' + tr.bottom.toFixed(1));
+      const g = p.querySelector('.ai-generate'), gs = getComputedStyle(g);
+      if (gs.backgroundColor !== I.accent || String(gs.clipPath).indexOf('polygon(') !== 0 || gs.boxShadow !== 'none') say('Generate scene is ' + gs.backgroundColor + ' clipped ' + E.q(String(gs.clipPath)).slice(0, 30) + ' with ' + E.q(gs.boxShadow).slice(0, 30) + ', not the vermilion key with its corner cut and no glow');
+      const kn = p.querySelector('.ai-keynote');
+      if (!kn || /sk-ant|Q7zW/.test(kn.textContent) || kn.textContent.indexOf('Key in use') < 0) say('the key note says ' + E.q(kn ? kn.textContent : '(none)') + ', not whether a key is in use without the key');
+    },
+    /* MAD2 on a computer: the panel on the left half the window, the brief in its 344 px column, each example with its words */
+    dirPc: function (lk, W, who, bad) {
+      const E = editor1255, H = home1255, say = function (s) { bad.push(who + s); };
+      const p = document.getElementById('ai-panel');
+      if (!p || !p.classList.contains('open')) { say('the Director is not open'); return; }
+      if (!p.classList.contains('aid-mad2')) say('the panel is not MAD2’s');
+      const pr = p.getBoundingClientRect(), app = document.getElementById('app').getBoundingClientRect(), want = Math.min(720, Math.max(560, 0.5 * W));
+      if (Math.abs(pr.left) > 0.5 || Math.abs(pr.top) > 0.5 || Math.abs(pr.bottom - vh921()) > 1 || Math.abs(pr.width - want) > 1) say('the panel is ' + H.px(pr) + ', not the full-height panel on the left ' + want.toFixed(1) + ' px wide');
+      if (Math.abs(app.left - pr.right) > 1) say('the canvas and timeline start at ' + app.left.toFixed(1) + ', not at the panel’s edge ' + pr.right.toFixed(1));
+      const c = p.querySelector('.ai-body > .ai-compose'), cr = c ? c.getBoundingClientRect() : null;
+      if (!cr || Math.abs(cr.width - 344) > 0.5 || Math.abs(cr.left - pr.left) > 0.5) say('the brief is ' + (cr ? H.px(cr) : 'not drawn') + ', not the 344 px column at the panel’s left');
+      const chips = Array.from(p.querySelectorAll('.ai-examples > .ai-chip'));
+      const bare = chips.filter(function (x) { const d = x.querySelector('.aid-ex-d'); return !d || !d.getClientRects().length || !d.textContent || d.scrollWidth > d.clientWidth + 1 || !(d.getBoundingClientRect().top > x.getBoundingClientRect().top + 8); });
+      if (!chips.length || bare.length) say(bare.length + ' of ' + chips.length + ' examples are not a row with their own words whole under the name');
+      /* the name and the words are the whole example, cut once (#1304 writes it as name: words; a cut at the old dash found nothing) */
+      const cutWrong = chips.filter(function (x) { const d = x.querySelector('.aid-ex-d'), n = x.firstChild && x.firstChild.nodeType === 3 ? x.firstChild.textContent : ''; return !n || !d || n + ': ' + d.textContent !== x.title; });
+      if (cutWrong.length) say('the example ' + E.q(cutWrong[0].title) + ' is drawn as ' + E.q(cutWrong[0].textContent) + ', not its name and then its own words');
+      const f = p.querySelector('.ai-compose > .ai-fields');
+      if (!f || !f.getClientRects().length) say('the four fields are not drawn in the brief');
+      const kn = p.querySelector('.ai-keynote');
+      if (!kn || /sk-ant|Q7zW/.test(kn.textContent) || kn.textContent.indexOf('Key in use') < 0) say('the key note says ' + E.q(kn ? kn.textContent : '(none)') + ', not whether a key is in use without the key');
+    },
+    /* the states Ask & edit draws: a scene’s rows, each state drawn before its words, never a typed mark */
+    rows: function (who, bad) {
+      const E = editor1255, say = function (s) { bad.push(who + s); };
+      const rows = Array.from(document.querySelectorAll('#ai-chat .aic-list > .aic-row'));
+      if (rows.length !== 4) { say('the scene has ' + rows.length + ' rows, not 4'); return; }
+      const typed = rows.filter(function (r) { return /^[·…✓–]\s/.test(r.textContent); });
+      if (typed.length) say(typed.length + ' rows start with a typed mark (' + E.q(typed[0].textContent).slice(0, 24) + ')');
+      const st = rows.map(function (r) { return r.getAttribute('data-state'); }).join(', ');
+      if (st !== 'done, active, queued, skipped') say('the rows say their states as ' + st);
+      const b = rows.map(function (r) { return getComputedStyle(r, '::before'); });
+      if (E.mask(b[0]).indexOf('svg') < 0) say('a finished row has no drawn check before it');
+      if (!(parseFloat(b[1].borderTopWidth) >= 1) || b[1].borderTopLeftRadius !== '50%' || b[1].animationName === 'none') say('a running row has no turning ring before it (' + b[1].borderTopWidth + ', ' + b[1].animationName + ')');
+      if (b[2].width !== '6px' || b[2].borderTopLeftRadius !== '50%') say('a waiting row has no dot before it (' + b[2].width + ')');
+      if (b[3].width !== '10px' || !(Math.abs(parseFloat(b[3].height) - 1.6) < 0.05)) say('a skipped row has no dash before it (' + b[3].width + ' × ' + b[3].height + ')');
+    },
+  };
+
+  /* AI2 · 1: MAC2 on a phone (boards menus2/MAC2-dark-phone, MAC-REC-light-phone). CONTROLS: the look off is today’s chat (its bubbles,
+   * no layer in the box, no No changes line, the skipped words on the same line), and the bubbles put back under the look fail the probe. */
+  test('1255 AI2 · Ask & edit on a 390 × 844 and a 440 × 956 phone, under the new look in Dark and in Light, is MAC2’s edit log: his words over the reply with no bubbles, a drawn spark before the reply and a drawn check before what changed, the chosen layer in the box with its name whole, and the sheet on the transport row’s foot, in the timeline’s place (CONTROL: the look off keeps today’s bubbles, and the bubbles put back under the look fail the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { L: null, undo: null };
+    try {
+      o.L = ai2T.layer();
+      o.undo = ai2T.stub(ai2T.replies(o.L).concat(ai2T.replies(o.L), ai2T.replies(o.L), ai2T.replies(o.L), ai2T.replies(o.L), ai2T.replies(o.L)));
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390) {
+            /* CONTROL 1 · the look off: today’s chat */
+            await H.setLook(''); await sleep(150);
+            await ai2T.turns(o.L);
+            const p = document.getElementById('ai-chat'), off = [];
+            ai2T.phone('cutline', '', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe finds MAC2’s edit log');
+            const ok = p.querySelector('.aic-list > .aic-applied');
+            if (p.classList.contains('aic-mac2') || p.querySelector('.aic-ctx, .aic-none, .aic-skp, .aic-think, [data-state]') || !ok || ok.textContent.indexOf(' · ') < 0)
+              throw new Error('with the look off Ask & edit is not today’s: ' + (p.classList.contains('aic-mac2') ? 'the panel is MAC2’s' : 'a piece of MAC2 is drawn'));
+          }
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            await ai2T.turns(o.L);
+            ai2T.phone(lk, E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', bad);
+            if (size[0] === 390 && lk === 'light') {
+              /* CONTROL 2 · the bubbles put back under the look: the probe must fail them */
+              const st = document.createElement('style'), old = [];
+              st.textContent = '#ai-chat .aic-msg .aic-bubble { background: rgb(255, 90, 54) !important; padding: 9px 12px !important; border: 1px solid rgb(255, 90, 54) !important; } #ai-chat .aic-ai .aic-bubble::before { content: none !important; }';
+              document.head.appendChild(st);
+              try { await sleep(50); ai2T.phone(lk, '', old); } finally { st.remove(); }
+              if (!old.some(function (s) { return /bubbles|spark/.test(s); })) throw new Error('CONTROL: with the bubbles put back the probe passes them');
+            }
+          }
+          FM.aiChat.hide(); await sleep(300);
+        });
+      }
+    } finally {
+      try { FM.aiChat.hide(); FM.aiChat.reset(); } catch (e) {}
+      if (o.undo) o.undo();
+      ai2T.drop(o.L); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* AI2 · 2: MAC2 on a computer (boards menus2/MAC-REC-{dark,light}-desk), with a layer chosen, so the inspector card's own step
+   * (S70 B) is what the panel must outweigh. CONTROLS: the look off docks it on the right as today and moves nothing, and the
+   * right dock put back under the look fails the probe. */
+  test('1255 AI2 · Ask & edit on a computer at 1280 × 800 and 1440 × 900, under the new look in Dark and in Light, is MAC2’s: a full-height panel on the left, 560 px at 1440, the canvas and timeline moved over by its width while it is open and back where they were when it closes, a turn a row with his words in a 176 px column, and the box the board’s card (CONTROL: the look off docks it on the right and moves nothing, and the right dock put back under the look fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { L: null, undo: null };
+    try {
+      o.L = ai2T.layer();
+      const many = []; for (let i = 0; i < 8; i++) Array.prototype.push.apply(many, ai2T.replies(o.L));
+      o.undo = ai2T.stub(many);
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 1280) {
+            /* CONTROL 1 · the look off: docked on the right, nothing moved */
+            await H.setLook(''); await sleep(150);
+            FM.aiChat.hide(); FM.selectMode = false; FM.selectLayer(o.L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(450); ai2T.finish();
+            const a0 = document.getElementById('app').getBoundingClientRect().left;
+            await ai2T.turns(o.L);
+            const p = document.getElementById('ai-chat'), r = p.getBoundingClientRect(), off = [];
+            ai2T.pc('cutline', size[0], '', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe finds MAC2’s left panel');
+            if (p.classList.contains('aic-mac2') || Math.abs(r.right - window.innerWidth) > 1 || Math.abs(document.getElementById('app').getBoundingClientRect().left - a0) > 1)
+              throw new Error('with the look off Ask & edit is not today’s right dock (' + home1255.px(r) + '), or the canvas moved');
+            FM.aiChat.hide(); await sleep(350);
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            FM.aiChat.hide(); FM.selectMode = false; FM.selectLayer(o.L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(450); ai2T.finish();
+            const a0 = document.getElementById('app').getBoundingClientRect().left;
+            await ai2T.turns(o.L);
+            ai2T.pc(lk, size[0], who, bad);
+            if (size[0] === 1280 && lk === 'light') {
+              /* CONTROL 2 · the right dock put back under the look: the probe must fail it */
+              const st = document.createElement('style'), old = [];
+              st.textContent = '#ai-chat.aic-mac2 { left: auto !important; right: 0 !important; width: 376px !important; transform: none !important; }';
+              document.head.appendChild(st);
+              try { await sleep(50); ai2T.pc(lk, size[0], '', old); } finally { st.remove(); }
+              if (!old.some(function (s) { return /the panel is/.test(s); })) throw new Error('CONTROL: with the right dock put back the probe passes it');
+            }
+            FM.aiChat.hide(); await sleep(400); ai2T.finish();
+            const a1 = document.getElementById('app').getBoundingClientRect().left;
+            if (Math.abs(a1 - a0) > 1 || document.body.classList.contains('n-aic-left')) bad.push(who + 'closed, the canvas and timeline start at ' + a1.toFixed(1) + ', not where they were (' + a0.toFixed(1) + ')');
+          }
+        });
+      }
+    } finally {
+      try { FM.aiChat.hide(); FM.aiChat.reset(); } catch (e) {}
+      if (o.undo) o.undo();
+      ai2T.drop(o.L); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* AI2 beside the other pieces (12 Dec, found where the train's pieces meet): a computer's left has room for one card, and a phone's
+   * timeline for one row. Every meeting is made by the door he has. The CONTROL takes the ending of the open tool out. */
+  test('1255 AI2 · one card at a time where Ask & edit stands, under the new look in Dark and in Light: at 1280 × 800 and 1440 × 900 Export puts Ask & edit or the sound pads away and docks clear of the canvas and timeline, Sketching puts Ask & edit away, a text’s words are changed in the bar at the picture with Ask & edit still up and clear of it, taking their column again when it closes, and opening Ask & edit ends the open tool with its work kept (the words typed, a changed crop by its own Done, the motion path, Audio react, the sound pads, and the tools with no card of their own here); on a 390 × 844 phone it ends the motion path, whose row would lie across it (CONTROL: with that ending taken out the probe finds the motion path still up)', { item: '1255', budgetMs: 240000 }, async function () {
+    const E = editor1255, H = home1255, T = tools1255, P = FM.scene.project, bad = [], was = await E.enter(), o = { L: null, pic: null, song: null, undo: [] };
+    const savedLayers = FM.scene.layers.slice(), savedSel = FM.scene.selectedId;
+    const by = function (id) { return document.getElementById(id); }, chat = function () { return T.rect(by('ai-chat')); };
+    const up = function () { const p = by('ai-chat'); return !!p && p.classList.contains('open') && T.vis(p); };
+    const over = function (a, b) { return !!a && !!b && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1; };
+    const rest = async function () {
+      await sleep(120); document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) {} });
+      if (FM.inspector._full && FM.inspector._full.settle) FM.inspector._full.settle(); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(120);
+    };
+    const choose = async function (L) { FM.aiChat.hide(); FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await rest(); };
+    const ask = async function () { FM.aiChat.show(); await rest(); };
+    const now = function (L) { return FM.layerById(FM.scene, L.id); };
+    const path = async function (who, into) {
+      await choose(o.L); FM.motionPath.open(o.L.id); await rest();
+      if (!FM.motionPath.isActive()) throw new Error('setup: ' + who + 'the motion path did not open');
+      await ask();
+      if (FM.motionPath.isActive() || !up()) into.push(who + 'Ask & edit opened with the motion path still up, its way out ' + (T.vis(by('n-tool')) ? 'across it' : 'gone'));
+      if (FM.motionPath.isActive()) FM.motionPath.stop();
+      FM.aiChat.hide(); await rest();
+    };
+    const desk = async function (who) {
+      for (const first of ['Ask & edit', 'the sound pads']) {
+        await choose(o.L);
+        if (first === 'Ask & edit') FM.aiChat.show(); else FM.sfx.open();
+        await rest();
+        if (first === 'Ask & edit' ? !up() : !by('msx-sheet')) throw new Error('setup: ' + who + first + ' did not open');
+        await mxd1255.open(); await rest();
+        const r = T.rect(by('export-dialog').querySelector('.xa-card')), a = T.rect(by('app'));
+        if (first === 'Ask & edit' ? up() : !!by('msx-sheet')) bad.push(who + 'Export opened with ' + first + ' still up');
+        if (!r || !(r.width > 200) || a.left < -1 || a.right > r.left + 1) bad.push(who + 'Export opened after ' + first + ' stands at ' + T.px(r) + ' and the canvas and timeline run to it at ' + T.px(a));
+        await mxd1255.shut(); FM.sfx.close(); FM.aiChat.hide(); await rest();
+      }
+      /* Sketching, as Draw more opens it from the layer's menu */
+      await choose(o.L); await ask(); FM.startDraw('freehand'); await rest();
+      if (!T.vis(by('draw-bar'))) throw new Error('setup: ' + who + 'Sketching did not open');
+      if (up()) bad.push(who + 'Sketching opened with Ask & edit still up (' + T.px(T.rect(by('draw-bar'))) + ' on ' + T.px(chat()) + ')');
+      FM.drawTools.stop(); FM.aiChat.hide(); await rest();
+      /* a text's words with Ask & edit up: the bar at the picture, and the column once Ask & edit closes */
+      await choose(o.L); await ask(); FM.textEdit.start(o.L.id); await rest();
+      const ed = document.querySelector('.te-panel');
+      if (!up()) bad.push(who + 'a text’s words opened and Ask & edit went');
+      else if (!T.vis(ed) || over(T.rect(ed), chat())) bad.push(who + 'the words’ editor at ' + T.px(T.rect(ed)) + ' lies on Ask & edit at ' + T.px(chat()));
+      FM.aiChat.hide(); await rest(); await rest();
+      if (!document.body.classList.contains('te-txcol-open')) bad.push(who + 'Ask & edit closed and the words did not take their column again');
+      /* ...and Ask & edit opened over them: they end, kept */
+      const box = by('te-input'), said = 'Kept ' + who.replace(/[^a-z0-9]/gi, '');
+      box.value = said; box.dispatchEvent(new Event('input', { bubbles: true })); await sleep(60);
+      await ask();
+      if (FM.textEdit.isActive() || !up()) bad.push(who + 'Ask & edit opened with the words’ editor still up');
+      if (now(o.L).text !== said) bad.push(who + 'the words typed before Ask & edit opened read ' + E.q(String(now(o.L).text)) + ', not what was typed');
+      FM.aiChat.hide(); await rest();
+      /* a crop he has changed: kept by its own Done */
+      await choose(o.pic); delete now(o.pic).crop; FM.cropTool.start(o.pic.id); await rest();
+      const sq = Array.from(document.querySelectorAll('#crop-bar .n-tc-sh > button')).filter(function (b) { return b.getAttribute('aria-label') === '1:1'; })[0];
+      if (!sq) throw new Error('setup: ' + who + 'the crop has no 1:1');
+      sq.click(); await sleep(80);
+      if (!FM.cropTool.changed()) throw new Error('setup: ' + who + '1:1 changed nothing');
+      await ask();
+      const c = FM.cropOf(now(o.pic), FM.time);
+      if (FM.cropTool.isActive() || !up()) bad.push(who + 'Ask & edit opened with the crop still up');
+      if (!c || c.full || Math.abs(c.w - c.h) > 1) bad.push(who + 'the square crop he had made is ' + (c ? c.w + ' × ' + c.h : 'gone') + ' once Ask & edit opened');
+      FM.aiChat.hide(); await rest();
+      await path(who, bad);
+      /* Audio react and the sound pads */
+      await choose(o.L); FM.audioReact.openSheet(o.song); await rest();
+      if (!by('ar-sheet')) throw new Error('setup: ' + who + 'Audio react did not open');
+      await ask(); if (by('ar-sheet') || !up()) bad.push(who + 'Ask & edit opened under Audio react');
+      FM.aiChat.hide(); await rest();
+      FM.sfx.open(); await rest(); if (!by('msx-sheet')) throw new Error('setup: ' + who + 'the sound pads did not open');
+      await ask(); if (by('msx-sheet') || !up()) bad.push(who + 'Ask & edit opened under the sound pads');
+      FM.aiChat.hide(); await rest();
+    };
+    try {
+      o.L = ai2T.layer(); o.L.transform.x = { kf: [{ t: 0, v: 300, e: 'linear' }, { t: 2, v: 700, e: 'linear' }] }; o.L.transform.y = { kf: [{ t: 0, v: 400, e: 'linear' }, { t: 2, v: 800, e: 'linear' }] };
+      o.pic = FM.makeLayer('image', { name: 'AI2 crop probe 1255', x: P.width / 2, y: P.height / 2, start: 0, duration: 4 });
+      FM.media.set(o.pic.id, { kind: 'image', el: document.createElement('canvas'), width: 400, height: 300, duration: 0 });
+      o.song = aud1255.beatLayer('AI2 beats 1255');
+      FM.scene.layers.push(o.pic); if (FM.scene.layers.indexOf(o.song) < 0) FM.scene.layers.push(o.song);
+      FM.time = 1; FM.refreshAll();
+      for (const size of [[390, 844], [1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            if (size[0] < 701) await path(who, bad); else await desk(who);
+            if (size[0] === 1280 && lk === 'cutline') {
+              /* the tools with no card here: each is asked whether it is open, and ended by its own way out */
+              const ends = [];
+              [['tracker', 'isPicking', 'cancel'], ['eyedropper', 'isActive', 'stop'], ['fillDrag', 'isActive', 'stop'], ['maskTool', 'isActive', 'stop'], ['pointEdit', 'isActive', 'stop'], ['touchupTool', 'isOpen', 'close']].forEach(function (t) {
+                const k = FM[t[0]], live = k[t[1]], end = k[t[2]], ch = k.changed; let on = true;
+                if (ch) { k.changed = function () { return false; }; o.undo.push(function () { k.changed = ch; }); }
+                k[t[1]] = function () { return on; }; k[t[2]] = function () { on = false; ends.push(t[0]); };
+                o.undo.push(function () { k[t[1]] = live; k[t[2]] = end; });
+              });
+              try { FM.settleTools(); } finally { o.undo.splice(0).forEach(function (f) { f(); }); }
+              if (ends.sort().join(', ') !== 'eyedropper, fillDrag, maskTool, pointEdit, touchupTool, tracker') bad.push(who + 'of six open tools Ask & edit ends ' + (ends.join(', ') || 'none'));
+              /* CONTROL: the ending taken out */
+              const real = FM.settleTools, left = [];
+              FM.settleTools = function () {};
+              try { await path('', left); } finally { FM.settleTools = real; }
+              if (!left.length) throw new Error('CONTROL: with the ending of the open tool taken out the probe finds nothing wrong');
+            }
+          }
+        });
+      }
+    } finally {
+      o.undo.splice(0).forEach(function (f) { f(); });
+      [function () { FM.aiChat.hide(); }, function () { FM.sfx.close(); }, function () { FM.closeAudioReactSheet(); }, function () { if (FM.textEdit.isActive()) FM.textEdit.stop(); }, function () { if (FM.cropTool.isActive()) FM.cropTool.stop(); },
+        function () { if (FM.motionPath.isActive()) FM.motionPath.stop(); }, function () { if (FM.drawTool.active) FM.drawTools.stop(); }, function () { FM.media.remove(o.pic.id); }, function () { FM.media.remove(o.song.id); }].forEach(function (f) { try { f(); } catch (e) {} });
+      try { await mxd1255.shut(); } catch (e) {}
+      FM.scene.layers.length = 0; savedLayers.forEach(function (l) { FM.scene.layers.push(l); });
+      try { FM.selectLayer(savedSel || null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* AI2 · 3: MAD2 on a phone (boards menus2/MAD2-dark-phone, MAD-REC-light-phone). A pill opens its choices on D1's menu and writes
+   * today's field; Deep polish on and the example in the prompt are the chosen chip (rule 41). CONTROLS: the look off is today's form
+   * (and its note shows the stubbed key's letters, so the probe can see a key), and today's fields put back under the look fail. */
+  test('1255 AI2 · the Director on a 390 × 844 and a 440 × 956 phone, under the new look in Dark and in Light, is MAD2’s brief box: the prompt and five pills in one box, a pill’s choices on a menu that hangs from it with the chosen one ticked, each choice written to the field today’s form sends, Deep polish on and the example in the prompt the chosen chip, paper in Dark and ink in Light, never vermilion, the key note without the key, and the sheet on the transport row’s foot (CONTROL: the look off is today’s form, and today’s fields put back under the look fail the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { undo: null };
+    try {
+      o.undo = ai2T.stub([{ content: [{ type: 'text', text: 'unused' }] }]);
+      for (const size of [[390, 844], [440, 956]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 390) {
+            /* CONTROL 1 · the look off: today’s form, and today’s note, which shows the key’s letters */
+            await H.setLook(''); await sleep(150);
+            FM.aiPanel.hide(); ai2T.dirReset(); await sleep(300);
+            FM.aiPanel.show(); await sleep(450); ai2T.finish();
+            const p = document.getElementById('ai-panel'), off = [];
+            ai2T.dirPhone('cutline', '', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe finds MAD2’s brief box');
+            const kn = p.querySelector('.ai-keynote'), f = p.querySelector('.ai-compose > .ai-fields');
+            if (p.classList.contains('aid-mad2') || p.querySelector('.aid-box') || !f || !f.getClientRects().length) throw new Error('with the look off the Director is not today’s form');
+            if (!kn || kn.textContent.indexOf('Q7zW') < 0) throw new Error('CONTROL: with the look off the key note does not show today’s letters of the stubbed key, so this probe could not see a key');
+            FM.aiPanel.hide(); await sleep(300);
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', I = ai2T.INK[lk];
+            await H.setLook(lk); await sleep(150);
+            FM.aiPanel.hide(); ai2T.dirReset(); await sleep(300);
+            FM.aiPanel.show(); await sleep(450); ai2T.finish();
+            const p = document.getElementById('ai-panel');
+            ai2T.dirPhone(lk, who, bad);
+            /* a pill’s choices: Pacing */
+            const pace = p.querySelector('.aid-pill[data-field="pacing"]');
+            if (!pace) { bad.push(who + 'there is no Pacing pill'); continue; }
+            pace.click(); await sleep(260);
+            const menu = document.getElementById('ctx-menu'), items = menu ? Array.from(menu.querySelectorAll('.ctx-item')) : [];
+            if (!menu || menu.classList.contains('hidden') || !menu.classList.contains('ctx-pt') || items.length !== 4 || !items[0].querySelector('.aid-tick svg'))
+              bad.push(who + 'Pacing’s pill did not open its four choices on a menu hanging from it with auto ticked (' + items.length + ' items)');
+            const fast = items.filter(function (i) { return i.textContent.trim() === 'fast'; })[0];
+            if (fast) { fast.click(); await sleep(150); }
+            const sel = p.querySelectorAll('.ai-field select')[0], v = pace.querySelector('.aid-pill-v');
+            if (!sel || sel.value !== 'fast' || !v || v.textContent !== 'fast' || !pace.classList.contains('on')) bad.push(who + 'choosing fast did not set Pacing (the field holds ' + (sel ? E.q(sel.value) : 'nothing') + ', the pill says ' + (v ? E.q(v.textContent) : 'nothing') + ')');
+            /* Deep polish on: the chosen chip */
+            const deep = p.querySelector('.aid-pill-deep'), cb = p.querySelector('.ai-polish input');
+            if (deep) { deep.click(); await sleep(80); deep.getAnimations().forEach(function (a) { a.finish(); }); }
+            const ds = deep ? getComputedStyle(deep) : null;
+            if (!deep || !cb || !cb.checked || ds.backgroundColor !== I.t1 || ds.color !== I.bg) bad.push(who + 'Deep polish on is ' + (ds ? ds.backgroundColor + ' with ' + ds.color : 'missing') + (cb && cb.checked ? '' : ', and its field is off') + ', not the chosen chip in ' + I.t1);
+            /* the example in the prompt: the chosen chip */
+            const ex = p.querySelector('.ai-examples > .ai-chip');
+            if (ex) { ex.click(); await sleep(80); ex.getAnimations().forEach(function (a) { a.finish(); }); }   // at rest: a chip fades to its chosen ink
+            const es = ex ? getComputedStyle(ex) : null, pv = p.querySelector('.ai-prompt');
+            if (!ex || !pv || pv.value !== ex.title || es.backgroundColor !== I.t1 || es.color !== I.bg || es.backgroundColor === I.accent) bad.push(who + 'the example in the prompt is ' + (es ? es.backgroundColor : 'missing') + ', not the chosen chip in ' + I.t1);
+            /* Style typed in its pill is the Style field */
+            const si = p.querySelector('.aid-style'), sf = p.querySelector('.ai-field input');
+            if (si) { si.value = 'punchy'; si.dispatchEvent(new Event('input', { bubbles: true })); await sleep(40); }
+            if (!si || !sf || sf.value !== 'punchy' || getComputedStyle(si).fontSize !== '16px') bad.push(who + 'Style typed in its pill did not reach the Style field, or its words are under 16 px');
+            if (size[0] === 390 && lk === 'light') {
+              /* CONTROL 2 · today’s fields put back under the look: the probe must fail them */
+              const st = document.createElement('style'), old = [];
+              st.textContent = '#ai-panel .aid-pills { display: none !important; } #ai-panel .ai-compose > .ai-fields { display: grid !important; }';
+              document.head.appendChild(st);
+              try { await sleep(50); ai2T.dirPhone(lk, '', old); } finally { st.remove(); }
+              if (!old.some(function (s) { return /pills|fields/.test(s); })) throw new Error('CONTROL: with today’s fields put back the probe passes them');
+            }
+            FM.aiPanel.hide(); ai2T.dirReset(); await sleep(300);
+          }
+        });
+      }
+    } finally {
+      try { FM.aiPanel.hide(); ai2T.dirReset(); } catch (e) {}
+      if (o.undo) o.undo();
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* AI2 · 4: MAD2 on a computer (boards menus2/MAD-REC-{dark,light}-desk): the brief beside the build, also while it runs. CONTROLS:
+   * the look off docks it on the right and hides the brief while it runs, as today, and the right dock put back under the look fails. */
+  test('1255 AI2 · the Director on a computer at 1280 × 800 and 1440 × 900, under the new look in Dark and in Light, is MAD2’s desk panel: on the left half the window wide, 720 px at 1440, the canvas and timeline moved over and back, the brief in a 344 px column with each example a row and its words whole, the build beside the brief while it runs with Generate resting, each row’s state drawn, and the key note without the key (CONTROL: the look off docks it on the right and hides the brief while it runs, and the right dock put back under the look fails the probe)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { undo: null };
+    try {
+      o.undo = ai2T.stub([{ content: [{ type: 'text', text: 'unused' }] }]);
+      for (const size of [[1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          if (size[0] === 1280) {
+            /* CONTROL 1 · the look off: the right dock, and the brief hidden while a build runs */
+            await H.setLook(''); await sleep(150);
+            FM.aiPanel.hide(); ai2T.dirReset(); await sleep(300);
+            const a0 = document.getElementById('app').getBoundingClientRect().left;
+            FM.aiPanel.show(); await sleep(450); ai2T.finish();
+            const p = document.getElementById('ai-panel'), r = p.getBoundingClientRect(), off = [];
+            ai2T.dirPc('cutline', size[0], '', off);
+            if (!off.length) throw new Error('CONTROL: with the look off the probe finds MAD2’s desk panel');
+            FM.aiPanel.reset(); await sleep(60);
+            const c = p.querySelector('.ai-body > .ai-compose');
+            if (p.classList.contains('aid-mad2') || Math.abs(r.right - window.innerWidth) > 1 || (c && c.getClientRects().length) || Math.abs(document.getElementById('app').getBoundingClientRect().left - a0) > 1)
+              throw new Error('with the look off the Director is not today’s right dock that hides the brief while it runs, or the canvas moved');
+            FM.aiPanel.done({ layersAdded: 1 }); FM.aiPanel.hide(); await sleep(350);
+          }
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ';
+            await H.setLook(lk); await sleep(150);
+            FM.aiPanel.hide(); ai2T.dirReset(); await sleep(300); ai2T.finish();
+            const a0 = document.getElementById('app').getBoundingClientRect().left;
+            FM.aiPanel.show(); await sleep(450); ai2T.finish();
+            const p = document.getElementById('ai-panel');
+            ai2T.dirPc(lk, size[0], who, bad);
+            if (size[0] === 1280 && lk === 'light') {
+              /* CONTROL 2 · the right dock put back under the look: the probe must fail it */
+              const st = document.createElement('style'), old = [];
+              st.textContent = '#ai-panel.aid-mad2 { left: auto !important; right: 0 !important; width: 376px !important; transform: none !important; }';
+              document.head.appendChild(st);
+              try { await sleep(50); ai2T.dirPc(lk, size[0], '', old); } finally { st.remove(); }
+              if (!old.some(function (s) { return /the panel is/.test(s); })) throw new Error('CONTROL: with the right dock put back the probe passes it');
+            }
+            /* a build: the brief stays beside it, Generate rests, each row’s state drawn, then the result */
+            FM.aiPanel.reset(); await sleep(60);
+            FM.aiPanel.row('ai2a', 'Planned the scene', 'done', 3, 'Director');
+            FM.aiPanel.row('ai2b', 'Title punch-in', 'active', null, 'Builder');
+            const c = p.querySelector('.ai-body > .ai-compose'), g = p.querySelector('.ai-generate'), pg = p.querySelector('.ai-body > .ai-progress');
+            if (!c || !c.getClientRects().length || !g || !g.disabled || !pg || !pg.getClientRects().length || !(pg.getBoundingClientRect().left >= c.getBoundingClientRect().right - 1))
+              bad.push(who + 'while a build runs the brief is ' + (c && c.getClientRects().length ? 'drawn' : 'hidden') + ', Generate ' + (g && g.disabled ? 'rests' : 'can be pressed') + ', and the build is ' + (pg && pg.getClientRects().length ? home1255.px(pg.getBoundingClientRect()) : 'hidden') + ': not the brief beside the build');
+            const dots = p.querySelectorAll('.ai-rows > .ai-row > .ai-dot');
+            const d0 = dots[0] ? getComputedStyle(dots[0]) : null, d1 = dots[1] ? getComputedStyle(dots[1]) : null;
+            if (!d0 || E.mask(d0).indexOf('svg') < 0 || getComputedStyle(dots[0], '::after').content !== 'none') bad.push(who + 'a finished row has no drawn check, or still its typed one');
+            if (!d1 || !(parseFloat(d1.borderTopWidth) >= 1) || d1.animationName === 'none') bad.push(who + 'a running row has no turning ring');
+            FM.aiPanel.done({ layersAdded: 3 }); await sleep(80);
+            const sm = p.querySelector('.ai-summary');
+            if (!sm || !sm.classList.contains('aid-ok') || E.mask(getComputedStyle(sm, '::before')).indexOf('svg') < 0 || g.disabled) bad.push(who + 'the finished build has no drawn check by its result, or Generate stays resting');
+            FM.aiPanel.hide(); await sleep(400); ai2T.finish();
+            const a1 = document.getElementById('app').getBoundingClientRect().left;
+            if (Math.abs(a1 - a0) > 1 || document.body.classList.contains('n-aid-left')) bad.push(who + 'closed, the canvas and timeline start at ' + a1.toFixed(1) + ', not where they were (' + a0.toFixed(1) + ')');
+          }
+        });
+      }
+    } finally {
+      try { FM.aiPanel.hide(); ai2T.dirReset(); } catch (e) {}
+      if (o.undo) o.undo();
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* AI2 · 5: the states Ask & edit draws under the look, at the frame the pass gives: the reply on its way (the spark and three dots
+   * under his words, gone when it lands) and a scene's rows (FM.aiChat._sink, the sink the chat hands the builder). CONTROLS: the
+   * look off draws no dots and keeps today's typed marks, and the typed marks put back under the look fail the probe. */
+  test('1255 AI2 · under the new look in Dark and in Light, Ask & edit draws its states: the reply on its way is a drawn spark and three dots under his words, gone when it lands, with the next ask typed in the box meanwhile and kept there, and a scene’s rows carry a drawn check, a turning ring, a dot or a dash before their words, never a typed mark (CONTROL: the look off draws no dots, rests the box and keeps today’s typed marks, and the typed marks put back under the look fail the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { undo: null, release: null };
+    const ask = async function (who, into) {
+      let release; const gate = new Promise(function (r) { release = r; });
+      o.release = release;
+      if (o.undo) o.undo();
+      o.undo = ai2T.stub([async function () { await gate; return { content: [{ type: 'text', text: 'Gave it more punch.' }] }; }]);
+      FM.aiChat.hide(); FM.aiChat.reset(); FM.aiChat.show(); await sleep(400); ai2T.finish();
+      const input = document.querySelector('#ai-chat .aic-input');
+      input.value = 'make it pop';
+      const pending = FM.aiChat.send(); await sleep(90);
+      const think = document.querySelector('#ai-chat .aic-list > .aic-think'), mes = document.querySelectorAll('#ai-chat .aic-list > .aic-me');
+      const seen = !!think && think.querySelectorAll(':scope > i').length === 3 && E.mask(getComputedStyle(think, '::before')).indexOf('svg') >= 0 && think.previousElementSibling === mes[mes.length - 1];
+      /* the next ask, typed meanwhile: kept in the box, and Return sends nothing yet */
+      const free = !input.disabled, next = 'and a little brighter', sent = mes.length; let held = true;
+      if (free) {
+        input.value = next; input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); await sleep(30);
+        held = input.value === next && document.querySelectorAll('#ai-chat .aic-list > .aic-me').length === sent;
+      }
+      release(); await pending; await sleep(60);
+      const left = !!document.querySelector('#ai-chat .aic-think');
+      if (free && input.value !== next) held = false;
+      if (into && !free) into.push(who + 'the next ask cannot be typed while a reply is on its way');
+      if (into && !held) into.push(who + 'Return while a reply is on its way ' + (input.value === next ? 'sent the next ask' : 'lost the next ask'));
+      if (into) { if (!seen) into.push(who + 'while the reply is on its way there is no drawn spark and three dots under his words'); if (left) into.push(who + 'the dots stay after the reply landed'); }
+      return { seen: seen, left: left, free: free };
+    };
+    const build = function () {
+      const s = FM.aiChat._sink();
+      s.reset();
+      s.row('a', 'Planned the scene', 'done', 3, 'Director'); s.row('b', 'Title punch-in', 'active', null, 'Builder');
+      s.row('c', 'Upbeat captions', 'queued'); s.row('d', 'Polished the look', 'skipped', null, 'used scaffold');
+      return s;
+    };
+    try {
+      if (!FM.aiChat || !FM.aiChat._sink) throw new Error('setup: FM.aiChat._sink is missing');
+      /* CONTROL 1 · the look off: no dots, today’s typed marks */
+      await H.setLook(''); await sleep(150);
+      const a0 = await ask('', null);
+      if (a0.seen || document.querySelector('#ai-chat .aic-think')) throw new Error('with the look off the reply on its way draws the dots');
+      if (a0.free) throw new Error('CONTROL: with the look off the box is on while a reply is on its way, so that reading tells nothing');
+      const s0 = build(), off = [];
+      ai2T.rows('', off);
+      if (!off.length) throw new Error('CONTROL: with the look off the probe finds the drawn states');
+      s0.done({ layersAdded: 2 });
+      for (const lk of ['cutline', 'light']) {
+        const who = E.who(lk) + ': ';
+        await H.setLook(lk); await sleep(150);
+        await ask(who, bad);
+        const s = build();
+        ai2T.rows(who, bad);
+        if (lk === 'light') {
+          /* CONTROL 2 · the typed marks put back under the look: the probe must fail them */
+          const st = document.createElement('style'), old = [];
+          st.textContent = '#ai-chat .aic-row[data-state]::before { content: none !important; -webkit-mask: none !important; mask: none !important; border: 0 !important; width: auto !important; height: auto !important; }';
+          document.head.appendChild(st);
+          try { await sleep(40); ai2T.rows('', old); } finally { st.remove(); }
+          if (!old.length) throw new Error('CONTROL: with the drawn states taken away the probe passes the rows');
+        }
+        s.done({ layersAdded: 2 });
+      }
+    } finally {
+      if (o.release) o.release();
+      try { FM.aiChat.hide(); FM.aiChat.reset(); } catch (e) {}
+      if (o.undo) o.undo();
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* AI2 · 6: Simple shares Ask & edit, and MAC2 is the Full editor's only (r70 rules: FM._fullLook). Opened in Full under the look it
+   * is MAC2; still open across a switch into Simple it lets MAC2 go at once (the body's class moves), and opened in Simple it is
+   * today's. CONTROLS: the same reading finds MAC2 in Full, and nothing of it with the look off. */
+  test('1255 AI2 · in Simple, Ask & edit under the new look in Dark and in Light stays today’s: opened there it is no edit log, with no layer in the box and no left panel, and one left open across a switch from Full lets MAC2 go at once (CONTROL: the same reading finds MAC2 in Full under the look, and nothing of it with the look off)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter();
+    const mac2 = function () { const p = document.getElementById('ai-chat'); return !!p && (p.classList.contains('aic-mac2') || !!p.querySelector('.aic-ctx') || document.body.classList.contains('n-aic-left')); };
+    try {
+      if (!FM.simpleTools || !FM.simpleTools.openAi) throw new Error('setup: Simple’s Ask & edit door (FM.simpleTools.openAi) is missing');
+      /* CONTROL 1 · the look off in Full: nothing of MAC2 */
+      await H.setLook(''); await sleep(150);
+      FM.aiChat.show(); await sleep(350);
+      if (mac2()) throw new Error('with the look off Ask & edit in Full carries MAC2');
+      FM.aiChat.hide(); await sleep(300);
+      for (const lk of ['cutline', 'light']) {
+        const who = E.who(lk) + ': ';
+        await H.setLook(lk); await sleep(150);
+        /* CONTROL 2 · Full under the look: MAC2 */
+        FM.aiChat.show(); await sleep(350);
+        if (!document.getElementById('ai-chat').classList.contains('aic-mac2')) throw new Error('CONTROL: under the look in Full Ask & edit is not MAC2, so this reading cannot see it');
+        await s4InSimple(async function (v) {
+          if (FM._fullLook && FM._fullLook()) throw new Error('setup: FM._fullLook says Full inside Simple');
+          await v.sleep(120);
+          if (FM.aiChat.isOpen() && mac2()) bad.push(who + 'left open across the switch into Simple, Ask & edit keeps MAC2');
+          FM.aiChat.hide(); await v.sleep(300);
+          FM.simpleTools.openAi(); await v.sleep(350);
+          if (!FM.aiChat.isOpen()) bad.push(who + 'Simple’s door did not open Ask & edit');
+          else if (mac2()) bad.push(who + 'opened in Simple, Ask & edit is MAC2’s');
+          FM.aiChat.hide(); await v.sleep(300);
+        });
+      }
+    } finally {
+      try { FM.aiChat.hide(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ hunt1 (r70, 7 Dec): five hunt items in the effects browser and the ADD card, #1280, #1281, #1282, #1285 and #1288 ═══ */
+
+  /* #1281 (hunt LOW; the logger's call, 4 Dec): a New card's note goes UNDER its name, as on every category tile, so the names line
+     up. Each card of the row is read for the top of its name and of its picture, and its note (when it has one) for where it sits:
+     every name at one height across the row, each picture at its card's top, a note under its own name. Match Grade (it needs a
+     setting, queue 529) is planted through queue 787's seam when no New card carries a note of its own. */
+  function newRow1281(where, into) {
+    const row = document.querySelector('#fx-browser .fxb-featured');
+    if (!row) { into.push(where + ': the browser drew no New row'); return null; }
+    const textLeft = function (e) { return e.getBoundingClientRect().left + (parseFloat(getComputedStyle(e).paddingLeft) || 0); };
+    const cards = Array.from(row.querySelectorAll(':scope > .fxb-card')).map(function (c) {
+      const n = c.querySelector(':scope > .fxb-card-name'), th = c.querySelector(':scope > .fxb-thumb'), note = c.querySelector(':scope > .fxb-needs');
+      return { name: n ? n.textContent.trim() : '?', n: n ? n.getBoundingClientRect() : null, th: th ? th.getBoundingClientRect() : null, c: c.getBoundingClientRect(), note: note ? note.getBoundingClientRect() : null,
+        nameL: n ? textLeft(n) : NaN, noteL: note ? textLeft(note) : NaN };
+    });
+    if (cards.length < 2) { into.push(where + ': the New row holds ' + cards.length + ' card(s)'); return null; }
+    if (!cards.some(function (x) { return x.note; })) { into.push(where + ': no New card carries a note to read'); return null; }
+    return cards;
+  }
+  function judge1281(cards, where, into) {
+    const E = editor1255, plain = cards.filter(function (x) { return !x.note && x.n && x.n.height > 0; })[0];
+    if (!plain) { into.push(where + ': every New card carries a note, so none is plain to line the others up with'); return; }
+    cards.forEach(function (x) {
+      if (!x.n || !x.th || !(x.n.height > 0) || !(x.th.height > 0)) { into.push(where + ': ' + E.q(x.name) + ' has no name or no picture drawn'); return; }
+      if (Math.abs(x.n.top - plain.n.top) > 1) into.push(where + ': ' + E.q(x.name) + '’s name starts at ' + x.n.top.toFixed(1) + ', ' + (x.n.top - plain.n.top).toFixed(1) + ' px from ' + E.q(plain.name) + '’s' + (x.note ? ' (it carries a note)' : ''));
+      if (x.th.top - x.c.top > 1.5) into.push(where + ': ' + E.q(x.name) + '’s picture starts ' + (x.th.top - x.c.top).toFixed(1) + ' px below its card’s top');
+      if (x.note && x.note.top < x.n.bottom - 6) into.push(where + ': ' + E.q(x.name) + '’s note at ' + home1255.px(x.note) + ' is not under its name at ' + home1255.px(x.n));
+      else if (x.note && Math.abs(x.noteL - x.nameL) > 1) into.push(where + ': ' + E.q(x.name) + '’s note starts its words at ' + x.noteL.toFixed(1) + ', not in line with its name’s at ' + x.nameL.toFixed(1));
+    });
+  }
+  test('1281 · a New card’s note (Needs a setting, layer never moves) sits under its name in every look, so every name in the New row starts at one height with each picture at its card’s top, on a 390 × 844 and a 440 × 956 phone and on a computer 1280 × 800 and 1440 × 900, in Dark, in Light and with the look off (CONTROL: the note put back above its picture pushes that card’s name down and is flagged)', { item: '1281', budgetMs: 240000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene;
+    let sh = null, planted = false;
+    try {
+      if (!(FM.FX_FEATURED || []).some(function (id) { return FM._fxNeedsInput && FM._fxNeedsInput(id); })) {
+        if (!(FM._fxNeedsInput && FM._fxNeedsInput('matchgrade') && FM.fxRegistry.get('matchgrade'))) throw new Error('setup: no New effect needs a setting and Match Grade cannot be planted (queue 787’s seam)');
+        FM._fxFeaturedPlant = ['matchgrade']; planted = true;
+      }
+      sh = FM.makeLayer('shape', { name: 's1281', shape: 'rect', x: 540, y: 960, shapeW: 300, shapeH: 300, fill: '#c04070', start: 0, duration: 4 });
+      FM.scene.layers.push(sh); FM.selectLayer(sh.id); FM.refreshAll(); await sleep(150);
+      for (const sz of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const where = E.who(lk) + ' at ' + sz[0] + ' × ' + sz[1];
+            FM.fxBrowser.open(FM.layerById(FM.scene, sh.id)); await sleep(450);
+            try {
+              const cards = newRow1281(where, bad);
+              if (cards) judge1281(cards, where, bad);
+            } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(120); }
+          }
+        });
+      }
+      /* CONTROL: the note put back in its old place, first in the card above its picture, pushes its name down and is flagged */
+      await atSize921(1280, 800, async function () {
+        await H.setLook(''); await sleep(150);
+        FM.fxBrowser.open(FM.layerById(FM.scene, sh.id)); await sleep(450);
+        try {
+          const note = document.querySelector('#fx-browser .fxb-featured > .fxb-card > .fxb-needs');
+          if (!note) throw new Error('setup: with the look off at 1280 no New card carries a note');
+          const st0 = note.getAttribute('style');
+          note.style.order = '-1'; note.style.margin = '1px 0 0'; note.style.padding = '0';
+          try {
+            const m = [], cards = newRow1281('the control', m);
+            if (cards) judge1281(cards, 'the control', m);
+            if (!m.some(function (s) { return /name starts at/.test(s); })) throw new Error('CONTROL: the note put back above its picture with the look off at 1280 reads ' + E.q(m.join(' · ') || 'every name at one height') + ', so the reading cannot see a name pushed down');
+          } finally { if (st0 == null) note.removeAttribute('style'); else note.setAttribute('style', st0); }
+        } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(120); }
+      });
+    } finally {
+      if (planted) delete FM._fxFeaturedPlant;
+      try { FM.fxBrowser.close(); } catch (e) {}
+      if (sh) { const i = FM.scene.layers.indexOf(sh); if (i >= 0) FM.scene.layers.splice(i, 1); }
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' miss(es): ' + bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* #1282 (hunt LOW): the AUDIO effects browser's category footer, read as #1279 reads the visual one: each neighbour's name inside
+     its own box with no ellipsis, on one line or two, broken only at a space (wordSplit1276), the count between them, and with the
+     look off its arrow on the line of the word it points with (a no break space holds it there). Read at the footer's own width on
+     every category page, and again with the footer narrowed to 180 px, where a name that does not fit must take a second line. */
+  function lines1282(el) {
+    const rg = document.createRange(), tops = [];
+    rg.selectNodeContents(el.querySelector(':scope > span') || el);
+    Array.from(rg.getClientRects()).forEach(function (r) { if (r.width > 0.5 && r.height > 0.5 && !tops.some(function (t) { return Math.abs(t - r.top) < 3; })) tops.push(r.top); });
+    return tops.length;
+  }
+  function arrow1282(b) {
+    const tn = Array.from(b.childNodes).filter(function (n) { return n.nodeType === 3 && /[‹›]/.test(n.data); })[0];
+    if (!tn) return '';
+    const t = tn.data, back = t.indexOf('‹') >= 0, i = back ? t.indexOf('‹') : t.lastIndexOf('›'), j = back ? i + 2 : i - 2;
+    if (j < 0 || j >= t.length) return '';
+    const rg = document.createRange();
+    const mid = function (k) { rg.setStart(tn, k); rg.setEnd(tn, k + 1); const r = Array.from(rg.getClientRects()).filter(function (x) { return x.height > 0.5; })[0]; return r ? (r.top + r.bottom) / 2 : null; };
+    const a = mid(i), w = mid(j);
+    return a != null && w != null && Math.abs(a - w) > 3 ? 'its arrow sits on a line of its own' : '';
+  }
+  function footer1282(view, where, into) {
+    const E = editor1255, H = home1255, nav = view.querySelector('.afxb-catnav');
+    const bs = nav ? Array.from(nav.querySelectorAll(':scope > .afxb-catnav-btn')) : [], pos = nav && nav.querySelector(':scope > .afxb-catnav-pos');
+    if (bs.length !== 2 || !pos) { into.push(where + ': its footer shows ' + bs.length + ' neighbour(s)' + (pos ? '' : ' and no count')); return 0; }
+    let two = 0;
+    bs.forEach(function (b) {
+      const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      let why = '';
+      if (!(r.width > 0 && r.height > 0)) why = 'it is not drawn';
+      else if (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1) why = 'it runs past its own box' + (cs.textOverflow === 'ellipsis' ? ' into an ellipsis' : '');
+      else why = wordSplit1276(b) || arrow1282(b);
+      if (why) into.push(where + ': the footer’s ' + E.q(b.textContent.trim()) + ' is cut (' + why + ')');
+      else if (lines1282(b) > 1) two++;
+    });
+    const a = bs[0].getBoundingClientRect(), z = bs[1].getBoundingClientRect(), p = pos.getBoundingClientRect();
+    if (!(a.right <= p.left + 0.5 && p.right <= z.left + 0.5)) into.push(where + ': the footer’s count ' + E.q(pos.textContent.trim()) + ' at ' + H.px(p) + ' is not between its neighbours at ' + H.px(a) + ' and ' + H.px(z));
+    return two;
+  }
+  /* the footer narrowed to 180 px (and CSS added to its two buttons, for the control), read, and put back: about 50 px of words a
+     name, so Space / Stereo and EQ / Filter cannot keep one line */
+  function narrow1282(view, where, into, css) {
+    const nav = view.querySelector('.afxb-catnav');
+    if (!nav) { into.push(where + ': no footer to narrow'); return 0; }
+    const bs = Array.from(nav.querySelectorAll(':scope > .afxb-catnav-btn')), n0 = nav.getAttribute('style'), b0 = bs.map(function (b) { return b.getAttribute('style'); });
+    nav.style.boxSizing = 'border-box'; nav.style.width = '180px'; nav.style.flex = 'none';
+    if (css) bs.forEach(function (b) { b.style.cssText += css; });
+    try { return footer1282(view, where + ', its footer narrowed to 180 px', into); }
+    finally {
+      if (n0 == null) nav.removeAttribute('style'); else nav.setAttribute('style', n0);
+      bs.forEach(function (b, i) { if (b0[i] == null) b.removeAttribute('style'); else b.setAttribute('style', b0[i]); });
+    }
+  }
+  test('1282 · the audio effects browser’s category footer names its two neighbours whole on every category page, on a 390 × 844 and a 440 × 956 phone and on a computer 1280 × 800 and 1440 × 900, in Dark, in Light and with the look off: each name inside its own box with no ellipsis, on one line or, when it does not fit, two, broken only at a space, the arrow on the line of its word and the count between them, and narrowed to 180 px the footer gives a name a second line rather than cutting it (CONTROL: today’s one line with its ellipsis put back on the narrowed footer with the look off at 1280 is flagged)', { item: '1282', budgetMs: 300000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, M = mvo1274, bad = [], was = await E.enter(), saved = FM.scene;
+    try {
+      const song = await hbAudScene([], 4);
+      const cats = (FM.audioFxRegistry.categories() || []).map(function (c) { return c.key; });
+      if (cats.length < 3) throw new Error('setup: the audio registry names ' + cats.length + ' categories');
+      for (const sz of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const where = E.who(lk) + ' at ' + sz[0] + ' × ' + sz[1];
+            let two = 0;
+            for (const key of cats) {
+              const v = await M.openCat(song, key);
+              footer1282(v, where + ', ' + key, bad);
+              two += narrow1282(v, where + ', ' + key, bad, '');
+            }
+            if (!two) bad.push(where + ': narrowed to 180 px no footer name took a second line, so no name that does not fit was read');
+            await M.shut();
+          }
+        });
+      }
+      /* CONTROL: today's one line with its ellipsis put back on the narrowed footer, with the look off at 1280, is flagged */
+      await atSize921(1280, 800, async function () {
+        await H.setLook(''); await sleep(150);
+        const m = [];
+        for (const key of cats) narrow1282(await M.openCat(song, key), 'the control, ' + key, m, 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;');
+        await M.shut();
+        if (!m.some(function (s) { return /ellipsis/.test(s); })) throw new Error('CONTROL: the one line ellipsis put back on the narrowed footer with the look off at 1280 reads ' + E.q(m.join(' · ') || 'whole') + ', so the reading cannot see a neighbour’s name cut');
+      });
+    } finally {
+      await M.shut();
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' miss(es): ' + bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* #1280 (hunt LOW; the logger's call, 4 Dec): the New row starts with its first card whole, inset like the grid below it. Read just
+     after the browser opens, inside the time a fresh row stands on its first card (FM._carouselOpenMs, #1346): the row still at its start, its
+     first card wholly inside the panel, starting where the category grid below it starts. */
+  function first1280(where, into) {
+    const root = document.getElementById('fx-browser'), row = root && root.querySelector('.fxb-featured'), card = row && row.querySelector(':scope > .fxb-card');
+    if (!card) { into.push(where + ': the browser drew no New card'); return; }
+    const pr = root.getBoundingClientRect(), inL = pr.left + root.clientLeft, cr = card.getBoundingClientRect();
+    const grid = root.querySelector('.fxb-cats > .fxb-banner'), gl = grid ? grid.getBoundingClientRect().left : NaN;
+    const nm = card.querySelector('.fxb-card-name'), name = editor1255.q(nm ? nm.textContent.trim() : '?');
+    if (!grid) into.push(where + ': the browser drew no category grid to line the row up with');
+    if (row.scrollLeft > 0.5) into.push(where + ': the row had already moved ' + row.scrollLeft.toFixed(1) + ' px just after the browser opened');
+    if (cr.left < inL - 0.5) into.push(where + ': the first card ' + name + ' starts at ' + cr.left.toFixed(1) + ', cut by the panel’s left edge at ' + inL.toFixed(1));
+    else if (grid && Math.abs(cr.left - gl) > 1) into.push(where + ': the first card ' + name + ' starts at ' + cr.left.toFixed(1) + ', not inset like the grid below it at ' + gl.toFixed(1));
+  }
+  test('1280 · the effects browser’s New row starts with its first card whole, inset like the category grid below it, just after the browser opens, on a 390 × 844 and a 440 × 956 phone and on a computer 1280 × 800 and 1440 × 900 (docked with the look off), in Dark, in Light and with the look off (CONTROL: the row moved 16 px, as its old first ticks moved it, cuts the first card at the panel’s edge and is flagged)', { item: '1280', budgetMs: 180000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), saved = FM.scene;
+    let sh = null;
+    try {
+      if (!(FM._carouselOpenMs > 600)) throw new Error('setup: a fresh New row stands ' + FM._carouselOpenMs + ' ms on its first card, too short to be read just after the browser opens');
+      sh = FM.makeLayer('shape', { name: 's1280', shape: 'rect', x: 540, y: 960, shapeW: 300, shapeH: 300, fill: '#c04070', start: 0, duration: 4 });
+      FM.scene.layers.push(sh); FM.selectLayer(sh.id); FM.refreshAll(); await sleep(150);
+      for (const sz of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const where = E.who(lk) + ' at ' + sz[0] + ' × ' + sz[1];
+            FM.fxBrowser.open(FM.layerById(FM.scene, sh.id)); await sleep(250);
+            try {
+              if (sz[0] > 700 && !lk && !document.querySelector('#fx-browser.fxb-in-inspector')) bad.push(where + ': the browser is not docked in the inspector, the layout his pictures showed');
+              first1280(where, bad);
+            } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(120); }
+          }
+        });
+      }
+      /* CONTROL: the row moved 16 px, where the old ticks had it 0.4 s after the open, cuts the first card at the panel's edge */
+      await atSize921(1280, 800, async function () {
+        await H.setLook(''); await sleep(150);
+        FM.fxBrowser.open(FM.layerById(FM.scene, sh.id)); await sleep(250);
+        try {
+          const row = document.querySelector('#fx-browser .fxb-featured');
+          if (!row) throw new Error('setup: with the look off at 1280 the browser drew no New row');
+          row.scrollLeft = 16; row._autoLeft = row.scrollLeft;
+          const m = []; first1280('the control', m);
+          row.scrollLeft = 0; row._autoLeft = 0;
+          if (!m.some(function (s) { return /cut by the panel|not inset like the grid/.test(s); })) throw new Error('CONTROL: the row moved 16 px with the look off at 1280 reads ' + E.q(m.join(' · ') || 'its first card whole') + ', so the reading cannot see a cut first card');
+        } finally { try { FM.fxBrowser.close(); } catch (e) {} await sleep(120); }
+      });
+    } finally {
+      try { FM.fxBrowser.close(); } catch (e) {}
+      if (sh) { const i = FM.scene.layers.indexOf(sh); if (i >= 0) FM.scene.layers.splice(i, 1); }
+      FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' miss(es): ' + bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* #1288 (hunt MEDIUM; the logger's call, 5 Dec): under the look on a computer with nothing chosen, the picture never lies under the
+     ADD card. At 1280 × 800 and 1440 × 900, in Dark and in Light, with a 16:9 and a 9:16 project: the picture's box (#preview)
+     against the card's (#inspector-panel while it holds the A2r menu). A 16:9 picture, which the card reaches when it is centred in
+     the whole stage, is centred in the room right of the card's column; a 9:16 one, which it does not reach, stays centred in the
+     whole stage. */
+  test('1288 · under the new look on a computer 1280 × 800 and 1440 × 900, in Dark and in Light, with nothing chosen the picture never lies under the ADD card: a 16:9 picture is centred in the room right of the card’s column and a 9:16 one stays centred in the whole stage, and the room is read from the stage’s laid out box, the same with #main moved as a slide moves it (CONTROL: with the look off the stage gives no room up, and the room taken away puts the 16:9 picture under the card and is flagged)', { item: '1288', budgetMs: 150000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter();
+    const P0 = { w: FM.scene.project.width, h: FM.scene.project.height }, vp = FM.viewport;
+    const boxes = function () {
+      const pv = document.getElementById('preview'), st = document.getElementById('stage'), p = document.getElementById('inspector-panel');
+      if (!pv || !st || !p) throw new Error('setup: the editor has no #preview, #stage or #inspector-panel');
+      return { pic: pv.getBoundingClientRect(), stage: st.getBoundingClientRect(), card: p.getBoundingClientRect(), a2r: !!p.querySelector(':scope > #inspector > .addmenu--a2r') };
+    };
+    const over = function (a, b) { return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5; };
+    const judge = function (who, wide, into) {
+      const b = boxes(), cx = (b.pic.left + b.pic.right) / 2;
+      if (!b.a2r) { into.push(who + 'the ADD card is not up'); return; }
+      if (over(b.pic, b.card)) into.push(who + 'the picture at ' + H.px(b.pic) + ' lies under the ADD card at ' + H.px(b.card));
+      const want = wide ? (b.card.right + b.stage.right) / 2 : (b.stage.left + b.stage.right) / 2;
+      if (Math.abs(cx - want) > 1.5) into.push(who + 'the picture’s middle is at ' + cx.toFixed(1) + ', not ' + want.toFixed(1) + (wide ? ', the middle of the room right of the card' : ', the middle of the whole stage'));
+    };
+    const project = async function (w, h) { FM.scene.project.width = w; FM.scene.project.height = h; try { FM.resizeCanvas(); } catch (e) {} if (vp && vp.reset) vp.reset(); await sleep(300); };
+    try {
+      for (const sz of [[1280, 800], [1440, 900]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          /* CONTROL 1 · the look off: the stage gives nothing up */
+          await H.setLook(''); await sleep(150);
+          FM.selectMode = false; FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(300);
+          await project(1920, 1080);
+          if (document.body.classList.contains('a2r-room') || (FM.a2rRoom && FM.a2rRoom.room())) bad.push('with the look off at ' + sz[0] + ' × ' + sz[1] + ': the stage gives ' + (FM.a2rRoom ? FM.a2rRoom.room() : '?') + ' px up on its left');
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.selectLayer(null); FM.refreshAll(); await sleep(300);
+            for (const pr of [[1920, 1080], [1080, 1920]]) {
+              await project(pr[0], pr[1]);
+              const who = E.who(lk) + ' at ' + sz[0] + ' × ' + sz[1] + ' with a ' + pr[0] + ' × ' + pr[1] + ' project: ';
+              judge(who, pr[0] > pr[1], bad);
+              /* CONTROL 2 · the room taken away (today's stage) puts the 16:9 picture under the card, and the reading flags it */
+              if (pr[0] > pr[1] && lk === 'cutline') {
+                document.body.classList.remove('a2r-room');
+                try {
+                  const m = []; judge('', true, m);
+                  if (!m.some(function (s) { return /lies under the ADD card/.test(s); })) bad.push(who + 'CONTROL: with the room taken away the picture reads ' + E.q(m.join(' · ') || 'clear of the card') + ', so the reading cannot see it under the card');
+                } finally { if (FM.a2rRoom) FM.a2rRoom.now(); await sleep(150); }
+                /* the room is read from the stage's laid out box: a transform on #main (a slide on its way, which moves the drawn box and
+                   not the layout) leaves it as it is. #main moved 120 px by hand, no slide played; the room decided again must not move */
+                const main = document.getElementById('main'), t0 = main ? main.style.transform : '', r0 = FM.a2rRoom ? FM.a2rRoom.room() : -1;
+                if (!main || !(r0 > 0)) bad.push(who + 'setup: no #main, or no room (' + r0 + ' px) to read under a transform');
+                else {
+                  main.style.transform = 'translateX(120px)';
+                  try { FM.a2rRoom.now(); const r1 = FM.a2rRoom.room(); if (r1 !== r0) bad.push(who + 'with #main moved 120 px, as a slide moves it, the room became ' + r1 + ' px, not ' + r0 + ' px'); }
+                  finally { main.style.transform = t0; FM.a2rRoom.now(); await sleep(150); }
+                }
+              }
+            }
+          }
+        });
+      }
+    } finally {
+      FM.scene.project.width = P0.w; FM.scene.project.height = P0.h; try { FM.resizeCanvas(); } catch (e) {}
+      if (vp && vp.reset) vp.reset();
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' miss(es): ' + bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* #1285 (hunt LOW; the logger's call, 7 Dec: follow the board): the effects panel on a computer is the B4r board's width, a third of
+     the window (32 %) up to its 460, never narrower than the shared column the ADD card and the inspector's card keep (300 to 400).
+     Opened over a chosen layer (the inspector's full height card, the shared column wide) the stage slides by the room it really
+     loses, half of the panel less the card, and the timeline lies beside the panel; where the panel is no wider than the card (701 to
+     937 px) the stage loses nothing and the panel still slides in, the stage's part none (b4rSlideSame). Read at 900 × 800, 1280 × 800,
+     1440 × 900 and 1920 × 1080 (where the 460 cap holds), in Dark and in Light. The board's width is written here from the board, not
+     read from b4r1255.panelW, which the other B4r tests share and which this test holds to it. */
+  test('1285 · under the new look on a computer 900 × 800, 1280 × 800, 1440 × 900 and 1920 × 1080, in Dark and in Light, the effects browser is the B4r board’s width, a third of the window up to 460 and never narrower than the shared column (300 at 900, 409.6 at 1280, 460 at 1440 and 1920), and opened over a chosen layer the panel slides in, the stage by the room it really loses (half of the panel less the card, none at 900) with the timeline beside the panel (CONTROL: with the look off the docked browser moves nothing, and the old clamp(380px, 32vw, 460px) put back at 900 is flagged)', { item: '1285', budgetMs: 240000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, B = b4r1255, bad = [], was = await E.enter(), o = { layer: null };
+    const tlLeft = function () { const t = document.getElementById('timeline-panel'); return t ? t.getBoundingClientRect().left : NaN; };
+    const col = function (vw) { return Math.min(400, Math.max(300, 85 + 0.21875 * vw)); };
+    const board = function (vw) { return Math.min(460, Math.max(0.32 * vw, col(vw))); };
+    /* opened as a click opens it; MO1's slide is read on its first frames (the panel's and the stage's, by their ids), then finished */
+    const slides = function () { const all = document.getAnimations ? document.getAnimations() : []; return { panel: all.filter(function (a) { return a.id === 'fxb-mo1-panel'; })[0], stage: all.filter(function (a) { return a.id === 'fxb-mo1-stage'; })[0] }; };
+    const openFx = async function () { FM.fxBrowser.open(FM.layerById(FM.scene, o.layer.id)); await sleep(40); o.slid = slides(); if (FM.fxB4r) FM.fxB4r.settle(); await sleep(500); };
+    const shutFx = async function () { try { FM.fxBrowser.close(); } catch (e) {} await sleep(300); };
+    try {
+      o.layer = hb2Layer('Column probe 1285', 0, 4);
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      if ([900, 1280, 1440, 1920].some(function (v) { return Math.abs(B.panelW(v) - board(v)) > 0.01; })) bad.push('b4r1255.panelW, the width the other B4r tests read, is ' + [900, 1280, 1440, 1920].map(function (v) { return B.panelW(v).toFixed(1); }).join(', ') + ' at 900, 1280, 1440 and 1920, not the board’s ' + [900, 1280, 1440, 1920].map(function (v) { return board(v).toFixed(1); }).join(', '));
+      for (const sz of [[900, 800], [1280, 800], [1440, 900], [1920, 1080]]) {
+        await atSize921(sz[0], sz[1], async function () {
+          const vw = document.documentElement.clientWidth, W = col(vw), FX = board(vw), at = ' at ' + sz[0] + ' × ' + sz[1];
+          /* CONTROL 1 · the look off: the docked browser lies over the inspector and moves nothing */
+          await H.setLook(''); await sleep(150);
+          FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(300);
+          const a0 = tlLeft(); await openFx(); const a1 = tlLeft(); await shutFx();
+          if (!(Math.abs(a1 - a0) <= 1)) bad.push('with the look off' + at + ': opening the docked browser moved the timeline from ' + a0.toFixed(1) + ' to ' + a1.toFixed(1));
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            FM.selectLayer(null); FM.refreshAll(); await sleep(150); FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(300);
+            if (FM.inspector && FM.inspector._full && FM.inspector._full.settle) FM.inspector._full.settle();
+            const who = E.who(lk) + at + ': ', t0 = tlLeft();
+            await openFx();
+            try {
+              const root = document.getElementById('fx-browser'), p = root.getBoundingClientRect(), t1 = tlLeft();
+              if (!document.body.classList.contains('fxb-b4r-open')) bad.push(who + 'the browser is not the B4r panel');
+              if (Math.abs(p.width - FX) > 1.5) bad.push(who + 'the panel is ' + p.width.toFixed(1) + ' px wide, not the board’s ' + FX.toFixed(1) + ' (the shared column is ' + W.toFixed(1) + ')');
+              if (!(Math.abs(t1 - p.right) <= 1)) bad.push(who + 'the timeline starts at ' + t1.toFixed(1) + ', not beside the panel ending at ' + p.right.toFixed(1));
+              if (!(Math.abs((t1 - t0) - (FX - W)) <= 1.5)) bad.push(who + 'opening the browser over the card moved the timeline ' + (t1 - t0).toFixed(1) + ' px, not the ' + (FX - W).toFixed(1) + ' px the panel is wider than the card');
+              /* MO1: the panel slides in on the left, and the stage's part is half the room it really loses (none where the panel is the card's width) */
+              const st = o.slid && o.slid.stage, k = st && st.effect && st.effect.getKeyframes ? String(st.effect.getKeyframes()[0].transform || '') : '';
+              const mk = /^translateX\((-?[\d.]+)px\)$/.exec(k), want = -(FX - W) / 2;
+              if (!(o.slid && o.slid.panel)) bad.push(who + 'the panel did not slide in on the left (MO1) as it opened over the card');
+              else if (!mk || Math.abs(parseFloat(mk[1]) - want) > 1.5) bad.push(who + 'the stage’s part of the slide is ' + (st ? E.q(k) : 'missing') + ', not half the room it really loses, ' + want.toFixed(1) + ' px');
+              /* CONTROL 2 · today's clamp(380px, 32vw, 460px) put back where it differs from the board (at 900: 380, not 300) is flagged */
+              if (lk === 'cutline' && sz[0] === 900) {
+                document.body.style.setProperty('--fxb-w', 'clamp(380px, 32vw, 460px)');
+                try {
+                  const p2 = root.getBoundingClientRect();
+                  if (!(Math.abs(p2.width - FX) > 1.5)) bad.push(who + 'CONTROL: the old clamp(380px, 32vw, 460px) put back reads ' + p2.width.toFixed(1) + ' px wide, so the reading cannot tell it from the board’s ' + FX.toFixed(1));
+                } finally { document.body.style.removeProperty('--fxb-w'); }
+              }
+            } finally { await shutFx(); }
+          }
+        });
+      }
+    } finally {
+      try { FM.fxBrowser.close(); } catch (e) {}
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' miss(es): ' + bad.join(' · '));
+    } finally { _isoK.put(); }
+  });
+
+  /* #1304 (his rule 16): no em or en dash in any word the app shows, look on or off. The sweep reworded every one in js/*.js and
+     index.html except the lines a Simple release wrote (a Simple window's) and the exporter's own warnings (#1294 first). This walks
+     what the main surfaces show for one: Home's projects, and the Full editor with a shape chosen (its bars, its inspector, its
+     timeline), on a 390 x 844 and a 440 x 956 phone and a 1280 x 800 and a 1440 x 900 computer, with the look off and on in Dark and
+     in Light. Words are each visible
+     text node and the title, aria-label, placeholder and alt of each visible element. A project's or a layer's own name is his, not
+     the app's. KEPT1304 is what a Simple release wrote and a Simple window rewords; anything else fails.
+     CONTROL: an old line put back, in a visible button's title and as a toast, is found. */
+  const KEPT1304 = ['Animate this property — adds a keyframe at the playhead',
+    'Opacity easing curve — add a keyframe (◆) first, then this shapes how it moves between them'];
+  function dashes1304(root) {
+    const D = /[—–]/, out = [], own = [];
+    try { (FM.projects.list() || []).forEach(function (p) { if (p && p.name) own.push(String(p.name).trim()); }); } catch (e) {}
+    try { FM.scene.layers.forEach(function (l) { if (l.name) own.push(String(l.name).trim()); if (typeof l.text === 'string') own.push(l.text.trim()); }); } catch (e) {}
+    try { if (FM.scene.project && FM.scene.project.name) own.push(String(FM.scene.project.name).trim()); } catch (e) {}
+    const his = function (s) { s = s.trim(); return own.some(function (n) { return n && (n === s || (D.test(n) && s.indexOf(n) >= 0)); }); };
+    const kept = function (s) { return KEPT1304.some(function (k) { return s.indexOf(k) >= 0; }); };
+    const seen = function (el) {
+      if (!el || !el.getClientRects || !el.getClientRects().length) return false;
+      const cs = getComputedStyle(el); return cs.visibility !== 'hidden' && cs.display !== 'none';
+    };
+    const where = function (el) { return el.id ? '#' + el.id : el.tagName.toLowerCase() + (typeof el.className === 'string' && el.className ? '.' + el.className.trim().split(/\s+/)[0] : ''); };
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+    for (let n = tw.currentNode; n; n = tw.nextNode()) {
+      if (n.nodeType === 3) {
+        const v = n.nodeValue || '';
+        if (D.test(v) && seen(n.parentElement) && !his(v) && !kept(v)) out.push(where(n.parentElement) + ' says “' + v.trim().slice(0, 90) + '”');
+        continue;
+      }
+      if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|NOSCRIPT)$/.test(n.tagName)) continue;
+      ['title', 'aria-label', 'placeholder', 'alt'].forEach(function (a) {
+        const v = n.getAttribute(a);
+        if (v && D.test(v) && seen(n) && !his(v) && !kept(v)) out.push(where(n) + ' ' + a + ' “' + v.trim().slice(0, 90) + '”');
+      });
+    }
+    return out;
+  }
+  test('1304 · no em or en dash in the words Home and the Full editor show, with the look off and on in Dark and in Light, on a 390 × 844 and a 440 × 956 phone and a 1280 × 800 and a 1440 × 900 computer (CONTROL: an old line put back in a button’s title and as a toast is found)', { item: '1304', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), o = { layer: null };
+    try {
+      o.layer = hb2Layer('Dash probe 1304', 0, 4);
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const size of [[390, 844], [440, 956], [1280, 800], [1440, 900]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            const at = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', ';
+            await H.setLook(lk);
+            await H.open(); FM.home.showTab('projects'); await sleep(300);
+            dashes1304(document.body).forEach(function (s) { bad.push(at + 'Home: ' + s); });
+            FM.home.close(); await sleep(450);
+            FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(400);
+            dashes1304(document.body).forEach(function (s) { bad.push(at + 'the editor: ' + s); });
+            FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(150);
+          }
+        });
+      }
+      /* CONTROL · an old line put back: in the first visible button's title, and as a toast */
+      await atSize921(390, 844, async function () {
+        await H.setLook('');
+        FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(300);
+        const btn = Array.from(document.querySelectorAll('button[title]')).filter(function (b) { return b.getClientRects().length > 0 && getComputedStyle(b).visibility !== 'hidden'; })[0];
+        if (!btn) throw new Error('CONTROL: no visible button with a title to put the old line in');
+        const t0 = btn.getAttribute('title');
+        let found = [];
+        btn.setAttribute('title', 'Masking group — the top layer clips the rest');
+        try { found = dashes1304(document.body); } finally { btn.setAttribute('title', t0); }
+        if (!found.some(function (s) { return s.indexOf('Masking group') >= 0; })) throw new Error('CONTROL: the old title put back on a visible button was not found (' + found.length + ' found)');
+        FM.toast('Copied — paste it to me', 900); await sleep(150);
+        const found2 = dashes1304(document.body);
+        await sleep(1100);
+        if (!found2.some(function (s) { return s.indexOf('paste it to me') >= 0; })) throw new Error('CONTROL: the old toast put back was not found (' + found2.length + ' found)');
+      });
+    } finally {
+      try { const i = FM.scene.layers.findIndex(function (l) { return o.layer && l.id === o.layer.id; }); if (i >= 0) FM.scene.layers.splice(i, 1); } catch (e) {}
+      try { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); } catch (e) {}
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.length + ' dash(es) on screen: ' + bad.slice(0, 8).join(' · '));
+  });
+
+  /* #1304, the logger's call (revised): a step the AI chat's build skipped carries NO mark, and its row says skipped once, through
+     rowMeta: it reads Captions · skipped. Not a dash, not the waiting dot (an empty mark used to fall back to it), and not the word
+     twice (Skipped Captions · skipped reads like a name). rowMeta's words share the row's one text node with the label, and no rule
+     cuts a row (.aic-note wraps, at 390 and on a computer, with the look off and on), so they always show and the mark never needs
+     the word. Driven through the chat's own build door (the dry run answers make a 6 second product reel with build_scene, as test
+     1243 F2 drives it) with the scene builder stubbed to report one skipped step and one done step.
+     CONTROL: the waiting dot, the word twice and the old en dash each fail the judge. */
+  test('1304 · a build step the AI chat skipped reads its name then skipped once, with no mark, no dash and no waiting dot (CONTROL: the waiting dot, the word twice and the old en dash fail the judge)', { item: '1304', budgetMs: 60000 }, async function () {
+    const realGen = FM.ai.generateScene, genDesc = Object.getOwnPropertyDescriptor(FM.ai, 'generateScene'), dry0 = FM.ai.DRY_RUN;
+    const wasOpen = FM.home.isOpen();
+    const judge = function (t) {
+      t = String(t || '').trim();
+      if (/^·/.test(t)) return 'it leads with the waiting dot';
+      if (/[—–]/.test(t)) return 'it carries a dash';
+      const n = (t.match(/skipped/gi) || []).length;
+      if (n !== 1) return 'it says skipped ' + n + ' times';
+      return /^Captions · skipped$/.test(t) ? '' : 'it does not read Captions · skipped';
+    };
+    let got = null;
+    try {
+      if (!judge('· Captions · skipped')) throw new Error('CONTROL: the waiting dot passes the judge');
+      if (!judge('Skipped Captions · skipped')) throw new Error('CONTROL: the word twice passes the judge');
+      if (!judge('– Captions · skipped')) throw new Error('CONTROL: the old row, an en dash for its mark, passes the judge');
+      if (wasOpen) { FM.home.close(); await sleep(300); }
+      FM.ai.DRY_RUN = true;
+      FM.ai.generateScene = function (prompt, chips, opts) {
+        const s = opts && opts.sink;
+        if (s) { s.reset(); s.row('t1304a', 'Captions', 'skipped', 0, ''); s.row('t1304b', 'Title', 'done', 2, ''); s.done({ layersAdded: 0 }); }
+        return Promise.resolve({});
+      };
+      FM.aiChat.reset(); FM.aiChat.show(); await sleep(150);
+      const input = attached(document.querySelector('#ai-chat .aic-input'), 'the Ask & edit composer');
+      input.value = 'make a 6 second product reel'; await FM.aiChat.send();
+      for (let i = 0; i < 100 && !document.querySelector('#ai-chat .aic-row-skipped'); i++) await sleep(30);
+      const row = document.querySelector('#ai-chat .aic-row-skipped');
+      if (!row) throw new Error('setup: the stubbed build drew no skipped row in the chat, so there is nothing to read');
+      got = row.textContent;
+      const done = document.querySelector('#ai-chat .aic-row-done');
+      if (!done || !/^✓ Title/.test(done.textContent.trim())) throw new Error('CONTROL: the done row beside it does not read with its tick (' + (done ? done.textContent : 'no row') + ')');
+    } finally {
+      if (genDesc) Object.defineProperty(FM.ai, 'generateScene', genDesc); else FM.ai.generateScene = realGen;
+      FM.ai.DRY_RUN = dry0;
+      try { FM.aiChat.reset(); FM.aiChat.hide(); } catch (e) {}
+      if (wasOpen && !FM.home.isOpen()) { FM.home.open(); await sleep(400); }
+    }
+    const why = judge(got);
+    if (why) throw new Error('the skipped step reads “' + got + '”: ' + why);
+  });
+
+  /* ═══ THE NEW LOOK'S PANELS WHERE TWO MEET, AND WHERE THE WINDOW IS TURNED (12 Dec, a second reader of v18.83's pieces) ═══
+   * Each of these was right alone. Export rose under the sound pads on a phone; Settings, Share live and Join read the width once, as they opened, so a phone turned on its
+   * side or a window made narrow left a page with no way back, or a foot off the screen; the cross of a phone's Settings page opened the cog again; a crop box drawn from
+   * an edge outwards became nothing. `turned` is the window at another size with what is up left up. */
+  const meet1255 = {
+    rest: async function () {
+      await sleep(120); document.getAnimations().forEach(function (a) { try { a.finish(); } catch (e) {} });
+      if (FM.inspector._full && FM.inspector._full.settle) FM.inspector._full.settle(); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await sleep(120);
+    },
+    /* until FN says so, for at most a second: the page hears of a new width in a rendering step */
+    until: async function (fn) { for (let i = 0; i < 20 && !fn(); i++) await sleep(50); await sleep(60); },
+    by: function (id) { return document.getElementById(id); },
+  };
+
+  test('1255 · Export over a browser that is open, under the new look in the Full editor: on a 390 × 844 phone the sound pads go and nothing lies over the export sheet, and at 1280 × 800 the shapes, the effects, the audio effects and the pads at the left go and the app ends where the export panel begins, no key of the play row over another (CONTROL: the far keys back on the row’s own line)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, T = tools1255, M = mxd1255, by = meet1255.by, rest = meet1255.rest, bad = [], was = await E.enter(), keep = M.el('exp-format').value, o = { L: null, song: null };
+    const doors = [
+      ['the sound pads', function () { FM.sfx.open(); }, function () { return !!by('msx-sheet'); }],
+      ['the shapes', function () { FM.elementsBrowser.open(); }, function () { return T.vis(by('el-browser')); }],
+      ['the effects', function () { FM.fxBrowser.open(FM.layerById(FM.scene, o.L.id)); }, function () { return T.vis(by('fx-browser')); }],
+      ['the audio effects', function () { FM.audioFxBrowser.open(FM.layerById(FM.scene, o.song.id)); }, function () { return T.vis(by('afx-browser')); }],
+    ];
+    /* what lies over the export card, asked at nine points of it */
+    const over = function () {
+      const d = by('export-dialog'), r = T.rect(d.querySelector('.xa-card')), hit = [];
+      [0.1, 0.5, 0.9].forEach(function (x) { [0.1, 0.5, 0.9].forEach(function (y) {
+        const e = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+        if (!e || !d.contains(e)) hit.push(e ? (e.id || e.className || e.tagName) : 'nothing');
+      }); });
+      return hit;
+    };
+    /* the play row on a computer: no key of it lies over another */
+    const clash = function () {
+      const k = Array.from(by('transport').querySelectorAll('button, #time-readout')).filter(T.vis).map(function (n) { return [n, n.getBoundingClientRect()]; }).filter(function (x) { return x[1].width > 4 && x[1].height > 4; });
+      for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) {
+        const a = k[i], b = k[j];
+        if (a[0].contains(b[0]) || b[0].contains(a[0])) continue;
+        if (Math.min(a[1].right, b[1].right) - Math.max(a[1].left, b[1].left) > 3 && Math.min(a[1].bottom, b[1].bottom) - Math.max(a[1].top, b[1].top) > 3) return (b[0].id || b[0].className) + ' lies over ' + (a[0].id || a[0].className);
+      }
+      return '';
+    };
+    const run = async function (who, list) {
+      for (const d of list) {
+        FM.selectLayer((d[0] === 'the audio effects' ? o.song : o.L).id); FM.refreshAll(); await rest();
+        d[1](); await rest();
+        if (!d[2]()) throw new Error('setup: ' + who + d[0] + ' did not open');
+        await M.open(); await rest();
+        const r = T.rect(by('export-dialog').querySelector('.xa-card')), a = T.rect(by('app')), h = over();
+        if (d[2]()) bad.push(who + 'Export opened with ' + d[0] + ' still up');
+        if (h.length) bad.push(who + 'with ' + d[0] + ' open, Export is under ' + h[0] + ' at ' + h.length + ' of nine points');
+        if (T.desk() && (a.left < -1 || a.right > r.left + 1)) bad.push(who + 'after ' + d[0] + ' the app is at ' + T.px(a) + ' and the export panel at ' + T.px(r));
+        const over2 = T.desk() ? clash() : '';
+        if (over2) bad.push(who + 'after ' + d[0] + ', in the play row ' + over2);
+        if (T.desk() && d[0] === 'the shapes') {
+          const tr = by('transport'); tr.classList.remove('t-band'); const seen = clash(); if (FM.pcTransportRoom) FM.pcTransportRoom();
+          if (!seen) throw new Error('CONTROL: with the far keys back on the play row’s own line nothing lies over anything');
+        }
+        await M.shut(); FM.sfx.close(); FM.elementsBrowser.close(); FM.fxBrowser.close(); FM.audioFxBrowser.close(); await rest();
+      }
+    };
+    try {
+      o.L = ai2T.layer(); o.song = aud1255.beatLayer('Export beats 1255');
+      if (FM.scene.layers.indexOf(o.song) < 0) FM.scene.layers.push(o.song);
+      FM.time = 1; FM.refreshAll();
+      await home1255.setLook('cutline'); await sleep(150);
+      await atSize921(390, 844, async function () { await run('on a phone ', doors.slice(0, 1)); });
+      await atSize921(1280, 800, async function () { await run('at 1280 ', doors); });
+    } finally {
+      await M.shut(); try { FM.sfx.close(); FM.elementsBrowser.close(); FM.fxBrowser.close(); FM.audioFxBrowser.close(); } catch (e) {}
+      M.format(keep);
+      if (o.song) { FM.scene.layers = FM.scene.layers.filter(function (l) { return l.id !== o.song.id; }); try { FM.media.remove(o.song.id); } catch (e) {} }
+      if (o.L) ai2T.drop(o.L); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 COG2 · Settings keeps its page when the window is turned across 700 px, under the new look: from 900 px to 420 the open page stands alone with its back to Settings, from 420 to 900 the index and This project stand side by side, and the way back to the cog stays', { item: '1255', budgetMs: 60000 }, async function () {
+    const E = editor1255, C2 = cog2, bad = [], was = await E.enter();
+    const $ = function (s) { const p = document.querySelector('.set-panel'); return p ? p.querySelector(s) : null; };
+    const shown = function () { return Array.from(document.querySelectorAll('.set-panel .set-ixpages > .set-ixpage')).filter(C2.seen).map(function (p) { return p.dataset.ix; }); };
+    const phone = async function (who, at) {
+      await meet1255.until(function () { const p = document.querySelector('.set-panel'); return !!p && !p.classList.contains('set-ix-wide'); });
+      if (!$('.set-ix')) { bad.push(who + 'Settings is gone'); return; }
+      const up = shown();
+      if (at ? (up.join() !== at || C2.seen($('.set-ix')) || !C2.seen($('.set-ixback'))) : (up.length || !C2.seen($('.set-ix')))) bad.push(who + 'a phone has ' + (C2.seen($('.set-ix')) ? 'the index, ' : '') + 'the page ' + (up.join() || 'none') + (C2.seen($('.set-ixback')) ? '' : ', no back to Settings') + ', not ' + (at ? 'the ' + at + ' page alone with its back' : 'the index alone'));
+    };
+    const desk = async function (who, at) {
+      await meet1255.until(function () { const p = document.querySelector('.set-panel'); return !!p && p.classList.contains('set-ix-wide'); });
+      if (!$('.set-ix')) { bad.push(who + 'Settings is gone'); return; }
+      const up = shown(), ix = $('.set-ix').getBoundingClientRect(), pg = up.length ? $('.set-ixpage[data-ix="' + up[0] + '"]').getBoundingClientRect() : null, on = $('.set-ixrow[aria-current]');
+      if (up.join() !== at || !C2.seen($('.set-ix')) || !pg || pg.left < ix.right - 1 || !on || on.dataset.ix !== at) bad.push(who + 'a computer has the page ' + (up.join() || 'none') + ' beside the index, its row ' + (on ? on.dataset.ix : 'none') + ', not ' + at);
+    };
+    try {
+      await home1255.setLook('cutline'); await sleep(150);
+      await atSize921(900, 800, async function () {
+        FM.settings.open({ fromCog: true }); await sleep(420);
+        const row = $('.set-ixrow[data-ix="editing"]'); if (!row) throw new Error('setup: Settings has no Editing row');
+        row.click(); await sleep(200);
+        await desk('opened at 900: ', 'editing');
+        await atSize921(420, 800, async function () {
+          await phone('900 to 420: ', 'editing');
+          const b = $('.set-ixback'); if (b) { b.click(); await sleep(200); }
+          await phone('back on the phone: ', '');
+          if (!$('.set-close.set-back')) bad.push('turned, the way back to the cog is gone from Settings');
+        });
+        await desk('420 to 900: ', 'project');
+      });
+      await C2.shut();
+      await atSize921(420, 800, async function () {
+        FM.settings.open(); await sleep(420);
+        await phone('opened at 420: ', '');
+        await atSize921(900, 800, async function () { await desk('opened at 420, then 900: ', 'project'); });
+      });
+    } finally { await C2.shut(); await C2.cogShut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 COG2 · on a 390 × 844 phone under the new look the cross of a Settings page closes Settings and no cog opens after it, though the cog opened it, and the arrow on the index still goes back to the cog', { item: '1255', budgetMs: 60000 }, async function () {
+    const E = editor1255, C2 = cog2, bad = [], was = await E.enter();
+    const cog = function () { const d = document.getElementById('canvas-dialog'); return !!d && !d.classList.contains('hidden'); };
+    try {
+      await home1255.setLook('cutline'); await sleep(150);
+      await atSize921(390, 844, async function () {
+        FM.settings.open({ fromCog: true }); await sleep(420);
+        const x = document.querySelector('.set-panel .set-close');
+        if (!x || x.getAttribute('aria-label') !== 'Back to the settings cog') throw new Error('setup: Settings opened from the cog has no way back to it');
+        document.querySelector('.set-panel .set-ixrow[data-ix="look"]').click(); await sleep(350);
+        if (x.getAttribute('aria-label') !== 'Close settings') throw new Error('setup: the page’s cross is named ' + x.getAttribute('aria-label'));
+        x.click(); await sleep(700);
+        if (FM.settings.isOpen()) bad.push('the cross of the page left Settings open');
+        if (cog()) bad.push('the cross of the page closed Settings and the cog opened after it');
+        await C2.shut(); await C2.cogShut();
+        FM.settings.open({ fromCog: true }); await sleep(420);
+        document.querySelector('.set-panel .set-close').click(); await sleep(700);
+        if (FM.settings.isOpen() || !cog()) bad.push('CONTROL: the arrow on the index did not go back to the cog');
+      });
+    } finally { await C2.shut(); await C2.cogShut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 TL1 · TC2 · a new crop box drawn from an edge of the picture outwards, or from past it, is a small box inside the picture and never nothing, with Free, 1:1 and 16:9 chosen, and Done keeps it', { item: '1255', budgetMs: 60000 }, async function () {
+    const E = editor1255, T = tools1255, bad = [], was = await E.enter(), P = FM.scene.project, pc = { layer: null };
+    const ov = function () { return document.getElementById('crop-overlay'); };
+    const tile = function (n) { return Array.from(document.querySelectorAll('#crop-bar .n-tc-sh > button')).filter(function (x) { return x.getAttribute('aria-label') === n; })[0]; };
+    const at = function (u, v) {   // a place on the picture, or past its edge, in the window
+      const L = FM.layerById(FM.scene, pc.layer.id), p = FM.layerUVToCanvas(L, u, v, 400, 300), o = FM.projectToOverlay(document.getElementById('preview'), p.x, p.y), r = ov().getBoundingClientRect();
+      return [r.left + o.x, r.top + o.y];
+    };
+    const inside = function (R) { return !!R && R.w >= 15.9 && R.h >= 15.9 && R.x >= -0.01 && R.y >= -0.01 && R.x + R.w <= 400.01 && R.y + R.h <= 300.01; };
+    const say = function (R) { return R ? Math.round(R.x) + ',' + Math.round(R.y) + ' ' + Math.round(R.w) + ' × ' + Math.round(R.h) : 'none'; };
+    /* a press that lands on a handle or in the box is another gesture: the box is first made small, by its bottom right corner */
+    const small = async function (n) {
+      const R = FM.cropTool._rect(), a = at((R.x + R.w) / 400, (R.y + R.h) / 300), b = at((R.x + 60) / 400, (R.y + 60) / 300);
+      if (!T.drag(a[0], a[1], b[0], b[1], ov())) throw new Error('setup: the box has no corner to take hold of');
+      await sleep(40);
+      const S = FM.cropTool._rect();
+      if (!(S.w <= 100 && S.h <= 75)) throw new Error('setup: ' + n + ': the box was not made small (' + say(S) + ')');
+      return S;
+    };
+    /* from, to: past the right edge, past the foot, past the corner, and from just inside the right edge, the last a few pixels long */
+    const drags = [['the right edge', [1.06, 0.5], [1.16, 0.6]], ['the foot', [0.5, 1.08], [0.6, 1.2]], ['the bottom right corner', [1.06, 1.08], [1.16, 1.2]], ['a place 2 px in from the right edge', [0.995, 0.5], [1.1, 0.52]], ['a place 20 px in from the right edge', [0.95, 0.5], [0.96, 0.505]]];
+    try {
+      pc.layer = FM.makeLayer('image', { name: 'Crop edge probe 1255', x: P.width / 2, y: P.height / 2, start: 0, duration: 4 });
+      pc.layer.transform.scale = P.width * 0.5 / 400;   // half the canvas wide: there is canvas to press past every edge
+      FM.media.set(pc.layer.id, { kind: 'image', el: document.createElement('canvas'), width: 400, height: 300, duration: 0 });
+      FM.scene.layers.push(pc.layer); FM.time = 1; FM.refreshAll();
+      await home1255.setLook('cutline'); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        await T.choose(pc.layer, 'element');
+        FM.cropTool.start(pc.layer.id); await T.settle();
+        for (const n of ['Free', '1:1', '16:9']) {
+          if (!tile(n)) throw new Error('setup: the crop has no ' + n);
+          for (const d of drags) {
+            T.tap(T.mid(document.querySelector('#crop-bar .cb-reset')), document.getElementById('crop-bar')); await sleep(40);
+            if (n !== 'Free') { T.tap(T.mid(tile(n)), document.getElementById('crop-bar')); await sleep(40); }
+            const a = at(d[1][0], d[1][1]), b = at(d[2][0], d[2][1]), S = await small(n);
+            if (!T.drag(a[0], a[1], b[0], b[1], ov())) throw new Error('setup: ' + d[0] + ' is not on the picture’s canvas');
+            await sleep(40);
+            const R = FM.cropTool._rect();
+            if (T.near(R.x, S.x, 0.5) && T.near(R.y, S.y, 0.5) && T.near(R.w, S.w, 0.5)) throw new Error('setup: the drag from ' + d[0] + ' drew no new box');
+            if (!inside(R)) bad.push(n + ': a box drawn from ' + d[0] + ' outwards is ' + say(R) + ' on a 400 × 300 picture');
+          }
+        }
+        /* kept by Done, and the control: the same drag the other way draws the box it always drew */
+        T.tap(T.mid(document.querySelector('#crop-bar .cb-done')), document.getElementById('crop-bar')); await sleep(200);
+        const c = FM.cropOf(FM.layerById(FM.scene, pc.layer.id), FM.time);
+        if (!c || c.full || !inside(c)) bad.push('Done kept ' + say(c));
+        delete FM.layerById(FM.scene, pc.layer.id).crop; FM.cropTool.start(pc.layer.id); await T.settle();
+        await small('the whole picture');
+        const p0 = at(1.06, 0.5), p1 = at(0.75, 0.25); T.drag(p0[0], p0[1], p1[0], p1[1], ov()); await sleep(40);
+        const R = FM.cropTool._rect();
+        if (!T.near(R.x, 300, 2) || !T.near(R.y, 75, 2) || !T.near(R.w, 100, 2) || !T.near(R.h, 75, 2)) bad.push('CONTROL: a box drawn inwards from the right edge is ' + say(R) + ', not 300,75 100 × 75');
+      });
+    } finally {
+      try { FM.cropTool.stop(); } catch (e) {}
+      if (pc.layer) { FM.scene.layers = FM.scene.layers.filter(function (l) { return l.id !== pc.layer.id; }); FM.media.remove(pc.layer.id); }
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 SHR2 · Share live while live, under the new look in the Full editor: at 701, 720 and 760 px wide its foot stays in its own column clear of the Work with friends switch, and turned from 900 px to 390 it is the phone’s sheet with Stop sharing and Done on the screen, and back at 900 the panel under the cog', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, T = tools1255, bad = [], was = await E.enter();
+    const box = function () { return document.getElementById('shr-hl2'); };
+    const part = function (s) { const b = box(), e = b && b.querySelector(s); return e ? e.getBoundingClientRect() : null; };
+    const foot = function (who) {
+      const off = part('.cs-offrow'), b = box(), btns = b ? Array.from(b.querySelectorAll('.cs-foot > button')).filter(T.vis) : [], br = b && b.getBoundingClientRect();
+      if (!b || btns.length < 2) { bad.push(who + 'the foot has ' + btns.length + ' buttons'); return; }
+      btns.forEach(function (k) {
+        const r = k.getBoundingClientRect(), n = k.getAttribute('aria-label') || k.textContent;
+        if (r.left < br.left - 1 || r.right > br.right + 1 || r.left < -1 || r.right > window.innerWidth + 1) bad.push(who + n + ' is at ' + T.px(r) + ', off a panel at ' + T.px(br));
+        if (off && Math.min(r.right, off.right) - Math.max(r.left, off.left) > 1 && Math.min(r.bottom, off.bottom) - Math.max(r.top, off.top) > 1) bad.push(who + n + ' at ' + T.px(r) + ' lies on the Work with friends row at ' + T.px(off));
+      });
+      const o = shr1255.out(b);
+      if (o.length) bad.push(who + o.length + ' thing(s) stick out sideways, the first ' + (o[0].className.baseVal || o[0].className || o[0].tagName));
+    };
+    try {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          ctx.S.host.join('mx', { role: 'editor', name: 'Sam', color: '#ff9f43' });
+          await home1255.setLook('cutline'); await sleep(150);
+          for (const w of [701, 720, 760]) {
+            await atSize921(w, 900, async function () {
+              await ui.shareHome(); await shr1255.rest();
+              if (!box() || !box().classList.contains('shr-pnl')) throw new Error('setup: at ' + w + ' Share live is not the panel');
+              foot('at ' + w + ' px: ');
+              await shr1255.shut();
+            });
+          }
+          await atSize921(900, 844, async function () {
+            await ui.shareHome(); await shr1255.rest();
+            const b = box(), host = b.querySelector(':scope > .shr-host'), cog = document.getElementById('btn-settings');
+            if (!b.classList.contains('shr-pnl') || !cog.classList.contains('pop-src')) throw new Error('setup: at 900 Share live does not hang from the cog');
+            await atSize921(390, 844, async function () {
+              await meet1255.until(function () { return b.classList.contains('shr-sheet'); }); await shr1255.rest();
+              const r = b.getBoundingClientRect();
+              if (box() !== b || b.querySelector(':scope > .shr-host') !== host) bad.push('turned, Share live was drawn again: what he was in the middle of is gone');
+              if (!b.classList.contains('shr-sheet') || b.classList.contains('shr-pnl') || !T.near(r.left, 0) || !T.near(r.width, 390) || !T.near(r.bottom, window.innerHeight)) bad.push('turned to 390 px Share live is at ' + T.px(r) + ' (' + b.className + '), not the sheet on the foot of the screen');
+              if (!b.querySelector(':scope > .shr-grab') || b.querySelector(':scope > .shr-ptr')) bad.push('the sheet has no grab line, or still the panel’s pointer');
+              if (cog.classList.contains('pop-src')) bad.push('turned to a phone the cog is still lit above the dim');
+              foot('turned to 390 px: ');
+            });
+            await meet1255.until(function () { return b.classList.contains('shr-pnl'); }); await shr1255.rest();
+            const r = b.getBoundingClientRect(), c = cog.getBoundingClientRect();
+            if (!b.classList.contains('shr-pnl') || !b.querySelector(':scope > .shr-ptr') || b.querySelector(':scope > .shr-grab') || !cog.classList.contains('pop-src') || !(Math.abs(r.top - c.bottom - 9) <= 2 || Math.abs(c.top - 9 - r.bottom) <= 2)) bad.push('back at 900 px Share live is at ' + T.px(r) + ', not the panel 9 px from the cog at ' + T.px(c));
+            foot('back at 900 px: ');
+            await shr1255.shut();
+            if (cog.classList.contains('pop-src')) bad.push('closed, Share live left the cog lit');
+          });
+        });
+      });
+    } finally { await shr1255.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 SHR2 · Join a friend’s project turned across 700 px, under the new look over Home: the name and code being typed stay, from 1280 px to 390 it is the phone’s one sheet, and back at 1280 the panel under the profile button', { item: '1255', budgetMs: 60000 }, async function () {
+    const H = home1255, bad = [], was = { look: FM.settings.get('newLook'), open: FM.home.isOpen() };
+    try {
+      await withLabs921(async function (ui) {
+        shr1255.noProfile();
+        await atSize921(1280, 800, async function () {
+          await H.open(); await H.setLook('cutline'); await sleep(200);
+          await ui.join(); await shr1255.rest();
+          const c = document.getElementById('collab-join'), name = c && c.querySelector('.cj-name'), code = c && c.querySelector('.cj-code');
+          if (!c || !c.classList.contains('cj-pnl') || !name || !code) throw new Error('setup: at 1280 Join is not the panel with the name in it');
+          name.value = 'Sam'; code.value = 'half a code';
+          await atSize921(390, 844, async function () {
+            await meet1255.until(function () { return c.classList.contains('cj-sheet'); }); await shr1255.rest();
+            if (document.getElementById('collab-join') !== c) bad.push('turned, the Join card was drawn again');
+            shr1255.joinPhone(c, 'cutline', 'turned to 390 px: ', bad);
+            if (name.value !== 'Sam' || code.value !== 'half a code') bad.push('turned, the name reads ' + name.value + ' and the code ' + code.value);
+          });
+          await meet1255.until(function () { return c.classList.contains('cj-pnl'); }); await shr1255.rest();
+          shr1255.joinPc(c, 'cutline', 'back at 1280 px: ', bad);
+          if (name.value !== 'Sam' || code.value !== 'half a code') bad.push('turned back, the name reads ' + name.value + ' and the code ' + code.value);
+          await shr1255.shut();
+        });
+      });
+    } finally { await shr1255.shut(); await H.restore(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* SHARE LIVE WHILE SOMEBODY IS IN (the pictures of v18.83, 13 Dec): the whole block scrolled, so the switch, the cog, Stop sharing and Done were past the screen's edge on a phone and
+   * behind the panel's on a computer, and the way round a link that cannot get through stood there too. Only what is between the head and the foot scrolls now. */
+  const live1255 = {
+    /* in the window, and what is drawn there: not cut off by a scroller, nothing over it */
+    seen: function (el) {
+      if (!el) return 'not there';
+      const r = el.getBoundingClientRect();
+      if (!(r.width > 0 && r.height > 0)) return 'not drawn';
+      const y = 'at y ' + Math.round(r.top) + ' to ' + Math.round(r.bottom) + ' in a window ' + window.innerHeight + ' px tall';
+      if (r.top < -0.5 || r.bottom > window.innerHeight + 0.5) return y;
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return at && (at === el || el.contains(at)) ? '' : y + ', out of view (' + (at ? at.id || at.className || at.tagName : 'nothing') + ' is there)';
+    },
+    style: function (css) { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); return st; },
+  };
+  test('1255 SHR2 · once a friend is in, Share live keeps its title, the Work with friends switch, the cog, Stop sharing and Done on screen on a 390 × 844 phone and at 1280 × 800, in Dark and in Light, while what is between them scrolls to its end; a redraw leaves it where it was and another page starts at its top; Swap codes instead stands right under the link’s card and lights up when the link cannot get through; in a window too low for that the whole block scrolls (CONTROL: the middle let out of its place scrolls the whole block)', { item: '1255', budgetMs: 180000 }, async function () {
+    const E = editor1255, was = await E.enter(), bad = [];
+    const host = function () { return document.querySelector('#shr-hl2 > .shr-host'); }, body = function () { const h = host(); return h && h.querySelector(':scope > .cs-body'); };
+    const PARTS = [['the title', '.cs-head > .fm-ask-title'], ['the Work with friends switch', '.cs-offrow .cs-switch'], ['the cog', '.cs-foot > .cs-gear'], ['Stop sharing', '.cs-foot > .cs-stop'], ['Done', '.cs-foot > .cs-done']];
+    const probe = function (who, into) {
+      const h = host(), b = body();
+      if (!b) { into.push(who + 'Share live drew no sheet of its own'); return; }
+      const look = function (when) { PARTS.forEach(function (p) { const s = live1255.seen(h.querySelector(':scope > ' + p[1])); if (s) into.push(who + when + p[0] + ' is ' + s); }); };
+      look('');
+      if (h.scrollHeight > h.clientHeight + 1) into.push(who + 'the whole block scrolls (' + h.scrollHeight + ' px in ' + h.clientHeight + ')');
+      if (!(b.scrollHeight > b.clientHeight + 20)) into.push(who + 'what is between the head and the foot does not scroll (' + b.scrollHeight + ' px in ' + b.clientHeight + ')');
+      const inv = b.querySelector('.shr-steps > li:nth-child(2) .cs-invite'), add = b.querySelector('.cs-add');
+      const gap = inv && add ? add.getBoundingClientRect().top - inv.getBoundingClientRect().bottom : NaN;
+      if (!add || !/^Link not working\? Swap codes instead$/.test(add.textContent.trim()) || !(gap >= 4 && gap <= 20)) into.push(who + 'Swap codes instead is ' + (add ? Math.round(gap) + ' px under the link’s card' : 'not there') + ', not right under it');
+      b.scrollTop = 1e6;
+      const end = b.querySelector('.shr-cols').getBoundingClientRect().bottom, edge = b.getBoundingClientRect().bottom;
+      if (end > edge + 1.5) into.push(who + 'scrolled to its end, ' + Math.round(end - edge) + ' px of it are still under the foot');
+      look('scrolled to the end, ');
+    };
+    try {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          ctx.S.host.join('mx', { role: 'editor', name: 'Alexandra Montgomery Fitzwilliam', color: '#ff9f43' });
+          await home1255.setLook('cutline'); await sleep(120);
+          /* the link that cannot get through (on this page every relay is refused): the door lights up in place, where it stands now */
+          await atSize921(390, 844, async function () {
+            await ui.shareHome(); await shr1255.rest();
+            await until921S6('the relay to be refused', function () { const r = ui._relay(); return r && r.status === 'unreachable' ? 1 : 0; }, 12000);
+            await sleep(150);
+            const add = body() && body().querySelector('.cs-add'), cl = body() && body().querySelector('.cs-copylink');
+            if (!add || !add.classList.contains('accent') || !cl || cl.classList.contains('accent')) bad.push('with the link refused, Swap codes instead is ' + (add && add.classList.contains('accent') ? '' : 'not ') + 'lit and Copy link is ' + (cl && !cl.classList.contains('accent') ? 'not ' : '') + 'lit');
+            await shr1255.shut();
+          });
+          for (const s of [[390, 844], [1280, 800]]) await atSize921(s[0], s[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk); await sleep(120);
+              await ui.shareHome(); await shr1255.rest();
+              probe(s[0] + ' px, ' + E.who(lk) + ': ', bad);
+              if (lk === 'light') { await shr1255.shut(); continue; }
+              const at = body() ? body().scrollTop : 0, old = body();
+              ui.renderFriends(host(), { keepStep: true });
+              if (body() === old || !(at > 10) || Math.abs(body().scrollTop - at) > 1) bad.push(s[0] + ' px: a redraw took him from ' + at + ' to ' + body().scrollTop);
+              host().querySelector('.cs-gear').click(); await sleep(60);
+              if (!/Sharing settings/.test(host().textContent) || body().scrollTop !== 0) bad.push(s[0] + ' px: the sharing settings open ' + body().scrollTop + ' px down');
+              await shr1255.shut();
+              /* CONTROL */
+              const st = live1255.style('html:root #shr-hl2#shr-hl2 > .shr-host > .cs-body { flex: none !important; min-height: auto !important; overflow: visible !important; } html:root #shr-hl2#shr-hl2 > .shr-host { grid-template-rows: none !important; align-content: start !important; }'), seen = [];
+              try { await ui.shareHome(); await shr1255.rest(); probe('', seen); } finally { st.remove(); }
+              await shr1255.shut();
+              if (!seen.some(function (m) { return m.indexOf('the whole block scrolls') === 0; }) || !seen.some(function (m) { return m.indexOf('Done is ') === 0; })) throw new Error('CONTROL: at ' + s[0] + ' px with the middle let out of its place the probe sees only: ' + seen.join(' · '));
+            }
+          });
+          /* too low for that: the head and the foot alone would take half of it */
+          await home1255.setLook('cutline'); await sleep(120);
+          for (const s of [[390, 360], [1280, 340]]) await atSize921(s[0], s[1], async function () {
+            await ui.shareHome(); await shr1255.rest();
+            const h = host(), b = body();
+            if (!h || !(h.scrollHeight > h.clientHeight + 20) || b.scrollHeight > b.clientHeight + 1) bad.push('in a window ' + s[0] + ' × ' + s[1] + ' the block does not scroll whole (' + (h ? h.scrollHeight + ' px in ' + h.clientHeight : 'no sheet') + ')');
+            else { h.scrollTop = 1e6; const q = live1255.seen(h.querySelector('.cs-foot > .cs-done')); if (q) bad.push('in a window ' + s[0] + ' × ' + s[1] + ', scrolled to the end, Done is ' + q); }
+            await shr1255.shut();
+          });
+        });
+      });
+    } finally { await shr1255.shut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 COG2 · on a 390 × 844 phone under the new look, in Dark and in Light, the cog’s Friends page of a project he is sharing has the sharing settings, Stop sharing and Done in one row at its foot, one Done in all, and they stay there while the rest scrolls to its end above them; that Done closes the cog (CONTROL: the row put back at the end of the page is missed)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, C2 = cog2, T = tools1255, was = await E.enter(), bad = [];
+    const open = async function () { FM.openCanvasDialog({ block: 'none' }); await rest1286(600); document.getElementById('cv-fr-bar').click(); await rest1286(750); };
+    const probe = function (who, into) {
+      const fr = document.getElementById('cv-fr-body'), foot = fr.querySelector(':scope > .cs-foot');
+      const part = [['the sharing settings', '.cs-gear'], ['Stop sharing', '.cs-stop'], ['Done', '.cs-done']].map(function (p) { return [p[0], foot && foot.querySelector(':scope > ' + p[1])]; });
+      const look = function (when) { part.forEach(function (p) { const s = live1255.seen(p[1]); if (s) into.push(who + when + p[0] + ' is ' + s); }); };
+      look('');
+      const r = part.map(function (p) { return p[1] ? p[1].getBoundingClientRect() : { top: NaN, bottom: NaN, height: 0 }; });
+      if (!r.every(function (k) { return T.near(k.top, r[0].top, 1) && k.height >= 43.5; }) || !(r[2].bottom >= window.innerHeight - 40)) into.push(who + 'they are not one row of 44 px buttons at the foot (' + r.map(T.px).join(', ') + ')');
+      const dones = Array.from(document.querySelectorAll('#canvas-dialog button')).filter(function (b) { return C2.seen(b) && b.textContent.trim() === 'Done'; });
+      if (dones.length !== 1) into.push(who + 'the page shows ' + dones.length + ' Done buttons, not the one');
+      const long = [fr, document.getElementById('cv-friends')].filter(function (k) { return k.scrollHeight > k.clientHeight + 20; });
+      if (!long.length) into.push(who + 'the page does not scroll');
+      long.forEach(function (k) { k.scrollTop = 1e6; });
+      const off = fr.querySelector('.cs-offrow'), end = off && off.getBoundingClientRect().bottom;
+      if (!(end <= r[0].top + 1)) into.push(who + 'scrolled to the end, the Work with friends row ends at ' + Math.round(end) + ', behind the buttons at ' + Math.round(r[0].top));
+      look('scrolled to the end, ');
+    };
+    try {
+      await withLabs921(async function () {
+        await withCollab921([layer921('A')], async function (ctx) {
+          ctx.S.host.join('mx', { role: 'editor', name: 'Alexandra Montgomery Fitzwilliam', color: '#ff9f43' });
+          await atSize921(390, 844, async function () {
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk); await rest1286(120);
+              await open(); probe(E.who(lk) + ': ', bad);
+              const done = document.querySelector('#cv-fr-body > .cs-foot > .cs-done');
+              done.click(); await rest1286(300);
+              if (!document.getElementById('canvas-dialog').classList.contains('hidden')) bad.push(E.who(lk) + ': Done leaves the cog up');
+              await C2.cogShut();
+            }
+            const st = live1255.style('html:root #canvas-dialog#canvas-dialog#canvas-dialog #cv-fr-body > .cs-foot { position: static !important; }'), seen = [];
+            try { await open(); probe('', seen); } finally { st.remove(); await C2.cogShut(); }
+            if (!seen.some(function (m) { return m.indexOf('Stop sharing is ') === 0; })) throw new Error('CONTROL: with the row at the end of the page the probe sees only: ' + seen.join(' · '));
+          });
+        });
+      });
+    } finally { await C2.cogShut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* THE BOARD CHECK OF v18.83 (13 Dec), four small things: what lay behind the Done of the cog's pages on a phone, the second ring in the key's field in Light, the key's page over the picture on a
+   * computer, and effect names cut in a 300 px panel. */
+  test('1255 COG2 · on a 390 × 844 and a 440 × 956 phone under the new look, in Dark and in Light, what scrolls on the cog’s Canvas and Friends pages ends at a hairline above their one Done, so no row lies behind it, and scrolled to its end the last row is whole above it; with a home bar under it the Canvas page still shows its Frame rate chips at once, whole on the larger phone; a picked shape has the colour of a picked resolution; Done’s word stands in its middle; and a page rises with its foot on it (CONTROL: the page let run on behind the button is caught)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, C2 = cog2, H = home1255, was = await E.enter(), bad = [];
+    const dlg = function () { return document.getElementById('canvas-dialog'); };
+    const done = function () { return Array.from(dlg().querySelectorAll('button')).filter(function (b) { return C2.seen(b) && b.textContent.trim() === 'Done'; }); };
+    const probe = function (which, who, into) {
+      const pg = C2.blocks()[which], bs = done(), b = bs[0], foot = b && b.closest('.dialog-actions, .cs-foot');
+      if (bs.length !== 1) { into.push(who + bs.length + ' Done buttons show'); return; }
+      const pr = pg.getBoundingClientRect(), end = pr.top + pg.clientTop + pg.clientHeight, r = b.getBoundingClientRect();
+      if (!H.near(r.top - end, 10, 1.5)) into.push(who + 'what scrolls ends ' + (r.top - end).toFixed(1) + ' px above Done, not at the hairline 10 px above it');
+      const line = getComputedStyle(dlg(), '::after');
+      if (line.height !== '1px' || !H.near(window.innerHeight - parseFloat(line.bottom) - 1, end - 1, 1.5) || line.backgroundColor === 'rgba(0, 0, 0, 0)') into.push(who + 'no hairline closes it (' + line.height + ' ' + line.backgroundColor + ', ' + line.bottom + ' from the bottom)');
+      const behind = function (when) {
+        const got = {};
+        [r.left + 8, r.left + r.width * 0.3, r.left + r.width * 0.5, r.left + r.width * 0.7, r.right - 8].forEach(function (x) {
+          [end + 2, r.top + 4, r.top + r.height / 2, r.bottom - 4, r.bottom + 4].forEach(function (y) {
+            document.elementsFromPoint(x, y).forEach(function (n) { if (pg.contains(n) && n !== pg && n !== foot && !(foot && foot.contains(n))) got[(n.textContent || n.className || n.tagName).trim().slice(0, 24)] = 1; });
+          });
+        });
+        const k = Object.keys(got);
+        if (k.length) into.push(who + when + 'behind the button lie ' + k.slice(0, 6).map(E.q).join(', '));
+      };
+      behind('');
+      const top0 = pg.scrollTop; pg.scrollTop = 1e6;
+      behind('scrolled to the end, ');
+      const rows = Array.from(pg.querySelectorAll('*')).filter(function (n) { return C2.seen(n) && !n.children.length && n !== foot && !(foot && foot.contains(n)); });
+      const low = Math.max.apply(null, rows.map(function (n) { return n.getBoundingClientRect().bottom; }));
+      if (!(low <= end + 0.5)) into.push(who + 'scrolled to the end, its last row ends ' + (low - end).toFixed(1) + ' px below what can be seen');
+      pg.scrollTop = top0;
+      const t = document.createRange(); t.selectNodeContents(b); const tr = t.getBoundingClientRect();
+      if (!H.near(tr.left + tr.width / 2, r.left + r.width / 2, 1.5)) into.push(who + 'Done’s word is ' + (tr.left + tr.width / 2 - r.left - r.width / 2).toFixed(1) + ' px off its middle');
+    };
+    const open = async function (which) { FM.openCanvasDialog({ block: 'none' }); await sleep(600); document.getElementById(which === 'canvas' ? 'cv-mini' : 'cv-fr-bar').click(); };
+    try {
+      for (const s of [[390, 844], [440, 956]]) await atSize921(s[0], s[1], async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(120);
+          for (const which of ['canvas', 'friends']) {
+            const who = E.who(lk) + ' at ' + s[0] + ', the ' + (which === 'canvas' ? 'Canvas' : 'Friends') + ' page: ';
+            await open(which); await sleep(30);
+            /* the rise, held a quarter of the way: the page is still low, and its Done is where it is at rest, measured from the page */
+            const an = dlg().getAnimations().filter(function (a) { return a.effect && a.effect.getKeyframes && a.effect.getKeyframes().some(function (k) { return /^translateY\([1-9]/.test(k.transform || ''); }); })[0];
+            let low = null;
+            if (!an) bad.push(who + 'it does not rise');
+            else { an.pause(); an.currentTime = 60; low = [C2.blocks()[which].getBoundingClientRect().top, done()[0] ? done()[0].getBoundingClientRect().top : NaN]; an.finish(); }
+            await sleep(500);
+            const pg = C2.blocks()[which], rest = [pg.getBoundingClientRect().top, done()[0] ? done()[0].getBoundingClientRect().top : NaN];
+            if (low && (!(low[0] > rest[0] + 20) || !H.near(low[1] - low[0], rest[1] - rest[0], 1))) bad.push(who + 'on its way up it is at ' + Math.round(low[0]) + ' with Done ' + Math.round(low[1] - low[0]) + ' px under its top, at rest at ' + Math.round(rest[0]) + ' with ' + Math.round(rest[1] - rest[0]));
+            probe(which, who, bad);
+            if (which === 'canvas') {
+              const sh = getComputedStyle(pg.querySelector('.aspect-chip.on') || pg), rs = getComputedStyle(pg.querySelector('.fc3-chips[data-n="4"] .fc3-chip.on') || pg);
+              if (sh.backgroundColor !== rs.backgroundColor || sh.color !== rs.color) bad.push(who + 'the picked shape is ' + sh.backgroundColor + ' with ' + sh.color + ', the picked resolution ' + rs.backgroundColor + ' with ' + rs.color);
+              /* a test browser has no home bar: 34 px of strip stand in for it */
+              const hb = live1255.style('html:root #canvas-dialog#canvas-dialog#canvas-dialog.fc3 { --fc3-foot: 93px !important; }');
+              try {
+                await sleep(60);
+                const f = pg.querySelector('.fc3-chips[data-n="7"]').getBoundingClientRect(), vis = pg.getBoundingClientRect().top + pg.clientTop + pg.clientHeight - f.top;
+                if (!(vis >= (s[0] === 440 ? f.height : 20))) bad.push(who + 'with a home bar ' + Math.round(vis) + ' px of the ' + Math.round(f.height) + ' px Frame rate chips show under their name');
+              } finally { hb.remove(); }
+            }
+            if (which === 'canvas' && s[0] === 390 && lk === 'cutline') {
+              const st = live1255.style('html:root #canvas-dialog#canvas-dialog#canvas-dialog#canvas-dialog > .export-card { border-bottom-width: 0 !important; padding-bottom: 84px !important; }'), seen = [];
+              try { await sleep(60); probe(which, '', seen); } finally { st.remove(); }
+              if (!seen.some(function (m) { return m.indexOf('behind the button lie ') === 0; })) throw new Error('CONTROL: with the page running on behind Done the probe sees only: ' + seen.join(' · '));
+            }
+            await C2.cogShut();
+          }
+        }
+      });
+    } finally { await C2.cogShut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 COG2 · the key’s page from Ask & edit, under the new look in the Full editor, in Dark and in Light: at 1440 × 900, 1280 × 800 and 720 × 800 it is a panel at the left with the canvas and the timeline whole beside it and not dimmed, its back gives Ask & edit its place again and its cross gives the room back; turned to a 390 × 844 phone it is the sheet at the bottom with the app full width; and its focused field has one ring, its own (CONTROL: a plain field in Light has a ring of the look’s)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, C2 = cog2, H = home1255, T = tools1255, was = await E.enter(), bad = [];
+    const had = FM.aiKey.has() ? FM.aiKey.get() : '', hadRem = FM.aiKey.remembered ? FM.aiKey.remembered() : false;
+    const sheet = function () { return document.querySelector('.set-ksheet'); };
+    const rc = function (id) { return document.getElementById(id).getBoundingClientRect(); };
+    /* this run has no front window, so :focus never matches in it: every rule that asks for it is written again with a class in its place (a class weighs the same), in the sheets' own order */
+    const focused = function () {
+      const out = [];
+      const walk = function (rs) {
+        Array.from(rs).forEach(function (r) {
+          if (r.cssRules && r.conditionText !== undefined) { if (!r.media || window.matchMedia(r.conditionText).matches) walk(r.cssRules); return; }
+          if (r.selectorText && /:focus/.test(r.selectorText)) out.push(r.selectorText.replace(/:focus-within/g, '.t-fw').replace(/:focus-visible|:focus/g, '.t-fo') + ' { ' + r.style.cssText + ' }');
+        });
+      };
+      Array.from(document.styleSheets).forEach(function (ss) { try { walk(ss.cssRules); } catch (e) {} });
+      if (out.length < 20) throw new Error('setup: only ' + out.length + ' focus rules were read');
+      return live1255.style(out.join('\n'));
+    };
+    const ring = async function (who) {
+      const f = sheet().querySelector('.set-key-field'), i = f.querySelector('.set-key-input');
+      if (document.activeElement !== i) bad.push(who + 'the page opens without the focus in its field');
+      i.blur(); await rest1286(60); const edge = getComputedStyle(f).borderTopColor, st = focused();   // (:focus-within does match without a front window)
+      i.focus({ preventScroll: true });
+      try {
+        i.classList.add('t-fo'); f.classList.add('t-fw'); await rest1286(250);
+        const cs = getComputedStyle(i);
+        if (cs.outlineStyle !== 'none' || cs.boxShadow !== 'none') bad.push(who + 'the focused field has a ring inside its own: outline ' + cs.outlineStyle + ' ' + cs.outlineWidth + ', shadow ' + cs.boxShadow);
+        if (getComputedStyle(f).borderTopColor === edge) bad.push(who + 'the focused field’s own edge does not light up');
+      } finally { st.remove(); i.classList.remove('t-fo'); f.classList.remove('t-fw'); }
+    };
+    const from = async function () {
+      FM.aiChat.show(); await rest1286(450);
+      const left = rc('app').left, kb = document.querySelector('#ai-chat .aic-keybtn');
+      if (!kb) throw new Error('setup: Ask & edit has no key button');
+      kb.click(); await rest1286(450);
+      if (!C2.seen(sheet())) throw new Error('setup: Ask & edit’s key button did not open the key’s page');
+      return left;
+    };
+    try {
+      FM.aiKey.forget();
+      for (const s of [[1440, 900], [1280, 800], [720, 800]]) await atSize921(s[0], s[1], async function () {
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await rest1286(150);
+          const who = E.who(lk) + ' at ' + s[0] + ': ', vw = document.documentElement.clientWidth, want = Math.max(560, Math.min(720, vw / 2)), free = rc('app').left;
+          const chat = await from(), p = sheet().getBoundingClientRect(), a = rc('app'), st = rc('stage'), tl = rc('timeline-panel');
+          if (!T.near(p.left, 0, 1) || !T.near(p.top, 0, 1) || !T.near(p.width, want, 1.5) || !T.near(p.bottom, window.innerHeight, 1)) bad.push(who + 'the key’s page is at ' + T.px(p) + ', not the left ' + want + ' px of the window');
+          if (!T.near(a.left, p.right, 1.5) || !T.near(a.right, vw, 1.5)) bad.push(who + 'the app is at ' + T.px(a) + ', not beside the page that ends at ' + Math.round(p.right));
+          if (st.left < p.right - 1.5 || tl.left < p.right - 1.5) bad.push(who + 'the canvas starts at ' + Math.round(st.left) + ' and the timeline at ' + Math.round(tl.left) + ', under the page');
+          if (getComputedStyle(document.querySelector('.set-ksheet-scrim')).backgroundColor !== 'rgba(0, 0, 0, 0)') bad.push(who + 'the app beside it is dimmed');
+          await ring(who);
+          sheet().querySelector('.set-ksheet-back').click(); await rest1286(450);
+          if (sheet() || !FM.aiChat.isOpen() || !T.near(rc('app').left, chat, 1.5)) bad.push(who + 'its back leaves the app at ' + Math.round(rc('app').left) + ', not beside Ask & edit at ' + Math.round(chat));
+          FM.aiChat.hide(); await rest1286(350);
+          await from(); sheet().querySelector('.set-ksheet-x').click(); await rest1286(350);
+          if (sheet() || FM.aiChat.isOpen() || document.body.classList.contains('n-key-left') || !T.near(rc('app').left, free, 1.5)) bad.push(who + 'its cross leaves the app at ' + Math.round(rc('app').left) + ', not back at ' + Math.round(free));
+          if (s[0] === 1280) {
+            await from();
+            await atSize921(390, 844, async function () {
+              await meet1255.until(function () { return !document.body.classList.contains('n-key-left'); }); await rest1286(350);
+              const q = sheet() && sheet().getBoundingClientRect(), b = rc('app');
+              if (!q || !T.near(q.left, 0, 1) || !T.near(q.width, 390, 1) || !T.near(q.bottom, window.innerHeight, 1)) bad.push(who + 'turned to a phone the key’s page is ' + (q ? 'at ' + T.px(q) : 'gone') + ', not the sheet at the bottom');
+              if (!T.near(b.left, 0, 1) || !T.near(b.width, 390, 1)) bad.push(who + 'turned to a phone the app is at ' + T.px(b));
+              if (q) await ring(who + 'turned to a phone, ');
+            });
+            await meet1255.until(function () { return document.body.classList.contains('n-key-left'); }); await rest1286(350);
+            if (!sheet() || !T.near(rc('app').left, sheet().getBoundingClientRect().right, 1.5)) bad.push(who + 'turned back the app is at ' + Math.round(rc('app').left) + ', not beside the page');
+            if (sheet()) { sheet().querySelector('.set-ksheet-x').click(); await rest1286(300); }
+          }
+        }
+        if (s[0] === 1280) {
+          /* CONTROL: the ring the page's own field must not have is there to be had */
+          const i = document.createElement('input'), st = focused(); i.type = 'text'; i.className = 't-fo'; document.body.appendChild(i);
+          try { await rest1286(250); const cs = getComputedStyle(i); if (cs.outlineStyle === 'none' || cs.boxShadow === 'none') throw new Error('CONTROL: in Light a plain focused field has no ring (' + cs.outlineStyle + ', ' + cs.boxShadow + '), so the key’s field proves nothing'); } finally { i.remove(); st.remove(); }
+        }
+      });
+    } finally {
+      try { const x = document.querySelector('.set-ksheet-x'); if (x) x.click(); } catch (e) {}
+      try { if (FM.aiChat.isOpen()) FM.aiChat.hide(); } catch (e) {}
+      await rest1286(250);
+      if (had) FM.aiKey.set(had, hadRem); else FM.aiKey.forget();
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 FXI · beside a 720, a 900 and a 1280 px window, in Dark and in Light, every effect’s name and tag in the effects panel is whole, on its front and on every category’s page: three across in the 300 px panel and four at 1280 (CONTROL: four across at 900 cuts a name)', { item: '1255', budgetMs: 150000 }, async function () {
+    const _isoK = isoKeep(); try {
+    const E = editor1255, H = home1255, B = b4r1255, was = await E.enter(), bad = [], o = { layer: null };
+    const cuts = function (root) {
+      const out = [];
+      root.querySelectorAll('.fxb-tile').forEach(function (t) {
+        if (!t.getClientRects().length) return;
+        const w = t.getBoundingClientRect();
+        t.querySelectorAll('.fxb-tile-name, .fxb-needs').forEach(function (n) {
+          if (!n.getClientRects().length || !n.textContent.trim()) return;
+          const r = document.createRange(); r.selectNodeContents(n);
+          const over = Math.max.apply(null, Array.from(r.getClientRects()).map(function (q) { return q.right; }).concat(w.left)) - w.right;
+          if (over > 0.5 || n.scrollWidth > n.clientWidth + 1 || getComputedStyle(n).textOverflow === 'ellipsis' && n.scrollWidth > n.clientWidth) out.push(E.q(n.textContent.trim()) + ' by ' + Math.max(over, n.scrollWidth - n.clientWidth).toFixed(1) + ' px');
+        });
+      });
+      return out;
+    };
+    const across = function (root) {
+      const g = Array.from(root.querySelectorAll('.fxb-grid')).filter(function (k) { return k.getClientRects().length && k.querySelector('.fxb-tile'); });
+      return g.map(function (k) { return getComputedStyle(k).gridTemplateColumns.split(' ').length; }).filter(function (n, i, all) { return all.indexOf(n) === i; });
+    };
+    try {
+      o.layer = hb2Layer('Names probe 1255', 0, 4);
+      FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const w of [720, 900, 1280]) await atSize921(w, 800, async function () {
+        const want = w === 1280 ? 4 : 3;
+        for (const lk of ['cutline', 'light']) {
+          await H.setLook(lk); await sleep(120);
+          const root = await B.open(o), who = E.who(lk) + ' at ' + w + ': ';
+          const c0 = cuts(root); if (c0.length) bad.push(who + 'on the front ' + c0.slice(0, 4).join(', ') + ' cut');
+          let tiles = 0, n = 0;
+          const keys = Array.from(root.querySelectorAll('.fxb-banner')).length;
+          for (let i = 0; i < keys; i++) {
+            const bn = root.querySelectorAll('.fxb-banner')[i]; if (!bn) break;
+            bn.click(); await sleep(140);
+            const v = root.querySelector('.fxb-catview:not(.hidden)') || root, c = cuts(v), a = across(v);
+            n += v.querySelectorAll('.fxb-tile').length;
+            if (c.length) bad.push(who + E.q((v.querySelector('.fxb-catview-title') || {}).textContent) + ' cuts ' + c.slice(0, 4).join(', '));
+            if (a.length && a[0] !== want) bad.push(who + E.q((v.querySelector('.fxb-catview-title') || {}).textContent) + ' has ' + a.join(' and ') + ' across, not ' + want);
+            if (a.length) tiles++;
+            if (w === 900 && lk === 'cutline' && !o.ctl) {
+              const st = live1255.style('html:root body #fx-browser#fx-browser#fx-browser .fxb-grid { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }');
+              try { await sleep(40); if (cuts(v).length) o.ctl = true; } finally { st.remove(); }
+            }
+            const bk = v.querySelector('.fxb-back'); if (bk) bk.click(); await sleep(120);
+          }
+          if (tiles < 6 || n < 60) throw new Error('setup: ' + who + 'only ' + tiles + ' categories with ' + n + ' tiles were read');
+          FM.fxBrowser.close(); await sleep(250);
+        }
+        if (w === 900 && !o.ctl) throw new Error('CONTROL: four across in the 300 px panel cuts no name on any page');
+      });
+    } finally {
+      try { FM.fxBrowser.close(); } catch (e) {}
+      if (o.layer) { FM.scene.layers = FM.scene.layers.filter(function (l) { return l.id !== o.layer.id; }); FM.selectLayer(null); FM.refreshAll(); }
+      await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+    } finally { isoKeepPut(_isoK); }
+  });
+
+  /* THE LOGGER'S SECOND LOOK AT v18.83 (13 Dec): the cog's Friends page said the same thing in two heads, the link's picked choice was vermilion in Light, and Comments read as a heading over
+   * nothing. (Its fourth, the play row under Export, is asked in "1255 · Export over a browser that is open".) */
+  test('1255 COG2 · on a 390 × 844 phone under the new look, in Dark and in Light, the cog’s Friends page says how the sharing stands once, in its head, with the ? beside the way back, sharing or not; that ? opens the steps and their own way back returns to the page; a friend’s role has a drawn arrow after it and Stop sharing is outlined, not filled (CONTROL: the block’s own head put back says it twice)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, C2 = cog2, T = tools1255, was = await E.enter(), bad = [], page = document.getElementById('cv-friends'), body = document.getElementById('cv-fr-body');
+    const LIVE = /waiting for someone|person here/;
+    const open = async function () { FM.openCanvasDialog({ block: 'none' }); await sleep(600); document.getElementById('cv-fr-bar').click(); await sleep(750); };
+    /* how many things on the page say it, each counted once (the innermost) */
+    const says = function (re) { const k = Array.from(page.querySelectorAll('*')).filter(function (n) { return C2.seen(n) && re.test(n.innerText || ''); /* what is drawn of it, not what is put away inside it */ }); return k.filter(function (n) { return !k.some(function (m) { return m !== n && n.contains(m); }); }).length; };
+    const probe = function (who, re, into) {
+      const n = says(re), head = Array.from(page.querySelectorAll('h2')).filter(C2.seen)[0];
+      if (n !== 1) into.push(who + 'how it stands is said ' + n + ' times');
+      if (head) into.push(who + 'a second head under Friends reads ' + head.textContent);
+      const q = document.getElementById('cv-fr-q'), s = live1255.seen(q);
+      if (s) { into.push(who + 'the ? is ' + s); return; }
+      const a = q.getBoundingClientRect(), b = document.getElementById('cv-fr-exp').getBoundingClientRect();
+      if (!T.near(a.top + a.height / 2, b.top + b.height / 2, 1) || !(b.left - a.right >= 4 && b.left - a.right <= 16)) into.push(who + 'the ? is at ' + T.px(a) + ' and the way back at ' + T.px(b) + ', not beside it');
+    };
+    const steps = async function (who) {
+      const q = document.getElementById('cv-fr-q'); if (!q) return;
+      q.click(); await sleep(120);
+      if (!C2.seen(body.querySelector('.cs-helpbody'))) { bad.push(who + 'the ? opens no steps'); return; }
+      if (C2.seen(q)) bad.push(who + 'the ? stands over the steps too');
+      body.querySelector('.cs-backbtn').click(); await sleep(120);
+      if (body.querySelector('.cs-helpbody') || document.getElementById('cv-fr-exp').getAttribute('aria-expanded') !== 'true' || !C2.seen(q)) bad.push(who + 'the steps’ way back does not return to the page');
+    };
+    try {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          ctx.S.host.join('mx', { role: 'editor', name: 'Sam', color: '#ff9f43' });
+          await atSize921(390, 844, async function () {
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk); await sleep(120); await open();
+              const who = E.who(lk) + ', sharing: ', ink = T.INK[lk];
+              probe(who, LIVE, bad); await steps(who);
+              const r = body.querySelector('.cs-people .cs-role'), v = r && r.querySelector('svg'), w = v ? v.getBoundingClientRect() : null;
+              if (!r || /▾/.test(r.textContent) || !/^Editor$/.test(r.textContent.trim()) || !w || !T.near(w.width, 14) || !T.near(w.height, 14)) bad.push(who + 'the role reads ' + (r ? r.textContent.trim() : 'nothing') + ' with an arrow of ' + (w ? w.width + ' × ' + w.height : 'none'));
+              const st = body.querySelector('.cs-foot > .cs-stop'), cs = getComputedStyle(st);
+              if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' || cs.borderTopColor !== ink.danger || cs.borderTopWidth !== '1px' || cs.color !== ink.danger) bad.push(who + 'Stop sharing is ' + cs.backgroundColor + ' with a ' + cs.borderTopWidth + ' edge of ' + cs.borderTopColor + ' and words of ' + cs.color + ', not outlined in ' + ink.danger);
+              await C2.cogShut();
+            }
+            const css = live1255.style('html:root #canvas-dialog#canvas-dialog#canvas-dialog #cv-fr-body > .cs-head > :is(.fm-ask-title, .cs-state) { display: block !important; }'), twice = [];
+            try { await open(); probe('', LIVE, twice); } finally { css.remove(); await C2.cogShut(); }
+            if (!twice.some(function (m) { return /said 2 times/.test(m); }) || !twice.some(function (m) { return /a second head/.test(m); })) throw new Error('CONTROL: with the block’s own head back the probe sees only: ' + twice.join(' · '));
+            FM.collab.end(); ui.syncBanner(); await sleep(150);
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk); await sleep(120); await open();
+              const who = E.who(lk) + ', not sharing: ';
+              if (!body.querySelector('.cs-start')) throw new Error('setup: ' + who + 'the page has no Start sharing');
+              probe(who, /Not sharing/, bad); await steps(who); await C2.cogShut();
+            }
+          });
+        });
+      });
+    } finally { await C2.cogShut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1255 SHR2 · on a 390 × 844 phone and at 1280 × 800, in Dark and in Light, the picked choice for the link is the paper chip in Dark and the ink chip in Light, and Comments opens as Join does, a drawing before its name and an arrow after it, while a friend is in and before sharing starts; one more comment leaves it so (CONTROLS: a vermilion choice and a bare Comments row are missed)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, T = tools1255, was = await E.enter(), bad = [];
+    const host = function () { return document.querySelector('#shr-hl2 > .shr-host'); };
+    const door = function (who, name, into) {
+      const r = host().querySelector('.shr-side > .cs-comments'), q = function (s) { const k = r && r.querySelector(':scope > ' + s); return k ? k.getBoundingClientRect() : { width: 0 }; };
+      const l = q('.shr-lead'), t = q('.shr-navt'), v = q('.shr-chev'), b = r ? r.getBoundingClientRect() : null;
+      if (!r || !l.width || !t.width || !v.width || !(l.right < t.left && t.right <= v.left + 1) || !T.near(l.width, 20) || !T.near(v.width, 18) || b.right - v.right > 26) { into.push(who + 'Comments is ' + (r ? 'a row with ' + (l.width ? '' : 'no ') + 'drawing and ' + (v.width ? 'an' : 'no') + ' arrow at ' + T.px(b) : 'not there')); return null; }
+      if (r.querySelector('.shr-navt').textContent !== name) into.push(who + 'it reads ' + r.querySelector('.shr-navt').textContent + ', not ' + name);
+      return [l.left, v.right];
+    };
+    const sizes = [[390, 844], [1280, 800]];
+    try {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          ctx.S.host.join('mx', { role: 'editor', name: 'Sam', color: '#ff9f43' });
+          FM.collab.comments.add('Tighten the cut', { pin: false }); await sleep(60);
+          for (const s of sizes) await atSize921(s[0], s[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk); await sleep(120); await ui.shareHome(); await shr1255.rest();
+              const who = s[0] + ' px, ' + E.who(lk) + ', sharing: ', pick = host().querySelector('.cs-segbtn.on'), want = lk === 'cutline' ? { t1: 'rgb(235, 228, 216)', bg: 'rgb(20, 17, 13)' } : T.INK.light;   // Dark's paper chip of every row of choices
+              T.chip(pick, want, who, 'the picked choice for the link', bad);
+              door(who, 'Comments · 1 open', bad);
+              const rl = host().querySelector('.cs-relay'), had = rl && rl.classList.contains('warn');
+              if (rl) { rl.classList.add('warn'); const c = getComputedStyle(rl).color; if (!had) rl.classList.remove('warn'); if (c !== T.INK[lk].danger) bad.push(who + 'a link that cannot get through says so in ' + c + ', not ' + T.INK[lk].danger); }
+              if (s[0] === 390 && lk === 'light') {
+                const st = live1255.style('html:root #shr-hl2#shr-hl2 .cs-segbtn.on { background: ' + T.INK.light.acc + ' !important; }'), red = [], bare = [];
+                try { T.chip(pick, want, '', 'the choice', red); } finally { st.remove(); }
+                if (!red.length) throw new Error('CONTROL: a vermilion choice passes');
+                const row = host().querySelector('.shr-side > .cs-comments'), lead = row.querySelector('.shr-lead'); lead.remove(); door('', 'Comments · 1 open', bare); row.insertBefore(lead, row.firstChild);
+                if (!bare.length) throw new Error('CONTROL: Comments without its drawing passes');
+              }
+              await shr1255.shut();
+            }
+          });
+          await atSize921(390, 844, async function () {
+            await ui.shareHome(); await shr1255.rest();
+            FM.collab.comments.add('And the end', { pin: false }); await sleep(120);
+            door('one more comment: ', 'Comments · 2 open', bad);
+            await shr1255.shut();
+          });
+          FM.collab.end(); ui.syncBanner(); await sleep(150);
+          for (const s of sizes) await atSize921(s[0], s[1], async function () {
+            await ui.shareHome(); await shr1255.rest();
+            const who = s[0] + ' px, not sharing: ', got = door(who, 'Comments · 2 open', bad), j = host().querySelector('.shr-side > .cs-joinlink');
+            if (!j) throw new Error('setup: ' + who + 'no Join row');
+            const a = j.querySelector('.shr-lead').getBoundingClientRect().left, b = j.querySelector('.shr-chev').getBoundingClientRect().right;
+            if (got && (!T.near(got[0], a, 1) || !T.near(got[1], b, 1))) bad.push(who + 'its drawing and arrow stand at ' + got.map(Math.round).join(' and ') + ', Join’s at ' + Math.round(a) + ' and ' + Math.round(b));
+            await shr1255.shut();
+          });
+        });
+      });
+    } finally { await shr1255.shut(); await E.leave(was); }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 })();

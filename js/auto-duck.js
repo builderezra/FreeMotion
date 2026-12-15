@@ -310,10 +310,10 @@ window.FM = window.FM || {};
     if (iv.length) {
       familyOf(target).forEach(l => {
         const v = l.volume;
-        if (FM.isAnimated(v) && v.loopMode && v.loopMode !== 'none') { error = 'This clip’s volume keyframes loop — turn the loop off first, then duck it'; return; }
+        if (FM.isAnimated(v) && v.loopMode && v.loopMode !== 'none') { error = 'This clip’s volume keyframes loop. Turn the loop off first, then duck it'; return; }
         const llo = l.start || 0, lhi = llo + (l.duration || 0);
         const b = build(strip(v).base, iv, o, llo, lhi);
-        if (b.volume.kf.length > MAX_KEYS) { error = 'Too much speech to duck in one go (' + b.volume.kf.length + ' keyframes) — split the music and duck each part'; return; }
+        if (b.volume.kf.length > MAX_KEYS) { error = 'Too much speech to duck in one go (' + b.volume.kf.length + ' keyframes). Split the music and duck each part'; return; }
         if (l === target) wrote = b.wrote;
         members.push({ layer: l, volume: b.volume });
       });
@@ -350,12 +350,12 @@ window.FM = window.FM || {};
     const end = (status, message, more) => { say(message); return Object.assign({ status: status, message: message || null }, more || {}); };
     if (!target || target.type !== 'video' || !FM.scene || !FM.layerById(FM.scene, target.id)) return end('failed', 'Choose the music clip first');
     if (!((target.duration || 0) > 0)) return end('failed', 'This clip has no length to duck');
-    if (!(o.amount > 0)) return end('none', 'Amount is 0 dB, so there is nothing to turn down — nothing was changed');
+    if (!(o.amount > 0)) return end('none', 'Amount is 0 dB, so there is nothing to turn down. Nothing was changed');
     if (busy.has(target.id)) return end('busy', 'Still finding the speech…');
     const sources = sourcesFor(target, o.key);
     if (!sources.length) {
-      return end('none', o.key === 'any' ? 'No other clip with sound plays under this one — nothing was changed'
-        : 'That clip is not under this one any more — choose another in Duck under');
+      return end('none', o.key === 'any' ? 'No other clip with sound plays under this one. Nothing was changed'
+        : 'That clip is not under this one any more. Choose another in Duck under');
     }
     busy.add(target.id);
     const started = FM.startedIn ? FM.startedIn() : null;
@@ -366,18 +366,18 @@ window.FM = window.FM || {};
       let read = 0;
       for (const s of sources) {
         const r = await speechOf(AD.fileOf(s));
-        if (moved()) return end('failed', 'Not changed — you switched projects while the speech was being found');
+        if (moved()) return end('failed', 'Not changed. You switched projects while the speech was being found');
         if (!r) continue;
         read++;
         const live = FM.layerById(FM.scene, s.id);
         if (live) speechSpans(live, r.segments).forEach(x => spans.push(x));
       }
       if (FM.hideToast) FM.hideToast();
-      if (!FM.layerById(FM.scene, target.id)) return end('failed', 'Not changed — the clip was deleted while the speech was being found');
+      if (!FM.layerById(FM.scene, target.id)) return end('failed', 'Not changed. The clip was deleted while the speech was being found');
       const who = nameList(sources);
-      if (!read) return end('failed', 'Could not read the sound of ' + who + ' — nothing was changed');
+      if (!read) return end('failed', 'Could not read the sound of ' + who + '. Nothing was changed');
       let plan = planFor(target, spans, o);
-      if (!plan.intervals.length) return end('none', 'No speech found in ' + who + ' under this clip — nothing was changed');
+      if (!plan.intervals.length) return end('none', 'No speech found in ' + who + ' under this clip. Nothing was changed');
       if (plan.error) return end('failed', plan.error);
       const updating = hasDuck(target);
       const clipName = (target.name && String(target.name).trim()) || 'This clip';
@@ -387,17 +387,17 @@ window.FM = window.FM || {};
       const ok = FM.ask ? await FM.ask({ title: updating ? 'Update the ducking?' : 'Lower this clip under the speech?', message: message,
         ok: updating ? 'Update' : 'Lower it', cancel: 'Cancel' }) : true;
       if (!ok) return end('cancelled', null);
-      if (moved() || !FM.layerById(FM.scene, target.id)) return end('failed', 'Not changed — the project changed while the question was open');
+      if (moved() || !FM.layerById(FM.scene, target.id)) return end('failed', 'Not changed. The project changed while the question was open');
       // Laid again from the volume as it is NOW: anything he changed while the question was open is kept.
       plan = planFor(target, spans, o);
-      if (plan.error || !plan.intervals.length) return end('failed', plan.error || 'Not changed — the clip moved away from the speech');
+      if (plan.error || !plan.intervals.length) return end('failed', plan.error || 'Not changed. The clip moved away from the speech');
       const layers = plan.members.map(m => m.layer), was = boostOf(layers);
       plan.members.forEach(m => {
         m.layer.volume = m.volume;
         m.layer.autoDuck = { key: o.key, amount: o.amount, attack: o.attack, release: o.release, padding: o.padding };
       });
       commitChange(layers, was);
-      say(clipName + ' is ' + dbWord(o.amount) + ' dB down in ' + placesWord(plan.intervals.length) + ' — Undo takes it back', 3500);
+      say(clipName + ' is ' + dbWord(o.amount) + ' dB down in ' + placesWord(plan.intervals.length) + '. Undo takes it back', 3500);
       return { status: 'done', message: null, places: plan.intervals.length, keys: plan.wrote, spans: spans };
     } finally {
       busy.delete(target.id);
@@ -414,7 +414,7 @@ window.FM = window.FM || {};
       delete l.autoDuck;
     });
     commitChange(fam, was);
-    if (FM.toast) FM.toast('Ducking removed — your own volume is back', 3000);
+    if (FM.toast) FM.toast('Ducking removed. Your own volume is back', 3000);
     return n;
   }
 

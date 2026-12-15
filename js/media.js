@@ -143,7 +143,7 @@ window.FM = window.FM || {};
         if (settled) return;
         settled = true;
         try { URL.revokeObjectURL(url); } catch (e) {}
-        reject(new Error('Could not read “' + file.name + '” — the browser never reported its size or length.'));
+        reject(new Error('Could not read “' + file.name + '”. The browser never reported its size or length.'));
       }, 20000);
       /* `trustOverride` — THE DECODE IS THE TRUTH FOR AN AUDIO FILE, NOT A SECOND OPINION (queue 96).
        * `Math.max(own, override)` was written for the direction queue 72 had a file for: a VBR mp3 whose
@@ -406,11 +406,11 @@ window.FM = window.FM || {};
     let err = null, errText = 'none raised';
     try {
       err = (rec && rec.el && rec.el.error) || null;
-      if (err) errText = (MEDIA_ERR[err.code] || ('code ' + err.code)) + (err.message ? ' — ' + err.message : '');
+      if (err) errText = (MEDIA_ERR[err.code] || ('code ' + err.code)) + (err.message ? ': ' + err.message : '');
     } catch (e) { errText = 'unreadable'; }
     return { name: name, ext: ext, type: type, canPlay: can,
              errCode: err ? err.code : 0, err: errText,
-             line: name + ' — type "' + type + '", extension .' + (ext || '?') +
+             line: name + ': type "' + type + '", extension .' + (ext || '?') +
                    ', browser says canPlayType: "' + can + '", element error: ' + errText + '.' };
   };
 
@@ -433,7 +433,7 @@ window.FM = window.FM || {};
       ['H.265 hvc1 Main10', 'video/mp4; codecs="hvc1.2.4.L120.B0"'],
       ['H.264 avc1', 'video/mp4; codecs="avc1.42E01E"'],
       ['mp4 generic', 'video/mp4'],
-      ['quicktime (.mov, bare — "" here is not a refusal)', 'video/quicktime'],
+      ['quicktime (.mov, bare: "" here is not a refusal)', 'video/quicktime'],
     ];
     const v = document.createElement('video');
     let any = '?';
@@ -472,7 +472,7 @@ window.FM = window.FM || {};
 
   /* The one message, in one place, so the toast and the console cannot drift apart. */
   FM.hevcAdvice = function () {
-    return 'This looks like an iPhone screen recording (H.265). This browser cannot play H.265 — ' +
+    return 'This looks like an iPhone screen recording (H.265). This browser cannot play H.265: ' +
            're-export it as H.264, or open FreeMotion in Safari, which can.';
   };
 
@@ -500,7 +500,7 @@ window.FM = window.FM || {};
       const facts = FM.blankClipFacts(rec);
       const nm = String((rec.file && rec.file.name) || 'that clip');
       const shortNm = nm.length > 16 ? nm.slice(0, 15) + '…' : nm;
-      if (FM.toast) FM.toast('No picture from “' + shortNm + '” — tap to see why', 8000,
+      if (FM.toast) FM.toast('No picture from “' + shortNm + '”. Tap to see why', 8000,
                              () => { if (FM.toast) FM.toast('FreeMotion could not get a picture out of this file. ' + facts.line, 14000); });
       console.warn('FreeMotion BLANK CLIP FACTS (error event) — ' + facts.line);
       FM.saveBlankClipReport(rec, facts, 'decoder raised an error before any frame arrived');
@@ -563,7 +563,7 @@ window.FM = window.FM || {};
         rec.undecodableReason = 'hevc';
         const nm = String((rec.file && rec.file.name) || 'that clip');
         const shortNm = nm.length > 14 ? nm.slice(0, 13) + '…' : nm;
-        if (FM.toast) FM.toast('“' + shortNm + '” is H.265 — tap to see the fix', 8000,
+        if (FM.toast) FM.toast('“' + shortNm + '” is H.265. Tap to see the fix', 8000,
                                () => { if (FM.toast) FM.toast(FM.hevcAdvice(), 12000); });
         console.warn('FreeMotion: "' + nm + '" — ' + FM.hevcAdvice());
         if (FM.requestRender) FM.requestRender();
@@ -599,7 +599,7 @@ window.FM = window.FM || {};
          not fire. So say what is KNOWN and stop asserting a cause (queue 129). */
       const facts = FM.blankClipFacts(rec);
       facts.line += hevcFact;
-      if (FM.toast) FM.toast('No picture from “' + shortNm + '” — tap to see why', 8000,
+      if (FM.toast) FM.toast('No picture from “' + shortNm + '”. Tap to see why', 8000,
                              () => { if (FM.toast) FM.toast(
                                'FreeMotion could not get a picture out of this file. ' + facts.line +
                                ' If it came from a screen recording, re-exporting it as H.264 usually fixes it.',
@@ -609,7 +609,7 @@ window.FM = window.FM || {};
       FM.saveBlankClipReport(rec, facts, 'no frame after ' + Math.round(FM.decodeWait / 1000) + 's' + hevcFact);
       console.warn('FreeMotion: "' + nm + '" gave no video frame after ' + Math.round(FM.decodeWait / 1000) +
                    's (readyState ' + rec.el.readyState + ', ' + rec.width + 'x' + rec.height + '). The container ' +
-                   'parsed, so this is a codec the decoder will not take — screen recordings are usually H.265/HEVC. ' +
+                   'parsed, so this is a codec the decoder will not take. Screen recordings are usually H.265/HEVC. ' +
                    'Re-exporting as H.264, or opening the project in Safari, is the usual fix.');
       if (FM.requestRender) FM.requestRender();
     }, FM.decodeWait);
@@ -1003,7 +1003,7 @@ window.FM = window.FM || {};
         if (anim) rec.anim = anim;
       } catch (e) {
         console.warn('[media] the frames of ' + (file.name || 'a GIF') + ' could not be read — it will show as a still', e);
-        if (FM.toast) FM.toast('“' + (file.name || 'That GIF') + '” will play as a still — its frames could not be read', 4200);
+        if (FM.toast) FM.toast('“' + (file.name || 'That GIF') + '” will play as a still. Its frames could not be read', 4200);
       }
       return rec;
     });

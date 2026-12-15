@@ -1,0 +1,127 @@
+/* tools/look/layout/cog.css: THE COG ON A PHONE IN THE NEW LOOK, FC3 Live canvas (#1255; 1255-PICKS.md line 271).
+   Boards: editor2/FC-REC-light-phone (the menu) and editor2/FC3-dark-phone (the Canvas page). js/app.js sets #canvas-dialog.fc3
+   only under the look, in the Full editor, on a phone; every state below is the cog's own (cv-none: all closed, the menu; else the
+   block whose expand button says aria-expanded="true" is the page). The Editor block is reached from its parent (a group that is
+   neither Friends nor App settings), never by its own names. On a computer nothing here applies (FC3 there is still with him). */
+@media (max-width: 700px) {
+  /* no dim and no blur under the menu or a page (rule 43): the picture stays in view; a tap outside still closes */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 { background: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  /* the cog keeps a soft chip while what it opened is up (the D1 system) */
+  html:root[data-ui="LOOK"][data-theme] body.fc3-up :is(#m-settings, #btn-settings) { background: var(--n-s3); border-radius: 9px; }
+  /* the blocks keep no entrance of their own: the menu opens as O2 does, and a page rises */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 > * { animation: none !important; }
+
+  /* ── THE MENU (all closed): one card under the cog, its pointer on the cog ─────────────────────────────────────────────── */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none:not(.hidden) { display: flex !important; flex-direction: column !important; align-items: flex-end !important; justify-content: flex-start !important; gap: 0 !important; padding: var(--fc3-top, 116px) 15px 0 0 !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none::before { content: ''; position: absolute; left: var(--fc3-cl, 0px); top: var(--fc3-ct, 0px); width: var(--fc3-cw, 0px); height: var(--fc3-ch, 0px); box-sizing: border-box; z-index: 0; flex: none; margin: 0; order: 0; background: var(--n-menu); border: 1px solid var(--n-line-strong); border-radius: 12px; box-shadow: var(--n-menu-shadow); pointer-events: none; animation: fc3-mn .16s cubic-bezier(.2, .8, .2, 1) .12s both; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none::after { content: ''; position: absolute; left: calc(var(--fc3-ptr, 330px) - 6px); top: calc(var(--fc3-top, 116px) - 15px); width: 12px; height: 9px; z-index: 1; flex: none; margin: 0; order: 0; background: var(--n-menu); clip-path: polygon(50% 0, 100% 100%, 0 100%); transform-origin: 50% 100%; pointer-events: none; animation: fc3-ptr 70ms cubic-bezier(.2, .8, .2, 1) 50ms both; }
+  /* while the cog's own flight moves the rows (a page closing into the menu) the card waits; js/app.js measures it when they land */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-flying::before,
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-flying::after { content: none !important; }
+  /* the rows stay in the card's flow even while the cog's own flight would carry them (a page closing back into the menu) */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > :is(.export-card, [role="group"]) { position: relative !important; left: auto !important; top: auto !important; height: auto !important; z-index: 2; box-sizing: border-box; width: min(286px, calc(100vw - 42px)) !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 !important; overflow: visible !important; background: none !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; animation: fc3-row 90ms cubic-bezier(.2, .8, .2, 1) both !important; }
+  /* FC3's order: Canvas, the Editor switch, Friends, then App settings under a hairline */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > .export-card { order: 1 !important; animation-delay: .18s !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > [role="group"]:not(#cv-friends):not(#cv-app) { order: 2 !important; animation-delay: .2s !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > #cv-friends { order: 3 !important; animation-delay: .22s !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > #cv-app { order: 4 !important; flex-direction: column !important; animation-delay: .24s !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > #cv-app::before { content: ''; display: block; height: 1px; margin: 6px 2px; background: var(--n-line); }
+  /* a row: the drawn icon, the name and what it holds (never cut: it wraps), a chevron */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini { display: flex !important; align-items: center !important; gap: 12px !important; height: auto !important; min-height: 52px; margin: 0 !important; padding: 4px 2px 4px 12px !important; border: 0 !important; border-radius: 8px !important; background: none !important; box-shadow: none !important; color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini-ico { width: 22px !important; height: 22px !important; border-radius: 0 !important; background: none !important; color: var(--n-t2) !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini-ico svg { width: 22px !important; height: 22px !important; stroke-width: 1.6; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini-t { font-size: 15px !important; font-weight: 600 !important; line-height: 1.1; color: var(--n-t1) !important; }
+  /* the Editor row names itself, as FC3 draws it (today's phone hides that name), and its switch sits at the end before the chevron */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 > [role="group"]:not(#cv-friends):not(#cv-app) .cv-mini-t { display: block !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > [role="group"]:not(#cv-friends):not(#cv-app) .ed-head { flex: 1 1 auto !important; gap: 12px !important; min-width: 0; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > [role="group"]:not(#cv-friends):not(#cv-app) .ed-gap { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini-s { margin-top: 4px; font-size: 12.5px !important; line-height: 1.15; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; font-variant-numeric: tabular-nums; color: var(--n-t2) !important; }
+  /* each block's expand button is FC3's chevron (App settings keeps its drawn arrow out: it opens elsewhere) */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini-exp { width: 32px !important; height: 44px !important; margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: none !important; box-shadow: none !important; color: var(--n-t3) !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini-exp:not(.cv-app-go) > svg { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-mini-exp:not(.cv-app-go)::after { content: ''; position: absolute; left: 7px; top: 13px; width: 18px; height: 18px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9.5 6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none .cv-app-go svg { width: 18px !important; height: 18px !important; }
+
+  /* ── A PAGE (one block open): it rises in the timeline's place, the picture above it; the others wait in the menu ─────────── */
+  /* --fc3-foot: the strip its Done stands in (a hairline, 10, 48 and the home bar's room). It is the page's own bottom border, so what
+     scrolls ends at the hairline and no row ever lies behind the button, where it would read as missing */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) { --fc3-foot: calc(59px + max(12px, env(safe-area-inset-bottom, 0px))); padding: 0 !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none)::before { content: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none)::after { content: '' !important; position: fixed; left: 0; right: 0; bottom: calc(var(--fc3-foot) - 1px); height: 1px; z-index: 3; background: var(--n-line); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > :is(.export-card, [role="group"]):not(:has(> .cv-mini .cv-mini-exp[aria-expanded="true"])) { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > :has(> .cv-mini .cv-mini-exp[aria-expanded="true"]) { position: fixed !important; left: 0 !important; right: 0 !important; top: var(--fc3-page, 45vh) !important; bottom: 0 !important; z-index: 2; box-sizing: border-box; display: flex !important; flex-direction: column !important; width: auto !important; height: auto !important; max-width: none !important; max-height: none !important; margin: 0 !important; padding: 0 16px 14px !important; overflow-x: hidden !important; overflow-y: auto !important; overscroll-behavior: contain; background: var(--n-sbar) !important; color: var(--n-t1); border: 0 !important; border-top: 1px solid var(--n-line-strong) !important; border-bottom: var(--fc3-foot) solid var(--n-sbar) !important; border-radius: 16px 16px 0 0 !important; box-shadow: var(--n-sheet-shadow) !important; }
+  /* a phone's sheet keeps its handle (rule 10) */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > :has(> .cv-mini .cv-mini-exp[aria-expanded="true"])::before { content: ''; display: block; flex: none; order: -2; width: 36px; height: 4px; margin: 7px auto 0; border-radius: 2px; background: var(--n-line-strong); }
+  /* the page's head is its own row from the menu: the name in the display face, what it holds under it, and its button back to the menu */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > * > .cv-mini { position: sticky !important; top: 0 !important; z-index: 3; display: flex !important; align-items: center !important; gap: 8px !important; height: auto !important; min-height: 56px; margin: 0 -16px !important; padding: 6px 12px 6px 16px !important; border: 0 !important; border-radius: 0 !important; background: var(--n-sbar) !important; box-shadow: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > * > .cv-mini .cv-mini-ico { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > * > .cv-mini .cv-mini-t { font-family: var(--font-display, Newsreader, Georgia, serif); font-size: 25px !important; font-weight: 500 !important; letter-spacing: -.02em; line-height: 1 !important; color: var(--n-t1) !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > * > .cv-mini .cv-mini-s { margin-top: 6px; font-size: 12.5px !important; font-weight: 500; white-space: normal !important; overflow: visible !important; text-overflow: clip !important; font-variant-numeric: tabular-nums; color: var(--n-t2) !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > * > .cv-mini .cv-mini-exp { width: 38px !important; height: 38px !important; border: 1px solid var(--n-line-strong) !important; border-radius: 50% !important; background: none !important; color: var(--n-t1) !important; }
+  /* the Canvas page's own rows, in the page's colours; its Apply is the one Done, full width at the foot (Q13) */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .export-title { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .aspect-row { margin: 4px 0 0; }   /* the board's gaps (56 px of head, 4, and 12 over a label): the Frame rate chips show at once, also on the smaller phone */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .aspect-row > .aspect-chip.on { background: var(--n-t1); border-color: transparent; color: var(--n-bg); }   /* a picked shape as a picked resolution (rule 41) */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .aspect-row > .aspect-chip.on .ac-frame { border-color: currentColor; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .field { min-height: 44px; margin: 4px 0 0; font-size: 13.5px; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .field select { height: 40px; width: 168px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-field); color: var(--n-t1); font-size: 14px; }
+  /* Resolution and Frame rate are FC3's chips (js/app.js presses today's lists with them): four, and six with Custom wider; the
+     chosen one the paper chip in Dark and the ink chip in Light (rule 41), never vermilion */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .field > :is(#cv-res, #cv-fps) { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .field:has(> #cv-res, > #cv-fps) { min-height: 20px; margin-top: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .field.hidden + .fc3-chips { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .fc3-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0 0; flex: none; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .fc3-chips[data-n="7"] { grid-template-columns: repeat(6, minmax(0, 1fr)) 1.9fr; }
+  /* in the menu the Canvas row is its bar alone: no chips under it */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3.cv-none > .export-card > .fc3-chips { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chip { box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-width: 0; height: 40px; margin: 0; padding: 0 2px; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-field); color: var(--n-t2); font: 600 14px/1 var(--font-ui, system-ui, sans-serif); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chips[data-n="4"] .fc3-chip { height: 46px; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chip > small { font-size: 11px; font-weight: 500; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chip.on { background: var(--n-t1); border-color: transparent; color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chip.on > small { color: inherit; opacity: .72; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .dialog-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; margin: 0; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px)); background: none; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-cancel { display: none !important; }
+  /* a viewer or a commenter in a live project: the canvas is not theirs to change, so Done is off (js/app.js cvRoleNote), and Cancel
+     comes back beside it as the page's way out */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none):has(#cv-go:disabled) #cv-cancel { display: block !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) :is(#cv-go, #fc3-done) { flex: 1; width: 100%; min-height: 48px; margin: 0; justify-content: center; border-radius: 9px; font-size: 15px; font-weight: 600; text-align: center; }
+  /* the other pages' one Done (Friends, the Editor's page); the Friends page's own Done gives way to it, except where its foot holds
+     more than Done (below) */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 > #fc3-done { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none):not(:has(> .export-card > .cv-mini .cv-mini-exp[aria-expanded="true"])) > #fc3-done { display: block; position: fixed; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 4; width: auto; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body .cs-foot > .cs-done { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body { padding: 4px 0 0 !important; }
+  /* live, Stop sharing and the sharing settings (in a friend's copy: Leave) stand beside Done at the page's foot, as Share live's own
+     sheet has them: at the end of the page they were 700 px down a 260 px window. The block's Done is the page's one Done there */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: 10px; margin: 0 !important; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px)) !important; background: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) > button { min-height: 48px; border-radius: 9px; font-size: 15px; font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) > :is(.cs-stop, .cs-gear) { border: 1px solid var(--n-line-strong); background: none; box-shadow: none; }   /* outlined, as the sheet's */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) > .cs-stop { border-color: var(--n-danger); color: var(--n-danger); }
+  /* Friends and how it stands are said once, in the page's head: the block's own title and state step aside, and its "?" stands in that head beside the way back.
+     A page inside the block (how it works, Sharing settings, Earlier versions) keeps its own head, with its way back */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-head:not(:has(> .cs-backrow)) { min-height: 0; margin: 0 !important; padding: 0 !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-head:not(:has(> .cs-backrow)) > :is(.fm-ask-title, .cs-state, .cs-help),
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .fm-ask-title { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > #cv-friends:has(> #cv-fr-body > .cs-head > .cs-help):not(:has(> #cv-fr-body > .cs-head > .cs-backrow)) > #cv-fr-bar > #cv-fr-q { position: relative; display: block; flex: none; width: 38px; height: 38px; margin: 0; padding: 0; border: 1px solid var(--n-line-strong); border-radius: 50%; background: none; color: transparent; font-size: 0; line-height: 0; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 #cv-fr-q::before { content: ''; position: absolute; inset: -4px; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 #cv-fr-q::after { content: ''; position: absolute; left: 9px; top: 9px; width: 18px; height: 18px; background: var(--n-t1); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.1 9.3a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4.4'/%3E%3Ccircle cx='12' cy='17.7' r='1.05' fill='%23000' stroke='none'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9.1 9.3a3 3 0 0 1 5.8 1c0 2-2.9 2.5-2.9 4.4'/%3E%3Ccircle cx='12' cy='17.7' r='1.05' fill='%23000' stroke='none'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) > .cs-done { display: block !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none):has(> #cv-friends > .cv-mini .cv-mini-exp[aria-expanded="true"]):has(> #cv-friends > #cv-fr-body > .cs-foot > .cs-stop) > #fc3-done { display: none; }
+
+  /* the frame on the picture: the size being picked, before Done (FC3's "not applied yet", a dashed hairline) */
+  html:root[data-ui="LOOK"][data-theme] #fc3-pv { position: fixed; z-index: 101; box-sizing: border-box; border-radius: 2px; outline: 1px dashed color-mix(in srgb, var(--n-t1) 55%, transparent); outline-offset: 3px; pointer-events: none; transition: left .26s cubic-bezier(.2, .8, .2, 1), top .26s cubic-bezier(.2, .8, .2, 1), width .26s cubic-bezier(.2, .8, .2, 1), height .26s cubic-bezier(.2, .8, .2, 1); }
+  html:root[data-ui="LOOK"][data-theme] #fc3-pv[hidden] { display: none; }
+}
+@media (max-width: 700px) and (prefers-reduced-motion: reduce) {
+  /* the id twice: these out-rank every opening and rise above, important or not */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3.cv-none::before,
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3.cv-none::after,
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3 > * { animation: fc3-fade .15s ease-out both !important; }
+  html:root[data-ui="LOOK"][data-theme] #fc3-pv { transition: none; }
+}
+/* O2's opening (pointer first, then the card, then each row); a page's rise is js/app.js's (the cog's own swap finishes every CSS
+   animation on its rows, so a rise written here would never be seen) */
+@keyframes fc3-ptr { from { opacity: 0; transform: scaleY(0); } to { opacity: 1; transform: none; } }
+@keyframes fc3-mn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes fc3-row { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@keyframes fc3-fade { from { opacity: 0; } to { opacity: 1; } }

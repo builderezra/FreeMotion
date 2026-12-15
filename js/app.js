@@ -571,7 +571,7 @@ window.FM = window.FM || {};
     if (!(spent && cost > budget)) { _struggleHits = 0; return; }
     if (++_struggleHits < STRUGGLE_HITS) return;
     _perfOffered = 1;
-    FM.toast('Playback is struggling — tap to measure what\u2019s slow', 7000, FM.startPerfMeasure);
+    FM.toast('Playback is struggling. Tap to measure what\u2019s slow', 7000, FM.startPerfMeasure);
   }
   FM._maybeOfferPerfProbe = maybeOfferPerfProbe;
 
@@ -580,7 +580,7 @@ window.FM = window.FM || {};
    * bar would measure the wrong thing. */
   FM.startPerfMeasure = function (ms) {
     if (!FM.perfProbe || !FM.perfProbe.run || FM.perfProbe.running) return false;
-    FM.toast('Measuring for ten seconds — keep using the app', 3200);
+    FM.toast('Measuring for ten seconds. Keep using the app', 3200);
     return FM.perfProbe.run(ms || 10000, (report) => {
       try { localStorage.setItem('fm.lastPerfReport', report); } catch (e) {}
       /* THE LAST STEP USED TO BE FOUR TAPS, and the reasoning that put it there was half right.
@@ -592,14 +592,14 @@ window.FM = window.FM || {};
        * **A TAPPABLE toast supplies the gesture.** The tap IS the user activation the clipboard wants,
        * so the write is allowed — and if it is still refused, the old four-tap route is named as the
        * fallback rather than leaving him with a failure. */
-      if (FM.toast) FM.toast('Measurement ready — tap to copy it', 9000, () => {
+      if (FM.toast) FM.toast('Measurement ready. Tap to copy it', 9000, () => {
         const say = (m) => { if (FM.toast) FM.toast(m, 4000); };
         try {
           navigator.clipboard.writeText(report).then(
-            () => say('Copied — paste it to me'),
-            () => say('Could not copy here — Settings ▸ App settings ▸ What\u2019s slow ▸ Copy'));
+            () => say('Copied. Paste it to me'),
+            () => say('Could not copy here: Settings ▸ App settings ▸ What\u2019s slow ▸ Copy'));
         } catch (e) {
-          say('Could not copy here — Settings ▸ App settings ▸ What\u2019s slow ▸ Copy');
+          say('Could not copy here: Settings ▸ App settings ▸ What\u2019s slow ▸ Copy');
         }
       });
     });
@@ -1228,12 +1228,12 @@ window.FM = window.FM || {};
     FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit();
     // Follows the label (queue 368): this names the feature in prose, so leaving it as "Edit points"
     // would send you looking for a button that no longer exists under that name.
-    if (FM.toast) FM.toast('Converted to outline — Customise Points to reshape it');
+    if (FM.toast) FM.toast('Converted to outline. Customise Points to reshape it');
   };
   FM.toggleClippingMask = function (layer) {   // this layer clips everything below to its silhouette
     layer.blendMode = layer.blendMode === 'mask-include' ? 'normal' : 'mask-include';
     FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit();
-    if (FM.toast) FM.toast(layer.blendMode === 'mask-include' ? 'Clipping mask ON — layers below show only inside this layer' : 'Clipping mask off');
+    if (FM.toast) FM.toast(layer.blendMode === 'mask-include' ? 'Clipping mask ON: layers below show only inside this layer' : 'Clipping mask off');
   };
   FM.setLayerLabel = function (layer, hex) {   // ⋯ menu swatch strip: a colour TAG on the layer header (not the fill). null clears it.
     if (hex == null) delete layer.labelColor; else layer.labelColor = hex;
@@ -1246,13 +1246,13 @@ window.FM = window.FM || {};
   // what [the reference app]'s panel does in the screenshot Ezra sent.
   FM.openParentPicker = function (layer, x, y, at) {
     const mkThumb = (L) => { const cv = document.createElement('canvas'); cv.className = 'ctx-thumb'; cv.width = 38; cv.height = 24; if (FM.renderThumb) { try { FM.renderThumb(L, cv); } catch (e) {} } return cv; };
-    const mkGlyph = (g) => { const s = document.createElement('span'); s.className = 'ctx-thumb ctx-thumb-glyph'; s.textContent = g; return s; };
+    const mkGlyph = (g, name) => { const s = document.createElement('span'); s.className = 'ctx-thumb ctx-thumb-glyph'; const d = name && FM.drawnIcon ? FM.drawnIcon(name) : null; if (d) { s.appendChild(d); s.setAttribute('data-em', name); } else s.textContent = g; return s; };   // #1255 EM2: the EM sheet's drawing where one is named
     const cands = FM.scene.layers.filter(l => l.id !== layer.id && l.type !== 'camera' && !(FM.isAncestor && FM.isAncestor(FM.scene, layer.id, l.id)));
     // Through FM.relinkParent (queue 690, third hunt): linking and unlinking keep the layer where he sees it.
     const link = (id, said, ms) => { const note = FM.relinkParent(layer, id); FM.refreshAll(); if (FM.history) FM.history.commit(); if (FM.toast) FM.toast(note ? said + '. ' + note : said, note ? 5000 : ms); };
-    const items = [{ label: (!layer.parent ? '✓ ' : '') + 'None', iconEl: mkGlyph('⊘'), action: () => link(null, 'Parent removed', 1200) }, { sep: true }];
+    const items = [{ label: 'None', checked: !layer.parent, iconEl: mkGlyph('⊘', 'none'), action: () => link(null, 'Parent removed', 1200) }, { sep: true }];   // #1255 EM2: the drawn tick and None's drawn mark
     if (!cands.length) items.push({ label: 'No other layers to attach to', disabled: true });
-    cands.forEach(c => items.push({ label: (layer.parent === c.id ? '✓ ' : '') + (c.name || c.type), iconEl: mkThumb(c), action: () => link(c.id, 'Parented to ' + (c.name || c.type), 1300) }));
+    cands.forEach(c => items.push({ label: (c.name || c.type), checked: layer.parent === c.id, iconEl: mkThumb(c), action: () => link(c.id, 'Parented to ' + (c.name || c.type), 1300) }));
     if (FM.contextMenu) FM.contextMenu.show(Math.max(8, x), y, items, at);   // #1255 D1: at = { from, opener } hangs it from its button under the new look
   };
 
@@ -1572,12 +1572,12 @@ window.FM = window.FM || {};
     if (!ver) return null;
     const which = (/^v\d/.test(ver)) ? ver : 'an older build';
     if (net && net.latest === null) {
-      return 'No signal — FreeMotion opened from its offline copy' + (/^v\d/.test(ver) ? ' (' + ver + ')' : '') +
+      return 'No signal. FreeMotion opened from its offline copy' + (/^v\d/.test(ver) ? ' (' + ver + ')' : '') +
              '. Everything still saves on this phone.';
     }
     if (net && !(/^v\d/.test(net.latest || '') && net.latest !== ver)) return null;
     return 'Your connection dropped on refresh, so FreeMotion loaded ' + which +
-           ' from its offline copy — that is why it looks old. Tap the version chip to get the latest.';
+           ' from its offline copy. That is why it looks old. Tap the version chip to get the latest.';
   };
   /* Which build the server has NOW: its version label ('v17.01'), '' when it answered with a page that names none (or an error),
      or null when it cannot be reached at all — no signal, a network that goes nowhere, or no answer in 8 s (one bar
@@ -1948,7 +1948,7 @@ window.FM = window.FM || {};
       if (FM.projects.touchCurrent) FM.projects.touchCurrent(true);   // regenerate an auto thumbnail now
       if (FM.timeline) FM.timeline.rebuild();
       if (FM.history) FM.history.commit();
-      if (FM.toast) FM.toast('Thumbnail unpinned — back to automatic', 1500);
+      if (FM.toast) FM.toast('Thumbnail unpinned, back to automatic', 1500);
       return;
     }
     if (!FM.projects.pinThumbnail()) { if (FM.toast) FM.toast('Could not capture this frame'); return; }
@@ -3529,12 +3529,12 @@ window.FM = window.FM || {};
       b.classList.remove('sw-dragging');
       b.style.removeProperty('--sw-colour');
     }
-    b.title = dragged ? (p <= 0.001 ? 'The layer you are holding is at the TOP — tap to throw it to the bottom'
-                         : p >= 0.999 ? 'The layer you are holding is at the BOTTOM — tap to throw it to the top'
-                         : 'The layer you are holding is ' + Math.round(p * 100) + '% down — tap to throw it to the far end')
-            : p <= 0.001 ? 'Add row is at the TOP — tap to send it to the bottom'
-            : p >= 0.999 ? 'Add row is at the BOTTOM — tap to send it to the top'
-            : 'Add row is ' + Math.round(p * 100) + '% down — tap to send it to the far end';
+    b.title = dragged ? (p <= 0.001 ? 'The layer you are holding is at the TOP. Tap to throw it to the bottom'
+                         : p >= 0.999 ? 'The layer you are holding is at the BOTTOM. Tap to throw it to the top'
+                         : 'The layer you are holding is ' + Math.round(p * 100) + '% down. Tap to throw it to the far end')
+            : p <= 0.001 ? 'Add row is at the TOP. Tap to send it to the bottom'
+            : p >= 0.999 ? 'Add row is at the BOTTOM. Tap to send it to the top'
+            : 'Add row is ' + Math.round(p * 100) + '% down. Tap to send it to the far end';
   }
   FM.syncAddSwitch = syncAddSwitch;
   FM.toggleAddSide = function () {
@@ -3640,7 +3640,7 @@ window.FM = window.FM || {};
     if (_oversizeTold === key) return false;          // already said, this project, this session
     _oversizeTold = key;
     const mp = (P.width * P.height / 1e6).toFixed(1);
-    if (FM.toast) FM.toast('This project is ' + mp + ' megapixels — tap to fix the lag', 9000, () => {
+    if (FM.toast) FM.toast('This project is ' + mp + ' megapixels. Tap to fix the lag', 9000, () => {
       /* NO SECOND TOAST (queue 490). This used to explain what to do in an 11-second toast and then
          open the dialog over the top of it 400ms later, which covered it completely. The explanation
          now lives inside the dialog itself (see cvUpdate), where it is readable for as long as he is
@@ -3772,7 +3772,7 @@ window.FM = window.FM || {};
       // Measured wrap of the full name + "added as audio only": 4 lines at 380px. This wording holds
       // 2 lines at 390px and 3 at 320px; the console line below keeps the untruncated name.
       const shortNm = nm.length > 16 ? nm.slice(0, 15) + '…' : nm;
-      if (FM.toast) FM.toast('No picture in “' + shortNm + '” — audio only', 6000);
+      if (FM.toast) FM.toast('No picture in “' + shortNm + '”: audio only', 6000);
       try { console.warn('FreeMotion: “' + nm + '” reported 0×0 — this browser can read the file but not decode its video track, so the layer has sound and no picture.'); } catch (e) {}
     }
     return layer;   // Simple mode P1: the layer that landed — handleFiles' {at} advances by it; every other caller ignores it
@@ -4295,8 +4295,8 @@ window.FM = window.FM || {};
     });
     const names = ls => '“' + (ls[0].name || 'Layer') + '”' + (ls.length > 1 ? ' and ' + (ls.length - 1) + ' more' : '');
     const notes = [];
-    if (moved.length) notes.push(names(moved) + ' followed a layer that moves — kept where ' + (moved.length > 1 ? 'they are' : 'it is') + ' now, without that motion');
-    if (unbaked.length) notes.push(names(unbaked) + ' could not keep ' + (unbaked.length > 1 ? 'their' : 'its') + ' place — a keyframed path cannot be turned onto the layer above without changing it');
+    if (moved.length) notes.push(names(moved) + ' followed a layer that moves. Kept where ' + (moved.length > 1 ? 'they are' : 'it is') + ' now, without that motion');
+    if (unbaked.length) notes.push(names(unbaked) + ' could not keep ' + (unbaked.length > 1 ? 'their' : 'its') + ' place. A keyframed path cannot be turned onto the layer above without changing it');
     return notes.join('. ');
   }
 
@@ -4485,7 +4485,7 @@ window.FM = window.FM || {};
     FM.insertLayer(g);
     FM.selectLayer(g.id);
     // …and the toast says the same words as the tile that made it (queue 412).
-    if (FM.toast) FM.toast('New group — parent layers to it, or drag them under it', 2400);
+    if (FM.toast) FM.toast('New group. Parent layers to it, or drag them under it', 2400);
     if (FM.history) FM.history.commit();
     return g;
   };
@@ -4647,7 +4647,7 @@ window.FM = window.FM || {};
     if (plan) plan.apply();
     layer.parent = toId;
     if (toId && !layer.parentMode) layer.parentMode = 'normal';
-    return (plan || !layer.transform) ? '' : '“' + (layer.name || 'Layer') + '” could not keep its place — a keyframed path cannot be turned into its new parent without changing it';
+    return (plan || !layer.transform) ? '' : '“' + (layer.name || 'Layer') + '” could not keep its place. A keyframed path cannot be turned into its new parent without changing it';
   }
   FM.relinkParent = relinkParent;
 
@@ -4692,7 +4692,7 @@ window.FM = window.FM || {};
       out.forEach(l => leftOut.push(l));
     }
     const nameList = ls => '“' + (ls[0].name || 'Layer') + '”' + (ls.length > 1 ? ' and ' + (ls.length - 1) + ' more' : '');
-    const leftMsg = leftOut.length ? nameList(leftOut) + ' stayed outside — ' + (leftOut.length > 1 ? 'their' : 'its') + ' keyframed path follows another layer and cannot be turned into the group without changing it' : '';
+    const leftMsg = leftOut.length ? nameList(leftOut) + ' stayed outside: ' + (leftOut.length > 1 ? 'their' : 'its') + ' keyframed path follows another layer and cannot be turned into the group without changing it' : '';
     if (members.length < 2) { if (leftMsg && FM.toast) FM.toast(leftMsg, 5000); return; }
     const start = Math.min.apply(null, members.map(l => l.start));
     const end = Math.max.apply(null, members.map(l => l.start + l.duration));
@@ -4751,9 +4751,9 @@ window.FM = window.FM || {};
        only, and after that the layer no longer follows it. */
     const followed = members.filter(l => plans.has(l.id) && plans.get(l.id).moving);
     const notes = [];
-    if (followed.length) notes.push(nameList(followed) + ' followed a layer that moves — kept where ' + (followed.length > 1 ? 'they are' : 'it is') + ' now, without that motion');
+    if (followed.length) notes.push(nameList(followed) + ' followed a layer that moves. Kept where ' + (followed.length > 1 ? 'they are' : 'it is') + ' now, without that motion');
     if (leftMsg) notes.push(leftMsg);
-    if (FM.toast) FM.toast((opts.mask ? 'Masking group — its top layer clips the rest' : 'Grouped ' + members.length + ' layers') + (notes.length ? '. ' + notes.join('. ') : ''), notes.length ? 5000 : undefined);
+    if (FM.toast) FM.toast((opts.mask ? 'Masking group: its top layer clips the rest' : 'Grouped ' + members.length + ' layers') + (notes.length ? '. ' + notes.join('. ') : ''), notes.length ? 5000 : undefined);
     if (FM.history) FM.history.commit();
   };
   /* BAKE THE GROUP'S TRANSFORM INTO ITS MEMBERS ON THE WAY OUT (bug hunt, 21 Aug).
@@ -4876,12 +4876,12 @@ window.FM = window.FM || {};
     const bake = bakeGroupTransform(g);                     // BEFORE the members are re-parented
     const lost = dropped.concat(bakeGroupLook(g));          // …and so is everything that is not position
     // BOTH losses are said (queue 739): the animated-position note used to hide the effects/look note behind an else.
-    const animMsg = 'This group’s position is animated — ungrouping cannot carry that onto the layers, so they go back to their own positions';
-    const lostMsg = lost.length ? 'Ungrouped — but ' + lost.join(' and ') + ' belonged to the group itself and cannot be carried onto the layers individually' : '';
+    const animMsg = 'This group’s position is animated. Ungrouping cannot carry that onto the layers, so they go back to their own positions';
+    const lostMsg = lost.length ? 'Ungrouped, but ' + lost.join(' and ') + ' belonged to the group itself and cannot be carried onto the layers individually' : '';
     // …and a member whose keyframed path could not be carried out of the group is NAMED (queue 690, third hunt):
     // it drops into the group's parent with its own numbers, which moves it, and a silent move is the bug.
     const ub = bake.unbaked || [];
-    const ubMsg = ub.length ? '“' + (ub[0].name || 'Layer') + '”' + (ub.length > 1 ? ' and ' + (ub.length - 1) + ' more' : '') + ' could not keep ' + (ub.length > 1 ? 'their' : 'its') + ' place — a keyframed path cannot be turned out of the group without changing it' : '';
+    const ubMsg = ub.length ? '“' + (ub[0].name || 'Layer') + '”' + (ub.length > 1 ? ' and ' + (ub.length - 1) + ' more' : '') + ' could not keep ' + (ub.length > 1 ? 'their' : 'its') + ' place. A keyframed path cannot be turned out of the group without changing it' : '';
     const msgs = [bake.skipped === -1 ? animMsg : '', lostMsg, ubMsg].filter(Boolean);
     if (FM.toast && msgs.length) FM.toast(msgs.join('. '), msgs.length > 1 ? 7000 : 6000);
     FM.scene.layers.forEach(l => { if (l.parent === id) l.parent = g.parent || null; });   // members lift into the parent context
@@ -6237,7 +6237,7 @@ window.FM = window.FM || {};
     const P = (FM.scene && FM.scene.project) || { width: 1080, height: 1920 };
     const sw = (m && m.width) || 0, sh = (m && m.height) || 0;
     if (!sw || !sh) {
-      if (FM.toast) FM.toast('That clip has not reported its size yet — try again once it has loaded', 3000);
+      if (FM.toast) FM.toast('That clip has not reported its size yet. Try again once it has loaded', 3000);
       return null;
     }
     // How far the source is stretched to fill the canvas. Compared against the PROJECT raster, which
@@ -6276,8 +6276,8 @@ window.FM = window.FM || {};
        * quality" invites exactly the expectation the web cannot meet, and being told up front beats
        * discovering it on a clip you were counting on. */
       const msg = stretch > 1.05
-        ? 'Sharpened for a ' + (Math.round(stretch * 10) / 10) + '× stretch (' + sw + '×' + sh + ' into ' + P.width + '×' + P.height + '). This sharpens the detail that is there — it cannot add detail the file never had.'
-        : 'This clip is already at or above the canvas resolution (' + sw + '×' + sh + '), so there is nothing to recover — light sharpening added anyway. Undo if it looks worse.';
+        ? 'Sharpened for a ' + (Math.round(stretch * 10) / 10) + '× stretch (' + sw + '×' + sh + ' into ' + P.width + '×' + P.height + '). This sharpens the detail that is there. It cannot add detail the file never had.'
+        : 'This clip is already at or above the canvas resolution (' + sw + '×' + sh + '), so there is nothing to recover. Light sharpening added anyway. Undo if it looks worse.';
       FM.toast(msg, 5200);
     }
     return { applied: true, stretch: stretch, params: inst.params };
@@ -6366,7 +6366,7 @@ window.FM = window.FM || {};
     items.push({ sep: true });
     if (layer.type === 'group') {
       items.push({ label: 'Edit group', action: () => FM.enterGroup(layer.id) });
-      items.push({ label: layer.maskGroup ? 'Masking: ON — make normal group' : 'Use as masking group', action: () => { layer.maskGroup = !layer.maskGroup; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit(); } });
+      items.push({ label: layer.maskGroup ? 'Masking: ON. Make normal group' : 'Use as masking group', action: () => { layer.maskGroup = !layer.maskGroup; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit(); } });
       items.push({ label: 'Ungroup', action: () => FM.ungroup(layer.id) });
     }
     if (selCount >= 2) {
@@ -6416,7 +6416,7 @@ window.FM = window.FM || {};
     if (!layer) { if (FM.toast) FM.toast('Select a layer first'); return; }
     const name = prompt('Preset name:', layer.name + ' look');
     if (!name || !name.trim()) return;
-    if (FM.layerPresets.save(name.trim(), layer) && FM.toast) FM.toast('Preset saved — apply it from any layer’s Presets section');
+    if (FM.layerPresets.save(name.trim(), layer) && FM.toast) FM.toast('Preset saved. Apply it from any layer’s Presets section');
   };
   // Save the current selection as a reusable ELEMENT (insertable from Add → Object/Element).
   FM.saveElementPrompt = async function () {
@@ -6432,7 +6432,7 @@ window.FM = window.FM || {};
     const name = prompt('Element name:', layers.length === 1 ? layers[0].name : layers.length + ' layers');
     if (!name || !name.trim()) return;
     const ok = await FM.elements.save(name.trim(), layers);
-    if (FM.toast) FM.toast(ok ? 'Element saved — find it under Add → Elements, or the Elements tab on Home' : 'Could not save element');
+    if (FM.toast) FM.toast(ok ? 'Element saved. Find it under Add → Elements, or the Elements tab on Home' : 'Could not save element');
   };
 
   /* ---------- layers live in the timeline now; this is a thin alias ---------- */
@@ -6533,7 +6533,7 @@ window.FM = window.FM || {};
   const AUDIO_IMPORT_MAX = (FM.media && FM.media.WAVE_MAX_BYTES) || 300 * 1024 * 1024;
   async function audioFromVideo(file) {
     if (file && file.size > AUDIO_IMPORT_MAX) {
-      if (FM.toast) FM.toast('That video is too big to pull the sound out of on this device — add it as a clip and mute the picture instead', 3200);
+      if (FM.toast) FM.toast('That video is too big to pull the sound out of on this device. Add it as a clip and mute the picture instead', 3200);
       return null;
     }
     let buf = null;
@@ -6615,7 +6615,7 @@ window.FM = window.FM || {};
             add(await FM.loadVideoFile(wav), file, function () { if (FM.toast) FM.toast('Added the audio from “' + (file.name || 'that clip') + '”'); });
           } else {
             // Say what happened and still do the useful thing, rather than importing nothing.
-            if (FM.toast) FM.toast('No sound could be read from “' + (file.name || 'that clip') + '” — added it as a video instead', 5200);
+            if (FM.toast) FM.toast('No sound could be read from “' + (file.name || 'that clip') + '”. Added it as a video instead', 5200);
             add(await FM.loadVideoFile(file), file);
           }
           continue;
@@ -6627,8 +6627,8 @@ window.FM = window.FM || {};
         else if (kind === 'audio') add(await FM.loadVideoFile(file), file);
         // Never fail silently: an unusable file used to vanish without a word, which reads as the
         // importer being broken rather than the file being unsupported.
-        else alert('Can’t use “' + file.name + '” — FreeMotion takes video, images and audio.');
-      } catch (e) { FM.reportError('importing “' + (file && file.name || 'a file') + '”', e, 'FreeMotion could not open “' + (file && file.name || 'that file') + '”.\n\nIf it plays elsewhere on this device it is usually the format — try exporting it as MP4 (video) or WAV/M4A (audio) and importing that.'); }
+        else alert('Can’t use “' + file.name + '”. FreeMotion takes video, images and audio.');
+      } catch (e) { FM.reportError('importing “' + (file && file.name || 'a file') + '”', e, 'FreeMotion could not open “' + (file && file.name || 'that file') + '”.\n\nIf it plays elsewhere on this device it is usually the format. Try exporting it as MP4 (video) or WAV/M4A (audio) and importing that.'); }
     }
     /* 1043: the batch lands here, in the order it was picked, as ONE step — see `later` above. Muted around the adds and
        unmuted in a finally, so a throw cannot leave history (and autosave with it) off; one commit, only if something landed. */
@@ -6656,15 +6656,15 @@ window.FM = window.FM || {};
               const el = job[0] && job[0].el;
               if (el && el.error && el.dispatchEvent) el.dispatchEvent(new Event('error'));
             }
-          } catch (e) { FM.reportError('importing “' + (job[1] && job[1].name || 'a file') + '”', e, 'FreeMotion could not open “' + (job[1] && job[1].name || 'that file') + '”.\n\nIf it plays elsewhere on this device it is usually the format — try exporting it as MP4 (video) or WAV/M4A (audio) and importing that.'); }
+          } catch (e) { FM.reportError('importing “' + (job[1] && job[1].name || 'a file') + '”', e, 'FreeMotion could not open “' + (job[1] && job[1].name || 'that file') + '”.\n\nIf it plays elsewhere on this device it is usually the format. Try exporting it as MP4 (video) or WAV/M4A (audio) and importing that.'); }
         }
       } finally { if (H && H.unmute) H.unmute(); }
       if (landed && H && H.commit) H.commit();
     }
     if (notAdded.length && FM.toast) {
       FM.toast(notAdded.length === 1
-        ? 'Not added — you switched projects while “' + (notAdded[0] && notAdded[0].name || 'that file') + '” was opening'
-        : 'Not added — you switched projects while ' + notAdded.length + ' files were opening', 5000);
+        ? 'Not added. You switched projects while “' + (notAdded[0] && notAdded[0].name || 'that file') + '” was opening'
+        : 'Not added. You switched projects while ' + notAdded.length + ' files were opening', 5000);
     }
     } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
   }
@@ -6747,7 +6747,7 @@ window.FM = window.FM || {};
   function sayExportTurnedOff() {
     if (!FM.ask) return Promise.resolve();
     return FM.ask({ title: 'Exporting is turned off', ok: 'OK', single: true,
-      message: 'The owner of this project has turned off exporting for viewers and commenters. You can still watch it here — ask them if you need a copy.' });
+      message: 'The owner of this project has turned off exporting for viewers and commenters. You can still watch it here. Ask them if you need a copy.' });
   }
   FM.exportTurnedOff = exportTurnedOff;
   FM.sayExportTurnedOff = sayExportTurnedOff;
@@ -6791,6 +6791,15 @@ window.FM = window.FM || {};
     return showExportDialogNow(opener);
   }
   function showExportDialogNow(opener) {
+    /* #1255 (12 Dec): on a computer under the look this panel takes its width from the app at the right, as Ask & edit and the sound
+       pads take theirs at the left. Both at once left the app running under this one by the other's width (560 px at 1440), so they
+       are put away first, as their own close buttons put them away */
+    if (document.body.classList.contains('n-aic-left') && FM.aiChat) FM.aiChat.hide();
+    /* …and so does whichever browser stands at the left: the shapes, the effects, the audio effects. The sound pads go on a phone too: there they are a sheet
+       over everything from the stage's foot down, this one with it, and Export opened out of sight under them. A phone's other sheets wait under this one and
+       come back (export.css) */
+    const left = document.body.classList.contains('fxb-b4r-open') ? [FM.elementsBrowser, FM.fxBrowser, FM.audioFxBrowser] : [];
+    left.concat(FM.sfx).forEach(b => { if (b && b.close && (!b.isOpen || b.isOpen())) b.close(); });
     // Build resolution presets from THIS project's size. "p" = the shorter side (1080p portrait =
     // 1080 wide); value stays a SCALE factor so the exporter math is unchanged. Full first, then
     // each standard rung below the native short side (downscale only — no blurry upscales), each
@@ -6805,7 +6814,7 @@ window.FM = window.FM || {};
     if (fpsSel) {
       const pf = Math.round((P.fps || 30) * 100) / 100;
       const same = fpsSel.querySelector('option[value="project"]');
-      if (same) same.textContent = 'Same as project — ' + pf + ' fps';
+      if (same) same.textContent = 'Same as project: ' + pf + ' fps';
       /* RESET TO THE PROJECT ON EVERY OPEN (queue 121, fixed 22 Aug). This used to reset only when the
          project's rate was OFF the ladder — `if (!onLadder)` — which meant that for almost every real
          project (15/25/30/50/60/120 all being rungs) a rate picked once stayed selected for the rest of
@@ -6851,9 +6860,9 @@ window.FM = window.FM || {};
          option as well" — and it always did; this top rung IS the project's own size. The word was the
          problem. The frame-rate list right above it says "Same as project — 30 fps", so a list that
          answered the same question with a different word read as a list that did not answer it. */
-      add(1, 'Same as project — ' + W + '×' + H);
+      add(1, 'Same as project: ' + W + '×' + H);
       [2160, 1440, 1080, 720, 480, 360].forEach(t => {
-        if (t < shortSide - 1) { const s = t / shortSide; add(s, t + 'p — ' + Math.round(W * s) + '×' + Math.round(H * s)); }
+        if (t < shortSide - 1) { const s = t / shortSide; add(s, t + 'p: ' + Math.round(W * s) + '×' + Math.round(H * s)); }
       });
       /* CUSTOM SIZE, last (queue 141). Ezra: "there's no way to do custom export ratios, or fps."
          Every rung above is a uniform SCALE of the project, so the list could only ever offer the
@@ -6998,7 +7007,7 @@ window.FM = window.FM || {};
     if (!btn) return;
     btn.textContent = L ? (L.name || L.type || 'Layer') : 'All layers';
     btn.classList.toggle('btn-accent', !!L);
-    btn.title = L ? 'Exporting only "' + (L.name || L.type) + '" — press to change' : 'Export every layer — press to isolate one';
+    btn.title = L ? 'Exporting only "' + (L.name || L.type) + '". Press to change' : 'Export every layer. Press to isolate one';
     if (FM.exportCard) FM.exportCard.sync();   // queue 985: the card's amber "Only the … layer" and More options' "1 on"
   }
   function bindSoloBtn() {
@@ -7111,7 +7120,7 @@ window.FM = window.FM || {};
     if (v === 'clip') {
       if (!selLayer) { say('Select a clip first, then export', 2200); return { stop: true }; }
       const f = Math.max(0, selLayer.start), t = Math.min(P.duration, selLayer.start + selLayer.duration);
-      if (!(t > f)) { say('That clip sits outside the project — nothing to export', 2200); return { stop: true }; }
+      if (!(t > f)) { say('That clip sits outside the project. Nothing to export', 2200); return { stop: true }; }
       return { from: f, to: t };
     }
     if (v === 'loop') {
@@ -7131,7 +7140,7 @@ window.FM = window.FM || {};
         if (isFinite(lf) && isFinite(lt) && lt > lf) return { from: lf, to: lt };
         // Fall through to the whole project rather than export a nonsense span.
       }
-      say('No region marked — press [ and ] or use the ⋯ menu to mark one; exporting whole project', 2600);
+      say('No region marked. Press [ and ] or use the ⋯ menu to mark one; exporting whole project', 2600);
     }
     return { from: null, to: null };
   }
@@ -7162,7 +7171,7 @@ window.FM = window.FM || {};
     if (range.stop) return;
     const from = range.from == null ? 0 : range.from;
     const to = range.to == null ? (P.duration || 0) : range.to;
-    if (!(to > from)) { if (FM.toast) FM.toast('Nothing to export — the range is empty'); return; }
+    if (!(to > from)) { if (FM.toast) FM.toast('Nothing to export: the range is empty'); return; }
     if (FM.toast) FM.toast('Mixing audio…', 1500);
     let mix = null;
     /* bughunt3 #2: the mixer waits for clips still loading back from Home, and this path has no overlay to say so, so it toasts. */
@@ -7172,7 +7181,7 @@ window.FM = window.FM || {};
     if (!mix) {
       // buildAudioMix already toasts WHY when it drops clips (v7.90); this covers "there was no audio
       // at all", which is otherwise an export that silently produces a file of silence.
-      if (FM.toast) FM.toast('No audio to export — nothing in this range makes a sound', 3500);
+      if (FM.toast) FM.toast('No audio to export: nothing in this range makes a sound', 3500);
       return;
     }
     /* buildAudioMix returns { audioBuffer, sampleRate, channels }, NOT a bare AudioBuffer — handing
@@ -7461,7 +7470,7 @@ window.FM = window.FM || {};
       if (e.message === 'NO_WEBCODECS') alert('Export needs the WebCodecs video encoder. Please open FreeMotion in Google Chrome.');
       /* queue 671: the encoder exists but supports none of the H.264 profiles we can write. Named
          rather than left to throw at configure(), where the message named the symptom and not this. */
-      else if (e.message === 'NO_VIDEO_CODEC') alert('This browser\u2019s video encoder does not support any of the H.264 settings FreeMotion can write, so an MP4 cannot be made here.\n\nChrome, Edge and Safari all work. If you are on Firefox or an older Android browser, try one of those \u2014 or export a GIF or a PNG sequence instead, which do not need the video encoder.');
+      else if (e.message === 'NO_VIDEO_CODEC') alert('This browser\u2019s video encoder does not support any of the H.264 settings FreeMotion can write, so an MP4 cannot be made here.\n\nChrome, Edge and Safari all work. If you are on Firefox or an older Android browser, try one of those, or export a GIF or a PNG sequence instead, which do not need the video encoder.');
       /* bughunt6 #3: the encoder takes H.264, only not a frame this big. Said after the finally (offerSmallerMp4). */
       else if (e.message === 'VIDEO_TOO_BIG' && e.fmSize) tooBig = e.fmSize;
       /* (hunt HIGH, 24 Oct) the video encoder stopped answering (js/exporter.js encWait): the same offer of the next size down,
@@ -7476,7 +7485,7 @@ window.FM = window.FM || {};
       else if (e.message === 'NO_ZIP_WRITER') alert('The frame-sequence exporter failed to load. Please hard-refresh and try again.');
       /* queue 674: was `alert('Export failed: ' + e.message)`, which on his phone read "Export failed:
          blit is not defined" — a variable name he can do nothing with and cannot copy. */
-      else FM.reportError('exporting a video', e, 'The export stopped before it finished, and the file was not made.\n\nWorth trying: a shorter range, a lower resolution, or closing other tabs — most export failures are the browser running out of memory.');
+      else FM.reportError('exporting a video', e, 'The export stopped before it finished, and the file was not made.\n\nWorth trying: a shorter range, a lower resolution, or closing other tabs. Most export failures are the browser running out of memory.');
     } finally {
       expWakeDrop();   // on a finished file, a Cancel and a failure alike — a lock that outlived the export would keep his screen on for nothing
       if (soloRestore) { exportSoloRestore(soloRestore); FM.requestRender(); }
@@ -7593,8 +7602,8 @@ window.FM = window.FM || {};
       };
       /* #1086: one clip's sound failing still made a file with sound, so this said Sound ✓ with that clip missing from it */
       const missing = out.audioMissing ? out.audioMissing.length : 0;
-      const sound = out.audioDropped ? ('NO SOUND — ' + (AUDIO_WHY[out.audioDropped] || out.audioDropped))
-                  : (out.hasAudio && missing) ? ('Sound — ' + missing + ' clip' + (missing === 1 ? '' : 's') + ' missing')
+      const sound = out.audioDropped ? ('NO SOUND: ' + (AUDIO_WHY[out.audioDropped] || out.audioDropped))
+                  : (out.hasAudio && missing) ? ('Sound: ' + missing + ' clip' + (missing === 1 ? '' : 's') + ' missing')
                   : out.hasAudio ? 'Sound ✓'
                   : 'no soundtrack';
       /* #1088: a sound-only file has no picture, so its kind (WAV or M4A, and why a WAV when M4A was asked for) takes the size and rate's place */
@@ -7619,6 +7628,11 @@ window.FM = window.FM || {};
       if (xrm && out.resumedPct > 0) {
         xrm.textContent += ' · picked up from ' + out.resumedPct + '%';
       }
+      /* #1255 EM2 (the EM lane's list, the logger on 5 Dec: the finished card's typed tick goes with the EM lane): in the Full editor
+         under the look the tick after Sound is the EM sheet's drawing, and the typed tick stays beside it for a screen reader only, so
+         the line's text is unchanged. The card is Simple's too, so the one mode test this release may use decides (FM._fullLook): with
+         the look off, or in Simple, the line is today's. Last, after every word is on the line. */
+      if (xrm && FM._fullLook && FM._fullLook() && FM.drawSignIn) FM.drawSignIn(xrm, '✓', 'check', 'fm-ic-sign xr-tick');
 
       const saveBtn = document.getElementById('xr-save');
       const discardBtn = document.getElementById('xr-discard');
@@ -8243,7 +8257,7 @@ window.FM = window.FM || {};
       if (FM.toast) setTimeout(() => {
         const hs = document.getElementById('home-screen');
         const up = !!hs && !hs.classList.contains('hidden') && getComputedStyle(hs).display !== 'none';
-        FM.toast(up ? 'That project could not be opened — you are back at your projects'
+        FM.toast(up ? 'That project could not be opened. You are back at your projects'
                     : 'That project could not be opened. Reload the app to get back to your projects.', 6000);
       }, 600);
       if (FM.mediaLib) { try { FM.mediaLib.backfill(); FM.mediaLib.repairBackfilled(); FM.mediaLib.repairMisfiledVideos(); } catch (e) {} }
@@ -8376,7 +8390,7 @@ window.FM = window.FM || {};
      * itself follows. */
     if (onionBtn) onionBtn.addEventListener('click', () => {
       FM.onionSkin = !FM.onionSkin; onionBtn.classList.toggle('active', FM.onionSkin); render();
-      if (FM.toast) FM.toast(FM.onionSkin ? 'Onion skin on — ghosting the frames either side' : 'Onion skin off', 1500);
+      if (FM.toast) FM.toast(FM.onionSkin ? 'Onion skin on: ghosting the frames either side' : 'Onion skin off', 1500);
     });
     const snapBtn = document.getElementById('btn-snapshot');
     if (snapBtn) snapBtn.addEventListener('click', () => FM.snapshotPNG());
@@ -8409,14 +8423,14 @@ window.FM = window.FM || {};
          referent, which is what stops the first thing he types being answered with "which one?". */
       items.push({ label: 'Ask & edit…', action: () => FM.aiChat && FM.aiChat.askAbout(sel.id) });   // #1243 F2: its new name
       items.push({ sep: true });
-      items.push({ label: (sel.flipH ? '✓ ' : '') + 'Flip Horizontally', action: () => FM.flipLayer(sel, 'h') });
-      items.push({ label: (sel.flipV ? '✓ ' : '') + 'Flip Vertically', action: () => FM.flipLayer(sel, 'v') });
+      items.push({ label: 'Flip Horizontally', checked: !!sel.flipH, action: () => FM.flipLayer(sel, 'h') });   // #1255 EM2: checked draws the tick
+      items.push({ label: 'Flip Vertically', checked: !!sel.flipV, action: () => FM.flipLayer(sel, 'v') });
       if (sel.type !== 'group' && sel.type !== 'null') {
         items.push({ label: 'Fit Composition Area', action: () => FM.fitLayer(sel, 'fit') });
         items.push({ label: 'Fill Composition Area', action: () => FM.fitLayer(sel, 'fill') });
         items.push({ label: 'Stretch to Composition Area', action: () => FM.fitLayer(sel, 'stretch') });
       }
-      items.push({ label: (sel.blendMode === 'mask-include' ? '✓ ' : '') + 'Create Clipping Mask', action: () => FM.toggleClippingMask(sel) });
+      items.push({ label: 'Create Clipping Mask', checked: sel.blendMode === 'mask-include', action: () => FM.toggleClippingMask(sel) });
       /* ⚠️ "COMING SOON", AND REWORDED, ON HIS INSTRUCTION (queue 534). Ezra explained what [the reference app]
          's own button actually does, and it is not what ours does: *"in [the reference app] every shape has
          very thought out edit points you can grab and change before even pressing the edit points
@@ -8432,13 +8446,13 @@ window.FM = window.FM || {};
          that disappears is a feature nobody can find when it arrives. Renamed because the old label
          described something we are not doing. */
       if (sel.type === 'shape' && sel.shape !== 'path') {
-        items.push({ label: 'Flatten to One Outline — coming soon', action: () => {
+        items.push({ label: 'Flatten to One Outline: coming soon', action: () => {
           /* Names the effect EXACTLY as the menu lists it. The first draft of this line said "the
              Outline effect" — there is no effect by that name; the one that draws an outline is called
              **Stroke Colour**, which is precisely why he could not find it and asked for the behaviour
              to be put in the effects menu when it was already there. A pointer to a name that does not
              exist is worse than no pointer. */
-          if (FM.toast) FM.toast('Coming soon — it will flatten a shape’s edit points into one outline. For the LOOK now, add the “Stroke Colour” effect.', 4600);
+          if (FM.toast) FM.toast('Coming soon. It will flatten a shape’s edit points into one outline. For the LOOK now, add the “Stroke Colour” effect.', 4600);
         } });
       }
       if (sel.type === 'video') items.push({ label: 'Extract Audio', action: () => FM.extractAudio(sel) });
@@ -8583,12 +8597,12 @@ window.FM = window.FM || {};
       // layer (or top / bottom) instead of always on top. (Ezra)
       const openPastePos = () => {
         const mkThumb = (L) => { const cv = document.createElement('canvas'); cv.className = 'ctx-thumb'; cv.width = 38; cv.height = 24; if (FM.renderThumb) { try { FM.renderThumb(L, cv); } catch (e) {} } return cv; };
-        const mkGlyph = (g) => { const s = document.createElement('span'); s.className = 'ctx-thumb ctx-thumb-glyph'; s.textContent = g; return s; };
-        const items = [{ label: 'On top', iconEl: mkGlyph('⤒'), action: () => FM.pasteClipboard(0) }];
+        const mkGlyph = (g, name) => { const s = document.createElement('span'); s.className = 'ctx-thumb ctx-thumb-glyph'; const d = name && FM.drawnIcon ? FM.drawnIcon(name) : null; if (d) { s.appendChild(d); s.setAttribute('data-em', name); } else s.textContent = g; return s; };   // #1255 EM2: the EM sheet's drawing where one is named
+        const items = [{ label: 'On top', iconEl: mkGlyph('⤒', 'top'), action: () => FM.pasteClipboard(0) }];
         // each layer shows its own thumbnail (same preview as the timeline row's far-left), so you can
         // SEE which layer you're pasting above, not just read a name
         FM.scene.layers.forEach((L, i) => items.push({ label: 'Above: ' + (L.name || L.type || 'layer'), iconEl: mkThumb(L), action: () => FM.pasteClipboard(i) }));
-        items.push({ label: 'At the bottom', iconEl: mkGlyph('⤓'), action: () => FM.pasteClipboard(FM.scene.layers.length) });
+        items.push({ label: 'At the bottom', iconEl: mkGlyph('⤓', 'bottom'), action: () => FM.pasteClipboard(FM.scene.layers.length) });
         FM.contextMenu.show(Math.max(8, r.right - 240), r.bottom + 4, items, { right: r.right, above: r.top, from: r, opener: layerMenuBtn });   // queue 918.10: under its button; #1255 D1
       };
       /* ---- OUR OWN MENU, NOT [THE REFERENCE APP]'S (queue 437) --------------------------------------
@@ -8663,7 +8677,7 @@ window.FM = window.FM || {};
           const wasReviewing = FM._reviewing;
           FM.reviewPlay();                                    // toggles: starts review, or stops if already reviewing
           FM.syncReviewButton();
-          if (FM.toast) FM.toast(FM._reviewing ? 'Review play — playhead returns here on stop' : (wasReviewing ? 'Review stopped' : ''), 1400);
+          if (FM.toast) FM.toast(FM._reviewing ? 'Review play: playhead returns here on stop' : (wasReviewing ? 'Review stopped' : ''), 1400);
         }, 550);
       });
       amFitBtn.addEventListener('pointermove', (e) => { if (vbDown && Math.hypot(e.clientX - vbDown.x, e.clientY - vbDown.y) > 8) { clearTimeout(vbLp); vbLp = null; } });
@@ -8870,8 +8884,8 @@ window.FM = window.FM || {};
       if (vbLayers) {
         vbLayers.classList.toggle('on', !!FM.isolate);
         vbLayers.title = !FM.isolate ? 'Isolate this layer'
-          : FM.isolate.mode === 1 ? 'Isolating — tap again to bring it to the front'
-          : 'On top — tap again to return to normal';
+          : FM.isolate.mode === 1 ? 'Isolating. Tap again to bring it to the front'
+          : 'On top. Tap again to return to normal';
       }
       FM.requestRender();
     };
@@ -8928,7 +8942,7 @@ window.FM = window.FM || {};
         const c = cam();
         vbCam.classList.toggle('on', !!c && c.visible !== false);
         vbCam.classList.toggle('cam-off', !!c && c.visible === false);
-        vbCam.title = !c ? 'Add a camera' : (c.visible === false ? 'Camera hidden — tap to show · hold for its settings' : 'Camera on — tap to hide · hold for its settings');
+        vbCam.title = !c ? 'Add a camera' : (c.visible === false ? 'Camera hidden. Tap to show · hold for its settings' : 'Camera on. Tap to hide · hold for its settings');
       };
       /* ONE STATE, TWO SWITCHES (queue 926). Ezra: "the camera button inside of the view menu it grays out when you turn it
          on and off but as soon as you turn it on and off through the timeline … the little eyeball button on the timeline
@@ -8948,7 +8962,7 @@ window.FM = window.FM || {};
         camLp = setTimeout(() => {
           camLp = null; camLpFired = (typeof performance !== 'undefined' ? performance.now() : Date.now());
           const c = cam();
-          if (!c) { if (FM.toast) FM.toast('No camera yet — tap to add one'); return; }
+          if (!c) { if (FM.toast) FM.toast('No camera yet. Tap to add one'); return; }
           FM.selectLayer(c.id);
           if (FM.inspector && FM.inspector.openCategory) FM.inspector.openCategory('cameraopts');
           else if (FM.inspector) FM.inspector.refresh();
@@ -9268,9 +9282,15 @@ window.FM = window.FM || {};
   }
   function pcTransportWatchRoom(t) {
     if (t._roomRO) { try { t._roomRO.disconnect(); } catch (e) {} t._roomRO = null; }
+    if (t._roomEdge) { try { t._roomEdge.disconnect(); } catch (e) {} t._roomEdge = null; }
     if (typeof ResizeObserver !== 'undefined') {
       const ro = (t._roomRO = new ResizeObserver(pcTransportRoomSoon));
       [t, document.getElementById('time-readout'), document.getElementById('t-sel'), document.getElementById('t-far')].forEach(el => { if (el) ro.observe(el); });
+      /* …AND THE ROW'S OWN EDGE (#1255, 13 Dec). Its right padding follows the panel's left edge as far as the row's width less 90 px (styles.css), so in a narrower
+         row what is inside the padding stays 76 px wide whatever the row does, and the watcher above never hears of it: Export opened over the sound pads took the row
+         from 691 px to 455, and the far run stayed on the row's line, over the time and the play keys. */
+      const edge = (t._roomEdge = new ResizeObserver(pcTransportRoomSoon));
+      edge.observe(t, { box: 'border-box' });
     }
     if (!pcRoomResizeHooked) { pcRoomResizeHooked = true; window.addEventListener('resize', pcTransportRoomSoon); }
     pcTransportRoom();
@@ -9299,6 +9319,7 @@ window.FM = window.FM || {};
     ['t-home', 't-sel', 't-far'].forEach(id => { const w = document.getElementById(id); if (w && !w.childNodes.length) w.remove(); else if (w) w.remove(); });
     t._pcHomes = null; t._pcBuilt = false;
     if (t._roomRO) { try { t._roomRO.disconnect(); } catch (e) {} t._roomRO = null; }   // queue 979: the fit is the PC row's, and the row is gone
+    if (t._roomEdge) { try { t._roomEdge.disconnect(); } catch (e) {} t._roomEdge = null; }
     t.classList.remove('t-snug', 't-small', 't-fold', 't-band');
   }
   FM.pcTransportTeardown = pcTransportTeardown;
@@ -9480,7 +9501,7 @@ window.FM = window.FM || {};
           hideChipOnly();
           chip = document.createElement('div');
           chip.className = 'vb-hint';
-          chip.textContent = label.split(' — ')[0].split(' · ')[0];   // the name, not the whole explanation
+          chip.textContent = label.split(/: |\. | · /)[0].split(' · ')[0];   // the name, not the whole explanation
           document.body.appendChild(chip);
           const r = b.getBoundingClientRect(), c = chip.getBoundingClientRect();
           /* ⚠️ THE LABEL GOES ON THE CONTROL'S OPEN SIDE (queue 853, found in review). Both panels are
@@ -9627,8 +9648,8 @@ window.FM = window.FM || {};
       const paint = (b, d) => { if (b) { const sv = b.querySelector('svg'); if (sv) sv.innerHTML = d; } };
       paint(toStart, speedMode ? ICON_MINUS : ICON_BACK);
       paint(toEnd, speedMode ? ICON_PLUS : ICON_FWD);
-      if (toStart) toStart.title = speedMode ? 'Slower — tap to step down. Hold to go back to skip.' : 'Skip to previous benchmark / clip edge · hold for playback speed';
-      if (toEnd) toEnd.title = speedMode ? 'Faster — tap to step up. Hold to go back to skip.' : 'Skip to next benchmark / clip edge · hold for playback speed';
+      if (toStart) toStart.title = speedMode ? 'Slower. Tap to step down. Hold to go back to skip.' : 'Skip to previous benchmark / clip edge · hold for playback speed';
+      if (toEnd) toEnd.title = speedMode ? 'Faster. Tap to step up. Hold to go back to skip.' : 'Skip to next benchmark / clip edge · hold for playback speed';
     }
     function stepRate(dir) {
       const cur = FM.previewRate || 1;
@@ -10397,7 +10418,7 @@ window.FM = window.FM || {};
         if (n) {
           n.classList.toggle('hidden', !ro);
           n.textContent = ro ? ((CL.myRole && CL.myRole() === 'commenter' ? 'You can comment on this project, not change its canvas' : 'View only')
-            + ' — the canvas belongs to everyone in it, so only an editor can change it.') : '';
+            + '. The canvas belongs to everyone in it, so only an editor can change it.') : '';
         }
         const go = document.getElementById('cv-go');
         if (go) { go.disabled = ro; go.setAttribute('aria-disabled', ro ? 'true' : 'false'); }
@@ -10455,7 +10476,7 @@ window.FM = window.FM || {};
         if (wantScale && FM.scene.layers.length && (s.w !== P0w || s.h !== P0h)) {
           const r = FM.rescaleProjectContents(FM.scene.layers, P0w, P0h, s.w, s.h);
           if (r && FM.toast && Math.abs(r.k - 1) > 1e-6) {
-            FM.toast('Canvas ' + s.w + '\u00d7' + s.h + ' — ' + r.layers + ' layer' + (r.layers === 1 ? '' : 's') + ' scaled to match. Undo puts it back.', 3600);
+            FM.toast('Canvas ' + s.w + '\u00d7' + s.h + ': ' + r.layers + ' layer' + (r.layers === 1 ? '' : 's') + ' scaled to match. Undo puts it back.', 3600);
           }
         }
         FM.scene.project.width = s.w; FM.scene.project.height = s.h;
@@ -10480,6 +10501,129 @@ window.FM = window.FM || {};
         }
         cvApply(s);
       });
+    }
+    /* ═══ #1255 FC3 ON A PHONE (1255-PICKS.md line 271): THE COG'S SHORT MENU, AND THE PAGE EACH ROW RAISES ═══════════════════
+     * Under the new look, in the Full editor, on a phone (FC3 on a computer is still with him, Q9). The cog's blocks, all closed,
+     * are one short menu dropped from the cog: Canvas, the Editor switch, Friends, App settings (D1's pointer, O2's opening). The
+     * block he opens rises as a page in the timeline's place with the picture above it; on the Canvas page a dashed frame on the
+     * picture shows the size being picked, and Apply is the one Done at the foot (Q13), as the Done of the other pages is. Nothing
+     * of the cog's own code changes: this sets one class (fc3) while those three hold, measures the cog and the stage, and adds the
+     * Done and the frame only while it is on; tools/look/layout/cog.css draws the rest from the cog's own state (cv-none, and each
+     * block's expand button's aria-expanded). The Editor block is styled from its parent, never by its own names. */
+    if (cvDialog) {
+      const fc3Mq = window.matchMedia ? window.matchMedia('(max-width: 700px)') : null;
+      const fc3On = () => !!(fc3Mq && fc3Mq.matches && FM._fullLook && FM._fullLook());
+      const fc3Cog = () => ['m-settings', 'btn-settings'].map(id => document.getElementById(id)).find(b => b && b.getClientRects().length) || null;
+      const fc3Done = document.createElement('button');
+      fc3Done.type = 'button'; fc3Done.id = 'fc3-done'; fc3Done.className = 'btn btn-accent'; fc3Done.textContent = 'Done';
+      fc3Done.addEventListener('click', () => { if (FM.closeCanvasDialog) FM.closeCanvasDialog(); });
+      const fc3Pv = document.createElement('div'); fc3Pv.id = 'fc3-pv'; fc3Pv.setAttribute('aria-hidden', 'true'); fc3Pv.hidden = true;
+      const fc3CanvasUp = () => { const b = document.getElementById('cv-mini-exp'); return !cvDialog.classList.contains('cv-none') && !!(b && b.getAttribute('aria-expanded') === 'true'); };
+      const fc3Pend = () => { const m = /(\d+)\s*\D\s*(\d+)/.exec((document.getElementById('cv-size') || {}).textContent || ''); return m ? { w: +m[1], h: +m[2] } : null; };
+      /* where the menu hangs (under the cog, its pointer on the cog's middle), where a page starts (the stage's foot, the timeline's
+         place: at least 360 tall, and 160 of the picture left above it), the menu's card round its rows (read from layout, so the
+         opening's transforms do not move it), and the frame: the size being picked, fitted to the picture's room above the page */
+      const fc3Place = () => {
+        const cog = fc3Cog(), r = cog ? cog.getBoundingClientRect() : null, vh = window.innerHeight;
+        const top = r ? Math.round(r.bottom + 16) : 116;   // the rows: the card's edge 9 under the cog (FC-REC), then its hairline and 6 of padding
+        cvDialog.style.setProperty('--fc3-top', top + 'px');
+        cvDialog.style.setProperty('--fc3-ptr', Math.round(r ? r.left + r.width / 2 : window.innerWidth - 60) + 'px');
+        const st = document.getElementById('stage'), sr = st ? st.getBoundingClientRect() : null, hasSt = !!(sr && sr.height > 0);
+        let pt = hasSt ? sr.bottom : vh * .45;
+        pt = Math.min(pt, vh - 360);
+        if (hasSt) pt = Math.max(pt, sr.top + 160);
+        pt = Math.max(top - 16, Math.round(pt));
+        cvDialog.style.setProperty('--fc3-page', pt + 'px');
+        let L = Infinity, T = Infinity, R = -Infinity, B = -Infinity;
+        Array.prototype.forEach.call(cvDialog.classList.contains('cv-flying') ? [] : cvDialog.children, k => {   // mid-flight the rows are not where they land
+          if (k === fc3Done || !k.getClientRects().length) return;
+          L = Math.min(L, k.offsetLeft); T = Math.min(T, k.offsetTop); R = Math.max(R, k.offsetLeft + k.offsetWidth); B = Math.max(B, k.offsetTop + k.offsetHeight);
+        });
+        if (R > L) {
+          cvDialog.style.setProperty('--fc3-cl', (L - 7) + 'px'); cvDialog.style.setProperty('--fc3-ct', (T - 7) + 'px');
+          cvDialog.style.setProperty('--fc3-cw', (R - L + 14) + 'px'); cvDialog.style.setProperty('--fc3-ch', (B - T + 14) + 'px');
+        }
+        const p = fc3Pend(), P = FM.scene && FM.scene.project;
+        const show = !!(p && P && hasSt && fc3CanvasUp() && (p.w !== P.width || p.h !== P.height));
+        fc3Pv.hidden = !show;
+        if (show) {
+          const aw = Math.max(20, sr.width - 24), ah = Math.max(20, pt - sr.top - 24), k = Math.min(aw / p.w, ah / p.h);
+          const w = Math.round(p.w * k), h = Math.round(p.h * k);
+          fc3Pv.style.left = Math.round(sr.left + 12 + (aw - w) / 2) + 'px'; fc3Pv.style.top = Math.round(sr.top + 12 + (ah - h) / 2) + 'px';
+          fc3Pv.style.width = w + 'px'; fc3Pv.style.height = h + 'px';
+        }
+      };
+      const fc3Go = document.getElementById('cv-go');
+      /* the Canvas page's Resolution and Frame rate as FC3 draws them: chips that press today's two lists, each pick through the
+         list's own change, so the size line, the Canvas row and Apply read it exactly as before. There only while FC3 is on. */
+      const fc3Chips = [];
+      const fc3ChipPaint = () => fc3Chips.forEach(c => c.row.querySelectorAll('.fc3-chip').forEach(b => { const on = b.dataset.v === c.sel.value; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); }));
+      const fc3ChipRow = (sel, label) => {
+        const row = document.createElement('div'); row.className = 'fc3-chips'; row.dataset.n = String(sel.options.length);
+        row.setAttribute('role', 'group'); row.setAttribute('aria-label', label);
+        Array.prototype.forEach.call(sel.options, o => {
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'fc3-chip'; b.dataset.v = o.value;
+          const t = String(o.textContent).replace(/ fps$/, ''), m = /^(\d+p) \((\w+)\)$/.exec(t);   // 1080p (FHD): the size, its name under it
+          if (m) { b.appendChild(document.createTextNode(m[1])); const s = document.createElement('small'); s.textContent = m[2]; b.appendChild(s); } else b.textContent = t;
+          b.addEventListener('click', () => { sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); fc3ChipPaint(); });
+          row.appendChild(b);
+        });
+        return row;
+      };
+      const fc3ChipsOn = on => {
+        if (on && !fc3Chips.length) {
+          [['cv-res', 'Resolution'], ['cv-fps', 'Frame rate']].forEach(p => {
+            const sel = document.getElementById(p[0]), field = sel && sel.closest('.field');
+            if (!sel || !field || !field.parentNode) return;
+            const row = fc3ChipRow(sel, p[1]);
+            field.parentNode.insertBefore(row, field.nextSibling);
+            fc3Chips.push({ sel: sel, row: row });
+          });
+        } else if (!on && fc3Chips.length) fc3Chips.splice(0).forEach(c => c.row.remove());
+        if (on) fc3ChipPaint();
+      };
+      /* MO1's rise: a page that opens (from the menu, or the cog opened straight at one) comes up from the foot. Played from here, a
+         task after the cog's own swap, because that swap finishes every animation its blocks carry when it changes state. */
+      let fc3Was = '';
+      const fc3Rise = () => {
+        const now = !cvDialog.classList.contains('hidden') && cvDialog.classList.contains('fc3') ? (cvDialog.classList.contains('cv-none') ? 'menu' : 'page') : '';
+        if (now === 'page' && fc3Was !== 'page' && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+          /* the page and its foot together: the foot is fixed to the window, and a transform on the page alone would make the page its frame and drop it into place at the end */
+          const up = window.innerHeight - (parseFloat(cvDialog.style.getPropertyValue('--fc3-page')) || window.innerHeight * .45);
+          if (cvDialog.animate) cvDialog.animate([{ transform: 'translateY(' + Math.max(0, Math.round(up)) + 'px)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.22,1,.36,1)' });
+        }
+        fc3Was = now;
+      };
+      const fc3Sync = () => {
+        const open = !cvDialog.classList.contains('hidden'), on = fc3On();
+        cvDialog.classList.toggle('fc3', on);
+        document.body.classList.toggle('fc3-up', on && open);
+        fc3ChipsOn(on && open);
+        if (on && open) {
+          if (fc3Done.parentNode !== cvDialog) cvDialog.appendChild(fc3Done);
+          if (fc3Pv.parentNode !== document.body) document.body.appendChild(fc3Pv);
+          /* Q13: the Canvas page's Apply is its one Done (it applies what the frame shows, then the cog goes) */
+          if (fc3Go && !fc3Go.dataset.fc3Was) { fc3Go.dataset.fc3Was = fc3Go.textContent; fc3Go.textContent = 'Done'; }
+          fc3Place();
+          fc3Rise();   // after the place: how far it rises is the page's own height
+        } else {
+          fc3Was = '';
+          if (fc3Done.parentNode) fc3Done.remove();
+          fc3Pv.hidden = true; if (fc3Pv.parentNode) fc3Pv.remove();
+          if (fc3Go && fc3Go.dataset.fc3Was) { fc3Go.textContent = fc3Go.dataset.fc3Was; delete fc3Go.dataset.fc3Was; }
+        }
+      };
+      new MutationObserver(fc3Sync).observe(cvDialog, { attributes: true, attributeFilter: ['class'] });
+      /* the Simple and Full switch (a class on <body>), the look and the width change what holds, sometimes with the cog up; read
+         every time, so a cog opened later never starts from a stale answer */
+      new MutationObserver(fc3Sync).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+      window.addEventListener('fm-look', fc3Sync);
+      if (fc3Mq) { if (fc3Mq.addEventListener) fc3Mq.addEventListener('change', fc3Sync); else if (fc3Mq.addListener) fc3Mq.addListener(fc3Sync); }
+      window.addEventListener('resize', () => { if (cvDialog.classList.contains('fc3') && !cvDialog.classList.contains('hidden')) fc3Place(); });
+      /* a page opening or closing (each block's expand button says so), and each Canvas pick (its Size line changes) */
+      ['cv-mini-exp', 'cv-fr-exp'].forEach(id => { const b = document.getElementById(id); if (b) new MutationObserver(fc3Sync).observe(b, { attributes: true, attributeFilter: ['aria-expanded'] }); });
+      { const sz = document.getElementById('cv-size'); if (sz) new MutationObserver(() => { if (cvDialog.classList.contains('fc3') && !cvDialog.classList.contains('hidden')) fc3Place(); }).observe(sz, { childList: true, characterData: true, subtree: true }); }
+      fc3Sync();
     }
 
     // export dialog
@@ -10897,6 +11041,22 @@ window.FM = window.FM || {};
                 deselected and the path was left drawn over nothing. The sixth tool to arrive without
                 being added to this list, which is why the list is a set of live questions and not ids. */
              on(FM.motionPath, 'isActive');
+    };
+    /* #1255 (AI2 beside the tools, 12 Dec): EVERY OPEN TOOL ENDS, ITS WORK KEPT. Under the look Ask & edit opens where a tool's card or
+       row stands (a computer's left, a phone's timeline), so it ends the open one first (js/ai-chat.js show()): the same live questions
+       as above, each ended by its own way out. A crop or a touch-up he has changed is not in the history yet, so its own Done keeps it;
+       the words, a mask and Edit Points keep theirs as they close. Then the ones that own a card and not the canvas: Sketching, Audio
+       react and the sound pads. */
+    FM.settleTools = function () {
+      const on = (o, m) => !!(o && typeof o[m] === 'function' && o[m]()), run = f => { try { f(); } catch (e) {} };
+      const done = bar => { const b = document.querySelector(bar); if (b) b.click(); };
+      if (on(FM.cropTool, 'isActive')) run(() => (FM.cropTool.changed() ? done('#crop-bar .cb-done') : FM.cropTool.stop()));
+      if (on(FM.touchupTool, 'isOpen')) run(() => (FM.touchupTool.changed() ? done('#touchup-bar .cb-done') : FM.touchupTool.close()));
+      [[FM.textEdit, 'isActive', 'stop'], [FM.maskTool, 'isActive', 'stop'], [FM.pointEdit, 'isActive', 'stop'], [FM.motionPath, 'isActive', 'stop'],
+        [FM.tracker, 'isPicking', 'cancel'], [FM.eyedropper, 'isActive', 'stop'], [FM.fillDrag, 'isActive', 'stop']].forEach(t => { if (on(t[0], t[1])) run(() => t[0][t[2]]()); });
+      if (FM.drawTool && FM.drawTool.active && FM.drawTools) run(() => (FM.drawTool.mode === 'vector' && FM.drawTool.points.length >= 3 ? done('#draw-bar .db-done') : FM.drawTools.stop()));
+      run(() => FM.closeAudioReactSheet());
+      run(() => FM.sfx.close());
     };
 
     (function deselectOnEmptyTap() {

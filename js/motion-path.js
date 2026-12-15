@@ -98,6 +98,7 @@ window.FM = window.FM || {};
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, r.width, r.height);
     const map = p => { const o = FM.projectToOverlay(cv, p.x, p.y); return [o.x, o.y]; };
+    if (FM.toolRow && FM.toolRow.on()) { drawLook(g, l, times, map); mpSync(l, times); return; }   // #1255 TL2: TP2's drawing (below)
     // #1255, the new light look: under the light UI the path takes the vermilion cut, not the old teal.
     const LT = document.documentElement.getAttribute('data-ui') === 'light';
     const CT = document.documentElement.getAttribute('data-ui') === 'cutline';   // #1255 (the design review's L7)
@@ -257,6 +258,8 @@ window.FM = window.FM || {};
     window.removeEventListener('resize', onResize);
     if (overlay && overlay.parentElement) overlay.parentElement.removeChild(overlay); overlay = null;
     if (bar && bar.parentElement) bar.parentElement.removeChild(bar); bar = null;
+    if (FM.toolRow) FM.toolRow.close('path');   // #1255 TL2: the row or card that stood in for the bar
+    document.querySelectorAll('#tl-tracks .kf-dot.n-kf-pick').forEach(d => d.classList.remove('n-kf-pick'));   // #1255 TL2: and the ring on the chosen point's diamond
     const fab = document.getElementById('add-fab');
     if (fab && fab._mpDisp !== undefined) { fab.style.display = fab._mpDisp; delete fab._mpDisp; }
   }
@@ -293,6 +296,7 @@ window.FM = window.FM || {};
       const fab = document.getElementById('add-fab');
       if (fab) { fab._mpDisp = fab.style.display; fab.style.display = 'none'; }
       buildBar();
+      mpRow();   // #1255 TL2: under the new look the bar's buttons stand in the add row's place (a phone) or on the card (a computer)
       loop();
       FM.requestRender();
       // The overlay draws the KEYFRAME path (raw x/y). Behaviors, Z-depth and a camera all offset the
@@ -300,8 +304,12 @@ window.FM = window.FM || {};
       const hasPosBehavior = (l.behaviors || []).some(b => b && b.enabled !== false && (b.prop === 'x' || b.prop === 'y'));
       const zOff = l.transform.z != null && Math.abs(FM.evalProp(l.transform.z, FM.time) || 0) > 1e-6;
       const camOn = FM.scene.layers.some(c => c.type === 'camera' && c.visible !== false);
+      if (FM.toolRow && FM.toolRow.on()) {   // #1255 TL2: under the new look no line on how to use it and no dash (rules 14 and 16); the state stays
+        if (FM.toast && (hasPosBehavior || zOff || camOn)) FM.toast('Editing the keyframe path. Behaviors, Z-depth and the camera move the layer on top of it', 3000);
+        return;
+      }
       if (FM.toast) {
-        if (hasPosBehavior || zOff || camOn) FM.toast('Editing the keyframe path — behaviors, Z-depth and the camera move the layer on top of it', 3000);
+        if (hasPosBehavior || zOff || camOn) FM.toast('Editing the keyframe path. Behaviors, Z-depth and the camera move the layer on top of it', 3000);
         else FM.toast('Drag dots to move keyframes · tap a dot for its handles', 2200);
       }
     },
@@ -313,4 +321,300 @@ window.FM = window.FM || {};
     },
     redraw() { if (activeId) draw(); },
   };
+
+  /* ═══ #1255 TL2: A TOOL TAKES THE ADD ROW'S PLACE (TP2, TR2 and TU2, "In the add row"; his words, 24 Nov about 13:38 and 13:39:
+     "it's probably fine, so just go with TP2", "TR2 is good.", "tu2"). Boards: editor2/T{P,R,U}2-dark-phone and
+     editor2/T{P,R,U}-REC-{light-phone,dark-desk,light-desk}. Under the new look, in the Full editor only (FM._fullLook):
+     . A PHONE: the tool's buttons stand in the add-layer row's own box (the 52 px row), so nothing on the screen moves. While they are
+       up the docked sheet steps aside and the timeline shows its whole list (js/timeline.js soloLayerId asks list()), as the boards
+       draw it; the row is laid over the add row every frame, and held inside the list's band when the add row is scrolled away.
+     . A COMPUTER: the tool's card takes the inspector card's place (the Add panel's place in the boards' band): the tool's name small
+       in capitals, the layer's name in the display face with the head's buttons at its right, then the tool's own rows.
+     Today's floating bar is still built, and hidden (tools/look/layout/tool-rows.css): the row's buttons press its buttons, so every
+     path that reaches the bar (the editor switch keeps a changed touch-up box through its Done) is what it was. Choosing another layer
+     leaves the tool by its own way out. The look off, or the other editor: nothing here runs, and the bar is today's. */
+  const TROW = { el: null, kind: '', phone: false, sel0: null, build: null, leave: null, tick: null, raf: 0, key: '', scroll: null };
+  const TROW_NAME = { path: 'Motion path', track: 'Motion track', touchup: 'Touch-up' };
+  const TROW_IC = {   // the boards' drawings: 24 grid, round ends (the icon set's grammar)
+    smooth: '<path d="M3.5 17.5C8.5 17.5 8 6.5 13 6.5c3.2 0 4.6 3 7.5 3"/><circle class="n-dot" cx="3.5" cy="17.5" r="2"/><circle class="n-dot" cx="13" cy="6.5" r="2"/><circle class="n-dot" cx="20.5" cy="9.5" r="2"/>',
+    straight: '<path d="M3.5 17.5 13 6.5l7.5 3"/><circle class="n-dot" cx="3.5" cy="17.5" r="2"/><circle class="n-dot" cx="13" cy="6.5" r="2"/><circle class="n-dot" cx="20.5" cy="9.5" r="2"/>',
+    done: '<path d="m5.5 12.5 4.2 4.2 8.8-9.4"/>',
+    track: '<circle cx="12" cy="12" r="6"/><circle class="n-dot" cx="12" cy="12" r="1.6"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/>',
+    box: '<rect x="5" y="6" width="14" height="12" rx="1.5"/>',
+    oval: '<ellipse cx="12" cy="12" rx="7.5" ry="6"/>',
+  };
+  const N_PAPER = '#fffaf2', N_HALO = 'rgba(10,8,6,.55)', N_AC = {};   // the overlays' paper ink and its dark halo, read on any footage
+  function trowOn() { return !!(FM._fullLook && FM._fullLook()); }
+  function trowPhone() { return !!(window.matchMedia && window.matchMedia('(max-width: 700px)').matches); }
+  function trowRead(name, fallback) {   // a name the look defines on the page (its vermilion, its face), read once a look
+    const ui = document.documentElement.getAttribute('data-ui') || '', key = ui + name;
+    if (!(key in N_AC)) {
+      let v = '';
+      try { v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); } catch (e) {}
+      N_AC[key] = v || fallback;
+    }
+    return N_AC[key];
+  }
+  function trowAccent() { return trowRead('--n-accent', document.documentElement.getAttribute('data-ui') === 'light' ? '#c63c1b' : '#ff5a36'); }
+  function trowSvg(name) { return '<svg class="n-ic" viewBox="0 0 24 24" aria-hidden="true">' + (TROW_IC[name] || '') + '</svg>'; }
+  /* a button of the boards' three kinds: 'tb' its drawing then its name, 'q' a quiet one (its name), 'dn' the primary, the cut corner
+     of the Export family. The name goes in as text, never as markup. */
+  function trowBtn(kind, label, icon, onClick) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = kind === 'dn' ? 'n-dn' : kind === 'q' ? 'n-tb n-tb-q' : 'n-tb';
+    const s = document.createElement('span');
+    s.className = kind === 'dn' ? 'n-dn-in' : 'n-tb-in';
+    if (icon) s.innerHTML = trowSvg(icon);
+    const w = document.createElement('span');
+    w.className = 'n-w'; w.textContent = label;
+    s.appendChild(w); b.appendChild(s);
+    if (onClick) b.addEventListener('click', onClick);
+    return b;
+  }
+  function trowHead(host, name, btns) {   // a computer: the tool's name, the layer's name, the head's buttons at its right
+    const h = document.createElement('div'), k = document.createElement('span'), n = document.createElement('span');
+    h.className = 'n-tool-h'; k.className = 'n-tool-k'; n.className = 'n-tool-n';
+    k.textContent = TROW_NAME[TROW.kind] || ''; n.textContent = name || '';
+    h.append(k, n);
+    (btns || []).forEach(b => { if (b) h.appendChild(b); });
+    host.appendChild(h);
+    return h;
+  }
+  function trowList() { return !!(TROW.el && TROW.phone); }
+  function trowMount() {
+    const phone = trowPhone(), el = document.createElement('div'), inner = document.createElement('div');
+    el.id = 'n-tool';
+    el.className = 'n-tool n-tool-' + TROW.kind + (phone ? ' n-tool-row' : ' n-tool-card');
+    el.setAttribute('role', phone ? 'toolbar' : 'region');
+    el.setAttribute('aria-label', TROW_NAME[TROW.kind] || '');
+    inner.className = 'n-tool-in';
+    el.appendChild(inner);
+    TROW.el = el; TROW.phone = phone; TROW.key = '';
+    try { TROW.build(inner, phone); } catch (e) { TROW.el = null; document.body.classList.remove('n-tool-on'); console.error(e); return false; }   // the bar stays, as today
+    document.body.classList.add('n-tool-on');
+    if (phone) {
+      document.body.appendChild(el);
+      if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();   // the whole list, with its add row
+      /* …from its top, as the boards draw it. The docked sheet still docks while it is hidden (js/mobile.js), and it reads the list's
+         top as the chosen layer's row: a list scrolled away from its top would grow the picture while the row is up. Where it was
+         scrolled is put back when the row goes (trowUnmount), before the list folds to the one row again. */
+      const tl = document.getElementById('timeline');
+      if (tl) { TROW.scroll = tl.scrollTop; tl.scrollTop = 0; }
+      trowPlace();
+    } else {
+      const card = document.getElementById('inspector-panel');
+      if (card && document.body.classList.contains('insp-full-open')) card.appendChild(el);
+      else { el.classList.add('n-tool-float'); document.body.appendChild(el); }
+    }
+    return true;
+  }
+  function trowUnmount() {
+    const el = TROW.el, list = !!(el && TROW.phone);
+    TROW.el = null; TROW.key = '';
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    if (list && TROW.scroll != null) { const tl = document.getElementById('timeline'); if (tl) tl.scrollTop = TROW.scroll; }
+    TROW.scroll = null;
+    return list;
+  }
+  function trowSettle() {   // a phone: the list back to the chosen layer's one row, and the sheet docked under it
+    if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
+    if (FM._dockSheet) requestAnimationFrame(FM._dockSheet);
+  }
+  /* the add row's box: its top and height as the timeline lays it, across the timeline's width on screen; when the add row is scrolled
+     out of the list's band (or there is none, inside a group) the nearest edge of that band */
+  function trowPlace() {
+    const el = TROW.el; if (!el) return;
+    const tl = document.getElementById('timeline'), tracks = document.getElementById('tl-tracks');
+    if (!tl || !tracks) return;
+    const v = tl.getBoundingClientRect(), rr = document.getElementById('tl-rulerrow');
+    const ar = tracks.querySelector('.tl-addrow'), a = ar ? ar.getBoundingClientRect() : null, has = !!(a && a.height > 0);
+    const h = has ? a.height : 52;
+    const lo = Math.max(v.top, rr ? rr.getBoundingClientRect().bottom : v.top), hi = Math.min(v.bottom, window.innerHeight) - h;
+    const top = Math.max(lo, Math.min(hi, has ? a.top : lo));
+    const left = Math.max(0, v.left), width = Math.max(0, Math.min(v.right, window.innerWidth) - left);
+    const key = [left, top, width, h].map(n => n.toFixed(1)).join(',');
+    if (key === TROW.key) return;
+    TROW.key = key;
+    el.style.left = left + 'px'; el.style.top = top + 'px'; el.style.width = width + 'px'; el.style.height = h + 'px';
+  }
+  function trowTick() {
+    TROW.raf = 0;
+    if (!TROW.el) return;
+    if (!trowOn()) { trowClose(); return; }   // the look turned off: today's bar shows again, the tool stays open
+    if ((FM.scene ? FM.scene.selectedId : null) !== TROW.sel0 && TROW.leave) {   // another layer chosen: the tool's own way out
+      const kind = TROW.kind, lv = TROW.leave;
+      lv();
+      if (TROW.el && TROW.kind === kind) trowClose();
+      return;
+    }
+    if (trowPhone() !== TROW.phone) { const was = trowUnmount(); trowMount(); if (was && !trowList()) trowSettle(); }
+    else if (!TROW.phone && TROW.el.classList.contains('n-tool-float') && document.body.classList.contains('insp-full-open')) { trowUnmount(); trowMount(); }   // the inspector card came: the tool's card goes onto it
+    if (TROW.phone) trowPlace();
+    if (TROW.tick) { try { TROW.tick(TROW.phone); } catch (e) {} }
+    if (TROW.el) TROW.raf = requestAnimationFrame(trowTick);
+  }
+  function trowClose(kind) {
+    if (kind && TROW.kind && kind !== TROW.kind) return;   // another tool's row: not this one's to close
+    if (TROW.raf) { cancelAnimationFrame(TROW.raf); TROW.raf = 0; }
+    const list = trowUnmount();
+    TROW.kind = ''; TROW.build = null; TROW.leave = null; TROW.tick = null; TROW.sel0 = null;
+    document.body.classList.remove('n-tool-on');
+    if (list) trowSettle();
+  }
+  function trowOpen(kind, o) {
+    if (TROW.el) trowClose();
+    if (!trowOn() || !o || typeof o.build !== 'function') return null;
+    TROW.kind = kind; TROW.build = o.build; TROW.leave = o.leave || null; TROW.tick = o.tick || null;
+    TROW.sel0 = FM.scene ? FM.scene.selectedId : null;
+    if (!trowMount()) { TROW.kind = ''; TROW.build = null; TROW.leave = null; TROW.tick = null; return null; }
+    TROW.raf = requestAnimationFrame(trowTick);
+    return TROW.el;
+  }
+  FM.toolRow = {
+    on: trowOn, phone: trowPhone, list: trowList, open: trowOpen, close: trowClose,
+    btn: trowBtn, head: trowHead, accent: trowAccent, paper: N_PAPER, halo: N_HALO,
+    el: () => TROW.el, kind: () => TROW.kind, place: trowPlace,
+  };
+
+  /* ---- TP2's drawing on the picture: the path a paper line on a dark halo, the chosen point vermilion with its two handles (the
+     in-handle hollow, the out-handle filled), every other point a paper dot, the one at the playhead ringed; on a computer each point
+     carries its number, as the card's list does. The same in Dark and Light: it is drawn on the footage. ---- */
+  /* …and in the timeline, the chosen point's keyframe diamond on its layer's row ringed, a hairline in the clip's own ink kept 2 px
+     off it (the boards' kf.pick), never a line under it */
+  function mpPickDot(l) {
+    const tracks = document.getElementById('tl-tracks'); if (!tracks) return;
+    const want = selT == null ? null : Math.round(selT * 1000) / 1000;
+    const eye = want == null ? null : tracks.querySelector('[data-lid="' + (window.CSS && CSS.escape ? CSS.escape(l.id) : l.id) + '"]');
+    const row = eye && eye.closest('.track-row');
+    tracks.querySelectorAll('.kf-dot.n-kf-pick').forEach(d => { if (!row || !row.contains(d) || +d.dataset.t !== want) d.classList.remove('n-kf-pick'); });
+    if (row) row.querySelectorAll('.kf-dot').forEach(d => { if (+d.dataset.t === want) d.classList.add('n-kf-pick'); });
+  }
+  function drawLook(g, l, times, map) {
+    const AC = trowAccent();
+    if (selT != null && !times.some(t => Math.abs(t - selT) < EPS)) selT = null;   // its keyframe gone: nothing chosen, as draw() does
+    mpPickDot(l);
+    g.lineCap = 'round'; g.lineJoin = 'round';
+    const t0 = times[0], t1 = times[times.length - 1], span = t1 - t0;
+    if (span > 0) {
+      const N = Math.max(48, Math.min(240, Math.round(span * 90)));
+      g.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const q = map(posAt(l, t0 + span * i / N));
+        if (i === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]);
+      }
+      g.strokeStyle = N_HALO; g.lineWidth = 4; g.stroke();
+      g.strokeStyle = N_PAPER; g.lineWidth = 1.6; g.stroke();
+    }
+    if (selT != null) {
+      const p = posAt(l, selT), tn = tanAt(l, selT), q = map(p);
+      const hi = map({ x: p.x - tn.ix, y: p.y - tn.iy }), ho = map({ x: p.x + tn.ox, y: p.y + tn.oy });   // in at v − ti (see header)
+      [hi, ho].forEach(h => {
+        g.beginPath(); g.moveTo(q[0], q[1]); g.lineTo(h[0], h[1]);
+        g.strokeStyle = N_HALO; g.lineWidth = 3.4; g.stroke();
+        g.strokeStyle = AC; g.lineWidth = 1.4; g.stroke();
+      });
+      g.beginPath(); g.arc(hi[0], hi[1], 5, 0, 6.2832); g.fillStyle = 'rgba(18,17,16,.9)'; g.fill(); g.strokeStyle = AC; g.lineWidth = 1.6; g.stroke();
+      g.beginPath(); g.arc(ho[0], ho[1], 5, 0, 6.2832); g.fillStyle = AC; g.fill(); g.strokeStyle = N_PAPER; g.lineWidth = 1.4; g.stroke();
+    }
+    const now = FM.time || 0, nums = !!(TROW.el && !TROW.phone && TROW.kind === 'path');
+    times.forEach((t, i) => {
+      const q = map(posAt(l, t)), isSel = selT != null && Math.abs(t - selT) < EPS;
+      if (nums && MP.hov != null && Math.abs(t - MP.hov) < EPS) { g.beginPath(); g.arc(q[0], q[1], 12, 0, 6.2832); g.fillStyle = 'rgba(255,250,242,.22)'; g.fill(); }   // under the pointer (rule 9)
+      if (Math.abs(t - now) < EPS) {
+        g.beginPath(); g.arc(q[0], q[1], 11, 0, 6.2832);
+        g.strokeStyle = N_HALO; g.lineWidth = 3.5; g.stroke();
+        g.strokeStyle = N_PAPER; g.lineWidth = 1.5; g.stroke();
+      }
+      g.beginPath(); g.arc(q[0], q[1], isSel ? 7.5 : 6, 0, 6.2832);
+      g.fillStyle = isSel ? AC : N_PAPER; g.fill();
+      g.strokeStyle = isSel ? N_PAPER : N_HALO; g.lineWidth = isSel ? 2 : 1.6; g.stroke();
+      if (nums) {
+        g.font = '600 12px ' + trowRead('--font-ui', 'Georgia, serif'); g.textAlign = 'right'; g.textBaseline = 'alphabetic';   // the look's one face
+        const x = q[0] - (isSel ? 12 : 10), y = q[1] - (isSel ? 9 : 8);
+        g.strokeStyle = N_HALO; g.lineWidth = 3; g.strokeText(String(i + 1), x, y);
+        g.fillStyle = N_PAPER; g.fillText(String(i + 1), x, y);
+      }
+    });
+  }
+
+  /* ---- TP2's row (a phone): Smooth path and Straighten, then Done. Its card (a computer): Done in the head, each point by its number,
+     its time and where it is (X and Y in the project's pixels), the chosen one marked, the one at the playhead flagged; a press on a
+     point chooses it, as a tap on its dot does; Smooth path and Straighten under the list. Each presses the bar's own button. ---- */
+  const MP = { list: null, sig: '', hov: null };
+  function mpPress(cls) { return () => { const b = bar && bar.querySelector('.' + cls); if (b) b.click(); }; }
+  /* a computer: the point under the pointer, on the picture or in the list, wears the same soft change in both (the boards' hover on
+     point 1); a pointer that is dragging never changes it */
+  function mpHover(e) {
+    if (!e || e.pointerType !== 'mouse' || drag || !activeId) return;
+    const l = layer(); if (!l) return;
+    const hit = pick(evtToProj(e));
+    MP.hov = hit && hit.kind === 'dot' ? hit.t : null;
+  }
+  function mpTC(t) {   // the pill's own mm:ss:ff
+    const f = (FM.scene && FM.scene.project && FM.scene.project.fps) || 30, tot = Math.round(t * f), s = Math.floor(tot / f);
+    const p2 = n => (n < 10 ? '0' : '') + n;
+    return p2(Math.floor(s / 60)) + ':' + p2(s % 60) + ':' + p2(tot % f);
+  }
+  function mpRow() {
+    MP.list = null; MP.sig = ''; MP.hov = null;
+    if (!trowOn()) return;
+    if (overlay) {
+      overlay.addEventListener('pointermove', mpHover);
+      overlay.addEventListener('pointerleave', () => { MP.hov = null; });
+    }
+    trowOpen('path', {
+      build: (host, phone) => {
+        MP.list = null; MP.sig = '';
+        const has = cls => !!(bar && bar.querySelector('.' + cls));
+        const smooth = has('mp-smooth') ? trowBtn('tb', 'Smooth path', 'smooth', mpPress('mp-smooth')) : null;
+        const straight = has('mp-straight') ? trowBtn('tb', 'Straighten', 'straight', mpPress('mp-straight')) : null;
+        const done = trowBtn('dn', 'Done', 'done', mpPress('mp-done'));
+        if (phone) {
+          [smooth, straight].forEach(b => { if (b) host.appendChild(b); });
+          const sp = document.createElement('span'); sp.className = 'n-sp';
+          host.append(sp, done);
+          return;
+        }
+        const l = layer();
+        trowHead(host, l ? (l.name || '') : '', [done]);
+        MP.list = document.createElement('div'); MP.list.className = 'n-pl';
+        MP.list.setAttribute('role', 'group'); MP.list.setAttribute('aria-label', 'Points');
+        host.appendChild(MP.list);
+        if (smooth || straight) {
+          const acts = document.createElement('div'); acts.className = 'n-acts';
+          [smooth, straight].forEach(b => { if (b) acts.appendChild(b); });
+          host.appendChild(acts);
+        }
+        if (l) mpSync(l, unionTimes(l));
+      },
+      leave: () => FM.motionPath.stop(),
+    });
+  }
+  function mpSync(l, times) {
+    const box = MP.list; if (!box || !box.isConnected) return;
+    const now = FM.time || 0, rows = times.map(t => { const p = posAt(l, t); return [t, Math.round(p.x), Math.round(p.y)]; });
+    const sig = rows.map(r => r.join(',')).join(';') + '|' + (selT == null ? '' : selT) + '|' + times.findIndex(t => Math.abs(t - now) < EPS) + '|' + (MP.hov == null ? '' : MP.hov);
+    if (sig === MP.sig) return;
+    MP.sig = sig;
+    box.textContent = '';
+    rows.forEach((r, i) => {
+      const t = r[0], on = selT != null && Math.abs(t - selT) < EPS, hov = MP.hov != null && Math.abs(t - MP.hov) < EPS;
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'n-plr' + (on ? ' on' : '') + (hov ? ' is-hover' : '');
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      b.setAttribute('aria-label', 'Point ' + (i + 1) + ', ' + mpTC(t));
+      const no = document.createElement('span'), tm = document.createElement('span'), ph = document.createElement('i');
+      no.className = 'n-no'; no.textContent = String(i + 1);
+      tm.className = 'n-tm'; tm.textContent = mpTC(t);
+      ph.className = Math.abs(t - now) < EPS ? 'n-atph' : 'n-noph';
+      const xy = (k, v) => { const s = document.createElement('span'), em = document.createElement('em'); s.className = 'n-xy'; em.textContent = k; s.append(em, document.createTextNode(String(v))); return s; };
+      b.append(no, tm, xy('X', r[1]), xy('Y', r[2]), ph);
+      b.addEventListener('click', () => { selT = t; draw(); });
+      b.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') MP.hov = t; });
+      b.addEventListener('pointerleave', () => { if (MP.hov === t) MP.hov = null; });
+      box.appendChild(b);
+    });
+  }
+  FM._mpLook = { sync: () => { const l = layer(); if (l && MP.list) { MP.sig = ''; mpSync(l, unionTimes(l)); } }, list: () => MP.list };   // suite seam (#1255 TL2)
 })(window.FM);

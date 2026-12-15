@@ -205,7 +205,7 @@ window.FM = window.FM || {};
     if (!cueNav) return;
     const l = layer(), cues = cueList(l);
     const lbl = cueNav.querySelector('.te-cue-lbl');
-    if (lbl) lbl.textContent = cues.length && activeCue() ? 'Cue ' + (active.cueIndex + 1) + ' / ' + cues.length : 'Cue —';
+    if (lbl) lbl.textContent = cues.length && activeCue() ? 'Cue ' + (active.cueIndex + 1) + ' / ' + cues.length : 'No cue';
   }
 
   // Built-in families (mirrors inspector.js FONTS); imported fonts come from FM.fonts.list().
@@ -1298,7 +1298,7 @@ window.FM = window.FM || {};
     if (/^#[0-9a-f]{3}$/.test(f)) f = '#' + f[1] + f[1] + f[2] + f[2] + f[3] + f[3];
     const hx = /^#[0-9a-f]{6}$/.test(f) ? f : '';
     host.querySelectorAll('.te-tx2-swt').forEach(b => { const on = !!hx && b.dataset.c === hx; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
-    const hb = host.querySelector('.te-tx2-hex'); if (hb) hb.textContent = hx ? hx.toUpperCase() : '—';
+    const hb = host.querySelector('.te-tx2-hex'); if (hb) hb.textContent = hx ? hx.toUpperCase() : '#';   // no one colour to name (a gradient): the eyedropper's own sign, never a dash
     host.querySelectorAll('.te-tx2-tab').forEach(b => { const on = b.dataset.tab === tx2Tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
   }
   /* A PHONE: with the one flag on (FM.textEdit.tx2DockOnKeys), the dock's foot on the keys' top edge, or on the screen's foot under the
@@ -1356,7 +1356,9 @@ window.FM = window.FM || {};
     if (!x.is2D || x.a !== 1 || x.b !== 0 || x.c !== 0 || x.d !== 1) return r;   // only a plain move is taken back
     return { left: r.left - x.e, right: r.right - x.e, top: r.top - x.f, bottom: r.bottom - x.f, width: r.width, height: r.height };
   }
-  function tx2ColWanted() { return !!(tx2 && active && !active.cap && isDesktop() && tx2CardUp()); }
+  /* …and not beside Ask & edit, which has the column's place and stays (he asks about the very words he is changing): there the
+     editor is the bar at the picture, as a caption's is, until Ask & edit closes (the stage's resize asks again) */
+  function tx2ColWanted() { return !!(tx2 && active && !active.cap && isDesktop() && tx2CardUp() && !document.body.classList.contains('n-aic-left')); }
   function tx2LayoutCol() {
     const want = tx2ColWanted();
     if (want !== tx2Col) tx2ColSet(want);

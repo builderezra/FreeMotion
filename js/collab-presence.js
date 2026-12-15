@@ -406,7 +406,7 @@ window.FM = window.FM || {};
     const t = now();
     if (lastRefuse.lid === lid && t - lastRefuse.at < 3000) return;
     lastRefuse = { lid: lid, at: t };
-    toast(nameOf(by) + ' is editing this — try again when they’re done');
+    toast(nameOf(by) + ' is editing this. Try again when they’re done');
   }
 
   function sendMine(force) {
@@ -1334,7 +1334,7 @@ window.FM = window.FM || {};
          a Follow that broke. */
       const name = (p && cleanName(p.name)) || followName || 'they';
       PZ.unfollow();
-      toast('Stopped watching along — ' + saidWhy(why, name));
+      toast('Stopped watching along: ' + saidWhy(why, name));
       return;
     }
     const pr = p.pr;

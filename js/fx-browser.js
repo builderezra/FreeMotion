@@ -195,6 +195,25 @@ window.FM = window.FM || {};
     if (main && main.animate) { const b = main.animate([{ transform: 'translateX(' + (-w / 2) + 'px)' }, { transform: 'none' }], o); b.id = 'fxb-mo1-stage'; _b4rSlides.push(b); }
     _b4rSlides.forEach(x => { x.finished.then(() => { _b4rSlides = _b4rSlides.filter(y => y !== x); }, () => {}); });
   }
+  /* #1285 (hunt LOW): MO1 WHEN THE STAGE LOSES NO ROOM. The panel is never narrower than the shared column (tools/look/layout/effects.css),
+     and from 701 to 937 px it is exactly that column, as wide as the inspector's full height card (S70 B: #app already stood that
+     card's width to the right): opened over it there the stage loses nothing, and b4rSlide, which slides by the room the stage
+     lost, plays nothing at all. The panel still slides in on the left on MO1's clock, and the stage's own part is the room it lost,
+     none: a 0 px transform, so the two still run as one. Wider (938 px and up) b4rSlide plays and this does nothing. Called right
+     after b4rSlide; it plays only when that played nothing for this reason, under the same conditions (a page on screen, motion
+     allowed, not the other tab of the same panel). It never touches what b4rSlide plays. */
+  function b4rSlideSame(root, w0) {
+    const app = document.getElementById('app'), main = document.getElementById('main');
+    const m1 = app ? parseFloat(getComputedStyle(app).marginLeft) || 0 : 0, w = app ? m1 - (w0 || 0) : 0;   // the room the stage lost, as b4rSlide reads it
+    if (_b4rSlides.length || !root || !root.animate || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (b4rNow() - _b4rShutAt < 60) return;
+    if (!(w0 > 0) || Math.abs(w) > 0.5) return;   // only over the card, at the card's own width
+    const o = { duration: B4R_SLIDE_MS, easing: B4R_EASE };
+    const a = root.animate([{ transform: 'translateX(-100%)' }, { transform: 'none' }], o);
+    a.id = 'fxb-mo1-panel'; _b4rSlides.push(a);
+    if (main && main.animate) { const b = main.animate([{ transform: 'translateX(0px)' }, { transform: 'none' }], o); b.id = 'fxb-mo1-stage'; _b4rSlides.push(b); }
+    _b4rSlides.forEach(x => { x.finished.then(() => { _b4rSlides = _b4rSlides.filter(y => y !== x); }, () => {}); });
+  }
   function b4r(root, on) {
     const had = b4rRoots.size > 0;
     if (on) { b4rRoots.add(root); root.classList.add('fxb-b4r'); }
@@ -212,6 +231,7 @@ window.FM = window.FM || {};
       if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
       _b4rSnap.open = b4rTake();             // what the panel itself made of them; anything else by the close is his
       b4rSlide(root, w0);                    // MO1, over the finished step
+      b4rSlideSame(root, w0);                // #1285: and the panel's slide when the stage lost no room
     } else {
       b4rSlideStop();
       _b4rShutAt = b4rNow();
@@ -381,15 +401,58 @@ window.FM = window.FM || {};
   function readStored(key) { try { const a = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(a) ? a.filter(id => typeof id === 'string').map(id => ID_ALIAS[id] || id) : []; } catch (e) { return []; } }
   function toggleFav(id) { const a = readStored(FAV_KEY); const on = a.indexOf(id) < 0; writeList(FAV_KEY, on ? a.concat([id]) : a.filter(x => x !== id)); return on; }
 
+  /* #1255 EM2: in the Full editor under the look a tile's star is the EM sheet's drawing, Favourite filled and Not a favourite drawn
+     in its line (FM.ICON star, starOff); with the look off, or in Simple, it is today's typed star (FM._fullLook, js/inspector.js) */
+  function emStar(star, on) {
+    if (!(FM._fullLook && FM._fullLook() && FM.drawnIcon)) return;
+    const d = FM.drawnIcon(on ? 'star' : 'starOff');
+    if (!d) return;
+    star.textContent = '';
+    star.appendChild(d);
+    star.setAttribute('data-em', on ? 'star' : 'starOff');
+  }
+  /* …and the Faves button: its caret is the sheet's caret, and its star the sheet's Favourite, the one star of the app (its own copy
+     drew the points a little differently) */
+  function emFaves(grab) {
+    if (!(FM._fullLook && FM._fullLook() && FM.drawnIcon && FM.ICON)) return;
+    const chev = grab.querySelector('.fxb-favmore-chev'), star = grab.querySelector('.fxb-favmore-star'), d = FM.drawnIcon('caret');
+    if (chev && d) { chev.textContent = ''; chev.appendChild(d); chev.setAttribute('data-em', 'caret'); }
+    if (star && FM.ICON.star) {
+      star.innerHTML = FM.ICON.star;
+      star.setAttribute('stroke', 'currentColor'); star.setAttribute('stroke-width', '1.6'); star.setAttribute('stroke-linejoin', 'round');
+      star.setAttribute('data-em', 'star');
+    }
+  }
+  /* …and the typed chevrons of a category page's Back and of its neighbours' names under the list: the sheet's back, and the same
+     turned for next, drawn where they stand (FM.drawSignIn), each typed chevron kept for a screen reader only, so a name's words and
+     its no-break space are what they were */
+  function emArrows(btn) {
+    if (!btn || !(FM._fullLook && FM._fullLook() && FM.drawSignIn)) return btn;
+    FM.drawSignIn(btn, '‹', 'back', 'fm-ic-sign fxb-chev');
+    FM.drawSignIn(btn, '›', 'next', 'fm-ic-sign fxb-chev');
+    return btn;
+  }
+  /* …and the Faves page's sort direction on its chosen sort: the sheet's Sort order mark taken apart (the logger's call, 7 Dec), its
+     down half while the order runs as the sort says and its up half once a second tap turns it round (FM.ICON sortDown, sortUp) */
+  function emSort(span, inv) {
+    if (!span || !(FM._fullLook && FM._fullLook() && FM.drawnIcon)) return;
+    const name = inv ? 'sortUp' : 'sortDown', d = FM.drawnIcon(name);
+    if (!d) return;
+    span.textContent = '';
+    span.appendChild(d);
+    span.setAttribute('data-em', name);
+  }
   // One star, used by every tile builder. It used to be inlined in tile() only, which is exactly why
   // the featured carousel, Mask and Motion Blur (Object) had no way to be favourited. (#62)
   function starFor(id, onStarChange) {
     const star = el('span', 'fxb-star' + (isFav(id) ? ' on' : '')); star.textContent = '★';
     star.title = 'Favourite';
+    emStar(star, isFav(id));
     star.addEventListener('click', (e) => {
       e.stopPropagation();          // never let the star's tap also ADD the effect
       const on = toggleFav(id);
       star.classList.toggle('on', on);
+      emStar(star, on);
       if (onStarChange) onStarChange();
     });
     return star;
@@ -434,8 +497,8 @@ window.FM = window.FM || {};
     if (!inst || !FM.fxRegistry.supportsLayer(id, layer)) {
       const reg = FM.fxRegistry.get(id);
       let msg;
-      if (layer.type === 'adjustment') msg = 'Adjustment layers only do colour, blur & pixel grades — add this to the layer itself';
-      else if (layer.type === 'camera' || layer.type === 'null') msg = 'Camera & controller layers have no pixels — effects can’t apply to them';
+      if (layer.type === 'adjustment') msg = 'Adjustment layers only do colour, blur & pixel grades. Add this to the layer itself';
+      else if (layer.type === 'camera' || layer.type === 'null') msg = 'Camera & controller layers have no pixels. Effects can’t apply to them';
       else msg = 'That effect needs ' + (reg && reg.appliesTo === 'text' ? 'a text layer' : 'a video or image layer');
       if (FM.toast) FM.toast(msg, 2000);
       return;
@@ -477,7 +540,7 @@ window.FM = window.FM || {};
     if (FM.timeline) FM.timeline.rebuild();
     if (FM.requestRender) FM.requestRender();
     if (FM.history) FM.history.commit();
-    if (FM.toast) FM.toast('Added ' + (FM.fxRegistry.get(id).label) + (preset ? ' — ' + preset.name : ''), 1100);
+    if (FM.toast) FM.toast('Added ' + (FM.fxRegistry.get(id).label) + (preset ? ': ' + preset.name : ''), 1100);
   }
 
   /* Tap anywhere empty to back out of a sub-view (Ezra, 2026-08-07). The ‹ Back button is a long
@@ -620,6 +683,7 @@ window.FM = window.FM || {};
     if (at >= 0) { const no = el('span', 'fxb-m5-no', String(at + 1).padStart(2, '0')); no.setAttribute('aria-hidden', 'true'); big.appendChild(no); }
     /* the favourite star, the same favourites as the browser's Faves (B1r): a lift on it stars or unstars the effect */
     const fav = isFav(reg.id), st = el('button', 'fxb-m5-star' + (fav ? ' on' : ''), '★'); st.type = 'button'; st.dataset.m5 = 'star';
+    emStar(st, fav);   // #1255 EM2: the sheet's star here too
     st.setAttribute('aria-label', fav ? 'Remove ' + reg.label + ' from favourites' : 'Favourite ' + reg.label);
     big.appendChild(st);
     const bd = el('div', 'fxb-m5-bd');
@@ -700,7 +764,7 @@ window.FM = window.FM || {};
     try { restartPreview(); } catch (e) {}
     if (how === 'presets') openPresets(h.reg);
     /* the star: the same favourite the browser's star keeps, its tile's own star told at once */
-    if (how === 'star') { const on = toggleFav(h.id), ts = h.elm.querySelector('.fxb-star'); if (ts) ts.classList.toggle('on', on); }
+    if (how === 'star') { const on = toggleFav(h.id), ts = h.elm.querySelector('.fxb-star'); if (ts) { ts.classList.toggle('on', on); emStar(ts, on); } }
   }
   /* what a lift at (x, y) means: a card button says itself; the card or the held tile adds; anything else cancels */
   function m5Where(x, y) {
@@ -1037,7 +1101,7 @@ window.FM = window.FM || {};
     const layer = (FM.scene && _layer) ? FM.scene.layers.find(l => l.id === _layer.id) : null;
     if (!layer) { if (!quiet) FM.fxBrowser.close(); return; }
     if (['shape', 'text', 'image', 'video', 'adjustment'].indexOf(layer.type) < 0) {
-      if (FM.toast) FM.toast('Masks need a layer with pixels — camera/controller/group can’t be masked', 1900);
+      if (FM.toast) FM.toast('Masks need a layer with pixels. Camera/controller/group can’t be masked', 1900);
       return;
     }
     if (!Array.isArray(layer.masks)) layer.masks = [];
@@ -1057,7 +1121,7 @@ window.FM = window.FM || {};
     return true;
   }
   function maskTile(onStarChange) {
-    const wrap = el('button', 'fxb-tile'); wrap.title = 'Mask — draw a shape that reveals part of this layer';
+    const wrap = el('button', 'fxb-tile'); wrap.title = 'Mask: draw a shape that reveals part of this layer';
     const t = el('div', 'fxb-thumb'); t.dataset.cat = 'matte';
     /* 2x raster, 96-unit drawing (v6.16). These two tiles are hand-drawn rather than rendered by
        fx-thumbs, so they need the same resolution bump by hand — otherwise they are the only soft
@@ -1126,7 +1190,7 @@ window.FM = window.FM || {};
     const ta = document.createElement('textarea');
     ta.value = text; ta.style.cssText = 'position:fixed;left:-9999px;top:0;';
     document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); done(); } catch (e) { if (FM.toast) FM.toast('Copy failed — export from a saved preset later', 1800); }
+    try { document.execCommand('copy'); done(); } catch (e) { if (FM.toast) FM.toast('Copy failed. Export from a saved preset later', 1800); }
     ta.remove();
   }
 
@@ -1190,7 +1254,7 @@ window.FM = window.FM || {};
       const why = (FM.fxRegistry.supportsLayer && !FM.fxRegistry.supportsLayer(reg.id, target))
         ? ('“' + reg.label + '” can’t apply to a ' + (target.type || 'layer') + ' layer')
         : 'nothing of this layer is on screen at the playhead';
-      list.appendChild(el('div', 'fxp-note', 'Previews below use a sample — ' + why + '.'));
+      list.appendChild(el('div', 'fxp-note', 'Previews below use a sample: ' + why + '.'));
     }
 
     // One tappable preset row: live animated thumb + name + duration badge + description.
@@ -1251,7 +1315,7 @@ window.FM = window.FM || {};
       exp.addEventListener('click', (e) => {
         e.stopPropagation();
         const code = FM.effectPresets.exportCode();
-        const done = () => { if (FM.toast) FM.toast('Copied ' + FM.effectPresets.custom().length + ' preset(s) — paste to Claude to ship them into the app', 3200); };
+        const done = () => { if (FM.toast) FM.toast('Copied ' + FM.effectPresets.custom().length + ' preset(s). Paste to Claude to ship them into the app', 3200); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => fallbackCopy(code, done));
         else fallbackCopy(code, done);
       });
@@ -1272,7 +1336,7 @@ window.FM = window.FM || {};
          wording ("No presets for X yet — … ⋯ → Save as preset") read as "you have not saved anything",
          and pointed at a menu item whose label no longer exists. Naming the scope and the current label
          makes the message true and makes it obvious what would clear it. */
-      list.appendChild(el('div', 'fxb-empty', 'No ' + reg.label + ' presets yet — these are saved from ' + reg.label + '’s own ⋯ → “Save this effect as preset…”. Whole-look and effects-only presets live in the layer’s Presets card instead.'));
+      list.appendChild(el('div', 'fxb-empty', 'No ' + reg.label + ' presets yet. These are saved from ' + reg.label + '’s own ⋯ → “Save this effect as preset…”. Whole-look and effects-only presets live in the layer’s Presets card instead.'));
     }
     scroller.appendChild(list);
     view.appendChild(scroller);
@@ -1425,7 +1489,7 @@ window.FM = window.FM || {};
   };
   const NEEDS_FOOTAGE_FX = {
     temporaldenoise: 'This layer has no footage to compare frames across, so there is no grain to melt. It works on video.',
-    framestutter: 'This layer has no footage to hold and repeat — every frame of it is the same picture. It works on video.',
+    framestutter: 'This layer has no footage to hold and repeat: every frame of it is the same picture. It works on video.',
   };
   /* #966 B53: Deflicker evens out brightness that CHANGES from frame to frame, so it needs a picture that changes. Narrower than
      NEEDS_FOOTAGE_FX on purpose (silent unless certain): only a photo, shape or text with NOTHING in its effect stack — an Exposure
@@ -1564,12 +1628,12 @@ window.FM = window.FM || {};
 
   function tile(reg, onStarChange) {
     const wrap = el('button', 'fxb-tile'); wrap.title = reg.label;
-    if (NEEDS_INPUT[reg.id] || needsSourceLayer(reg.id)) wrap.title = reg.label + ' — does nothing until you give it a setting';
+    if (NEEDS_INPUT[reg.id] || needsSourceLayer(reg.id)) wrap.title = reg.label + ': does nothing until you give it a setting';
     wrap.appendChild(thumb(reg));
     wrap.appendChild(el('span', 'fxb-tile-name', reg.label));
     // queue 572: the "Needs a setting" marker, or — when the app can PROVE it — "does nothing here",
     // said before the pick rather than after it. One marker, never two: they cannot both apply.
-    { const h = needsInputHint(reg.id) || deadHereHint(reg.id); if (h) { wrap.appendChild(h); if (h.title) wrap.title = reg.label + ' — ' + h.title; } }
+    { const h = needsInputHint(reg.id) || deadHereHint(reg.id); if (h) { wrap.appendChild(h); if (h.title) wrap.title = reg.label + ': ' + h.title; } }
     wrap.appendChild(starFor(reg.id, onStarChange));
     wrap.addEventListener('click', guardedAdd(wrap, reg.id));
     attachLongPress(wrap, reg);   // hold (or right-click) → preset sheet
@@ -1596,7 +1660,7 @@ window.FM = window.FM || {};
       const card = el('button', 'fxb-card'); card.title = reg.label;
       // …and the New carousel gets it too (queue 572). A dead pick is just as silent from up here, and
       // this row is the first thing on the screen.
-      { const h = needsInputHint(reg.id) || deadHereHint(reg.id); if (h) { card.appendChild(h); if (h.title) card.title = reg.label + ' — ' + h.title; } }
+      { const h = needsInputHint(reg.id) || deadHereHint(reg.id); if (h) { card.appendChild(h); if (h.title) card.title = reg.label + ': ' + h.title; } }
       card.appendChild(thumb(reg));
       card.appendChild(el('div', 'fxb-card-name', reg.label));
       card.appendChild(starFor(reg.id, rerenderPaged));   // the featured row had no ★ at all, so the newest effects — which lead FX_FEATURED — were exactly the ones you could not favourite (#62)
@@ -1673,6 +1737,7 @@ window.FM = window.FM || {};
       +   '<span class="fxb-favmore-chev">\u25be</span>'
       + '</span>';
     grab.title = 'Pull up (or tap) for your faves, with sorting';
+    emFaves(grab);
     grab.addEventListener('click', () => openFavourites());   // a drag that ended here never reaches this: attachFavPull swallows that click in the capture phase
     body.appendChild(grab);
     sec.appendChild(body);
@@ -1875,7 +1940,7 @@ window.FM = window.FM || {};
   const FAV_SORTS = [
     { key: 'recent', label: 'Recent' },
     { key: 'type',   label: 'Type' },
-    { key: 'az',     label: 'A–Z' },
+    { key: 'az',     label: 'A to Z' },
   ];
   function favSortRead() {
     try { const o = JSON.parse(localStorage.getItem(FAVSORT_KEY) || '{}');
@@ -1949,6 +2014,7 @@ window.FM = window.FM || {};
           paint();
         });
         if (s.key === sort.key) b.appendChild(el('span', 'fxb-sortdir', sort.inv ? ' ↑' : ' ↓'));
+        if (s.key === sort.key) emSort(b.querySelector(':scope > .fxb-sortdir'), sort.inv);   // #1255 EM2
         bar.appendChild(b);
       });
 
@@ -2067,7 +2133,7 @@ window.FM = window.FM || {};
     const gone = (FM.cssFxUnavailable && FM.cssFxUnavailable()) || [];
     if (!gone.length) return null;
     const b = el('div', 'fxb-devwarn',
-      'This device can’t run canvas filters — Brightness, Contrast, Saturation, Hue Shift, ' +
+      'This device can’t run canvas filters: Brightness, Contrast, Saturation, Hue Shift, ' +
       'Grayscale, Sepia, Invert, Blur and Glow will do nothing here. It is the device, not the effect.');
     b.title = 'Tap for more';
     b.addEventListener('click', (ev) => {
@@ -2113,6 +2179,7 @@ window.FM = window.FM || {};
   function subTop(titleText, closeView) {
     const top = el('div', 'fxb-catview-top');
     const back = el('button', 'fxb-back', '‹ Back');
+    emArrows(back);   // #1255 EM2
     back.addEventListener('click', closeView);
     top.appendChild(back);
     top.appendChild(el('div', 'fxb-catview-title', titleText));
@@ -2173,6 +2240,7 @@ window.FM = window.FM || {};
        is held to its word by a no-break space so it never sits alone on a line. The count stays between them, the gaps as they were. */
     const mkBtn = (label, target) => {
       const b = el('button', 'fxb-back', label);
+      emArrows(b);   // #1255 EM2
       b.style.cssText = 'flex:1;min-height:40px;padding:0 10px;text-align:center;white-space:normal;overflow-wrap:normal;';   // .fxb-back has no padding, so these paged to ~19px tall — under the thumb minimum, and a near-miss lands on the nav div, which has no handler
       b.addEventListener('click', () => go(target));
       return b;

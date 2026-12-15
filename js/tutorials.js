@@ -252,7 +252,7 @@ window.FM = window.FM || {};
     unpane();   // #1291: Home emptied its grid, so a pane's lesson there stops following the window and the input
     const n = ++fills;
     const still = () => n === fills && (!ctx || !ctx.still || ctx.still());
-    const empty = (ctx && ctx.emptyState) || ((m, t, l) => el('div', 'hm-empty', null, t + (l ? ' — ' + l : '')));
+    const empty = (ctx && ctx.emptyState) || ((m, t, l) => el('div', 'hm-empty', null, t + (l ? ': ' + l : '')));
     const look = hu3On();   // #1255 HU3 (below): only under the new look, on a phone; off, everything here is today's
     list().then(all => {
       if (!still()) return;

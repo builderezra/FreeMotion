@@ -2597,8 +2597,9 @@ window.FM = window.FM || {};
       if (m && isFinite(m.duration) && m.duration - advTotal > 0.05) {
         const slip = document.createElement('div');
         slip.className = 'clip-slip';
-        slip.title = 'Slip — slide the media inside the clip (position & length stay put)';
+        slip.title = 'Slip: slide the media inside the clip (position & length stay put)';
         slip.textContent = '⇄';
+        { const d = FM.drawnIcon && FM.drawnIcon('swap'); if (d) { slip.textContent = ''; slip.appendChild(d); slip.setAttribute('data-em', 'swap'); } }   // #1255 EM2: the EM sheet's swap, drawn (the Full editor's timeline only)
         /* ⚠️ queue 822: ON A FINGER, SLIP HAS TO BE ARMED — IT CANNOT JUST TAKE THE TOUCH. This pill is
            absolutely centred on the clip, which on a 314px phone lane is exactly where a thumb lands to
            scrub. It used to stopPropagation + preventDefault and create the drag for EVERY pointer type,
@@ -2673,7 +2674,7 @@ window.FM = window.FM || {};
         lbl.className = 'cap-cue-lbl';
         lbl.textContent = (cue.text || '').trim() || '…';
         chip.appendChild(lbl);
-        chip.title = (cue.text || '(empty cue)') + '  ' + cue.start.toFixed(2) + '–' + cue.end.toFixed(2) + 's\nDrag to move (press-and-hold on touch) · edges to trim · double-click to type';
+        chip.title = (cue.text || '(empty cue)') + '  ' + cue.start.toFixed(2) + ' to ' + cue.end.toFixed(2) + 's\nDrag to move (press-and-hold on touch) · edges to trim · double-click to type';
         /* #136 — TOUCH must not lose the whole row to the cues. Ezra: "I can't do anything like drag
            the timeline or layer when you have a captions layer selected."
            A captions track's cues can blanket its entire bar — his screenshot showed exactly that,
@@ -2918,7 +2919,7 @@ window.FM = window.FM || {};
           const curLoop = layer.loopMode || 'none';   // layer-level source of truth (props synced in rebuild)
           [['none', 'Loop: off'], ['cycle', 'Loop: cycle'], ['pingpong', 'Loop: ping-pong']].forEach(pair => {
             items.push({
-              label: (curLoop === pair[0] ? '✓ ' : '') + pair[1],
+              label: pair[1], checked: curLoop === pair[0],   // #1255 EM2: checked draws the tick (js/contextmenu.js)
               action: () => {
                 layer.loopMode = pair[0];
                 FM.animatedProps(layer).forEach(p => { p.loopMode = pair[0]; });
@@ -3005,6 +3006,9 @@ window.FM = window.FM || {};
     // Never while multi-selecting: you need every row visible to build the set.
     if (FM.selectMode || (FM.scene.selectedIds && FM.scene.selectedIds.length > 1)) return null;
     if (!isPhoneNow()) return null;
+    /* #1255 TL2 (TP2, TR2 and TU2, "In the add row"): while a tool's row stands in the add row's place under the new look, the list is
+       whole, as the boards draw it (js/motion-path.js FM.toolRow) */
+    if (FM.toolRow && FM.toolRow.list && FM.toolRow.list()) return null;
     const id = FM.scene.selectedId;
     return (id && FM.scene.layers.some(l => l.id === id)) ? id : null;
   }
@@ -3581,7 +3585,7 @@ window.FM = window.FM || {};
     row.className = 'tl-addrow' + (line ? ' tl-addrow--line' : '') + (empty ? ' tl-addrow--empty' : '') + (addDragging ? ' tl-addrow-dragging' : '');
     row.setAttribute('role', 'button');
     row.tabIndex = 0;
-    row.setAttribute('aria-label', line ? 'Where new layers go — click to add, drag to move' : phone ? addRowLabel() : 'Click to add a layer');
+    row.setAttribute('aria-label', line ? 'Where new layers go: click to add, drag to move' : phone ? addRowLabel() : 'Click to add a layer');
     const inner = document.createElement('div');
     inner.className = 'tl-addrow-inner';
     /* AN SVG CROSS, NOT THE CHARACTER "+" (queue 296). His report was that it "isn't centred inside the
@@ -4108,7 +4112,7 @@ window.FM = window.FM || {};
          over-explaining he asked me to stop doing. */
       if (addRowWanted()) { tracksEl.appendChild(buildAddRow()); return; }
       const empty = document.createElement('div');
-      empty.className = 'tl-empty'; empty.textContent = 'No layers yet — Import media, or add Text or Captions.';   // #1349: the Add menu has no Sample clip to point at
+      empty.className = 'tl-empty'; empty.textContent = 'No layers yet. Import media, or add Text or Captions.';   // #1349: the Add menu has no Sample clip to point at
       tracksEl.appendChild(empty);
       return;
     }
@@ -4387,14 +4391,14 @@ window.FM = window.FM || {};
     trimHud.className = 'tl-trimhud hidden';
     trimHud.innerHTML =
       '<div class="tth-row">' +
-        '<span class="tth-cell"><i>Start</i><b data-k="start">—</b></span>' +
-        '<span class="tth-cell"><i>End</i><b data-k="end">—</b></span>' +
-        '<span class="tth-cell"><i>Duration</i><b data-k="dur">—</b></span>' +
+        '<span class="tth-cell"><i>Start</i><b data-k="start"></b></span>' +
+        '<span class="tth-cell"><i>End</i><b data-k="end"></b></span>' +
+        '<span class="tth-cell"><i>Duration</i><b data-k="dur"></b></span>' +
       '</div>' +
       '<div class="tth-row">' +
-        '<span class="tth-cell"><i>In</i><b data-k="in">—</b></span>' +
-        '<span class="tth-cell"><i>Out</i><b data-k="out">—</b></span>' +
-        '<span class="tth-cell"><i>Change</i><b data-k="chg">—</b></span>' +
+        '<span class="tth-cell"><i>In</i><b data-k="in"></b></span>' +
+        '<span class="tth-cell"><i>Out</i><b data-k="out"></b></span>' +
+        '<span class="tth-cell"><i>Change</i><b data-k="chg"></b></span>' +
       '</div>' +
       '<div class="tth-notches" data-k="notches"></div>';
     document.body.appendChild(trimHud);
@@ -4417,7 +4421,7 @@ window.FM = window.FM || {};
       var sp = FM.isAnimated(L.speed) ? null : (L.speed || 1);
       set('in', tcOf(L.trimStart, fps));
       set('out', sp == null ? '~' : tcOf(L.trimStart + L.duration * sp, fps));
-    } else { set('in', '—'); set('out', '—'); }
+    } else { set('in', ''); set('out', ''); }
     // CHANGE is signed, and it is the movement of the edge being dragged — not of the whole clip.
     var moved = (trimDrag.edge === 'right')
       ? (endT - (trimDrag.start + trimDrag.dur))
@@ -5157,7 +5161,7 @@ window.FM = window.FM || {};
       // the next drag, so without this the button looks like it did nothing at all. (queue 111)
       if (sn) sn.addEventListener('click', () => {
         snapping = !snapping; sn.classList.toggle('active', snapping);
-        if (FM.toast) FM.toast(snapping ? 'Snapping on — clips and keyframes stick to edges' : 'Snapping off — clips move freely', 1500);
+        if (FM.toast) FM.toast(snapping ? 'Snapping on: clips and keyframes stick to edges' : 'Snapping off: clips move freely', 1500);
       });
       // Cmd/Ctrl + wheel zooms the timeline — by as much as the wheel moved, so a trackpad pinch zooms as far as the
       // fingers spread and a mouse notch still steps 1.15× (queue 690, sixth hunt: see FM.wheelZoomFactor above)
@@ -6072,15 +6076,15 @@ window.FM = window.FM || {};
       if (!A || !S || !D) return;
       const many = n > 1 ? 'all ' + n + ' clips' : 'the clip';
       if (side === 0) {
-        A.title = n > 1 ? 'A — trim ' + n + ' clip starts to the playhead' : 'A — trim the start to the playhead (drop everything before it)';
-        S.title = n > 1 ? 'S — split all ' + n + ' at the playhead' : 'S — split at the playhead';
-        D.title = n > 1 ? 'D — trim ' + n + ' clip ends to the playhead' : 'D — trim the end to the playhead (drop everything after it)';
+        A.title = n > 1 ? 'A: trim ' + n + ' clip starts to the playhead' : 'A: trim the start to the playhead (drop everything before it)';
+        S.title = n > 1 ? 'S: split all ' + n + ' at the playhead' : 'S: split at the playhead';
+        D.title = n > 1 ? 'D: trim ' + n + ' clip ends to the playhead' : 'D: trim the end to the playhead (drop everything after it)';
         A.disabled = false; D.disabled = false;
       } else {
         const right = side > 0;   // playhead is PAST the clip → everything moves/grows rightwards
-        A.title = right ? 'A — nothing to do: the playhead is to the right, so D moves ' + many : 'A — move ' + many + ' left to the playhead';
-        D.title = right ? 'D — move ' + many + ' right to the playhead' : 'D — nothing to do: the playhead is to the left, so A moves ' + many;
-        S.title = n > 1 ? 'S — extend all ' + n + ' clips to the playhead' : (right ? 'S — extend the end of the clip to the playhead' : 'S — extend the start of the clip to the playhead');
+        A.title = right ? 'A: nothing to do, the playhead is to the right, so D moves ' + many : 'A: move ' + many + ' left to the playhead';
+        D.title = right ? 'D: move ' + many + ' right to the playhead' : 'D: nothing to do, the playhead is to the left, so A moves ' + many;
+        S.title = n > 1 ? 'S: extend all ' + n + ' clips to the playhead' : (right ? 'S: extend the end of the clip to the playhead' : 'S: extend the start of the clip to the playhead');
         A.disabled = right; D.disabled = !right;
       }
       const state = side === 0 ? 'inside' : (side > 0 ? 'right' : 'left');

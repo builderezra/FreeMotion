@@ -483,8 +483,8 @@ window.FM = window.FM || {};
              * one of its callers relies on that, so the honest move is to say so rather than to make
              * a broken copy. A group is refused for the sibling reason: cloning the group ROW without
              * its subtree makes an empty invisible group. Both routes work from the layer ⋯ menu. */
-            if (layer.type === 'video' || layer.type === 'image') { drop(o.op, ref, 'duplicating video and photos has to copy the media too — use the layer ⋯ menu'); break; }
-            if (layer.type === 'group') { drop(o.op, ref, 'duplicating a group has to copy everything inside it — use the layer ⋯ menu'); break; }
+            if (layer.type === 'video' || layer.type === 'image') { drop(o.op, ref, 'duplicating video and photos has to copy the media too. Use the layer ⋯ menu'); break; }
+            if (layer.type === 'group') { drop(o.op, ref, 'duplicating a group has to copy everything inside it. Use the layer ⋯ menu'); break; }
             if (layer.type === 'camera') { drop(o.op, ref, 'a scene may only have one camera'); break; }
             var copy = FM.cloneLayer(layer);
             if (FM.spine && FM.spine.onCopy) FM.spine.onCopy(copy, 'aiClone');   // Simple mode P1 (§12.2): never a second main clip

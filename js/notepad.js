@@ -140,7 +140,7 @@ window.FM = window.FM || {};
         tick.type = 'button';
         tick.setAttribute('role', 'checkbox');
         tick.setAttribute('aria-checked', n.remind ? 'true' : 'false');
-        tick.title = n.remind ? 'Remind me when I export' : 'Just a note — will not interrupt';
+        tick.title = n.remind ? 'Remind me when I export' : 'Just a note, will not interrupt';
         tick.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>';
         tick.addEventListener('click', () => { const c = cur(); if (c) { c.remind = !c.remind; save(); } render(); badge(); });
 
@@ -319,7 +319,7 @@ window.FM = window.FM || {};
       const refresh = () => {
         const left = due.filter(n => n.remind).length;
         title.textContent = left === 0 ? 'All clear' :
-          left === 1 ? 'Before you export' : 'Before you export — ' + left + ' reminders';
+          left === 1 ? 'Before you export' : 'Before you export: ' + left + ' reminders';
         // "Export anyway" is the quiet button while something is outstanding; once nothing is, it is
         // just Export, and there is no longer anything to be quiet about.
         go.textContent = left === 0 ? 'Export' : 'Export anyway';

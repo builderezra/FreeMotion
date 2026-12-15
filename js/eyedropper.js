@@ -83,7 +83,7 @@ window.FM = window.FM || {};
       loupe = document.createElement('canvas'); loupe.id = 'ed-loupe'; loupe.width = 108; loupe.height = 108;
       lctx = loupe.getContext('2d'); document.body.appendChild(loupe);
       bar = document.createElement('div'); bar.id = 'ed-bar';
-      bar.innerHTML = '<span class="ed-sw"></span><span class="ed-hex">#—</span>';
+      bar.innerHTML = '<span class="ed-sw"></span><span class="ed-hex">#</span>';
       document.body.appendChild(bar);
       // seed the loupe at the canvas centre until the finger moves
       const r = cv.getBoundingClientRect();

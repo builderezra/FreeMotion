@@ -202,7 +202,7 @@ window.FM = window.FM || {};
          failure — and invites a third tap that adds it twice. */
       const gaveUp = () => {
         const here = mid + '|' + openId();
-        if (!inFlight.has(here) && !((landed.get(here) || 0) > tappedAt) && FM.toast) FM.toast('Not added — you switched projects', 4000);
+        if (!inFlight.has(here) && !((landed.get(here) || 0) > tappedAt) && FM.toast) FM.toast('Not added. You switched projects', 4000);
         return false;
       };
       const gone = () => {
@@ -210,11 +210,11 @@ window.FM = window.FM || {};
            the file — on screen, in the clip it was given — and is writing it to the tile's shared copy, so the
            file IS stored, or about to be; only the record THIS tap read is behind. */
         for (const f of inFlight) {
-          if (f !== flight && f.indexOf(mid + '|') === 0) { if (FM.toast) FM.toast('Still copying that file — tap it again in a moment'); return false; }
+          if (f !== flight && f.indexOf(mid + '|') === 0) { if (FM.toast) FM.toast('Still copying that file. Tap it again in a moment'); return false; }
         }
         const me = readIndex().find(x => x.mid === mid);
         if (me && me.key === e.key) this.remove(mid);   // only a tile that still names the record it was read from
-        if (FM.toast) FM.toast('That file is no longer stored — import it again');
+        if (FM.toast) FM.toast('That file is no longer stored. Import it again');
         return false;
       };
       inFlight.add(flight);

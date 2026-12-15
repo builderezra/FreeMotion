@@ -16,15 +16,15 @@ window.FM = window.FM || {};
   // ---- shipped presets (edit THIS array to ship presets to every install) ----
   FM.EFFECT_PRESETS = [
     // — Shake (the flagship set) —
-    { id: 's-beatslam', fx: 'shake', name: 'Beat Slam', desc: 'One violent hit that dies fast — park the playhead on the beat', dur: 0.45,
+    { id: 's-beatslam', fx: 'shake', name: 'Beat Slam', desc: 'One violent hit that dies fast. Park the playhead on the beat', dur: 0.45,
       params: { amount: { kf: [{ t: 0, v: 700, e: 'easeOut' }, { t: 0.45, v: 0, e: 'linear' }] }, speed: 16, twist: 25, zoom: 40, jitter: 1, smear: 0.7, direction: 0 } },
     { id: 's-quake', fx: 'shake', name: 'Earthquake', desc: 'Rolls in, rattles, settles', dur: 3,
       params: { amount: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 0.6, v: 520, e: 'linear' }, { t: 2.2, v: 380, e: 'easeOut' }, { t: 3, v: 0, e: 'linear' }] }, speed: 9, twist: 30, zoom: 18, jitter: 0.55, smear: 0.4, direction: 0 } },
-    { id: 's-handheld', fx: 'shake', name: 'Handheld Cam', desc: 'Subtle constant drift — documentary feel', dur: 0,
+    { id: 's-handheld', fx: 'shake', name: 'Handheld Cam', desc: 'Subtle constant drift, documentary feel', dur: 0,
       params: { amount: 26, speed: 2.2, twist: 1.5, zoom: 0, jitter: 0.1, smear: 0, direction: 0 } },
     { id: 's-hypex', fx: 'shake', name: 'Hype Shake X', desc: 'Fast hard horizontal rattle', dur: 0,
       params: { amount: 300, speed: 22, twist: 0, zoom: 10, jitter: 0.9, smear: 0.5, direction: 1 } },
-    { id: 's-rumble', fx: 'shake', name: 'Rumble Build', desc: 'Riser — grows to a peak, cut it at the drop', dur: 1.8,
+    { id: 's-rumble', fx: 'shake', name: 'Rumble Build', desc: 'Riser: grows to a peak, cut it at the drop', dur: 1.8,
       params: { amount: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 1.8, v: 640, e: 'linear' }] }, zoom: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 1.8, v: 45, e: 'linear' }] }, speed: 13, twist: 12, jitter: 0.8, smear: 0.55, direction: 0 } },
     // — impact & reveal classics —
     { id: 'p-zoomhit', fx: 'zoomblur', name: 'Zoom Hit', desc: 'Radial blur punch that clears instantly', dur: 0.35,
@@ -190,7 +190,7 @@ window.FM = window.FM || {};
   }
   function writeCustom(arr) {
     try { localStorage.setItem(KEY, JSON.stringify(arr)); return true; }
-    catch (e) { if (FM.toast) FM.toast('Storage full — preset not saved', 3200); return false; }
+    catch (e) { if (FM.toast) FM.toast('Storage full. Preset not saved', 3200); return false; }
   }
 
   FM.effectPresets = {
@@ -273,12 +273,12 @@ window.FM = window.FM || {};
       const why = _why;   // read now — readCustom() below re-runs the validator
       const clamped = _clamped || (p && _trimmedId === p.id);
       _trimmedId = '';
-      if (!p) { if (FM.toast) FM.toast('Couldn’t save that preset — ' + (why || 'it didn’t validate'), 3600); return false; }
+      if (!p) { if (FM.toast) FM.toast('Couldn’t save that preset: ' + (why || 'it didn’t validate'), 3600); return false; }
       const arr = readRaw().filter(x => !(x && x.id === p.id)).slice(0, MAX_PRESETS - 1);   // queue 721: raw, so nothing else on disk is lost
       arr.unshift(p);
       if (!writeCustom(arr)) return false;   // writeCustom has already said why
       if (clamped) {
-        _note = 'Saved “' + p.name + '” — one parameter had over ' + MAX_KF + ' keyframes, so only the first ' + MAX_KF + ' were kept';
+        _note = 'Saved “' + p.name + '”. One parameter had over ' + MAX_KF + ' keyframes, so only the first ' + MAX_KF + ' were kept';
         if (FM.toast) FM.toast(_note, 4000);
       }
       return true;

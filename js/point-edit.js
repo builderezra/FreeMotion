@@ -462,7 +462,7 @@ window.FM = window.FM || {};
       wrap.appendChild(overlay);
       if (!active.embedded) {
         bar = document.createElement('div'); bar.id = 'pe-bar';
-        bar.innerHTML = '<span>Edit points — drag to move (snaps to the other points) · tap a ring to add · double-tap to delete</span>';
+        bar.innerHTML = '<span>Edit points: drag to move (snaps to the other points) · tap a ring to add · double-tap to delete</span>';
         const done = document.createElement('button'); done.className = 'btn btn-accent'; done.textContent = 'Done';
         done.addEventListener('click', () => FM.pointEdit.stop());
         bar.appendChild(done);

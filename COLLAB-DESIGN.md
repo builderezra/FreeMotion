@@ -1025,9 +1025,14 @@ open link that something could hand to a session.
 - `hello` carries `proto` and `schema`.
 - If they are equal, joining is allowed **regardless of app version**.
 - Host older than guest:
-  - guest sees "Ezra's FreeMotion needs an update before you can join — ask Ezra to tap the version number";
+  - guest sees "Sam's FreeMotion is older than yours. Ask Sam to update, then tap Join." (#1343: the words of every version line, below);
   - host sees the banner "Sam has a newer FreeMotion. [Update now — the session reconnects in a few seconds]".
-- Guest older: "Update to join" [Update] (the pending join is already stashed).
+- Guest older: "Sam's FreeMotion is newer than yours. Update, then tap Join." [Update] (the pending join is already stashed).
+- #1343 (v18.83): ONE SENTENCE ON EVERY SCREEN, from the reader's side (`versionLine` in js/collab-ui.js): whose FreeMotion is newer or
+  older than YOURS, then the one thing to do, then that door's own last step. A swap code ends "…, then swap codes again." on both
+  screens (the code is used up); a link or short code ends "…, then tap Join."; a copy whose owner is the older one ends "Ask Sam to update.
+  Your copy will come back by itself", and it does: it listens for the owner's `here` and asks every five minutes. The older side has the
+  [Update] button. The swap code's door asks the version before anybody is added, as the link's door always did.
 - **`SCHEMA_FP` test:** `FM.collab.schemaFingerprint()` must equal the `SCHEMA_FP` constant. The failure message reads: "The sync schema changed — bump FM.collab.SCHEMA_REV and set SCHEMA_FP to <new>."
   **As built (S1, completed in S2), two departures from the line above and both are deliberate:**
   - the terms are `canon(_sanitizeLayers(FIXTURE)) + canon(fxRegistry param defs) + canon(OP_GRAMMAR) + derivedFingerprint() + SCHEMA_REV`. The **op grammar** is included, which the line omitted: a changed op shape is exactly the incompatibility this gate exists to refuse, and it costs one `canon()` of a frozen literal.
@@ -1045,8 +1050,7 @@ open link that something could hand to a session.
   work with is never put in front of him); the joiner also checks the WELCOME, because an owner on a build
   before S6 never gates at all.
 - The owner's banner is "Sam has a newer FreeMotion" with **[Update now]** (the version label's own
-  force-update) and a ×; the joiner reads "Ezra's FreeMotion needs an update before you can join — ask Ezra
-  to tap the version number", or "Update to join — this FreeMotion is older than Ezra's" with **[Update]**,
+  force-update) and a ×; the joiner reads the two sentences above (worded again in #1343), the one for the older side with **[Update]**,
   which re-stashes the invite first so the join resumes on the far side of the reload. A reconnect refused
   on version stops retrying and the banner says which side needs it.
 

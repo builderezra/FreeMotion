@@ -405,11 +405,11 @@ window.FM = window.FM || {};
     if (!layer || !FM.scene) return false;
     const st = state(layer);
     if (st === 'on' || st === 'twin') return restore(layer);
-    if (st === 'blocked') { say('Turn Remove vocals off first — a clip can have Remove vocals or Reduce noise, not both', 4000); return false; }
-    if (job) { say('Still reducing noise on another clip — wait for it, or tap the message to stop it', 3000); return false; }
+    if (st === 'blocked') { say('Turn Remove vocals off first. A clip can have Remove vocals or Reduce noise, not both', 4000); return false; }
+    if (job) { say('Still reducing noise on another clip. Wait for it, or tap the message to stop it', 3000); return false; }
     const m = FM.media && FM.media.get(layer.id);
     if (!m) { say('This clip has no audio'); return false; }
-    if (m.duration > MAX_SECS) { say('Reduce noise works on files up to ' + clock(MAX_SECS) + ' long — this one is ' + clock(m.duration), 4500); return false; }
+    if (m.duration > MAX_SECS) { say('Reduce noise works on files up to ' + clock(MAX_SECS) + ' long. This one is ' + clock(m.duration), 4500); return false; }
     stopPreview();
     const opts = settle(settings);
     const controller = typeof AbortController === 'function' ? new AbortController()
@@ -423,17 +423,17 @@ window.FM = window.FM || {};
     const progress = f => {
       me.progress = f;
       const pct = Math.floor(f * 100);
-      if (pct !== shown) { shown = pct; say('Reducing noise… ' + pct + '% — tap to stop', 0, stop); notify(); }
+      if (pct !== shown) { shown = pct; say('Reducing noise… ' + pct + '%. Tap to stop', 0, stop); notify(); }
     };
     /* 1176 leftover (bughunt7 #6's twin): counted in FM._rendering until the finally below, so a new build waits for the render
        instead of reloading in the middle of it (index.html fmSwBusy; js/audio-tools.js FM.downloadLayerAudio says why). */
     FM._rendering = (FM._rendering || 0) + 1;
     try {
-      say('Reducing noise… — tap to stop', 0, stop);
+      say('Reducing noise… Tap to stop', 0, stop);
       const ab = await decodedOf(layer);
       if (controller.signal.aborted) throw abortError();
       if (!ab) { say('This clip has no audio'); return false; }
-      if (ab.duration > MAX_SECS) { say('Reduce noise works on files up to ' + clock(MAX_SECS) + ' long — this one is ' + clock(ab.duration), 4500); return false; }
+      if (ab.duration > MAX_SECS) { say('Reduce noise works on files up to ' + clock(MAX_SECS) + ' long. This one is ' + clock(ab.duration), 4500); return false; }
       const speech = await speechFor(m, ab);
       const info = {};
       const cleaned = await FM.reduceNoiseBuffer(ab, Object.assign({}, opts, { speech: speech, signal: controller.signal, onProgress: progress, info: info }));
@@ -444,10 +444,10 @@ window.FM = window.FM || {};
       /* The project he pressed it in, the clip itself and its twins may all have changed while this ran (seconds on a long
          clip): the copy lands only where it still makes sense, and he is told when it does not. */
       const drop = msg => { if (FM.letGoMedia) FM.letGoMedia(rec); say(msg, 4500); return false; };
-      if (left()) return drop('Not added — you switched projects while the noise was being reduced');
+      if (left()) return drop('Not added. You switched projects while the noise was being reduced');
       const src = FM.layerById ? FM.layerById(FM.scene, layer.id) : layer;
-      if (!src) return drop('Not added — the clip was deleted while its noise was being reduced');
-      if (state(src) !== 'off') return drop('Not added — the clip changed while its noise was being reduced');
+      if (!src) return drop('Not added. The clip was deleted while its noise was being reduced');
+      if (state(src) !== 'off') return drop('Not added. The clip changed while its noise was being reduced');
       // addMediaLayer commits on its own: held, so Apply is ONE undo step (the copy and the clip's mute together)
       if (FM.history && FM.history.mute) FM.history.mute();
       let nl = null;
@@ -480,13 +480,13 @@ window.FM = window.FM || {};
       if (FM.refreshAll) FM.refreshAll();
       if (FM.history) FM.history.commit();
       if (FM.hideToast) FM.hideToast();
-      say(info.profileFrom === 'no-speech' ? 'No voice found, so the whole clip was treated as noise — press Restore original audio if that took too much'
-        : info.profileFrom === 'quietest' ? 'No clear pauses between words — the noise was learned from the quietest moments. Restore original audio undoes it'
-        : 'Noise reduced — Restore original audio puts it back', 4500);
+      say(info.profileFrom === 'no-speech' ? 'No voice found, so the whole clip was treated as noise. Press Restore original audio if that took too much'
+        : info.profileFrom === 'quietest' ? 'No clear pauses between words, so the noise was learned from the quietest moments. Restore original audio undoes it'
+        : 'Noise reduced. Restore original audio puts it back', 4500);
       return true;
     } catch (e) {
       if (FM.hideToast) FM.hideToast();
-      if (e && e.name === 'AbortError') say('Stopped — nothing was changed');
+      if (e && e.name === 'AbortError') say('Stopped. Nothing was changed');
       else say('Could not reduce the noise: ' + (e && e.message || e), 4500);
       return false;
     } finally {

@@ -111,7 +111,7 @@ window.FM = window.FM || {};
         { type: 'tool_use', id: 'mock_build', name: 'build_scene', input: { prompt: String(text || '').trim() } }], stop: 'mock', out: null };
     }
     if (!target) {
-      said = 'There is nothing in the project yet — add a layer and tell me what to do with it.';
+      said = 'There is nothing in the project yet. Add a layer and tell me what to do with it.';
     } else if (/bigger|larger|grow/.test(t)) {
       ops.push({ op: 'setProp', ref: target, path: 'transform.scale', value: 1.4 });
       said = 'Made it bigger.';
@@ -133,7 +133,7 @@ window.FM = window.FM || {};
       ops.push({ op: 'setProp', ref: target, path: 'color', value: c });
       said = 'Recoloured it.';
     } else {
-      said = 'I can change size, colour, timing and effects — tell me which layer and what to do.';
+      said = 'I can change size, colour, timing and effects. Tell me which layer and what to do.';
     }
     var content = [{ type: 'text', text: said }];
     if (ops.length) content.push({ type: 'tool_use', id: 'mock_chat', name: 'emit_ops', input: { ops: ops } });

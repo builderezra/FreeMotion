@@ -138,7 +138,9 @@ window.FM = window.FM || {};
     g.clearRect(0, 0, r.width, r.height);
     const k = dispScale();
     const map = p => { const o = FM.projectToOverlay(cv, p[0], p[1]); return [o.x, o.y]; };   // queue 561: through the crop origin, same as the point editor
+    tm2Read();   // #1255 TL1: the TM2 panel's X and Y follow the chosen point
     if (!pts.length) return;
+    if (tm2On() && tm2Marks(g, map)) return;   // #1255 TL1: under TM2, the board's marks
     // #1255, the new light look: under the light UI the marks take the vermilion cut, not the old teal.
     const LT = document.documentElement.getAttribute('data-ui') === 'light';
     const CT = document.documentElement.getAttribute('data-ui') === 'cutline';   // #1255 (the design review's L7): Cutline dark marks in its --focus
@@ -206,7 +208,7 @@ window.FM = window.FM || {};
   function closePath() {
     if (pts.length < 3) { if (FM.toast) FM.toast('Add at least 3 points first'); return; }
     closed = true; sel = -1; commit(); updateBar();
-    if (FM.toast) FM.toast('Mask closed — drag points to reshape');
+    if (FM.toast && !tm2On()) FM.toast('Mask closed. Drag points to reshape');   // #1255 TL1 (rule 14): TM2's panel says it, so no how-to
   }
 
   /* ---------- pointer ---------- */
@@ -360,6 +362,117 @@ window.FM = window.FM || {};
     done.style.cssText += 'background:var(--accent);border-color:var(--accent);color:#06231d;font-weight:700;';
     done.addEventListener('click', () => FM.maskTool.stop());
     bar.appendChild(done);
+    tm2Dress();   // #1255 TL1: under the look, in Full, the bar is the TM2 panel
+  }
+
+  /* ═══ #1255 TL1 · TM2, THE MASK PANEL WITH A BIG PAD (1255-PICKS.md line 210, his words: "I guess TM2 is perfect."; boards
+     editor2/TM2-dark-phone and editor2/TM-REC-{light-phone,dark-desk,light-desk}). The mask stays a tile in the effects menu;
+     this is only the screen that edits it. Under the new look, in the Full editor (FM._fullLook), the bar is the board's panel:
+     on a phone it rises in the inspector's place (the inspector sheet hidden under it, the picture in its place); on a computer it
+     is the card in the inspector card's place. Its head is Mask and the count of points; the chosen point's type is one row of
+     two, Smooth or Corner (the chosen side the paper chip in Dark, the ink chip in Light), with Delete beside it in the rose;
+     the pad (FM.nudgePad, today's) is the big one, with the point's X and Y; Done closes it. While a shape is still being drawn,
+     Close path stands where Smooth or Corner will be. With no point chosen the row and the pad stay, still, so nothing jumps.
+     Today's buttons keep their handlers (the row presses today's Smooth or Corner, which toggles and commits); the bar's own
+     inline look is outranked only under the look's rules (tools/look/layout/sketch-crop-mask.css, body.n-tm2), and the new
+     parts carry `hidden`. On the picture the marks are the board's: the outline white over a dark edge, the chosen point the
+     vermilion (rule 41: the canvas selection). With the look off, or in Simple, nothing here is on screen. ═══ */
+  const TM2_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
+  const TM2_ICO = {
+    smooth: TM2_SVG + '<path d="M3.5 18.5C6 10 18 10 20.5 18.5"/><circle cx="12" cy="12.1" r="2.3"/></svg>',
+    corner: TM2_SVG + '<path d="M3.5 19 12 8.2 20.5 19"/><rect x="9.7" y="5.9" width="4.6" height="4.6" rx=".7"/></svg>',
+  };
+  let tm2 = null, tm2Placed = false;
+  function tm2On() { return document.body.classList.contains('n-tm2'); }
+  function tm2Arm() {
+    tm2 = null;
+    document.body.classList.toggle('n-tm2', !!(FM._fullLook && FM._fullLook()));
+    tm2Place();
+    if (!tm2Placed) { tm2Placed = true; window.addEventListener('resize', function () { if (active && tm2On()) tm2Place(); }); }
+  }
+  /* a phone: the panel never covers the stage (the mask's marks keep their place); past the stage's foot it scrolls */
+  function tm2Place() {
+    if (!bar) return;
+    const st = document.getElementById('stage'), desk = !!(window.matchMedia && window.matchMedia('(min-width: 701px)').matches);
+    if (!tm2On() || desk || !st) { bar.style.removeProperty('--n-tm-max'); return; }
+    bar.style.setProperty('--n-tm-max', Math.max(120, Math.round(window.innerHeight - st.getBoundingClientRect().bottom)) + 'px');
+  }
+  function tm2Dress() {
+    if (!bar || !tm2On()) { tm2 = null; return; }
+    const mk = function (tag, cls, html) { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; e.hidden = true; bar.appendChild(e); return e; };   // fixed strings only
+    const n = pts ? pts.length : 0, p = (sel >= 0 && pts && pts[sel]) ? pts[sel] : null;
+    tm2 = { x: null, y: null };
+    tm2.title = mk('div', 'n-tm-t', '<b>Mask</b><span class="n-tm-n"></span>');
+    tm2.title.querySelector('.n-tm-n').textContent = n ? n + ' point' + (n === 1 ? '' : 's') : '';
+    mk('i', 'n-tm-b1');
+    mk('span', 'n-tm-l n-tm-l1', 'Point');
+    if (closed) {
+      const seg = mk('div', 'n-tm-seg', '<button type="button" class="n-tm-smooth" role="radio">' + TM2_ICO.smooth + '<span>Smooth</span></button>' +
+        '<button type="button" class="n-tm-corner" role="radio">' + TM2_ICO.corner + '<span>Corner</span></button>');
+      seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Point type');
+      const smooth = !!(p && p[2] === 1);
+      [['.n-tm-smooth', !!p && smooth], ['.n-tm-corner', !!p && !smooth]].forEach(function (q) {
+        const b = seg.querySelector(q[0]); b.classList.toggle('on', q[1]); b.setAttribute('aria-checked', q[1] ? 'true' : 'false'); b.disabled = !p;
+      });
+      seg.addEventListener('click', function (e) {
+        const b = e.target.closest('button'); if (!b || b.disabled) return;
+        const want = b.classList.contains('n-tm-smooth'), now = !!(pts && pts[sel] && pts[sel][2] === 1);
+        if (want !== now) { const t = bar.querySelector('.mk-smooth'); if (t) t.click(); }
+      });
+    }
+    if (!bar.querySelector('.mk-del')) { const d0 = mk('button', 'n-tm-del0', 'Delete'); d0.type = 'button'; d0.disabled = true; }
+    mk('i', 'n-tm-b2');
+    mk('span', 'n-tm-l n-tm-l2', 'Nudge');
+    const pad = bar.querySelector('.mk-pad');
+    if (pad) {
+      pad.removeAttribute('title');   // rule 14: its hover line said how to use it; its name for a screen reader (aria-label) stays
+      const rd = document.createElement('span'); rd.className = 'n-tm-rd'; rd.hidden = true;
+      rd.innerHTML = '<b>X</b><span class="n-tm-x"></span> <b>Y</b><span class="n-tm-y"></span>';
+      pad.appendChild(rd);
+    } else mk('div', 'n-tm-pad0', FM.PAD_MARK || '');
+    mk('div', 'n-tm-xy', '<span class="n-tm-f"><b>X</b><span class="n-tm-x"></span></span><span class="n-tm-f"><b>Y</b><span class="n-tm-y"></span></span>');
+    mk('i', 'n-tm-b3');
+    tm2Read();
+  }
+  function tm2Read() {
+    if (!tm2 || !bar) return;
+    const p = (sel >= 0 && pts && pts[sel]) ? pts[sel] : null;
+    const x = p ? String(Math.round(p[0])) : '', y = p ? String(Math.round(p[1])) : '';
+    if (x === tm2.x && y === tm2.y) return;
+    tm2.x = x; tm2.y = y;
+    bar.querySelectorAll('.n-tm-x').forEach(function (e) { e.textContent = x; });
+    bar.querySelectorAll('.n-tm-y').forEach(function (e) { e.textContent = y; });
+  }
+  /* the board's marks on the picture (they sit on footage, so white in both looks): the outline over a dark edge, a faint fill;
+     the insert rings dark with a white edge; a corner a white square, a smooth point a white round; the chosen point the
+     vermilion, white edged; while drawing, the first point a ring to close on */
+  function tm2Marks(g, map) {
+    const acc = document.documentElement.getAttribute('data-ui') === 'light' ? '#c63c1b' : '#ff5a36';
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.beginPath(); FM.buildSubPath(g, pts, closed, map);
+    g.strokeStyle = 'rgba(0,0,0,.55)'; g.lineWidth = 3.5; g.stroke();
+    if (closed) { g.fillStyle = 'rgba(255,255,255,.08)'; g.fill(); }
+    g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; g.stroke();
+    if (closed) {
+      for (let i = 0; i < pts.length; i++) {
+        const q = map(FM.subPathMidpoint(pts, i, true));
+        g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 6.2832);
+        g.fillStyle = 'rgba(10,9,8,.85)'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 1.25; g.stroke();
+      }
+    }
+    pts.forEach(function (p, pi) {
+      const q = map(p), isSel = pi === sel, smooth = p[2] === 1;
+      g.beginPath();
+      if (!closed && pi === 0 && pts.length >= 3) { g.arc(q[0], q[1], 8, 0, 6.2832); g.fillStyle = 'rgba(10,9,8,.6)'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#ffffff'; g.stroke(); return; }
+      const half = isSel ? 5.5 : 4.5;
+      if (smooth) g.arc(q[0], q[1], isSel ? 6.5 : 5, 0, 6.2832);
+      else g.rect(q[0] - half, q[1] - half, half * 2, half * 2);
+      g.fillStyle = isSel ? acc : '#ffffff'; g.fill();
+      g.strokeStyle = isSel ? '#ffffff' : 'rgba(10,9,8,.9)'; g.lineWidth = isSel ? 2 : 1.5; g.stroke();
+    });
+    g.restore();
+    return true;
   }
 
   function teardown() {
@@ -371,6 +484,7 @@ window.FM = window.FM || {};
     window.removeEventListener('resize', onResize);
     if (overlay && overlay.parentElement) overlay.parentElement.removeChild(overlay); overlay = null;
     if (bar && bar.parentElement) bar.parentElement.removeChild(bar); bar = null;
+    document.body.classList.remove('n-tm2'); tm2 = null;   // #1255 TL1: the TM2 panel goes with the editor
     const fab = document.getElementById('add-fab');
     if (fab && fab._mkDisp !== undefined) { fab.style.display = fab._mkDisp; delete fab._mkDisp; }
   }
@@ -418,6 +532,7 @@ window.FM = window.FM || {};
       bar = document.createElement('div'); bar.id = 'mask-bar';
       bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:max(18px,env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 10px;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:94vw;';   // even padding: the bar holds its buttons only (#1255; the 16 px on the left was the gesture line's)
       document.body.appendChild(bar);
+      tm2Arm();   // #1255 TL1: under the look, in Full, the bar is the TM2 panel
       // The green add-FAB shares the bottom strip and sat exactly over the Done pill at 380px — a user
       // finishing a mask hit + and opened the Add sheet mid-edit. Park it while the editor owns the
       // bottom of the screen (same as motion-path.js).
@@ -426,7 +541,7 @@ window.FM = window.FM || {};
       updateBar();
       loop();
       FM.requestRender();
-      if (FM.toast) FM.toast(closed ? 'Editing mask path' : 'Tap on the canvas to draw a mask', 2200);
+      if (FM.toast && !tm2On()) FM.toast(closed ? 'Editing mask path' : 'Tap on the canvas to draw a mask', 2200);   // #1255 TL1 (rule 14): TM2's panel names it
     },
     stop() {
       if (!active) return;

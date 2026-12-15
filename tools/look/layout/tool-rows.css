@@ -1,0 +1,157 @@
+/* tools/look/layout/tool-rows.css: #1255 TL2, THREE TOOLS IN THE ADD ROW'S PLACE (1255-PICKS.md 3.8, all FINAL: TP2 the motion path
+   editor, TR2 the motion tracker's pick, TU2 the touch-up box, each "In the add row", the same on a phone and a computer; boards
+   editor2/T{P,R,U}2-dark-phone and editor2/T{P,R,U}-REC-{light-phone,dark-desk,light-desk}).
+   js/motion-path.js (FM.toolRow) builds #n-tool under the look, in the Full editor only: on a phone (.n-tool-row) the row laid over the
+   add-layer row's own box, 52 px, so nothing on the screen moves; on a computer (.n-tool-card) the card over the inspector card, the
+   Add panel's place in the boards' band. Today's floating bars stay built and are hidden while it is up: its buttons press theirs.
+   The look off: nothing here applies, and nothing of it is built.
+   Departures from the boards, by the rules that win over a board: the chosen Box or Oval is the paper chip in Dark and the ink chip
+   in Light (rule 41), not the boards' soft chip; a name never ends in an ellipsis (two lines instead); every word is the look's one
+   face, Newsreader (his pick of 28 Nov), not the boards' Instrument Sans and monospace. */
+
+/* today's bars, kept and hidden while the row or the card stands in for them (the motion path's bar writes its display in its own
+   style attribute, so only an important rule hides it) */
+html:root[data-ui="LOOK"][data-theme] body.n-tool-on :is(#mpath-bar, #trk-bar, #touchup-bar) { display: none !important; }
+
+/* A PHONE: while the row is up the docked sheet steps aside, so the whole list (js/timeline.js) shows under the picture, as the boards
+   draw it; the add button that floats over the foot of the screen with it */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.n-tool-on:has(> #n-tool.n-tool-row) #inspector-panel { visibility: hidden; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] body.n-tool-on:has(> #n-tool.n-tool-row) #add-fab { visibility: hidden; pointer-events: none; }
+}
+
+/* the row: the first surface with the hairline under it, as the add row's own; its contents rise into it (the boards' mrin) */
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-row { position: fixed; z-index: 60; box-sizing: border-box; display: flex; overflow: hidden; margin: 0; padding: 0; background: var(--n-s1); border-bottom: 1px solid var(--n-line); color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-row > .n-tool-in { box-sizing: border-box; flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 0 6px 0 8px; animation: n-trow-in 220ms cubic-bezier(.2, .7, .2, 1) both; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-sp { flex: 1 1 auto; min-width: 0; }
+/* the add row is 40 px tall (the boards drew 52): what stands in the tool's row fits it, 2 px clear above and under, and the whole height of the row takes the tap */
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-row :is(.n-tb, .n-dn) { position: relative; height: calc(100% - 4px); max-height: 44px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-row :is(.n-tb, .n-dn)::before { content: ''; position: absolute; inset: -3px 0; }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-row .n-dn > .n-dn-in { height: 100%; max-height: 36px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-row .n-lp { width: auto; height: calc(100% - 4px); max-height: 40px; aspect-ratio: 1; }
+
+/* the card: the inspector card's own ground and corners, over it whole; the head is IS3 desk's (the tool's name small in capitals, the
+   layer's name in the display face, the head's buttons at its right) */
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-card { position: absolute; inset: 0; z-index: 6; box-sizing: border-box; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; margin: 0; background: var(--n-s1); border-radius: inherit; color: var(--n-t1); font-family: var(--font-ui); animation: n-tool-fade 160ms ease-out both; }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-float { position: fixed; z-index: 9; inset: auto auto 12px 12px; width: 372px; max-height: calc(100vh - 24px); border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-card-shadow); }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-card > .n-tool-in { display: flex; flex-direction: column; gap: 12px; padding: 12px 14px 14px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tool-h { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 8px; row-gap: 5px; align-items: center; min-height: 44px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tool-k { grid-row: 1; grid-column: 1; align-self: end; font-family: var(--font-ui); font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tool-n { grid-row: 2; grid-column: 1; align-self: start; min-width: 0; font-family: var(--font-display); font-size: 19px; font-weight: 500; line-height: 1.12; letter-spacing: -.01em; color: var(--n-t1); white-space: normal; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tool-h > button { grid-row: 1 / span 2; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tool-h > .n-tb-q { padding: 0 10px; }
+
+/* the buttons: a plain one (the second surface, its drawing in the second ink, then its name), a quiet one (its name in the second ink,
+   no fill) and the primary, the Export family's cut corner on the vermilion (rule 41: "do it") */
+html:root[data-ui="LOOK"][data-theme] #n-tool :is(.n-tb, .n-sg, .n-plr, .n-dn) { -webkit-tap-highlight-color: transparent; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb { box-sizing: border-box; flex: 0 1 auto; min-width: 0; height: 44px; margin: 0; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border-radius: 10px; border: 1px solid var(--n-line); background: var(--n-s2); color: var(--n-t1); font-family: var(--font-ui); font-size: 14px; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 140ms ease-out, border-color 140ms ease-out, color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #n-tool :is(.n-tb, .n-sg) > .n-tb-in { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-ic { flex: none; display: block; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-ic .n-dot { fill: currentColor; stroke: none; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb .n-ic { width: 18px; height: 18px; stroke-width: 1.8; color: var(--n-t2); transition: color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-w { min-width: 0; white-space: normal; text-align: left; line-height: 1.05; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb.n-tb-q { padding: 0 12px; border-color: transparent; background: transparent; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb:active { background: var(--n-s3); border-color: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb.n-tb-q:active { background: color-mix(in srgb, var(--n-t1) 7%, transparent); border-color: transparent; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-dn { box-sizing: border-box; flex: none; height: 44px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 6px; background: transparent; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-dn > .n-dn-in { box-sizing: border-box; height: 36px; padding: 0 16px 0 13px; display: flex; align-items: center; gap: 6px; border-radius: 6px; background: var(--n-accent); color: var(--n-on-accent); font-family: var(--font-ui); font-size: 14px; font-weight: 700; line-height: 1; white-space: nowrap; clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); transition: filter 140ms ease-out, background-color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-dn .n-ic { width: 17px; height: 17px; stroke-width: 2.2; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-dn:active > .n-dn-in { filter: brightness(1.08); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-dn:disabled { cursor: default; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-dn:disabled > .n-dn-in { background: var(--n-s3); color: var(--n-t3); filter: none; }
+html:root[data-ui="LOOK"][data-theme] #n-tool button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-card .n-tb { height: 40px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-card .n-dn > .n-dn-in { height: 34px; font-size: 13.5px; }
+
+/* TU2's Box or Oval: a segmented pair in its well, a soft ring round the well; the chosen one the paper chip in Dark and the ink chip
+   in Light (rule 41), never a line under it (rule 11). In the row it fills the row's height less a pixel each side (the boards' 50) */
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-seg { box-sizing: border-box; flex: 0 1 auto; min-width: 0; display: flex; gap: 2px; align-self: stretch; margin: 1px 0; padding: 3px; border-radius: 9px; border: 1px solid var(--n-line); background: var(--n-seg); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-sg { box-sizing: border-box; flex: 1 1 0; min-width: 0; margin: 0; padding: 0 12px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: transparent; color: var(--n-t2); font-family: var(--font-ui); font-size: 13.5px; font-weight: 600; line-height: 1; cursor: pointer; transition: background-color 140ms ease-out, color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-sg > .n-tb-in { gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-sg .n-ic { width: 16px; height: 16px; stroke-width: 1.8; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-sg.on { background: var(--n-t1); color: var(--n-bg); }
+
+/* TR2's magnifier: the picked point at 2.4 times in the row (40 px) and 4 times on the card (150 px), its cross and the vermilion
+   centre drawn over the footage, so the same in Dark and Light; the strong hairline round it */
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp { position: relative; flex: none; box-sizing: border-box; display: block; width: 40px; height: 40px; overflow: hidden; border-radius: 9px; border: 1px solid var(--n-line-strong); background: #000; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp > canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp > .n-xh { position: absolute; inset: 0; z-index: 2; display: none; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp > .n-xh::before,
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp > .n-xh::after { content: ''; position: absolute; background: rgba(255, 255, 255, .55); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp > .n-xh::before { left: 50%; top: 18%; bottom: 18%; width: 1px; margin-left: -.5px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp > .n-xh::after { top: 50%; left: 18%; right: 18%; height: 1px; margin-top: -.5px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp > .n-cd { position: absolute; left: 50%; top: 50%; z-index: 3; display: none; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--n-accent); box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lp.n-lp-on > :is(.n-xh, .n-cd) { display: block; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 14px; align-items: stretch; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd > .n-lp { width: 150px; height: 150px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd > .n-col { display: flex; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd .n-dn { width: 100%; height: 48px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd .n-dn > .n-dn-in { width: 100%; height: 44px; justify-content: center; font-size: 14.5px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd .n-tb { width: 100%; height: 44px; }
+
+/* TP2's points on the card: each a 40 px row (its number in a ring, its time, X and Y in the project's pixels, the playhead's flag on
+   the one it stands on), the chosen one a soft chip with its number on the vermilion, as its dot is on the picture; then Smooth path
+   and Straighten sharing the row */
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-pl { display: flex; flex-direction: column; gap: 4px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr { box-sizing: border-box; width: 100%; height: 40px; margin: 0; padding: 0 10px 0 8px; display: grid; grid-template-columns: 30px minmax(0, 1fr) minmax(56px, auto) minmax(56px, auto) 14px; align-items: center; gap: 6px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--n-t1); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; transition: background-color 140ms ease-out, border-color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr > .n-no { box-sizing: border-box; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--n-line-strong); font-size: 12px; font-weight: 600; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr > .n-tm { white-space: nowrap; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr > .n-xy { white-space: nowrap; text-align: right; font-size: 12.5px; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr > .n-xy > em { margin-right: 5px; font-style: normal; font-weight: 600; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr > .n-atph { justify-self: end; width: 9px; height: 10px; background: var(--n-accent); clip-path: polygon(0 0, 100% 45%, 0 90%); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr.on { background: var(--n-s3); border-color: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr.on > .n-no { background: var(--n-accent); border-color: var(--n-accent); color: var(--n-on-accent); }
+/* …and in the timeline the chosen point's keyframe diamond on its layer's row: a ring in the clip's own dark ink kept 2 px off it (the
+   boards' kf.pick), never a line under it (js/motion-path.js mpPickDot) */
+html:root[data-ui="LOOK"][data-theme] #tl-tracks .kf-dot.n-kf-pick { outline: 1.5px solid #14110d; outline-offset: 2px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-acts { display: flex; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-acts > .n-tb { flex: 1 1 0; }
+
+/* TU2's card: Shape and its pair, the region as four drag values (the app's one ruler, its value over it and the needle at its foot),
+   then Angle with its value, typed or dragged */
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-frow { display: flex; align-items: center; gap: 12px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-lb { font-family: var(--font-ui); font-size: 14.5px; font-weight: 500; line-height: 1.1; color: var(--n-t1); white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-frow > .n-seg { align-self: auto; width: 190px; height: 50px; margin: 0 0 0 auto; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xy4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .n-lb { font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .04em; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .fx-scrub { flex: none; order: 0; background-color: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; transition: background-color 140ms ease-out, border-color 140ms ease-out; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .fx-scrub { height: 34px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .fx-scrub > .fx-scrub-ticks { top: 19px; bottom: 3px; background-size: auto 100%, auto 55%; background-position: 0 100%; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .fx-scrub .fx-scrub-mark { top: 3px; bottom: 0; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .fx-scrub .fx-scrub-mark.end { top: 0; bottom: 0; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .fx-scrub > .fx-scrub-notch { top: auto; bottom: 3px; height: 10px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .fx-scrub > .n-num { position: absolute; left: 50%; top: 2px; z-index: 4; transform: translateX(-50%); padding: 0 4px; border-radius: 4px; background: var(--n-seg); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 17px; font-variant-numeric: tabular-nums; color: var(--n-t1); white-space: nowrap; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-vrow { display: flex; flex-direction: column; gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-vhd { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-vhd > .n-lb { flex: 1 1 auto; min-width: 0; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-vv { box-sizing: border-box; flex: none; width: 72px; height: 32px; margin: 0; padding: 0 10px; border-radius: 6px; border: 1px solid var(--n-line); background: var(--n-seg); box-shadow: none; color: var(--n-t1); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; text-align: right; }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-vv:focus { outline: none; border-color: var(--n-line-strong); box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] #n-tool .n-vrow > .fx-scrub { height: 40px; }
+
+/* a narrow card (the 300 px column of a 701 to 983 px window): the list's columns and the magnifier come in so every name is whole */
+@container (max-width: 299px) {
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr { grid-template-columns: 26px minmax(0, 1fr) minmax(48px, auto) minmax(48px, auto) 10px; gap: 4px; padding: 0 6px 0 4px; }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd { grid-template-columns: 112px minmax(0, 1fr); gap: 10px; }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-trkd > .n-lp { width: 112px; height: 112px; }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-frow > .n-seg { width: 164px; }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-xy4 { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 8px; }
+}
+
+/* a computer: every button a soft change under the pointer (rule 9) */
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb:not(.n-tb-q):hover { background: var(--n-s3); border-color: var(--n-line-strong); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb:hover .n-ic { color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-tb.n-tb-q:hover { background: color-mix(in srgb, var(--n-t1) 7%, transparent); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-dn:not(:disabled):hover > .n-dn-in { filter: brightness(1.08) saturate(1.05); }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-sg:not(.on):hover { background: color-mix(in srgb, var(--n-t1) 6%, transparent); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-plr:not(.on):is(:hover, .is-hover) { background: var(--n-s2); border-color: var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .fx-scrub:hover { background-color: var(--n-s3); border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #n-tool .n-xyc > .fx-scrub:hover > .n-num { background: var(--n-s3); }
+}
+
+@keyframes n-trow-in { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+@keyframes n-tool-fade { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #n-tool.n-tool-row > .n-tool-in { animation: n-tool-fade 160ms ease-out both; }
+}

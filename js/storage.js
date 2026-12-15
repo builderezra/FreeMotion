@@ -150,7 +150,7 @@ window.FM = window.FM || {};
   }
   function warnStale() {
     if (_staleWarned) return; _staleWarned = true;
-    if (FM.toast) FM.toast('This tab is showing an older copy of the project — newer changes were saved elsewhere. Reload to catch up; nothing here has been saved over them.', 9000);
+    if (FM.toast) FM.toast('This tab is showing an older copy of the project: newer changes were saved elsewhere. Reload to catch up; nothing here has been saved over them.', 9000);
   }
   /* queue 690: WHY the last scene write did not land. The two reasons need opposite answers when he
      switches project: 'stale' means a newer copy was saved elsewhere and NOT writing is the point (the
@@ -836,8 +836,8 @@ window.FM = window.FM || {};
        saving" is true however it happened — the app closed, or a full phone refused the file — and "add it
        again" is the one thing he can do about it. The full list goes to the console. */
     const msg = names.length === 1
-      ? '“' + names[0] + '” never finished saving, so that clip is empty — add it again'
-      : names.length + ' clips never finished saving, so they are empty — add them again';
+      ? '“' + names[0] + '” never finished saving, so that clip is empty. Add it again'
+      : names.length + ' clips never finished saving, so they are empty. Add them again';
     sayOnceSeen(msg, 8000, true);
     try { console.warn('FreeMotion: these clips were on the timeline but their files never finished saving: ' + names.join(', ')); } catch (e) {}
     return names;
@@ -1355,7 +1355,7 @@ window.FM = window.FM || {};
     const names = fonts.slice(0, 2).map(f =>
       ((typeof f.name === 'string' ? f.name : typeof f.css === 'string' ? f.css : 'Custom font').slice(0, 80)) +
       (f.tooBig ? ' (too big)' : f.missing ? ' (not stored)' : ' (could not be read)')).join(', ');
-    return fonts.length + (fonts.length === 1 ? ' custom font' : ' custom fonts') + ' — ' + names +
+    return fonts.length + (fonts.length === 1 ? ' custom font' : ' custom fonts') + ': ' + names +
       (fonts.length > 2 ? ' and more' : '');
   }
   FM.storage.omittedFontSummary = omittedFontSummary;   // Home's template file says it the same way (B1, #1069)
@@ -2307,7 +2307,7 @@ window.FM = window.FM || {};
       try { missingFonts = await FM.fonts.applyEmbedded(obj.fonts); }
       catch (e) { missingFonts = 1; }
       if (missingFonts) {
-        const warning = missingFonts + (missingFonts === 1 ? ' embedded font could' : ' embedded fonts could') + ' not be restored — text may use a fallback font.';
+        const warning = missingFonts + (missingFonts === 1 ? ' embedded font could' : ' embedded fonts could') + ' not be restored. Text may use a fallback font.';
         if (Array.isArray(importWarnings)) importWarnings.push(warning);
         else if (FM.toast) FM.toast(warning, 7000);
       }
@@ -2379,7 +2379,7 @@ window.FM = window.FM || {};
           (oversized.length > 2 ? ' and more' : '') + ' too big to embed');
         missingMediaWarning = blank.length + (blank.length === 1 ? ' layer has' : ' layers have') + ' no footage in this file' +
           (details.length ? ' (' + details.join('; ') + ')' : '') +
-          ' — ' + blank.slice(0, 3).join(', ') + (blank.length > 3 ? ' and more' : '') +
+          ': ' + blank.slice(0, 3).join(', ') + (blank.length > 3 ? ' and more' : '') +
           '. Use Replace media… on ' + (blank.length === 1 ? 'it' : 'each') + ', or restore from a full backup.';
       }
       /* #1189: …AND A CLIP WHOSE FOOTAGE WAS IN THE FILE IS NEVER TOLD IT WAS NOT. Its bytes came with it and would not open
@@ -2396,8 +2396,8 @@ window.FM = window.FM || {};
         const keptL = shut.filter(l => unopened.get(l.id) === true);
         const lostL = shut.filter(l => unopened.get(l.id) !== true);
         const notes = [];
-        if (keptL.length) notes.push(clips(keptL.length) + ' — ' + (keptL.length === 1 ? 'its' : 'their') + ' footage is kept with the project: ' + names(keptL) + '.');
-        if (lostL.length) notes.push(clips(lostL.length) + ', and ' + (lostL.length === 1 ? 'its' : 'their') + ' footage could not be kept here — keep the file: ' + names(lostL) + '.');
+        if (keptL.length) notes.push(clips(keptL.length) + ', and ' + (keptL.length === 1 ? 'its' : 'their') + ' footage is kept with the project: ' + names(keptL) + '.');
+        if (lostL.length) notes.push(clips(lostL.length) + ', and ' + (lostL.length === 1 ? 'its' : 'their') + ' footage could not be kept here. Keep the file: ' + names(lostL) + '.');
         missingMediaWarning += (missingMediaWarning ? ' ' : '') + notes.join(' ');
       }
     } catch (e) {}                                    // a warning must never break an import
@@ -2523,7 +2523,7 @@ window.FM = window.FM || {};
       const names = absent.concat(miss.filter(m => !m.missing)).slice(0, 2).map(m =>
         m.missing ? m.layer + ' (not stored)' : m.file + ' (' + m.mb + ' MB, too big)').join(', ');
       const large = miss.length - absent.length;
-      if (FM.toast) FM.toast('Project file saved WITHOUT ' + miss.length + (miss.length === 1 ? ' media file — ' : ' media files — ') +
+      if (FM.toast) FM.toast('Project file saved WITHOUT ' + miss.length + (miss.length === 1 ? ' media file: ' : ' media files: ') +
         names + (miss.length > 2 ? ' and more' : '') + '. ' + absent.length +
         (absent.length === 1 ? ' source file is' : ' source files are') + ' no longer stored on this device. Re-import or replace missing media before relying on this file.' +
         (large ? ' Use Settings → Back up every project to keep oversized clips.' : '') + (fontNote ? ' Also ' + fontNote : ''), 12000);
@@ -2531,7 +2531,7 @@ window.FM = window.FM || {};
     }
     const names = miss.slice(0, 2).map(m => m.file + ' (' + m.mb + ' MB)').join(', ');
     const many = miss.length > 1;
-    if (FM.toast) FM.toast('Project file saved WITHOUT ' + miss.length + (many ? ' clips — ' : ' clip — ') +
+    if (FM.toast) FM.toast('Project file saved WITHOUT ' + miss.length + (many ? ' clips: ' : ' clip: ') +
       names + (miss.length > 2 ? ' and more' : '') + (many ? ' are' : ' is') +
       ' too big to fit in a project file. Use Settings → Back up every project to keep the footage.' + (fontNote ? ' Also ' + fontNote : ''), 12000);
   }
@@ -2634,7 +2634,7 @@ window.FM = window.FM || {};
     catch (e) {
       /* A library of big videos can exceed what one JSON string can hold. Saying so beats a silent
          half-file or a crash, and it names the only lever he has. */
-      return { ok: false, reason: 'That is too much to put in one file — back up a few projects at a time, or shorten the longest ones.', report: obj };
+      return { ok: false, reason: 'That is too much to put in one file. Back up a few projects at a time, or shorten the longest ones.', report: obj };
     }
     const stamp = FM.storage._backupStamp ? FM.storage._backupStamp() : 'backup';
     const url = URL.createObjectURL(blob);
@@ -2677,7 +2677,7 @@ window.FM = window.FM || {};
     /* queue 690: every entry goes through create(), which leaves the open project — so ask about HIS project
        once, up front, instead of once per entry; after that the project being left is one this restore made. */
     if (FM.projects && FM.projects.confirmLeave && !(await FM.projects.confirmLeave())) {
-      return { ok: false, reason: 'Nothing was restored — storage is full and your open project is not saved, so it was kept on screen.' };
+      return { ok: false, reason: 'Nothing was restored: storage is full and your open project is not saved, so it was kept on screen.' };
     }
     let restored = 0, drafts = 0; const failed = [];
     for (let i = 0; i < obj.projects.length; i++) {
@@ -2714,11 +2714,11 @@ window.FM = window.FM || {};
   FM.storage.sceneFileProblem = function (obj) {
     if (!obj || typeof obj !== 'object') return 'That file is not a FreeMotion project.';
     if (obj.app !== 'freemotion') return 'That is not a FreeMotion project file.';
-    if (!obj.project) return 'That project file is missing its canvas settings — it may be truncated or only half-downloaded.';
-    if (typeof obj.project !== 'object' || Array.isArray(obj.project)) return 'That project file has invalid canvas settings — it may be corrupt or only half-downloaded.';
-    if (!Array.isArray(obj.layers)) return 'That project file has no layers list — it may be truncated or only half-downloaded.';
+    if (!obj.project) return 'That project file is missing its canvas settings. It may be truncated or only half-downloaded.';
+    if (typeof obj.project !== 'object' || Array.isArray(obj.project)) return 'That project file has invalid canvas settings. It may be corrupt or only half-downloaded.';
+    if (!Array.isArray(obj.layers)) return 'That project file has no layers list. It may be truncated or only half-downloaded.';
     if (obj.layers.length > 2000) return 'That project has ' + obj.layers.length + ' layers, which is more than FreeMotion will open.';
-    if (hasInvalidLayerEntries(obj.layers)) return 'That project file has an invalid layer — it may be corrupt or only half-downloaded.';
+    if (hasInvalidLayerEntries(obj.layers)) return 'That project file has an invalid layer. It may be corrupt or only half-downloaded.';
     if (hasUnsafeSceneNesting(obj.project, obj.layers)) return 'That project file is nested too deeply to open safely.';
     return null;
   };
@@ -2799,7 +2799,7 @@ window.FM = window.FM || {};
       try {
         let obj = null;
         try { obj = await FM.storage.readImportFile(file); if (obj === FM.storage.IMPORT_CANCELLED) return; }
-        catch (e) { if (FM.toast) FM.toast('That file is not readable as a project — it may be truncated.', 5000); return; }
+        catch (e) { if (FM.toast) FM.toast('That file is not readable as a project. It may be truncated.', 5000); return; }
         // Import into a NEW project — never overwrite whatever happens to be open. (#r1) …but only
         // once the file has been checked, which is queue 673's whole point.
         await FM.storage.importParsed(obj, onDone);   // #948 fix 4: a template or element file goes to its own tab instead
@@ -2824,7 +2824,7 @@ window.FM = window.FM || {};
     const r = await store.importObject(obj);
     if (!r || !r.id) { if (FM.toast) FM.toast((r && r.why) || ('That ' + kind + ' file could not be added.'), 5000); return false; }
     const tab = kind === 'element' ? 'Elements' : 'Templates';
-    if (FM.toast) FM.toast('Added the ' + kind + ' “' + r.name + '” to ' + tab + (r.notes && r.notes.length ? ' — but ' + r.notes.join(', and ') + '.' : ''), r.notes && r.notes.length ? 9000 : 3600);
+    if (FM.toast) FM.toast('Added the ' + kind + ' “' + r.name + '” to ' + tab + (r.notes && r.notes.length ? ', but ' + r.notes.join(', and ') + '.' : ''), r.notes && r.notes.length ? 9000 : 3600);
     if (FM.home && FM.home.showTab) FM.home.showTab(kind === 'element' ? 'elements' : 'templates');
     return r.id;
   };
@@ -3193,7 +3193,7 @@ window.FM = window.FM || {};
       ok: how.ok || 'Leave anyway', cancel: 'Stay', danger: true,
     }).then(v => !!v);
     return FM.ask({
-      title: 'Storage full — “' + name + '” is not saved',
+      title: 'Storage full: “' + name + '” is not saved',
       message: 'What you changed since it last saved is only on this screen. ' + why + ' To keep it, stay and use ⚙ → App settings → Save a project file inside it.',
       ok: (how && how.ok) || 'Leave anyway', cancel: 'Stay', danger: true,
     }).then(v => !!v);
@@ -3216,7 +3216,7 @@ window.FM = window.FM || {};
     const nm = '“' + un[0].name + '”';
     const what = un.length === 1 ? nm + ' has not saved' : un.length + ' clips have not saved (' + nm + ' and ' + (un.length - 1) + ' more)';
     const tail = (how && how.why) || 'Opening another project now throws it away.';
-    return { why: what + ' — ' + tail.charAt(0).toLowerCase() + tail.slice(1), ok: how && how.ok,
+    return { why: what + ': ' + tail.charAt(0).toLowerCase() + tail.slice(1), ok: how && how.ok,
              clipTitle: un.length === 1 ? nm + ' is not saved on this device' : un.length + ' clips are not saved on this device' };
   }
   async function landOrAsk(how) {
@@ -3483,7 +3483,7 @@ window.FM = window.FM || {};
          changed, stay where you are". */
       const noRoom = () => {
         try { localStorage.removeItem('fm.proj.' + id); } catch (e) {}
-        if (FM.toast) FM.toast('Storage full — no room for a new project, so none was made. Delete one you no longer need, then try again.', 6000);
+        if (FM.toast) FM.toast('Storage full: no room for a new project, so none was made. Delete one you no longer need, then try again.', 6000);
         return false;
       };
       if (!writeJSON('fm.proj.' + id, { project: fresh.project, layers: [], selectedId: null, selectedIds: [] })) return noRoom();
@@ -4919,7 +4919,7 @@ window.FM = window.FM || {};
       try { const db = await openDB(); put = await idbPut(db, 'font:' + id, { file: file }); db.close(); } catch (e) {}
       if (!put) {
         _fontReg.delete(id);
-        if (FM.toast) FM.toast('Storage is full — that font could not be saved');
+        if (FM.toast) FM.toast('Storage is full. That font could not be saved');
         return null;
       }
       const name = ((file.name || 'Custom font').replace(/\.[^.]+$/, '').replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim()) || 'Custom font';
@@ -4927,7 +4927,7 @@ window.FM = window.FM || {};
       if (!writeJSON(FONT_INDEX, idx)) {   // see templates.save — a font that cannot be indexed is not imported
         _fontReg.delete(id);
         try { const db2 = await openDB(); await idbDel(db2, 'font:' + id); db2.close(); } catch (e) {}
-        if (FM.toast) FM.toast('Storage is full — that font could not be saved');
+        if (FM.toast) FM.toast('Storage is full. That font could not be saved');
         return null;
       }
       if (FM.requestRender) FM.requestRender();

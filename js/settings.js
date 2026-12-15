@@ -383,9 +383,12 @@ window.FM = window.FM || {};
       // raised from this panel would be painted behind it and never seen.
       // FM.ask (js/ask.js, queue 919), not the browser's confirm(): Settings opens from Home, and the
       // grey box ignored the light look. It sits above this panel and eats its Escape while it is up.
-      if (!n || !await FM.ask({ title: 'Clear ' + label.toLowerCase(), message: describe(n) + '\n\nForget them? Projects already using a file keep it — this only clears the list.', ok: 'Clear', danger: true })) return;
+      if (!n || !await FM.ask({ title: 'Clear ' + label.toLowerCase(), message: describe(n) + '\n\nForget them? Projects already using a file keep it. This only clears the list.', ok: 'Clear', danger: true })) return;
       doClear();
       sync();
+      // #1255 SET2: the press's own repaint of the index (ixBuild's box listener) ran before the ask was answered, so the row
+      // says when it has cleared and the Import history count beside the page is read again. Nothing else listens for it.
+      row.dispatchEvent(new Event('change', { bubbles: true }));
     });
     sync();
     row.appendChild(txt); row.appendChild(b);
@@ -466,7 +469,8 @@ window.FM = window.FM || {};
     if (FM.drawnX) FM.drawnX(close, 28);   // queue 965: his pick B — the search ✕'s drawn disc at 28px, in the same 34px button
     /* #1243 ST5: opened from the cog's App settings bar, this is ‹ — back to the cog, all closed (open() below turns it) */
     close.addEventListener('click', () => {
-      if (!cogBack) { FM.settings.close(); return; }
+      /* …but on a phone's page ‹ Settings is the way back and this is drawn and named as the cross it also is (ixBuild's go): it closes, as it says */
+      if (!cogBack || panel.classList.contains('set-ix-page')) { FM.settings.close(); return; }
       cogBack = false;
       FM.settings.close({ handBack: false });
       setTimeout(() => { if (!FM.settings.isOpen() && FM.openCanvasDialog && !(FM.home && FM.home.isOpen && FM.home.isOpen())) FM.openCanvasDialog({ block: 'none' }); }, 200);
@@ -508,7 +512,7 @@ window.FM = window.FM || {};
          What is left in this panel for a project is the one thing that genuinely has nowhere else on a
          desktop: saving a .fmotion.json. On an app with no cloud copy, that file IS the backup. */
       body.appendChild(group(
-        actionRow('Save a project file', 'Downloads THIS project as a .fmotion.json to keep or send to someone. Clips over 6 MB are too big to fit and it will tell you which — for the footage as well, use Back up every project below.', 'Save…',
+        actionRow('Save a project file', 'Downloads THIS project as a .fmotion.json to keep or send to someone. Clips over 6 MB are too big to fit and it will tell you which. For the footage as well, use Back up every project below.', 'Save…',
           () => press('btn-save-proj')),
       ));
       /* THE REPORTS ARE A LONG WAY DOWN IN A PROJECT (queue 785): measured at 380x800 the "Your last playback" row was
@@ -517,7 +521,7 @@ window.FM = window.FM || {};
       const jump = el('div', 'set-row set-jump');
       const jumpHead = el('div', 'set-row-head');
       jumpHead.appendChild(el('div', 'set-label', 'Reports from this device'));
-      jumpHead.appendChild(el('div', 'set-hint', 'Your last playback, export, project open, scrub and blank clip — the reports the unblock list asks you to copy.'));
+      jumpHead.appendChild(el('div', 'set-hint', 'Your last playback, export, project open, scrub and blank clip: the reports the unblock list asks you to copy.'));
       const jumpBtn = el('button', 'set-action', 'Show'); jumpBtn.type = 'button';
       jumpBtn.addEventListener('click', () => {
         const r = document.getElementById('set-reports');
@@ -557,7 +561,7 @@ window.FM = window.FM || {};
       const me = ui.getProfile();
       const kids = el('div', 'set-labs' + (state.collabLabs ? '' : ' hidden'));
       kids.appendChild(stayRow('Your name and colour',
-        me ? me.name : 'Not set yet — you are asked the first time you share or join',
+        me ? me.name : 'Not set yet. You are asked the first time you share or join',
         'Change…', () => ui.profile({ force: true }),
         (h) => { const p = ui.getProfile(); if (h && p && p.name) h.textContent = p.name; }));
       kids.appendChild(stayRow('Join a friend’s project', 'Paste the link, short code or swap code they sent you.', 'Join…', () => ui.join()));   // #967: a link, a short code or a swap code — the field takes all three
@@ -576,18 +580,18 @@ window.FM = window.FM || {};
         const cout = el('pre', 'set-perf-out');
         let last = '';
         try { last = localStorage.getItem('fm.lastConnReport') || ''; } catch (e) {}
-        cout.textContent = last || 'Nothing yet — tap Test.';
+        cout.textContent = last || 'Nothing yet. Tap Test.';
         cc.disabled = !last;
         tb.addEventListener('click', () => {
           tb.disabled = true; tb.textContent = 'Testing…';
           lines.textContent = '';
-          const wait = el('li'); wait.appendChild(el('span', 'skip', '…')); wait.appendChild(el('span', null, 'Trying — this takes up to ten seconds.'));
+          const wait = el('li'); wait.appendChild(el('span', 'skip', '…')); wait.appendChild(el('span', null, 'Trying. This takes up to ten seconds.'));
           lines.appendChild(wait);
           ui.testConnection().then(r => {
             lines.textContent = '';
             r.lines.forEach(x => {
               const li = el('li');
-              li.appendChild(el('span', x.st, x.st === 'ok' ? '✓' : x.st === 'no' ? '✕' : '–'));
+              li.appendChild(el('span', x.st, x.st === 'ok' ? '✓' : x.st === 'no' ? '✕' : '·'));
               li.appendChild(el('span', null, x.text));
               lines.appendChild(li);
             });
@@ -612,7 +616,7 @@ window.FM = window.FM || {};
       }
       /* S6 (§19.8): Codes only. toggleRow → `apply()` → `syncLabs()`, which stops any relay already running
          the moment it goes on — the switch is a promise about sockets, not about the next session. */
-      kids.appendChild(toggleRow('Swap codes only', ui.CODES_ONLY_HINT || 'No online helpers — links and short codes stop working, and you swap codes with each person instead.', 'collabCodesOnly'));
+      kids.appendChild(toggleRow('Swap codes only', ui.CODES_ONLY_HINT || 'No online helpers: links and short codes stop working, and you swap codes with each person instead.', 'collabCodesOnly'));
       /* S5: the two §19.8 display switches. Local to this device — they change what YOU see, never what
          the others see of you. `apply()` is not needed: presence reads the setting on every draw. */
       kids.appendChild(toggleRow('Show others’ pointers', 'Their mouse pointer and their taps, in their colour.', 'collabCursors'));
@@ -676,7 +680,7 @@ window.FM = window.FM || {};
       segmentRow('New look (preview)', 'newLook', [{ label: 'Off', value: '' }, { label: 'Dark', value: 'cutline' }, { label: 'Light', value: 'light' }]),
     ));
     body.appendChild(group(
-      toggleRow('Demo mode', 'Hides your photo and video previews (and their filenames) in the Add menu — so a screen recording never shows your camera roll.', 'demoMode'),
+      toggleRow('Demo mode', 'Hides your photo and video previews (and their filenames) in the Add menu, so a screen recording never shows your camera roll.', 'demoMode'),
       toggleRow('Show touches', 'Draws a ring where you tap. Screen recordings don’t capture taps on their own.', 'showTouches'),
       /* queue 1084: the phone's Add menu on an empty project. A phone-only row: on PC that menu is the inspector band and never
          opens, and a switch that changes nothing is worse than no row (the same rule as the desktop-only hint further down).
@@ -716,7 +720,7 @@ window.FM = window.FM || {};
       segmentRow('Playback quality', 'playbackQuality', [
         { label: 'Auto', value: 'auto' }, { label: 'Smooth', value: 'smooth' }, { label: 'Sharp', value: 'detail' },
       ]),
-      hintRow('While playing, the preview renders at a lower resolution so the playhead keeps time, then snaps back to full detail the moment you pause. Auto measures your machine and uses as much detail as it can hold — Smooth pins it low for a slow device, Sharp never trades quality (for a fast computer).'),
+      hintRow('While playing, the preview renders at a lower resolution so the playhead keeps time, then snaps back to full detail the moment you pause. Auto measures your machine and uses as much detail as it can hold. Smooth pins it low for a slow device, Sharp never trades quality (for a fast computer).'),
     ));
     // Desktop only — the Studio grid lives behind the same (min-width: 701px) gate, so offering the
     // choice on a phone would be a switch that does nothing.
@@ -725,7 +729,7 @@ window.FM = window.FM || {};
         /* The Classic/Studio switch is GONE (queue 249) — a third layout you could land on by accident
            is the whole of what he reported. The hint below keeps the part that is still true and still
            useful: what studio is, and that the band is draggable. */
-        hintRow('The editing panel sits next to the timeline, with the top bar as a rail down the far left — so adding and editing is a short trip from the clips instead of a reach to the top corner, and the canvas gets the height the top bar was using. Drag the top edge of the bottom band to trade canvas height for editing room.'),
+        hintRow('The editing panel sits next to the timeline, with the top bar as a rail down the far left, so adding and editing is a short trip from the clips instead of a reach to the top corner, and the canvas gets the height the top bar was using. Drag the top edge of the bottom band to trade canvas height for editing room.'),
       ));
     }
 
@@ -742,9 +746,9 @@ window.FM = window.FM || {};
       const ak = el('div', 'set-row set-aikey');
       ak.id = 'set-aikey';
       const txt = el('div', 'set-rowtext');
-      txt.appendChild(el('div', 'set-label', 'AI — your Anthropic key'));
+      txt.appendChild(el('div', 'set-label', 'AI: your Anthropic key'));
       const state = el('div', 'set-hint');
-      const paint = () => { state.textContent = FM.aiKey.has() ? ('Connected: ' + FM.aiKey.masked() + (FM.aiKey.remembered() ? ' · remembered on this device' : ' · for this session only')) : 'No key yet — Ask & edit uses it. Used only on this device, sent only to api.anthropic.com, never logged or uploaded; spend is on your own account.'; };
+      const paint = () => { state.textContent = FM.aiKey.has() ? ('Connected: ' + FM.aiKey.masked() + (FM.aiKey.remembered() ? ' · remembered on this device' : ' · for this session only')) : 'No key yet. Ask & edit uses it. Used only on this device, sent only to api.anthropic.com, never logged or uploaded; spend is on your own account.'; };
       paint();
       txt.appendChild(state);
       ak.appendChild(txt);
@@ -776,7 +780,7 @@ window.FM = window.FM || {};
         FM.aiKey.set(v, rem.checked);
         input.value = ''; input.classList.remove('bad'); input.placeholder = 'sk-ant-…';
         sync();
-        if (FM.toast) FM.toast('Key saved — Ask & edit will use it', 2200);   // #1243 F2: one AI door now
+        if (FM.toast) FM.toast('Key saved. Ask & edit will use it', 2200);   // #1243 F2: one AI door now
       });
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
       forget.addEventListener('click', async () => {
@@ -812,9 +816,9 @@ window.FM = window.FM || {};
        * machine. Say the word and it can become something else. */
       /* Only on an install from before the status-bar fix (queue 920) — the steps again, for whenever he is ready. */
       (FM.statusBar && FM.statusBar.staleInstall && FM.statusBar.staleInstall())
-        ? actionRow('Remove the blur at the top of the screen', 'This copy was added to your Home Screen before the fix. A fresh install fixes it — the steps, with a backup first.', 'How…', () => FM.statusBar.explain(true))
+        ? actionRow('Remove the blur at the top of the screen', 'This copy was added to your Home Screen before the fix. A fresh install fixes it: the steps, with a backup first.', 'How…', () => FM.statusBar.explain(true))
         : null,
-      actionRow('Back up every project', 'Writes ALL your projects into one file you keep wherever you like. Nothing is uploaded anywhere — it saves to this device like any download.', 'Back up…',
+      actionRow('Back up every project', 'Writes ALL your projects into one file you keep wherever you like. Nothing is uploaded anywhere. It saves to this device like any download.', 'Back up…',
         () => FM.backupEverything()),
       actionRow('Restore from a backup', 'Adds every project from a backup file back in. It never replaces or deletes what is already here.', 'Restore…',
         () => {
@@ -831,7 +835,7 @@ window.FM = window.FM || {};
             try {
             let obj = null;
             try { obj = await FM.storage.readImportFile(file); if (obj === FM.storage.IMPORT_CANCELLED) return; }
-            catch (e) { if (FM.toast) FM.toast('That file is not readable — it may be truncated.', 5000); return; }
+            catch (e) { if (FM.toast) FM.toast('That file is not readable. It may be truncated.', 5000); return; }
             if (FM.toast) FM.toast('Restoring…', 3000);
             const r = await FM.storage.restoreBackup(obj, null);
             if (!r.ok) { if (FM.toast) FM.toast(r.reason || 'Nothing in that file could be restored.', 6000); return; }
@@ -878,7 +882,7 @@ window.FM = window.FM || {};
       });
       copyBtn.addEventListener('click', async () => {
         const text = last || perfOut.textContent;
-        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied — paste it to me', 2200); }
+        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied. Paste it to me', 2200); }
         catch (e) {
           /* Clipboard access needs a secure context and a user gesture, and on iOS it can still
              refuse. Selecting the text is the fallback that always works — he can then use the
@@ -886,7 +890,7 @@ window.FM = window.FM || {};
           try {
             const r = document.createRange(); r.selectNodeContents(perfOut);
             const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-            if (FM.toast) FM.toast('Selected — use Copy from the menu', 3000);
+            if (FM.toast) FM.toast('Selected. Use Copy from the menu', 3000);
           } catch (e2) {}
         }
       });
@@ -910,7 +914,7 @@ window.FM = window.FM || {};
     repTog.type = 'button';
     const repTxt = el('span', 'set-rowtext');
     repTxt.appendChild(el('span', 'set-label', 'Reports'));
-    repTxt.appendChild(el('span', 'set-hint', 'Your last playback, export, project open, scrub and blank clip — open this when you’re asked to copy one.'));
+    repTxt.appendChild(el('span', 'set-hint', 'Your last playback, export, project open, scrub and blank clip. Open this when you’re asked to copy one.'));
     repTog.append(repTxt, el('span', 'set-reports-chev'));
     const rep = el('div', 'set-reports-body');
     const repOpen = (on) => { rep.classList.toggle('hidden', !on); repTog.setAttribute('aria-expanded', on ? 'true' : 'false'); repFold.classList.toggle('open', on); };
@@ -940,22 +944,22 @@ window.FM = window.FM || {};
       const expOut = el('pre', 'set-perf-out');
       let expText = '';
       try { expText = localStorage.getItem('fm.lastExportReport') || ''; } catch (e) {}
-      expOut.textContent = expText || 'Nothing yet — export something and this will say what happened to the sound.';
+      expOut.textContent = expText || 'Nothing yet. Export something and this will say what happened to the sound.';
       const expCopy = el('button', 'set-action', 'Copy'); expCopy.type = 'button'; expCopy.disabled = !expText;
       expCopy.addEventListener('click', async () => {
         const text = expOut.textContent;
-        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied — paste it to me', 3000); }
+        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
         catch (e) {
           try {
             const r = document.createRange(); r.selectNodeContents(expOut);
             const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-            if (FM.toast) FM.toast('Selected — use Copy from the menu', 3000);
+            if (FM.toast) FM.toast('Selected. Use Copy from the menu', 3000);
           } catch (e2) {}
         }
       });
       const expHead = el('div', 'set-rowtext');
       expHead.appendChild(el('div', 'set-label', 'Your last export'));
-      expHead.appendChild(el('div', 'set-hint', 'What happened to the sound the last time you exported \u2014 including whether this browser can encode audio at all. If an export comes out silent, this is the thing to send me.'));
+      expHead.appendChild(el('div', 'set-hint', 'What happened to the sound the last time you exported, including whether this browser can encode audio at all. If an export comes out silent, this is the thing to send me.'));
       const expBtns = el('div', 'set-perf-btns');
       expBtns.append(expCopy);
       expWrap.append(expHead, expBtns, expOut);
@@ -986,8 +990,8 @@ window.FM = window.FM || {};
         errOut.textContent = errText;
         const errCopy = el('button', 'set-action', 'Copy'); errCopy.type = 'button';
         errCopy.addEventListener('click', async () => {
-          try { await navigator.clipboard.writeText(errOut.textContent); if (FM.toast) FM.toast('Copied \u2014 paste it to me', 3000); }
-          catch (e) { try { const ta = document.createElement('textarea'); ta.value = errOut.textContent; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); if (FM.toast) FM.toast('Copied \u2014 paste it to me', 3000); } catch (e2) {} }
+          try { await navigator.clipboard.writeText(errOut.textContent); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
+          catch (e) { try { const ta = document.createElement('textarea'); ta.value = errOut.textContent; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); } catch (e2) {} }
         });
         const errClear = el('button', 'set-action', 'Clear'); errClear.type = 'button';
         errClear.addEventListener('click', () => {
@@ -996,7 +1000,7 @@ window.FM = window.FM || {};
         });
         const errHead = el('div', 'set-rowtext');
         errHead.appendChild(el('div', 'set-label', 'Last error'));
-        errHead.appendChild(el('div', 'set-hint', 'Something went wrong recently. This is what happened, in full \u2014 send it to me and I can usually tell you why.'));
+        errHead.appendChild(el('div', 'set-hint', 'Something went wrong recently. This is what happened, in full. Send it to me and I can usually tell you why.'));
         const errBtns = el('div', 'set-perf-btns');
         errBtns.append(errCopy, errClear);
         errWrap.append(errHead, errBtns, errOut);
@@ -1007,16 +1011,16 @@ window.FM = window.FM || {};
       const audOut = el('pre', 'set-perf-out');
       let audText = '';
       try { audText = localStorage.getItem('fm.lastAudioReport') || ''; } catch (e) {}
-      audOut.textContent = audText || 'Nothing yet \u2014 play something with sound in it, press stop, then come back here.';
+      audOut.textContent = audText || 'Nothing yet. Play something with sound in it, press stop, then come back here.';
       const audCopy = el('button', 'set-action', 'Copy'); audCopy.type = 'button'; audCopy.disabled = !audText;
       audCopy.addEventListener('click', async () => {
         const text = audOut.textContent;
-        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied \u2014 paste it to me', 3000); }
+        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
         catch (e) {
           try {
             const r = document.createRange(); r.selectNodeContents(audOut);
             const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-            if (FM.toast) FM.toast('Selected \u2014 use Copy from the menu', 3000);
+            if (FM.toast) FM.toast('Selected. Use Copy from the menu', 3000);
           } catch (e2) {}
         }
       });
@@ -1036,22 +1040,22 @@ window.FM = window.FM || {};
       const opOut = el('pre', 'set-perf-out');
       let opText = '';
       try { opText = localStorage.getItem('fm.lastOpenReport') || ''; } catch (e) {}
-      opOut.textContent = opText || 'Nothing yet \u2014 this fills in the next time you open a project from Home.';
+      opOut.textContent = opText || 'Nothing yet. This fills in the next time you open a project from Home.';
       const opCopy = el('button', 'set-action', 'Copy'); opCopy.type = 'button'; opCopy.disabled = !opText;
       opCopy.addEventListener('click', async () => {
         const text = opOut.textContent;
-        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied \u2014 paste it to me', 3000); }
+        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
         catch (e) {
           try {
             const r = document.createRange(); r.selectNodeContents(opOut);
             const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-            if (FM.toast) FM.toast('Selected \u2014 use Copy from the menu', 3000);
+            if (FM.toast) FM.toast('Selected. Use Copy from the menu', 3000);
           } catch (e2) {}
         }
       });
       const opHead = el('div', 'set-rowtext');
       opHead.appendChild(el('div', 'set-label', 'Your last project open'));
-      opHead.appendChild(el('div', 'set-hint', 'How smoothly the last project opened from Home \u2014 every frame of the slide, and which ones ran long. If opening feels janky on your phone, open one, come here, Copy, and paste it to me.'));
+      opHead.appendChild(el('div', 'set-hint', 'How smoothly the last project opened from Home: every frame of the slide, and which ones ran long. If opening feels janky on your phone, open one, come here, Copy, and paste it to me.'));
       const opBtns = el('div', 'set-perf-btns');
       opBtns.append(opCopy);
       opWrap.append(opHead, opBtns, opOut);
@@ -1062,18 +1066,18 @@ window.FM = window.FM || {};
       const scOut = el('pre', 'set-perf-out');
       let scText = '';
       try { scText = localStorage.getItem('fm.lastScrubReport') || ''; } catch (e) {}
-      scOut.textContent = scText || 'Nothing yet \u2014 this fills in the next time you scrub the timeline.';
+      scOut.textContent = scText || 'Nothing yet. This fills in the next time you scrub the timeline.';
       const scCopy = el('button', 'set-action', 'Copy'); scCopy.type = 'button'; scCopy.disabled = !scText;
       scCopy.addEventListener('click', async () => {
         const text = scOut.textContent;
-        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied \u2014 paste it to me', 3000); }
+        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
         catch (e) {
-          try { const r = document.createRange(); r.selectNodeContents(scOut); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); if (FM.toast) FM.toast('Selected \u2014 use Copy from the menu', 3000); } catch (e2) {}
+          try { const r = document.createRange(); r.selectNodeContents(scOut); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); if (FM.toast) FM.toast('Selected. Use Copy from the menu', 3000); } catch (e2) {}
         }
       });
       const scHead = el('div', 'set-rowtext');
       scHead.appendChild(el('div', 'set-label', 'Your last scrub'));
-      scHead.appendChild(el('div', 'set-hint', 'How smoothly the last drag of the playhead ran \u2014 every frame, what was selected and which panel was open. If scrubbing feels jumpy on your phone, scrub once, come here, Copy, and paste it to me.'));
+      scHead.appendChild(el('div', 'set-hint', 'How smoothly the last drag of the playhead ran: every frame, what was selected and which panel was open. If scrubbing feels jumpy on your phone, scrub once, come here, Copy, and paste it to me.'));
       const scBtns = el('div', 'set-perf-btns');
       scBtns.append(scCopy);
       scWrap.append(scHead, scBtns, scOut);
@@ -1084,18 +1088,18 @@ window.FM = window.FM || {};
       const bkOut = el('pre', 'set-perf-out');
       let bkText = '';
       try { bkText = localStorage.getItem('fm.lastBackReport') || ''; } catch (e) {}
-      bkOut.textContent = bkText || 'Nothing yet \u2014 open the effects browser, go into a category, press Back, then come back here.';
+      bkOut.textContent = bkText || 'Nothing yet. Open the effects browser, go into a category, press Back, then come back here.';
       const bkCopy = el('button', 'set-action', 'Copy'); bkCopy.type = 'button'; bkCopy.disabled = !bkText;
       bkCopy.addEventListener('click', async () => {
         const text = bkOut.textContent;
-        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied \u2014 paste it to me', 3000); }
+        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
         catch (e) {
-          try { const r = document.createRange(); r.selectNodeContents(bkOut); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); if (FM.toast) FM.toast('Selected \u2014 use Copy', 3000); } catch (e2) {}
+          try { const r = document.createRange(); r.selectNodeContents(bkOut); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); if (FM.toast) FM.toast('Selected. Use Copy', 3000); } catch (e2) {}
         }
       });
       const bkHead = el('div', 'set-rowtext');
       bkHead.appendChild(el('div', 'set-label', 'Your last Back from an effects category'));
-      bkHead.appendChild(el('div', 'set-hint', 'Whether pressing Back in the effects browser stalls the app while thumbnails build \u2014 how long until it could take a tap again, and how many tiles were queued. If Back ever freezes on your phone, send me this.'));
+      bkHead.appendChild(el('div', 'set-hint', 'Whether pressing Back in the effects browser stalls the app while thumbnails build: how long until it could take a tap again, and how many tiles were queued. If Back ever freezes on your phone, send me this.'));
       const bkBtns = el('div', 'set-perf-btns');
       bkBtns.append(bkCopy);
       bkWrap.append(bkHead, bkBtns, bkOut);
@@ -1113,16 +1117,16 @@ window.FM = window.FM || {};
       const bcOut = el('pre', 'set-perf-out');
       let bcText = '';
       try { bcText = localStorage.getItem('fm.lastBlankClip') || ''; } catch (e) {}
-      bcOut.textContent = bcText || 'Nothing yet \u2014 this fills in if a video ever lands on the timeline with no picture.';
+      bcOut.textContent = bcText || 'Nothing yet. This fills in if a video ever lands on the timeline with no picture.';
       const bcCopy = el('button', 'set-action', 'Copy'); bcCopy.type = 'button'; bcCopy.disabled = !bcText;
       bcCopy.addEventListener('click', async () => {
         const text = bcOut.textContent;
-        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied \u2014 paste it to me', 3000); }
+        try { await navigator.clipboard.writeText(text); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
         catch (e) {
           try {
             const r = document.createRange(); r.selectNodeContents(bcOut);
             const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
-            if (FM.toast) FM.toast('Selected \u2014 use Copy from the menu', 3000);
+            if (FM.toast) FM.toast('Selected. Use Copy from the menu', 3000);
           } catch (e2) {}
         }
       });
@@ -1145,6 +1149,7 @@ window.FM = window.FM || {};
     footWords = () => { foot.textContent = 'FreeMotion ' + (ver ? ver.textContent.trim() : '') + (state.collabLabs ? ' · projects only leave this device when you share live' : ' · everything stays on this device'); };
     footWords();
     body.appendChild(foot);
+    if (ixOn()) ixBuild(panel, head, body, inProject);   // #1255 SET2 and SEE2: an index, then pages (ixBuild, below), before the panel is shown
 
     panel.appendChild(head); panel.appendChild(body);
     scrim.addEventListener('pointerdown', e => { if (e.target === scrim) FM.settings.close(); });
@@ -1225,7 +1230,7 @@ window.FM = window.FM || {};
       const undo = doIt(), t0 = Date.now();
       run = { undo: undo };
       card.classList.add('top-test-running');
-      const say = () => { status.textContent = words + ' — ' + Math.max(0, Math.ceil(10 - (Date.now() - t0) / 1000)) + ' s'; };
+      const say = () => { status.textContent = words + ', ' + Math.max(0, Math.ceil(10 - (Date.now() - t0) / 1000)) + ' s'; };
       say(); draw();
       run.tick = setInterval(say, 250);
       run.end = setTimeout(stop, 10000);
@@ -1265,6 +1270,336 @@ window.FM = window.FM || {};
     draw();
     topCard = card;
     return card;
+  }
+
+  /* ═══ #1255 SET2 AND SEE2 (1255-PICKS.md lines 272 and 273): SETTINGS AS AN INDEX, THEN PAGES ═══════════════════════════
+   * Under the new look, on Home and in the Full editor only (the Simple editor's Settings is its own surface and keeps today's
+   * list), the panel build() made is sorted into pages after it is built and before it is shown. Every row is MOVED, never
+   * copied, so each control keeps its own listeners and reads its value where it lives. A phone shows one short index, and a
+   * row slides its page in (‹ Settings goes back); a computer shows the index as a column and the page beside it. From the
+   * editor This project leads (SEE2): its rows head the index on a phone and are the first page on a computer. A row this plan
+   * does not know goes to a page of its own, More, so nothing is lost. The AI key's page is SAK3's (keySection, below). With the
+   * look off none of this runs: build() is exactly today's. */
+  const lookOn = () => !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+  const homeUp = () => !!(FM.home && FM.home.isOpen && FM.home.isOpen());
+  function ixOn() { return lookOn() && (homeUp() || !!(FM._fullLook && FM._fullLook())); }
+  const IX_SVG = inner => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+  /* the drawn icons of the index (menus2/SET2-dark-phone and SEE-REC-dark-desk, 24 grid, 1.6 stroke, round ends): fixed strings */
+  const IX_ICON = {
+    project: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M7.5 5v14M16.5 5v14M3.5 9.7h4M3.5 14.3h4M16.5 9.7h4M16.5 14.3h4"/>',
+    friends: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="16.8" cy="9.6" r="2.6"/><path d="M16 14.3c2.2.2 3.9 1.8 4.5 4.7"/>',
+    look: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none" opacity=".35"/><path d="M12 3.5v17"/>',
+    recording: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.4" fill="currentColor" stroke="none"/>',
+    editing: '<path d="M12 4.2 3.8 8.4 12 12.6l8.2-4.2z"/><path d="m3.8 12.2 8.2 4.2 8.2-4.2"/><path d="m3.8 15.9 8.2 4.2 8.2-4.2"/>',
+    playback: '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10.2 9.3v5.4l4.5-2.7z"/>',
+    imports: '<path d="M4.6 12a7.4 7.4 0 1 0 2.2-5.3L4.6 8.9"/><path d="M4.6 4.6v4.3h4.3"/><path d="M12 8.2v4.1l2.8 1.8"/>',
+    ai: '<circle cx="8" cy="15.6" r="3.9"/><path d="M10.8 12.8 19.2 4.4M16.2 7.4l2.5 2.5M13.8 9.8l1.9 1.9"/>',
+    files: '<path d="M4.5 9h15v9.5a1.5 1.5 0 0 1-1.5 1.5H6a1.5 1.5 0 0 1-1.5-1.5z"/><rect x="3" y="4.5" width="18" height="4.5" rx="1"/><path d="M10 12.8h4"/>',
+    keys: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.2 9.8h.01M9.4 9.8h.01M12.6 9.8h.01M15.8 9.8h.01M18 9.8h.01M6.2 12.6h.01M18 12.6h.01M9 14.8h6"/>',
+    reports: '<path d="M6.5 3.5h7.2l4.8 4.8v12.2h-12z"/><path d="M13.7 3.5v4.8h4.8"/><path d="M9.2 12.6h5.6M9.2 16h5.6"/>',
+    more: '<circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
+    chev: '<path d="m9.5 6 6 6-6 6"/>',
+    back: '<path d="M14.5 5 7.5 12l7 7"/>',
+    x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
+    out: '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/><path d="M17.5 13.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4.5"/>',
+    lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
+    /* SAK-REC desk's four facts */
+    device: '<rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M11 17.6h2"/>',
+    send: '<path d="M4.5 12h14M13.5 7l5 5-5 5"/>',
+    nolog: '<path d="M12 4.5v9M8 9.5l4 4 4-4"/><path d="M5 17.5h14"/><path d="M4 4l16 16"/>',
+    spend: '<circle cx="12" cy="12" r="8.5"/><path d="M14.6 9.4c-.5-.9-1.5-1.4-2.6-1.4-1.5 0-2.6.8-2.6 1.9s1 1.7 2.6 2.1c1.6.4 2.7 1 2.7 2.1s-1.2 2-2.7 2c-1.2 0-2.2-.5-2.7-1.4M12 6.4v1.6M12 16.1v1.5"/>',
+  };
+  const ixSvg = (k, cls) => { const s = el('span', cls || 'set-ixic'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = IX_SVG(IX_ICON[k]); return s; };   // fixed strings only
+  /* the pages, in the index's order: the first card, then the second (SET2) */
+  const IX_PAGES = [['project', 'This project', 0], ['friends', 'Work with friends', 0], ['look', 'Home and look', 0], ['recording', 'Recording', 0],
+    ['editing', 'Editing', 0], ['playback', 'Playback quality', 0], ['imports', 'Import history', 1], ['ai', 'AI, your Anthropic key', 1],
+    ['files', 'Files and backup', 1], ['keys', 'Keyboard shortcuts', 1], ['reports', 'Reports', 1], ['more', 'More', 1]];
+  /* which page a row goes to, by its own label (build() writes each one once) */
+  const IX_BY_LABEL = {
+    'Save a project file': 'project', 'Reports from this device': 'project', 'What’s slow': 'project',
+    'Project sorting': 'look', 'Toggle dark mode': 'look', 'Sharp top buttons': 'look', 'New look (preview)': 'look',
+    'Demo mode': 'recording', 'Show touches': 'recording',
+    'Add menu grows from your tap': 'editing', 'Show system fonts': 'editing', 'Default layer duration': 'editing', 'Default shape colour': 'editing',
+    'Songs': 'imports', 'Photos & videos': 'imports', 'Playback quality': 'playback',
+    'Import a project file': 'files', 'Remove the blur at the top of the screen': 'files', 'Back up every project': 'files', 'Restore from a backup': 'files',
+    'Keyboard shortcuts': 'keys',
+  };
+  function ixValue(k) {
+    if (k === 'friends') return state.collabLabs ? 'On' : 'Off';
+    if (k === 'look') return state.newLook === 'light' ? 'Light' : 'Dark';
+    if (k === 'recording') return (state.demoMode || state.showTouches) ? 'On' : 'Off';
+    if (k === 'editing') return state.layerDuration + 's';
+    if (k === 'playback') return ({ auto: 'Auto', smooth: 'Smooth', detail: 'Sharp' })[state.playbackQuality] || '';
+    if (k === 'imports') { try { return (FM.mediaLib && FM.mediaLib.counts) ? String(FM.mediaLib.counts().total || 0) : ''; } catch (e) { return ''; } }
+    if (k === 'ai') return (FM.aiKey && FM.aiKey.has()) ? 'Key set' : 'No key yet';
+    return '';
+  }
+  function ixBuild(panelEl, head, body, inProject) {
+    const wide = !!(window.matchMedia && window.matchMedia('(min-width: 701px)').matches);
+    const NAME = {}; IX_PAGES.forEach(p => { NAME[p[0]] = p[1]; });
+    const pages = {};
+    const pageOf = k => {
+      if (!pages[k]) {
+        const pg = el('section', 'set-ixpage'); pg.dataset.ix = k; pg.setAttribute('aria-label', NAME[k]);
+        pg.appendChild(el('h2', 'set-ixptitle', NAME[k]));
+        pages[k] = pg;
+      }
+      return pages[k];
+    };
+    /* SAK3: the AI key's row is replaced BEFORE the panel is ever in the page, so the old row's masked key is never shown */
+    const oldKey = body.querySelector('#set-aikey');
+    if (oldKey && FM.aiKey) {
+      const ks = keySection({ onChange: () => paintValues() });
+      oldKey.textContent = '';
+      oldKey.replaceWith(ks);
+      ks.id = 'set-aikey';
+    }
+    const foot = body.querySelector(':scope > .set-foot');
+    const hid = el('div', 'set-ixhid'); hid.hidden = true;   // explanation lines with no control (rule 14): kept, never shown
+    Array.prototype.slice.call(body.children).forEach(g => {
+      if (g === foot) return;
+      const whole = g.id === 'set-friends' ? 'friends' : g.id === 'set-reports' ? 'reports' : g.querySelector('#set-aikey') ? 'ai' : '';
+      if (whole) { pageOf(whole).appendChild(g); return; }
+      let card = null, curK = '';
+      Array.prototype.slice.call(g.children).forEach(r => {
+        const lab = r.querySelector(':scope > .set-label, :scope > .set-rowtext > .set-label, :scope > .set-row-head > .set-label');
+        let k = lab ? (IX_BY_LABEL[lab.textContent] || 'more') : '';
+        if (!k) {
+          if (!r.querySelector('button, input, select, a')) { hid.appendChild(r); return; }
+          k = curK || 'more';
+        }
+        if (k !== curK) { card = el('div', 'set-group'); pageOf(k).appendChild(card); curK = k; }
+        card.appendChild(r);
+      });
+      g.remove();
+    });
+    /* rule 14 in the pages: a line under a row says state, a result or an error, or it is not shown. These say state. */
+    Object.keys(pages).forEach(k => pages[k].querySelectorAll('.set-row').forEach(r => {
+      const lab = r.querySelector('.set-label'), h = r.querySelector('.set-rowtext > .set-hint:not(.set-labs-said)');
+      if (!lab || !h) return;
+      if (lab.textContent === 'Songs' || lab.textContent === 'Photos & videos') h.classList.add('set-ix-keep');
+      if (lab.textContent === 'Your name and colour') { h.classList.add('set-ix-keep'); if (/^Not set yet/.test(h.textContent)) h.textContent = 'Not set yet'; }
+    }));
+    const order = IX_PAGES.filter(p => pages[p[0]] && (p[0] !== 'project' || wide));
+    const ix = el('nav', 'set-ix'); ix.setAttribute('aria-label', 'Settings sections');
+    const cards = [el('div', 'set-ixcard'), el('div', 'set-ixcard')];
+    const rows = {};
+    order.forEach(p => {
+      const k = p[0], b = el('button', 'set-ixrow'); b.type = 'button'; b.dataset.ix = k;
+      b.append(ixSvg(k), el('span', 'set-ixname', p[1]), el('span', 'set-ixval'), ixSvg('chev', 'set-ixchev'));
+      b.addEventListener('click', () => go(k));
+      cards[p[2]].appendChild(b);
+      rows[k] = b;
+    });
+    /* the Reports page is the fold, open: its toggle row is the page's own title */
+    { const rf = pages.reports && pages.reports.querySelector('#set-reports'); if (rf && rf._open) rf._open(true); }
+    /* This project in SEE2's order (Save a project file, What's slow, Reports from this device), and What's slow's box only once it
+       holds a report: before that it holds an instruction, which rule 14 keeps out of the page */
+    if (pages.project) {
+      const pj = pages.project, perf = pj.querySelector(':scope > .set-group > .set-perf'), jumpRow = pj.querySelector(':scope > .set-group > .set-jump');
+      if (perf && jumpRow) pj.insertBefore(perf.parentNode, jumpRow.parentNode);
+      let had = ''; try { had = localStorage.getItem('fm.lastPerfReport') || ''; } catch (e) {}
+      const out = perf && perf.querySelector('.set-perf-out'), copy = perf && perf.querySelectorAll('.set-perf-btns > .set-action')[1];
+      if (out && !had) out.hidden = true;
+      if (copy && !had) copy.hidden = true;   // nothing to copy yet
+    }
+    /* SEE2 on a phone: This project heads the index, its rows in a card under the project's name */
+    if (!wide && pages.project) {
+      const pc = pages.project; pc.classList.add('set-ixproj');
+      const t = pc.querySelector('.set-ixptitle'), nm = (FM.scene && FM.scene.project && FM.scene.project.name) || '';
+      t.textContent = '';
+      if (nm) t.appendChild(el('span', 'set-ixpn', nm));   // his project's name, as text
+      t.appendChild(el('span', 'set-ixpm', 'This project'));
+      ix.appendChild(pc);
+    }
+    cards.forEach(c => { if (c.children.length) ix.appendChild(c); });
+    if (foot) ix.appendChild(foot);
+    const box = el('div', 'set-ixpages');
+    order.forEach(p => box.appendChild(pages[p[0]]));
+    const wrap = el('div', 'set-ixwrap');
+    wrap.append(ix, box);
+    body.appendChild(wrap); body.appendChild(hid);
+    /* what a page changes, the index beside it says at once (a computer shows both): after each press or change in a page its rows'
+       values are read again, once that control's own handler has stored the change */
+    ['click', 'change'].forEach(t => box.addEventListener(t, () => setTimeout(paintValues, 0)));
+    /* ‹ Settings: a phone's way back from a page to the index (a computer always shows both) */
+    const back = el('button', 'set-ixback'); back.type = 'button'; back.setAttribute('aria-label', 'Back to Settings');
+    back.append(ixSvg('back', 'set-ixbackic'), el('span', null, 'Settings'));
+    back.addEventListener('click', () => go(''));
+    head.insertBefore(back, head.firstChild);
+    function paintValues() { Object.keys(rows).forEach(k => { const v = rows[k].querySelector('.set-ixval'); if (v) v.textContent = ixValue(k); }); }
+    function go(k) {
+      if (k === 'keys') {   // one row with one button: the row presses it (Settings closes, the shortcuts open)
+        const kb = pages.keys && pages.keys.querySelector('.set-action'); if (kb) kb.click(); return;
+      }
+      if (!k && wide) k = order.length ? order[0][0] : '';
+      panelEl._ixAt = k;   // the page he is on, '' the phone's index: where a panel built again opens
+      panelEl.classList.toggle('set-ix-page', !!k && !wide);
+      /* opened from the cog, the cross is a ‹ back to the cog (#1243 ST5). On a phone's page, where ‹ Settings is the way back, it is
+         drawn as the cross it also is (settings.css) and named so: one way back, one close */
+      const cogX = head.querySelector('.set-close.set-back');
+      if (cogX) cogX.setAttribute('aria-label', (k && !wide) ? 'Close settings' : 'Back to the settings cog');
+      Object.keys(pages).forEach(p => { if (p !== 'project' || wide) pages[p].hidden = p !== k; });
+      Object.keys(rows).forEach(p => { const on = p === k; rows[p].classList.toggle('on', on); if (on) rows[p].setAttribute('aria-current', 'page'); else rows[p].removeAttribute('aria-current'); });
+      paintValues();
+      body.scrollTop = 0; box.scrollTop = 0;   // a phone scrolls the body, a computer the page column
+      const pg = k && pages[k];
+      if (pg && !wide && pg.animate && !(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+        pg.animate([{ transform: 'translateX(28px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'cubic-bezier(.22,.8,.3,1)' });
+      }
+    }
+    /* Reports from this device › Show (This project) opens the Reports page; its own handler has opened the fold already */
+    const jump = pages.project && pages.project.querySelector('.set-jump .set-action');
+    if (jump) jump.addEventListener('click', () => go('reports'));
+    panelEl._ixGo = target => { const pg = target && target.closest && target.closest('.set-ixpage'); if (pg && pg.dataset.ix !== 'project') go(pg.dataset.ix); };
+    panelEl.classList.add('set-ix-on');
+    panelEl.classList.toggle('set-ix-wide', wide);
+    panelEl.classList.toggle('set-ix-home', homeUp());   // from Home the sheet starts lower, under Home's own bar (SET2)
+    if (scrim) scrim.classList.add('set-ix-scrim');
+    go(wide ? ((homeUp() || !pages.project) ? (pages.friends ? 'friends' : '') : 'project') : '');
+  }
+
+  /* ═══ #1255 SAK3 (1255-PICKS.md line 274): THE AI KEY, NEVER SHOWN ════════════════════════════════════════════════════════
+   * The key still lives in ONE place, js/ai-key.js (FM.aiKey), and nothing here changes how it is kept. This is only how the
+   * section looks under the new look: it says whether a key is set and offers Replace and Remove, and NO PART of the key is ever
+   * put in the page: not as text, not as an input's value, not in a title or a label (FM.aiKey.masked() is not called). The field
+   * is a password field that starts empty and is emptied the moment Save is pressed, right or wrong. The one place the key's
+   * value passes through here is Remember: FM.aiKey.set(FM.aiKey.get(), on), from the store back into the store. */
+  function keySection(opts) {
+    const o = opts || {};
+    const box = el('div', 'set-row set-key');
+    const stat = el('p', 'set-key-stat'); stat.setAttribute('role', 'status');
+    const dot = el('i'); dot.setAttribute('aria-hidden', 'true');
+    const statT = el('span');
+    stat.append(dot, statT);
+    const field = el('div', 'set-key-field');
+    const input = el('input', 'set-key-input');
+    input.type = 'password'; input.placeholder = 'sk-ant-…'; input.autocomplete = 'off'; input.spellcheck = false;
+    input.setAttribute('autocapitalize', 'off'); input.setAttribute('autocorrect', 'off'); input.setAttribute('aria-label', 'Anthropic API key');
+    /* not a login: the password managers' opt-outs, as today's field has them (queue 930 review) */
+    ['data-1p-ignore', 'data-bwignore'].forEach(a => input.setAttribute(a, ''));
+    input.setAttribute('data-lpignore', 'true'); input.setAttribute('data-form-type', 'other');
+    const save = el('button', 'set-key-save', 'Save key'); save.type = 'button';
+    field.append(input, save);
+    const has = el('div', 'set-key-set');
+    const repl = el('button', 'set-action set-key-replace', 'Replace'); repl.type = 'button';
+    const del = el('button', 'set-action danger set-key-remove', 'Remove'); del.type = 'button';
+    has.append(repl, del);
+    const cancel = el('button', 'set-action set-key-cancel', 'Cancel'); cancel.type = 'button';
+    const line = el('div', 'set-key-opts');
+    const remL = el('label', 'set-key-rem');
+    const rem = el('input'); rem.type = 'checkbox';
+    remL.append(rem, el('span', null, 'Remember on this device'));
+    const get = el('a', 'set-key-get'); get.href = 'https://console.anthropic.com/settings/keys'; get.target = '_blank'; get.rel = 'noopener noreferrer';
+    get.append(el('span', null, 'Get a key'), ixSvg('out', 'set-key-getic'));
+    line.append(remL, cancel, get);
+    const facts = el('p', 'set-key-facts');
+    facts.append(ixSvg('lock', 'set-key-lock'), el('span', null, 'Used only on this device, sent only to api.anthropic.com, never logged or uploaded; spend is on your own account.'));
+    /* a computer has the room for the same four facts one to a line, each with its drawing (SAK-REC desk); a phone the one sentence */
+    const facts4 = el('ul', 'set-key-facts4');
+    [['device', 'Used only on this device'], ['send', 'Sent only to api.anthropic.com'], ['nolog', 'Never logged or uploaded'], ['spend', 'Spend is on your own account']].forEach(f => {
+      const li = el('li'); li.append(ixSvg(f[0], 'set-key-fic'), el('span', null, f[1])); facts4.appendChild(li);
+    });
+    box.append(stat, field, has, line, facts, facts4);
+    let replacing = false;
+    const paint = () => {
+      const on = !!(FM.aiKey && FM.aiKey.has());
+      if (!on) replacing = false;
+      statT.textContent = on ? (FM.aiKey.remembered() ? 'Key set, remembered on this device' : 'Key set for this session') : 'No key yet';
+      box.classList.toggle('has-key', on);
+      field.hidden = on && !replacing;
+      has.hidden = !on || replacing;
+      cancel.hidden = !replacing;
+      if (on) rem.checked = FM.aiKey.remembered();
+    };
+    const changed = () => {
+      paint();
+      if (FM.aiPanel && FM.aiPanel.refreshKey) { try { FM.aiPanel.refreshKey(); } catch (e) {} }
+      if (o.onChange) { try { o.onChange(); } catch (e) {} }
+    };
+    save.addEventListener('click', () => {
+      const v = input.value.trim();
+      input.value = '';   // never kept in the field, right or wrong
+      if (!FM.aiKey.looksValid(v)) { input.classList.add('bad'); input.placeholder = 'That does not look like an sk-ant- key'; return; }
+      FM.aiKey.set(v, rem.checked);
+      input.classList.remove('bad'); input.placeholder = 'sk-ant-…';
+      replacing = false;
+      changed();
+      if (FM.toast) FM.toast('Key saved', 2200);
+    });
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); save.click(); } });
+    rem.addEventListener('change', () => { if (FM.aiKey.has()) { FM.aiKey.set(FM.aiKey.get(), rem.checked); changed(); } });
+    repl.addEventListener('click', () => {
+      replacing = true; input.value = ''; paint();
+      try { input.focus({ preventScroll: true }); } catch (e) {}
+    });
+    cancel.addEventListener('click', () => { replacing = false; input.value = ''; input.classList.remove('bad'); input.placeholder = 'sk-ant-…'; paint(); });
+    del.addEventListener('click', async () => {
+      const running = !!(FM.ai && FM.ai.isRunning && FM.ai.isRunning());
+      const ok = FM.ask ? await FM.ask({ title: 'Remove your key?', message: 'Ask & edit stops working until you add one again.' + (running ? ' The scene being built now is stopped.' : ''), ok: 'Remove', cancel: 'Keep it', danger: true }) : true;
+      if (!ok) return;
+      if (running && FM.ai.cancel) FM.ai.cancel();
+      FM.aiKey.forget(); rem.checked = false; replacing = false;
+      changed();
+      if (FM.toast) FM.toast('Key removed from this device', 1800);
+    });
+    box._input = input;
+    paint();
+    return box;
+  }
+
+  /* SAK3's own place: in Ask & edit's place, above the keyboard on a phone (the visual viewport's foot) and a panel on the left
+   * on a computer, Full editor only under the look (js/ai-chat.js opens it instead of Settings). ‹ Ask & edit goes back to it,
+   * the cross closes both. */
+  let keySheetEl = null;
+  function keySheetOn() { return lookOn() && !!(FM._fullLook && FM._fullLook()); }
+  function keySheet(opts) {
+    if (keySheetEl) return keySheetEl;
+    const o = opts || {};
+    const scrim = el('div', 'set-ksheet-scrim');
+    const sh = el('section', 'set-ksheet');
+    sh.setAttribute('role', 'dialog'); sh.setAttribute('aria-modal', 'true'); sh.setAttribute('aria-label', 'Your Anthropic key');
+    const top = el('div', 'set-ksheet-top');
+    const bk = el('button', 'set-ksheet-back'); bk.type = 'button'; bk.setAttribute('aria-label', 'Back to Ask & edit');
+    bk.append(ixSvg('back', 'set-ixbackic'), el('span', null, 'Ask & edit'));
+    const x = el('button', 'set-ksheet-x'); x.type = 'button'; x.setAttribute('aria-label', 'Close');
+    x.appendChild(ixSvg('x', 'set-ksheet-xic'));
+    top.append(bk, x);
+    const ks = keySection();
+    sh.append(top, el('h2', 'set-ksheet-title', 'Your Anthropic key'), ks);
+    scrim.appendChild(sh);
+    const vv = window.visualViewport;
+    const lift = () => { if (vv) sh.style.setProperty('--ks-kb', Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) + 'px'); };
+    const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); shut(true); } };
+    /* on a computer the canvas and the timeline stand beside it, as they do beside Ask & edit (js/ai-panel.js _aiLeft), also when the window is turned while it is up */
+    const wide = window.matchMedia ? window.matchMedia('(min-width: 701px)') : null;
+    const beside = () => { if (FM._aiLeft) FM._aiLeft('n-key-left', !!keySheetEl && !!wide && wide.matches); };
+    function shut(backTo) {
+      if (!keySheetEl) return;
+      keySheetEl = null; beside();
+      if (wide && wide.removeEventListener) wide.removeEventListener('change', beside);
+      document.removeEventListener('keydown', onKey, true);
+      if (vv) { vv.removeEventListener('resize', lift); vv.removeEventListener('scroll', lift); }
+      const a = document.activeElement; if (a && sh.contains(a) && a.blur) a.blur();
+      scrim.remove();
+      if (backTo && o.onClose) { try { o.onClose(); } catch (e) {} }
+    }
+    bk.addEventListener('click', () => shut(true));
+    x.addEventListener('click', () => shut(false));
+    /* a tap outside closes it on the CLICK, and only when the press began outside too (queue 690's rule): closed on the way down, the
+       rest of the tap would land on whatever is under it */
+    let downOut = false;
+    scrim.addEventListener('pointerdown', e => { downOut = e.target === scrim; });
+    scrim.addEventListener('click', e => { const was = downOut; downOut = false; if (was && e.target === scrim) shut(true); });
+    document.addEventListener('keydown', onKey, true);
+    if (vv) { vv.addEventListener('resize', lift); vv.addEventListener('scroll', lift); }
+    lift();
+    document.body.appendChild(scrim);
+    keySheetEl = scrim; scrim._close = shut; beside();
+    if (wide && wide.addEventListener) wide.addEventListener('change', beside);
+    /* no key yet: the field takes the focus in the same tap, so a phone's keyboard comes up under the sheet (SAK3) */
+    if (!(FM.aiKey && FM.aiKey.has())) { try { ks._input.focus({ preventScroll: true }); } catch (e) {} }
+    return scrim;
   }
 
   FM.settings = {
@@ -1337,6 +1672,7 @@ window.FM = window.FM || {};
       const id = which === 'aikey' ? 'set-aikey' : String(which || '');
       const target = id && document.getElementById(id);
       if (!target) return false;
+      if (panel && panel._ixGo) panel._ixGo(target);   // #1255 SET2: the page that holds it comes up first
       requestAnimationFrame(() => {
         try { target.scrollIntoView({ block: 'start' }); } catch (e) {}
         target.classList.add('set-flash');
@@ -1349,10 +1685,37 @@ window.FM = window.FM || {};
     },
     toggle() { if (FM.settings.isOpen()) FM.settings.close(); else FM.settings.open(); },   // by name, not `this`: callers pass it detached — `(FM.settings.toggle || FM.settings.open)()` — and a detached method has no `this` in strict mode   // a second tap on the button CLOSES it (queue 762)
   };
+  /* #1255 SAK3: the key's own sheet in Ask & edit's place (Full editor, new look), and whether it is the door now */
+  FM.settings.keySheet = keySheet;
+  FM.settings.keySheetOn = keySheetOn;
 
   /* #1255: the look changed while the app is up (New look (preview)). What a script draws with colours of its own (the
      timeline's bars and chips, the easing graph, the marks on the picture) is drawn again; CSS needs no telling. */
   window.addEventListener('fm-look', () => { try { if (FM.refreshAll) FM.refreshAll(); if (FM.requestRender) FM.requestRender(); } catch (e) {} });
+  /* #1255 SET2: the look turned on or off while Settings is up (Home and look, New look (preview)). The panel was built for the other
+     look, so it is built again in the shape this one takes (with the look on, on Home and look, the page he was on); the way back it
+     was opened with is kept. With the look off and staying off this never builds anything. */
+  window.addEventListener('fm-look', () => {
+    if (!panel || !scrim || panel.classList.contains('set-ix-on') === ixOn()) return;
+    again('look');
+  });
+  function again(at) {
+    const back = _onClose, cog = cogBack;
+    FM.settings.open(cog ? { fromCog: true } : undefined);
+    _onClose = back;
+    const pg = at && panel && panel.querySelector('.set-ixpage[data-ix="' + at + '"]');
+    if (pg && panel._ixGo) panel._ixGo(pg);
+  }
+  /* …and when the window crosses 700 px while it is up (a phone turned on its side, a computer's window made narrow): a phone's index with its pages over it and a
+     computer's with its pages beside it are two shapes, and ixBuild reads the width once. It is built again on the page he was on; a field he was typing in is
+     left first, which keeps what it holds. */
+  const ixMq = window.matchMedia && window.matchMedia('(min-width: 701px)');
+  if (ixMq && ixMq.addEventListener) ixMq.addEventListener('change', () => {
+    if (!panel || !scrim || !panel.classList.contains('set-ix-on') || panel.classList.contains('set-ix-wide') === ixMq.matches) return;
+    const at = panel._ixAt, f = document.activeElement;
+    if (f && panel.contains(f) && f.blur) f.blur();
+    if (panel) again(at);
+  });
 
   load();
 })(window.FM);

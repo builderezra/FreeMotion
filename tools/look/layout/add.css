@@ -279,3 +279,13 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .am-help-title { font: 600 1
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-tab:not(.active):hover { background: var(--n-s2); color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #inspector-panel .addmenu--a2r .addmenu-pgbtn:hover { background: var(--n-s3); }
 }
+
+/* #1288 (hunt MEDIUM; the logger's call, 5 Dec): at 1280 with a wide project and nothing chosen, the ADD card (the detached panel
+   above, rising over the stage) covered the picture's lower left corner, about 150 by 210 px of a 16:9 picture. When the picture,
+   centred in the whole stage, would reach under the card, it is centred in the room right of the card's column instead: the stage
+   gives that column's width up on its left (js/addmenu.js measures it and sets body.a2r-room with --a2r-room on #stage), so the
+   picture is fitted and centred in what is left. A picture the card does not reach (a 9:16 one) stays centred in the whole stage.
+   The picture's motion while it stands in the room (a layer chosen, deselected, a B4r panel opened) is s70's slides: #1305. */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] body.a2r-room #stage { padding-left: var(--a2r-room, 0px); }
+}

@@ -559,8 +559,8 @@ window.FM = window.FM || {};
       const btn = el('button', 'btn cap-detect-btn');
       btn.innerHTML = '<svg class="cap-detect-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5h-6L7 19.8V16h-.5A2.5 2.5 0 0 1 4 13.5v-7A2.5 2.5 0 0 1 6.5 4z"/><path d="M8.5 9v2M11 7.5v5M13.5 8.5v3M16 9.3v1.4"/></svg>';
       const lab = el('span', 'cap-detect-l', 'Detect speech'); btn.appendChild(lab);
-      btn.title = 'Find where someone is talking and lay down empty cues at those times — all on this device';
-      if (!sources.length) { btn.disabled = true; btn.title = 'Import a video or audio clip first — detection reads that clip’s audio'; }
+      btn.title = 'Find where someone is talking and lay down empty cues at those times, all on this device';
+      if (!sources.length) { btn.disabled = true; btn.title = 'Import a video or audio clip first. Detection reads that clip’s audio'; }
       btn.addEventListener('click', async () => {
         const mode = scope.value;
         const chosen = (mode === 'source' && sel) ? sel.value : (FM._capSrcId || (sources[0] && sources[0].id));
@@ -580,7 +580,7 @@ window.FM = window.FM || {};
         // Unknown tracks still get a real decode; a failed decode must not stop the fallback queue.
         const queue = ordered.filter(l => !FM.hasAudioTrack || FM.hasAudioTrack(l) !== false);
         if (!queue.length) {
-          if (FM.toast) FM.toast('No sound in “' + (src.name || 'that clip') + '” — choose a clip with sound', 5000);
+          if (FM.toast) FM.toast('No sound in “' + (src.name || 'that clip') + '”. Choose a clip with sound', 5000);
           return;
         }
         btn.disabled = true;
@@ -605,14 +605,14 @@ window.FM = window.FM || {};
             const failed = firstError && firstError.clip;
             const noAudio = firstError && /no decodable audio|no media file/i.test(String(firstError.err && firstError.err.message));
             if (FM.toast) FM.toast((noAudio ? 'No sound in “' : 'Could not detect speech in “') +
-              ((failed && failed.name) || 'that clip') + '” — ' +
+              ((failed && failed.name) || 'that clip') + '”: ' +
               (noAudio ? 'choose a clip with sound' : 'see Settings → Last error for details'), 6000);
             return;
           }
           /* bughunt5 #12: the caption layer or the clip it was listening to was taken away (an Undo) while it listened. Nothing
              was written, so nothing is committed, and the toast says that rather than a cue count or "no speech". */
           if (r.gone) {
-            if (FM.toast) FM.toast('Nothing added — the captions or their clip changed while it was listening. Try again', 5000);
+            if (FM.toast) FM.toast('Nothing added. The captions or their clip changed while it was listening. Try again', 5000);
             return;
           }
           const src2 = used;
@@ -635,13 +635,13 @@ window.FM = window.FM || {};
             const musicLike = typeof st.clipDbStd === 'number' && st.clipDbStd < 3;
             if (FM.toast) {
               FM.toast(musicLike
-                ? 'No speech in “' + shortNm + '” — that reads as music, not talking'
+                ? 'No speech in “' + shortNm + '”. That reads as music, not talking'
                 : 'No speech found in “' + shortNm + '”', musicLike ? 5000 : 3000);
             }
             try { console.info('FreeMotion speech detection found nothing in “' + nm + '”:', st); } catch (e) {}
           } else {
             commitH();
-            if (FM.toast) FM.toast(r.count + ' cue' + (r.count === 1 ? '' : 's') + ' from “' + (src2.name || 'clip') + '” — tap one to type');
+            if (FM.toast) FM.toast(r.count + ' cue' + (r.count === 1 ? '' : 's') + ' from “' + (src2.name || 'clip') + '”. Tap one to type');
           }
           if (rerender) rerender(); else FM.requestRender();
           if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
@@ -652,7 +652,7 @@ window.FM = window.FM || {};
         } catch (err) {
           lab.textContent = label; btn.disabled = false;
           if (FM.reportError) FM.reportError('detecting speech for captions', err);   // queue 674: the raw message goes to Settings → Last error, not the screen
-          if (FM.toast) FM.toast('Speech detection failed \u2014 the details are in Settings \u2192 Last error \u2192 Copy', 6000);
+          if (FM.toast) FM.toast('Speech detection failed. The details are in Settings \u2192 Last error \u2192 Copy', 6000);
         }
       });
       wrap.appendChild(btn);

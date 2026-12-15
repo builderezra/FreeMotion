@@ -421,40 +421,40 @@ window.FM = window.FM || {};
    * Kept here rather than in FM.EFFECTS so the compositor catalogue stays about rendering. */
   const DESCRIPTIONS = {
     blur: 'Softens everything evenly, like a lens out of focus.',
-    /* mixed, a glow, a soft focus: #966 opts11 */ boxblur: 'A cheaper, squarer blur — faster than Gaussian, slightly boxy up close. Mix it with the sharp picture, or lay it over as a glow or a soft focus.',
-    /* one side of the halo, or none: #966 opts11 */ sharpen: 'Hardens edges to bring detail back. Push it far and edges start to halo — keep just the dark side of each, or hold them back altogether.',
+    /* mixed, a glow, a soft focus: #966 opts11 */ boxblur: 'A cheaper, squarer blur: faster than Gaussian, slightly boxy up close. Mix it with the sharp picture, or lay it over as a glow or a soft focus.',
+    /* one side of the halo, or none: #966 opts11 */ sharpen: 'Hardens edges to bring detail back. Push it far and edges start to halo. Keep just the dark side of each, or hold them back altogether.',
     zoomblur: 'Streaks outward from a centre point, like a fast zoom during the shot.',
-    spinblur: 'Streaks in a circle around a centre point — motion from a spin.',
+    spinblur: 'Streaks in a circle around a centre point: motion from a spin.',
     lensblur: 'Defocus with real lens character: turn up Highlight bloom and bright points swell into discs of the aperture shape you pick.',
     tiltshift: 'Keeps one band sharp and blurs away from it, the miniature-model look.',
     brightness: 'Lifts or drops the whole image evenly.',
     contrast: 'Pushes lights lighter and darks darker, or flattens them together.',
     saturate: 'Strengthens or drains colour without touching brightness.',
-    /* every colour or the rich ones, the shadows held back: #966 opts12 */ vibrance: 'Boosts the muted colours and leaves already-vivid ones alone — kinder to skin than Saturation. Or boost every colour, or the rich ones most, and hold the shadows back.',
+    /* every colour or the rich ones, the shadows held back: #966 opts12 */ vibrance: 'Boosts the muted colours and leaves already-vivid ones alone, kinder to skin than Saturation. Or boost every colour, or the rich ones most, and hold the shadows back.',
     hue: 'Rotates every colour around the wheel.',
     grayscale: 'Removes colour entirely.',
-    sepia: 'Warm monochrome — the old-photograph tone.',
+    sepia: 'Warm monochrome: the old-photograph tone.',
     invert: 'Flips every colour to its opposite, like a film negative.',
-    /* the darks, mids or lights alone, mixed: #966 opts12 · faces kept, colour kept: #966 opts19 */ gamma: 'Reshapes the midtones without moving black or white — over the whole picture or just its darks, mids or lights, mixed over it, faces kept as they are and every colour its own richness if you like.',
-    /* the darks, mids or lights alone, mixed: #966 opts13 · faces kept, colour kept: #966 opts19 */ exposure: 'Brightness in stops, the way a camera meters it — over the whole picture or just its darks, mids or lights, mixed over it, faces kept as they are and every colour its own hue if you like.',
-    /* faces kept, mixed: #966 opts13 */ temperature: 'Warms toward orange or cools toward blue — keeping faces their own colour if you like, mixed over the picture.',
+    /* the darks, mids or lights alone, mixed: #966 opts12 · faces kept, colour kept: #966 opts19 */ gamma: 'Reshapes the midtones without moving black or white, over the whole picture or just its darks, mids or lights, mixed over it, faces kept as they are and every colour its own richness if you like.',
+    /* the darks, mids or lights alone, mixed: #966 opts13 · faces kept, colour kept: #966 opts19 */ exposure: 'Brightness in stops, the way a camera meters it, over the whole picture or just its darks, mids or lights, mixed over it, faces kept as they are and every colour its own hue if you like.',
+    /* faces kept, mixed: #966 opts13 */ temperature: 'Warms toward orange or cools toward blue, keeping faces their own colour if you like, mixed over the picture.',
     /* faces kept: #966 opts20 */ tint: 'Washes the whole clip toward one colour, faces kept their own colour if you like.',
-    /* as rich or as muted, as light or as dark: #966 opts10 · faces kept, by tone: #966 opts16 */ colorize: 'Replaces the image colour with a single hue, keeping its light and shade — as rich or as muted, as light or as dark as you like, faces kept their own colour or only the darks, mids or lights tinted.',
+    /* as rich or as muted, as light or as dark: #966 opts10 · faces kept, by tone: #966 opts16 */ colorize: 'Replaces the image colour with a single hue, keeping its light and shade, as rich or as muted, as light or as dark as you like, faces kept their own colour or only the darks, mids or lights tinted.',
     /* faces kept, by tone: #966 opts18 */ duotone: 'Maps darks to one colour and lights to another. Protect skin keeps faces their own colour; Affects lays the two colours on only the darks, mids or lights.',
-    /* faces kept, by tone: #966 opts17 */ gradientmap: 'Remaps brightness onto a gradient — darks take one end, lights the other. Protect skin keeps faces their own colour; Affects maps only the darks, mids or lights.',
+    /* faces kept, by tone: #966 opts17 */ gradientmap: 'Remaps brightness onto a gradient: darks take one end, lights the other. Protect skin keeps faces their own colour; Affects maps only the darks, mids or lights.',
     glow: 'Blooms the bright areas into a soft halo.',
     softglow: 'A gentler bloom that lifts highlights without washing the picture out.',
     vignette: 'Darkens the edges to pull the eye to the middle.',
     filmgrain: 'Adds film grain. Controls how coarse it is and whether it sits in the shadows, the highlights, or both.',
     noise: 'Random speckle over the whole frame.',
     scanlines: 'Horizontal lines across the picture, like an old CRT.',
-    /* the roll bar: #966 opts9 */ crt: 'The whole old-television look: scanlines, curvature and a shadow mask — and the dark roll bar a TV shows when it is filmed.',
+    /* the roll bar: #966 opts9 */ crt: 'The whole old-television look: scanlines, curvature and a shadow mask, and the dark roll bar a TV shows when it is filmed.',
     glitch: 'Tears the image into displaced bands and broken blocks, digital-fault style.',
     rgbsplit: 'Separates the red, green and blue channels so they sit slightly apart.',
     chromaticaberration: 'Colour fringing toward the edges, the way a real lens misfocuses each colour.',
     pixelate: 'Averages the image into blocks.',
-    /* soft steps, the hue alone: #966 opts11 */ posterize: 'Cuts the colours down to a few flat steps — hard or rolling softly into each other, and the hue alone if you like.',
-    /* eight colours, one side kept, mixed: #966 opts11 */ threshold: 'Hard two-tone: everything is black or white on either side of a cut — or each colour cut on its own, one side kept as the picture, mixed over it.',
+    /* soft steps, the hue alone: #966 opts11 */ posterize: 'Cuts the colours down to a few flat steps, hard or rolling softly into each other, and the hue alone if you like.',
+    /* eight colours, one side kept, mixed: #966 opts11 */ threshold: 'Hard two-tone: everything is black or white on either side of a cut, or each colour cut on its own, one side kept as the picture, mixed over it.',
     dither: 'Reduces to few colours but scatters the error, so it reads as more shades than it has.',
     halftone: 'Rebuilds the image out of dots, like newsprint.',
     edge: 'Keeps only the edges and drops the fill.',
@@ -462,14 +462,14 @@ window.FM = window.FM || {};
     stroke: 'Draws an outline around the layer\u2019s own shape.',
     dropshadow: 'Casts a shadow behind the layer.',
     innerglow: 'Glows inward from the layer\u2019s edges.',
-    /* which corners, cut or scooped: #966 opts8 */ roundcorners: 'Rounds the layer\u2019s corners with one continuous curve, not a plain arc \u2014 or rounds, cuts or scoops just the corners you pick.',
+    /* which corners, cut or scooped: #966 opts8 */ roundcorners: 'Rounds the layer\u2019s corners with one continuous curve, not a plain arc, or rounds, cuts or scoops just the corners you pick.',
     liquidglass: 'A glass panel over the layer: refraction, a lit rim and a soft specular.',
     // Both used to promise the COMPOSITION, and both used to deliver it — by painting over the whole
     // frame and erasing the layers underneath. They are bounded to their own layer now (v6.35,
     // compositor fxBounds), so the blurbs say the layer or the UI documents the old bug.
     letterbox: 'Adds cinematic bars across the layer, cropping it to a wider ratio.',
     border: 'Draws a frame around the edge of the layer.',
-    chromakey: 'Removes a colour — the green-screen key.',
+    chromakey: 'Removes a colour: the green-screen key.',
     lumakey: 'Removes by brightness instead of colour.',
     mirror: 'Reflects one half of the frame onto the other.',
     kaleidoscope: 'Repeats a wedge of the image around a centre.',
@@ -478,59 +478,59 @@ window.FM = window.FM || {};
     twirl: 'Spirals the image around a centre point.',
     bulge: 'Pushes the middle out or sucks it in.',
     fisheye: 'Barrel distortion, like a very wide lens.',
-    particles: 'Emits particles from the layer — deterministic, so the same time always gives the same frame.',
+    particles: 'Emits particles from the layer, deterministic, so the same time always gives the same frame.',
     shake: 'Handheld camera shake, with optional zoom and twist.',
     wiggle: 'Drifts the layer around on smooth random noise.',
-    /* sideways or up and down, fading: #966 opts10 */ tiles: 'Repeats the clip across the frame. Extend keeps it full size and fills outward \u2014 all round, sideways or up and down, the copies fading away if you like; Grid shrinks it into an n\u00d7n block.',
+    /* sideways or up and down, fading: #966 opts10 */ tiles: 'Repeats the clip across the frame. Extend keeps it full size and fills outward: all round, sideways or up and down, the copies fading away if you like; Grid shrinks it into an n\u00d7n block.',
     lightleak: 'A wash of light across the frame, like a leak onto film.',
-    /* by tone, mixed: #966 opts15 */ tealorange: 'The blockbuster grade: shadows toward teal, skin toward orange — on the darks, mids or lights alone if you like, mixed over the picture.',
-    /* the silver tinted, skin held back: #966 opts10 */ bleachbypass: 'High-contrast, low-saturation — the bleach-bypass film process, its silver tinted any colour, faces kept warm if you like.',
-    /* faces held back, brightness kept: #966 opts12 */ crossprocess: 'The colour shifts of developing film in the wrong chemistry — with faces held back from it and the brightness kept if you like.',
+    /* by tone, mixed: #966 opts15 */ tealorange: 'The blockbuster grade: shadows toward teal, skin toward orange, on the darks, mids or lights alone if you like, mixed over the picture.',
+    /* the silver tinted, skin held back: #966 opts10 */ bleachbypass: 'High-contrast, low-saturation: the bleach-bypass film process, its silver tinted any colour, faces kept warm if you like.',
+    /* faces held back, brightness kept: #966 opts12 */ crossprocess: 'The colour shifts of developing film in the wrong chemistry, with faces held back from it and the brightness kept if you like.',
     nightvision: 'Green phosphor, grain and a soft vignette.',
     sketch: 'Redraws the image as pencil lines.',
     copybg: 'Copies the layers underneath into this one, so it can be distorted or masked as a unit.',
     magnifybg: 'Backdrop Clone through a lens: the layer fills with the scene below it, blown up around its own centre.',   // queue 484: the v14.09 rename missed this description — the retired name was still on screen
-    fillbehind: 'Fills the empty frame around the layer with a blurred, blown-up copy of the layer itself — the way a portrait clip is padded out to landscape. Does nothing if the layer already covers the canvas.',
+    fillbehind: 'Fills the empty frame around the layer with a blurred, blown-up copy of the layer itself, the way a portrait clip is padded out to landscape. Does nothing if the layer already covers the canvas.',
 
     // ---- the rest, written 2026-08-08. Every line says what the effect DOES, in the words someone
     // would use before they knew its name. Where two effects are easy to confuse, the line says what
     // separates them — that is the question a description is actually being asked. ----
 
     // Colour & light
-    /* blended, flowing: #966 opts10 */ thermal: 'Maps brightness onto a heat palette — darks go cold, highlights go white-hot. Lay it over the picture as a blend, or set the colours flowing.',
+    /* blended, flowing: #966 opts10 */ thermal: 'Maps brightness onto a heat palette: darks go cold, highlights go white-hot. Lay it over the picture as a blend, or set the colours flowing.',
     lightglow: 'Blooms only the areas brighter than the threshold, so highlights glow and the rest stays put.',
-    darkglow: 'The inverse bloom — the DARK areas spread instead, which sinks a shot rather than lifting it.',
+    darkglow: 'The inverse bloom: the DARK areas spread instead, which sinks a shot rather than lifting it.',
     longshadow: 'Throws a long flat shadow off the layer in any direction, the way flat-design posters do.',
-    /* fading or solid, and Shadow only: #966 opts7 */ radialshadow: 'Casts a shadow away from a light you place, so it stretches further the further it falls — fading as it goes or solid to its end, behind the layer or on its own.',
-    /* coloured light and Shine: #966 opts8 */ bumpmap: 'Shades the picture as though its own brightness were height — flat art picks up relief, lit in any colour, matt or glossy.',
+    /* fading or solid, and Shadow only: #966 opts7 */ radialshadow: 'Casts a shadow away from a light you place, so it stretches further the further it falls, fading as it goes or solid to its end, behind the layer or on its own.',
+    /* coloured light and Shine: #966 opts8 */ bumpmap: 'Shades the picture as though its own brightness were height: flat art picks up relief, lit in any colour, matt or glossy.',
     iridescence: 'An oil-slick sheen that shimmers across the picture. Motion sets how much it moves, Blur how soft it is.',
-    /* faces kept, mixed: #966 opts14 */ colorbalance: 'Adds or removes each of red, green and blue separately — the direct way to kill a colour cast — keeping faces their own colour if you like, mixed over the picture.',
-    /* faces kept, mixed: #966 opts14 */ highlightsshadows: 'Recovers blown highlights and lifts crushed shadows without touching the midtones — keeping faces as they are if you like, mixed over the picture.',
-    /* about any point: #966 opts8 */ gradientoverlay: 'Lays a colour gradient over the layer at any angle — or a round or conic one about any point.',
-    /* the darks, mids or lights alone, mixed: #966 opts14 · faces kept: #966 opts20 */ faded: 'Lifts the blacks and drains the colour — the washed-out look of old film left in the sun — over the whole picture or just its darks, mids or lights, mixed over it, faces kept their own colour if you like.',
-    /* part way, and Show selection: #966 opts9 */ replacecolor: 'Finds one colour and swaps it for another — all the way or part way — leaving everything else alone. Show selection shows what it has caught.',
-    /* faces kept, Show selection: #966 opts19 */ spotcolor: 'Keeps ONE colour and drains the rest to grey — the red-coat-in-a-black-and-white-film shot. Protect skin keeps faces their own colour; Show selection shows what it keeps.',
+    /* faces kept, mixed: #966 opts14 */ colorbalance: 'Adds or removes each of red, green and blue separately (the direct way to kill a colour cast), keeping faces their own colour if you like, mixed over the picture.',
+    /* faces kept, mixed: #966 opts14 */ highlightsshadows: 'Recovers blown highlights and lifts crushed shadows without touching the midtones, keeping faces as they are if you like, mixed over the picture.',
+    /* about any point: #966 opts8 */ gradientoverlay: 'Lays a colour gradient over the layer at any angle, or a round or conic one about any point.',
+    /* the darks, mids or lights alone, mixed: #966 opts14 · faces kept: #966 opts20 */ faded: 'Lifts the blacks and drains the colour (the washed-out look of old film left in the sun), over the whole picture or just its darks, mids or lights, mixed over it, faces kept their own colour if you like.',
+    /* part way, and Show selection: #966 opts9 */ replacecolor: 'Finds one colour and swaps it for another, all the way or part way, leaving everything else alone. Show selection shows what it has caught.',
+    /* faces kept, Show selection: #966 opts19 */ spotcolor: 'Keeps ONE colour and drains the rest to grey: the red-coat-in-a-black-and-white-film shot. Protect skin keeps faces their own colour; Show selection shows what it keeps.',
     fourcolor: 'Blends four colours from the four corners, for a soft full-frame wash.',
-    /* either way round (Reverse): #966 opts7 · faces kept, by tone: #966 opts17 */ spectralmap: 'Maps brightness across a stretch of the colour wheel — darks at one hue, lights at the other, either way round. Protect skin keeps faces their own colour; Affects colours only the darks, mids or lights.',
-    palettemap: 'Snaps every colour to the nearest one in a small palette, like a poster print — or lays your colours over the tones, darkest on the shadows.',   // #966 opts6: Match by Brightness
+    /* either way round (Reverse): #966 opts7 · faces kept, by tone: #966 opts17 */ spectralmap: 'Maps brightness across a stretch of the colour wheel: darks at one hue, lights at the other, either way round. Protect skin keeps faces their own colour; Affects colours only the darks, mids or lights.',
+    palettemap: 'Snaps every colour to the nearest one in a small palette, like a poster print, or lays your colours over the tones, darkest on the shadows.',   // #966 opts6: Match by Brightness
 
     // Distortion & warp
     polarcoords: 'Wraps the frame around a circle, or unwraps a circle into a straight strip. The Direction switch is which way.',
     bend: 'Curves the layer as though it were printed on a page being bent.',
-    glass: 'Refracts the picture through rippled glass — sharp edges break up, colour stays.',
+    glass: 'Refracts the picture through rippled glass: sharp edges break up, colour stays.',
     curl: 'Swirls the picture in rings around a point, like a slow whirlpool.',
-    fractalwarp: 'Pushes the picture around with fractal noise — organic, not geometric.',
+    fractalwarp: 'Pushes the picture around with fractal noise, organic, not geometric.',
     turbulentdisplace: 'The same idea with more control: Detail sets whether it is a slow churn or a fine crawl.',
     hextiles: 'Rebuilds the picture out of flat hexagons, turned to any angle.',   // #966 opts6: Angle and Sample
     innerpinch: 'Squeezes the middle of the frame while the edges stay pinned.',
     squeeze: 'Pinches the layer in at the waist, or bulges it out.',
     tunnel: 'Pulls the frame into a receding tunnel around the centre.',
-    stretchseg: 'Grabs one horizontal band and stretches it — the glitchy pulled-taffy smear.',
+    stretchseg: 'Grabs one horizontal band and stretches it: the glitchy pulled-taffy smear.',
     tileshift: 'Chops the frame into tiles and slides alternate rows sideways.',
     wrapshift: 'Slides the picture across the frame, and whatever leaves one edge comes back in the other. Keyframe it from 0 to 100% for a seamless loop.',
     tilerotate: 'Chops the frame into tiles and rotates each one in place.',
     squish: 'Makes the canvas edges solid: a layer sliding off-frame squashes against the edge instead of being cut off. Pair it with a Bounce ease on Position and the impact squash comes free.',
-    displacemap: 'Pushes each pixel by the colour of another layer at that spot — red moves it sideways, green up and down.',
+    displacemap: 'Pushes each pixel by the colour of another layer at that spot: red moves it sideways, green up and down.',
     polardisplace: 'The same, in circles: another layer’s brightness pushes pixels toward or around the centre.',
 
     // Procedural
@@ -540,30 +540,30 @@ window.FM = window.FM || {};
     stripes: 'Covers the layer in even stripes.',
     clouds: 'Draws drifting clouds over the picture, with clear sky between them: Cover sets how much is cloud, and the undersides are shaded. Look Fog is a soft grey haze over everything instead.',   // #1246 clause 5
     rays: 'Fires straight rays out of a point you place, like light through a gap.',
-    blocknoise: 'Random rectangular blocks of corruption — the look of a dropped signal.',
+    blocknoise: 'Random rectangular blocks of corruption: the look of a dropped signal.',
     starfield: 'Scatters stars across the frame.',
     grunge: 'Grimy blotches and speckle, for dirtying up something too clean. Boil makes the dirt crawl.',   // #966 opts6: Pattern and Boil
     lensflare: 'A lens flare from a light you position, with the streaks and ghosts a real one throws.',
     hexarray: 'A honeycomb of hexagons over the frame.',
-    fractalridges: 'Ridged fractal noise that churns in place — rock, cloth or turbulence, depending on Scale and Sharpness. Colour it flat, tinted, as a two-stop gradient or a full spectrum, and Overlay decides whether it sits on the picture or replaces it.',
+    fractalridges: 'Ridged fractal noise that churns in place: rock, cloth or turbulence, depending on Scale and Sharpness. Colour it flat, tinted, as a two-stop gradient or a full spectrum, and Overlay decides whether it sits on the picture or replaces it.',
     contourstrips: 'Slices the brightness range into flat bands and colours them, like a topographic map. Flow speed keeps the bands moving through the tones.',   // #966 opts5: Flow speed
     voronoi: 'Breaks the frame into organic cells, the pattern of cracked mud or a giraffe’s coat.',
     lightning: 'Draws branching lightning bolts across the layer.',
 
     // Drawing & edge
-    halftonelines: 'Rebuilds the image out of lines of varying weight, like an engraving — in any ink on any paper.',   // #966 opts5: Ink and Paper
-    /* on paper: #966 opts7 */ crosshatch: 'Redraws the image in crossed pen strokes, denser where it is darker — over the picture, or in ink on paper.',
-    /* flowing, every few bold: #966 opts7 */ contourlines: 'Draws a line wherever the brightness crosses a level — the picture as a contour map, its lines flowing through the tones if you like, every few drawn bold.',
+    halftonelines: 'Rebuilds the image out of lines of varying weight, like an engraving, in any ink on any paper.',   // #966 opts5: Ink and Paper
+    /* on paper: #966 opts7 */ crosshatch: 'Redraws the image in crossed pen strokes, denser where it is darker, over the picture, or in ink on paper.',
+    /* flowing, every few bold: #966 opts7 */ contourlines: 'Draws a line wherever the brightness crosses a level: the picture as a contour map, its lines flowing through the tones if you like, every few drawn bold.',
     edgeglow: 'Blooms a glow out of the edges, in a colour you choose. Glow on Layer traces the layer’s own outline, so a flat shape or a line of text glows; Media finds the contrast edges inside the picture; Both does the two together.',
-    electricedges: 'Edges that crackle and glow, and keep moving — a live-wire outline.',
+    electricedges: 'Edges that crackle and glow, and keep moving: a live-wire outline.',
     glowscan: 'A band of light sweeps across the layer over and over.',
     smoothedges: 'Feathers the layer’s outline so it fades out instead of stopping dead.',
     roughenedges: 'Eats the layer’s outline away into a torn, ragged edge.',
     smoothbevel: 'Rounds and lights the layer’s edge so it reads as a raised, moulded surface.',
 
     // Blur
-    /* grout or clear gaps: #966 opts8 */ mosaic: 'Averages the picture into large blocks. Coarser and blockier than Pixelate — with grout between the tiles if you like.',
-    /* faces kept smooth, by tone: #966 opts15 */ unsharpmask: 'Sharpening with a radius — you set how WIDE the detail it hardens is, not just how much — leaving faces smooth or only the darks, mids or lights hardened if you like.',
+    /* grout or clear gaps: #966 opts8 */ mosaic: 'Averages the picture into large blocks. Coarser and blockier than Pixelate, with grout between the tiles if you like.',
+    /* faces kept smooth, by tone: #966 opts15 */ unsharpmask: 'Sharpening with a radius: you set how WIDE the detail it hardens is, not just how much, leaving faces smooth or only the darks, mids or lights hardened if you like.',
     linstreaks: 'Smears the bright parts into straight streaks along an angle.',
     spinstreaks: 'Smears the bright parts into arcs around the centre.',
     zoomstreaks: 'Smears the bright parts outward from the centre, like a zoom during the exposure.',
@@ -573,24 +573,24 @@ window.FM = window.FM || {};
     wipe: 'Reveals or hides the layer behind a straight line at any angle. Keyframe Progress to run it.',
     radialwipe: 'The same, but the line sweeps around like a clock hand.',
     solidmatte: 'Replaces everything the layer covers with one flat colour, keeping only its shape.',
-    mattechoker: 'Eats into or fattens the layer’s edge by a few pixels — for tightening a key that left a rim.',
-    /* as light or shade, one side only: #966 opts8 */ mattefringe: 'Draws a coloured band along the layer’s edge — painted, as light or as shade, all round or on one side only.',
-    /* a box or an oval, turned: #966 opts11 */ touchup: 'Paints out a rectangle of the frame using the pixels around it — for a logo, a boom mic, a sign. A box or an oval, turned to any angle.',
+    mattechoker: 'Eats into or fattens the layer’s edge by a few pixels, for tightening a key that left a rim.',
+    /* as light or shade, one side only: #966 opts8 */ mattefringe: 'Draws a coloured band along the layer’s edge: painted, as light or as shade, all round or on one side only.',
+    /* a box or an oval, turned: #966 opts11 */ touchup: 'Paints out a rectangle of the frame using the pixels around it: for a logo, a boom mic, a sign. A box or an oval, turned to any angle.',
 
     // Repeat
     gridrepeat: 'Repeats the layer in a grid.',
-    /* as light, tinted: #966 opts9 */ linearrepeat: 'Repeats the layer in a line — the copies painted or laid on as light, and tinted a colour if you like, the furthest the most.',
-    /* behind, or as light: #966 opts8 */ scatterarray: 'Scatters loose copies of the layer around it, each one nudged, turned and resized a little \u2014 in front of it or behind, painted or as light. Every other repeat here is a neat grid or line \u2014 this is the untidy one. Change Seed to re-roll the arrangement.',
+    /* as light, tinted: #966 opts9 */ linearrepeat: 'Repeats the layer in a line: the copies painted or laid on as light, and tinted a colour if you like, the furthest the most.',
+    /* behind, or as light: #966 opts8 */ scatterarray: 'Scatters loose copies of the layer around it, each one nudged, turned and resized a little, in front of it or behind, painted or as light. Every other repeat here is a neat grid or line: this is the untidy one. Change Seed to re-roll the arrangement.',
     radialrepeat: 'Repeats the layer in a ring around the centre.',
     mirrortile: 'Tiles the frame with alternating mirrored copies, so the joins are seamless.',
 
     // Opacity / visibility
     blink: 'Switches the layer on and off at a steady rate.',
     flicker: 'Flickers the opacity irregularly, like a failing bulb.',
-    flashdark: 'Darkens the picture in flashes — at random, or on a steady beat, a double hit or a build-up — like a black wash pulsing over it. The layer never disappears, because only its brightness moves, not its opacity.',   // #482 2.3: Rhythm
+    flashdark: 'Darkens the picture in flashes: at random, or on a steady beat, a double hit or a build-up, like a black wash pulsing over it. The layer never disappears, because only its brightness moves, not its opacity.',   // #482 2.3: Rhythm
     pulseopacity: 'Fades the layer smoothly in and out, over and over.',
     dissolve: 'Punches random holes in the layer. Keyframe Amount to dissolve it away.',
-    blockdissolve: 'The same, in blocks rather than single pixels — a chunkier, more digital exit.',
+    blockdissolve: 'The same, in blocks rather than single pixels: a chunkier, more digital exit.',
 
     // Move / transform
     swing: 'Rocks the layer back and forth like a pendulum.',
@@ -603,37 +603,37 @@ window.FM = window.FM || {};
     counter: 'Counts a number up or down. Keyframe Progress and it animates between the two ends.',
     textprogress: 'Types the text on, character by character, as Progress runs.',
     textrandomizer: 'Scrambles the characters and resolves them into the real text.',
-    /* Spread speed: #966 opts9 */ textspacing: 'Widens or tightens the gaps between letters — or keeps them spreading apart on their own, the slow film-title look. Also carries Line height.',
+    /* Spread speed: #966 opts9 */ textspacing: 'Widens or tightens the gaps between letters, or keeps them spreading apart on their own, the slow film-title look. Also carries Line height.',
     /* or upright: #966 opts8 */ textcurve: 'Bends the line of text along an arc, each letter turned to follow it or standing upright.',
-    textreverse: 'Reverses the text — by character, by word or by line.',
-    /* commas, slashes, bars, dashes and Per line: #966 opts6 */ textrepeat: 'Echoes the text a number of times — on one line, stacked or a few to a line, with spaces, dots, commas, slashes, bars or dashes between.',
-    /* both sides, underscores and stars: #966 opts5 */ textpad: 'Pads the text to a fixed width — zeros, spaces, dots, dashes, underscores or stars, before it, after it or on both sides.',
+    textreverse: 'Reverses the text: by character, by word or by line.',
+    /* commas, slashes, bars, dashes and Per line: #966 opts6 */ textrepeat: 'Echoes the text a number of times: on one line, stacked or a few to a line, with spaces, dots, commas, slashes, bars or dashes between.',
+    /* both sides, underscores and stars: #966 opts5 */ textpad: 'Pads the text to a fixed width: zeros, spaces, dots, dashes, underscores or stars, before it, after it or on both sides.',
     /* aLtErNaTiNg and sWAP cASE: #966 opts4 */ texttransform: 'Forces the text to UPPERCASE, lowercase, Title Case, Sentence case, aLtErNaTiNg or sWAP cASE without retyping it.',
-    /* Clock speed and Leading zero: #966 opts7 */ timecode: 'Shows the running time of the clip, in the format you pick — at any speed, for a time-lapse clock, with or without its leading zero.',
+    /* Clock speed and Leading zero: #966 opts7 */ timecode: 'Shows the running time of the clip, in the format you pick, at any speed, for a time-lapse clock, with or without its leading zero.',
 
     // Stylize / other
-    /* in a colour, at full contrast: #966 opts11 */ solarize: 'Inverts everything above a brightness cut, the way overexposed film does — into a colour if you like, and stretched to full contrast.',
-    /* the darks, mids or lights alone, faces kept: #966 opts13 */ channelremap: 'Swaps the red, green and blue channels around. The fastest way to a completely alien palette — over the whole picture or just its darks, mids or lights, faces kept if you like.',
+    /* in a colour, at full contrast: #966 opts11 */ solarize: 'Inverts everything above a brightness cut, the way overexposed film does, into a colour if you like, and stretched to full contrast.',
+    /* the darks, mids or lights alone, faces kept: #966 opts13 */ channelremap: 'Swaps the red, green and blue channels around. The fastest way to a completely alien palette, over the whole picture or just its darks, mids or lights, faces kept if you like.',
 
     // 3D — every one of these turns the layer into a solid and wraps its own pixels on as the skin
     cube3d: 'Wraps the layer onto a rotating cube.',
     box3d: 'Wraps the layer onto a box you can set the proportions of.',
-    cylinder3d: 'Wraps the layer around a cylinder — a can, a column, a rolling banner.',
+    cylinder3d: 'Wraps the layer around a cylinder: a can, a column, a rolling banner.',
     sphere3d: 'Wraps the layer onto a sphere, like a globe or a planet.',
-    ellipsoid3d: 'A sphere you can stretch — an egg, a capsule, a squashed ball.',
+    ellipsoid3d: 'A sphere you can stretch: an egg, a capsule, a squashed ball.',
     torus3d: 'Wraps the layer onto a ring doughnut.',
     ring3d: 'A flat ring standing in space, textured with the layer.',
     pyramid3d: 'Wraps the layer onto a four-sided pyramid.',
-    octahedron3d: 'Wraps the layer onto an eight-sided solid — two pyramids base to base.',
+    octahedron3d: 'Wraps the layer onto an eight-sided solid: two pyramids base to base.',
     hexprism3d: 'Wraps the layer onto a six-sided prism.',
-    starprism3d: 'Wraps the layer onto a star-shaped prism — a star with depth.',
+    starprism3d: 'Wraps the layer onto a star-shaped prism: a star with depth.',
     starpoly3d: 'Wraps the layer onto a spiked star ball.',
     heart3d: 'Wraps the layer onto a solid heart.',
     hollowbox3d: 'A box with no front, so you can see inside it.',
-    axiscross3d: 'Three bars crossing at right angles — a 3D plus sign, good as a scene axis.',
-    /* the back a colour or see-through: #966 opts10 */ pagecurl: 'Peels a corner of the layer up like a page turning, with the back lit — the picture reversed, a plain paper colour, or see-through.',
+    axiscross3d: 'Three bars crossing at right angles: a 3D plus sign, good as a scene axis.',
+    /* the back a colour or see-through: #966 opts10 */ pagecurl: 'Peels a corner of the layer up like a page turning, with the back lit: the picture reversed, a plain paper colour, or see-through.',
     fliplayer: 'Turns the layer over like a card, horizontally, vertically or both. At 180° it is a mirror; keyframe Flip from 0 to 180 to watch it turn. Set Back to Another layer and the card turns over to a different picture.',   // #482 polish 14.7 (C29); #1246 U10
-    rasterextrude: 'Extrudes the layer back into depth, so flat art becomes a solid slab with shaded sides — in any colour, and tapering away if you like.',   // #966 opts6: Side colour and Taper
+    rasterextrude: 'Extrudes the layer back into depth, so flat art becomes a solid slab with shaded sides, in any colour, and tapering away if you like.',   // #966 opts6: Side colour and Taper
   };
 
   // Every control an effect exposes, as plain words — the vocabulary someone searches with.
@@ -836,7 +836,7 @@ window.FM = window.FM || {};
   function describeOf(def) {
     const cat = CATEGORY_LABELS[CATEGORY_OF[def.type] || 'stylize'] || 'Effect';
     const ctrl = paramWords(def);
-    if (!ctrl.length) return cat + '. No settings — it either is or it isn\u2019t.';
+    if (!ctrl.length) return cat + '. No settings: it either is or it isn\u2019t.';
     if (ctrl.length === 1) return cat + '. One control: ' + ctrl[0] + '.';
     return cat + '. Controls: ' + ctrl.slice(0, 5).join(', ') + (ctrl.length > 5 ? '\u2026' : '') + '.';
   }
@@ -961,7 +961,7 @@ window.FM = window.FM || {};
        effects an adjustment layer cannot run (ADJ_OK: they read where a pixel sits, or its neighbours), so on one their rows
        carry the "does nothing here" pill with this sentence; the compositor skips them there (fcFinish `adj`). null = it works. */
     deadRowWhy: function (pd, layer) {
-      if (pd && pd.adjNo && layer && layer.type === 'adjustment') return 'An adjustment layer grades colour only — ' + (pd.label || 'this') + ' needs a clip’s own pixels, so on an adjustment layer this slider does nothing. It works on a filter on a clip.';
+      if (pd && pd.adjNo && layer && layer.type === 'adjustment') return 'An adjustment layer grades colour only: ' + (pd.label || 'this') + ' needs a clip’s own pixels, so on an adjustment layer this slider does nothing. It works on a filter on a clip.';
       return null;
     },
     /* A ROW ANOTHER CONTROL SELECTS (#482 15.5). Levels' Channel picks which of its four sets of sliders the panel shows — the

@@ -179,3 +179,6 @@ His process rule: before ANY switch-over, ONE simple decisions chat covering eve
   - 60 fps selected by default.
   - A Simple/Full editor choice when creating a project.
   - The Simple editor's effects each show their own picture.
+- Your media (his SMD2 board): BUILT IN v18.84 (14 Dec). A video shows its length on its picture, bottom right, as SMD2 draws it, and the name under a picture leaves off the file ending. On a computer it still shows about one row: SMD2's full-height panel beside the rail comes with E1D2 (#1378).
+- #1377 (open, from the v18.84 picture check): the Colouring & Media page's heading says COLOR TUNE: make it Colour Tune, like Colouring and Colourise everywhere else. And the cog's Editor block, when open, shows Swap editor twice (the head's icon pair and the body's Simple / Full): one of them goes.
+- #1378 (open): E1D2, his FINAL pick for the Simple editor on a computer (the full-height rail on the left), had no entry until 14 Dec. It needs a Simple release of its own after v18.84, and SMD2's computer board (Your media beside the rail, all twelve without scrolling) comes with it.

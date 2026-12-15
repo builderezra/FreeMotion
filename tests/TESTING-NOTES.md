@@ -117,6 +117,11 @@ Commands and release gates are in [CLAUDE.md](../CLAUDE.md); shared fixtures in 
 - **Clean up what a test drags:** a test that drags `#am-resizer`/`#tl-resizer` bounds the drag and restores the inline `--tl-h`
   and `localStorage.fm_tl_h` in `finally`. A test that opens the real effects browser leaks into later tile tests (LOOP.md rule 17).
 - **Timing tests go red when other programs eat CPU on the Windows side,** which WSL's load average cannot see: look there first.
+- **On a busy machine the preview's quality ladder may take a step in mid-test:** wait until `FM._perfState().inMotion` is false before
+  a canvas size is compared; `FM._resetPlayQuality()` there makes the step certain (14 Dec, two passes at once, a trial of #1262).
+- **A real finger's speed in a finger test is the browser's round trip, not the script's `ms`:** each move waits for the page, 30 to 55 ms
+  here, by what it paints (an empty canvas has one of three clapper drawings, picked at random, and one costs 10 ms more a move). A step of
+  20 px is 0.4 to 0.5 px a ms, the app's own limit for a flick: end a flick with a step of 40 px or more (14 Dec: one load in three was red).
 - **Never append `// comment` to a line you have not read to its end:** a continued statement is swallowed (it broke the suite's
   syntax once and ate a `.filter(...)[0]` once). A branch built without runs gets a parse check first (`node -e "new Function(src)"`).
 

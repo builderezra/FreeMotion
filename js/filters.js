@@ -71,11 +71,11 @@ window.FM = window.FM || {};
   const FILTERS = [
     // ---- Cinematic ----------------------------------------------------------------------------
     { id: 'tealorange', name: 'Teal & Orange', section: 'cinematic',
-      desc: 'The blockbuster grade — shadows toward teal, skin toward orange, with the edges eased down.',
+      desc: 'The blockbuster grade: shadows toward teal, skin toward orange, with the edges eased down.',
       effects: [e('contrast', { amount: 1.12 }), e('saturate', { amount: 1.08 }),
                 e('tealorange', { amount: 0.65 }), e('vignette', { amount: 0.32, size: 42 })] },
     { id: 'bleach', name: 'Bleach Bypass', section: 'cinematic',
-      desc: 'Harsh, silvery and desaturated — the war-film look, with a little grain to stop it going clinical.',
+      desc: 'Harsh, silvery and desaturated: the war-film look, with a little grain to stop it going clinical.',
       effects: [e('contrast', { amount: 1.24 }), e('saturate', { amount: 0.55 }),
                 e('bleachbypass', { amount: 0.75 }), e('filmgrain', { amount: 22, size: 2 })] },
     { id: 'crossproc', name: 'Cross Process', section: 'cinematic',
@@ -110,7 +110,7 @@ window.FM = window.FM || {};
       // the phosphor bloom is a LIGHT bloom, not a halo behind the picture (queue 858)
       effects: [e('lightglow', { amount: 0.4, radius: 10, threshold: 55 }), e('crt', { amount: 0.7, scanline: 0.5, mask: 0.22 })] },
     { id: 'super8', name: 'Super 8', section: 'retro',
-      desc: 'Home-movie film — warm, grainy, light spilling in at the edges.',
+      desc: 'Home-movie film: warm, grainy, light spilling in at the edges.',
       effects: [e('saturate', { amount: 1.15 }), e('contrast', { amount: 1.08 }),
                 e('lightleak', { amount: 0.5 }), e('filmgrain', { amount: 45, size: 3 }),
                 e('vignette', { amount: 0.4, size: 38 })] },
@@ -122,7 +122,7 @@ window.FM = window.FM || {};
 
     // ---- Light & Glow -------------------------------------------------------------------------
     { id: 'dreamy', name: 'Dreamy Bloom', section: 'glow',
-      desc: 'Highlights blooming into a soft haze — the everything-is-lovely look.',
+      desc: 'Highlights blooming into a soft haze: the everything-is-lovely look.',
       // "Highlights blooming into a soft haze" is exactly what lightglow does and what glow could not:
       // the dead ingredient is gone and the bloom it was supposed to add is now in the one that works,
       // with softglow spreading the haze wider behind it (queue 858).
@@ -137,7 +137,7 @@ window.FM = window.FM || {};
       desc: 'Light spilling onto the film, with the warm red halo it leaves around bright areas.',
       effects: [e('lightleak', { amount: 0.7 }), e('halation', { amount: 1, threshold: 0.6 })] },
     { id: 'neonnight', name: 'Neon Night', section: 'glow',
-      desc: 'Cold, saturated and glowing — wet streets and signs after dark.',
+      desc: 'Cold, saturated and glowing: wet streets and signs after dark.',
       effects: [e('contrast', { amount: 1.2 }), e('saturate', { amount: 1.5 }),
                 e('colorbalance', { red: -10, green: -5, blue: 30 }),
                 e('lightglow', { amount: 0.6, radius: 18, threshold: 45 }),
@@ -153,21 +153,21 @@ window.FM = window.FM || {};
       effects: [e('contrast', { amount: 1.15 }), e('posterize', { levels: 5, mix: 0.85 }),
                 e('edge', { amount: 1.2, polarity: 1, blend: 1, mix: 70, threshold: 16 })] },
     { id: 'poster', name: 'Poster Print', section: 'stylised',
-      desc: 'Few colours, printed as dots — a screen-printed poster.',
+      desc: 'Few colours, printed as dots: a screen-printed poster.',
       /* #1155, his answer to sheet 1 (14 Oct, "dots yes"): printed in Colour dots — each dot in its own cell's colour on the
          paper — not Mono's black-and-white screen, which threw the poster's few colours away. A Poster Print he already saved
          keeps its look: its halftone carries no mode, which reads as Mono. */
       effects: [e('contrast', { amount: 1.2 }), e('posterize', { levels: 4 }),
                 e('halftone', { size: 6, mode: 1 })] },
     { id: 'thermal', name: 'Thermal Camera', section: 'stylised',
-      desc: 'Brightness read as heat — cold darks, white-hot highlights, glowing.',
+      desc: 'Brightness read as heat: cold darks, white-hot highlights, glowing.',
       // "white-hot highlights, glowing" — after the thermal ramp, so the hot areas are what bloom (queue 858)
       // …and the bloom has to be able to FIND the hot areas: after the thermal ramp the brightest parts of
       // an ordinary photograph sit well below a 50% threshold, and at 0.5/50 it measured 0.28 — technically
       // alive, which is not what "proper potential" means. 0.6 at a 28% threshold reads as heat glowing.
       effects: [e('thermal', { amount: 1 }), e('lightglow', { amount: 0.6, radius: 16, threshold: 28 })] },
     { id: 'nightvis', name: 'Night Vision', section: 'stylised',
-      desc: 'Green phosphor, sensor noise and a hard vignette — looking through a scope.',
+      desc: 'Green phosphor, sensor noise and a hard vignette: looking through a scope.',
       effects: [e('nightvision', { amount: 0.85 }), e('noise', { amount: 25, speed: 20 }),
                 e('scanlines', { amount: 0.22, spacing: 4 }),
                 e('vignette', { amount: 0.5, size: 30 })] },
@@ -191,7 +191,7 @@ window.FM = window.FM || {};
      * The two file rules hold here as everywhere: CSS-filter effects (contrast / saturate / grayscale /
      * glow) are listed FIRST so the row order matches the render order, and nothing sits at an extreme. */
     { id: 'blackout', name: 'Blackout', section: 'tuff',
-      desc: 'Crushed blacks, contrast up hard, colour pulled back — with a dark pulse over the top.',
+      desc: 'Crushed blacks, contrast up hard, colour pulled back, with a dark pulse over the top.',
       /* The brightness pull is not decoration. Authored without it, the tile read as an ordinary
          daylight photo with slightly more contrast — "crushed blacks" cannot show on a picture that
          has barely any, and this filter has to say what it is at a glance. Looked at, at 380px. */
@@ -200,7 +200,7 @@ window.FM = window.FM || {};
                 e('vignette', { amount: 0.5, size: 30 }),
                 e('flashdark', { amount: 0.35, speed: 9, soft: 0.35 })] },
     { id: 'coldsteel', name: 'Cold Steel', section: 'tuff',
-      desc: 'The cold night look — blue bias, desaturated, sharpened until it bites.',
+      desc: 'The cold night look: blue bias, desaturated, sharpened until it bites.',
       effects: [e('contrast', { amount: 1.22 }), e('saturate', { amount: 0.6 }),
                 e('colorbalance', { red: -18, green: -2, blue: 26 }),
                 e('unsharpmask', { amount: 1.1, radius: 2 }),
@@ -215,7 +215,7 @@ window.FM = window.FM || {};
                 e('vignette', { amount: 0.45, size: 32 }),
                 e('flashdark', { amount: 0.32, speed: 8, soft: 0.4 })] },
     { id: 'static', name: 'Static', section: 'tuff',
-      desc: 'Grain, split colour and hard contrast — dirty rather than nostalgic.',
+      desc: 'Grain, split colour and hard contrast, dirty rather than nostalgic.',
       /* 3px, not 5. A preview tile renders at tile size, so an aberration authored for a 1080p frame
          is proportionally enormous on it — at 5 the tile came out as rainbow smear rather than as a
          dirty picture, which sells the wrong filter. Measured the only way that counts: looked at. */
@@ -225,14 +225,14 @@ window.FM = window.FM || {};
                 e('vignette', { amount: 0.42, size: 34 }),
                 e('flashdark', { amount: 0.4, speed: 16, soft: 0.1 })] },
     { id: 'nightdrive', name: 'Nightdrive', section: 'tuff',
-      desc: 'Teal shadows, warm lights, bloom on every bright thing — headlights at 2am.',
+      desc: 'Teal shadows, warm lights, bloom on every bright thing: headlights at 2am.',
       effects: [e('contrast', { amount: 1.18 }), e('saturate', { amount: 1.05 }),
                 e('tealorange', { amount: 0.7 }),
                 e('lightglow', { amount: 0.55, radius: 16, threshold: 50 }),
                 e('vignette', { amount: 0.4, size: 34 }),
                 e('flashdark', { amount: 0.26, speed: 7, soft: 0.5 })] },
     { id: 'overdrive', name: 'Overdrive', section: 'tuff',
-      desc: 'Over-clarified and blooming — the look of an edit that has been pushed on purpose.',
+      desc: 'Over-clarified and blooming: the look of an edit that has been pushed on purpose.',
       effects: [e('brightness', { amount: 0.92 }), e('contrast', { amount: 1.26 }), e('saturate', { amount: 1.2 }),
                 e('unsharpmask', { amount: 1.8, radius: 2 }),
                 e('lightglow', { amount: 0.6, radius: 12, threshold: 60 }),
@@ -243,7 +243,7 @@ window.FM = window.FM || {};
        which is the other half of the TikTok look he described. Same `flashdark` pulse as its siblings,
        because that beat is what makes the section a section. */
     { id: 'whiteout', name: 'Whiteout', section: 'tuff',
-      desc: 'Blown highlights and a hard white bloom — the overexposed flash-photo edit.',
+      desc: 'Blown highlights and a hard white bloom: the overexposed flash-photo edit.',
       effects: [e('brightness', { amount: 1.16 }), e('contrast', { amount: 1.34 }), e('saturate', { amount: 0.68 }),
                 e('highlightsshadows', { highlights: 30, shadows: -30 }),
                 e('lightglow', { amount: 0.7, radius: 18, threshold: 40 }),
@@ -251,11 +251,11 @@ window.FM = window.FM || {};
                 e('flashdark', { amount: 0.3, speed: 11, soft: 0.25 })] },
     // ---- Black & White ------------------------------------------------------------------------
     { id: 'silver', name: 'Silver', section: 'mono',
-      desc: 'A gentle black and white — full range, nothing crushed, a little lift in the shadows.',
+      desc: 'A gentle black and white: full range, nothing crushed, a little lift in the shadows.',
       effects: [e('grayscale', { amount: 1 }), e('contrast', { amount: 1.08 }),
                 e('highlightsshadows', { highlights: -8, shadows: 14 })] },
     { id: 'noir', name: 'Noir', section: 'mono',
-      desc: 'Hard black and white — deep shadows, bright highlights and a heavy corner fall-off.',
+      desc: 'Hard black and white: deep shadows, bright highlights and a heavy corner fall-off.',
       effects: [e('grayscale', { amount: 1 }), e('contrast', { amount: 1.42 }),
                 e('highlightsshadows', { highlights: 12, shadows: -40 }),
                 e('vignette', { amount: 0.5, size: 30 })] },
@@ -273,15 +273,15 @@ window.FM = window.FM || {};
      * The test asserts mean brightness AND spread differ from every existing mono filter, not merely
      * that each one desaturates. */
     { id: 'platinum', name: 'Platinum', section: 'mono',
-      desc: 'Bright, airy black and white — open shadows and gentle contrast, like a platinum print.',
+      desc: 'Bright, airy black and white: open shadows and gentle contrast, like a platinum print.',
       effects: [e('grayscale', { amount: 1 }), e('brightness', { amount: 1.22 }), e('contrast', { amount: 0.95 }),
                 e('highlightsshadows', { highlights: -6, shadows: 42 })] },
     { id: 'ink', name: 'Ink', section: 'mono',
-      desc: 'Almost pure black and white — blacks crushed, highlights blown, barely any grey left.',
+      desc: 'Almost pure black and white: blacks crushed, highlights blown, barely any grey left.',
       effects: [e('grayscale', { amount: 1 }), e('contrast', { amount: 1.85 }),
                 e('highlightsshadows', { highlights: 28, shadows: -52 })] },
     { id: 'fog', name: 'Fog', section: 'mono',
-      desc: 'Flat, misty grey — lifted blacks and soft contrast, like an old scan left in the light.',
+      desc: 'Flat, misty grey: lifted blacks and soft contrast, like an old scan left in the light.',
       /* ⚠️ FOG SITS AT MID-GREY, PLATINUM SITS HIGH — and that separation is measured, not assumed.
          Authored first as "bright and flat", Fog landed at mean 121 against Platinum's 125: FOUR levels
          apart, two near-identical light looks under different names. That is the queue-563 Bell/Ding
@@ -292,23 +292,23 @@ window.FM = window.FM || {};
       effects: [e('grayscale', { amount: 1 }), e('contrast', { amount: 0.66 }), e('brightness', { amount: 0.99 }),
                 e('highlightsshadows', { highlights: -26, shadows: 26 })] },
     { id: 'newsprint', name: 'Newsprint', section: 'mono',
-      desc: 'Grey, grainy and slightly soft — a photograph that has been through a printing press.',
+      desc: 'Grey, grainy and slightly soft: a photograph that has been through a printing press.',
       effects: [e('grayscale', { amount: 1 }), e('contrast', { amount: 1.14 }),
                 e('brightness', { amount: 0.96 }),
                 e('filmgrain', { amount: 42, size: 2 })] },
     // ---- Punchy -------------------------------------------------------------------------------
     { id: 'poppy', name: 'Poppy', section: 'vivid',
-      desc: 'Saturation up, contrast up, everything a shade brighter — the straight-to-feed look.',
+      desc: 'Saturation up, contrast up, everything a shade brighter: the straight-to-feed look.',
       effects: [e('saturate', { amount: 1.45 }), e('contrast', { amount: 1.14 }),
                 e('brightness', { amount: 1.04 }),
                 e('highlightsshadows', { highlights: -10, shadows: 10 })] },
     { id: 'candy', name: 'Candy', section: 'vivid',
-      desc: 'Bright and cool-leaning, with the highlights glowing — sweet rather than cinematic.',
+      desc: 'Bright and cool-leaning, with the highlights glowing, sweet rather than cinematic.',
       effects: [e('saturate', { amount: 1.35 }), e('brightness', { amount: 1.08 }),
                 e('temperature', { amount: -14, tint: 8 }),
                 e('lightglow', { amount: 0.35, radius: 12, threshold: 62 })] },
     { id: 'sunbaked', name: 'Sunbaked', section: 'vivid',
-      desc: 'Warm, strong and a little hazy — midday sun with the colour pushed.',
+      desc: 'Warm, strong and a little hazy: midday sun with the colour pushed.',
       effects: [e('saturate', { amount: 1.3 }), e('contrast', { amount: 1.16 }),
                 e('temperature', { amount: 24, tint: -4 }),
                 e('lightglow', { amount: 0.4, radius: 14, threshold: 55 }),
@@ -341,7 +341,7 @@ window.FM = window.FM || {};
      *   Copperplate — the only filter in the set built on DUOTONE. Nothing else maps tone to two
      *                 colours, so no split-tone look was reachable at all. */
     { id: 'midnight', name: 'Midnight', section: 'tuff',
-      desc: 'Deep and cold — the picture pulled down into the dark with the colour drained out of it.',
+      desc: 'Deep and cold: the picture pulled down into the dark with the colour drained out of it.',
       /* ⚠️ THE FLASH IS NOT OPTIONAL IN TUFF — his words when he asked for the section: the looks
          "should also come with flicker or flash". The suite enforces it, and caught this one missing. */
       effects: [e('brightness', { amount: 0.72 }), e('contrast', { amount: 1.26 }),
@@ -350,7 +350,7 @@ window.FM = window.FM || {};
                 e('vignette', { amount: 0.55, size: 26 }),
                 e('flashdark', { amount: 0.32, speed: 9, soft: 0.28 })] },
     { id: 'ultraviolet', name: 'Ultraviolet', section: 'vivid',
-      desc: 'Colour pushed past believable and swung cold — club lighting rather than daylight.',
+      desc: 'Colour pushed past believable and swung cold: club lighting rather than daylight.',
       /* ⚠️ MEASURED AND MOVED. At saturate 1.95 / hue -28 it landed 8.9 from Neon Night — closer than
          any two looks in this set should be. Pushed harder on both axes and brightened, which is the
          direction that separates a club-light look from a neon-night one rather than deepening it. */
@@ -361,11 +361,11 @@ window.FM = window.FM || {};
                 e('temperature', { amount: -30, tint: 26 }),
                 e('lightglow', { amount: 0.34, radius: 14, threshold: 56 })] },
     { id: 'tropic', name: 'Tropic', section: 'vivid',
-      desc: 'Greens and blues pushed hard, warm skin kept — holiday water and foliage.',
+      desc: 'Greens and blues pushed hard, warm skin kept: holiday water and foliage.',
       effects: [e('saturate', { amount: 1.22 }), e('contrast', { amount: 1.06 }), e('vibrance', { amount: 2.4, skin: 45 }),
                 e('temperature', { amount: -8, tint: -14 }), e('highlightsshadows', { highlights: -12, shadows: 14 })] },
     { id: 'popsicle', name: 'Popsicle', section: 'vivid',
-      desc: 'Bright, cool and pink in the highlights — a sweet-shop palette rather than a sunny one.',
+      desc: 'Bright, cool and pink in the highlights: a sweet-shop palette rather than a sunny one.',
       effects: [e('saturate', { amount: 1.3 }), e('brightness', { amount: 1.06 }), e('colorbalance', { red: 12, green: -8, blue: 20 }),
                 e('tint', { amount: 0.22, range: 3, color: '#ff66cc' })] },
     { id: 'hivis', name: 'Hi-Vis', section: 'vivid',
@@ -373,12 +373,12 @@ window.FM = window.FM || {};
       effects: [e('contrast', { amount: 1.1 }), e('saturate', { amount: 1.15 }), e('vibrance', { amount: 3.2, skin: 20 }),
                 e('levels', { inblack: 10, inwhite: 240 })] },
     { id: 'matte', name: 'Matte', section: 'cinematic',
-      desc: 'A flat print — blacks lifted, contrast pulled back, colour quietened without going grey.',
+      desc: 'A flat print: blacks lifted, contrast pulled back, colour quietened without going grey.',
       effects: [e('contrast', { amount: 0.8 }), e('saturate', { amount: 0.68 }),
                 e('brightness', { amount: 1.04 }),
                 e('highlightsshadows', { highlights: -18, shadows: 34 })] },
     { id: 'ember', name: 'Ember', section: 'glow',
-      desc: 'Dark and warm with the bright parts burning through — firelight, not daylight.',
+      desc: 'Dark and warm with the bright parts burning through: firelight, not daylight.',
       /* The CSS-filter effects (brightness / contrast / saturate) are listed FIRST because that is the
          order they RENDER in — the suite asserts the written list matches, so a reader is never shown a
          sequence the compositor does not follow. Authored with temperature second and it failed. */
@@ -387,14 +387,14 @@ window.FM = window.FM || {};
                 e('lightglow', { amount: 0.8, radius: 22, threshold: 52 }),
                 e('vignette', { amount: 0.45, size: 30 })] },
     { id: 'halo', name: 'Halo', section: 'glow',
-      desc: 'The red-orange bleed film puts round bright lights, plus a soft wash — glow that reads as film.',
+      desc: 'The red-orange bleed film puts round bright lights, plus a soft wash: glow that reads as film.',
       effects: [e('halation', { amount: 1.85, threshold: 0.42, tightness: 0.3, spread: 13 }), e('softglow', { amount: 0.42, radius: 160, threshold: 40 })] },
     { id: 'moonbeam', name: 'Moonbeam', section: 'glow',
-      desc: 'Cool, quiet and softly blooming — moonlight rather than lamplight.',
+      desc: 'Cool, quiet and softly blooming: moonlight rather than lamplight.',
       effects: [e('brightness', { amount: 1.02 }), e('saturate', { amount: 0.85 }), e('temperature', { amount: -28, tint: 4 }),
                 e('lightglow', { amount: 0.5, radius: 22, threshold: 55 }), e('vignette', { amount: 0.3, size: 40 })] },
     { id: 'copperplate', name: 'Copperplate', section: 'retro',
-      desc: 'Two-tone, like an old copper print — shadows in deep blue, highlights in warm metal.',
+      desc: 'Two-tone, like an old copper print: shadows in deep blue, highlights in warm metal.',
       /* ⚠️ MEASURED AND MOVED, and this is the one the discipline caught. At amount 0.92 with those two
          tones it landed 4.3 from Old Film — a near-duplicate wearing a different name, which is exactly
          the failure queue 579 documents. The two tones are further apart now and the contrast harder,
@@ -404,16 +404,16 @@ window.FM = window.FM || {};
                 e('highlightsshadows', { highlights: 16, shadows: -18 }),
                 e('filmgrain', { amount: 14, size: 2 })] },
     { id: 'polaroid', name: 'Polaroid', section: 'retro',
-      desc: 'Lifted blacks, a warm-green cast and soft corners — the instant print, a few years on.',
+      desc: 'Lifted blacks, a warm-green cast and soft corners: the instant print, a few years on.',
       effects: [e('brightness', { amount: 1.03 }), e('contrast', { amount: 0.94 }), e('faded', { amount: 0.7, lift: 30, desat: 20, tone: 120 }),
                 e('temperature', { amount: 22, tint: 6 }), e('colorbalance', { red: 0, green: 6, blue: -14 }),
                 e('vignette', { amount: 0.45, size: 30 }), e('filmgrain', { amount: 18, size: 2 })] },
     { id: 'kodachrome', name: 'Kodachrome', section: 'retro',
-      desc: 'Deep reds, clean blues and a little extra contrast — the slide film everyone remembers.',
+      desc: 'Deep reds, clean blues and a little extra contrast: the slide film everyone remembers.',
       effects: [e('saturate', { amount: 1.28 }), e('contrast', { amount: 1.14 }), e('colorbalance', { red: 20, green: -4, blue: -12 }),
                 e('temperature', { amount: 14 }), e('levels', { inblack: 12, inwhite: 244, gamma: 0.94 }), e('filmgrain', { amount: 12, size: 1.5 })] },
     { id: 'technicolor', name: 'Technicolor', section: 'retro',
-      desc: 'Three-strip colour — saturated to the point of painted, reds and cyans leading.',
+      desc: 'Three-strip colour: saturated to the point of painted, reds and cyans leading.',
       effects: [e('saturate', { amount: 1.45 }), e('contrast', { amount: 1.15 }), e('vibrance', { amount: 1.8 }),
                 e('colorbalance', { red: 10, green: -6, blue: 6 }), e('highlightsshadows', { highlights: -8, shadows: 6 })] },
     // ---- added 1 Sep (queue 690: "adding more filters") -------------------------------------
@@ -422,18 +422,18 @@ window.FM = window.FM || {};
        past 40 and Glitch's slices past 60. That is the honest argument for v14.81's raise: it did
        not just lengthen sliders, it made looks reachable that were not. */
     { id: 'blueprint', name: 'Blueprint', section: 'stylised',
-      desc: 'Drafting paper — the picture reduced to pale line work on deep blue.',
+      desc: 'Drafting paper: the picture reduced to pale line work on deep blue.',
       effects: [e('grayscale', { amount: 1 }), e('contrast', { amount: 1.35 }),
                 e('edge', { amount: 9, threshold: 6 }),
                 e('duotone', { amount: 1, color: '#0a2a6b', color2: '#e6efff' })] },
     { id: 'riso', name: 'Risograph', section: 'stylised',
-      desc: 'Two-ink zine printing — coarse dots in pink and blue, slightly off-register.',
+      desc: 'Two-ink zine printing: coarse dots in pink and blue, slightly off-register.',
       effects: [e('contrast', { amount: 1.18 }), e('saturate', { amount: 0.6 }),
                 e('halftone', { size: 40 }),
                 e('duotone', { amount: 0.88, color: '#1b2f8f', color2: '#ff5aa8' }),
                 e('filmgrain', { amount: 16, size: 2 })] },
     { id: 'infrared', name: 'Infrared', section: 'stylised',
-      desc: 'False-colour film — foliage burns red, skin goes waxy, the sky drops away behind it.',
+      desc: 'False-colour film: foliage burns red, skin goes waxy, the sky drops away behind it.',
       /* ⚠️ REWORKED BEFORE IT SHIPPED. The first version was a hue rotation and rendered as a mild
          purple wash — nothing anyone would call infrared. Real IR film is a CHANNEL response, not a
          hue spin: it is the red record that blows out. Driving colorbalance hard does that; the hue
@@ -443,7 +443,7 @@ window.FM = window.FM || {};
                 e('highlightsshadows', { highlights: -18, shadows: 14 }),
                 e('vignette', { amount: 0.32, size: 38 })] },
     { id: 'xerox', name: 'Photocopy', section: 'mono',
-      desc: 'Run through the office copier one time too many — crushed to dots and toner.',
+      desc: 'Run through the office copier one time too many: crushed to dots and toner.',
       /* ⚠️ EXPOSURE RAISED FROM 1.08 TO 1.4, and queue 675 is why. At 1.08 it settled at a mid grey and
          measured 9.5 from Copperplate — both are near-colourless, so LUMA is the only axis separating
          them, and a mid grey is where every monochrome look ends up. It is also wrong about photocopies:
@@ -463,7 +463,7 @@ window.FM = window.FM || {};
       effects: [e('contrast', { amount: 1.35 }), e('saturate', { amount: 3 }),   // 3 is the Saturation ceiling; 3.5 was dropped by validation
                 e('hue', { deg: 52 }), e('posterize', { levels: 4, mix: 1, channels: 0 })] },
     { id: 'moonlight', name: 'Moonlight', section: 'cinematic',
-      desc: 'Day for night — the colour drained out and what is left tinted the colour of moonlight.',
+      desc: 'Day for night: the colour drained out and what is left tinted the colour of moonlight.',
       /* ⚠️ REWORKED BEFORE IT SHIPPED. Dimming and cooling alone (brightness .86, temperature -36)
          rendered as daylight with a blue cast, which is the thing day-for-night is supposed to avoid.
          What sells it is DRAINING THE COLOUR and then tinting what is left, so a duotone at partial
@@ -474,7 +474,7 @@ window.FM = window.FM || {};
                 e('duotone', { amount: 0.55, color: '#060d24', color2: '#9fc4ff' }),
                 e('vignette', { amount: 0.5, size: 32 })] },
     { id: 'lowkey', name: 'Low Key', section: 'cinematic',
-      desc: 'Lit for the dark — most of the frame sinks away and what is left is warm and hard-edged.',
+      desc: 'Lit for the dark: most of the frame sinks away and what is left is warm and hard-edged.',
       /* ⚠️ THIS WAS "KODACHROME" AND THE NAME IS THE THING THAT CHANGED, not just the numbers.
          Queue 675's duplicate check refused it twice: the first version measured 9.4 from the existing
          Ultraviolet and my correction made it WORSE at 2.8, because I was guessing at a metric I had not
@@ -490,7 +490,7 @@ window.FM = window.FM || {};
                 e('saturate', { amount: 1.05 }), e('temperature', { amount: 14, tint: 4 }),
                 e('highlightsshadows', { highlights: -20, shadows: -18 })] },
     { id: 'arctic', name: 'Arctic', section: 'cinematic',
-      desc: 'Cold and pale with the blacks lifted — snow light, thin air.',
+      desc: 'Cold and pale with the blacks lifted: snow light, thin air.',
       effects: [e('contrast', { amount: 1.04 }), e('saturate', { amount: 0.9 }), e('temperature', { amount: -34, tint: 6 }),
                 e('faded', { amount: 0.35, lift: 14, desat: 0, tone: 100 }), e('levels', { inblack: 0, inwhite: 240 })] },
     { id: 'desert', name: 'Desert', section: 'cinematic',
@@ -498,7 +498,7 @@ window.FM = window.FM || {};
       effects: [e('saturate', { amount: 1.05 }), e('contrast', { amount: 1.08 }), e('temperature', { amount: 30, tint: -8 }),
                 e('tealorange', { amount: 0.4, pivot: 55 }), e('highlightsshadows', { highlights: -20, shadows: 10 }), e('filmgrain', { amount: 10, size: 2 })] },
     { id: 'datamosh', name: 'Datamosh', section: 'tuff',
-      desc: 'The file giving up — colour torn into big blocks and the frame slipping sideways.',
+      desc: 'The file giving up: colour torn into big blocks and the frame slipping sideways.',
       effects: [e('contrast', { amount: 1.1 }), e('saturate', { amount: 1.25 }),
                 e('compresscrunch', { quality: 0.08, blocksize: 90, chromablock: 180, ringing: 0.7, fry: 0.6 }),
                 e('glitch', { amount: 0.34, bands: 90, split: 5 }),
@@ -520,7 +520,7 @@ window.FM = window.FM || {};
      * Names checked against the 56, every effect label, #912's ten (fm912-filters) and the #954 list. "Game Boy" is Nintendo's
      * trade mark, so the backlog's first look is Handheld. Each one's photograph is in js/fx-thumbs.js FILTER_SUBJECT. */
     { id: 'handheld', name: 'Handheld', section: 'stylised',
-      desc: 'An old handheld game screen — four shades of green and chunky pixels.',
+      desc: 'An old handheld game screen: four shades of green and chunky pixels.',
       /* MOVED (new-prep): the backlog's grayscale + contrast 1.15 put a mid grey on the DARK green, 3.2 from Cold Steel. Palette
          Map picks the NEAREST colour, so a Levels gamma lift puts the mid-tones on the light green, which is what those screens
          looked like, while the darks keep their two greens. */
@@ -539,7 +539,7 @@ window.FM = window.FM || {};
                 e('temperature', { amount: 8 }),
                 e('levels', { inwhite: 245, outblack: 22 })] },
     { id: 'autumn', name: 'Autumn', section: 'cinematic',
-      desc: 'Greens turned to orange and gold — the same place in autumn.',
+      desc: 'Greens turned to orange and gold: the same place in autumn.',
       /* MOVED (new-prep): the Green and Yellow bands cannot touch #675's orange-red frame, so the draft measured as its grade
          alone, 3.2 from Desert. An Orange band is the third leaf colour and moves it clear; both leaf bands are widened to 1.5
          so each changes queue 858's fixture by more than a trace. */
@@ -550,7 +550,7 @@ window.FM = window.FM || {};
                 e('temperature', { amount: 20, tint: 6 }),
                 e('vignette', { amount: 0.25, size: 44 })] },
     { id: 'greencode', name: 'Green Code', section: 'cinematic',
-      desc: 'Dark, green and drained of colour — the hacker-movie grade.',
+      desc: 'Dark, green and drained of colour: the hacker-movie grade.',
       // MOVED (new-prep): the draft sat 8.5 from VHS Tape; darker and more drained is the film's look anyway
       effects: [e('brightness', { amount: 0.78 }), e('contrast', { amount: 1.3 }), e('saturate', { amount: 0.5 }),
                 e('colorbalance', { red: -24, green: 22, blue: -16, range: 2 }),
@@ -563,7 +563,7 @@ window.FM = window.FM || {};
       effects: [e('contrast', { amount: 1.05 }), e('saturate', { amount: 1.2 }),
                 e('gradientoverlay', { shape: 0, angle: 90, blend: 1, mid: 0.5, amount: 0.75, color: '#a0672e', color2: '#ffffff' })] },
     { id: 'solarised', name: 'Solarised', section: 'mono',
-      desc: 'Black and white with the bright parts flipped to dark — the darkroom accident photographers turned into a look.',
+      desc: 'Black and white with the bright parts flipped to dark: the darkroom accident photographers turned into a look.',
       /* MOVED (new-prep): at the backlog's threshold .55 the grey never flipped and it measured as plain black and white, 3.5
          from Newsprint. A lower threshold flips more of the picture — the stronger version — and lands it in the one gap the
          mono set has: 11.5 from Photocopy, 12 from Platinum. */
@@ -577,7 +577,7 @@ window.FM = window.FM || {};
                 e('hextiles', { size: 24 }),
                 e('edge', { amount: 4, polarity: 1, blend: 1, mix: 90, threshold: 8 })] },
     { id: 'ledwall', name: 'LED Wall', section: 'glow',
-      desc: 'Shown on a giant stadium screen — square lights with dark gaps, glowing.',
+      desc: 'Shown on a giant stadium screen: square lights with dark gaps, glowing.',
       // MOVED (new-prep): bloom keyed at 45% filled the gaps (6.4 from Ember); at 65% only the bright lights bloom
       effects: [e('brightness', { amount: 1.15 }), e('contrast', { amount: 1.12 }), e('saturate', { amount: 1.5 }),
                 e('mosaic', { size: 10, sample: 1 }),
@@ -591,7 +591,7 @@ window.FM = window.FM || {};
                 e('softglow', { amount: 0.3, radius: 80, threshold: 55 }),
                 e('faded', { amount: 0.35, lift: 18, desat: 10 })] },
     { id: 'darkroom', name: 'Darkroom', section: 'tuff',
-      desc: 'Everything in deep red, like a photo developing under the safelight — with the dark pulse.',
+      desc: 'Everything in deep red, like a photo developing under the safelight, with the dark pulse.',
       effects: [e('grayscale', { amount: 1 }), e('contrast', { amount: 1.35 }), e('brightness', { amount: 0.9 }),
                 e('duotone', { amount: 1, color: '#080000', color2: '#ff3a22' }),
                 e('vignette', { amount: 0.5, size: 30 }),
@@ -624,7 +624,7 @@ window.FM = window.FM || {};
      * Code), so the '912' tests hold these ten apart from every filter there is now, B8's twelve included, on real
      * photographs. Each lands at the END of its section's row, in declaration order. */
     { id: 'sepia', name: 'Sepia', section: 'retro',
-      desc: 'Warm brown monotone — an old family photograph, faded and grained at the edges.',
+      desc: 'Warm brown monotone: an old family photograph, faded and grained at the edges.',
       /* Retro, not Black / White: the mono section's test caps colour spread at 4, and brown IS the look. Not the Sepia
          EFFECT either, which is one ctx.filter sepia(): this is the whole old-print look built on it, the way the Faded Film
          filter is built on the Faded Film effect. */
@@ -632,7 +632,7 @@ window.FM = window.FM || {};
                 e('faded', { amount: 0.35, lift: 16, desat: 0, tone: 150 }),
                 e('vignette', { amount: 0.42, size: 34 }), e('filmgrain', { amount: 22, size: 2 })] },
     { id: 'digicam', name: 'Digicam', section: 'retro',
-      desc: 'A 2000s pocket camera — cool and a touch magenta, over-sharpened, highlights clipping into a hard glow.',
+      desc: 'A 2000s pocket camera: cool and a touch magenta, over-sharpened, highlights clipping into a hard glow.',
       /* Square grain (shape 0) on purpose: a CCD's noise is per-pixel, not a round silver grain.
          Glow threshold 88, not the audit's 78: rendered on a 1080 frame, 78 caught the whole sky around a sunset
          sun and drew it as a pale hard-edged OCTAGON — read as a bug, not a look. At 88 only the clipped core glows. */
@@ -645,7 +645,7 @@ window.FM = window.FM || {};
     /* "Portrait Film", not "Portra": Portra is a live Kodak product name. It is the look people ask
        for by that name, so the name is his call — the recipe does not change either way. */
     { id: 'portra', name: 'Portrait Film', section: 'retro',
-      desc: 'Soft, warm portrait film — gentle contrast, creamy highlights, cool-green shadows kept quiet.',
+      desc: 'Soft, warm portrait film: gentle contrast, creamy highlights, cool-green shadows kept quiet.',
       // Two colorbalance passes split by brightness: warm into the Lights (range 3), cool-green into the Darks (1).
       effects: [e('contrast', { amount: 0.88 }), e('saturate', { amount: 0.86 }),
                 e('temperature', { amount: 22, tint: 5 }),
@@ -654,7 +654,7 @@ window.FM = window.FM || {};
                 e('colorbalance', { red: -8, green: 4, blue: 8, range: 1 }),
                 e('filmgrain', { amount: 14, size: 1.5 })] },
     { id: 'moody', name: 'Moody', section: 'cinematic',
-      desc: 'Dark and muted, leaning green — greens sink to olive-teal, shadows cool, highlights warm and held down.',
+      desc: 'Dark and muted, leaning green: greens sink to olive-teal, shadows cool, highlights warm and held down.',
       /* band 3 is Green in HSL Bands: turned toward teal, drained and darkened. Green Code (#966 B8) is the other green look in
          Cinematic and works the opposite way: it casts the whole picture green in the Mids, where this leaves every colour but
          the greens alone and splits the tones cool (Darks) and warm (Lights). The '912' render test holds them apart. */
@@ -665,7 +665,7 @@ window.FM = window.FM || {};
                 e('highlightsshadows', { highlights: -24, shadows: -6 }),
                 e('vignette', { amount: 0.38, size: 34 })] },
     { id: 'cyberpunk', name: 'Cyberpunk', section: 'cinematic',
-      desc: 'Oranges turned hot pink, shadows pushed teal, the lights glowing — a neon city grade.',
+      desc: 'Oranges turned hot pink, shadows pushed teal, the lights glowing: a neon city grade.',
       /* ⚠️ REWORKED BEFORE HE SAW IT. The audit's version was a colorbalance split alone (teal darks, magenta
          lights), and rendered on six photographs beside Teal & Orange it was the same picture on four of them:
          the lights in a real photo are ORANGE, and a magenta push on orange lands back on orange-red. What sells
@@ -678,21 +678,21 @@ window.FM = window.FM || {};
                 e('colorbalance', { red: 30, green: -40, blue: 40, range: 3 }),
                 e('lightglow', { amount: 0.5, radius: 14, threshold: 58 })] },
     { id: 'tungsten', name: 'Tungsten', section: 'glow',
-      desc: 'Night film balanced for lamplight — everything cool, with a red halo around every bright light.',
+      desc: 'Night film balanced for lamplight: everything cool, with a red halo around every bright light.',
       effects: [e('contrast', { amount: 1.12 }), e('saturate', { amount: 0.92 }),
                 e('temperature', { amount: -42, tint: -6 }),
                 e('colorbalance', { red: -14, green: 6, blue: 16, range: 1 }),
                 e('halation', { amount: 1.8, threshold: 0.45, tightness: 0.35, spread: 10 }),
                 e('filmgrain', { amount: 24, size: 2 })] },
     { id: 'airy', name: 'Airy', section: 'glow',
-      desc: 'Bright and clean — lifted, soft and a little pastel, light pouring through rather than blooming.',
+      desc: 'Bright and clean: lifted, soft and a little pastel, light pouring through rather than blooming.',
       // inblack is SET to 0: Levels defaults to 14, which would crush the very blacks this lifts.
       effects: [e('brightness', { amount: 1.14 }), e('contrast', { amount: 0.86 }), e('saturate', { amount: 0.85 }),
                 e('temperature', { amount: 6, tint: 2 }),
                 e('highlightsshadows', { highlights: -20, shadows: 30 }),
                 e('levels', { inblack: 0, inwhite: 245, outblack: 18 })] },
     { id: 'splash', name: 'Colour Splash', section: 'vivid',
-      desc: 'Everything black and white except the reds — the one colour left, pushed so it pops.',
+      desc: 'Everything black and white except the reds: the one colour left, pushed so it pops.',
       /* The kept colour is Spot Colour's own swatch, so it can be changed inside the filter.
          Punchy, not Stylised (where the branch had it): Stylised has no photograph left for a fifteenth tile (head of this
          block), and a colour pushed until it pops is the Punchy idea. Not Black / White: the red it keeps fails the mono cap. */
@@ -700,7 +700,7 @@ window.FM = window.FM || {};
                 e('spotcolor', { tolerance: 0.14, desat: 100, boost: 160, color: '#e03131' }),
                 e('vignette', { amount: 0.3, size: 40 })] },
     { id: 'cyanotype', name: 'Cyanotype', section: 'retro',
-      desc: 'The old blueprint photo process — the whole picture printed in Prussian blue on white paper.',
+      desc: 'The old blueprint photo process: the whole picture printed in Prussian blue on white paper.',
       /* Continuous tone, unlike Blueprint's line work, and a POSITIVE, unlike X-Ray's blue-white negative (#966 B8).
          Retro, beside Copperplate, the other two-tone print — not Stylised, which has no photograph left (head of this
          block), and not Black / White, because a blue monotone fails the mono section's colour-spread cap. */
@@ -708,7 +708,7 @@ window.FM = window.FM || {};
                 e('duotone', { amount: 1, color: '#0b2a66', color2: '#eef3f5' }),
                 e('filmgrain', { amount: 12, size: 2 })] },
     { id: 'hdr', name: 'HDR', section: 'vivid',
-      desc: 'Shadows opened, highlights held and every edge crisp — the phone-HDR look pushed a step further.',
+      desc: 'Shadows opened, highlights held and every edge crisp: the phone-HDR look pushed a step further.',
       /* unsharpmask BEFORE highlightsshadows: the other way round, a clipped sun sharpens per channel
          against orange sky and turns BLUE. Measured on sunpath at 320px, mean of the 53 sun-core pixels:
          this order (201,202,206); swapped (193,196,245). */

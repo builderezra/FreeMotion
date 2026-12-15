@@ -2471,7 +2471,7 @@ window.FM = window.FM || {};
       liveCtx = FM.audioCtx ? FM.audioCtx() : (liveCtx && liveCtx.state !== 'closed' ? liveCtx : new AC());
     } catch (e) {
       if (FM.reportError) FM.reportError('starting audio for a sound effect', e);   // queue 674
-      if (FM.toast) FM.toast('Could not start audio \u2014 the details are in Settings \u2192 Last error \u2192 Copy', 6000);
+      if (FM.toast) FM.toast('Could not start audio. The details are in Settings \u2192 Last error \u2192 Copy', 6000);
       return Promise.resolve(false);
     }
     const me = { def: def, src: null };
@@ -2483,7 +2483,7 @@ window.FM = window.FM || {};
       /* SAID, NOT SWALLOWED. A preview that fails silently is indistinguishable from one that works
          on a muted phone, which is exactly how this lasted. */
       if (FM.reportError) FM.reportError('playing the sound effect ' + def.name, e);   // queue 674
-      if (FM.toast) FM.toast('Could not play ' + def.name + ' \u2014 the details are in Settings \u2192 Last error \u2192 Copy', 6000);
+      if (FM.toast) FM.toast('Could not play ' + def.name + '. The details are in Settings \u2192 Last error \u2192 Copy', 6000);
       return false;
     };
     const go = (buf) => {
@@ -2842,7 +2842,7 @@ window.FM = window.FM || {};
       const star = el('button', 'sfx-star' + (isFav(def.id) ? ' on' : ''), '★');
       star.type = 'button';
       star.dataset.sfxid = def.id;
-      star.title = isFav(def.id) ? 'Remove from favourites' : 'Favourite — starred sounds sit at the top';
+      star.title = isFav(def.id) ? 'Remove from favourites' : 'Favourite: starred sounds sit at the top';
       star.setAttribute('aria-pressed', isFav(def.id) ? 'true' : 'false');
       star.addEventListener('click', (e) => {
         e.stopPropagation();          // starring is not hearing

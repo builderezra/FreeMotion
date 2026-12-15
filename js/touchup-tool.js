@@ -83,6 +83,7 @@ window.FM = window.FM || {};
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, r.width, r.height);
     const bx = box.x / 100 * r.width, by = box.y / 100 * r.height, bw = box.w / 100 * r.width, bh = box.h / 100 * r.height;
+    if (tuLook(g, r, bx, by, bw, bh, ov, an)) return;   // #1255 TL2: TU2's drawing (below)
     // dim everything, then punch a hole where the box is
     g.fillStyle = 'rgba(6,9,14,.62)'; g.fillRect(0, 0, r.width, r.height);
     const turned = ov || an !== 0;   /* Box at 0° keeps the two rect calls it always made */
@@ -162,6 +163,7 @@ window.FM = window.FM || {};
   function cancel() {
     const a = active; teardown();
     if (a) { KEYS.forEach(k => { a.fx.params[k] = a.snap[k]; }); }   // restore static AND animated containers as snapshotted
+    if (a && a.nSnap) tuRestore(a);   // #1255 TL2: the row's Shape and the card's Angle put back as well
     FM.requestRender();
     if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();   // drop any auto-keyed dots the drag inserted
     if (FM.inspector) FM.inspector.refresh();
@@ -174,6 +176,7 @@ window.FM = window.FM || {};
     window.removeEventListener('pointercancel', onUp, true);
     if (overlay && overlay.parentElement) overlay.parentElement.removeChild(overlay); overlay = null;
     if (bar && bar.parentElement) bar.parentElement.removeChild(bar); bar = null;
+    if (FM.toolRow) FM.toolRow.close('touchup');   // #1255 TL2: the row or card that stood in for the bar
   }
 
   FM.touchupTool = {
@@ -207,7 +210,152 @@ window.FM = window.FM || {};
       bar.querySelector('.cb-done').addEventListener('click', done);
       if (seeded) writeBox();   // only push the seed back — opening then Done must not touch clean params
       tick();       // keeps the overlay anchored + self-closes if layer/effect/project vanishes
+      if (active) tuRow(l);   // #1255 TL2: under the new look the bar's buttons stand in the add row's place (a phone) or on the card (a computer)
     },
     close() { if (active) cancel(); },
   };
+
+  /* ═══ #1255 TL2: TU2, THE TOUCH-UP BOX IN THE ADD ROW (his word, 24 Nov about 13:39: "tu2"; boards editor2/TU2-dark-phone and
+     TU-REC-{light-phone,dark-desk,light-desk}). Under the new look, in the Full editor (FM.toolRow, js/motion-path.js):
+     . A PHONE: Box or Oval, then Cancel and Done, in the add row's place.
+     . A COMPUTER: the card's head (Touch-up, the layer's name, Cancel and Done), then Shape (Box or Oval), the region as four drag
+       values (X, Y, Width and Height, in percent of the frame, the app's one ruler) and Angle (its value, typed or dragged).
+     Shape and Angle are the effect's own; Cancel puts them back with the box (cancel above). Cancel and Done press the bar's own.
+     On the picture: the frame outside the region dimmed, the region's edge paper ink on a dark halo, paper squares at its corners and
+     paper pills at its sides, the same in Dark and Light. ---- */
+  const TU = { seg: null, vals: null, ang: null };
+  function tuRR(g, x, y, w, h, rad) {
+    g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad);
+    g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath();
+  }
+  function tuLook(g, r, bx, by, bw, bh, ov, an) {
+    if (!(FM.toolRow && FM.toolRow.on())) return false;
+    const T = FM.toolRow;
+    const region = () => { g.beginPath(); g.save(); g.translate(bx + bw / 2, by + bh / 2); g.rotate(an * Math.PI / 180); if (ov) g.ellipse(0, 0, bw / 2, bh / 2, 0, 0, 2 * Math.PI); else g.rect(-bw / 2, -bh / 2, bw, bh); g.restore(); };
+    g.fillStyle = 'rgba(8,7,6,.56)'; g.fillRect(0, 0, r.width, r.height);
+    g.save(); g.globalCompositeOperation = 'destination-out'; region(); g.fill(); g.restore();
+    g.lineJoin = 'miter';
+    region(); g.strokeStyle = T.halo; g.lineWidth = 3.5; g.stroke();
+    region(); g.strokeStyle = T.paper; g.lineWidth = 1.5; g.stroke();
+    HANDLES.forEach(h => {
+      const x = bx + h[1] * bw, y = by + h[2] * bh, corner = h[0].length === 2, across = h[0] === 'n' || h[0] === 's';
+      const w = corner ? 10 : across ? 16 : 5, hh = corner ? 10 : across ? 5 : 16;
+      g.beginPath(); tuRR(g, x - w / 2, y - hh / 2, w, hh, 2.5);
+      g.fillStyle = T.paper; g.fill(); g.strokeStyle = T.halo; g.lineWidth = 1; g.stroke();
+    });
+    return true;
+  }
+  function tuShape() { const p = active && active.fx.params; return p && p.shape != null ? (Math.round(FM.evalProp(p.shape, FM.time)) | 0) : 0; }
+  function tuAngle() { const p = active && active.fx.params; let a = p && p.angle != null ? +FM.evalProp(p.angle, FM.time) : 0; if (!isFinite(a)) a = 0; return a; }
+  function tuSetParam(k, v) {   // the effect's own Shape or Angle: an animated one keys at the playhead, as every editor does
+    if (!active) return;
+    const p = active.fx.params;
+    if (FM.isAnimated(p[k])) FM.setProp(p, k, v, FM.time); else p[k] = v;
+    FM.requestRender();
+  }
+  function tuRestore(a) {
+    const p = a.fx.params, s = a.nSnap;
+    ['shape', 'angle'].forEach(k => { if (s.had[k]) p[k] = s[k]; else delete p[k]; });
+  }
+  function tuPut(k, v) {   // one of the four values dragged on the card: the box moves or sizes as a drag on the picture does
+    if (!active || !box) return;
+    if (k === 'x') box.x = clamp(v, 0, 100 - box.w);
+    else if (k === 'y') box.y = clamp(v, 0, 100 - box.h);
+    else if (k === 'w') box.w = clamp(v, MIN, 100 - box.x);
+    else box.h = clamp(v, MIN, 100 - box.y);
+    writeBox();
+  }
+  function tuPress(sel) { return () => { const b = bar && bar.querySelector(sel); if (b) b.click(); }; }
+  function tuSeg() {
+    const seg = document.createElement('div');
+    seg.className = 'n-seg'; seg.setAttribute('role', 'group'); seg.setAttribute('aria-label', 'Shape');
+    [[0, 'Box', 'box'], [1, 'Oval', 'oval']].forEach(o => {
+      const b = FM.toolRow.btn('tb', o[1], o[2], () => { tuSetParam('shape', o[0]); tuSync(); });
+      b.className = 'n-sg'; b.dataset.v = String(o[0]);
+      seg.appendChild(b);
+    });
+    return seg;
+  }
+  function tuRow(l) {
+    TU.seg = null; TU.vals = null; TU.ang = null;
+    if (!(FM.toolRow && FM.toolRow.on()) || !active) return;
+    const T = FM.toolRow, p = active.fx.params;
+    active.nSnap = { shape: cp(p.shape), angle: cp(p.angle), had: { shape: 'shape' in p, angle: 'angle' in p } };
+    T.open('touchup', {
+      build: (host, phone) => {
+        TU.seg = tuSeg(); TU.vals = null; TU.ang = null;
+        const cancelB = T.btn('q', 'Cancel', null, tuPress('.cb-cancel')), doneB = T.btn('dn', 'Done', 'done', tuPress('.cb-done'));
+        if (phone) {
+          const sp = document.createElement('span'); sp.className = 'n-sp';
+          host.append(TU.seg, sp, cancelB, doneB);
+          tuSync();
+          return;
+        }
+        T.head(host, l ? (l.name || '') : '', [cancelB, doneB]);
+        const fr = document.createElement('div'), lb = document.createElement('span');
+        fr.className = 'n-frow'; lb.className = 'n-lb'; lb.textContent = 'Shape';
+        fr.append(lb, TU.seg); host.appendChild(fr);
+        if (FM._tickStrip) {
+          const four = document.createElement('div'); four.className = 'n-xy4';
+          TU.vals = [['x', 'X', 0], ['y', 'Y', 0], ['w', 'Width', MIN], ['h', 'Height', MIN]].map(d => {
+            const c = document.createElement('div'), cl = document.createElement('span'), num = document.createElement('span');
+            c.className = 'n-xyc'; cl.className = 'n-lb'; cl.textContent = d[1]; num.className = 'n-num';
+            const strip = FM._tickStrip({ min: d[2], max: 100, step: 0.5, unit: '%', dflt: null, read: () => box[d[0]], apply: v => tuPut(d[0], v), release: () => {} });
+            strip.setAttribute('role', 'slider'); strip.setAttribute('aria-label', d[1]);
+            strip.appendChild(num);
+            c.append(cl, strip); four.appendChild(c);
+            return { k: d[0], strip: strip, num: num, shown: '' };
+          });
+          host.appendChild(four);
+          const vr = document.createElement('div'), hd = document.createElement('div'), al = document.createElement('span'), vv = document.createElement('input');
+          vr.className = 'n-vrow'; hd.className = 'n-vhd'; al.className = 'n-lb'; al.textContent = 'Angle';
+          vv.className = 'n-vv'; vv.type = 'text'; vv.inputMode = 'decimal'; vv.setAttribute('aria-label', 'Angle'); vv.spellcheck = false;
+          const strip = FM._tickStrip({ min: -180, max: 180, step: 1, unit: '°', dflt: 0, read: tuAngle, apply: v => tuSetParam('angle', Math.round(v)), release: () => {} });
+          strip.setAttribute('role', 'slider'); strip.setAttribute('aria-label', 'Angle');
+          vv.addEventListener('focus', () => { try { vv.select(); } catch (e) {} });
+          vv.addEventListener('change', () => {
+            const n = parseFloat(String(vv.value).replace(',', '.'));
+            if (isFinite(n)) { tuSetParam('angle', Math.round(clamp(n, -180, 180))); if (strip._sync) strip._sync(tuAngle()); }
+            TU.ang.shown = ''; tuSync();
+          });
+          vv.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); vv.blur(); } });
+          hd.append(al, vv); vr.append(hd, strip); host.appendChild(vr);
+          TU.ang = { strip: strip, input: vv, shown: '' };
+        }
+        tuSync();
+      },
+      leave: () => done(),
+      tick: () => tuSync(),
+    });
+  }
+  function tuSync() {   // the row and card follow the box, the Shape and the Angle wherever they were changed
+    if (!active) return;
+    const sh = tuShape();
+    if (TU.seg) [].forEach.call(TU.seg.children, b => { const on = +b.dataset.v === sh; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    if (TU.vals && box) TU.vals.forEach(v => {
+      const s = (Math.round(box[v.k] * 10) / 10) + '%';
+      if (s === v.shown) return;
+      v.shown = s; v.num.textContent = s; v.strip.setAttribute('aria-valuetext', s);
+      if (v.strip._sync) v.strip._sync(box[v.k]);
+    });
+    if (TU.ang) {
+      const a = Math.round(tuAngle()), s = a + '°';
+      if (s !== TU.ang.shown && document.activeElement !== TU.ang.input) {
+        TU.ang.shown = s; TU.ang.input.value = s; TU.ang.strip.setAttribute('aria-valuetext', s);
+        if (TU.ang.strip._sync) TU.ang.strip._sync(a);
+      }
+    }
+  }
+  /* the editor switch asks whether the box holds an edit (changed, above, reads the box alone): under the look a Shape or Angle picked
+     in the row or on the card is an edit too, or the switch would close the box without asking and Cancel would put them back. With
+     the look off nothing is snapshotted, so the answer is today's. */
+  const tuChanged0 = FM.touchupTool.changed;
+  FM.touchupTool.changed = function () {
+    if (tuChanged0.call(this)) return true;
+    const s = active && active.nSnap;
+    if (!s) return false;
+    const p = active.fx.params;
+    return JSON.stringify(p.shape) !== JSON.stringify(s.shape) || JSON.stringify(p.angle) !== JSON.stringify(s.angle);
+  };
+  FM._tuLook = { seg: () => TU.seg, vals: () => TU.vals, angle: () => TU.ang };   // suite seam (#1255 TL2)
 })(window.FM);

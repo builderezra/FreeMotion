@@ -209,7 +209,7 @@ window.FM = window.FM || {};
     /* ⚠️ SAID ON THE CARD, NOT IN A TOAST UNDER IT (S7 review): the card is a full-screen scrim at z 3000 and
        the toast sits at 60, so Post simply appeared to do nothing. And "resolve" was the wrong advice — the
        ceiling counts resolved comments too (the host's does), so only deleting makes room. */
-    if (l.length >= MAX_COMMENTS) { say('This project has ' + MAX_COMMENTS + ' comments — delete some first to add another'); return null; }
+    if (l.length >= MAX_COMMENTS) { say('This project has ' + MAX_COMMENTS + ' comments. Delete some first to add another'); return null; }
     const c = { id: rid('c_'), by: me(), at: hostNow(), text: tx, replies: [] };
     if (o.pin !== false) {
       c.t = Math.round((+FM.time || 0) * 1000) / 1000;
@@ -576,7 +576,7 @@ window.FM = window.FM || {};
     if (!all.length) listEl.appendChild(el('div', 'cc-empty', CM.canWrite() ? 'No comments yet. Say something about the edit below.' : 'No comments yet.'));
     open.forEach(function (c) { listEl.appendChild(thread(c)); });
     if (done.length) {
-      listEl.appendChild(btn('cc-resolved', done.length + ' resolved — ' + (showResolved ? 'hide' : 'show'), function () { showResolved = !showResolved; render(); }));
+      listEl.appendChild(btn('cc-resolved', done.length + ' resolved: ' + (showResolved ? 'hide' : 'show'), function () { showResolved = !showResolved; render(); }));
       if (showResolved) done.forEach(function (c) { listEl.appendChild(thread(c)); });
     }
     listEl.scrollTop = keepScroll;

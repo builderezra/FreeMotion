@@ -195,11 +195,11 @@ window.FM = window.FM || {};
     if (dead.length) {
       lines.push('THIS DEVICE CANNOT RUN CANVAS FILTERS, AND HAS NO WEBGL TO STAND IN. Brightness,');
       lines.push('Saturation, Contrast, Grayscale, Sepia, Invert, Hue Shift, Blur and Glow will do');
-      lines.push('NOTHING here, and they fail silently — which is why they work on the PC and not on');
+      lines.push('NOTHING here, and they fail silently, which is why they work on the PC and not on');
       lines.push('this device. This is queue 645. Send this line; it is the answer that was missing.');
       lines.push('');
     } else if (!ctxOK) {
-      lines.push('ⓘ This device has no canvas filters — but Brightness, Saturation, Contrast,');
+      lines.push('ⓘ This device has no canvas filters, but Brightness, Saturation, Contrast,');
       lines.push('Grayscale, Sepia, Invert, Hue Shift, Blur and Glow DO work here, because the app');
       lines.push('runs them on the graphics chip instead. That is what v14.02 was for, and this line');
       lines.push('is the proof it reached your phone. Nothing is broken.');
@@ -208,31 +208,31 @@ window.FM = window.FM || {};
     const latePct = m.total ? (m.late / m.total) * 100 : 0;
     const hitching = m.late > 0 && (latePct >= 1 || m.worst > 250);
     if (hitching) {
-      lines.push('READ: the average is fine but this STUTTERS — ' + m.late + ' of ' + m.total +
+      lines.push('READ: the average is fine but this STUTTERS: ' + m.late + ' of ' + m.total +
                  ' frames were late and the worst took ' + Math.round(m.worst) + 'ms.');
       lines.push('A median cannot see a freeze; that is what "laggy" actually feels like.');
       if (m.appMs < m.budget * 0.5) {
         lines.push('Our own drawing averaged ' + m.appMs + 'ms, so the hitches are GPU work, video');
-        lines.push('decode or garbage collection — not the render loop.');
+        lines.push('decode or garbage collection, not the render loop.');
       }
     } else if (m.med > m.budget * 1.5 && m.appMs < m.budget * 0.5) {
-      lines.push('READ: frames are slow but our own drawing is fast — the cost is GPU effects or');
+      lines.push('READ: frames are slow but our own drawing is fast, so the cost is GPU effects or');
       lines.push('video decode, NOT the render loop. That is the case every earlier pass missed.');
     } else if (m.med > m.budget * 1.5) {
-      lines.push('READ: our own drawing is genuinely slow — the render loop is the cost.');
+      lines.push('READ: our own drawing is genuinely slow. The render loop is the cost.');
     } else if (m.effective != null && m.effective < 0.75) {
       /* HEALTHY-BUT-PAID-FOR (queue 657). Smooth frames at a reduced raster are not the same claim as
          smooth frames, and telling him "healthy" here is how a real complaint gets filed as a clean
          bill of health. The threshold is 0.75 because tier 1 is the first step that is visible at all;
          above that the softening is not something a person would name. */
-      lines.push('READ: the frames are steady, but they are BOUGHT — this is drawing at ' +
+      lines.push('READ: the frames are steady, but they are BOUGHT. This is drawing at ' +
                  Math.round(m.effective * 100) + '% scale, not full size.');
       lines.push('So "smooth" here also means "softer while playing". If it looked blurry during');
       lines.push('playback, that is this, and it is the app choosing smooth over sharp on purpose.');
       lines.push('It sharpens the moment you stop. If you would rather have sharp and accept the');
-      lines.push('stutter, say so — Settings → Playback quality is the switch.');
+      lines.push('stutter, say so: Settings → Playback quality is the switch.');
     } else {
-      lines.push('READ: this sample looks healthy — steady frames and no hitching. If it felt slow');
+      lines.push('READ: this sample looks healthy, steady frames and no hitching. If it felt slow');
       lines.push('WHILE measuring, say so; that means the slowness is somewhere this cannot see.');
     }
     /* A canvas far larger than anything that will ever be shown or exported is worth saying whatever
@@ -404,14 +404,14 @@ window.FM = window.FM || {};
         try { qi = FM.playbackQualityInfo ? FM.playbackQualityInfo() : null; } catch (e) {}
 
         const lines = [];
-        lines.push('FreeMotion "what’s slow" — ' + Math.round(elapsed / 100) / 10 + 's sample');
+        lines.push('FreeMotion "what’s slow", ' + Math.round(elapsed / 100) / 10 + 's sample');
         lines.push('');
         /* Say it plainly rather than quoting junk. A backgrounded tab stops painting, so the sample
          * would read as a catastrophic frame rate and send us chasing a problem that is not there —
          * which is precisely the kind of confident wrong number this whole feature exists to end. */
         const unusable = wasHidden || sorted.length < 5;
         if (unusable) {
-          lines.push('! THIS SAMPLE IS NOT USABLE — the app was in the background or hidden for some');
+          lines.push('! THIS SAMPLE IS NOT USABLE: the app was in the background or hidden for some');
           lines.push('  of it, so the browser stopped drawing. Run it again and keep the app on screen.');
           lines.push('');
         }
@@ -429,7 +429,7 @@ window.FM = window.FM || {};
           /* And whether the ladder was allowed to act at all. Without this, a tier that never moved
              reads as "the ladder is broken" when the honest answer may be "nothing asked it". */
           if (!everEligible) {
-            lines.push('         ! the quality ladder never ran during this sample — it only adapts while');
+            lines.push('         ! the quality ladder never ran during this sample: it only adapts while');
             lines.push('           PLAYING or dragging, and neither happened here. The tier above means');
             lines.push('           "untouched", not "decided to stay".');
           }
@@ -502,23 +502,23 @@ window.FM = window.FM || {};
         const dMed = gapsDrag.length >= MIN_BUCKET ? pct(gapsDrag.slice().sort((a, b) => a - b), 50) : null;
         if (pMed != null || dMed != null) {
           lines.push('SPLIT    ' +
-            (pMed != null ? 'playing ' + pMed.toFixed(1) + 'ms (' + gapsPlay.length + ' frames)' : 'playing — not sampled') + ' · ' +
-            (dMed != null ? 'scrubbing ' + dMed.toFixed(1) + 'ms (' + gapsDrag.length + ' frames)' : 'scrubbing — not sampled'));
+            (pMed != null ? 'playing ' + pMed.toFixed(1) + 'ms (' + gapsPlay.length + ' frames)' : 'playing: not sampled') + ' · ' +
+            (dMed != null ? 'scrubbing ' + dMed.toFixed(1) + 'ms (' + gapsDrag.length + ' frames)' : 'scrubbing: not sampled'));
           if (pMed != null && dMed != null) {
             const ratio = pMed / dMed;
             if (ratio >= 1.5) {
               lines.push('         ! PLAYING IS ' + ratio.toFixed(1) + '× SLOWER THAN SCRUBBING. Both draw the same');
-              lines.push('           frames through the same compositor, so this is NOT rendering cost —');
+              lines.push('           frames through the same compositor, so this is NOT rendering cost, ');
               lines.push('           it is something only playback does (the media clock, the sync loop).');
             } else if (ratio <= 0.67) {
               lines.push('         scrubbing is the slower of the two here, which is the opposite of the');
-              lines.push('           report this split was built for — worth saying plainly.');
+              lines.push('           report this split was built for, worth saying plainly.');
             } else {
               lines.push('         playing and scrubbing cost about the same, so the asymmetry is not');
               lines.push('           happening in this sample.');
             }
           } else {
-            lines.push('         (both are needed for the comparison — press play AND drag the playhead');
+            lines.push('         (both are needed for the comparison: press play AND drag the playhead');
             lines.push('           during the ten seconds.)');
           }
         }
@@ -557,16 +557,16 @@ window.FM = window.FM || {};
                ten seconds' worth. */
             lines.push('         sync error ' + Math.round(emed * 1000) + 'ms median · ' + Math.round(eworst * 1000) + 'ms worst' +
                        ' (dead band ' + Math.round((FM.syncTuning ? FM.syncTuning.dead : 0.045) * 1000) + 'ms)' +
-                       (sampleOnly ? '' : ' — since play, not this sample'));
+                       (sampleOnly ? '' : ', since play, not this sample'));
           }
           /* Say what it MEANS, because a bare rate is not something he should have to interpret —
            * and because the two readings point at completely different next steps. */
           if (dRate / secs > 4) {
             lines.push('         ! the rate is being rewritten often. preservesPitch turns that into a');
-            lines.push('           PITCH change, which is heard as a scratchy warble — this is ours.');
+            lines.push('           PITCH change, which is heard as a scratchy warble. This is ours.');
           } else if (dSyncs > 20) {
             lines.push('         the sync controller is quiet, so scratchiness heard here is NOT our');
-            lines.push('           rate correction — the decoder under load is the next suspect.');
+            lines.push('           rate correction. The decoder under load is the next suspect.');
           }
         }
         lines.push('PROJECT  ' + scene());
@@ -583,7 +583,7 @@ window.FM = window.FM || {};
              bottom of the same report — caught by reading a real run rather than by a test. A
              report that contradicts itself is worse than one that says nothing, and "looks
              healthy" is the exact wrong conclusion this whole feature exists to stop us drawing. */
-          lines.push('READ: nothing can be concluded from this run — measure again with the app on');
+          lines.push('READ: nothing can be concluded from this run. Measure again with the app on');
           lines.push('screen the whole time.');
         } else {
           /* ⚠️ THE VERDICT HAS TO SEE THE PRICE (queue 657). His PC sample read HEALTHY, and that

@@ -552,6 +552,17 @@ body {
 .am-empty-mark .fm-ic { display: block; margin: 0 auto; }   /* the Add menu's empty Template tab: the tab's own drawing, as Home's empty tab */
 .cap-grip .fm-ic { width: 16px; height: 16px; }   /* the caption grip's two-way arrow */
 .ai-link .fm-ic { width: 12px; height: 12px; margin-right: 5px; vertical-align: -1.5px; }   /* Watch a demo run */
+/* #1255 EM2: the rest of the EM sheet where a typed sign stood. Each is sized so its 1.6 line reads where it sits: no smaller than the
+   sign it replaced, a little larger where that sign was a small triangle or a dot. */
+#ctx-menu .ctx-tick { width: 15px; height: 15px; margin-right: 7px; vertical-align: -2px; }   /* a chosen entry in a Full editor menu */
+.ctx-thumb-glyph > .fm-ic { width: 18px; height: 18px; }   /* the parent picker's None, the paste picker's On top and At the bottom */
+.ctx-split-arrow > .fm-ic { width: 15px; height: 15px; vertical-align: -3px; }   /* Paste on timeline's arrow */
+.ctx-swatch-none > .fm-ic { width: 16px; height: 16px; vertical-align: middle; }   /* the layer colour strip's No fill */
+.clip-slip > .fm-ic { width: 17px; height: 17px; }   /* the slip pill on a selected video clip */
+.xr-tick { width: 1.05em; height: 1.05em; margin-left: .1em; vertical-align: -.17em; }   /* the finished card's Sound tick (Full, under the look) */
+.fxb-favmore-chev > .fm-ic { width: 14px; height: 14px; vertical-align: -3px; }   /* the Faves button's caret (Full, under the look) */
+.cam-helprow > .cs-backbtn > .fm-ic { width: 24px; height: 24px; vertical-align: middle; }   /* the camera's help page back (Full, under the look) */
+.fxb-sortdir > .fm-ic { width: 14px; height: 14px; margin-left: 4px; vertical-align: -3px; }   /* the Faves page's sort direction, where a space and a typed arrow stood (Full, under the look) */
 .brand .brand-mark { width: .9em; height: .9em; margin-right: .3em; vertical-align: -.08em; }   /* the top bar's play mark: nothing on a phone, where the name is hidden by font-size 0 */
 .mt-trackpad::before, .mt-trackpad::after { content: ''; position: absolute; width: 20px; height: 20px; border: 2px solid #475774; }
 .mt-trackpad::before { left: 12px; top: 12px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
@@ -3817,6 +3828,7 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
 .cv-fr-live { color: #4fd18b; font-weight: 700; }
 .cv-fr-faces { display: flex; flex: none; padding-left: 8px; }
 .cv-fr-faces:empty { display: none; }
+.cv-fr-q { display: none; }   /* #1255 FC3: the "?" of a phone's Friends page (tools/look/layout/cog.css) */
 .cv-fr-face { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--panel); margin-left: -8px; display: grid; place-items: center;
   font-size: 11.5px; font-weight: 800; color: #10151f; background: var(--peer, #888888); }
 .cv-fr-face.away { opacity: .45; filter: grayscale(1); }
@@ -4719,6 +4731,8 @@ body.home-open #toast { z-index: 205; }
   overscroll-behavior: contain;
 }
 #ai-panel.open { transform: translateX(0); }
+/* #1255 MAD2's own spans (an example's words, Deep polish's name) are drawn only while its look is on (the logger's review, 7 Dec) */
+#ai-panel:not(.aid-mad2) :is(.aid-ex-d, .aid-polish-l) { display: none; }
 
 .ai-grab { display: none; }
 .ai-head {
@@ -6826,7 +6840,10 @@ html:not([data-ui]) .afxb-voice-tile > .afxb-pic > svg { display: block; width: 
    physical bottom of the screen. Measured at 440x956 with a 34px bottom inset: both buttons ended at
    y=946, i.e. 24px inside the home-indicator band. Same idiom, bottom edge. */
 .afxb-catnav { display: flex; align-items: center; gap: 8px; padding: 10px 14px; padding-bottom: max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--panel-2, rgba(16,20,28,.96)); }
-.afxb-catnav-btn { flex: 1; min-height: 40px; padding: 0 10px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* #1282 (hunt LOW): #1279's rule, from the visual footer: a neighbour's name WHOLE, never an ellipsis. A name that does not fit
+   takes a second line, broken at a space (its longest word is the least a button narrows to, so no word is cut), and the arrow is
+   held to its word by a no break space (js/audio-fx-browser.js), so it never sits alone on a line. The count stays between them. */
+.afxb-catnav-btn { flex: 1; min-height: 40px; padding: 0 10px; text-align: center; white-space: normal; overflow-wrap: normal; }
 .afxb-catnav-pos { color: var(--text-dim); font-size: 11px; flex: none; }
 /* …and the audio browser's own PC dialog, `:not(.fxb-sheet)` for the same reason (queue 303). */
 @media (min-width: 701px) {
@@ -8752,6 +8769,12 @@ input[type=range].sfx-range::-moz-range-thumb { width: 24px; height: 24px; borde
    its picture 12px lower, as it always had. */
 .fxb-section.fm-rail { --rail-arrow-y: 36px; --rail-arrow-x: -8px; }
 .fxb-featured > .fxb-card { display: flex; flex-direction: column; }
+/* #1281 (hunt LOW; the logger's call, 4 Dec): a New card's note (Needs a setting, layer never moves) goes UNDER its name, as on
+   every category tile, so it never pushes that card's name below its neighbours' (12 to 20 px in the #1276 pictures). Every card
+   is a column (above), so the note is moved by its order: each picture at the card's top, each name straight under it, every name
+   on one line across the row, in every look. Its text and colours are its own (.fxb-needs); only its place and its gaps are set. */
+.fxb-featured > .fxb-card > .fxb-needs { order: 1; margin: -5px 0 0; padding: 0 10px 8px; }
+#fx-browser.fxb-in-inspector .fxb-featured > .fxb-card > .fxb-needs { margin-top: -3px; padding: 0 8px 7px; }
 .flt-tile {
   position: relative; background: var(--panel-2); border: 1px solid var(--line);
   border-radius: 11px; padding: 0 0 7px; overflow: hidden; cursor: pointer;

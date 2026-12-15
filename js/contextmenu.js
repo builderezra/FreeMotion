@@ -79,6 +79,27 @@ window.FM = window.FM || {};
     if (at >= 0) place(at, false);
     return wrap;
   }
+  /* #1255 EM2 (his words on the EM sheet, 24 Nov: "the pen could definitely be different. The rest are fine"): the marks this menu
+     typed are the sheet's drawings (FM.ICON, js/drawn-x.js). The three places that draw them are the Full editor's own: the layer
+     colour strip's No fill, the split entry's arrow (Paste on timeline) and a chosen entry's tick, which only the Full editor's
+     menus ask for (item.checked). The button keeps its title and its name. */
+  function emMark(node, name) {
+    const d = FM.drawnIcon ? FM.drawnIcon(name) : null;
+    if (!d) return node;
+    node.textContent = '';
+    node.appendChild(d);
+    node.setAttribute('data-em', name);
+    return node;
+  }
+  function emTick(b) {
+    const d = FM.drawnIcon ? FM.drawnIcon('check', 'ctx-tick') : null;
+    if (!d) { b.insertBefore(document.createTextNode('✓ '), b.firstChild); return; }
+    d.setAttribute('data-em', 'check');
+    d.removeAttribute('aria-hidden'); d.setAttribute('role', 'img'); d.setAttribute('aria-label', 'Chosen');   // the typed tick was read out; the drawing says it in a word
+    if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', 'Chosen, ' + b.getAttribute('aria-label'));
+    const at = b.querySelector(':scope > .ctx-icon-label') || b;
+    at.insertBefore(d, at.firstChild);
+  }
   function focusTrigger(node) {
     if (!(node instanceof Element)) return null;
     const target = node.closest('button, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])');
@@ -182,6 +203,7 @@ window.FM = window.FM || {};
           const row = document.createElement('div'); row.className = 'ctx-swatches'; row.setAttribute('role', 'group');
           row.setAttribute('aria-label', it.swatchLabel || 'Colours');
           const none = document.createElement('button'); none.className = 'ctx-swatch ctx-swatch-none'; none.textContent = '✕'; none.title = 'No fill';
+          emMark(none, 'nofill');   // #1255 EM2: the EM sheet's No fill, a square struck through (only the Full editor's layer menu has this strip)
           none.setAttribute('role', 'menuitem'); none.setAttribute('aria-label', 'No fill'); none.tabIndex = -1;
           none.addEventListener('click', () => { FM.contextMenu.hide(true); it.onPick(null); });
           row.appendChild(none);
@@ -202,6 +224,7 @@ window.FM = window.FM || {};
           lab.setAttribute('role', 'menuitem'); lab.tabIndex = -1;
           lab.addEventListener('click', (e) => { e.stopPropagation(); FM.contextMenu.hide(true); it.action(); });
           const arr = document.createElement('button'); arr.className = 'ctx-split-arrow'; arr.type = 'button'; arr.textContent = '▸'; arr.title = it.arrowTitle || 'More…';
+          emMark(arr, 'caretRight');   // #1255 EM2: the EM sheet's caret, turned to point on (only the Full editor's Paste on timeline is split)
           arr.setAttribute('role', 'menuitem'); arr.setAttribute('aria-label', it.arrowTitle || 'More ' + it.label); arr.tabIndex = -1;
           arr.addEventListener('click', (e) => { e.stopPropagation(); it.arrowAction(); });
           b.appendChild(lab); b.appendChild(arr);
@@ -221,6 +244,7 @@ window.FM = window.FM || {};
           if (it.disabled) b.setAttribute('aria-disabled', 'true');
           if (!it.disabled) b.addEventListener('click', () => { FM.contextMenu.hide(true); it.action(); });
         }
+        if (it.checked) emTick(b);   // #1255 EM2: a chosen entry wears the drawn tick before its words
         menu.appendChild(b);
       });
       /* ⚠️ #864 — THE MENU IS A CHILD OF document.body, SO EVERY ONE OF THE LIGHT HOME'S 44 RULES

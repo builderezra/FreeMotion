@@ -59,6 +59,7 @@ window.FM = window.FM || {};
       nw: srcDisp(rect.x, rect.y), ne: srcDisp(rect.x + rect.w, rect.y),
       se: srcDisp(rect.x + rect.w, rect.y + rect.h), sw: srcDisp(rect.x, rect.y + rect.h),
     };
+    if (tc2 && tc2Marks(g, r, c)) { tc2Size(); return; }   // #1255 TL1: under TC2, the board's box
     // dim everything, then punch a hole where the crop is (reveals the full frame beneath)
     g.fillStyle = 'rgba(6,9,14,.62)'; g.fillRect(0, 0, r.width, r.height);
     g.save(); g.globalCompositeOperation = 'destination-out';
@@ -78,6 +79,7 @@ window.FM = window.FM || {};
     // handles
     g.fillStyle = '#fff';
     HANDLES.forEach(h => { const p = srcDisp(rect.x + h[1] * rect.w, rect.y + h[2] * rect.h); const rr = (h[0].length === 2) ? 6 : 5; g.beginPath(); g.arc(p.x, p.y, rr, 0, 6.2832); g.fill(); });
+    tc2Size();   // #1255 TL1: the TC2 panel's size follows the box
   }
   function redraw() { if (raf) cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { raf = 0; draw(); }); }
 
@@ -138,8 +140,9 @@ window.FM = window.FM || {};
       rect.x = clamp(nx, 0, MW - rect.w); rect.y = clamp(ny, 0, MH - rect.h);
     } else if (drag.mode === 'new') {
       const s = drag.startSp;
-      rect.x = Math.min(s.x, sp.x); rect.y = Math.min(s.y, sp.y);
       rect.w = Math.max(MIN, Math.abs(sp.x - s.x)); rect.h = Math.max(MIN, Math.abs(sp.y - s.y));
+      // begun at an edge of the picture, or past it, and drawn outwards, the smallest box still stands inside the picture
+      rect.x = clamp(Math.min(s.x, sp.x), 0, MW - rect.w); rect.y = clamp(Math.min(s.y, sp.y), 0, MH - rect.h);
     } else {
       // the edge the handle holds moves BY the finger's travel from where it went down (queue 690), clamped to the photo
       const R = drag.startRect, dx = raw.x - drag.startSp.x, dy = raw.y - drag.startSp.y;
@@ -150,6 +153,7 @@ window.FM = window.FM || {};
       if (drag.mode.indexOf('s') >= 0) bot = clamp(R.y + R.h + dy, t + MIN, MH);
       rect.x = l; rect.y = t; rect.w = rgt - l; rect.h = bot - t;
     }
+    if (shape !== 'free') tc2Keep();   // #1255 TL1: a shape chosen in the TC2 panel holds the box to it
     redraw();
   }
   function onUp(e) { if (drag && !otherFinger(e)) { drag = null; try { overlay.releasePointerCapture(e.pointerId); } catch (_) {} } }
@@ -186,9 +190,158 @@ window.FM = window.FM || {};
     if (overlay && overlay.parentElement) overlay.parentElement.removeChild(overlay); overlay = null;
     if (bar && bar.parentElement) bar.parentElement.removeChild(bar); bar = null;
     document.body.classList.remove('cropping');
+    document.body.classList.remove('n-tc2'); tc2 = null; shape = 'free';   // #1255 TL1: the TC2 panel goes with the tool
     window.removeEventListener('resize', onResize);
   }
   function onResize() { if (active) redraw(); }
+
+  /* ═══ #1255 TL1 · TC2, THE CROP PANEL WITH SHAPES (1255-PICKS.md line 209, his pick "TC2."; boards editor2/TC2-dark-phone and
+     editor2/TC-REC-{light-phone,dark-desk,light-desk}). Under the new look, in the Full editor (FM._fullLook), the crop's bar is
+     the board's panel: on a phone it rises in the inspector's place (the inspector sheet is hidden under it, the picture keeps its
+     place); on a computer it is the card in the inspector card's place. Its head is Crop (and the layer's name on a computer) with
+     Cancel and Done; the shapes are six tiles, Free, Original, 1:1, 4:5, 9:16 and 16:9, the chosen one the paper chip (Dark) or
+     the ink chip (Light); Reset and the crop's size in pixels (on a computer W and H in two fields) close it.
+     A SHAPE HOLDS THE BOX: choosing one fits the largest box of that shape inside the picture, about the box's middle, and every
+     drag after keeps it (a corner by its opposite corner, an edge about its middle, a new box from where the press began). The
+     shape is the box as it SHOWS (a picture stretched wider than tall is allowed for), Original the picture's own. Free and Reset
+     let it go. Today's three buttons keep their handlers; the new parts carry `hidden` and only the look's rules
+     (tools/look/layout/sketch-crop-mask.css, under body.n-tc2) show them, so with the look off, or in the Simple editor's Crop,
+     nothing here is on screen and the box is free as before. ═══ */
+  const TC2_SHAPES = [['free', 'Free', 0, 18, 18], ['orig', 'Original', -1, 16, 20], ['1:1', '1:1', 1, 18, 18], ['4:5', '4:5', 4 / 5, 16, 20], ['9:16', '9:16', 9 / 16, 13, 22], ['16:9', '16:9', 16 / 9, 24, 14]];
+  let shape = 'free';   // the chosen shape's key; 'free' with the look off, always
+  let tc2 = null;       // the panel's own parts, made with each bar
+  function tc2Ico(s) {   // a box of the shape, the icon set's 1.6 stroke; Free's dashed
+    const w = s[3], h = s[4], x = (26 - w) / 2, y = (24 - h) / 2;
+    return '<svg viewBox="0 0 26 24" width="26" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2"' + (s[0] === 'free' ? ' stroke-dasharray="3 2.4"' : '') + '/></svg>';
+  }
+  function tc2Arm(l) {
+    shape = 'free'; tc2 = null;
+    const on = !!(FM._fullLook && FM._fullLook());
+    document.body.classList.toggle('n-tc2', on);
+    if (!on || !bar) return;
+    const mk = function (tag, cls, html) { const e = document.createElement(tag); e.className = cls; if (html) e.innerHTML = html; e.hidden = true; bar.appendChild(e); return e; };   // fixed strings only
+    tc2 = {};
+    tc2.title = mk('div', 'n-tc-t', '<b>Crop</b><span class="n-tc-n"></span>');
+    tc2.title.querySelector('.n-tc-n').textContent = (l && l.name) || '';   // his layer's name: text, never markup
+    tc2.b1 = mk('i', 'n-tc-b1');
+    tc2.l1 = mk('span', 'n-tc-l n-tc-l1', 'Shape');
+    tc2.sh = mk('div', 'n-tc-sh', TC2_SHAPES.map(function (s) {
+      return '<button type="button" role="radio" data-s="' + s[0] + '" aria-label="' + s[1] + '">' + tc2Ico(s) + '<span>' + s[1] + '</span></button>';
+    }).join(''));
+    tc2.sh.setAttribute('role', 'radiogroup'); tc2.sh.setAttribute('aria-label', 'Shape of the crop');
+    tc2.b2 = mk('i', 'n-tc-b2');
+    tc2.l2 = mk('span', 'n-tc-l n-tc-l2', 'Size');
+    tc2.sz = mk('div', 'n-tc-sz', '<span class="n-tc-szp"></span><span class="n-tc-f"><b>W</b><span class="n-tc-w"></span></span><span class="n-tc-f"><b>H</b><span class="n-tc-h"></span></span>');
+    tc2.b3 = mk('i', 'n-tc-b3');
+    tc2.sh.addEventListener('click', function (e) { const b = e.target.closest('button[data-s]'); if (!b) return; shape = b.getAttribute('data-s'); tc2Fit(); });
+    bar.querySelector('.cb-reset').addEventListener('click', function () { shape = 'free'; tc2Sync(); });   // after today's Reset, which gives back the whole picture
+    tc2Sync(); tc2Size(); tc2Place();
+    if (!tc2Placed) { tc2Placed = true; window.addEventListener('resize', function () { if (active && tc2) tc2Place(); }); }
+  }
+  /* a phone: the panel never covers the stage (the picture and its box keep their place); past the stage's foot it scrolls */
+  let tc2Placed = false;
+  function tc2Place() {
+    if (!tc2 || !bar) return;
+    const st = document.getElementById('stage'), desk = !!(window.matchMedia && window.matchMedia('(min-width: 701px)').matches);
+    if (desk || !st) { bar.style.removeProperty('--n-tc-max'); return; }
+    bar.style.setProperty('--n-tc-max', Math.max(120, Math.round(window.innerHeight - st.getBoundingClientRect().bottom)) + 'px');
+  }
+  /* the shape's width over its height in SOURCE pixels (0 for Free): the box as it shows, through the layer's own stretch */
+  function tc2Ratio() {
+    const s = TC2_SHAPES.filter(function (x) { return x[0] === shape; })[0];
+    if (!s || !s[2]) return 0;
+    if (s[2] < 0) return (MW || 1) / (MH || 1);   // Original: the picture's own
+    const l = layer(); if (!l) return s[2];
+    const o = toCanvas(l, 0, 0), ax = toCanvas(l, 1, 0), ay = toCanvas(l, 0, 1);
+    const kx = Math.hypot(ax.x - o.x, ax.y - o.y) / (MW || 1), ky = Math.hypot(ay.x - o.x, ay.y - o.y) / (MH || 1);
+    return (kx > 0 && ky > 0 && isFinite(kx / ky)) ? s[2] * ky / kx : s[2];
+  }
+  function tc2Fit() {
+    const r = tc2Ratio();
+    if (r) {
+      const cx = rect.x + rect.w / 2, cy = rect.y + rect.h / 2;
+      let w = MW, h = MW / r;
+      if (h > MH) { h = MH; w = MH * r; }
+      rect = { x: clamp(cx - w / 2, 0, MW - w), y: clamp(cy - h / 2, 0, MH - h), w: w, h: h };
+    }
+    redraw(); tc2Sync();
+  }
+  /* after a drag has placed the box, hold it to the shape: what stays put is the corner opposite the handle, an edge's opposite
+     side about its middle, or where a new box began; the box then fits the picture from there */
+  function tc2Keep() {
+    const r = tc2Ratio();
+    if (!r || !drag || drag.mode === 'move') return;
+    const MIN = 16;
+    if (drag.mode === 'new') {
+      const s = drag.startSp, left = rect.x < s.x - 1e-6, up = rect.y < s.y - 1e-6;
+      let w = Math.max(MIN, rect.w), h = Math.max(MIN, rect.h);
+      if (w / h > r) w = h * r; else h = w / r;
+      const mw = left ? s.x : MW - s.x, mh = up ? s.y : MH - s.y;
+      if (w > mw) { w = mw; h = w / r; }
+      if (h > mh) { h = mh; w = h * r; }
+      const least = Math.min(MIN * Math.max(1, r), MW, MH * r);   // no room on that side: the smallest box of this shape, inside the picture
+      if (w < least) { w = least; h = w / r; }
+      rect = { x: clamp(left ? s.x - w : s.x, 0, MW - w), y: clamp(up ? s.y - h : s.y, 0, MH - h), w: w, h: h };
+      return;
+    }
+    const R = drag.startRect, m = drag.mode;
+    const sx = m.indexOf('w') >= 0 ? -1 : (m.indexOf('e') >= 0 ? 1 : 0), sy = m.indexOf('n') >= 0 ? -1 : (m.indexOf('s') >= 0 ? 1 : 0);
+    let w = rect.w, h = rect.h;
+    if (sx && sy) { if (w / h > r) w = h * r; else h = w / r; }
+    else if (sx) h = w / r;
+    else w = h * r;
+    const ax = sx < 0 ? R.x + R.w : (sx > 0 ? R.x : R.x + R.w / 2), ay = sy < 0 ? R.y + R.h : (sy > 0 ? R.y : R.y + R.h / 2);
+    const room = function (a, side, max) { return side < 0 ? a : (side > 0 ? max - a : 2 * Math.min(a, max - a)); };
+    const mw = room(ax, sx, MW), mh = room(ay, sy, MH);
+    if (w > mw) { w = mw; h = w / r; }
+    if (h > mh) { h = mh; w = h * r; }
+    rect = { x: sx < 0 ? ax - w : (sx > 0 ? ax : ax - w / 2), y: sy < 0 ? ay - h : (sy > 0 ? ay : ay - h / 2), w: w, h: h };
+  }
+  function tc2Sync() {
+    if (!tc2) return;
+    tc2.sh.querySelectorAll('button[data-s]').forEach(function (b) {
+      const on = b.getAttribute('data-s') === shape; b.classList.toggle('on', on); b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+  /* the board's box on the picture (it sits on footage, so white in both looks): the dim the look's (warm, .62 in Dark and .58 in
+     Light), the thirds in white at 40 in 100, the edge a 1.5 px white line, and at each corner a white bracket 18 px along both
+     sides and at each side's middle a white bar 20 px long, 3 px thick; the handles are where they always were */
+  function tc2Marks(g, r, c) {
+    const light = document.documentElement.getAttribute('data-ui') === 'light';
+    const quad = function () { g.beginPath(); g.moveTo(c.nw.x, c.nw.y); g.lineTo(c.ne.x, c.ne.y); g.lineTo(c.se.x, c.se.y); g.lineTo(c.sw.x, c.sw.y); g.closePath(); };
+    g.save();
+    g.fillStyle = light ? 'rgba(8,7,6,.58)' : 'rgba(8,7,6,.62)'; g.fillRect(0, 0, r.width, r.height);
+    g.globalCompositeOperation = 'destination-out'; quad(); g.fill();
+    g.globalCompositeOperation = 'source-over';
+    g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 1;
+    for (let i = 1; i <= 2; i++) {
+      const a = srcDisp(rect.x + rect.w * i / 3, rect.y), b = srcDisp(rect.x + rect.w * i / 3, rect.y + rect.h);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+      const d = srcDisp(rect.x, rect.y + rect.h * i / 3), e = srcDisp(rect.x + rect.w, rect.y + rect.h * i / 3);
+      g.beginPath(); g.moveTo(d.x, d.y); g.lineTo(e.x, e.y); g.stroke();
+    }
+    g.strokeStyle = '#ffffff'; g.lineWidth = 1.5; quad(); g.stroke();
+    const along = function (a, b, d) { const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, k = Math.min(d, L / 2) / L; return { x: a.x + dx * k, y: a.y + dy * k }; };
+    g.lineWidth = 3; g.lineCap = 'butt'; g.lineJoin = 'miter';
+    [['nw', 'ne', 'sw'], ['ne', 'nw', 'se'], ['se', 'ne', 'sw'], ['sw', 'nw', 'se']].forEach(function (t) {
+      const o = c[t[0]], a = along(o, c[t[1]], 18), b = along(o, c[t[2]], 18);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(o.x, o.y); g.lineTo(b.x, b.y); g.stroke();
+    });
+    [['nw', 'ne'], ['ne', 'se'], ['se', 'sw'], ['sw', 'nw']].forEach(function (t) {
+      const a = c[t[0]], b = c[t[1]], m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, u = along(m, b, 10), v = along(m, a, 10);
+      g.beginPath(); g.moveTo(v.x, v.y); g.lineTo(u.x, u.y); g.stroke();
+    });
+    g.restore();
+    return true;
+  }
+  function tc2Size() {
+    if (!tc2 || !rect) return;
+    const w = String(Math.round(rect.w)), h = String(Math.round(rect.h));
+    tc2.sz.querySelector('.n-tc-szp').textContent = w + ' × ' + h + ' px';
+    tc2.sz.querySelector('.n-tc-w').textContent = w;
+    tc2.sz.querySelector('.n-tc-h').textContent = h;
+  }
 
   FM.cropTool = {
     isActive() { return !!active; },
@@ -230,10 +383,14 @@ window.FM = window.FM || {};
       bar.querySelector('.cb-reset').addEventListener('click', () => { rect = { x: 0, y: 0, w: MW, h: MH }; redraw(); });
       bar.querySelector('.cb-cancel').addEventListener('click', cancel);
       bar.querySelector('.cb-done').addEventListener('click', commit);
+      tc2Arm(l);   // #1255 TL1: under the look, in Full, the bar is the TC2 panel
       document.body.classList.add('cropping');
       draw();
     },
     stop() { if (active) cancel(); },
     redraw() { if (active) redraw(); },
   };
+  // #1255 TL1 suite seams: the box in source pixels, and the TC2 panel's parts (null with the look off or in Simple)
+  FM.cropTool._rect = function () { return rect && active ? { x: rect.x, y: rect.y, w: rect.w, h: rect.h } : null; };
+  FM.cropTool._tc2 = function () { return tc2; };
 })(window.FM);

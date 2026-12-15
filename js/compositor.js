@@ -307,7 +307,7 @@ window.FM = window.FM || {};
          dark side of every edge (no bright outline round a face or a sky line: the darken-only sharpen), Light only just the light side —
          and LIMIT HALOS holds each sharpened pixel inside the lightest and darkest of the pixels it was sharpened against (100 %: an edge
          gets steeper but never overshoots). Both and 0 % run the old lines untouched (sharpen11 only off them). */
-      { key: 'halo', label: 'Halos', def: 0, options: [[0, 'Both'], [1, 'Dark only'], [2, 'Light only']], note: 'Dark only draws just the dark side of every edge — no bright rims' },
+      { key: 'halo', label: 'Halos', def: 0, options: [[0, 'Both'], [1, 'Dark only'], [2, 'Light only']], note: 'Dark only draws just the dark side of every edge, no bright rims' },
       { key: 'limit', label: 'Limit halos', min: 0, max: 100, step: 1, def: 0, unit: '%', note: '100 % never goes past the lightest or darkest pixel beside it' },
     ] },
     { type: 'thermal', label: 'Heat Map', params: [
@@ -336,7 +336,7 @@ window.FM = window.FM || {};
          organic newspaper-photo look, Atkinson lighter and crisper because it passes on only three quarters of the error; Blue
          noise is ordered dither with a 32×32 blue-noise threshold (void-and-cluster, built once) instead of a Bayer grid, so
          there is no visible pattern. Ink and Paper recolour Mono. Ordered with black on white is the old kernel exactly. */
-      { key: 'method', label: 'Method', def: 0, options: [[0, 'Ordered'], [1, 'Floyd–Steinberg'], [2, 'Atkinson'], [3, 'Blue noise']], note: 'Error diffusion (Floyd–Steinberg, Atkinson) shimmers on video' },
+      { key: 'method', label: 'Method', def: 0, options: [[0, 'Ordered'], [1, 'Floyd-Steinberg'], [2, 'Atkinson'], [3, 'Blue noise']], note: 'Error diffusion (Floyd-Steinberg, Atkinson) shimmers on video' },
       { key: 'ink', label: 'Ink', swatch: true, def: '#000000', overriddenBy: 'mono', liveWhen: 1 },
       { key: 'paper', label: 'Paper', swatch: true, def: '#ffffff', overriddenBy: 'mono', liveWhen: 1 },
     ] },
@@ -794,7 +794,7 @@ window.FM = window.FM || {};
     { type: 'roundcorners', label: 'Squircle Corners', params: [
       // The tick box is listed FIRST because it decides whether the two sliders under it do anything.
       { key: 'style', label: 'Continuous curve', toggle: true, def: 1, legacy: 0,
-        note: 'One continuous squircle across the whole layer — the app-icon shape. Radius, Corners and Corner shape do nothing while this is on.' },
+        note: 'One continuous squircle across the whole layer: the app-icon shape. Radius, Corners and Corner shape do nothing while this is on.' },
       { key: 'radius', label: 'Radius', min: 0, max: 400, step: 1, def: 80, unit: 'px', overriddenBy: 'style' },
       // NO smoothing slider. It only ever applied to the old Apple-flavoured-rounded-rect path, and now
       // that Apple corners is a full override with a fixed exponent, a smoothing dial would do nothing
@@ -970,7 +970,7 @@ window.FM = window.FM || {};
     // set by hand, identical on a whip-pan and on a still frame. The Angle slider is the proof —
     // something that knew the movement would not need to be told the direction. The type id stays
     // 'motionblur' so saved projects, presets and the AI vocabulary all still resolve.
-    { type: 'motionblur', label: 'Directional Blur', desc: 'A fixed smear along an angle you choose. It does not read movement — a still clip blurs exactly as much as a moving one.',
+    { type: 'motionblur', label: 'Directional Blur', desc: 'A fixed smear along an angle you choose. It does not read movement: a still clip blurs exactly as much as a moving one.',
       params: [{ key: 'distance', label: 'Distance', min: 0, max: 400, step: 1, def: 20, unit: 'px' }, { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'samples', label: 'Quality', min: 4, max: 32, step: 1, def: 9, unit: ' taps', note: 'For Distance up to 60 px; longer smears are solid' },   // queue 904: Quality — 9 taps was welded, so a long smear broke into a ghost train   // #1246 U5: Distance 60 → 400 (dirBlurDense past 60)
         /* #482 polish 14.3 (half of C25): both defaults are the old smear byte for byte. */
         { key: 'side', label: 'Smear', def: 0, options: [[0, 'Both ways'], [1, 'Behind'], [2, 'Ahead']], note: 'Behind trails away from the Angle, like something moving toward it' },
@@ -1200,7 +1200,7 @@ window.FM = window.FM || {};
          RIM ON keeps the band to the edge that faces one way — Top lights only the top of the layer, as a rim light from above does.
          Normal and All round run the old loops untouched (fringe966). */
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Normal'], [1, 'Screen'], [2, 'Multiply']] },
-      { key: 'side', label: 'Rim on', def: 0, options: [[0, 'All round'], [1, 'Top'], [2, 'Right'], [3, 'Bottom'], [4, 'Left']], note: 'Only the edge facing that way — a rim light from one side' },
+      { key: 'side', label: 'Rim on', def: 0, options: [[0, 'All round'], [1, 'Top'], [2, 'Right'], [3, 'Bottom'], [4, 'Left']], note: 'Only the edge facing that way: a rim light from one side' },
     ] },
     // ---- batch 15: Repeat (tiled-coordinate warps) ----
     { type: 'gridrepeat', label: 'Tile Grid', params: [
@@ -1831,7 +1831,7 @@ window.FM = window.FM || {};
          (round the upright line through the pivot), Flip ↕ tumbles it head over heels (round the level line), at the same
          Speed and Start angle; seen from straight on, so it narrows to a line and comes back mirrored — its back. (Card
          Flip is the one with perspective, for a single turn.) Flat runs the old lines untouched. */
-      { key: 'axis', label: 'Turns', def: 0, options: [[0, 'Flat'], [1, 'Flip sideways'], [2, 'Flip over']], note: 'Sideways is like a coin on its edge, over is head over heels — the back shows mirrored' },
+      { key: 'axis', label: 'Turns', def: 0, options: [[0, 'Flat'], [1, 'Flip sideways'], [2, 'Flip over']], note: 'Sideways is like a coin on its edge, over is head over heels. The back shows mirrored' },
     ] },
     /* #482 polish 2.2. Pulse was a sine about the middle of the layer, the same amount both ways. WAVE picks the shape of each
        beat, SQUASH & STRETCH trades width for height as it grows (1 = wider as it grows, −1 = taller), and the PIVOT puts the
@@ -1880,7 +1880,7 @@ window.FM = window.FM || {};
     // ---- batch 25: content-aware motion blur — blurs what MOVES INSIDE the clip (frame-to-frame),
     // not how the clip is transformed. Four styles like other editors: optical-flow Pixel Motion
     // (Pixel Motion Blur), Directional Smear, Echo Trails (long-exposure), Frame Blend.
-    { type: 'motionflow', label: 'Motion Blur (Footage)', desc: 'Blurs whatever MOVES on screen — including movement an effect makes, like Orbit or Spin, which Motion Blur (Object) cannot see. It reads the picture frame to frame, so very fast movement outruns it. Moving, scaling or rotating the clip itself never smears it — for that, use Motion Blur (Object).',
+    { type: 'motionflow', label: 'Motion Blur (Footage)', desc: 'Blurs whatever MOVES on screen, including movement an effect makes, like Orbit or Spin, which Motion Blur (Object) cannot see. It reads the picture frame to frame, so very fast movement outruns it. Moving, scaling or rotating the clip itself never smears it. For that, use Motion Blur (Object).',
       params: [
       /* ⚠️ DEFAULT IS SMEAR (1), NOT PIXEL (0) — queue 577's neighbour, queue 578 clause 1. Ezra:
          *"don't default it to the pixelated blur, it looks awful."* Pixel Motion is an optical-flow
@@ -1917,7 +1917,7 @@ window.FM = window.FM || {};
        can be reordered, keyframed, swiped away and put inside a Filter like everything else (queue 335).
        Shutter stays 0..1 (a fraction of a frame) to match what the renderer has always clamped to; film
        talks in degrees and that swap is one multiplication whenever Ezra wants it. */
-    { type: 'objectblur', label: 'Motion Blur (Object)', desc: 'Smears the layer along its OWN movement — position, scale or rotation. It cannot see movement inside the picture; for that use Motion Blur (Footage). It does nothing on a layer that is not moving.',
+    { type: 'objectblur', label: 'Motion Blur (Object)', desc: 'Smears the layer along its OWN movement: position, scale or rotation. It cannot see movement inside the picture; for that use Motion Blur (Footage). It does nothing on a layer that is not moving.',
       params: [
       /* CEILING RAISED AGAIN, 4 → 12 (queue 540). Ezra: *"Motion blur still needs the ability to crank up
          the effectiveness a lot"* — "still", i.e. after queue 379 took it from 1 to 4.
@@ -1962,7 +1962,7 @@ window.FM = window.FM || {};
          swap, black = none (HSL Bands' Show selection, for this effect), and shows in the export too. 100 % and Off run the old loop
          untouched (replaceColour966 is it, with the two laid in). */
       { key: 'strength', label: 'Strength', min: 0, max: 100, step: 1, def: 100, unit: '%', note: 'How far the matched colour goes toward the new one' },
-      { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'It shows in the export too — turn it off when done' },
+      { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'It shows in the export too. Turn it off when done' },
     ] },
     /* #966 opts2: the rest of the picture could only go grey. DARKEN THE REST sinks it too, so the kept colour pops harder (the
        Sin City look); REST COLOUR drains it to that colour instead of grey — a black-to-colour-to-white ramp at each pixel's own
@@ -1979,7 +1979,7 @@ window.FM = window.FM || {};
          Teal & Orange's skin window (skinW12), and SHOW SELECTION paints what keeps its colour as a matte, as Replace Colour's does —
          white kept whole, black drained all the way. 0 % and Off run the old lines untouched (colourPop19 only off them). */
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Faces keep their own colour while the rest drains' },
-      { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'White keeps its colour, black is the most drained — it shows in the export too, turn it off when done' },
+      { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'White keeps its colour, black is the most drained. It shows in the export too, turn it off when done' },
     ] },
     { type: 'fourcolor', label: 'Corner Colours', color: true, defColor: '#ff3d7f', colorLabel: 'Top Left', color2: true, defColor2: '#ffb86c', color2Label: 'Top Right', color3: true, defColor3: '#29d9bb', color3Label: 'Bottom Left', color4: true, defColor4: '#3d7bff', color4Label: 'Bottom Right', params: [
       { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
@@ -2087,7 +2087,7 @@ window.FM = window.FM || {};
          sliding by that share of the frame a second, on the clip's own clock (the warps' wClipIntegral: a keyframed speed is
          integrated), added to Shift X / Y — an endless ticker or a looping background with no keyframes. 0 and 0 add nothing, so
          the prep's two shifts are the old ones, and the shader reads the same two numbers (WARP_FX.wrapshift.prep). */
-      { key: 'scrollx', label: 'Scroll across', min: -200, max: 200, step: 5, def: 0, unit: '%/s', note: 'Keeps sliding by this share of the frame a second — a seamless loop' },
+      { key: 'scrollx', label: 'Scroll across', min: -200, max: 200, step: 5, def: 0, unit: '%/s', note: 'Keeps sliding by this share of the frame a second, a seamless loop' },
       { key: 'scrolly', label: 'Scroll down', min: -200, max: 200, step: 5, def: 0, unit: '%/s' },
     ] },
     /* queue 904: there was no palette to pick — 'Colours 4' meant 4 levels PER CHANNEL, i.e. 64 colours. 'Your colours' snaps every
@@ -2099,7 +2099,7 @@ window.FM = window.FM || {};
     { type: 'palettemap', label: 'Palette Map', color: true, defColor: '#1d1b3a', colorLabel: 'Colour 1', color2: true, defColor2: '#e4572e', color2Label: 'Colour 2',
       color3: true, defColor3: '#f3a712', color3Label: 'Colour 3', color4: true, defColor4: '#f5f1e3', color4Label: 'Colour 4', params: [
       { key: 'mode', label: 'Palette', def: 1, legacy: 0, options: [[0, 'Levels'], [1, 'Your colours']] },
-      { key: 'count', label: 'Colours', min: 2, max: 8, step: 1, def: 4, note: 'Your colours uses the first 2–4 below; Levels makes this many steps per red, green and blue' },
+      { key: 'count', label: 'Colours', min: 2, max: 8, step: 1, def: 4, note: 'Your colours uses the first 2 to 4 below; Levels makes this many steps per red, green and blue' },
       { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'match', label: 'Match by', def: 0, options: [[0, 'Nearest colour'], [1, 'Brightness']], overriddenBy: 'mode', liveWhen: 1, note: 'Brightness lays your colours over the tones, darkest on the shadows' },
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
@@ -2277,7 +2277,7 @@ window.FM = window.FM || {};
     // Halation — the warm bleed real film gets around clipped highlights, because light scatters off
     // the back of the base and re-exposes the emulsion. Two radii is the whole trick: a tight core
     // that hugs the highlight and a wide wash. Glow / Light Glow have one radius and can't do it.
-    { type: 'halation', label: 'Halation', desc: 'The warm red bleed film gets around blown highlights — a tight core plus a wide wash, which is what reads as film rather than video.', params: [
+    { type: 'halation', label: 'Halation', desc: 'The warm red bleed film gets around blown highlights: a tight core plus a wide wash, which is what reads as film rather than video.', params: [
       { key: 'amount', label: 'Amount', min: 0, max: 2, step: 0.02, def: 1.1, legacy: 0.8 },
       { key: 'threshold', label: 'Threshold', min: 0, max: 1, step: 0.02, def: 0.5, legacy: 0.68 },
       { key: 'tightness', label: 'Core', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
@@ -2287,7 +2287,7 @@ window.FM = window.FM || {};
     // ---- batch 32: two time/impact effects ----
     // Frame Stutter — hold each frame for 1/rate of a second. Stop-motion, anime step, or a strobe
     // punched on the beat. Rate is keyframable, so 24 → 6 → 24 is two keyframes.
-    { type: 'framestutter', label: 'Frame Stutter', desc: 'Holds each frame instead of playing every one — the choppy stop-motion or anime step. Strobe blanks the gaps; Trail leaves a ghost of the frame before.', params: [
+    { type: 'framestutter', label: 'Frame Stutter', desc: 'Holds each frame instead of playing every one: the choppy stop-motion or anime step. Strobe blanks the gaps; Trail leaves a ghost of the frame before.', params: [
       { key: 'rate', label: 'Frame rate', min: 1, max: 30, step: 0.5, def: 8, unit: 'fps' },
       { key: 'mode', label: 'Mode', options: [[0, 'Hold'], [1, 'Strobe'], [2, 'Hold + Trail']], def: 0 },
       { key: 'blend', label: 'Blend live', min: 0, max: 1, step: 0.02, def: 0, percent: true },
@@ -2373,7 +2373,7 @@ window.FM = window.FM || {};
     // HSL Bands — push one colour band's hue, saturation and luminance. The saturation gate is the
     // whole trick: weighting by the pixel's own saturation is what leaves skin and neutrals alone
     // while a plain hue window would wreck them.
-    { type: 'hslbands', label: 'HSL Bands', desc: 'Retunes one colour band — its hue, saturation and brightness — and leaves the rest of the picture alone. Pick a band, or set your own centre and width. Protect skin keeps faces as they are; Mix sets how much of the change shows.', params: [
+    { type: 'hslbands', label: 'HSL Bands', desc: 'Retunes one colour band (its hue, saturation and brightness) and leaves the rest of the picture alone. Pick a band, or set your own centre and width. Protect skin keeps faces as they are; Mix sets how much of the change shows.', params: [
       { key: 'band', label: 'Band', options: [[0, 'Red'], [1, 'Orange'], [2, 'Yellow'], [3, 'Green'], [4, 'Aqua'], [5, 'Blue'], [6, 'Purple'], [7, 'Magenta'], [8, 'Custom']], def: 5 },
       { key: 'hue', label: 'Hue', min: -180, max: 180, step: 1, def: 45, unit: '°' },
       { key: 'sat', label: 'Saturation', min: -100, max: 100, step: 1, def: 40, unit: '%' },
@@ -2397,7 +2397,7 @@ window.FM = window.FM || {};
          and 100 % run the old loop untouched (hslBands18 only off them). */
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Holds faces back where the band reaches a skin tone: Red, Orange, Yellow and Magenta do, the starting Blue does not' },
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
-      { key: 'view', label: 'Show selection', options: [[0, 'Off'], [1, 'On']], def: 0, note: 'It shows in the export too — turn it off when done' },
+      { key: 'view', label: 'Show selection', options: [[0, 'Off'], [1, 'On']], def: 0, note: 'It shows in the export too. Turn it off when done' },
     ] },
     // ---- batch 34: the scan bar + a key that survives bad lighting ----
     // Time Warp Scan — a bar crosses the frame and everything it has passed stays frozen at the
@@ -2510,7 +2510,7 @@ window.FM = window.FM || {};
        put its middle anywhere ([another app]'s Optics Compensation has a View Center) — a bulge off to one side, the one corner of a wide
        shot straightened; Zoom and the fringing follow it. How hard it bends is still measured against the frame's half-diagonal, so
        moving the centre never changes the strength. 50 / 50 is the old middle, to the bit. */
-    { type: 'lensdistort', label: 'Lens Distortion', desc: 'Real lens geometry — barrel or pincushion by a k1/k2 polynomial, with colour fringing that grows toward the corners the way glass does. Straightens wide-angle footage as well as bends a flat shot. Centre X and Y put the middle of the lens anywhere in the frame.', params: [
+    { type: 'lensdistort', label: 'Lens Distortion', desc: 'Real lens geometry: barrel or pincushion by a k1/k2 polynomial, with colour fringing that grows toward the corners the way glass does. Straightens wide-angle footage as well as bends a flat shot. Centre X and Y put the middle of the lens anywhere in the frame.', params: [
       { key: 'k1', label: 'Barrel', min: -3, max: 3, step: 0.01, def: 0.18 },
       { key: 'k2', label: 'Corner falloff', min: -2, max: 2, step: 0.01, def: 0 },
       // Bending a rectangle outward pulls in content from beyond the frame, which does not exist —
@@ -2542,7 +2542,7 @@ window.FM = window.FM || {};
     // Luma Matte — cut this layer out with ANOTHER layer's brightness. Alpha mattes already exist as
     // masking groups and the Cutout blend modes; what did not was reading the LUMA of a layer that
     // does not have to sit adjacent in the stack, plus invert, feather and a matte contrast.
-    { type: 'lumamatte', label: 'Luma Matte', layer: true, layerLabel: 'Matte layer', desc: 'Cuts this layer out using another layer’s brightness — white keeps, black hides. The matte can be anywhere in the stack, and Black/White point set how hard the cut is.', params: [
+    { type: 'lumamatte', label: 'Luma Matte', layer: true, layerLabel: 'Matte layer', desc: 'Cuts this layer out using another layer’s brightness: white keeps, black hides. The matte can be anywhere in the stack, and Black/White point set how hard the cut is.', params: [
       { key: 'channel', label: 'Read', options: [[0, 'Luma'], [1, 'Alpha'], [2, 'Red'], [3, 'Green'], [4, 'Blue']], def: 0 },
       { key: 'invert', label: 'Invert', options: [[0, 'Off'], [1, 'On']], def: 0 },
       { key: 'black', label: 'Black point', min: 0, max: 254, step: 1, def: 10 },
@@ -2552,19 +2552,19 @@ window.FM = window.FM || {};
     // Compound Blur — blur by another layer's brightness. A depth map gives a real rack focus; a
     // gradient gives a tilt-shift along whatever line you draw. Every other blur here applies ONE
     // radius to the whole layer and structurally cannot vary across the frame.
-    { type: 'compoundblur', label: 'Compound Blur', layer: true, layerLabel: 'Blur map', desc: 'Blurs this layer by how bright another layer is — white blurs most, black stays sharp. A depth map gives you a real rack focus; a gradient gives a tilt-shift along any line.', params: [
+    { type: 'compoundblur', label: 'Compound Blur', layer: true, layerLabel: 'Blur map', desc: 'Blurs this layer by how bright another layer is: white blurs most, black stays sharp. A depth map gives you a real rack focus; a gradient gives a tilt-shift along any line.', params: [
       { key: 'radius', label: 'Max blur', min: 0, max: 120, step: 1, def: 26, unit: 'px' },
       { key: 'levels', label: 'Steps', min: 2, max: 8, step: 1, def: 5 },
       { key: 'invert', label: 'Invert map', options: [[0, 'Off'], [1, 'On']], def: 0 },
     ] },
     // Match Grade — push this layer's colour statistics toward another layer's.
-    { type: 'matchgrade', label: 'Match Grade', layer: true, layerLabel: 'Reference layer', desc: 'Pushes this clip\u2019s colour toward another one\u2019s — matches the average tone and the contrast. The quickest way to make two cameras agree; finish by hand with Levels or HSL Bands.', params: [
+    { type: 'matchgrade', label: 'Match Grade', layer: true, layerLabel: 'Reference layer', desc: 'Pushes this clip\u2019s colour toward another one\u2019s: matches the average tone and the contrast. The quickest way to make two cameras agree; finish by hand with Levels or HSL Bands.', params: [
       { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'mode', label: 'Match', options: [[0, 'Colour + contrast'], [1, 'Colour only'], [2, 'Contrast only']], def: 0 },
       /* #482 15.6: steadying the match (see mgHeldStats) and sparing skin. Every frame, no smoothing and no skin guard are the
          old live match, byte for byte. */
       { key: 'sample', label: 'Measure', options: [[0, 'Every frame'], [1, 'Hold at time']], def: 0 },
-      { key: 'at', label: 'Hold at', min: 0, max: 600, step: 0.1, def: 0, unit: 's', overriddenBy: 'sample', liveWhen: 1, note: 'Seconds into this clip — both clips are measured at that one frame.' },
+      { key: 'at', label: 'Hold at', min: 0, max: 600, step: 0.1, def: 0, unit: 's', overriddenBy: 'sample', liveWhen: 1, note: 'Seconds into this clip: both clips are measured at that one frame.' },
       { key: 'smooth', label: 'Smoothing', min: 0, max: 2, step: 0.05, def: 0, unit: 's', overriddenBy: 'sample', liveWhen: 0 },
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
     ] },
@@ -3239,8 +3239,8 @@ window.FM = window.FM || {};
     return {
       ctx: ctx, gl: gl, dead: dead,
       line: ctx ? 'canvas filter OK'
-          : gl ? 'canvas filter MISSING — the 9 colour effects run on the graphics chip instead, and DO work'
-               : 'canvas filter MISSING and no WebGL — the 9 colour effects DO NOTHING here',
+          : gl ? 'canvas filter MISSING: the 9 colour effects run on the graphics chip instead, and DO work'
+               : 'canvas filter MISSING and no WebGL: the 9 colour effects DO NOTHING here',
     };
   };
   /* The effect list a layer actually renders with at time t: its own, plus the stack belonging to the
@@ -3582,15 +3582,15 @@ window.FM = window.FM || {};
     if (type === 'saturate' || type === 'hue' || type === 'grayscale') {
       if (!grey) return label + ' can’t change ' + it + ' at this value.';
       return photo
-        ? label + ' can’t change this photo — it is already black and white, so there is no colour to work on.'
-        : label + ' can’t change this layer — it has no colour to work on. Give the layer a colour first.';
+        ? label + ' can’t change this photo: it is already black and white, so there is no colour to work on.'
+        : label + ' can’t change this layer: it has no colour to work on. Give the layer a colour first.';
     }
     if (type === 'brightness' || type === 'contrast') {
       if (rgb[0] > 250 && rgb[1] > 250 && rgb[2] > 250) {
-        return label + ' is turned UP and ' + it + ' is already pure white — drag it below 1 to see anything.';
+        return label + ' is turned UP and ' + it + ' is already pure white. Drag it below 1 to see anything.';
       }
       if (rgb[0] < 5 && rgb[1] < 5 && rgb[2] < 5) {
-        return label + ' can’t change pure black at this value — drag it the other way.';
+        return label + ' can’t change pure black at this value. Drag it the other way.';
       }
     }
     return label + ' can’t change ' + it + ' at this value.';
@@ -3676,7 +3676,7 @@ window.FM = window.FM || {};
     for (let i = 0; i < 4; i++) if (Math.abs(full[i] - minus[i]) > 1) return null;   // it still shows
     const after = live.slice(live.indexOf(inst) + 1).map(e => e.type);
     return { type: inst.type, overriddenBy: after,
-             why: 'This has no visible effect here — ' +
+             why: 'This has no visible effect here: ' +
                   (after.length === 1 ? after[0] : after.slice(0, 2).join(' and ')) +
                   (after.length > 2 ? ' and others' : '') + ' after it undo what it does.' };
   };
@@ -5543,9 +5543,9 @@ window.FM = window.FM || {};
      its six as the last six. A text effect never joins the NEW row (fx-registry TEXT_ONLY), so nothing there moves either.
      Every control's default is a working look; Timing defaults to Spoken, so it plays on its own with nothing keyframed. */
   FM.EFFECTS.push({ type: 'wordhighlight', label: 'Word Highlight',
-    desc: 'Lights up each word as it is said — karaoke captions. On a caption track each word lights while it is spoken (from the caption’s timing); on plain text the words light in turn across the clip, or follow Progress.',
+    desc: 'Lights up each word as it is said: karaoke captions. On a caption track each word lights while it is spoken (from the caption’s timing); on plain text the words light in turn across the clip, or follow Progress.',
     params: [
-      { key: 'follow', label: 'Timing', def: 1, options: [[0, 'Progress'], [1, 'Spoken']], note: 'Spoken: each word lights while it is said — from the caption’s timing, or spread across the clip on plain text' },
+      { key: 'follow', label: 'Timing', def: 1, options: [[0, 'Progress'], [1, 'Spoken']], note: 'Spoken: each word lights while it is said, from the caption’s timing, or spread across the clip on plain text' },
       { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.5, percent: true, overriddenBy: 'follow', liveWhen: 0 },
       { key: 'unit', label: 'Lights up', def: 0, options: [[0, 'Word'], [1, 'Letter'], [2, 'Line']] },
       { key: 'style', label: 'Style', def: 0, options: [[0, 'Colour'], [1, 'Box behind'], [2, 'Underline'], [3, 'Scale up']] },
@@ -5580,7 +5580,7 @@ window.FM = window.FM || {};
       { key: 'digits', label: 'Minimum digits', min: 1, max: 8, step: 1, def: 4 },
       { key: 'decimals', label: 'Decimals', min: 0, max: 2, step: 1, def: 0 },
       { key: 'group', label: 'Thousands', def: 0, options: [[0, 'Off'], [1, 'Commas']] },
-      { key: 'wrap', label: 'Your text', def: 1, options: [[0, 'Replace'], [1, 'Keep']], note: 'Keep: type e.g. $0 or Score: 0 — the counter rolls in place of the first number' },
+      { key: 'wrap', label: 'Your text', def: 1, options: [[0, 'Replace'], [1, 'Keep']], note: 'Keep: type e.g. $0 or Score: 0. The counter rolls in place of the first number' },
     ] });
   const ODO_MAX = 99999999, ODO_BIG = 1e5;
   /* The counter at t: the string with every wheel at rest, and the wheels — where each sits in that string (i), its place (k:
@@ -25907,7 +25907,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
        cycle's own colour — so the rainbow sweeps across as it cycles; RAINBOW ANGLE turns which way it runs (0° left to right, 90° top
        to bottom). Plate-relative, so the phone's reduced plate draws the export's rainbow. 0° across runs the old loop untouched
        (hueSpread966 beside the kernel). */
-    { type: 'huecycle', label: 'Colour Cycle', desc: 'The colours of the picture turn round the colour wheel, smoothly or in flashing steps — the rainbow strobe. Rainbow across spreads them over the frame, so a rainbow sweeps across as it cycles.', params: [
+    { type: 'huecycle', label: 'Colour Cycle', desc: 'The colours of the picture turn round the colour wheel, smoothly or in flashing steps: the rainbow strobe. Rainbow across spreads them over the frame, so a rainbow sweeps across as it cycles.', params: [
       { key: 'speed', label: 'Speed', min: 0, max: 720, step: 5, def: 90, unit: '°/s' },
       { key: 'phase', label: 'Start colour', min: 0, max: 360, step: 1, def: 60, unit: '°' },
       { key: 'style', label: 'Style', def: 0, options: [[0, 'Smooth'], [1, 'Stepped']] },
@@ -25930,8 +25930,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
          brows, hair, edges) stays as it is: the Whiten slider every beauty app has. SHOW SELECTION paints how much of each pixel the
          softening takes, white all of it and black none, for setting Keep detail and Skin tones (HSL Bands' and Replace Colour's Show
          selection; it shows in the export too). Brighten greys out under it. 0 and Off run the old lines untouched (softSkin10). */
-      { key: 'brighten', label: 'Brighten', min: 0, max: 100, step: 1, def: 0, unit: '%', overriddenBy: 'view', liveWhen: 0, note: 'Lifts what it smooths — skin brightens, eyes and hair stay' },
-      { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'White is softened, black is left as it is — it shows in the export too' },
+      { key: 'brighten', label: 'Brighten', min: 0, max: 100, step: 1, def: 0, unit: '%', overriddenBy: 'view', liveWhen: 0, note: 'Lifts what it smooths: skin brightens, eyes and hair stay' },
+      { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'White is softened, black is left as it is. It shows in the export too' },
     ] },
     { type: 'oilpaint', label: 'Oil Paint', desc: 'Turns the picture into a painting: flat daubs of colour with the edges kept hard.', params: [
       { key: 'radius', label: 'Brush size', min: 1, max: 8, step: 1, def: 3, unit: 'px' },
@@ -25975,7 +25975,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
        square with the same one). COLOUR SWAP passes the colours along the squares this many times a second on the clip's own clock —
        the flashing Warhol grid on the beat; a keyframed rate is integrated, so slowing it never swaps backwards. Two and three by
        three and 0 run the old lines untouched. */
-    { type: 'popart', label: 'Pop Art', desc: 'The picture four, nine or sixteen times over in a grid, each square in different colours — and the squares can swap their colours on the beat.', params: [
+    { type: 'popart', label: 'Pop Art', desc: 'The picture four, nine or sixteen times over in a grid, each square in different colours, and the squares can swap their colours on the beat.', params: [
       { key: 'layout', label: 'Grid', def: 0, options: [[0, 'Two by two'], [1, 'Three by three'], [2, 'Four by four']] },
       { key: 'style', label: 'Colours', def: 0, options: [[0, 'Hue shifts'], [1, 'Duotone pairs'], [2, 'Posterised colours']] },
       { key: 'gap', label: 'Gap', min: 0, max: 30, step: 1, def: 0, unit: 'px' },
@@ -26638,7 +26638,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    *     the export will.
    * At 0 echoes it is the layer, byte for byte, and no other moment is rendered. */
   const B36_ROWS = [
-    { type: 'timeecho', label: 'Time Echo', desc: 'Afterimages: copies of the layer from a moment ago trail behind it as it moves, each fainter than the one before — for dance edits, light painting and ghost trails. On a layer that does not move the copies sit exactly under it, so nothing shows.', params: [
+    { type: 'timeecho', label: 'Time Echo', desc: 'Afterimages: copies of the layer from a moment ago trail behind it as it moves, each fainter than the one before. For dance edits, light painting and ghost trails. On a layer that does not move the copies sit exactly under it, so nothing shows.', params: [
       { key: 'count', label: 'Echoes', min: 0, max: 12, step: 1, def: 4 },
       { key: 'spacing', label: 'Echo time', min: 0.02, max: 2, step: 0.01, def: 0.1, unit: 's', note: 'How far apart in time the echoes are' },
       { key: 'dir', label: 'Echoes show', def: 0, options: [[0, 'Where it was'], [1, 'Where it is going']] },
@@ -26650,7 +26650,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       { key: 'tintamt', label: 'Tint strength', min: 0, max: 100, step: 1, def: 70, unit: '%', overriddenBy: 'tint', liveWhen: [1, 2] },
     ], color: true, defColor: '#3dc8ff', colorLabel: 'Tint colour', colorGate: { by: 'tint', when: 1 } },
     /* #966 B6 — see PIXEL_FX.starglow below. Ray length is project px (pxToPlate scales it). */
-    { type: 'starglow', label: 'Star Shine', desc: 'Turns bright points into stars: thin rays of light shoot out of the highlights — street lights, sparkle on jewellery, the shine on a title. Only what is brighter than Threshold shines; Sparkle makes each light flicker on its own.', params: [
+    { type: 'starglow', label: 'Star Shine', desc: 'Turns bright points into stars: thin rays of light shoot out of the highlights: street lights, sparkle on jewellery, the shine on a title. Only what is brighter than Threshold shines; Sparkle makes each light flicker on its own.', params: [
       { key: 'threshold', label: 'Threshold', min: 0, max: 100, step: 1, def: 70, unit: '%', note: 'Only pixels brighter than this shine' },
       { key: 'arms', label: 'Rays', def: 0, options: [[0, 'Four'], [1, 'Six'], [2, 'Eight']] },
       { key: 'length', label: 'Ray length', min: 5, max: 400, step: 1, def: 60, unit: 'px' },
@@ -26902,7 +26902,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   const HM_SETS = ['hue', 'sat', 'lum'];   // the key prefix of each set of eight: Hue, Saturation, Brightness
   const HM_DEF = { sat_blue: 40, sat_aqua: 30, sat_green: 20 };   // the default look — a richer sky, sea and leaves; every other slider starts at 0
   const CG_ROWS = [
-    { type: 'colorwheels', label: 'Colour Wheels', desc: 'Lift, gamma and gain: give the shadows, the midtones and the highlights each their own colour and brightness. Pick a wheel, then its Hue, how much of it (Amount) and its Brightness — faces kept their own colour, or mixed over the picture, if you like.', params: [
+    { type: 'colorwheels', label: 'Colour Wheels', desc: 'Lift, gamma and gain: give the shadows, the midtones and the highlights each their own colour and brightness. Pick a wheel, then its Hue, how much of it (Amount) and its Brightness. Faces kept their own colour, or mixed over the picture, if you like.', params: [
       { key: 'wheel', label: 'Wheel', options: [[0, 'Shadows'], [1, 'Midtones'], [2, 'Highlights']], def: 0 },
     ].concat(CG_WHEELS.reduce((out, w, i) => out.concat([
       // the wheel's colour does nothing while its Amount is 0, so the row greys out and says so ('effects: no effect slider is completely inert')
@@ -26921,7 +26921,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
     ]) },
     { type: 'tonecurve', label: 'Tone Curve', desc: 'Bends the tones through five points from black to white, each set to where that tone should end up: raise Shadows to open the darks, lower Highlights to calm the lights, or shape Red, Green and Blue on their own. Protect skin keeps faces as they are; Keep colour bends only the brightness.', params: [
-      { key: 'channel', label: 'Channel', options: [[0, 'RGB'], [1, 'Red'], [2, 'Green'], [3, 'Blue']], def: 0, note: 'Each slider is where that tone ends up — straight, Shadows is 25 %, Midtones 50 %, Highlights 75 %' },
+      { key: 'channel', label: 'Channel', options: [[0, 'RGB'], [1, 'Red'], [2, 'Green'], [3, 'Blue']], def: 0, note: 'Each slider is where that tone ends up: straight, Shadows is 25 %, Midtones 50 %, Highlights 75 %' },
     ].concat(TC_SETS.reduce((out, s, i) => out.concat(TC_PTS.map(q => (
       { key: q[0] + s, label: q[1], min: 0, max: 100, step: 1, def: i ? q[2] : q[3], unit: '%', showWhen: { key: 'channel', is: i } }))), []), [
       { key: 'amount', label: 'Amount', min: 0, max: 100, step: 1, def: 100, unit: '%' },
@@ -27175,7 +27175,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * never a rebuild. Both are pure functions of their pixels, their parameters and the clip's own clock — no state, no
    * Math.random — so a scrub, the preview and the export draw the same frame. Neither touches a pixel whose alpha is 0. */
   const B966_ROWS = [
-    { type: 'colorflash', label: 'Colour Flash', desc: 'Flashes the layer to a colour — white by default — on the beat, once (keyframe Progress across a cut for the dip to white), or at random moments. Only the colour moves: the layer never disappears.', params: [
+    { type: 'colorflash', label: 'Colour Flash', desc: 'Flashes the layer to a colour (white by default) on the beat, once (keyframe Progress across a cut for the dip to white), or at random moments. Only the colour moves: the layer never disappears.', params: [
       { key: 'mode', label: 'Mode', def: 0, options: [[0, 'Pulse'], [1, 'Single'], [2, 'Random']] },
       { key: 'rate', label: 'Rate', min: 0.5, max: 30, step: 0.5, def: 2, unit: 'Hz', overriddenBy: 'mode', liveWhen: [0, 2] },
       { key: 'duty', label: 'Flash length', min: 1, max: 99, step: 1, def: 25, unit: '%', overriddenBy: 'mode', liveWhen: [0, 2] },
@@ -27186,7 +27186,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       { key: 'amount', label: 'Strength', min: 0, max: 1, step: 0.02, def: 0.8, percent: true },
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Normal'], [1, 'Add'], [2, 'Screen'], [3, 'Multiply']] },
     ], color: true, defColor: '#ffffff', colorLabel: 'Flash colour' },
-    { type: 'shapewipe', label: 'Shape Wipe', desc: 'Opens or closes the layer through a shape growing from a centre — a circle (the iris), the frame’s own oval or box, a diamond, a star or a heart. Keyframe Progress to run it.', params: [
+    { type: 'shapewipe', label: 'Shape Wipe', desc: 'Opens or closes the layer through a shape growing from a centre: a circle (the iris), the frame’s own oval or box, a diamond, a star or a heart. Keyframe Progress to run it.', params: [
       { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true },
       { key: 'shape', label: 'Shape', def: 0, options: [[0, 'Circle'], [1, 'Ellipse'], [2, 'Rectangle'], [3, 'Diamond'], [4, 'Star'], [5, 'Heart']] },
       { key: 'centerx', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
@@ -27642,7 +27642,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    *     project px times the plate scale: a phone's 0.28 plate draws the export's bars, shrunk.
    *   · Fills only — no stroke(), no roundRect() (iOS 15), no ctx.filter: rounded ends are arcs and the line is a filled ribbon. */
   const B11_ROWS = [
-    { type: 'audiospectrum', label: 'Music Visualiser', desc: 'Bars, a line, a circle or dots that move to the music. It draws inside this layer’s box — put it on a rectangle and size the rectangle to place it — and listens to the whole soundtrack or to one clip. Until the sound has loaded the bars rest flat.',
+    { type: 'audiospectrum', label: 'Music Visualiser', desc: 'Bars, a line, a circle or dots that move to the music. It draws inside this layer’s box (put it on a rectangle and size the rectangle to place it) and listens to the whole soundtrack or to one clip. Until the sound has loaded the bars rest flat.',
       layer: true, layerLabel: 'Listens to', layerSelf: 'Whole soundtrack', layerOptional: true, layerAudio: true, params: [
       { key: 'style', label: 'Style', def: 0, options: [[0, 'Bars'], [1, 'Mirror bars'], [2, 'Line'], [3, 'Filled wave'], [4, 'Circle'], [5, 'Dots']] },
       { key: 'bands', label: 'Bands', min: 8, max: 128, step: 1, def: 32 },
@@ -28258,10 +28258,10 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   // the Tint colour a new one starts with: a warm sepia (it does nothing until Tint is above 0)
   const BW_TINT = '#c09060';
   const BW_ROWS = [
-    { type: 'bwmixer', label: 'Black & White Mixer', desc: 'Black and white the way a photographer makes it: choose how bright each colour turns — darken a blue sky, lighten skin, make leaves glow — with a coloured lens filter or six sliders, then add contrast and a tint — faces left in colour, or mixed over the picture, if you like.', params: [
+    { type: 'bwmixer', label: 'Black & White Mixer', desc: 'Black and white the way a photographer makes it: choose how bright each colour turns (darken a blue sky, lighten skin, make leaves glow) with a coloured lens filter or six sliders, then add contrast and a tint. Faces left in colour, or mixed over the picture, if you like.', params: [
       { key: 'preset', label: 'Colour filter', options: BW_FILTERS.map((f, i) => [i, f[0]]), def: 0,
         sets: BW_FILTERS.reduce((o, f, i) => { o[i] = {}; BW_BANDS.forEach((b, k) => { o[i][b[0]] = f[1][k]; }); return o; }, {}),
-        note: 'A tap sets the six sliders below to that filter — then move any of them' },
+        note: 'A tap sets the six sliders below to that filter. Then move any of them' },
       /* STEP 2, NOT 1 (#635's rule: a parameter keeps its own step unless the ruler would be unusable). At step 1 the 500-point
          span is 500 notches, past the 400 budget, so the ruler coarsened all six to 2 anyway: a drag already landed on 2 % notches,
          and six rows sat in the "coarsened away from their own step" count. Declaring 2 is what the slider does — the drag is
@@ -28555,7 +28555,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * CROP_FX: the slats are placed and sized from the plate (or the layer's box on it), like Shape Wipe's. A NEW TYPE (batch 50),
    * so no saved project, filter or look can move. */
   const VB_ROWS = [
-    { type: 'blinds', label: 'Venetian Blinds', desc: 'Opens or closes the layer through slats, like a window blind — every slat together, or one after another with Stagger. Keyframe Progress to run it.', params: [
+    { type: 'blinds', label: 'Venetian Blinds', desc: 'Opens or closes the layer through slats, like a window blind: every slat together, or one after another with Stagger. Keyframe Progress to run it.', params: [
       { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.005, q: 0.005, def: 0.5, percent: true },
       { key: 'count', label: 'Slats', min: 2, max: 60, step: 1, def: 10 },
       { key: 'angle', label: 'Angle', min: 0, max: 360, step: 1, def: 90, unit: '°' },
@@ -28671,7 +28671,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     spin: 0, colormode: 0, blend: 0, place: 0, prefill: 1, color: '#39c6ff' };
   const RW_BLEND = ['source-over', 'lighter', 'screen'];
   const RW_ROWS = [
-    { type: 'radiowaves', label: 'Radio Waves', desc: 'Rings that ripple out from a point, one after another — a radio signal, a sonar ping, a heartbeat. Waves per second sets how often, Speed how fast they travel and Lifetime how long each one lasts; circles, squares or any polygon.', params: [
+    { type: 'radiowaves', label: 'Radio Waves', desc: 'Rings that ripple out from a point, one after another: a radio signal, a sonar ping, a heartbeat. Waves per second sets how often, Speed how fast they travel and Lifetime how long each one lasts; circles, squares or any polygon.', params: [
       { key: 'x', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'y', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'rate', label: 'Waves per second', min: 0, max: RW_RATE_MAX, step: 0.1, def: 1.5, unit: '/s', note: '0 sends a single wave, at the start' },
@@ -28854,7 +28854,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   const LM_DEF = { x: 50, y: 50, size: 40, zoom: 2, shape: 0, feather: 0, border: 6, shadow: 1, shadowamt: 50, color: '#ffffff' };
   const LM_ROUND = 0.35, LM_SH_DX = 0.03, LM_SH_DY = 0.05, LM_SH_SOFT = 0.1;
   const LM_ROWS = [
-    { type: 'lensmag', label: 'Lens Magnifier', desc: 'A magnifying glass on the layer: the lens shows the picture under it blown up, with a rim and a soft shadow. Round, rounded or square — keyframe Centre X and Y to sweep it across.', params: [
+    { type: 'lensmag', label: 'Lens Magnifier', desc: 'A magnifying glass on the layer: the lens shows the picture under it blown up, with a rim and a soft shadow. Round, rounded or square. Keyframe Centre X and Y to sweep it across.', params: [
       { key: 'x', label: 'Centre X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'y', label: 'Centre Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'size', label: 'Size', min: 2, max: 150, step: 1, def: 40, unit: '%', note: 'Across the lens, as a share of the frame’s shorter side' },
@@ -28968,7 +28968,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   // what a missing key draws: the registry's defaults below, so a bare instance draws exactly what a new one does (queue 784)
   const CA_DEF = { count: 6, radius: 30, start: 0, face: 1, scale: 100, spin: 0, spiral: 0, fade: 0, keep: 0 };
   const CA_ROWS = [
-    { type: 'circlearray', label: 'Circle Array', desc: 'Copies of the layer laid round a circle, evenly spaced — a ring of logos, a wreath of words, petals round a flower. Face centre turns each copy to point out from the middle; Scale step, Spiral and Fade change each copy from the one before, and Spin turns the ring.', params: [
+    { type: 'circlearray', label: 'Circle Array', desc: 'Copies of the layer laid round a circle, evenly spaced: a ring of logos, a wreath of words, petals round a flower. Face centre turns each copy to point out from the middle; Scale step, Spiral and Fade change each copy from the one before, and Spin turns the ring.', params: [
       { key: 'count', label: 'Copies', min: 2, max: 36, step: 1, def: 6 },
       { key: 'radius', label: 'Radius', min: 0, max: 100, step: 1, def: 30, unit: '%', note: 'Of the frame’s shorter side' },
       { key: 'start', label: 'Start angle', min: -180, max: 180, step: 1, def: 0, unit: '°', note: '0 puts the first copy straight up' },
@@ -29367,7 +29367,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * saved project, filter or look can move. */
   const ST_SH = '#1e90a0', ST_HI = '#ffa04a';   // the colours a new one starts with: a teal (30,144,160) and an orange (255,160,74)
   const ST_ROWS = [
-    { type: 'splittone', label: 'Split Toning', desc: 'Tints the shadows one colour and the highlights another — teal and orange, cool and warm, sepia darks — while the picture keeps its own colours and brightness. Balance moves where the shadows end and the highlights begin; Blending how softly they meet; Protect skin keeps faces their own colour.', params: [
+    { type: 'splittone', label: 'Split Toning', desc: 'Tints the shadows one colour and the highlights another (teal and orange, cool and warm, sepia darks) while the picture keeps its own colours and brightness. Balance moves where the shadows end and the highlights begin; Blending how softly they meet; Protect skin keeps faces their own colour.', params: [
       { key: 'shadows', label: 'Shadows', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'highlights', label: 'Highlights', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'balance', label: 'Balance', min: -100, max: 100, step: 1, def: 0, note: '−100 more of the shadow colour · +100 more of the highlight colour' },
@@ -30427,7 +30427,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     opacity: 70, colormode: 0, blend: 0, place: 0, seed: 0, color: '#ffd27a', color2: '#ff8fb1' };
   const BK_BLEND = ['screen', 'lighter', 'source-over'];
   const BK_ROWS = [
-    { type: 'bokeh', label: 'Bokeh Lights', desc: 'Soft, glowing circles of out-of-focus light drifting over the picture — fairy lights, city lights at night, a dreamy sparkle. Choose how many, how big and how soft, a circle, hexagon or heart, which way they drift and how much they twinkle, in two colours or a rainbow.', params: [
+    { type: 'bokeh', label: 'Bokeh Lights', desc: 'Soft, glowing circles of out-of-focus light drifting over the picture: fairy lights, city lights at night, a dreamy sparkle. Choose how many, how big and how soft, a circle, hexagon or heart, which way they drift and how much they twinkle, in two colours or a rainbow.', params: [
       { key: 'count', label: 'Lights', min: 1, max: BK_COUNT_MAX, step: 1, def: BK_DEF.count },
       { key: 'sizemin', label: 'Smallest', min: BK_SIZE_MIN, max: BK_SIZE_MAX, step: 1, def: BK_DEF.sizemin, unit: 'px', note: 'Across the smallest light' },
       { key: 'sizemax', label: 'Largest', min: BK_SIZE_MIN, max: BK_SIZE_MAX, step: 1, def: BK_DEF.sizemax, unit: 'px', note: 'Across the largest light' },

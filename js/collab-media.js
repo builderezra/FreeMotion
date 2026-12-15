@@ -776,7 +776,7 @@ window.FM = window.FM || {};
       const yes = await ask({
         title: 'Not enough space for the shared media',
         message: 'This project needs about ' + mb(need) + ' and this device has ' + mb(free) + ' free. '
-          + 'Taking what fits keeps the rest of the project working — the clips that do not fit stay on the other device.',
+          + 'Taking what fits keeps the rest of the project working. The clips that do not fit stay on the other device.',
         ok: 'Get what fits', cancel: 'Skip media'
       });
       if (!yes) { ctl.skip = true; ctl.skipWhy = 'space'; M.ui.sync(ctl); return false; }
@@ -792,7 +792,7 @@ window.FM = window.FM || {};
     if (total > LIM.ASK_ABOVE) {
       const yes = await ask({
         title: 'Download ' + mb(total) + ' of media?',
-        message: 'The shared project has ' + mb(total) + ' of clips. They will download in the background — you can start editing now either way.',
+        message: 'The shared project has ' + mb(total) + ' of clips. They will download in the background. You can start editing now either way.',
         ok: 'Download', cancel: 'Not now'
       });
       if (!yes) { ctl.skip = true; ctl.skipWhy = 'big'; M.ui.sync(ctl); return false; }
@@ -1417,7 +1417,7 @@ window.FM = window.FM || {};
     ctl.dirty = true;
     dropParts(ctl, e.fid);
     if (FM.toast) {
-      try { FM.toast('A friend’s picture “' + clean(e.name || 'image', 60) + '” is ' + d.w + ' × ' + d.h + ' — too big to open on this device, so it was not saved here', 5200); } catch (x) {}
+      try { FM.toast('A friend’s picture “' + clean(e.name || 'image', 60) + '” is ' + d.w + ' × ' + d.h + ': too big to open on this device, so it was not saved here', 5200); } catch (x) {}
     }
     M.ui.sync(ctl);
   }
@@ -1693,8 +1693,8 @@ window.FM = window.FM || {};
     if (failed && !pend) {
       cardEl.classList.add('warn');
       textEl.textContent = ctl.full ? 'This device is full' : 'Some media was skipped';
-      subEl.textContent = failed === 1 ? '1 clip could not be saved here — it stays on the other device.'
-        : failed + ' clips could not be saved here — they stay on the other device.';
+      subEl.textContent = failed === 1 ? '1 clip could not be saved here. It stays on the other device.'
+        : failed + ' clips could not be saved here. They stay on the other device.';
       barEl.style.width = '100%';
       return cardEl;
     }

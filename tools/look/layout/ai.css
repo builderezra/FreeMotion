@@ -1,0 +1,393 @@
+/* tools/look/layout/ai.css: THE AI PAGES IN THE NEW LOOK (#1255; 1255-PICKS.md 3.17, both rows FINAL, his recommended picks):
+     321 the AI Director panel, "MAD2 Brief box: one box holds the prompt, with Style, Pacing, Duration, Aspect and Deep polish as
+         pills; rises in the timeline's place; no emoji, no glow" (boards menus2/MAD2-dark-phone, MAD-REC-{light-phone,dark-desk,
+         light-desk});
+     322 the AI Assistant chat, Ask & edit since #1243 F2, "MAC2 Edit log: no bubbles; rises in the timeline's place" (boards
+         menus2/MAC2-dark-phone, MAC-REC-{light-phone,dark-desk,light-desk}).
+   js/ai-chat.js puts .aic-mac2 on #ai-chat, and js/ai-panel.js .aid-mad2 on #ai-panel, only in the Full editor while a look is on
+   (FM._fullLook); with the look off, and in Simple, neither class exists and every rule here sleeps.
+   ASK & EDIT (MAC2), BOTH SIZES: the panel on the first surface; its title the board's drawn mark (a speech bubble with a spark,
+   where today's typed four point star was) and the name, 17 px at 600; the state line and the spend 13 px at 500 in the third ink;
+   API key a 32 px pill in the strong hairline with its drawn key; the close 44 px. The log has no bubbles: his words 16 px at 500
+   in the first ink, the reply under them 14.5 px in the second ink after a drawn 14 px spark, what changed under that after a
+   drawn check in the support green (what was skipped a line of its own in the third ink), 6 px apart in a turn and 16 px between
+   turns; the reply on its way is the spark and three dots. The greeting goes (rule 14). The box: a 44 px pill on the second surface
+   in the strong hairline (the accent ink while he types in it), the chosen layer in it as a chip (a text's T on its kind's colour,
+   any other kind a disc in its colour, the name whole on two lines where one is not enough, never cut), and Send a 44 px disc,
+   the vermilion key (rule 41), the third surface while there is nothing to send. On a phone it stands on the transport row's foot
+   (--aic-top, js/ai-chat.js mac2Line) while he is not typing.
+   ON A COMPUTER it is a panel on the left, full height, in the strong hairline, with no shadow and no drag line (rule 10): 560 px
+   at 1440 (38.9 per cent of the window, never under 400), and #app moves over by that much, so the canvas and timeline shrink to
+   fit while it is open (body.n-aic-left, as the effects browser's body.fxb-b4r-open); the inspector's column steps aside for it.
+   Its header is 64 px over a hairline; a turn is a row: his words in a 176 px column, the reply beside them, a hairline between
+   turns; the box is the board's card (12 px corners, 14 px from the hairline above it), the layer chip and a 38 px Send under the
+   words.
+   THE DIRECTOR (MAD2) ON A PHONE: the sheet stands on the transport row's foot (--aid-top); the header as Ask & edit's, with the
+   spend ring 36 px (its track 3:1 on the panel, rule 12); one box (.aid-box) holds the prompt (58 px, 16 px type) and the five
+   pills (30 px, 13 px; a set field the soft chip; Deep polish on the chosen chip, paper in Dark and ink in Light, rule 41); the
+   examples one row that scrolls sideways under a fade, the one in the prompt the chosen chip; Generate scene the vermilion key
+   with its corner cut 10 px; the key note says whether a key is in use, never the key. The fields' grid and the polish box are not
+   drawn: the pills are them.
+   ON A COMPUTER: a panel on the left, half the window (720 px at 1440, never under 560), #app moved over (body.n-aid-left); the
+   brief in a 344 px column (the prompt 110 px, each example a row with its words, today's four fields in a grid, Deep polish a
+   switch, Generate and the key note at its foot), the build beside it on the ground (its rows, Before and After, the result,
+   Refine, New scene and Edit it).
+   DEPARTURES FROM THE BOARDS (each with its reason, in the report): the key note never shows the key's letters (the boards draw
+   sk-ant-…F2a; his BYOK rule); a chosen example and Deep polish on are the paper or ink chip (rule 41; the boards draw the third
+   surface); the Style pill's words are 16 px (iOS zooms the page into any field under 16 px); Ask & edit keeps its name and its
+   spend (#1243 F2; the boards say Assistant); every name and line wraps where the boards cut with an ellipsis. */
+
+html:root[data-ui="LOOK"][data-theme] :is(#ai-chat, #ai-panel) {
+  --ai-i-chat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7A2.5 2.5 0 0 1 17 16h-6l-4.5 4v-4H7a2.5 2.5 0 0 1-2.5-2.5z'/%3E%3Cpath d='M12 6.6c.3 2 1.2 2.9 3.2 3.2-2 .3-2.9 1.2-3.2 3.2-.3-2-1.2-2.9-3.2-3.2 2-.3 2.9-1.2 3.2-3.2z'/%3E%3C/svg%3E");
+  --ai-i-spark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3.5c.65 5 3.5 7.85 8.5 8.5-5 .65-7.85 3.5-8.5 8.5-.65-5-3.5-7.85-8.5-8.5 5-.65 7.85-3.5 8.5-8.5z'/%3E%3C/svg%3E");
+  --ai-i-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E");
+  --ai-i-key: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='8' cy='15.5' r='4'/%3E%3Cpath d='M10.9 12.6 19.5 4M16.5 7l2.5 2.5M14.2 9.3l2 2'/%3E%3C/svg%3E");
+  --ai-i-send: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5.5M6.5 11 12 5.5 17.5 11'/%3E%3C/svg%3E");
+  --ai-i-reroll: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12a7 7 0 1 1-2.05-4.95'/%3E%3Cpath d='M19.2 4.2V8h-3.8'/%3E%3C/svg%3E");
+  --ai-i-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7.5 10l4.5 4.5 4.5-4.5'/%3E%3C/svg%3E");
+}
+
+/* ═══ ASK & EDIT, MAC2: both sizes ═══ */
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 { background: var(--n-s1); color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-head { box-sizing: border-box; gap: 6px; height: 44px; padding: 0 4px 0 16px; border-bottom: 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-title { gap: 8px; margin-right: auto; color: var(--n-t1); font-family: var(--font-ui); font-size: 17px; font-weight: 600; line-height: 1; letter-spacing: -.005em; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-spark { display: block; flex: none; width: 20px; height: 20px; overflow: hidden; color: transparent; font-size: 0; line-height: 0; filter: none; background: var(--n-t1);
+  -webkit-mask: var(--ai-i-chat) center / 100% 100% no-repeat; mask: var(--ai-i-chat) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 :is(.aic-status, .aic-spend) { margin: 0; color: var(--n-t3); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-keybtn { display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; height: 32px; margin: 0; padding: 0 11px 0 9px; border: 1px solid var(--n-line-strong);
+  border-radius: 999px; background: transparent; color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; font-weight: 600; line-height: 1; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-keybtn::before { content: ''; flex: none; width: 14px; height: 14px; background: var(--n-t3);
+  -webkit-mask: var(--ai-i-key) center / 100% 100% no-repeat; mask: var(--ai-i-key) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-close svg { width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-grab { padding: 5px 0; background: transparent; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-grab .grab-bar { width: 36px; height: 4px; border-radius: 2px; background: var(--n-line-strong); }
+
+/* the log: no bubbles, anchored to the box (the spacer takes the room over a short log; a long one scrolls) */
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list { gap: 6px; padding: 4px 16px 12px; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list::before { content: ''; flex: 1 0 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-greet { display: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-msg { display: block; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > .aic-me ~ .aic-me { margin-top: 10px; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-bubble { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-me .aic-bubble { color: var(--n-t1); font-size: 16px; font-weight: 500; line-height: 1.35; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ai .aic-bubble { display: flex; gap: 8px; color: var(--n-t2); font-size: 14.5px; font-weight: 400; line-height: 1.45; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 :is(.aic-ai .aic-bubble, .aic-think)::before { content: ''; flex: none; width: 14px; height: 14px; margin-top: 3px; background: var(--n-t3);
+  -webkit-mask: var(--ai-i-spark) center / 100% 100% no-repeat; mask: var(--ai-i-spark) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-note { padding: 0; color: var(--n-t3); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1.45; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-applied { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; margin: 0 0 0 22px; padding: 0; color: var(--n-success);
+  font-family: var(--font-ui); font-size: 13px; font-weight: 600; line-height: 1.3; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-applied::before { content: ''; flex: none; width: 14px; height: 14px; background: currentColor;
+  -webkit-mask: var(--ai-i-check) center / 100% 100% no-repeat; mask: var(--ai-i-check) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-applied > .aic-sep { display: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-applied > .aic-skp { flex: 0 0 100%; margin-top: 6px; color: var(--n-t3); font-weight: 500; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-none { margin-left: 22px; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-warn { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-err { padding: 9px 11px; border: 1px solid color-mix(in srgb, var(--n-danger) 45%, transparent); border-radius: 9px;
+  background: color-mix(in srgb, var(--n-danger) 10%, transparent); color: var(--n-danger); }
+/* the scene builder's rows in the chat: its state drawn before its words (js/ai-chat.js mac2Row), never a typed mark */
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row[data-state] { display: flex; align-items: flex-start; gap: 8px; margin-left: 22px; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row[data-state]::before { content: ''; flex: none; box-sizing: border-box; width: 14px; height: 14px; margin-top: 2px; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row[data-state="done"] { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row[data-state="done"]::before { background: var(--n-t2); -webkit-mask: var(--ai-i-check) center / 100% 100% no-repeat; mask: var(--ai-i-check) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row:is([data-state="active"], [data-state="streaming"]) { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row:is([data-state="active"], [data-state="streaming"])::before { border: 1.6px solid var(--n-accent-ink); border-right-color: transparent; border-radius: 50%;
+  animation: ai-n-spin 900ms linear infinite; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row[data-state="queued"]::before { width: 6px; height: 6px; margin: 6px 4px 0; border-radius: 50%; background: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row[data-state="skipped"]::before { width: 10px; height: 1.6px; margin: 8px 2px 0; border-radius: 1px; background: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-btnrow { gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-linkbtn { box-sizing: border-box; min-height: 36px; padding: 0 14px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: transparent;
+  color: var(--n-t1); font-family: var(--font-ui); font-size: 13.5px; font-weight: 600; line-height: 1.2; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-linkbtn.aic-stop { color: var(--n-t2); }
+/* the reply on its way: the spark and three dots, where the reply will land */
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-think { display: flex; align-items: center; gap: 4px; min-height: 20px; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-think::before { margin: 0 4px 0 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-think > i { display: block; width: 6px; height: 6px; border-radius: 50%; background: var(--n-t2); animation: aic-n-dots 1.2s ease-in-out infinite; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-think > i:nth-child(2) { animation-delay: .15s; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-think > i:nth-child(3) { animation-delay: .3s; }
+
+/* the box: a pill holding the chosen layer and his words, Send beside it */
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-compose { position: relative; isolation: isolate; align-items: flex-end; gap: 8px; padding: 10px 12px 10px 13px; border-top: 1px solid var(--n-line); background: var(--n-s1); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-compose::before { content: ''; position: absolute; z-index: -1; left: 12px; right: 64px; top: 10px; bottom: 10px; box-sizing: border-box;
+  border: 1px solid var(--n-line-strong); border-radius: 22px; background: var(--n-s2); pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-compose:focus-within::before { border-color: var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-input { box-sizing: border-box; min-height: 44px; padding: 11px 12px 11px 14px; border: 0; border-radius: 0; background: transparent; color: var(--n-t1);
+  font-family: var(--font-ui); font-size: 16px; line-height: 1.35; box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-input:focus { border: 0; outline: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-input::placeholder { color: var(--n-t3); opacity: 1; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx + .aic-input { padding-left: 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx { flex: 0 1 auto; display: inline-flex; align-items: center; gap: 6px; box-sizing: border-box; max-width: 46%; min-height: 30px; margin: 0 0 7px 6px;
+  padding: 3px 10px 3px 3px; border: 1px solid var(--n-line); border-radius: 15px; background: var(--n-s1); color: var(--n-t1); font-family: var(--font-ui); font-size: 13px; font-weight: 600; line-height: 1.15; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx-k { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; background: #aaa298; color: #14110d;
+  font-family: var(--font-ui); font-size: 12px; font-weight: 700; line-height: 1; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx[data-kind="text"] .aic-ctx-k { background: #c6a6f0; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx[data-kind="shape"] .aic-ctx-k { background: #f2c14e; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx[data-kind="image"] .aic-ctx-k { background: #86b8dc; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx[data-kind="video"] .aic-ctx-k { background: #e9a07a; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx[data-kind="audio"] .aic-ctx-k { background: #ec88a4; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx:is([data-kind="adjust"], [data-kind="adjustment"]) .aic-ctx-k { background: #93cc9b; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx-n { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-send { position: relative; flex: none; width: 44px; height: 44px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: var(--n-accent); color: var(--n-on-accent);
+  font-size: 0; line-height: 0; box-shadow: none; opacity: 1; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-send::before { content: ''; position: absolute; inset: 0; margin: auto; width: 22px; height: 22px; background: currentColor;
+  -webkit-mask: var(--ai-i-send) center / 100% 100% no-repeat; mask: var(--ai-i-send) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-send:disabled,
+html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-compose:has(> .aic-input:placeholder-shown) .aic-send { background: var(--n-s3); color: var(--n-t3); }
+
+@media (max-width: 700px) {
+  /* the safe area under the box while he is not typing (the keyboard has it then) */
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2:not(.aic-typing) .aic-compose { padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2:not(.aic-typing) .aic-compose::before { bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.open { box-shadow: none; border-top: 1px solid var(--n-line-strong); }
+  /* while he types, today's folded rows (#1243 F3), at the look's sizes */
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-head { height: 36px; padding: 0 4px 0 12px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-close { width: 36px; height: 36px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing :is(.aic-keybtn, .aic-spend) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-list { padding-top: 4px; padding-bottom: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-compose { padding-top: 6px; padding-bottom: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-compose::before { top: 6px; bottom: 6px; right: 58px; border-radius: 19px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-input { min-height: 38px; max-height: 72px; padding-top: 8px; padding-bottom: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-send { width: 38px; height: 38px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.aic-typing .aic-ctx { margin-bottom: 4px; }
+}
+/* a narrow phone keeps the header on one row while it thinks: the spend steps aside for the state line */
+@media (max-width: 399px) {
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-head:has(> .aic-status:not(:empty)) > .aic-spend { display: none; }
+}
+
+/* ═══ ASK & EDIT, MAC2 ON A COMPUTER: the panel on the left, a turn a row, the box the board's card ═══ */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] body.n-aic-left { --n-ai-w: clamp(400px, 38.9vw, 560px); --insp-w: 0px; }
+  html:root[data-ui="LOOK"][data-theme] body:is(.n-aid-left, .n-key-left) { --n-ai-w: clamp(560px, 50vw, 720px); --insp-w: 0px; }   /* .n-key-left: the key's page, in Ask & edit's place */
+  /* doubled: it must outweigh the inspector card's step (body.insp-full-open #app, tools/look/layout/inspector.css) */
+  html:root[data-ui="LOOK"][data-theme] body:is(.n-aic-left, .n-aid-left, .n-key-left) #app#app { margin-left: var(--n-ai-w); width: calc(100% - var(--n-ai-w)); }
+  html:root[data-ui="LOOK"][data-theme] body:is(.n-aic-left, .n-aid-left, .n-key-left) #inspector-panel { display: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 { top: 0; right: auto; bottom: 0; left: 0; width: var(--n-ai-w, clamp(400px, 38.9vw, 560px)); border: 0; border-right: 1px solid var(--n-line-strong);
+    border-radius: 0; box-shadow: none; transform: translateX(-102%); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2.open { transform: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-head { gap: 8px; height: 64px; padding: 0 10px 0 20px; border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-title { gap: 10px; font-size: 19px; letter-spacing: -.01em; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-spark { width: 22px; height: 22px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-keybtn { gap: 7px; height: 34px; margin-left: 4px; padding: 0 13px 0 10px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-close { width: 40px; height: 40px; }
+  /* a turn is a row: his words in the first column, everything the reply brought in the second, a hairline between turns */
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list { display: grid; grid-template-columns: 176px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); grid-auto-rows: auto; column-gap: 20px;
+    row-gap: 8px; align-items: start; padding: 0 24px 18px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list::before { grid-column: 1 / -1; grid-row: 1; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > * { grid-column: 1 / -1; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > .aic-me { grid-column: 1; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > .aic-me ~ :not(.aic-me) { grid-column: 2; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > .aic-me ~ .aic-me,
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > .aic-me ~ .aic-me + :not(.aic-me) { margin-top: 28px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > .aic-me ~ .aic-me { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-list > .aic-me ~ .aic-me::before { content: ''; position: absolute; left: 0; top: -18px; width: calc(var(--n-ai-w, 560px) - 49px); height: 1px; background: var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-me .aic-bubble { font-size: 15px; line-height: 1.4; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ai .aic-bubble { gap: 9px; line-height: 1.5; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ai .aic-bubble::before { margin-top: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 :is(.aic-applied, .aic-none, .aic-row[data-state]) { margin-left: 23px; }
+  /* the box: the board's card, his words over the layer chip and a 38 px Send */
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-compose { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; gap: 10px 8px; align-items: center;
+    padding: 25px 31px 31px 35px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-compose::before { left: 20px; right: 20px; top: 14px; bottom: 20px; border-radius: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-input { grid-column: 1 / -1; grid-row: 1; min-height: 44px; padding: 0; font-size: 15px; line-height: 1.45; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx + .aic-input { padding-left: 0; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx { grid-column: 1; grid-row: 2; justify-self: start; max-width: none; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-send { grid-column: 3; grid-row: 2; width: 38px; height: 38px; border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-send::before { width: 20px; height: 20px; }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 :is(.aic-close, .aic-linkbtn):hover { background: var(--n-chip); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-keybtn:hover { background: var(--n-chip); border-color: var(--n-t3); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-ctx:hover { border-color: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-send:not(:disabled):hover { background: color-mix(in srgb, var(--n-accent) 88%, var(--n-t1)); }
+}
+
+/* ═══ THE DIRECTOR, MAD2: both sizes ═══ */
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 { background: var(--n-s1); color: var(--n-t1); font-family: var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-head { box-sizing: border-box; gap: 6px; height: 44px; padding: 0 4px 0 16px; border-bottom: 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-title { gap: 8px; color: var(--n-t1); font-family: var(--font-ui); font-size: 17px; font-weight: 600; line-height: 1; letter-spacing: -.005em; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-title .ai-spark-ic { width: 20px; height: 20px; margin: 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-ring { flex: none; display: grid; place-items: center; width: 36px; height: 36px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-ring .ring-bg { stroke: color-mix(in srgb, var(--n-t3) 70%, var(--n-s1)); stroke-width: 2.5; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-ring .ring-fill { stroke: var(--n-accent); stroke-width: 2.5; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-ring .ring-fill.over { stroke: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-ring .ring-text { color: var(--n-t2); font-family: var(--font-ui); font-size: 11px; font-weight: 600; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-close { display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-close svg { width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body { padding: 2px 16px 16px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 :is(.ai-compose, .ai-keyform, .ai-progress) { gap: 10px; }
+/* Generate scene: the vermilion key, its top right corner cut, no glow */
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-generate { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; height: 44px; margin: 0; padding: 0 16px;
+  border: 0; border-radius: 6px; background: var(--n-accent); color: var(--n-on-accent); box-shadow: none; filter: none; font-family: var(--font-ui); font-size: 15px; font-weight: 600; line-height: 1;
+  clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-generate .ai-spark-ic { width: 20px; height: 20px; margin: 0; stroke-width: 1.9; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-generate:disabled { opacity: .5; cursor: default; }
+/* the key note: whether a key is in use, and the door to Settings; never the key */
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-keynote { display: inline-flex; align-self: center; align-items: center; gap: 6px; box-sizing: border-box; min-height: 28px; margin: -4px 0 0; padding: 0 6px;
+  border-radius: 6px; background: transparent; color: var(--n-t3); font-family: var(--font-ui); font-size: 12px; font-weight: 500; line-height: 1.2; text-align: center; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-keynote::before { content: ''; flex: none; width: 14px; height: 14px; background: currentColor;
+  -webkit-mask: var(--ai-i-key) center / 100% 100% no-repeat; mask: var(--ai-i-key) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-keynote .aid-key-go { color: var(--n-t2); font-weight: 600; }
+/* the examples: a chip each, the one in the prompt the chosen chip (rule 41: paper in Dark, ink in Light) */
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip { flex: none; box-sizing: border-box; border: 1px solid var(--n-line); background: transparent; color: var(--n-t2); font-family: var(--font-ui);
+  font-size: 13.5px; font-weight: 500; line-height: 1.1; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip.aid-on { background: var(--n-t1); border-color: var(--n-t1); color: var(--n-bg); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip .aid-ex-d { display: none; }
+/* the build: its rows as the desk board's, each state drawn (never a typed mark), the names whole */
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-rows { gap: 2px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row { gap: 10px; min-height: 40px; padding: 4px 4px 4px 6px; border-radius: 6px; opacity: 1; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row + .ai-row { border-top: 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-dot { flex: none; width: 18px; height: 18px; margin: 0 2px; border: 0; border-radius: 0; background: transparent; box-shadow: none; transform: none; animation: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row.done .ai-dot { background: var(--n-t1); -webkit-mask: var(--ai-i-check) center / 100% 100% no-repeat; mask: var(--ai-i-check) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row.done .ai-dot::after { content: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row:is(.active, .streaming) .ai-dot { box-sizing: border-box; width: 14px; height: 14px; margin: 0 4px; border: 1.6px solid var(--n-accent-ink); border-right-color: transparent;
+  border-radius: 50%; animation: ai-n-spin 900ms linear infinite; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row.queued .ai-dot { width: 6px; height: 6px; margin: 0 8px; border-radius: 50%; background: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row.skipped .ai-dot { width: 10px; height: 1.6px; margin: 0 6px; border-radius: 1px; background: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-rowlabel { overflow: visible; text-overflow: clip; white-space: normal; color: var(--n-t1); font-family: var(--font-ui); font-size: 13.5px; font-weight: 500; line-height: 1.25; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row:is(.active, .streaming) .ai-rowlabel { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row:is(.queued, .skipped) .ai-rowlabel { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-rowmeta { max-width: 46%; overflow: visible; text-overflow: clip; white-space: normal; color: var(--n-t3); font-family: var(--font-ui); font-size: 12px; font-weight: 500; text-align: right; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-reroll { display: grid; place-items: center; width: 32px; height: 32px; margin: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--n-t2); font-size: 0; line-height: 0; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-reroll::before { content: ''; width: 17px; height: 17px; background: currentColor; -webkit-mask: var(--ai-i-reroll) center / 100% 100% no-repeat; mask: var(--ai-i-reroll) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumbs { gap: 12px; padding: 4px 0 2px 32px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumb { flex: none; align-items: flex-start; gap: 6px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumb img { max-height: 130px; border: 0; border-radius: 6px; box-shadow: var(--n-frame-shadow); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumb span { color: var(--n-t3); font-family: var(--font-ui); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-foot { display: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-note { padding: 2px 6px; color: var(--n-t3); font-family: var(--font-ui); font-size: 12.5px; line-height: 1.4; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-error { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--n-danger) 45%, transparent); border-radius: 9px;
+  background: color-mix(in srgb, var(--n-danger) 10%, transparent); color: var(--n-danger); font-family: var(--font-ui); font-size: 13px; line-height: 1.45; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-summary { display: flex; align-items: center; gap: 8px; color: var(--n-success); font-family: var(--font-ui); font-size: 15px; font-weight: 600; line-height: 1.25; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-summary.aid-ok::before { content: ''; flex: none; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ai-i-check) center / 100% 100% no-repeat; mask: var(--ai-i-check) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-summary:not(.aid-ok) { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-refine-input { box-sizing: border-box; height: 44px; padding: 0 12px; border: 1px solid var(--n-line); border-radius: 9px; background: var(--n-s2); color: var(--n-t1);
+  font-family: var(--font-ui); font-size: 16px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-refine-input:focus { border-color: var(--n-accent-ink); outline: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-btn { box-sizing: border-box; min-height: 44px; padding: 0 16px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: transparent; color: var(--n-t1);
+  box-shadow: none; filter: none; font-family: var(--font-ui); font-size: 15px; font-weight: 600; line-height: 1.2; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-btn .ai-spark-ic { width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-btn.ai-btn-accent { border: 0; border-radius: 6px; background: var(--n-accent); color: var(--n-on-accent); clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-doneactions .ai-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-cancel { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-kf-title { color: var(--n-t1); font-family: var(--font-ui); font-size: 17px; font-weight: 600; line-height: 1.25; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-kf-sub { color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; line-height: 1.45; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-or { border-top: 1px solid var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-link { min-height: 36px; color: var(--n-t1); font-family: var(--font-ui); font-size: 13.5px; font-weight: 600; text-decoration: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-link:hover { text-decoration: none; }
+html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-getkey { color: var(--n-t3); font-family: var(--font-ui); font-size: 12px; }
+/* a choice on a pill's menu: the chosen one ticked (js/ai-panel.js mad2Menu; the menu is D1's, tools/look/layout/menus.css) */
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon > .aid-tick { color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon > .aid-tick > svg { display: block; width: 18px; height: 18px; }
+
+/* ═══ THE DIRECTOR, MAD2 ON A PHONE: the sheet in the timeline's place, the brief box with its pills ═══ */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 { top: var(--aid-top, auto); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-grab { padding: 5px 0; background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-grab .grab-bar { width: 36px; height: 4px; border-radius: 2px; background: var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-compose > :is(.ai-fields, .ai-polish) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box { flex: none; display: flex; flex-direction: column; border: 1px solid var(--n-line-strong); border-radius: 12px; background: var(--n-s2); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box:focus-within { border-color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box > .ai-prompt { box-sizing: border-box; height: 58px; min-height: 58px; padding: 11px 13px 6px; border: 0; border-radius: 12px 12px 0 0; background: transparent;
+    color: var(--n-t1); font-family: var(--font-ui); font-size: 16px; line-height: 1.38; resize: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box > .ai-prompt:focus { border: 0; outline: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box > .ai-prompt::placeholder { color: var(--n-t3); opacity: 1; }
+  /* the pills: one row that scrolls sideways under the board's fade, its end clear of the fade */
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pills { display: flex; gap: 6px; padding: 0 36px 10px 10px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pills::-webkit-scrollbar { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pill { flex: none; display: inline-flex; align-items: center; gap: 5px; box-sizing: border-box; height: 30px; margin: 0; padding: 0 10px;
+    border: 1px solid var(--n-line); border-radius: 999px; background: var(--n-s1); color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pill.on { background: var(--n-s3); border-color: var(--n-line-strong); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pill-v { color: var(--n-t2); font-weight: 500; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pill.on .aid-pill-v { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-chev { display: block; flex: none; width: 14px; height: 14px; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-chev > svg { display: block; width: 14px; height: 14px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pill-deep.on { background: var(--n-t1); border-color: var(--n-t1); color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pill-style { cursor: text; padding: 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-style { box-sizing: content-box; width: auto; min-width: 0; height: 28px; margin: 0; padding: 0 2px; border: 0; background: transparent; color: var(--n-t1);
+    font-family: var(--font-ui); font-size: 16px; font-weight: 500; line-height: 28px; outline: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-style::placeholder { color: var(--n-t2); opacity: 1; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pill-style:focus-within { border-color: var(--n-accent-ink); }
+  /* the examples: one row that scrolls sideways under the fade */
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-examples { flex-wrap: nowrap; gap: 8px; margin: 0 -16px; padding: 0 52px 0 16px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-examples::-webkit-scrollbar { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 999px; white-space: nowrap; }
+}
+
+/* ═══ THE DIRECTOR, MAD2 ON A COMPUTER: the panel on the left, the brief beside the build ═══ */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 { top: 0; right: auto; bottom: 0; left: 0; width: var(--n-ai-w, clamp(560px, 50vw, 720px)); border: 0; border-right: 1px solid var(--n-line-strong);
+    border-radius: 0; box-shadow: none; transform: translateX(-102%); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2.open { transform: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-head { gap: 8px; height: 64px; padding: 0 10px 0 20px; border-bottom: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-title { gap: 10px; font-size: 19px; letter-spacing: -.01em; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-title .ai-spark-ic { width: 22px; height: 22px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-close { width: 40px; height: 40px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body { display: grid; grid-template-columns: minmax(0, 344px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); padding: 0; overflow: hidden;
+    background: linear-gradient(90deg, transparent 344px, var(--n-bg) 344px); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body > :is(.ai-keyform, .ai-compose) { grid-column: 1; grid-row: 1; box-sizing: border-box; min-height: 0; overflow-y: auto; gap: 14px; padding: 18px 20px;
+    border-right: 1px solid var(--n-line); }
+  /* the brief stays beside the build (its Generate rests while one runs: js/ai-panel.js setMode) */
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body:not(:has(> .ai-keyform.on)) > .ai-compose { display: flex; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body > .ai-progress { grid-column: 2; grid-row: 1; box-sizing: border-box; min-height: 0; overflow-y: auto; gap: 12px; padding: 14px 20px 18px 16px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-donebar { flex: 1 0 auto; gap: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-doneactions { margin-top: auto; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-pills { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box > .ai-prompt { box-sizing: border-box; flex: none; min-height: 110px; padding: 10px 12px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-s2);
+    color: var(--n-t1); font-family: var(--font-ui); font-size: 15px; line-height: 1.38; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box > .ai-prompt:focus { border-color: var(--n-accent-ink); outline: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .aid-box > .ai-prompt::placeholder { color: var(--n-t3); opacity: 1; }
+  /* each example a row: its name, its words under it (whole, never cut) */
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-examples { flex-direction: column; flex-wrap: nowrap; gap: 0; margin: 0 -8px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px; border: 0; border-radius: 9px; color: var(--n-t1);
+    font-weight: 600; text-align: left; white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip .aid-ex-d { display: block; max-width: 100%; color: var(--n-t3); font-size: 12px; font-weight: 400; line-height: 1.3; white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip.aid-on .aid-ex-d { color: color-mix(in srgb, var(--n-bg) 72%, var(--n-t1)); }
+  /* today's four fields, the board's grid */
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-fields { gap: 10px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-field { position: relative; gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-field label { color: var(--n-t3); font-family: var(--font-ui); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-field :is(input, select) { box-sizing: border-box; width: 100%; height: 38px; padding: 0 10px 0 12px; border: 1px solid var(--n-line); border-radius: 9px;
+    background: var(--n-s2); color: var(--n-t1); font-family: var(--font-ui); font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-field select { -webkit-appearance: none; appearance: none; padding-right: 32px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-field :is(input, select):focus { border-color: var(--n-accent-ink); outline: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-field:has(> select)::after { content: ''; position: absolute; right: 10px; bottom: 10px; width: 18px; height: 18px; background: var(--n-t2); pointer-events: none;
+    -webkit-mask: var(--ai-i-chev) center / 100% 100% no-repeat; mask: var(--ai-i-chev) center / 100% 100% no-repeat; }
+  /* Deep polish: today's box drawn as a switch (rule 41: on is the vermilion), its name alone beside it */
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-polish { gap: 10px; min-height: 44px; color: var(--n-t2); font-family: var(--font-ui); font-size: 13.5px; font-weight: 500; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-polish > span:not(.aid-polish-l) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-polish > input { -webkit-appearance: none; appearance: none; position: relative; flex: none; width: 46px; height: 28px; margin: 0; border: 0; border-radius: 999px;
+    background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); cursor: pointer; transition: background-color 160ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-polish > input::after { content: ''; position: absolute; left: 4px; top: 4px; width: 20px; height: 20px; border-radius: 50%; background: var(--n-t2);
+    transition: transform 160ms cubic-bezier(.3, .8, .3, 1), background-color 160ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-polish > input:checked { background: var(--n-accent); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-polish > input:checked::after { transform: translateX(18px); background: var(--n-on-accent); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-polish > input:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+  /* Generate and the key note at the foot of the brief; while the build is beside it, Edit it is the one key and Generate is quiet */
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-compose > .ai-generate { margin-top: auto; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body:has(> .ai-progress.on) .ai-generate { border: 1px solid var(--n-line-strong); border-radius: 9px; background: transparent; color: var(--n-t1); clip-path: none; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-keynote { margin-top: -6px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-refine-input { height: 40px; font-size: 14px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-refine .ai-btn { min-height: 40px; font-size: 13.5px; }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-btn { min-height: 44px; font-size: 15px; }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 :is(.ai-close, .ai-reroll, .ai-keynote):hover { background: var(--n-chip); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-chip:not(.aid-on):hover { background: var(--n-chip); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-btn:not(.ai-btn-accent):not(:disabled):hover { background: var(--n-chip); border-color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body:not(:has(> .ai-progress.on)) .ai-generate:not(:disabled):hover,
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-btn-accent:not(:disabled):hover { background: color-mix(in srgb, var(--n-accent) 88%, var(--n-t1)); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-body:has(> .ai-progress.on) .ai-generate:not(:disabled):hover { background: var(--n-chip); }
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-field :is(input, select):hover { border-color: var(--n-line-strong); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-think > i { animation: none; opacity: .6; }
+  html:root[data-ui="LOOK"][data-theme] #ai-chat.aic-mac2 .aic-row[data-state]::before,
+  html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-row .ai-dot { animation: none; }
+}
+@keyframes aic-n-dots { 0%, 80%, 100% { opacity: .3; } 40% { opacity: 1; } }
+@keyframes ai-n-spin { to { transform: rotate(360deg); } }
