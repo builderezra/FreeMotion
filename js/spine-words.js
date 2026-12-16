@@ -245,7 +245,7 @@ window.FM = window.FM || {};
       /* #1243 R release 8: the text's Style (Full's panel for it until S36), Opacity, Transform's row (R decision 5: Mirror · Flip · Turn ·
          Size · Centre · Reset — Mirror and Flip are his own S33 words, "mirror, rotate") and Volume's Mute; Speed's new length */
       style: 'Style', styleTitle: 'Font, colour, outline and the rest of how it looks',
-      opacity: 'Opacity', opacityLabel: 'Opacity in percent', transform: 'Transform', transformTitle: 'Mirror, flip, turn, size and place',
+      opacity: 'Opacity', opacityLabel: 'Opacity in percent', opacityHint: 'From 0 to 100', opacityOk: 'Set', transform: 'Transform', transformTitle: 'Mirror, flip, turn, size and place',
       mirror: 'Mirror', mirrorTitle: 'Mirror side to side', flipV: 'Flip', flipVTitle: 'Flip upside down', turn: 'Turn', turnTitle: 'Turn a quarter clockwise',
       size: 'Size', sizeLabel: 'Size in percent', centre: 'Centre', centreTitle: 'Put it in the middle of the picture',
       reset: 'Reset', resetTitle: 'Back to its first size, centred, no turn or flip', mute: 'Mute',

@@ -135,14 +135,15 @@ html:root[data-ui="LOOK"][data-theme] .te-tx2-more { margin-top: 10px; }
    stack as today, so a name is never cut (the logger's pick on the design check of 67f25aad5). The name sits 10 px in and 5 px from the
    edge, a pixel closer than the board each side: Duration in (s) is 82.9 px in the look's face at 12 px (measured from
    fonts/newsreader-latin.woff2, the optical size at 12; about 81.1 with the letter-spacing), and the card is 96.2 px at 1232, 99.7 at
-   1280 */
+   1280. The number's box reaches 14 px over the ruler's left end there and about 19 on a phone, so the ruler is a layer of its own under
+   it (z-index 0): the hand the ruler carries lies at 4 (effects.css .fx-v2-hit) and took the box's right end (#1290, S71l) */
 html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 { display: contents; }
 @media (max-width: 700px), (min-width: 1232px) {
   html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 8px 0 0; }
   html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card { position: relative; box-sizing: border-box; min-width: 0; margin: 0; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); overflow: hidden; }
   html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub { position: relative; display: block; height: 64px; margin: 0; padding: 0; }
   html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub > label { position: absolute; left: 10px; right: 5px; top: 8px; width: auto; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--font-ui, inherit); font-size: 12px; font-weight: 500; line-height: 14px; letter-spacing: -.01em; color: var(--n-t2); pointer-events: none; }
-  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub > .fx-scrub { position: absolute; top: 0; bottom: 0; right: 8px; left: auto; width: 48%; height: auto; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
+  html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card > .prop-row--scrub > .fx-scrub { position: absolute; z-index: 0; top: 0; bottom: 0; right: 8px; left: auto; width: 48%; height: auto; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; }
   html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-ticks { top: auto; bottom: 6px; height: 12px; background-image: repeating-linear-gradient(90deg, var(--n-dial-track) 0 1px, transparent 1px 35px), repeating-linear-gradient(90deg, var(--n-dial-track) 0 1px, transparent 1px 7px); background-size: auto 12px, auto 6px; background-position: 0 100%, 0 100%; background-repeat: repeat-x; }
   html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-mark { top: 0; bottom: 0; }
   html:root[data-ui="LOOK"][data-theme] .te-tx2-dv3 > .te-tx2-card .fx-scrub-mark.end { top: -3px; bottom: 0; }

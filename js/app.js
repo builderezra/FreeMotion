@@ -3684,7 +3684,7 @@ window.FM = window.FM || {};
       P.width = fit.w; P.height = fit.h;
       // Say so rather than quietly disagreeing with the file — a capped project is a real choice the
       // app made on his behalf, and Canvas settings is where to undo it.
-      if (fit.capped && FM.toast) FM.toast('Project set to ' + fit.w + '\u00d7' + fit.h + ' — ' + rec.width + '\u00d7' + rec.height + ' is bigger than any preset. Change it in ⚙ → Canvas.', 4600);
+      if (fit.capped && FM.toast) FM.toast('Project set to ' + fit.w + '\u00d7' + fit.h + ' — ' + rec.width + '\u00d7' + rec.height + ' is bigger than any preset. Change it in ' + (FM.cogMark ? FM.cogMark() : 'Settings') + ' → Canvas.', 4600);   // #1255 S71b: the drawn cog under the look
       resizeCanvas();
     }
     // Use the clip's FULL length — never cap it to the existing composition. A still has no length
@@ -3791,6 +3791,7 @@ window.FM = window.FM || {};
      * 1080x1920 exactly as before, so portrait projects are untouched, and 320 on 2880x2160 instead
      * of 180. */
     const layer = FM.makeLayer('text', { name: 'Text', x: P.width / 2, y: P.height / 2, fontSize: FM.defaultTextSize(), start: FM.time, duration: FM.defaultLayerDuration() });
+    layer._newSize = layer.fontSize;   // #1228: the size it came with: its first ✓ fits that to the frame (text-edit.js fitNewTitle); '_' keeps it out of saves and history
     FM.insertLayer(layer);
     FM.scene.selectedId = layer.id;
     FM.scene.selectedIds = [layer.id];
@@ -6343,18 +6344,7 @@ window.FM = window.FM || {};
              slider (js/inspector.js, the Speed % row): clamp to the source that is really left, scale the
              keyframes by the durations that actually resulted, and refit any group around it (queue 626).
              speedAt, not `|| 1` (queue 451): a malformed prop is an object and the span would be NaN. */
-          const durBefore = layer.duration;
-          const span = FM.isAnimated(layer.speed) ? FM.layerSourceAdvance(layer, layer.duration) : layer.duration * FM.speedAt(layer, layer.start);
-          layer.speed = 1; layer.duration = Math.max(0.1, span);
-          const mm = FM.media.get(layer.id);
-          const srcDur = (mm && mm.duration) ? mm.duration : Infinity;
-          if (isFinite(srcDur)) layer.duration = Math.max(0.1, Math.min(layer.duration, srcDur - (layer.trimStart || 0)));
-          // the speed track is gone by now, and scaleLayerKeyframes leaves a speed track alone anyway
-          if (durBefore > 0 && FM.scaleLayerKeyframes) FM.scaleLayerKeyframes(layer, layer.duration / durBefore);
-          if (FM.refitGroupsFor) FM.refitGroupsFor(layer);
-          const end = layer.start + layer.duration;
-          if (end > FM.scene.project.duration) FM.scene.project.duration = end;
-          if (mm && mm.el) { try { mm.el.playbackRate = 1; } catch (e) {} }
+          FM.resetClipSpeed(layer);   // #1200: those steps, moved to js/inspector.js beside the slider's, so the Speed card's own reset takes them too
           FM.seekVideosToTime(); FM.timeline.rebuild(); FM.requestRender(); if (FM.inspector) FM.inspector.refresh();
           if (FM.history) FM.history.commit();
         } });
@@ -9890,12 +9880,24 @@ window.FM = window.FM || {};
       const ED_SW_ICON = {
         simple: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7.5" width="6" height="9" rx="1.6"/><rect x="9" y="7.5" width="6" height="9" rx="1.6"/><rect x="16" y="7.5" width="6" height="9" rx="1.6"/></svg>',
         full: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="10" height="4" rx="1.3"/><rect x="8" y="10" width="13" height="4" rx="1.3"/><rect x="5" y="16" width="9" height="4" rx="1.3"/></svg>' };
+      /* #1255 S71b (EM, rule 17; the set's Swap, text/EM-icons): under the new look the ⇄ between the big switch's words is the drawn
+         swap (two arrows, 1.6 stroke), in the switch's own ink; with the look off it is today's character. The block is built once and
+         kept, so a switch of the look redraws the mark in place. A fixed string, never user data. */
+      const ED_SWAP = '<svg class="ed-x-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15"/><path d="M15.5 4.5 19 8l-3.5 3.5"/><path d="M20 16H5"/><path d="M8.5 12.5 5 16l3.5 3.5"/></svg>';
+      const edSwapMark = x => {
+        if (!x) return;
+        const on = !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+        if (on && !x.querySelector('svg')) { x.textContent = ''; x.insertAdjacentHTML('beforeend', ED_SWAP); }
+        else if (!on && x.textContent !== '⇄') x.textContent = '⇄';
+      };
+      window.addEventListener('fm-look', () => document.querySelectorAll('.ed-sw.big > .ed-x').forEach(edSwapMark));
       const edSwitch = big => {
         const w = edW(), b = edEl('button', 'ed-sw' + (big ? ' big' : ''));
         b.type = 'button';
         if (big) {
           b.append(edEl('span', 'ed-k'), edEl('span', 'ed-l ed-l-s', w.simple || 'Simple'), edEl('span', 'ed-x', '⇄'), edEl('span', 'ed-l ed-l-f', w.full || 'Full'));
           b.querySelector('.ed-x').setAttribute('aria-hidden', 'true');
+          edSwapMark(b.querySelector('.ed-x'));   // #1255 S71b: the set's drawn Swap under the look
         } else {
           const s = edEl('span', 'ed-l ed-l-s'), f = edEl('span', 'ed-l ed-l-f');
           s.innerHTML = ED_SW_ICON.simple; f.innerHTML = ED_SW_ICON.full;   // fixed strings
@@ -10322,7 +10324,12 @@ window.FM = window.FM || {};
         cvDialog.classList.remove('cv-leaving');   // #1243 ST5: a cog reopened while it was leaving comes back whole
         cvDialog.classList.remove('hidden');
         cvStagger();     // #1243 ST1: the entrance cascades in the order the blocks stand in
-        FM.modalFocus(cvDialog, o.from || (FM.settings && FM.settings.lastCanvasOpener) || document.activeElement);
+        /* …and the focus goes back to a door ON SCREEN. lastCanvasOpener is the PC cog, remembered from its last click (queue 241, to
+           hang the pair from it), and a phone (or a window made narrow since) does not show it: a door off screen takes no focus, so
+           the close dropped it to <body> (DESIGN §8.10 item 2; the lock's FU7 round trip at 380, 15 Dec). Off screen, the rule every
+           other dialog keeps: what had the focus. The placement above reads it as before. */
+        const cvBack = FM.settings && FM.settings.lastCanvasOpener;
+        FM.modalFocus(cvDialog, o.from || (cvBack && cvBack.isConnected && cvBack.getClientRects().length ? cvBack : null) || document.activeElement);
         cvOpenFp = cvPendingFp();   // LAST: every control is seeded from the project, so "pending" means his unapplied picks only
         cvPendingDot();
       };
@@ -10770,9 +10777,18 @@ window.FM = window.FM || {};
          Space started playback; Delete deleted the layer. Escape leaves through the browser's own exit
          so picks are applied rather than binned, exactly as a tap-away does (queue 389/401). `inEdit`
          first, because typing in its search box must reach the input. */
-      if (!inEdit && FM.fxSheetOpen && FM.fxSheetOpen() && !FM.overlayOwnsScreen()) {   // a full-screen overlay ON TOP of it owns Escape first
-        if (isEscape) { e.preventDefault(); if (FM.fxSheetExit) FM.fxSheetExit(); }
-        return;
+      /* S71l (#1289): in the settings beside the browser a list, a tick box, a slider or a colour well keeps the focus once he has used it, and Escape
+         did nothing from there. There it asks typingText, as undo and redo do: only a box he types in keeps the key. */
+      const boxed = inEdit && !(isEscape && !typingText(tgt) && document.body.classList.contains('fxb-desk3'));
+      if (!boxed && FM.fxSheetOpen && FM.fxSheetOpen() && !FM.overlayOwnsScreen()) {   // a full-screen overlay ON TOP of it owns Escape first
+        /* S71f (#1289, the review): in M6r desk's three columns the open effect's settings are live beside the browser, so undo and redo
+           (⌘/Ctrl Z and Y) take back what he does there, and Escape while he picks a colour from the stage ends the pick, not the browser.
+           Both go on to their own lines below; every other key is the browser's as before. */
+        const beside = document.body.classList.contains('fxb-desk3');
+        const picking = beside && isEscape && FM.eyedropper && FM.eyedropper.isActive && FM.eyedropper.isActive();
+        const steps = beside && mod && (/^[zy]$/i.test(String(e.key || '')) || /^[zy]$/.test(otherScriptLetter(e)));
+        if (isEscape && !picking) { e.preventDefault(); if (FM.fxSheetExit) FM.fxSheetExit(); }
+        if (!picking && !steps) return;
       }
       // The focused text editor is a MODE, and the rule above cannot see it. overlayOwnsScreen() asks
       // a GEOMETRY question — "is a fixed element covering the middle of the screen?" — and since
@@ -11071,6 +11087,10 @@ window.FM = window.FM || {};
         // left, too little of the window for the geometry check below, so a press on a blank part of it (the graph, a label, a section's
         // title) cleared the chosen layer; on a phone the pads' sheet is the same. A press there is a press on the panel, never the stage
         ' #ar-sheet, #msx-sheet,' +
+        // S71l (#1289): …and the browsers at the left the same: Add Effect's, the audio effects' and Elements'. A press on a blank part of one
+        // (a name, the gap between two effects, the ground of the bar that adds the picks) let the layer go, and with it the settings beside it:
+        // M6r desk's three columns fell to the browser alone
+        ' #fx-browser, #afx-browser, #el-browser,' +
         ' #topbar, #topbar-m, .sb-handle, button, input, select, textarea, label, a, option, [contenteditable],' +
         // full-screen TOOL overlays: the eyedropper's sample tap and the crop/touch-up box drags land on
         // these, and without them here that tap read as "empty background" → deselect → the open colour
@@ -11111,6 +11131,15 @@ window.FM = window.FM || {};
            "outside #fx-browser" — so the menu closed and the drag never started: the band could not be
            raised WITH the Effects menu open, which is the one flow #804 was about. */
         if (e.target && e.target.closest && e.target.closest('#am-resizer, #tl-resizer')) { armed = false; keepAtDown = true; return; }
+        /* #1289: IN M6r DESK'S THREE COLUMNS THE SETTINGS ARE NOT AWAY. The open effect's settings stand beside the browser (the
+           board draws a ruler dragged in them with the browser open), so a press there is the settings' own, never a tap away:
+           the browser stays and the press reaches the ruler. Only while body.fxb-desk3 is on (js/fx-browser.js desk3).
+           S71f (the review): and so is what the settings open over the page (the effect's More menu, a dialog: all of it outside
+           #app), which lost its press to the exit and did nothing; and Undo and Redo, for what he changes in them. */
+        if (document.body.classList.contains('fxb-desk3') && e.target && e.target.closest) {
+          const t = e.target, up = FM.fxSheetOpen ? FM.fxSheetOpen() : null;
+          if (!(up && up.contains(t)) && (t.closest('#inspector-panel, #btn-undo, #btn-redo') || !t.closest('#app'))) { armed = false; keepAtDown = true; return; }
+        }
         // queue 810: ASK which browser is open instead of naming one — the audio browser was left out
         // of this exit, so a tap away kept it up over a layer it was no longer editing.
         const fxbOpen = FM.fxSheetOpen ? FM.fxSheetOpen() : null;

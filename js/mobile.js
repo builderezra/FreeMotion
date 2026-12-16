@@ -21,7 +21,7 @@ window.FM = window.FM || {};
     insp.insertBefore(grab, insp.firstChild);
 
     function open() { insp.classList.add('open'); btn.classList.add('on'); document.body.classList.add('insp-open'); }
-    function close() { insp.classList.remove('open', 'sm-sheet'); btn.classList.remove('on'); document.body.classList.remove('insp-open'); }   // sm-sheet: SU1 #5, see dockSheet
+    function close() { insp.classList.remove('open', 'sm-sheet'); btn.classList.remove('on'); document.body.classList.remove('insp-open'); if (document.body.classList.contains('n-hug')) hugOff(); }   // sm-sheet: SU1 #5, see dockSheet; n-hug: s70 refuter 1, the stage given back (and re-fit, the zoom kept) with the sheet that hugged it
     function toggle() { insp.classList.contains('open') ? dismiss() : open(); }
 
     // ---------- the sheet's state is DERIVED from the selection, not set by one caller ----------
@@ -451,9 +451,49 @@ window.FM = window.FM || {};
           };
           f0 = { transformOrigin: '0px 0px', transform: full(k0) }; f1 = { transformOrigin: '0px 0px', transform: full(k1) };
         }
-        var a = ch.animate([f0, f1], { duration: HUG_MS, easing: HUG_EASE, fill: fill || 'none' });
+        var dot = (!own || own === 'none') && ch.classList && ch.classList.contains('anchor-dot');
+        var a = dot ? hugKeepDot(ch, k0, k1, fill, oX, oY) : ch.animate([f0, f1], { duration: HUG_MS, easing: HUG_EASE, fill: fill || 'none' });
+        a.id = 'insp-hug-pic'; hugPics.push(a);
+        if (ch.id === 'select-box') hugKeepHandles(ch, k0, k1, fill);   // Departure 6: its handles keep their own size
+      });
+    }
+    /* DEPARTURE 6 (the s70 hunt's LOW e): THE MARKS ON THE PICTURE KEEP THEIR OWN SIZE THROUGH THE MOVE. The move draws every overlay at
+       the picture's scale, so the fixed-size marks on it shrank with the picture on a move to a taller page and snapped back at its end,
+       and grew into place on a shorter one. THE RULE (the logger's, round 2): WHAT HE GRABS KEEPS ITS SIZE; WHAT MARKS THE FOOTAGE RIDES
+       THE PICTURE. Keep their size: the selection box's handles and rotation knob, the anchor dot and the point editor's points (its
+       vertices, the rings that add one, the tangent handles). Ride the picture: the selection box's frame, the point editor's outline and
+       guides and every line to a handle. The elements are counter-scaled on the move's own clock and easing, sampled finely enough that the
+       two stay within a few thousandths of each other: each handle at the zoom's counter (--vz) over the move's scale, the anchor dot about
+       its own centre inside the move. The painted points divide their sizes by markScale() (js/point-edit.js, which paints every frame
+       already). The other tools' marks never meet the move: the crop box, the mask editor, the motion path, the tracker and the touch-up box
+       each put the sheet away while they are up (tools/look/layout/sketch-crop-mask.css and tool-rows.css). With no move markScale() is 1, so
+       with the look off, on a computer or in Simple nothing is drawn differently. */
+    function hugKeepDot(ch, k0, k1, fill, oX, oY) {   // the anchor dot: the move about the picture's corner, then its own size back about its centre
+      var A = k0 || { tx: 0, ty: 0, s: 1 }, B = k1 || { tx: 0, ty: 0, s: 1 }, dx = ch.offsetWidth / 2 - oX, dy = ch.offsetHeight / 2 - oY, fr = [];
+      for (var i = 0; i <= 8; i++) {
+        var p = i / 8, s = A.s + (B.s - A.s) * p, tx = A.tx + (B.tx - A.tx) * p, ty = A.ty + (B.ty - A.ty) * p;
+        fr.push({ offset: p, transformOrigin: oX + 'px ' + oY + 'px', transform: 'translate(' + tx + 'px,' + ty + 'px) scale(' + s + ') translate(' + dx + 'px,' + dy + 'px) scale(' + (1 / s) + ') translate(' + (-dx) + 'px,' + (-dy) + 'px)' });
+      }
+      return ch.animate(fr, { duration: HUG_MS, easing: HUG_EASE, fill: fill || 'none' });
+    }
+    function hugKeepHandles(box, k0, k1, fill) {
+      var s0 = k0 ? k0.s : 1, s1 = k1 ? k1.s : 1;
+      if (!(s0 > 0 && s1 > 0) || (Math.abs(s0 - 1) < 0.002 && Math.abs(s1 - 1) < 0.002)) return;
+      Array.prototype.forEach.call(box.querySelectorAll(':scope > .sb-handle'), function (h) {
+        if (!h.animate) return;
+        var vz = parseFloat(getComputedStyle(h).scale);
+        if (!(vz > 0)) vz = 1;
+        var fr = [];
+        for (var i = 0; i <= 8; i++) { var p = i / 8; fr.push({ offset: p, scale: String(vz / (s0 + (s1 - s0) * p)) }); }
+        var a = h.animate(fr, { duration: HUG_MS, easing: HUG_EASE, fill: fill || 'none' });
         a.id = 'insp-hug-pic'; hugPics.push(a);
       });
+    }
+    function hugMarkScale() {   // the move's scale at this frame: the picture as drawn over the box it is laid in (1 with no move)
+      if (!hugRun || !hugCvRect || !(hugCvRect.width > 0)) return 1;
+      var pv = document.getElementById('preview');
+      var w = pv ? pv.getBoundingClientRect().width : 0;
+      return w > 0 ? w / hugCvRect.width : 1;
     }
     function hugPic(r0) {   // FLIP: the layout is committed; the picture drawn from its old box (r0) to where it is laid
       hugPicStop();
@@ -483,12 +523,16 @@ window.FM = window.FM || {};
       /* by layout, not by a move in flight: the timeline panel's own transform (the move drawing it) taken back out */
       var tlp = document.getElementById('timeline-panel'), tf = tlp ? getComputedStyle(tlp).transform : 'none', ty = 0;
       if (tf && tf !== 'none' && typeof DOMMatrixReadOnly === 'function') { try { ty = new DOMMatrixReadOnly(tf).m42 || 0; } catch (e) { ty = 0; } }
-      var listTop = tr.top - ty + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0);
+      /* and by the list at its top: a dock that runs while a long list is still scrolled (before the collapse to one row, which leaves
+         nothing to scroll) read the rows that much higher, and the picture took the room of the row (found by the tool rows' lane) */
+      var sc = document.getElementById('timeline'), sy = sc ? sc.scrollTop : 0;
+      var listTop = tr.top - ty + sy + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.paddingTop) || 0);
       var h = (own || rows[0]).getBoundingClientRect().height;
       return Math.max(0, Math.round(listTop + h + 6 - mr.bottom));
     }
     /* an effects menu laid at the sheet line is up: the stage keeps its own height under it (see sheetLine) */
     function lineSheetOpen() {
+      if (document.body.classList.contains('aic-open')) return true;   // s70 refuter 2: the AI chat is laid at the sheet line too (js/ai-chat.js place)
       return ['fx-browser', 'afx-browser', 'el-browser'].some(function (id) { var e = document.getElementById(id); return !!e && !e.classList.contains('hidden') && e.getClientRects().length > 0; });
     }
     /* #1255 S70 A, the logger's check of 7931ee1a (change 1): ONE MOVE (MO1, "sheet and picture start and end together, no jump").
@@ -519,13 +563,13 @@ window.FM = window.FM || {};
     function hugCommit(run) {
       if (!run || hugRun !== run) return;
       hugRun = null;
+      hugStopAll();   // s70 refuter 3: the move's transforms gone BEFORE the re-fit, so it measures the layout and not the drawing
       if (run.shrink) {
         var app = document.getElementById('app');
         if (app) app.style.setProperty('--n-stage-h', run.S + 'px');
         hugRefit();
       }
       insp.style.top = run.top + 'px';
-      hugStopAll();
     }
     function hugWhenDone(run, parts) {   // the run ends when every part of it has (a part cut short counts as ended)
       hugRun = run;
@@ -623,6 +667,11 @@ window.FM = window.FM || {};
         if (hugTl) { try { hugTl.finish(); } catch (e) {} }
         hugPics.slice().forEach(function (a) { try { a.finish(); } catch (e) {} });
       } };
+    /* s70 refuter 2: a sheet laid at the line gives the hug up while it is up (lineSheetOpen); when the AI chat goes (js/ai-chat.js
+       hide) the open sheet docks again at once, so it hugs its page again rather than waiting for the next refresh. The look off, a
+       computer, Simple, or no open sheet: nothing. */
+    FM._hugSeam.redock = function () { if (hugLook() && insp.classList.contains('open')) { try { dockSheet(); } catch (e) {} } };
+    FM._hugSeam.markScale = hugMarkScale;   // Departure 6: the move's scale this frame, which a painted mark divides its size by
     function dockSheet() {
       /* SIMPLE MODE (#1243 rule 3, his words 8 Nov: "when you open up any of these sub menus, I want the first menu to go away"): in Simple
          the sheet docks at the sheet line, the stage's bottom edge, and covers the play row, the timeline and the bar, whose job is done

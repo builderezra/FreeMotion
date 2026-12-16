@@ -172,11 +172,14 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxmode-btn.on { background: var(--n-t1); color: var(--n-bg); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-top .fxmode-btn.off { background: transparent; color: var(--n-t3); opacity: .55; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-sec-title { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
+  /* S71l: the section cuts what passes its top (the pull hint), and with the list between two pixels it cut the top of its own heading's letters */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-recents { margin-top: -2px; padding-top: 2px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r :is(.fxb-catview, .fxb-favview) { background: var(--n-s1); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-search-input { background: var(--n-field); border: 1px solid var(--n-field-edge); border-radius: 9px; color: var(--n-t1); }
 
   /* C2 Cut Paper on the computer: three across */
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-cats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  /* S71l: three across where each holds its longest word (Generative), two where the panel is narrower: no name breaks inside a word */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-cats { grid-template-columns: repeat(auto-fill, minmax(min(100%, 112px), 1fr)); gap: 10px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner { position: relative; box-sizing: border-box; aspect-ratio: auto; min-height: 104px; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 5px; padding: 12px 12px; text-align: left; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 12px; box-shadow: none; color: var(--n-t1); clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner::after { content: ''; position: absolute; right: 0; top: 0; width: 22.6px; height: 1px; background: var(--n-line); transform-origin: right top; transform: translateX(-16px) rotate(45deg) translateX(16px); pointer-events: none; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-banner:hover { background: var(--n-s3); }
@@ -317,6 +320,15 @@ html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-scrub-val::sele
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r:not(.fx-m6r-on):has(> .fx-m6r-hit:hover) > .fx-scrub { background-color: var(--n-s3); border-color: var(--n-line-strong); }
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r:not(.fx-m6r-on):has(> .fx-m6r-hit:hover) > .fx-scrub-val:not(:focus) { border-color: var(--n-line-strong); }
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r > .fx-ease:not(.fx-m6r-ez-off):hover { background: color-mix(in srgb, var(--n-t1) 8%, transparent); color: var(--n-t1); }
+}
+/* #1290, ONE RULER, ONE FEEL (js/inspector.js rulerV2Strip): every other ruler in the inspector carries the same hand INSIDE its strip,
+   laid over the whole tape above the notches and the centre line; the strip's hairline turns to the vermilion ink while it is held,
+   gliding or turned, and lifts on a computer's hover, as an effect row's ruler does; its focus ring is drawn inside the strip's edge */
+html:root[data-ui="LOOK"][data-theme] .fx-scrub.fx-v2 > .fx-v2-hit { position: absolute; inset: 0; z-index: 4; box-sizing: border-box; border-radius: inherit; cursor: ew-resize; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub.fx-v2 > .fx-v2-hit:focus-visible { box-shadow: inset 0 0 0 2px var(--n-focus); }
+html:root[data-ui="LOOK"][data-theme] .fx-scrub.fx-v2.fx-v2-on { border-color: var(--n-accent-ink); }
+@media (hover: hover) {
+  html:root[data-ui="LOOK"][data-theme] .fx-scrub.fx-v2:not(.fx-v2-on):has(> .fx-v2-hit:hover) { background-color: var(--n-s3); border-color: var(--n-line-strong); }
 }
 html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row { flex-wrap: wrap; row-gap: 6px; }
 html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row > .fx-scrub-label { flex: 1 1 100%; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.15; color: var(--n-t1); }
@@ -551,4 +563,47 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ad.hot 
 @media (prefers-reduced-motion: reduce) {
   html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card { animation: none; transition: none; }
   html:root[data-ui="LOOK"][data-theme] .fxb-m5-stage > .fxb-m5-live > i { animation: none; }
+}
+
+/* #1289, M6r DESK'S THREE COLUMNS ON A COMPUTER (PICKS row 162, FINAL; boards menu/M6r-{dark,light}-desk at 1440 x 900 and
+   menu/M6r-dark-desk-1280). While the effects browser's panel is up (B4r) and an effect is open in the Full editor's card (S70 B),
+   js/fx-browser.js desk3 puts body.fxb-desk3 on in the panel's one step, and the screen is the board's three columns, each the
+   window's full height: the browser, the open effect's settings (the card itself, the same element with its own rows and page,
+   laid flat as the board's middle column: square, no shadow, the ground colour, the strong hairline on its right) and the stage
+   with the timeline at its foot. 288 / 328 / 664 at 1280 and 336 / 372 / 732 at 1440: the browser 30vw less 96 px and the
+   settings 27.5vw less 24 px, neither past its 1440 width, the stage the rest. UNDER 1180 PX the stage would be narrower than
+   620, so the settings column gives way there: the script never puts the class on, and the browser covers the card as before.
+   Inside the browser's column the board's two across: the categories, and the effects in every grid, their pictures 4:3, 14 px
+   between rows and 8 between columns; a category's name in its head never cut (two lines in the narrow column). Export is not
+   drawn while the settings show (M6r's rule, which the panel over the card had lifted); the row's own fit (b4rRefit runs
+   js/app.js pcTransportRoom in the step) lays out the rest. Closing the browser or the effect takes the class off in the same
+   step: today's card, or today's panel over it. Here the browser is a docked column worked beside, so a press in the settings
+   is not a tap away (js/app.js, queue 401's exit, only while this class is on); it closes by its own drawn close (its front
+   page), a sub view's Done (the board's column head draws Done there) and Esc (queue 809's, outside a field). */
+@media (min-width: 1180px) {
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open { --fxb-w: min(336px, calc(30vw - 96px)); --fxd-w: min(372px, calc(27.5vw - 24px)); --insp-w: 0px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #app { margin-left: calc(var(--fxb-w) + var(--fxd-w)); width: calc(100% - var(--fxb-w) - var(--fxd-w)); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #inspector-panel { display: flex !important; inset: 0 auto 0 var(--fxb-w); width: var(--fxd-w); border: 0; border-right: 1px solid var(--n-line-strong); border-radius: 0; box-shadow: none; background: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r .fxb-cats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r .fxb-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; row-gap: 14px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r .fxb-tile > .fxb-thumb { aspect-ratio: 4 / 3; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r .fxb-catview-title { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.1; }
+  /* S71l: the bar that adds the picks, on two lines here. On one line it needs 301 px with two effects picked and 357 once the toggle says Keep
+     preview values (the face's own widths), and this column holds 257 at 1180, 287 at 1280 and 335 from 1440 up, so Add ran out of it under the
+     settings. Clear and the toggle share the first line and Add has the second, its edges the search field's; while the bar is up the front page
+     ends 6 px above it, as it does above the one line. The browser's own bar alone: one that comes with a list inside it keeps its own lines. */
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r > .fxb-commit { flex-wrap: wrap; gap: 4px 6px; padding: 6px 16px 14px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r > .fxb-commit > .fxb-commit-clear { margin-left: -10px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r > .fxb-commit > .fxb-commit-keep { margin-left: auto; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r > .fxb-commit > .fxb-commit-go { flex: 1 0 100%; margin-left: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #fx-browser.fxb-b4r:has(> .fxb-commit:not(.hidden)) > .fxb-scroll { padding-bottom: 115px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open.fxb-desk3.insp-full-open #btn-export { display: none !important; }
+}
+/* S71l: …and the same two lines where the browser stands alone in a window under 1116 px: its panel is narrower there than the 357 px the bar needs on one */
+@media (min-width: 701px) and (max-width: 1115px) {
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r > .fxb-commit { flex-wrap: wrap; gap: 4px 6px; padding: 6px 16px 14px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r > .fxb-commit > .fxb-commit-clear { margin-left: -10px; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r > .fxb-commit > .fxb-commit-keep { margin-left: auto; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r > .fxb-commit > .fxb-commit-go { flex: 1 0 100%; margin-left: 0; }
+  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r:has(> .fxb-commit:not(.hidden)) > .fxb-scroll { padding-bottom: 115px; }
 }

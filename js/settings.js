@@ -1299,7 +1299,7 @@ window.FM = window.FM || {};
     reports: '<path d="M6.5 3.5h7.2l4.8 4.8v12.2h-12z"/><path d="M13.7 3.5v4.8h4.8"/><path d="M9.2 12.6h5.6M9.2 16h5.6"/>',
     more: '<circle cx="6" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.3" fill="currentColor" stroke="none"/>',
     chev: '<path d="m9.5 6 6 6-6 6"/>',
-    back: '<path d="M14.5 5 7.5 12l7 7"/>',
+    back: '<path d="M14.5 5.5 8 12l6.5 6.5"/>',
     x: '<path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/>',
     out: '<path d="M14 4.5h5.5V10"/><path d="M19.5 4.5 11 13"/><path d="M17.5 13.5V18a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 18V8A1.5 1.5 0 0 1 6 6.5h4.5"/>',
     lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',

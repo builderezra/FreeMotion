@@ -1939,8 +1939,9 @@ window.FM = window.FM || {};
     try { if (FM.refreshPreviewScale) FM.refreshPreviewScale(); } catch (e) {}
   }
   function soon() { if (!queued) queued = window.requestAnimationFrame ? window.requestAnimationFrame(decide) : setTimeout(decide, 16); }
-  /* NOT HERE: the picture's motion while it stands in the room (a layer chosen, deselected, or a B4r panel opened from the ADD card).
-     Those slides are s70's (js/inspector.js fullSlide, js/fx-browser.js b4rSlide), to be set in their own lines: REQUESTS #1305. */
+  /* The picture's MOTION while it stands in the room (a layer chosen, deselected, or a B4r panel opened from the ADD card) is in the lines
+     of those slides (#1305: js/inspector.js fullSet and fullSlide, js/fx-browser.js b4r and b4rSlide): each reads room() before its step,
+     asks now() inside it, and slides the picture by what is left. */
   function watch() {
     window.addEventListener('resize', soon);
     window.addEventListener('fm-look', soon);

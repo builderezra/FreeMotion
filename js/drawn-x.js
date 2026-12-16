@@ -135,6 +135,11 @@ window.FM = window.FM || {};
   const LINE_IC = { '\uE1C0': ['cog', 'Settings'] };   // the cog button's own name (index.html #btn-settings)
   const LINE_RE = /([\uE1C0])/;
   FM.IC = { cog: '\uE1C0' };
+  /* #1255 S71b (EM): the cog named in a line that reaches Simple too (the storage-full toast and question, the capped-size toast): the
+     drawn cog's mark while the new look is on, today's typed sign with the look off, so with the look off every such line is as it was.
+     The one place in the app that types the sign: the lines that name the cog ask it and type none of their own (the 1255 emoji test's
+     owed list, 15 Dec), with the word Settings only if this file never loaded. */
+  FM.cogMark = function () { return (FM.newLook && FM.newLook.on && FM.newLook.on()) ? FM.IC.cog : '\u2699'; };
   FM.lineWords = function (text) {
     return String(text == null ? '' : text).replace(/[\uE1C0]/g, function (ch) { return LINE_IC[ch][1]; });
   };

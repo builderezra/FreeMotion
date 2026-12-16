@@ -813,6 +813,7 @@ window.FM = window.FM || {};
   // history.undo/redo call this first: a camera zoom's trailing 400ms commit hadn't landed yet, so a
   // quick Cmd+Z stepped over BOTH the zoom and the previous edit. Flushing commits the zoom first.
   FM.flushPendingCommit = function () {
+    if (FM.settleRulers) FM.settleRulers();   // S71f: a ruler of the inspector that still waits to make its step (under the new look only: no other ruler waits)
     if (wheelCommit) { clearTimeout(wheelCommit); wheelCommit = null; if (FM.history) FM.history.commit(); }
   };
   function onWheel(e) {

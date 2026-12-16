@@ -91,11 +91,16 @@ window.FM = window.FM || {};
     soundstyles: '<rect x="7.5" y="3" width="6" height="10.5" rx="3"/><path d="M4.5 10.5a6 6 0 0 0 12 0M10.5 16.5v4M7.5 20.5h6"/><path d="M19.5 3l.6 1.5 1.5.6-1.5.6-.6 1.5-.6-1.5-1.5-.6 1.5-.6z"/>',
     clearvoice: '<rect x="9" y="3" width="6" height="10.5" rx="3"/><path d="M6 10.5a6 6 0 0 0 12 0M12 16.5v4"/><path d="M2.5 8v5M21.5 8v5"/>',
     /* #1243 R release 10 (S27 A): Slide — a fixed window over a strip of film, an arrow each way under it (our own drawing) */
-    slide: '<rect x="7" y="3.5" width="10" height="11" rx="1.5"/><path d="M2.5 6v6M21.5 6v6"/><path d="M4 19.5h16M7 17l-3 2.5L7 22M17 17l3 2.5-3 2.5"/>'
+    slide: '<rect x="7" y="3.5" width="10" height="11" rx="1.5"/><path d="M2.5 6v6M21.5 6v6"/><path d="M4 19.5h16M7 17l-3 2.5L7 22M17 17l3 2.5-3 2.5"/>',
+    /* #1255 S71b: SOV2's two doors (simple3/SOV2-dark-phone), drawn only under the look: Photo or video (a picture with a plus) and Your
+       media (a stack of pictures) */
+    photoadd: '<path d="M14 6.5H5.5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V11"/><path d="M3.5 16.5l4-3.6 3.2 2.8 2.3-1.9 5.5 4.6"/><path d="M19.5 2.5v6M16.5 5.5h6"/>',
+    mediastack: '<rect x="7" y="7" width="13.5" height="12.5" rx="2.2"/><path d="M16.5 4.5H5.8a2.3 2.3 0 0 0-2.3 2.3V16"/><path d="M7 16.5l3.6-3.2 2.8 2.4 2-1.6 5.1 4.2"/>'
   };
   const svg = n => '<svg viewBox="0 0 24 24" class="sm-ico" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[n] || ICON.more) + '</svg>';
   const W = () => (FM.spineWords && FM.spineWords.tools) || {};
   const phone = window.matchMedia ? window.matchMedia('(max-width: 700px)') : { matches: false };
+  const fingers = () => { try { return window.matchMedia('(pointer: coarse)').matches; } catch (e) { return false; } };   // S71f: typing brings up a keyboard on the screen
   let bar = null, tray = null, tools = null;   // (the floating list, `menu`, went with its last user: Export is a panel since #1243 S6)
   let panelFor = null, lastSig = '', lastSel = null;
   /* #1243 S9: THE SUB-ROW ON THE BAR ({key: a SUBS key, id: the item it acts on or null, from: the sub ‹ returns to, sel: the
@@ -103,6 +108,9 @@ window.FM = window.FM || {};
   let subFor = null, backTo = '';
   const ROW_KEYS = new Set(['speed', 'volume', 'opacity', 'transform', 'fade', 'transition', 'strength', 'soundstyles', 'slide']);   // the item rows rowFor() still names (#1243 S28: Audio's went; 8b: Sound styles; 10: Slide)
   let fills = 0, lastPress = null;   // how many times the tray was refilled; the tool a pointer's last single click pressed
+  /* S71f: a number being typed in the tray (the Opacity box), so that sync() can draw over the box. S71i: {id, keep: Enter's way out, hold: shut the
+     box and hand back what is typed in it (null: nothing yet)}; opaType: {id, open: the same row's box again, with that in it} */
+  let typing = null, opaType = null;
   let rowN = 0;                      // how many times the bar has shown another row (_fill): tool()'s double-tap hold (HW5)
   /* Phase 3 · Look: which panel panelFor's band / sheet shows ('more' = Full's own panel for the item — More opened it until #1243 S4; a
      text's Style and a caption track's Style open it now — 'look' = Look's own), Look's open tab, a
@@ -146,6 +154,7 @@ window.FM = window.FM || {};
     bar = document.getElementById('sm-bar');
     tray = document.getElementById('sm-tray'); tools = document.getElementById('sm-tools');
     if (!bar || !tray || !tools) { bar = null; return false; }
+    bar.addEventListener('input', e => rangeP(e.target));   // #1255 S71b: the new look's slider fill follows the finger
     /* sync places it, or sends it home. The PC band's Extras has no home on a phone (a phone's Extras is the Add sheet): crossing to a
        phone width with it up gives the Clips row back, or the bar sat in panel mode with no panel and no way back (the 9 Nov review, MODE-2) */
     if (phone.addEventListener) phone.addEventListener('change', () => {
@@ -157,7 +166,7 @@ window.FM = window.FM || {};
     if (FM.editor && FM.editor.onChange) FM.editor.onChange(m => {
       /* nothing else runs sync() in Full (Phase 3 · Effect segments: a Strength preview is taken back; · Clips › Extras: it closes; #1243 S9:
          the sub-row closes, and the bar's mode, the band title's ‹ and the floating hint go, so Full's band and #sm-bar are exactly today's) */
-      if (m !== 'simple') { home(); subFor = null; pbackSync(null); segUndrag(); choiceOff(); tplHold = 0; extrasOpen = false; extrasSheetOff(); hintSync('off'); bar.removeAttribute('data-mode'); bar.removeAttribute('data-sub'); bar.style.removeProperty('--sm-sheet-b'); }
+      if (m !== 'simple') { if (typing) typing.hold(); /* S71i: a number half typed goes with its box, and nothing is written from it later */ home(); subFor = null; pbackSync(null); segUndrag(); choiceOff(); tplHold = 0; extrasOpen = false; extrasSheetOff(); hintSync('off'); bar.removeAttribute('data-mode'); bar.removeAttribute('data-sub'); bar.style.removeProperty('--sm-sheet-b'); }
       /* #1243 S12: the project's Look panel belongs to no selection, so it closes on the way out, as Extras does (a trip back to Simple
          never finds it raised over nothing) */
       if (m !== 'simple' && panelFor === PROJECT) { lookUndrag(); panelFor = null; panelKind = null; }
@@ -224,6 +233,8 @@ window.FM = window.FM || {};
         if (extrasOpen) { extrasOpen = false; extrasMark(); if (FM.inspector && FM.inspector.refresh) FM.inspector.refresh(); }
         extrasSheetOff();
       }
+      /* S71f (the review): …and the Text and Your media sheets (the new look's), which came along through Home into the next project */
+      if (s && hm && !wasHome && panelFor === PROJECT && (panelKind === 'text' || panelKind === 'media')) FM.simpleTools.closePanel();
       /* THE PHONE SHEET GOING AWAY UNCOVERS THE PLAY ROW AND THE TIMELINE under the finger that closed it (the 9 Nov review, MODE-4):
          armShut holds the next real press there for 450 ms, as armSheet holds one on a panel that has just risen. Only when a real press
          on the sheet closed it (its grab bar, a swipe, a ‹: sheetPressAt, noted below): a sheet that goes for any other reason (an undo,
@@ -244,7 +255,14 @@ window.FM = window.FM || {};
       FM.settings.onChange(() => {
         /* review L4-1: Demo mode flipped with Your media open redraws that row (its signature carries the switch); nothing else here */
         const d = demoOn();
-        if (d !== dm) { dm = d; if (isSimple() && subFor && subFor.key === 'yourmedia') FM.simpleTools.sync(); }
+        if (d !== dm) {
+          dm = d;
+          /* S71f (the review): under the look his pictures and their names are on the Overlay row and in the Your media sheet too */
+          const lk = !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+          if (lk) lastSig = '';
+          if (isSimple() && (lk || (subFor && subFor.key === 'yourmedia'))) FM.simpleTools.sync();
+          if (lk && isSimple() && panelFor === PROJECT && panelKind === 'media' && FM.inspector && FM.inspector.refresh) FM.inspector.refresh();
+        }
         const now = trExtras();
         if (now === ex) return;
         ex = now; lastSig = '';
@@ -431,9 +449,13 @@ window.FM = window.FM || {};
      (Stickers, his S16, is a later release: the research comes first.) */
   function overlayRow(R, s, run) {
     const w = W(), has = FM.spine.libraryVisuals ? FM.spine.libraryVisuals().length > 0 : false;
-    [{ id: 'photoVideo', label: w.photoVideo || 'Photo or video', icon: null, run: () => { closeSub(); pick('video/*,image/*', true, f => FM.spine.cmd.addOverlay(f)); } },
-     { id: 'yourMedia', label: w.yourMedia || 'Your media', icon: null, title: w.yourMediaTitle, disabled: !has, why: w.yourMediaNone, run: () => FM.simpleTools.openSub('yourmedia', null, 'overlay') }]
+    const look = !!(FM.newLook && FM.newLook.on && FM.newLook.on());   // #1255 S71b: SOV2 under the look (below)
+    [{ id: 'photoVideo', label: w.photoVideo || 'Photo or video', icon: look ? 'photoadd' : null, run: () => { closeSub(); pick('video/*,image/*', true, f => FM.spine.cmd.addOverlay(f)); } },
+     { id: 'yourMedia', label: w.yourMedia || 'Your media', icon: look ? 'mediastack' : null, title: w.yourMediaTitle, disabled: !has, why: w.yourMediaNone, run: () => look ? FM.simpleTools.openMedia() : FM.simpleTools.openSub('yourmedia', null, 'overlay') }]
       .forEach(t => run.appendChild(tool(t)));
+    /* #1255 S71b: SOV2 under the look (row 240, "Your media in the row"): the two doors are the board's drawings, and after them, past a
+       line, his newest twelve photos and videos as tiles, one tap placing one as Your media's tiles do. With the look off: today's row. */
+    if (look && has) { run.appendChild(divEl()); yourMediaFill(R, s, run, 12); }
   }
   /* …and YOUR MEDIA: one tile per photo or video in the library, newest first, its thumbnail filled in when it is ready (FM.mediaLib.getThumb,
      an image the app made itself) and its name as text. A tap goes through FM.mediaLib.use — every one-stored-copy rule there (queue 915) —
@@ -441,9 +463,9 @@ window.FM = window.FM || {};
   /* review L4-1 (11 Nov): DEMO MODE, as Full's Add menu honours it (addmenu.js: "Hides your photo and video previews (and their filenames)
      in the Add menu — so a screen recording never shows your camera roll"): each tile reads Photo or Video and shows no frame */
   function demoOn() { return !!(FM.settings && FM.settings.get && FM.settings.get('demoMode')); }
-  function yourMediaFill(R, s, run) {
+  function yourMediaFill(R, s, run, max) {
     const w = W(), lib = FM.mediaLib, list = FM.spine.libraryVisuals ? FM.spine.libraryVisuals() : [], hide = demoOn();
-    list.slice(0, 60).forEach(e => {
+    list.slice(0, max || 60).forEach(e => {
       const kindWord = e.kind === 'image' ? (w.aPhoto || 'Photo') : (w.aVideo || 'Video');
       const b = tool({ id: 'media:' + e.mid, cls: 'sm-tool sm-libtile', label: String(hide ? kindWord : (e.name || kindWord)).slice(0, 40), icon: null,
         run: () => { closeSub(); useTile(lib, e.mid); } });
@@ -457,6 +479,32 @@ window.FM = window.FM || {};
      holds it for the picker: review finding 10), and the record is placed only while Simple is still the editor. A first reuse writes the
      whole file ("Preparing…", seconds on a phone); without the hold the cog's switch went through and Simple's Add overlay step ran in Full.
      If Simple is somehow gone by then, place refuses (false) and the library lets the record go: nothing lands in Full. */
+  /* #1255 S71b: SMD2 under the look (row 241, "Grid sheet, rising in the tools' place"): Your media is a project panel (openMedia): its ‹,
+     "Your media" and how many, then every photo and video in a grid (four across on a phone, three on a computer), each its picture
+     square over its name; a tap places it as the row's tiles do. Names are his own file names, set as text; Demo mode hides them and the
+     pictures as the row does. */
+  function mediaSheet(root) {
+    const w = W(), lib = FM.mediaLib, list = FM.spine.libraryVisuals ? FM.spine.libraryVisuals() : [], hide = demoOn();
+    const box = el('div', 'sm-mds'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', w.yourMedia || 'Your media');
+    const head = el('div', 'sm-mds-head');
+    head.append(panelBack(), el('div', 'sm-mds-t', w.yourMedia || 'Your media'));
+    if (list.length) head.append(el('span', 'sm-mds-n', String(list.length)));
+    const grid = el('div', 'sm-mds-grid');
+    list.slice(0, 120).forEach(e => {
+      const kindWord = e.kind === 'image' ? (w.aPhoto || 'Photo') : (w.aVideo || 'Video');
+      const b = el('button', 'sm-mds-tile'); b.type = 'button'; b.dataset.tool = 'media:' + e.mid;
+      const im = el('img', 'sm-mds-img'); im.alt = ''; im.decoding = 'async';
+      /* as SMD2 draws a tile: a video's length on its picture, and the name without the file's ending */
+      const pic = el('span', 'sm-mds-pic'), sec = Math.max(1, Math.round(+e.dur || 0)); pic.append(im);
+      if (!hide && e.kind !== 'image' && +e.dur > 0) pic.append(el('span', 'sm-mds-d', Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0')));
+      b.append(pic, el('span', 'sm-mds-name', (hide ? kindWord : String(e.name || kindWord).replace(/(.)\.(jpe?g|png|gif|webp|hei[cf]|avif|bmp|tiff?|svg|mp4|m4v|mov|webm|mkv|avi|3gpp?|m2?ts|mpe?g|ogv)$/i, '$1')).slice(0, 40)));
+      if (!hide && lib && lib.getThumb) lib.getThumb(e.mid).then(u => { if (typeof u === 'string' && /^data:image\//.test(u) && im.isConnected) im.src = u; }).catch(() => {});   // only the app's own picture
+      b.addEventListener('click', ev => { ev.stopPropagation(); FM.simpleTools.closePanel(); useTile(lib, e.mid); });
+      grid.appendChild(b);
+    });
+    box.append(head, list.length ? grid : el('p', 'sm-mds-none', w.yourMediaNone || 'Nothing here yet: add a photo or video once and it is kept here'));   // S71l: never a blank sheet
+    root.appendChild(box);
+  }
   function useTile(lib, mid) {
     if (!lib || !lib.use) return Promise.resolve(false);
     const S = FM.spine;
@@ -494,6 +542,40 @@ window.FM = window.FM || {};
     if (h && h.unit === 2) { s.style.background = h.boxcolor; s.style.borderRadius = '4px'; s.style.padding = '1px 5px'; }
     return s;
   }
+  /* #1255 S71b: SL2 under the look (row 237, his "i know i liked 2": the Text sheet). The project row's Text opens a panel (openText): its
+     ‹ and its name, Add text and Draw as two big buttons with SL2's drawings, then "Title looks" over the six looks in a grid, each its
+     look on the sample word over a warm plate (project content, never themed) with its own entrance playing (tools/look/layout/simple.css),
+     and its name. A tap does what the row's tools did (Add text, Draw, a title in that look). Fixed strings and each look's own settings
+     only. With the look off Text opens today's row. */
+  const TX_ICO = {
+    addText: '<path d="M3.5 7V5h11v2M9 5v14M7 19h4"/><path d="M18 12.5v7M14.5 16h7"/>',
+    draw: '<path d="M5 19l.9-4.1L15.6 5.2a2 2 0 0 1 2.8 0l.4.4a2 2 0 0 1 0 2.8L9.1 18.1z"/><path d="M14 6.8l3.2 3.2"/>'
+  };
+  function textSheet(root) {
+    const w = W(), S = FM.spine, names = w.titleLooks || {};
+    const box = el('div', 'sm-txs'); box.setAttribute('role', 'group'); box.setAttribute('aria-label', w.text || 'Text');
+    const head = el('div', 'sm-txs-head');
+    head.append(panelBack(), el('div', 'sm-txs-t', w.text || 'Text'));
+    const big = el('div', 'sm-txs-big');
+    [['addText', w.addText || 'Add text', () => S.cmd.addText()], ['draw', w.draw || 'Draw', () => startDrawing()]].forEach(d => {
+      const b = el('button', 'sm-txs-b'); b.type = 'button'; b.dataset.tool = d[0];
+      b.innerHTML = '<svg viewBox="0 0 24 24" class="sm-ico" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TX_ICO[d[0]] + '</svg>';   // a fixed string, never user data
+      b.appendChild(el('span', 'sm-txs-bl', d[1]));
+      b.addEventListener('click', e => { e.stopPropagation(); FM.simpleTools.closePanel(); d[2](); });
+      big.appendChild(b);
+    });
+    const grid = el('div', 'sm-txs-grid');
+    (S.TITLE_LOOKS || []).forEach(look => {
+      const b = el('button', 'sm-txs-look'); b.type = 'button'; b.dataset.tool = 'title:' + look.key; b.dataset.look = look.key;
+      const plate = el('span', 'sm-txs-plate'); plate.setAttribute('aria-hidden', 'true');
+      plate.appendChild(capLookSample(look, w.titleLookSample || 'Title'));
+      b.append(plate, el('span', 'sm-txs-n', names[look.key] || look.key));
+      b.addEventListener('click', e => { e.stopPropagation(); FM.simpleTools.closePanel(); S.cmd.addText(look.key); });
+      grid.appendChild(b);
+    });
+    box.append(head, big, el('div', 'sm-txs-l', w.titleLooksRow || 'Title looks'), grid);
+    root.appendChild(box);
+  }
   let capKeyDrawn = '';   // the track and look the open Caption looks row was drawn for (timeMoved, review L3-6)
   let splitDrawn = null;   // whether the line was inside the one selected item when its tray was drawn (timeMoved, the 11 Nov verifiers' V2)
   function capLooksFill(R, s, run) {
@@ -520,7 +602,7 @@ window.FM = window.FM || {};
      /* Phase 3 · Clips › Extras: Clips opens its row, Add clips (what Clips did until Phase 3) and Extras (DESIGN §8.5, D21 A) */
      { id: 'clips', label: w.clips || 'Clips', icon: 'clips', title: w.clipsTitle, run: () => FM.simpleTools.openSub('clips') },
      /* #1243 S8 (R (a) "Text | sub | Add text · Title looks · Draw"): Text opens its own row, as Clips, Captions and Sound do */
-     { id: 'text', label: w.text || 'Text', icon: 'text', title: w.textTitle, run: () => FM.simpleTools.openSub('text') },
+     { id: 'text', label: w.text || 'Text', icon: 'text', title: w.textTitle, run: () => (FM.newLook && FM.newLook.on && FM.newLook.on()) ? FM.simpleTools.openText() : FM.simpleTools.openSub('text') },   // #1255 S71b: SL2's sheet under the look
      /* Phase 3 · Captions, in the design's order (§8.5) */
      { id: 'captions', label: w.captions || 'Captions', icon: 'captions', title: w.captionsTitle, run: () => FM.simpleTools.openSub('captions') },
      { id: 'sound', label: w.sound || 'Sound', icon: 'music', run: () => FM.simpleTools.openSub('sound') },
@@ -810,7 +892,39 @@ window.FM = window.FM || {};
     const soft = () => { let p = parseFloat(rng.value); if (Math.abs(p - 100) <= 4 && Math.abs(posOf(now) - p) > 0.5) { p = 100; rng.value = '100'; } return volOf(p); };
     rng.addEventListener('input', () => { const v = soft(); val.textContent = pct(v) + '%'; rng.setAttribute('aria-valuetext', pct(v) + '%'); const m = FM.media && FM.media.get(t.id); if (m && m.el) { try { m.el.volume = Math.min(1, v); } catch (e) {} } });
     rng.addEventListener('change', () => { const v = soft(); if (Math.abs(v - now) > 0.004) S.cmd.volume(id, v); });
-    run.append(rng, val);
+    sureChange(rng);   // #1354: the rest on 100 % is a value this row writes
+    /* #1255 S71b: SVO2r under the look (his "svo2" and "volume should be able to go up to like 10 times", 24 Nov): the slider is the
+       level bars, 12 for 0 to 100 % and 12 taller ones for 100 % to the top after a step, the bar at the level taller still, and the marks
+       at 200, 500 and 1000 % where this slider puts them. The range input lies over the bars, see-through, so the finger, the keys, the soft
+       stop and the spoken level stay the input's own. With the look off the slider is today's. Fixed strings only. A mark carries only how
+       far along the slider its level is (--sm-f, 0 to 1); tools/look/layout/simple.css lays it, and the bars, along the knob's travel, each
+       number centred on its tick (1000's % in a span of its own, hung after the number, so the figures are what is centred). */
+    if (FM.newLook && FM.newLook.on && FM.newLook.on()) {
+      const meter = el('div', 'sm-vol-meter'), bars = el('div', 'sm-vol-bars'), marks = el('div', 'sm-vol-marks');
+      for (let i = 0; i < 24; i++) bars.appendChild(el('span', 'sm-vol-bar' + (i < 12 ? '' : ' hi')));
+      [2, 5, 10].forEach(v => { const k = el('span', 'sm-vol-mark', String(v * 100)); if (v === 10) k.appendChild(el('span', 'sm-vol-unit', '%')); k.style.setProperty('--sm-f', (posOf(v) / 200).toFixed(4)); marks.appendChild(k); });
+      const light = () => {
+        const p = parseFloat(rng.value) || 0;
+        bars.childNodes.forEach((b, i) => { const lo = i < 12 ? i * 100 / 12 : 100 + (i - 12) * 100 / 12; b.classList.toggle('on', p > lo + 1e-6); b.classList.toggle('at', p > lo + 1e-6 && p <= lo + 100 / 12 + 1e-6); });
+      };
+      rng.addEventListener('input', light);
+      light();
+      /* S71f (the review): A FINGER'S SLIDE OVER THE BARS IS THE ROW'S OWN. Safari starts a slide on the knob alone, and here the knob is unseen: on
+         his iPhone a slide did nothing unless it began on the level itself (a tap did work). So a touch takes the browser's hand off the
+         slider, and the level goes where the finger is, from wherever it lands, by the sum the marks and the bars are laid by; sureChange
+         ends it as a slider's release. The mouse, the keys and a screen reader stay the input's own. */
+      let fing = null;
+      const under = e => {
+        const r = rng.getBoundingClientRect(), p = String(Math.max(0, Math.min(200, Math.round((e.clientX - r.left - 10) / Math.max(1, r.width - 20) * 200))));
+        if (p !== rng.value) { rng.value = p; rng.dispatchEvent(new Event('input', { bubbles: true })); }
+      };
+      rng.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+      rng.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' || fing !== null) return; fing = e.pointerId; try { rng.setPointerCapture(e.pointerId); } catch (err) {} under(e); });
+      rng.addEventListener('pointermove', e => { if (e.pointerId === fing) under(e); });
+      ['pointerup', 'pointercancel'].forEach(t => rng.addEventListener(t, e => { if (e.pointerId === fing) fing = null; }));
+      meter.append(bars, marks, rng);
+      run.append(meter, val);
+    } else run.append(rng, val);
     put(run, { id: 'mute', label: w.mute || 'Mute', icon: 'mute', pressed: !!t.muted, run: () => S.cmd.mute(id, !t.muted) });   // R (a) "Volume: ‹ · 0–200 % · Mute" (to 1000 % since 24 Nov)
   }
   /* #1243 R release 8 (R (a) "Opacity: ‹ · slider"; his S33 words: "they've got opacity"): 0–100 %, the picture changes while the slider
@@ -834,6 +948,42 @@ window.FM = window.FM || {};
     });
     rng.addEventListener('change', () => { const v = Math.round(parseFloat(rng.value)); segUndrag(); if (v !== now) S.cmd.opacity(id, v / 100); });
     run.append(rng, val);
+    /* #1255 S71b: SOP1 under the look, "the value in a tap-to-type box": a tap on the value (a button for the keys too) puts a number box
+       in its place; Enter or leaving it sets the opacity, one step as the slider's release is, and Escape puts the value back unchanged.
+       With the look off the value is today's words. */
+    if (FM.newLook && FM.newLook.on && FM.newLook.on()) {
+      val.setAttribute('role', 'button'); val.tabIndex = 0; val.setAttribute('aria-label', (w.opacityLabel || 'Opacity in percent') + ', ' + now + '%');
+      const typeIn = text => {
+        if (!val.isConnected || run.querySelector('.sm-opa-in')) return;
+        /* S71f (the review): this bar is the screen's last row, so on a phone, and wherever a finger is the pointer (his phone on its side, a
+           tablet), the keyboard would lie over the box he types in: there the app's own question asks for the number, as the Custom frame rate
+           does, and the box shows the answer */
+        if (FM.ask && (phone.matches || fingers())) {
+          FM.ask({ title: w.opacityLabel || 'Opacity in percent', message: w.opacityHint || 'From 0 to 100', ok: w.opacityOk || 'Set', input: { value: String(now), inputmode: 'numeric' } }).then(ans => {
+            const v = ans == null ? NaN : Math.round(parseFloat(String(ans).replace(',', '.')));
+            if (!isFinite(v)) return;
+            const c = Math.max(0, Math.min(100, v));
+            if (c !== now && FM.layerById(FM.scene, id)) S.cmd.opacity(id, c / 100);
+          });
+          return;
+        }
+        const inp = el('input', 'sm-opa-in'); inp.type = 'number'; inp.min = '0'; inp.max = '100'; inp.step = '1'; inp.inputMode = 'numeric'; inp.value = text == null ? String(now) : text;
+        inp.setAttribute('aria-label', w.opacityLabel || 'Opacity in percent');
+        let done = false;
+        /* S71i: A PRESS ANYWHERE ELSE IS LEAVING IT, at the press: a button takes no focus in Safari, so Undo there undid first and the number was
+           written over what it brought back. His own typing is never ended for him by a redraw: hold() gives it to the same row drawn again. */
+        const away = e => { if (e.target !== inp) end(true); };
+        const box = { id: id, keep: () => end(true), hold: () => { const t = inp.value === String(now) ? null : inp.value; end(false); return { text: t }; } };
+        const end = keep => { if (done) return; done = true; if (typing === box) typing = null; document.removeEventListener('pointerdown', away, true); const v = Math.round(parseFloat(inp.value)); if (inp.isConnected) inp.replaceWith(val); if (keep && isFinite(v)) { const c = Math.max(0, Math.min(100, v)); if (c !== now && FM.layerById(FM.scene, id)) S.cmd.opacity(id, c / 100); } };
+        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
+        inp.addEventListener('blur', () => end(true));
+        val.replaceWith(inp); inp.focus({ preventScroll: true }); if (text == null) inp.select();
+        typing = box; document.addEventListener('pointerdown', away, true);
+      };
+      opaType = { id: id, open: typeIn };
+      val.addEventListener('click', e => { e.stopPropagation(); typeIn(); });
+      val.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); typeIn(); } });
+    }
   }
   /* #1243 R release 8, R decision 5 (his S33 words: "transform, which has like mirror, rotate, and then advanced"): a BASIC Transform that does
      not wait on F6 — Mirror · Flip · Turn · Size · Centre · Reset, each one command and one step (the Size slider on release). Free move and
@@ -847,9 +997,38 @@ window.FM = window.FM || {};
     const base = S.baseScale(l), now = Math.round(FM.evalProp(l.transform.scale == null ? 1 : l.transform.scale, FM.time || 0) / base * 100);
     put(run, el('div', 'sm-quiet sm-size-l', w.size || 'Size'));
     const val = el('span', 'sm-vol-v sm-size-v', now + '%');
-    const rng = el('input', 'sm-vol-r sm-size-r'); rng.type = 'range'; rng.min = '10'; rng.max = '400'; rng.step = '1'; rng.value = String(Math.max(10, Math.min(400, now)));
+    /* #1354, the other half of #1331 (his "it is capped at 400 and goes straight to it when you try and edit it"): a pinch on the canvas has
+       no top, so the ends take in the size the picture HAS, set before the value, and the tool opens on it */
+    const rng = el('input', 'sm-vol-r sm-size-r'); rng.type = 'range'; rng.step = '1';
+    rng.min = String(Math.max(1, Math.min(10, now))); rng.max = String(Math.max(400, now)); rng.value = String(now);
     rng.setAttribute('aria-label', w.sizeLabel || 'Size in percent');
+    /* …and a press on the knob takes hold of THAT size. The browser puts the knob's middle under the finger at the first move, and a px of
+       this short track is 2 to 5 %: so nothing is written before 3 px, and from there the size goes on from the one it had. A press on the
+       bare track still goes there; the keys and a screen reader's own steps are the browser's, and so is a finger whose moves it keeps to
+       itself. An `input` BEFORE any pointermove is the browser's own jump at the press: with a mouse that is a press on the bare track,
+       kept; under a finger (Chrome jumps at touch-down) it is taken back, so a press near the knob writes nothing there either */
+    const KNOB = FM.newLook && FM.newLook.on && FM.newLook.on() ? 20 : 14;   // the knob as each look draws it (simple.css; styles.css's range thumb)
+    let hold = null;
+    rng.addEventListener('pointerdown', e => {
+      const r = rng.getBoundingClientRect(), v = +rng.value, u = (rng.max - rng.min) / Math.max(1, r.width - KNOB);
+      const off = e.clientX - (r.left + KNOB / 2 + (v - rng.min) / u);
+      hold = Math.abs(off) <= (e.pointerType === 'mouse' ? KNOB / 2 : 22) ? { id: e.pointerId, x: e.clientX, at: null, v: v, u: u, go: false, mouse: e.pointerType === 'mouse', t0: performance.now() } : null;
+    });
+    rng.addEventListener('pointermove', e => { if (hold && e.pointerId === hold.id) { hold.at = e.clientX; if (Math.abs(hold.at - hold.x) >= 3) hold.go = true; } });
+    const letGo = () => { const h = hold; setTimeout(() => { if (hold === h) hold = null; }, 0); };   // after the browser's last `input` and its `change`
+    rng.addEventListener('pointerup', letGo); rng.addEventListener('pointercancel', letGo);
+    const held = () => {
+      if (!hold) return true;
+      if (hold.at === null) {
+        if (hold.mouse || performance.now() - hold.t0 > 80) { hold = null; return true; }
+        rng.value = String(hold.v); return false;
+      }
+      rng.value = String(Math.round(hold.go ? hold.v + (hold.at - hold.x) * hold.u : hold.v));
+      return hold.go;
+    };
+    sureChange(rng);
     rng.addEventListener('input', () => {
+      if (!held()) return;
       const v = Math.round(parseFloat(rng.value)), Lx = FM.layerById(FM.scene, id);
       val.textContent = v + '%';
       if (!Lx || !Lx.transform) return;
@@ -1024,8 +1203,8 @@ window.FM = window.FM || {};
     [['in', 'fadeIn', w.fadeIn || 'In'], ['out', 'fadeOut', w.fadeOut || 'Out']].forEach(f => {
       const cur = () => { const L = FM.layerById(FM.scene, tid); return L ? (+L[f[1]] || 0) : 0; };
       put(run, el('div', 'sm-quiet sm-fade-l', f[2] + ' ' + cur().toFixed(1) + ' s'));
-      put(run, { id: 'fade' + f[0] + 'Minus', label: '−', icon: null, title: f[2] + ': ' + (w.shorter || 'shorter'), run: () => S.cmd.fade(id, f[0], Math.max(0, cur() - 0.5)) });
-      put(run, { id: 'fade' + f[0] + 'Plus', label: '+', icon: null, title: f[2] + ': ' + (w.longer || 'longer'), run: () => S.cmd.fade(id, f[0], cur() + 0.5) });
+      put(run, Object.assign({ id: 'fade' + f[0] + 'Minus', title: f[2] + ': ' + (w.shorter || 'shorter'), run: () => S.cmd.fade(id, f[0], Math.max(0, cur() - 0.5)) }, stepFace(-1)));
+      put(run, Object.assign({ id: 'fade' + f[0] + 'Plus', title: f[2] + ': ' + (w.longer || 'longer'), run: () => S.cmd.fade(id, f[0], cur() + 0.5) }, stepFace(1)));
     });
   }
   /* (OPTION E, a video clip's Speed, Volume, Reverse and Take sound out inside one Audio row, was his own earlier pick, made to keep the PC
@@ -1043,10 +1222,17 @@ window.FM = window.FM || {};
     const cur = () => { const L = FM.layerById(FM.scene, id); return L && L.trIn ? L.trIn : null; };
     const types = [['none', w.trNone || 'None'], ['crossfade', w.trCrossfade || 'Crossfade'], ['dipblack', w.trDipBlack || 'Dip to black'], ['dipwhite', w.trDipWhite || 'Dip to white']];
     types.forEach(t => put(run, { id: 'tr-' + t[0], label: t[1], icon: null, pressed: (cur() ? cur().type : 'none') === t[0], run: () => S.cmd.transition(id, t[0]) }));
+    /* #1255 S71b: STR2 under the look (row 250, "each a small moving picture; the chosen one gets a thin ring"): each kind wears a small
+       picture of two shots that plays its own cut on a loop (tools/look/layout/simple.css draws them), over its name. A drawing only,
+       aria-hidden; with the look off the kinds are today's words. */
+    if (FM.newLook && FM.newLook.on && FM.newLook.on()) run.querySelectorAll('.sm-tool[data-tool^="tr-"]').forEach(b => {
+      const p = el('span', 'sm-tr-pic'); p.dataset.kind = b.dataset.tool.slice(3); p.setAttribute('aria-hidden', 'true');
+      b.classList.add('sm-tr-tile'); b.insertBefore(p, b.firstChild);
+    });
     if (cur() && trExtras()) {
       put(run, el('div', 'sm-quiet sm-fade-l', (w.trLength || 'Length') + ' ' + cur().d.toFixed(1) + ' s'));
-      put(run, { id: 'trMinus', label: '−', icon: null, title: w.trShorter || 'Shorter by 0.1 s', run: () => { const c = cur(); if (c) S.cmd.transition(id, c.type, c.d - 0.1); } });
-      put(run, { id: 'trPlus', label: '+', icon: null, title: w.trLonger || 'Longer by 0.1 s', run: () => { const c = cur(); if (c) S.cmd.transition(id, c.type, c.d + 0.1); } });
+      put(run, Object.assign({ id: 'trMinus', title: w.trShorter || 'Shorter by 0.1 s', run: () => { const c = cur(); if (c) S.cmd.transition(id, c.type, c.d - 0.1); } }, stepFace(-1)));
+      put(run, Object.assign({ id: 'trPlus', title: w.trLonger || 'Longer by 0.1 s', run: () => { const c = cur(); if (c) S.cmd.transition(id, c.type, c.d + 0.1); } }, stepFace(1)));
       put(run, { id: 'trAll', label: w.trEvery || 'On every cut', icon: null, run: () => S.cmd.transitionAll(id) });
     }
   }
@@ -1079,7 +1265,14 @@ window.FM = window.FM || {};
      tray's own tool list is unchanged; a panel's sits in that panel's own first row (no header row: queue 835). */
   /* key: which row this ‹ leaves (MODE-6), so tool()'s double-click guard never takes Audio's ‹ for the Speed row's ‹ that it replaced
      under the pointer: a double click on Speed's ‹ went back two levels */
-  function backTool(id, key) { return tool({ id: id, key: key, cls: 'sm-tool sm-back', label: '', icon: 'back', title: W().back || 'Back', run: () => FM.simpleTools.back() }); }
+  function backTool(id, key, word) { return tool({ id: id, key: key, cls: 'sm-tool sm-back', label: word || '', icon: 'back', title: W().back || 'Back', run: () => FM.simpleTools.back() }); }
+  /* #1255 S71b: SCA1 and SSO1 draw the row's own name under its ‹ ("Captions", "Sound"). Only while a look is on: with the look off
+     the ‹ is its drawing alone, as today. A switch of the look draws the bar again (the 'fm-look' listener by sync). */
+  const BACK_WORDS = new Set(['captions', 'sound']);
+  function backWord(k) { return (FM.newLook && FM.newLook.on && FM.newLook.on() && BACK_WORDS.has(k)) ? (W()[SUBS[k].word] || '') : ''; }
+  /* #1255 S71b (EM, rule 17: no typed symbol as an icon): a step's − and + (Fade's, Transition's length) are ICON's drawn minus and plus
+     under the look, the step's name (its title) still its accessible name; with the look off they are today's typed characters */
+  function stepFace(sign) { return (FM.newLook && FM.newLook.on && FM.newLook.on()) ? { label: '', icon: sign > 0 ? 'plus' : 'minus' } : { label: sign > 0 ? '+' : '−', icon: null }; }
   function itemBack() { return tool({ id: 'itemBack', cls: 'sm-back', label: '', icon: 'back', title: W().backItem || 'Back · nothing selected', run: () => FM.simpleTools.back() }); }
   function panelBack() {
     const b = el('button', 'sm-pback'); b.type = 'button'; b.innerHTML = svg('back');   // a fixed string, never user data
@@ -1429,7 +1622,7 @@ window.FM = window.FM || {};
       const k = subFor.key, d = SUBS[k];
       if (k === 'effects' || k === 'itemfx') tray.setAttribute('data-row', 'effects');   // the pickers' tiles
       tray.setAttribute('aria-label', W()[d.word] || k);
-      tray.appendChild(backTool(d.back || 'rowBack', 'back:' + k + '/' + (subFor.from || '')));
+      tray.appendChild(backTool(d.back || 'rowBack', 'back:' + k + '/' + (subFor.from || ''), backWord(k)));
       const run = strip(tray);
       d.fill(R, subFor, run);
       edges(run);
@@ -1481,6 +1674,24 @@ window.FM = window.FM || {};
     if (runSeen) runSeen.observe(run);
     return run;
   }
+  /* #1255 S71b: THE NEW LOOK'S SLIDER FILL. Under the look a slider Simple draws (a tray row's, the Look panel's) paints its track with
+     the accent up to its knob: tools/look/layout/simple.css reads --sm-p, how far along it is from 0 to 1. Written only while a look is
+     on, so with the look off no element of Simple carries it and every slider is today's; switching the look repaints them all. */
+  function rangeP(r) {
+    if (!r || r.type !== 'range') return;
+    if (!(FM.newLook && FM.newLook.on && FM.newLook.on())) { if (r.style.getPropertyValue('--sm-p')) r.style.removeProperty('--sm-p'); return; }
+    const lo = r.min === '' ? 0 : +r.min, hi = r.max === '' ? 100 : +r.max, v = +r.value;
+    r.style.setProperty('--sm-p', hi > lo && Number.isFinite(v) ? String(Math.max(0, Math.min(1, (v - lo) / (hi - lo)))) : '0');
+  }
+  const rangesP = root => (root || document).querySelectorAll('#sm-bar input[type="range"], .sm-look input[type="range"]').forEach(rangeP);
+  /* …and a switch of the look draws Simple's bar again, for what the look draws there (backWord); Full never runs it. A sheet only the
+     look opens (SL2's Text, SMD2's Your media) goes when the look goes off, as its ‹ would take it, so none is left up undrawn in today's */
+  window.addEventListener('fm-look', () => {
+    rangesP();
+    if (!bar || !isSimple()) return;
+    if (panelFor && (panelKind === 'text' || panelKind === 'media') && !(FM.newLook && FM.newLook.on && FM.newLook.on())) { dropPanel(); return; }
+    lastSig = ''; FM.simpleTools.sync(); if (panelFor && FM.inspector && FM.inspector.refresh) FM.inspector.refresh();
+  });
   /* THE BAND'S WORDS (js/inspector.js draws them, bandWords, and may do so before the tray is refilled for a new selection, so every
      refill puts them right). #1255's 20:53 follow-up, his words: "There shouldn't be any explanations like that. We have tutorials for a
      reason". The PC band said "Tap a clip to see its tools" with nothing selected and "Its tools are below" with something selected,
@@ -1711,6 +1922,18 @@ window.FM = window.FM || {};
       else if (FM.fxThumbs.mountStack) FM.fxThumbs.mountStack(q[0], q[1].id, () => FM.spine.lookRecipeEffects(q[1]), q[1].fid);   // #1243 S18: a saved look, whole
     });
     if (lk.filter) box.appendChild(lookSlider(L, 'strength', w.lookStrength || 'Strength', 0));
+    /* #1255 S71b: L1 under the look, "the space under the filters used": under Strength, Favourite for the filter on the video, its drawn
+       heart filled in the accent's ink while it is one of his favourites (the panel is drawn again, so Favourites' chip and section
+       follow). L1's Hold to compare is left: the app's compare takes filters away only, so the Look's Adjust would stay on. With the
+       look off: today's panel. A fixed drawing; the word is a fixed string. */
+    if (lk.filter && lk.filter.fid && FM.newLook && FM.newLook.on && FM.newLook.on() && FM.filters && FM.filters.isFave && FM.filters.toggleFave) {
+      const fid = lk.filter.fid, acts = el('div', 'sm-look-acts'), fav = el('button', 'sm-look-fav');
+      fav.type = 'button'; fav.dataset.look = 'fav'; fav.setAttribute('aria-pressed', FM.filters.isFave(fid) ? 'true' : 'false');
+      fav.innerHTML = '<svg viewBox="0 0 24 24" class="sm-ico" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19.2s-7-4.2-7-9.1A3.8 3.8 0 0 1 12 8a3.8 3.8 0 0 1 7 2.1c0 4.9-7 9.1-7 9.1z"/></svg>';   // a fixed string, never user data
+      fav.appendChild(el('span', 'sm-look-fav-l', w.lookFave || 'Favourite'));
+      fav.addEventListener('click', e => { e.stopPropagation(); FM.filters.toggleFave(fid); fav.setAttribute('aria-pressed', FM.filters.isFave(fid) ? 'true' : 'false'); if (FM.inspector && FM.inspector.refresh) FM.inspector.refresh(); });
+      acts.appendChild(fav); box.appendChild(acts);
+    }
   }
   function lookAdjust(box, L) {
     const w = W(), S = FM.spine;
@@ -1795,6 +2018,7 @@ window.FM = window.FM || {};
   function lookPanel(root, L) {
     const w = W(), S = FM.spine, box = el('div', 'sm-look');
     box.setAttribute('role', 'group'); box.setAttribute('aria-label', w.look || 'Look');
+    box.addEventListener('input', e => rangeP(e.target));   // #1255 S71b: the new look's slider fill follows the finger
     const tabs = el('div', 'sm-look-tabs');
     tabs.appendChild(panelBack());   // #1243 S9: the way back, in the panel's own first row (no header row: queue 835)
     [['filters', w.lookFilters || 'Filters'], ['adjust', w.lookAdjust || 'Adjust']].forEach(t => {
@@ -1901,7 +2125,11 @@ window.FM = window.FM || {};
     const cur = seg ? ((S.segmentEffect(seg) || {}).type || '') : null;   // null: a new segment, so no tile is pressed
     const cvs = [];
     run.classList.add('sm-fx-run'); run.setAttribute('role', 'group'); run.setAttribute('aria-label', w.effects || 'Effects');
+    /* #1255 S71b: SEF2 under the look (row 243, "Sections in the row: section chips over the picture strip"): a mark before each
+       category's first tile, and over the strip a chip per category with its count (fxChips below). With the look off: today's strip. */
+    const sef = !!(FM.newLook && FM.newLook.on && FM.newLook.on()) && s.key === 'effects', counts = new Map();
     (S.segmentEffects ? S.segmentEffects() : []).forEach(reg => {
+      if (sef) { const k = String(reg.category || ''); if (!counts.has(k)) { const m = el('span', 'sm-fx-sec'); m.dataset.sec = k; m.setAttribute('aria-hidden', 'true'); run.appendChild(m); counts.set(k, 0); } counts.set(k, counts.get(k) + 1); }
       const type = String(reg.type), name = String(reg.label || type);
       /* #1243 S10 change 5: a refusal ('segmentNoClip', 'segmentOnClip', a lock…) is said in the tray row, and the picker was holding that
          row, so the line came up over the tiles and the picker came back under it. A new segment's pick closes the picker FIRST (as the
@@ -1921,6 +2149,48 @@ window.FM = window.FM || {};
       run.appendChild(b); cvs.push([cv, type]);
     });
     if (FM.fxThumbs && FM.fxThumbs.mount) lazyTiles(run, cvs, p => FM.fxThumbs.mount(p[0], p[1]));   // #1243 S11: as they come into view
+    if (sef && counts.size) fxChips(run, counts);
+  }
+  /* #1255 S71b: SEF2's chips, between the ‹ and the strip: one per category in the strip's order, its name and its count; a tap brings
+     its section to the strip's start, and the chip of the section in view is lit as the strip scrolls (the paper chip in Dark and the ink
+     chip in Light: the look's tail for a pressed .sm-look-chip, rule 41), as Look's chips do. Category names are the registry's own. */
+  function fxChips(run, counts) {
+    const box = run.parentNode, tr = box && box.parentNode;
+    if (!tr) return;
+    const names = new Map(((FM.fxRegistry && FM.fxRegistry.categories && FM.fxRegistry.categories()) || []).map(c => [c.key, c.label]));
+    const chips = el('div', 'sm-fx-chips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', W().effects || 'Effects');
+    counts.forEach((n, k) => {
+      const c = el('button', 'sm-look-chip sm-fx-chip', names.get(k) || k); c.type = 'button'; c.dataset.sec = k; c.setAttribute('aria-pressed', 'false');
+      c.appendChild(el('span', 'sm-fx-n', String(n)));
+      c.addEventListener('click', e => { e.stopPropagation(); fxToSection(run, k); });
+      chips.appendChild(c);
+    });
+    tr.insertBefore(chips, box);
+    run.addEventListener('scroll', () => { if (fxPin && Math.abs(run.scrollLeft - fxPin.at) >= 1) fxPin = null; fxLight(run, fxPin ? fxPin.key : ''); }, { passive: true });
+    fxLight(run, fxPin && fxPin.at < 1 ? fxPin.key : '');
+  }
+  /* S71i: {key, at}: the category he tapped and the place the strip went to for it. A late one's mark cannot reach the strip's start (the strip
+     ends first), and the strip's own `scroll` event, a frame after the tap, lit an earlier category in its place. Let go once the strip moves
+     on, and with another row (_fill). */
+  let fxPin = null;
+  /* the section in view: the last whose mark has reached the strip's start (a tap names its own, which may sit past the last stop) */
+  function fxLight(run, key) {
+    const tr = run.closest('#sm-tray'), chips = tr && tr.querySelector(':scope > .sm-fx-chips');
+    if (!chips) return;
+    const start = run.getBoundingClientRect().left + 14, heads = Array.from(run.querySelectorAll(':scope > .sm-fx-sec'));
+    let on = heads.length ? heads[0].dataset.sec : '';
+    if (key) on = key; else heads.forEach(h => { if (h.getBoundingClientRect().left <= start) on = h.dataset.sec; });
+    let lit = null;
+    chips.querySelectorAll(':scope > .sm-fx-chip').forEach(c => { const p = c.dataset.sec === on; c.setAttribute('aria-pressed', p ? 'true' : 'false'); if (p) lit = c; });
+    if (lit) { const cr = lit.getBoundingClientRect(), rr = chips.getBoundingClientRect(); if (cr.left < rr.left || cr.right > rr.right) chips.scrollLeft += cr.left - rr.left - 8; }
+  }
+  function fxToSection(run, key) {
+    const h = run.querySelector(':scope > .sm-fx-sec[data-sec="' + CSS.escape(key) + '"]');
+    if (!h) return;
+    const d = h.getBoundingClientRect().left - run.getBoundingClientRect().left;
+    run.scrollLeft = Math.max(0, Math.min(run.scrollWidth - run.clientWidth, run.scrollLeft + d - 12));
+    fxPin = { key: key, at: run.scrollLeft };
+    fxLight(run, key);
   }
   /* the project row's Effects shows pressed while it has the picker open for a new segment */
   function fxMark() {
@@ -1957,6 +2227,16 @@ window.FM = window.FM || {};
     if (L && L.transform && JSON.stringify(L.transform[k]) === d.last) { try { if (d.pre === undefined) delete L.transform[k]; else L.transform[k] = JSON.parse(d.pre); } catch (e) {} }
     if (FM.requestRender) FM.requestRender();
     if (k !== 'opacity' && FM.canvasEdit && FM.canvasEdit.update) FM.canvasEdit.update();
+  }
+  /* #1354: A SLIDER LET GO ALWAYS SAYS SO. On release a browser sends `change` only when the value differs from the one a SCRIPT last wrote,
+     so a row whose own `input` handler writes it (Volume's rest on 100 %, the hold of Size's knob) could be let go in silence, and the next
+     redraw put its move back. The missing `change` is sent here, after the browser has had its own turn. */
+  function sureChange(rng) {
+    let due = false;
+    rng.addEventListener('input', () => { due = true; });
+    rng.addEventListener('change', () => { due = false; });
+    const up = () => setTimeout(() => { if (due) rng.dispatchEvent(new Event('change', { bubbles: true })); }, 0);
+    rng.addEventListener('pointerup', up); rng.addEventListener('pointercancel', up);
   }
   /* a slider's first move keeps what to put back (a new layer or key starts a new holder) */
   function dragStart(L, key) {
@@ -2063,7 +2343,7 @@ window.FM = window.FM || {};
     return [
       { key: 'object', options: () => {
         const list = ((FM.elements && FM.elements.list) ? FM.elements.list() : []) || [], ic = elIcon();
-        if (!list.length) return [{ emptyPanel: { mark: '◱', title: w.extrasNoElements || 'No elements yet', lines: [w.extrasElementsHow || ''] } }];
+        if (!list.length) return [{ emptyPanel: { mark: '◱', icon: (FM.newLook && FM.newLook.on && FM.newLook.on()) ? 'element' : undefined, title: w.extrasNoElements || 'No elements yet', lines: [w.extrasElementsHow || ''] } }];   // #1255 S71b (EM): under the look the app's drawn Element (FM.ICON.element, Home's Elements tab) where ◱ was typed
         return list.map(e => ({ label: String((e && e.name) || w.extrasElement || 'Element'), thumb: (e && typeof e.thumb === 'string') ? e.thumb : null, icon: ic,
           add: () => { if (S && S.cmd && S.cmd.addElement) S.cmd.addElement(e.id); } }));
       } },
@@ -2375,7 +2655,7 @@ window.FM = window.FM || {};
   /* THE PANEL'S WAY BACK, for the focus rule (the 9 Nov review, MODE-3): the band title's ‹ (More, Extras on a PC), Look's or Edit lines'
      own ‹, the phone sheet's grab bar, the phone's Add sheet (Extras) — the first one on screen */
   function panelBackEl() {
-    const sel = ['#inspector-panel > .panel-title > .sm-pback', '#inspector .sm-look-tabs > .sm-pback', '#inspector .sm-cap-top > .sm-pback', '#inspector .sm-exp-top > .sm-pback', '#inspector-panel.open > #insp-grab', '#add-sheet.open button'];   // #1243 S6: Export's ‹
+    const sel = ['#inspector-panel > .panel-title > .sm-pback', '#inspector .sm-look-tabs > .sm-pback', '#inspector .sm-cap-top > .sm-pback', '#inspector .sm-exp-top > .sm-pback', '#inspector .sm-txs-head > .sm-pback', '#inspector .sm-mds-head > .sm-pback', '#inspector-panel.open > #insp-grab', '#add-sheet.open button'];   // #1243 S6: Export's ‹; #1255 S71b: the Text and Your media sheets'
     for (const s of sel) { const n = document.querySelector(s); if (n && n.getClientRects().length) return n; }
     return null;
   }
@@ -2454,6 +2734,16 @@ window.FM = window.FM || {};
       const sig = [ids.join(','), mode, extrasUp(), subFor ? subFor.key + '/' + (subFor.id || '') + '/' + (subFor.from || '') : '', panelFor, panelKind, rowSig, l ? [l.reversed, l.muted, (R.followers[one] || []).length].join('|') : '', trExtras(), FM.spine.muteMode && FM.spine.muteMode(), FM.spine.linkMode && FM.spine.linkMode(), l ? [l.start, l.duration, l.locked, JSON.stringify(l.sm || null), l.type, l.audioOnly, JSON.stringify(l.trIn || null)].join('|') : '', one && R.units[one] ? R.units[one].kind + '/' + (R.units[one].host || '') + '/' + (R.isMain(one) ? 'm' : 'o') : '', R.main.map(e => e.id + (e.seam ? e.seam.kind : '')).join(','), R.trackEnd, segSig(l), (l && !subFor) ? splitAt(l) : '', fxSig(R, l, one), (l && FM.spine.slideState) ? FM.spine.slideState(l) || '' : ''].join('#');   // release 10: Slide rests until the footage's length is known
       splitDrawn = (l && !subFor) ? splitAt(l) : null;   // the 11 Nov verifiers' V2: Split rests while the line is outside the item
       if (sig === lastSig) return;
+      /* S71f (the review of S71b): A NUMBER HALF TYPED IS KEPT. A tap on the picture leaves the Opacity box in its place (the stage takes no focus)
+         and draws the tray again over it, and a field that is taken away never says it was left: so it is ended here as Enter
+         ends it, its step made, and the tray read again from what that left */
+      let held = null;
+      if (typing) {
+        /* S71i: …but only when its row goes. The same row drawn again by something else (a friend's edit) opens its box again with what he has
+           typed so far in it: 5 on the way to 50 was set as 5 % */
+        if (mode === 'sub' && subFor && subFor.key === 'opacity' && subFor.id === typing.id) held = typing.hold();
+        else { const t = typing; typing = null; t.keep(); FM.simpleTools.sync(); return; }
+      }
       lastSig = sig;
       /* THE PRESSED TOOL KEEPS FOCUS (§3.12 1a, §8.10 item 6; review finding 27): a press that changes the clip rebuilds the
          row, and focus fell to <body> with the button it was on, so a second Enter on the same tool did nothing.
@@ -2472,6 +2762,7 @@ window.FM = window.FM || {};
         const n = (want && row.querySelector('[data-tool="' + CSS.escape(want) + '"]')) || (mode === 'project' && row.querySelector('[data-tool="clips"]')) || row.querySelector('button, input');
         if (n) n.focus({ preventScroll: true });
       }
+      if (held && opaType && subFor && opaType.id === subFor.id) opaType.open(held.text);
       backTo = '';
     },
     _fill(R, ids, one, S, mode) {
@@ -2484,12 +2775,13 @@ window.FM = window.FM || {};
       segUndrag();   // Phase 3 · Effect segments: a redraw never leaves the Strength slider's preview in the document
       const old = tray.querySelector(':scope > .sm-runbox > .sm-run'), key = [ids.join(','), mode, subFor ? subFor.key + '/' + (subFor.id || '') : '', panelFor ? panelKind : ''].join('#');
       const keepLeft = (old && key === stripKey) ? old.scrollLeft : 0;
-      if (key !== stripKey) rowN++;   // another row under the last press: tool()'s double-tap hold (HW5)
+      if (key !== stripKey) { rowN++; fxPin = null; }   // another row under the last press: tool()'s double-tap hold (HW5)
       stripKey = key;
       if (runSeen) tray.querySelectorAll('.sm-run').forEach(r => runSeen.unobserve(r));   // SU1 #15: the old tool strip goes with the old tools (the project row's stays watched)
       tray.textContent = '';
       tray.classList.toggle('sm-tray-len', !!subFor && ROW_KEYS.has(subFor.key));   // the item rows (a slider, presets): centred as 2.3 drew them; the project tools' rows keep full-height choices
       try { fillTray(R, ids, one, S, mode); } finally { hintFollows(); hintSync(mode, R); fxMark(); lookMark(); }
+      rangesP(tray);   // #1255 S71b: the new look's slider fill (nothing while the look is off)
       if (keepLeft > 0) { const run = tray.querySelector(':scope > .sm-runbox > .sm-run'); if (run) { run.scrollLeft = keepLeft; edges(run); } }
     },
     /* Full's own panel for the selection (a text's Style, a caption track's Style; a tray's More opened it until #1243 S4): on a phone the
@@ -2557,13 +2849,38 @@ window.FM = window.FM || {};
     /* the Export panel is up (on a phone: its sheet is really open) */
     exportOpen: () => exportUp(),
     /* js/mobile.js asks this with nothing selected: the project's Look panel is open, so its sheet rises with no selection */
-    projectPanel() { return isSimple() && panelFor === PROJECT && (panelKind === 'look' || panelKind === 'export') && !((FM.selectionIds ? FM.selectionIds() : []).length); },   // #1243 S6: or Export's
+    projectPanel() { return isSimple() && panelFor === PROJECT && (panelKind === 'look' || panelKind === 'export' || panelKind === 'text' || panelKind === 'media') && !((FM.selectionIds ? FM.selectionIds() : []).length); },   // #1243 S6: or Export's; #1255 S71b: or SL2's Text sheet, or SMD2's Your media
+    /* #1255 S71b: SMD2's Your media sheet (mediaSheet), from the Overlay row's Your media under the look; the ‹ goes back to that row */
+    openMedia() {
+      if (!isSimple() || !mount()) return;
+      if (subFor) { subFor = null; segUndrag(); }
+      if (FM.selectionIds && FM.selectionIds().length && FM.selectLayer) FM.selectLayer(null);
+      panelFor = PROJECT; panelKind = 'media'; lastSig = '';
+      if (FM.mobile && FM.mobile.unlatch) FM.mobile.unlatch();
+      FM.refreshAll(); armSheet();
+    },
+    /* #1255 S71b: SL2's Text sheet (textSheet), from the project row's Text under the look: a project panel like Look's, nothing selected,
+       one menu at a time; on a phone the sheet from the sheet line, on a computer the band. Only while Simple is on screen. */
+    openText() {
+      if (!isSimple() || !mount()) return;
+      lookUndrag();
+      if (subFor) { subFor = null; segUndrag(); }
+      choiceOff();
+      if (extrasOpen) { extrasOpen = false; extrasMark(); }
+      extrasSheetOff();
+      if (FM.selectionIds && FM.selectionIds().length && FM.selectLayer) FM.selectLayer(null);
+      panelFor = PROJECT; panelKind = 'text'; lastSig = '';
+      if (FM.mobile && FM.mobile.unlatch) FM.mobile.unlatch();
+      FM.refreshAll(); armSheet();
+    },
     /* js/inspector.js asks this before drawing its layer editor (or, with nothing selected, its Add menu): true when it drew one of
        Simple's panels instead. False whenever Simple is not on screen or none is open there, so Full's panel is exactly today's. */
     drawPanel(root, layer, title) {
       if (root && !layer && isSimple() && extrasOpen) return drawExtras(root, title);   // Phase 3 · Clips › Extras: the band with nothing selected (PC)
       if (root && layer && isSimple() && panelKind === 'lines' && panelFor === layer.id) return this._drawLines(root, layer, title);   // Phase 3 · Captions
       if (root && !layer && isSimple() && panelFor === PROJECT && panelKind === 'export') { if (title) title.textContent = ''; exportPanel(root); return true; }   // #1243 S6: Export's, for no layer
+      if (root && !layer && isSimple() && panelFor === PROJECT && panelKind === 'text') { if (title) title.textContent = ''; textSheet(root); return true; }   // #1255 S71b: SL2's, for no layer
+      if (root && !layer && isSimple() && panelFor === PROJECT && panelKind === 'media') { if (title) title.textContent = ''; mediaSheet(root); return true; }   // #1255 S71b: SMD2's, for no layer
       if (!root || layer || !isSimple() || panelKind !== 'look' || panelFor !== PROJECT) return false;   // #1243 S12: Look's is drawn for no layer
       lookUndrag();   // a redraw while a finger is still on a slider (a refresh from elsewhere) never leaves its preview in the document
       if (title) title.textContent = '';
@@ -2571,6 +2888,7 @@ window.FM = window.FM || {};
       lookSeen = view;
       if (!same) { lookLeft = 0; lookTop = 0; }
       lookPanel(root, FM.spine.lookLayer ? FM.spine.lookLayer() : null);
+      rangesP(root);   // #1255 S71b: the new look's slider fill (nothing while the look is off)
       if (same) {
         const st = root.querySelector('.sm-look-strip');
         if (st && lookLeft) st.scrollLeft = lookLeft;
@@ -2648,7 +2966,9 @@ window.FM = window.FM || {};
         if (extrasUp()) { backTo = extrasKind === 'templates' ? 'templates' : 'extras'; this.closeExtras(); return; }   // #1243 S21: focus to the tool that opened it
         /* #1243 S6: Export's panel was opened from the Export button, which is not on the bar: focus goes back there */
         if (panelKind === 'export') { backTo = ''; this.closePanel(); const x = exportBtn(); if (x) x.focus({ preventScroll: true }); return; }
-        backTo = panelKind === 'look' ? 'look' : panelKind === 'lines' ? 'editlines' : panelKind === 'more' ? (tray.querySelector('[data-tool="style"]') ? 'style' : 'capstyle') : '';   // 'more': Full's own panel for the item (a text's Style, a caption track's Style)
+        /* #1255 S71b: SMD2's sheet goes back to the Overlay row it came from, focus on Your media */
+        if (panelKind === 'media') { backTo = ''; this.closePanel(); this.openSub('overlay'); const n = tray.querySelector('[data-tool="yourMedia"]'); if (n) n.focus({ preventScroll: true }); return; }
+        backTo = panelKind === 'look' ? 'look' : panelKind === 'text' ? 'text' : panelKind === 'lines' ? 'editlines' : panelKind === 'more' ? (tray.querySelector('[data-tool="style"]') ? 'style' : 'capstyle') : '';   // 'more': Full's own panel for the item (a text's Style, a caption track's Style)
         this.closePanel(); return;
       }
       if (subFor) {

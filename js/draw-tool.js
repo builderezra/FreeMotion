@@ -1132,6 +1132,7 @@ window.FM = window.FM || {};
     if (!overlay) FM.drawTools && FM.drawTools.init();
     if (!overlay) return;
     if (document.body.classList.contains('n-aic-left') && FM.aiChat) FM.aiChat.hide();   // #1255 (12 Dec): a computer's left has room for one card, and Draw more is pressed with Ask & edit there
+    if (FM.fxSheetOpen && FM.fxSheetOpen() && FM.fxSheetExit) FM.fxSheetExit();          // S71l (#1289): …or with the effects browser there (the clip's own menu): it leaves by its own way out, so what he picked in it lands
     FM.drawTool.active = true; FM.drawTool.mode = mode; FM.drawTool.points = []; drawing = false; erasing = false; FM.drawTool.erasing = false;
     FM.drawTool.snapX = FM.drawTool.snapY = null;
     /* START FROM HIS DEFAULT SHAPE COLOUR (queue 142). The entry claimed this already worked — *"It

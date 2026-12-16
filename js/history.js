@@ -186,6 +186,12 @@ window.FM = window.FM || {};
       FM.scene.selectedId = null;
       FM.scene.selectedIds = [];
     }
+    /* #1299 (a second reading): …AND THE EFFECTS BROWSER GOES WITH ITS LAYER, as a delete takes it (FM.deleteLayer, queue 905). Under the new look
+       undo and redo are live beside it on a computer (M6r desk's three columns), and the step that took its layer away left the menu up over
+       nothing: its Add, and every way out of it, said a filter was added and there was no layer to add it to. close(), never the way out that
+       adds what is numbered; and before the clamp below, because closing puts the playhead back where he parked it. */
+    const fb = FM.fxBrowser;
+    if (fb && fb.isOpen && fb.isOpen() && fb.layerId && !FM.layerById(FM.scene, fb.layerId())) { try { fb.close(); } catch (e) {} }
     /* queue 829: the layers are back — now bring the MEDIA back into agreement with them. An undo past a
        "Replace media…" restores a layer whose mediaRev is older than the file currently loaded for it, and
        the original was stashed at replace time for exactly this. Async and silent: the layer is already

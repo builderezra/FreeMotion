@@ -861,7 +861,7 @@ window.FM = window.FM || {};
      Text starts at Full's default size, min(W, H) / 6.75 — 160 on his 1080×1920 — so "My Summer Trip" ran off both edges of a 9:16
      frame, in the preview and the export. On the FIRST ✓ of a title Simple's Text tool just made (`_smFit`, set in spine-edit's
      planAddText), a line wider than the frame less a 6% margin each side is scaled down until it fits; a title that already fits
-     keeps the default size. Once only: after that the size is his. Full's Text is untouched (DESIGN §0.4). */
+     keeps the default size. Once only: after that the size is his. #1228: Full's new titles too (the same call: Simple first, then Full). */
   function fitNewTitle(l) {
     const P = FM.scene && FM.scene.project;
     if (!P || !(P.width > 0) || !FM.layerSize || l.type !== 'text' || Array.isArray(l.captions)) return;
@@ -879,6 +879,9 @@ window.FM = window.FM || {};
     if (l && input) writeField(l);
     dropEmptyCreated();
     if (l && l._smFit) { delete l._smFit; if (FM.editor && FM.editor.isSimple && FM.editor.isSimple()) fitNewTitle(l); }
+    /* #1228: …and one FM.addTextLayer made, unless its size or its scale is no longer the one it came with: the panel and the stage can both set them while the words
+       are typed, and what he sets is his */
+    if (l && l._newSize) { const his = l.fontSize !== l._newSize || l.transform.scale !== 1; delete l._newSize; if (!his) fitNewTitle(l); }
     if (l && FM.captions && Array.isArray(l.captions)) FM.captions.normalize(l);
     if (FM.timeline && FM.timeline.rebuild && l && Array.isArray(l.captions)) FM.timeline.rebuild();
     /* …and IN SIMPLE, every ✓ (SU1 #9, 3/3): Simple's timeline names a title by its words, and nothing redrew it after typing, so a
@@ -1405,7 +1408,8 @@ window.FM = window.FM || {};
       if (FM.fillDrag && FM.fillDrag.isActive && FM.fillDrag.isActive()) FM.fillDrag.stop();
       // Close higher z-index overlays so the editor (z:80) isn't shadowed by them.
       if (FM.home && FM.home.isOpen && FM.home.isOpen()) FM.home.close();
-      if (FM.fxBrowser && FM.fxBrowser.close) FM.fxBrowser.close();
+      // S71l (#1289): …by its own way out: in the three columns it is up beside the card he pressed for this, and close() alone dropped what he had picked in it
+      if (!(FM.fxSheetExit && FM.fxSheetExit()) && FM.fxBrowser && FM.fxBrowser.close) FM.fxBrowser.close();
       if (FM.selectLayer) FM.selectLayer(l.id);
       active = { layerId: layerId, prevText: l.text, cap: false, cue: null, cueArr: null, cueIndex: 0, cueText: '', cueGone: false, createdCue: false };
       sizeMost = 0;   // #1331: this text's own greatest size, from here on

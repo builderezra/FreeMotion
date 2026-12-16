@@ -98,3 +98,7 @@ html:root[data-ui="light"][data-theme] { --n-take: #e67b9a; --n-take-ink: rgba(2
 /* Share live's and Join's panels on a computer (HL2, HJ3, tools/look/layout/share.css): the light boards' .pnl shadow, and the hairline
    round the panel and its pointer, the plain one on paper (their .fm-light .pnl and .ptr .ps) */
 html:root[data-ui="light"][data-theme] { --n-pnl-shadow: 0 28px 60px -18px rgba(60, 40, 20, .4); --n-pnl-edge: #ddd3c3; }
+/* the Simple editor's sliders (S71b, tools/look/layout/simple.css): the track SSP2-light and SVO2r-light draw, 3.8:1 on paper (rule 12) */
+html:root[data-ui="light"][data-theme] { --n-strack: #8a8073; }
+/* …and its named pills (SCL-REC-light): the ink at 6 in 100, and at 11 in 100 for one that is on */
+html:root[data-ui="light"][data-theme] { --n-pill: rgba(30, 26, 21, .06); --n-pill-on: rgba(30, 26, 21, .11); }

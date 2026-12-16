@@ -189,8 +189,8 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .bs-head { box-sizing: border-box; grid-template-columns: 44px 1fr 52px; gap: 4px; min-height: 56px; padding: 6px 10px 0 2px; margin: 0 0 6px; background: var(--n-s1); border-bottom: 0; }
   html:root[data-ui="LOOK"][data-theme] #inspector .bs-back { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 9px; font-size: 0; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #inspector .bs-back::before { content: ''; display: block; width: 22px; height: 22px; background: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5 7.5 12l7 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5 7.5 12l7 7'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5.5 8 12l6.5 6.5'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14.5 5.5 8 12l6.5 6.5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
   html:root[data-ui="LOOK"][data-theme] #inspector .bs-title { min-width: 0; text-align: left; font-size: 17px; font-weight: 600; line-height: 1.1; letter-spacing: -.005em; color: var(--n-t1); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   html:root[data-ui="LOOK"][data-theme] #inspector .bs-title::before { content: 'Outline & Shadows'; display: block; margin-bottom: 3px; font-size: 11.5px; font-weight: 500; line-height: 1; letter-spacing: 0; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #inspector .bs-onoff { justify-self: center; box-sizing: border-box; width: 40px; height: 24px; margin: 0; border: 0; border-radius: 12px; background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
@@ -417,37 +417,37 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
    chip in Light, rule 41, over the board's raised chip); the graph the card's width, square; under it the named list two across,
    each name a 40 px row at 14 px, the chosen one a soft chip with a thin ring. Only today's elements move; the phone keeps IE2. */
 @media (min-width: 701px) {
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > #inspector:has(.es-inline) { position: relative; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-body:has(> .es-inline) { position: static; overflow: visible; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-body > .es-inline { position: static; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-main { display: contents; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side { position: absolute; top: 0; right: 10px; z-index: 2; display: flex; flex-direction: row; align-items: center; height: 40px; width: auto; min-width: 0; margin: 0; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-car-label { display: none; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns { display: flex; flex-wrap: nowrap; gap: 0; width: auto; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { box-sizing: border-box; width: 40px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 18px; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > .es-loop.on { background: var(--n-chip); color: var(--n-accent-ink); }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams { grid-row: 1; box-sizing: border-box; display: flex; width: 100%; max-width: none; height: 40px; gap: 2px; padding: 3px; margin: 0; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam { flex: 1 1 0; min-width: 0; height: 100%; flex-direction: row; gap: 7px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam > canvas { display: block; flex: none; width: 27px; height: 20px; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam > .es-fam-lbl { font-size: 13.5px; font-weight: 600; line-height: 1.3; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam.on > .es-fam-lbl { color: var(--n-bg); }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph { grid-row: 2; box-sizing: border-box; flex: none; width: 100%; height: auto; aspect-ratio: 1; min-height: 0; overflow: hidden; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph > .es-canvas { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; border: 1px solid var(--n-line); border-radius: 12px; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets { grid-row: 3; display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; width: auto; max-width: none; min-width: 0; margin: 0; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset { box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; height: 40px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 14px; font-weight: 500; line-height: 1; text-align: left; white-space: nowrap; overflow: hidden; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset::after { content: attr(title); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset > canvas { flex: none; width: 27px; height: 20px; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset.on { background: var(--n-s3); border-color: var(--n-line-strong); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) > #inspector:has(.es-inline) { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-body:has(> .es-inline) { position: static; overflow: visible; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-body > .es-inline { position: static; flex: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-main { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side { position: absolute; top: 0; right: 10px; z-index: 2; display: flex; flex-direction: row; align-items: center; height: 40px; width: auto; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-car-label { display: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns { display: flex; flex-wrap: nowrap; gap: 0; width: auto; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { box-sizing: border-box; width: 40px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 18px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > .es-loop.on { background: var(--n-chip); color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams { grid-row: 1; box-sizing: border-box; display: flex; width: 100%; max-width: none; height: 40px; gap: 2px; padding: 3px; margin: 0; background: var(--n-seg); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam { flex: 1 1 0; min-width: 0; height: 100%; flex-direction: row; gap: 7px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam > canvas { display: block; flex: none; width: 27px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam > .es-fam-lbl { font-size: 13.5px; font-weight: 600; line-height: 1.3; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-fams > .es-fam.on > .es-fam-lbl { color: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph { grid-row: 2; box-sizing: border-box; flex: none; width: 100%; height: auto; aspect-ratio: 1; min-height: 0; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph > .es-canvas { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; border: 1px solid var(--n-line); border-radius: 12px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets { grid-row: 3; display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 8px; width: auto; max-width: none; min-width: 0; margin: 0; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset { box-sizing: border-box; display: flex; align-items: center; justify-content: flex-start; gap: 9px; width: 100%; height: 40px; padding: 0 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t2); font-size: 14px; font-weight: 500; line-height: 1; text-align: left; white-space: nowrap; overflow: hidden; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset::after { content: attr(title); min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset > canvas { flex: none; width: 27px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline > .es-presets > .es-preset.on { background: var(--n-s3); border-color: var(--n-line-strong); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
   /* the logger's check of aae1bdbe (fold-in 10): the curve's name inside the graph's top-left, as IE-REC desk draws it (js/graph-editor.js
      puts it on the graph as data-name), and the page's buttons bordered 30 px squares 6 px apart */
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph { position: relative; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph::before { content: attr(data-name); position: absolute; left: 13px; top: 11px; z-index: 1; max-width: calc(100% - 26px); white-space: normal; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--n-t2); pointer-events: none; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns { gap: 6px; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { width: 30px; height: 30px; border: 1px solid var(--n-line-strong); border-radius: 8px; background: var(--n-s1); font-size: 15px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph { position: relative; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-graph::before { content: attr(data-name); position: absolute; left: 13px; top: 11px; z-index: 1; max-width: calc(100% - 26px); white-space: normal; font-size: 12.5px; font-weight: 600; line-height: 1.2; color: var(--n-t2); pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns { gap: 6px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { width: 30px; height: 30px; border: 1px solid var(--n-line-strong); border-radius: 8px; background: var(--n-s1); font-size: 15px; }
   /* the logger's check of 2d759f4d (must 2): their drawings (js/graph-editor.js), 20 px in the 30 px button, the toggles' weight */
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { display: grid; place-items: center; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button > .es-ico { display: block; width: 20px; height: 20px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button { display: grid; place-items: center; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .es-inline .es-side-btns > button > .es-ico { display: block; width: 20px; height: 20px; }
 }
 /* the logger's check of aae1bdbe (fold-in 8): on a computer with a pointer, IR3 desk shows a preset's × only on hover or while the
    tile holds the focus, not on every tile at rest (a touch screen keeps it showing: it has no hover) */
@@ -495,9 +495,9 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   /* the logger's check of 7931ee1a (change 3b, rule 41): the chosen family is a choice in a row of choices, the paper chip in Dark
      and the ink chip in Light as IO2's Style row is, not an outlined pill */
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button.on { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
-  /* the computer's swatch and check badge (IM2) are not drawn on a phone, which keeps IM3's pictures; nor the mode named in the
-     chosen family's chip (the pill says only the family) */
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > :is(.blend-sw, .blend-ck) { display: none; }
+  /* the computer's check badge (IM2) is not drawn on a phone; nor the mode named in the chosen family's chip (the pill says only
+     the family) */
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-ck { display: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-jump > button > .blend-cur { display: none; }
 }
 /* S70, IM2 ON A COMPUTER (PICKS row 189: "im2 pc version is good"; board inspector2/IM-REC-dark-desk, Families and swatches; the
@@ -505,8 +505,8 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
    48 px row of its name (14 px at 500), the chosen one a soft chip (the third surface in Dark, the first in Light, --n-chosen, in the
    strong hairline, 600) with the mode in use at its right end (data-cur, 12 px in the third ink), Normal set 8 px apart from the
    rest; beside them the chosen family's head, 44 px, its name (15 px at 600) and how many modes at the right (data-n), over its modes
-   in a grid (two across on the 400 and 365 px cards, one on the narrowest): each the board's .mt, its swatch 62 px (the sunset, the
-   ridge and the layer's disc blended over them, js/inspector.js .blend-sw) over its name (12.5 px at 500), the chosen one the same
+   in a grid (two across on the 400 and 365 px cards, one on the narrowest): each the board's .mt, its picture 62 px (#1332: the one
+   js/blend-pictures.js draws, as on a phone) over its name (12.5 px at 500), the chosen one the same
    soft chip with its name at 600 and the check badge on its swatch: an 18 px disc in the first ink with the check in the ground's,
    so paper in Dark and ink in Light (rule 41: never vermilion). A tap on a family shows its grid (.cur). Today's family rows are not
    drawn there any more. */
@@ -528,15 +528,6 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fg.cur > .blend-gl[data-n]::after { content: attr(data-n); margin: 0 4px 0 auto; font-size: 12.5px; font-weight: 500; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-fgr { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff { position: relative; box-sizing: border-box; display: flex; flex-direction: column; align-items: stretch; gap: 6px; width: auto; min-width: 0; margin: 0; padding: 4px 4px 6px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); text-align: left; cursor: pointer; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fp { display: none; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-sw { position: relative; display: block; height: 62px; border-radius: 6px; overflow: hidden; isolation: isolate; background: #000; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > i { position: absolute; display: block; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > .s1 { inset: 0; background: linear-gradient(180deg, #2c3c64 0%, #7a587a 42%, #e08a5f 72%, #f2b06a 100%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > .s2 { left: 0; right: 0; bottom: 0; height: 44%; background: #1b1522; clip-path: polygon(0 40%, 30% 6%, 58% 44%, 82% 12%, 100% 34%, 100% 100%, 0 100%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw > .s3 { left: 31%; top: 14%; width: 38%; aspect-ratio: 1; border-radius: 50%; background: #e2509a; }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw.stencil > :is(.s1, .s2) { -webkit-mask: radial-gradient(circle at 50% 33%, #000 0 19%, transparent 19.5%); mask: radial-gradient(circle at 50% 33%, #000 0 19%, transparent 19.5%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw.punch > :is(.s1, .s2) { -webkit-mask: radial-gradient(circle at 50% 33%, transparent 0 19%, #000 19.5%); mask: radial-gradient(circle at 50% 33%, transparent 0 19%, #000 19.5%); }
-  html:root[data-ui="LOOK"][data-theme] #inspector .blend-sw:is(.stencil, .punch) > .s3 { display: none; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fn { min-height: 0; padding-left: 2px; font-size: 12.5px; font-weight: 500; line-height: 1.15; color: var(--n-t2); }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on { background: var(--n-chosen, var(--n-s3)); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff.on > .blend-fn { color: var(--n-t1); font-weight: 600; }
@@ -697,12 +688,13 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
 }
 /* S70, IK AS IK2r DRAWS IT (round 3's desk board IK2r-dark-desk .r2 .atl; since the logger's check of aae1bdbe, must-fix 3, the phone
    too): the actions as 64 px tiles sharing the row, each its 22 px drawing over its name (12.5 px at 600), on the well in a hairline,
-   Reset with its corners drawing (js/inspector.js) so no tile goes without one; a name takes two lines rather than being cut (Crop
-   to canvas ran past its button at 390, and past its tile on the narrowest card). The size pair reads W 720 [link] H 900: each
+   Reset with its corners drawing (js/inspector.js) so no tile goes without one; no name is cut, and since #1355 none takes two lines:
+   on a narrow card Crop to canvas did, and its drawing stood 7 px above the other two, so a tile is never narrower than its name and
+   the others give it the room (the three need 218 px of the 276 the narrowest card has). The size pair reads W 720 [link] H 900: each
    letter inside its box as the shape page's (IA2r .shp-box), the value at the box's right, no captions under; then ONE compact
    ruler, the shape page's 40 px, not today's 92 px band (two 40 px rulers while Width and Height are apart, one for each side) */
 @media all {
-  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-crop-tools > .btn { height: 64px; flex-direction: column; gap: 6px; padding: 0 4px; border: 0; background: var(--n-well); box-shadow: inset 0 0 0 1px var(--n-line); font-size: 12.5px; line-height: 1.1; text-align: center; white-space: normal; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-crop-tools > .btn { height: 64px; flex-direction: column; gap: 6px; padding: 0 4px; border: 0; background: var(--n-well); box-shadow: inset 0 0 0 1px var(--n-line); font-size: 12.5px; line-height: 1.1; text-align: center; min-width: max-content; }
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-crop-tools > .btn > svg { width: 22px; height: 22px; color: var(--n-t2); }
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes { align-items: center; }
   html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel.es-media .es-boxes > .mt-vbox { position: relative; }
@@ -863,14 +855,16 @@ html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::b
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::after { content: ''; position: absolute; top: 50%; width: 8px; height: 1.5px; margin-top: -.75px; background: var(--n-t2); pointer-events: none; }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::before { right: 100%; }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-pair.linked > .shp-link::after { left: 100%; }
-html:root[data-ui="LOOK"][data-theme] #inspector .shp-box { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 10px; height: 46px; margin: 0; padding: 0 12px; border: 0; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t1); text-align: left; }
-html:root[data-ui="LOOK"][data-theme] #inspector .shp-box:is(.shp-thk, .shp-rad) { margin-left: 6px; }
+/* S71l (#1290): 4 px is the LEAST between the letter and the number (the number stands at the right end): a tenth, 1080.5 or 240.5px beside a
+   rectangle's radius on a 390 px phone, needs the rest of it to stay inside its box */
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; box-sizing: border-box; display: flex; align-items: center; gap: 4px; height: 46px; margin: 0; padding: 0 12px; border: 0; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t1); text-align: left; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box:is(.shp-thk, .shp-rad) { flex-grow: 1.1; margin-left: 6px; }   /* its sign and its unit need the room */
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-box > b { display: inline-flex; font-size: 12px; font-weight: 600; line-height: 1; letter-spacing: .02em; color: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-box > b > svg { width: 18px; height: 18px; }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-val { margin-left: auto; font-size: 17px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; color: var(--n-t1); white-space: nowrap; }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-val > small, html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-unit { margin-left: 2px; font-size: 12px; font-weight: 500; color: var(--n-t2); }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-box.on { background: var(--n-s3); box-shadow: inset 0 0 0 1px var(--n-t2); }
-html:root[data-ui="LOOK"][data-theme] #inspector .shp-box.shp-typing { box-shadow: inset 0 0 0 1px var(--n-accent); cursor: text; }
+html:root[data-ui="LOOK"][data-theme] #inspector .shp-box.shp-typing { gap: 10px; box-shadow: inset 0 0 0 1px var(--n-accent); cursor: text; }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-in { flex: 1 1 auto; box-sizing: border-box; width: 0; min-width: 0; height: 30px; margin: 0 0 0 auto; padding: 0; border: 0; outline: none; background: transparent; color: var(--n-t1); font-size: 17px; font-weight: 600; line-height: 30px; font-variant-numeric: tabular-nums; text-align: right; }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-link { position: relative; z-index: 1; flex: none; box-sizing: border-box; display: grid; place-items: center; width: 40px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 9px; background: var(--n-s1); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #inspector .shp-link > svg { width: 20px; height: 20px; }
@@ -883,6 +877,14 @@ html:root[data-ui="LOOK"][data-theme] #inspector .shp-ruler > .fx-scrub { height
 /* IA2r on a computer (IA-RECr-*-desk): the tiles a 5 x 2 grid under a small SHAPE label, 62 px tall, their names a little smaller
    in a narrow panel so every name stays whole; the pair under a SIZE label */
 @media (min-width: 701px) {
+  /* S71l: the card is 304 px wide inside, and a number here can be 1080.5 or 240.5px: 15 px figures, 8 px at a box's ends, a narrower link, and the box
+     with a sign and a unit takes what the other two leave */
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-box { gap: 3px; padding: 0 8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-box > b > svg { width: 15px; height: 15px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-val, html:root[data-ui="LOOK"][data-theme] #inspector .shp-box-in { font-size: 15px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-box:is(.shp-thk, .shp-rad) { flex-grow: 1.15; margin-left: 0; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-box.shp-typing { gap: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector .shp-link { width: 34px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .shp-lbl { display: flex; align-items: center; height: 22px; margin: 0 0 10px; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #inspector .shp-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0 0 22px; padding: 0; overflow: visible; container-type: inline-size; }
   html:root[data-ui="LOOK"][data-theme] #inspector .shp-tile { width: auto; height: 62px; padding: 0; font-size: clamp(9px, calc((100cqw - 34px) / 25), 11.5px); letter-spacing: -.01em; }
@@ -907,6 +909,12 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-
 }
 @media (min-width: 701px) {
   html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look { font-size: 15px; }
+}
+/* S71l: a finger's 44 on a phone. The 4 px more come out of its margins, so the arrow, the word and the page stand where they stood; in a row
+   with tools beside it they are all above it, because the page's first row starts at its foot */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-back.cat-back-look { height: 44px; min-height: 44px; margin: -6px 0 4px -8px; }
+  html:root[data-ui="LOOK"][data-theme] #inspector-panel #inspector .cat-head-row > .cat-back.cat-back-look { margin: -4px 0 0 -8px; padding-top: 4px; }
 }
 
 /* S70: a toggle row (js/inspector.js checkRow under the look): its drawing where the board draws one, its words, and the checkbox
@@ -980,29 +988,29 @@ html:root[data-ui="LOOK"][data-theme] #inspector .chk-row.chk-look > .chk-ic.chk
 @media (min-width: 701px) {
   html:root[data-ui="LOOK"][data-theme] body.insp-full-open:not(.fxb-b4r-open) { --ipf-w: clamp(300px, calc(85px + 21.875vw), 400px); --insp-w: 0px; }
   html:root[data-ui="LOOK"][data-theme] body.insp-full-open:not(.fxb-b4r-open) #app { margin-left: var(--ipf-w); width: calc(100% - var(--ipf-w)); }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) { position: fixed; inset: 12px auto 12px 12px; z-index: 8; box-sizing: border-box; display: flex; flex-direction: column; width: calc(var(--ipf-w) - 24px); height: auto; min-height: 0; max-height: none; margin: 0; transform: none; background: var(--n-s1); border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-card-shadow); overflow: hidden; animation: none; container-type: inline-size; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > #inspector { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) { position: fixed; inset: 12px auto 12px 12px; z-index: 8; box-sizing: border-box; display: flex; flex-direction: column; width: calc(var(--ipf-w) - 24px); height: auto; min-height: 0; max-height: none; margin: 0; transform: none; background: var(--n-s1); border: 1px solid var(--n-line-strong); border-radius: 16px; box-shadow: var(--n-card-shadow); overflow: hidden; animation: none; container-type: inline-size; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) > #inspector { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
   html:root[data-ui="LOOK"][data-theme] body.insp-full-open:not(.fxb-b4r-open) #tl-resizer { left: 0; }
   /* row 1: the app's own title row with a layer chosen (js/app.js: the label Layer, the name field holding the layer's name, which
      renames it), drawn as the board's: LAYER small in capitals in the third ink, the name in the display face, 19 px at 500, an
      ellipsis when long; the field shows its edge only while it is being typed in. The clip keys keep their place at its right. */
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title { box-sizing: content-box; flex: none; display: flex; align-items: center; gap: 10px; height: 30px; min-height: 30px; margin: 0; padding: 10px 16px 0; border: 0; background: transparent; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .panel-title-label { flex: none; margin: 0; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .proj-name-s { display: block; box-sizing: border-box; flex: 1 1 auto; min-width: 0; width: auto; height: 30px; margin: 0 0 0 -4px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t1); font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 30px; letter-spacing: -.01em; text-transform: none; white-space: nowrap; text-overflow: ellipsis; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .proj-name-s:focus { outline: none; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title { box-sizing: content-box; flex: none; display: flex; align-items: center; gap: 10px; height: 30px; min-height: 30px; margin: 0; padding: 10px 16px 0; border: 0; background: transparent; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .panel-title-label { flex: none; margin: 0; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .12em; text-transform: uppercase; color: var(--n-t3); }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .proj-name-s { display: block; box-sizing: border-box; flex: 1 1 auto; min-width: 0; width: auto; height: 30px; margin: 0 0 0 -4px; padding: 0 4px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; color: var(--n-t1); font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 19px; font-weight: 500; line-height: 30px; letter-spacing: -.01em; text-transform: none; white-space: nowrap; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) > .panel-title > .proj-name-s:focus { outline: none; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line-strong); }
   /* the categories at the card's top under row 1, as the boards draw them (the tile planner's grid is centred in its box elsewhere) */
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) .cat-wrap[data-rung] { height: auto; align-content: start; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) .cat-wrap[data-rung] { height: auto; align-content: start; }
   /* row 2: the page's title row, never cut */
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look { height: auto; min-height: 40px; margin-top: 0; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look > .cat-back-t { overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.12; -webkit-hyphens: manual; hyphens: manual; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-head-row { min-height: 40px; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look { height: auto; min-height: 40px; margin-top: 0; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look > .cat-back-t { overflow: visible; text-overflow: clip; white-space: normal; line-height: 1.12; -webkit-hyphens: manual; hyphens: manual; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-head-row { min-height: 40px; }
   @container (max-width: 299px) {
-    html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look { font-size: 14px; }
+    html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector .cat-back.cat-back-look { font-size: 14px; }
   }
   /* IO2's two-line title split into the rows: back and Outline & Shadows in row 2, so the feature head (its name and its switch) keeps
      no back of its own: never two backs, never the page's name twice */
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector:has(> .cat-body > .bs-head) > .cat-back.cat-back-look { display: flex; }
-  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:not(.fxb-b4r-open) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-body > .bs-head > .bs-back { display: none; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector:has(> .cat-body > .bs-head) > .cat-back.cat-back-look { display: flex; }
+  html:root[data-ui="LOOK"][data-theme] :is(body.insp-full-open:is(:not(.fxb-b4r-open), .fxb-desk3) #inspector-panel, #inspector-panel.insp-full-ghost) #inspector > .cat-body > .bs-head > .bs-back { display: none; }
 }
 
 /* S70: the Width and Height link of a clip (IK2, a phone) painted as the shape's (IA2r) and the boards' .lk: a plain outline with the

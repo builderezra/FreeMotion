@@ -41,8 +41,10 @@ html:root[data-ui="light"][data-theme] .hm-brand-wm::before,
 html:root[data-ui="light"][data-theme] .hm-brand-wm::after { display: none !important; content: none; animation: none; }
 
 /* H2. ONE IDIOM FOR "CHOSEN": an ink chip (dark's paper chip, mirrored). Replaces light-tail's white chip with a
-       vermilion ring (its M8 "(b)") and the filled vermilion mode tabs. Vermilion is kept for actions only. */
-html:root[data-ui="light"][data-theme] :is(.seg-btn.on, .fx-seg-btn.on, .set-segbtn.on, .cs-segbtn.on, .xa-kind.on, .aspect-chip.on,
+       vermilion ring (its M8 "(b)") and the filled vermilion mode tabs. Vermilion is kept for actions only.
+       The share sheet's link choice (.cs-segbtn.on) is not in it (15 Dec): it keeps its own ink chip, ink on the page's paper
+       (--n-t1 on --n-bg), as his SHR2 board has it, and this :is() carries .cj-scan's weight, so it would beat that rule. */
+html:root[data-ui="light"][data-theme] :is(.seg-btn.on, .fx-seg-btn.on, .set-segbtn.on, .xa-kind.on, .aspect-chip.on,
   .preset-chip.on, .fxmode-btn.on, .hm-ln-chip.on, .cj-fieldrow .cj-scan.on,
   .es-fam.on, .es-preset.on, .grad-type.on, .fill-tab.on, .mt-mode.on, .fxb-sortbtn.on, .es-toggle.on,
   .sm-exp-b[aria-pressed="true"], .sm-look-tab[aria-pressed="true"], .sm-look-chip[aria-pressed="true"]) {

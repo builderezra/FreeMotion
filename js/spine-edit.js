@@ -3080,7 +3080,14 @@ window.FM = window.FM || {};
     length(id, newDur) { return S.edit('Trim clip', R => S.planTrimTail(R, id, newDur, { typed: true })); },
     trimStartBy(id, h) { return S.edit('Trim clip', R => S.planTrimHead(R, id, h, { typed: true })); },
     /* release 2.3 */
-    speed(id, sp) { return S.edit('Change speed', R => R.isMain(id) ? S.planSpeed(R, id, sp) : S.planSpeedItem(R, id, sp)); },
+    /* PLAIN (S71i): the card's Reset Speed, which takes Smooth slow motion off with the speed */
+    speed(id, sp, plain) {
+      return S.edit('Change speed', R => {
+        const plan = R.isMain(id) ? S.planSpeed(R, id, sp) : S.planSpeedItem(R, id, sp);
+        if (plain && plan && plan.writes) plan.writes.push(() => { const l = FM.layerById(FM.scene, id); if (l && l.frameBlend) l.frameBlend = false; });
+        return plan;
+      });
+    },
     useOneSpeed(id) { return S.edit('Use one speed', R => S.planUseOneSpeed(R, id)); },
     volume(id, v) { return S.edit('Change volume', R => S.planVolume(R, id, v)); },
     fade(id, which, sec) { return S.edit('Change fade', R => S.planFade(R, id, which, sec)); },

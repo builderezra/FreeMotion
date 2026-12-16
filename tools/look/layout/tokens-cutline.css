@@ -89,3 +89,7 @@ html:root[data-ui="cutline"][data-theme] { --n-take: #ec88a4; --n-take-ink: rgba
 /* Share live's and Join's panels on a computer (HL2, HJ3, tools/look/layout/share.css): the boards' .pnl shadow, and the hairline round the
    panel and its pointer, the strong one on charcoal */
 html:root[data-ui="cutline"][data-theme] { --n-pnl-shadow: 0 28px 60px rgba(0, 0, 0, .6); --n-pnl-edge: #4a453f; }
+/* the Simple editor's sliders (S71b, tools/look/layout/simple.css): the track SSP2 and SVO2r draw, 3.5:1 on the panel (rule 12) */
+html:root[data-ui="cutline"][data-theme] { --n-strack: #776f65; }
+/* …and its named pills (SCL2): the ink at 6 in 100, and at 13 in 100 for one that is on */
+html:root[data-ui="cutline"][data-theme] { --n-pill: rgba(245, 240, 232, .06); --n-pill-on: rgba(245, 240, 232, .13); }

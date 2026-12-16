@@ -126,6 +126,10 @@ window.FM = window.FM || {};
        one unit under the dpr transform is still one SCREEN css pixel — the unit `dispScale()` and every
        hit test in this file already work in. */
     const ds = dispScale();
+    /* #1255 Departure 6 (the s70 hunt's LOW e, round 2): through the phone sheet's move the overlay is drawn at the picture's scale. The
+       points he grabs (the vertices, the rings that add one, the tangent handles) keep their own size, drawn over the move's scale
+       (js/mobile.js markScale); the outline, the snap guides and the lines to the handles ride the picture. With no move it is 1 */
+    const ms = (FM._hugSeam && FM._hugSeam.markScale) ? FM._hugSeam.markScale() : 1, u = ms > 0 ? 1 / ms : 1;
     // through the crop origin (queue 561, re-opened): a zoomed preview's (0,0) is not project (0,0)
     const map = p => { const q = toCanvas(l, p[0], p[1]); const o = FM.projectToOverlay(cv, q.x, q.y); return [o.x, o.y]; };
     const subs = subsOf(l);
@@ -137,10 +141,11 @@ window.FM = window.FM || {};
       g.stroke();
       // midpoint rings ON the curve — drag/tap to insert a point there
       const n = pts.length, last = (l.closed !== false) ? n : n - 1;
+      g.lineWidth = 1.25 * u;   // Departure 6: the rings are grabbed and keep their size (the outline above rides)
       for (let i = 0; i < last; i++) {
         const mp = FM.subPathMidpoint(pts, i, l.closed !== false);
         const q = map(mp);
-        g.beginPath(); g.arc(q[0], q[1], 3.5, 0, 6.2832);
+        g.beginPath(); g.arc(q[0], q[1], 3.5 * u, 0, 6.2832);
         g.fillStyle = 'rgba(10,14,20,.85)'; g.fill(); g.stroke();
       }
       // vertices: SMOOTH points draw round, CORNER points draw square; selected = green
@@ -149,11 +154,11 @@ window.FM = window.FM || {};
         const isSel = sel && sel.si === si && sel.pi === pi;
         const smooth = p[2] === 1;
         g.beginPath();
-        if (smooth) g.arc(q[0], q[1], isSel ? 6 : 5, 0, 6.2832);
-        else g.rect(q[0] - (isSel ? 5.5 : 4.5), q[1] - (isSel ? 5.5 : 4.5), isSel ? 11 : 9, isSel ? 11 : 9);
+        if (smooth) g.arc(q[0], q[1], (isSel ? 6 : 5) * u, 0, 6.2832);
+        else g.rect(q[0] - (isSel ? 5.5 : 4.5) * u, q[1] - (isSel ? 5.5 : 4.5) * u, (isSel ? 11 : 9) * u, (isSel ? 11 : 9) * u);
         g.fillStyle = isSel ? '#29d9bb' : '#c7d2e2';
         g.fill();
-        g.strokeStyle = '#06231d'; g.lineWidth = 1.5; g.stroke();
+        g.strokeStyle = '#06231d'; g.lineWidth = 1.5 * u; g.stroke();
         g.strokeStyle = 'rgba(41,217,187,.9)'; g.lineWidth = 1.25;
       });
     });
@@ -180,9 +185,9 @@ window.FM = window.FM || {};
         g.strokeStyle = 'rgba(41,217,187,.75)'; g.lineWidth = 1.3;
         g.beginPath(); g.moveTo(iP[0], iP[1]); g.lineTo(pP[0], pP[1]); g.lineTo(oP[0], oP[1]); g.stroke();
         [oP, iP].forEach(hp => {
-          g.beginPath(); g.arc(hp[0], hp[1], 5, 0, 6.2832);
+          g.beginPath(); g.arc(hp[0], hp[1], 5 * u, 0, 6.2832);
           g.fillStyle = '#0c1016'; g.fill();
-          g.strokeStyle = '#29d9bb'; g.lineWidth = 1.6; g.stroke();
+          g.strokeStyle = '#29d9bb'; g.lineWidth = 1.6 * u; g.stroke();
         });
       }
     }

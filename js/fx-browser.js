@@ -53,7 +53,13 @@ window.FM = window.FM || {};
       /* #1255 B4r: under the new look on a computer the browser is the full-height LEFT panel (see b4r below). Its place is
          the stylesheet's (tools/look/layout/effects.css), so nothing is measured here. The docked class stays on, so every
          internal sized for a panel on a computer (queue 397 and 481: the toggle in the header, the cards) stays as it is.
-         A window narrowed to a phone, or the look turned off, gives the panel up here and falls through to today's places. */
+         A window narrowed to a phone, or the look turned off, gives the panel up here and falls through to today's places.
+         S71l (#1289): AND ONE WIDENED AGAIN GIVES IT BACK. Nothing did, so the browser came back to a computer's width in today's dock, over the
+         settings it had stood beside, until it was closed and opened. An audio category has its wider page again with it (#1274). */
+      if (b4rWanted() && root.classList.contains('fxb-sheet') && !root.classList.contains('fxb-b4r') && !root.classList.contains('hidden')) {
+        b4r(root, true);
+        if (root.id === 'afx-browser' && root.querySelector(':scope > .fxb-catview')) b4rWide(true);
+      }
       if (root.classList.contains('fxb-b4r')) {
         if (b4rWanted()) {
           root.classList.add('fxb-in-inspector');
@@ -150,6 +156,11 @@ window.FM = window.FM || {};
     };
   }
   function b4rRefit() {
+    /* S71l (#1289): THE ROW IS MEASURED WHERE IT STANDS NOW. Play is centred on the screen by the panel's left edge (styles.css), which only the
+       timeline's rebuild below writes: by the edge it had before this step, the row dropped its band as the browser closed and took it back a
+       frame later, and the canvas jumped 40 px with it */
+    const tp = document.getElementById('timeline-panel');
+    if (tp) document.documentElement.style.setProperty('--tl-panel-left', tp.getBoundingClientRect().left + 'px');
     try { if (FM.pcTransportRoom) FM.pcTransportRoom(); } catch (e) {}   // first: the row's band (#801/#970) moves the stage's foot
     try { if (FM.resizeCanvas) FM.resizeCanvas(); } catch (e) {}
     try { if (FM.canvasEdit && FM.canvasEdit.stageResized) FM.canvasEdit.stageResized(); } catch (e) {}
@@ -179,20 +190,22 @@ window.FM = window.FM || {};
   let _b4rSlides = [], _b4rShutAt = -1e9;
   const b4rNow = () => (window.performance && performance.now) ? performance.now() : Date.now();
   function b4rSlideStop() { const s = _b4rSlides; _b4rSlides = []; s.forEach(a => { try { a.cancel(); } catch (e) {} }); }
-  function b4rSlide(root, w0) {
+  function b4rSlide(root, w0, r0) {
     b4rSlideStop();
     if (!root || !root.animate || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
     if (b4rNow() - _b4rShutAt < 60) return;   // the other tab of the same panel, opened as this one closed
     const app = document.getElementById('app'), main = document.getElementById('main');
     /* #1255 S70 (the logger's round 3, the overshoot): the stage slides by the room it really lost, the margin now less the margin it
        had. Over the inspector's own full-height card (S70 B) #app already stood that card's width to the right, so the stage moves
-       only by the difference; measured from nothing it slid by the browser's whole width and overshot by half the card. */
+       only by the difference; measured from nothing it slid by the browser's whole width and overshot by half the card.
+       #1305: opened from the ADD card, a wide picture already stood right of that card's column (r0, its room: #1288), so its part is
+       less by that much. The panel's own slide is the same. */
     const w = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) - (w0 || 0) : 0;
     if (!(w > 0)) return;
     const o = { duration: B4R_SLIDE_MS, easing: B4R_EASE };
     const a = root.animate([{ transform: 'translateX(-100%)' }, { transform: 'none' }], o);
     a.id = 'fxb-mo1-panel'; _b4rSlides.push(a);
-    if (main && main.animate) { const b = main.animate([{ transform: 'translateX(' + (-w / 2) + 'px)' }, { transform: 'none' }], o); b.id = 'fxb-mo1-stage'; _b4rSlides.push(b); }
+    if (main && main.animate) { const b = main.animate([{ transform: 'translateX(' + (-(w - (r0 || 0)) / 2) + 'px)' }, { transform: 'none' }], o); b.id = 'fxb-mo1-stage'; _b4rSlides.push(b); }
     _b4rSlides.forEach(x => { x.finished.then(() => { _b4rSlides = _b4rSlides.filter(y => y !== x); }, () => {}); });
   }
   /* #1285 (hunt LOW): MO1 WHEN THE STAGE LOSES NO ROOM. The panel is never narrower than the shared column (tools/look/layout/effects.css),
@@ -214,6 +227,8 @@ window.FM = window.FM || {};
     if (main && main.animate) { const b = main.animate([{ transform: 'translateX(0px)' }, { transform: 'none' }], o); b.id = 'fxb-mo1-stage'; _b4rSlides.push(b); }
     _b4rSlides.forEach(x => { x.finished.then(() => { _b4rSlides = _b4rSlides.filter(y => y !== x); }, () => {}); });
   }
+  /* #1305: a wide picture's room beside the ADD card (js/addmenu.js, #1288) decided in the panel's own step, not a frame later */
+  function b4rRoom() { try { if (FM.a2rRoom) FM.a2rRoom.now(); } catch (e) {} }
   function b4r(root, on) {
     const had = b4rRoots.size > 0;
     if (on) { b4rRoots.add(root); root.classList.add('fxb-b4r'); }
@@ -225,20 +240,30 @@ window.FM = window.FM || {};
       else b4rAdoptHis(_b4rSnap);            // …with whatever he changed under the browser that just closed
       const app = document.getElementById('app'), w0 = app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) : 0;   // S70: the room #app had already given
       const vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
+      const d3 = desk3From();                // #1289: where the card and #app stood before the step
+      const r0 = FM.a2rRoom ? FM.a2rRoom.room() : 0;   // #1305: the room a wide picture had beside the ADD card
       document.body.classList.add('fxb-b4r-open');
+      desk3Class(desk3Wanted());             // #1289: an effect open in the card: the three columns, in the same step
+      b4rRoom();                             // #1305: the panel has the column now, so the picture's room goes in this step
       b4rRefit();
       /* #1255 S70 (round 3): the pan and zoom are kept through the opening too, as through the inspector card's own move */
       if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
       _b4rSnap.open = b4rTake();             // what the panel itself made of them; anything else by the close is his
-      b4rSlide(root, w0);                    // MO1, over the finished step
+      b4rSlide(root, w0, r0);                // MO1, over the finished step
       b4rSlideSame(root, w0);                // #1285: and the panel's slide when the stage lost no room
+      desk3Ride(d3, false, null);            // #1289: and the card to the middle column on the same clock
+      desk3Watch(true);
     } else {
       b4rSlideStop();
       _b4rShutAt = b4rNow();
       if (_b4rSnap) _b4rSnap.close = b4rTake();
+      const d3 = desk3From();                // #1289
       document.body.classList.remove('fxb-b4r-open');
       document.body.classList.remove('fxb-b4r-wide');   // #1274: an audio category's wider panel goes with the panel, in the same step
+      desk3Class(false); desk3Watch(false);  // #1289: the three columns go with the panel, in the same step
+      b4rRoom();                             // #1305: and the ADD card is back, with the picture's room beside it
       b4rRefit();
+      desk3Ride(d3, true, null);             // #1289: the card back from the middle column and the stage by half the room, on MO1's clock
       Promise.resolve().then(b4rPutBack);
     }
   }
@@ -287,6 +312,129 @@ window.FM = window.FM || {};
     settle: function () { _b4rSlides.slice().forEach(a => { try { a.finish(); } catch (e) {} }); },   // suite seam: MO1's slide at its end
     _snap: function () { return _b4rSnap; },   // suite seam
   };
+
+  /* ═══ #1289: M6r DESK'S THREE COLUMNS ON A COMPUTER (PICKS row 162; boards menu/M6r-{dark,light}-desk, M6r-dark-desk-1280) ═══
+     Under the look on a computer at least 1180 px wide, while the visual effects browser is up as B4r's panel AND the Full
+     editor's card (S70 B, body.insp-full-open) holds an open effect (js/inspector.js marks that row .fx-m6r-full), body.fxb-desk3
+     is on and tools/look/layout/effects.css lays the board's three columns: the browser, the open effect's settings (the card
+     itself, moved to the middle column) and the stage with the timeline at its foot. The class goes on and off ONLY in the
+     panel's one step: with the panel itself (b4r above), or, while the panel is up, when the open effect opens or closes or the
+     card goes (the inspector is watched only while the panel is up), or when the window crosses 1180 px. That step is b4rWide's:
+     what he changed under the panel is his first, then the class, the refit (b4rRefit), his pan and zoom put back, the panel's
+     reading taken again. Then MO1's clock (320 ms ease-out, transforms gone at their end; reduced motion or a hidden page: the
+     step alone): the card from where it stood, the browser's right edge from where it was, the stage by half the room it lost
+     or gained. The audio browser keeps today's panel over the card (its categories take the wider page). With the look off, on
+     a phone, under 1180 px or in the Simple editor (which has no card) nothing here runs. */
+  const DESK3_MIN = 1180;
+  let _desk3Obs = null;
+  /* S71l: THE WINDOW TOOK THE COLUMNS, made narrower than 1180 px while they were up. Made wider again they are back whatever the card shows by then, a
+     setting's curve or its Filters too, as they would have stayed (desk3Wanted's last line). Forgotten once they are up, and when a browser closes. */
+  let _desk3Narrow = false;
+  function desk3Root() { let r = null; b4rRoots.forEach(x => { if (x.id === 'fx-browser') r = x; }); return r; }
+  function desk3Fits() { return !window.matchMedia || window.matchMedia('(min-width: ' + DESK3_MIN + 'px)').matches; }
+  function desk3Wanted() {
+    if (!b4rWanted() || !desk3Fits()) return false;
+    const b = document.body, insp = document.getElementById('inspector');
+    if (!b.classList.contains('fxb-b4r-open') || !b.classList.contains('insp-full-open') || b.classList.contains('fxb-b4r-wide') || !desk3Root()) return false;
+    if (insp && insp.querySelector('.fx-row.fx-open.fx-m6r-full:not(.mask-item)')) return true;
+    /* S71f (the review): once they are up he works in the card, and what he goes to from the open effect (a setting's curve, the card's
+       Filters or Audio, another section) is drawn there: without this the columns ended and the browser covered it. Only the effects'
+       own list with nothing open in it ends them, or the card going */
+    return (b.classList.contains('fxb-desk3') || _desk3Narrow) && !!(FM.inspector && FM.inspector.fxListOpen && !FM.inspector.fxListOpen());
+  }
+  /* what the step starts from: the card's box while it is drawn, the room #app had given, the browser panel's width */
+  function desk3From() {
+    const p = document.getElementById('inspector-panel'), app = document.getElementById('app'), r = p ? p.getBoundingClientRect() : null, root = desk3Root();
+    return { on: document.body.classList.contains('fxb-desk3'), card: (r && r.width > 0 && r.height > 0) ? r : null,
+      m: app ? (parseFloat(getComputedStyle(app).marginLeft) || 0) : 0, root: root, rw: root ? root.getBoundingClientRect().width : 0 };
+  }
+  function desk3Class(on) { document.body.classList.toggle('fxb-desk3', !!on); if (on) _desk3Narrow = false; }
+  /* MO1's clock over the finished step. STAGE: #main by half the room #app's margin moved (the panel's own opening slide already
+     moves it, so the opening passes false). ROOT: the browser's right edge from where it was, b4rWideSlide's way (narrowing, what
+     its move uncovers at its left is painted in its own surface). The card slides from its old box; a card that was not drawn
+     fades in; a card that goes is gone in the step, under the browser's panel. */
+  function desk3Ride(d, stage, root) {
+    const on = document.body.classList.contains('fxb-desk3');
+    if (!d || (!on && !d.on) || document.hidden || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+    if (on && b4rNow() - _b4rShutAt < 60) return;   // the other tab of the same panel, opened as this one closed: no second move
+    const o = { duration: B4R_SLIDE_MS, easing: B4R_EASE }, p = document.getElementById('inspector-panel'), r1 = p ? p.getBoundingClientRect() : null;
+    const add = (a, id) => { a.id = id; _b4rSlides.push(a); a.finished.then(() => { _b4rSlides = _b4rSlides.filter(y => y !== a); }, () => {}); };
+    if (p && p.animate && r1 && r1.width > 0 && r1.height > 0) {
+      if (d.card) {
+        const dx = d.card.left - r1.left, dy = d.card.top - r1.top;
+        if (Math.abs(dx) >= 0.5 || Math.abs(dy) >= 0.5) add(p.animate([{ transform: 'translate(' + dx + 'px, ' + dy + 'px)' }, { transform: 'none' }], o), 'fxb-desk3-card');
+      } else add(p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: B4R_SLIDE_MS, easing: 'ease-out' }), 'fxb-desk3-card');
+    }
+    if (root && root.animate && d.rw > 0) {
+      const dw = root.getBoundingClientRect().width - d.rw;
+      if (Math.abs(dw) >= 0.5) {
+        const from = { transform: 'translateX(' + (-dw) + 'px)' }, to = { transform: 'none' };
+        if (dw < 0) { const bg = getComputedStyle(root).backgroundColor; from.boxShadow = dw + 'px 0px 0px 0px ' + bg; to.boxShadow = '0px 0px 0px 0px ' + bg; }
+        add(root.animate([from, to], o), 'fxb-desk3-browser');
+      }
+    }
+    const app = document.getElementById('app'), main = document.getElementById('main');
+    if (stage && app && main && main.animate) {
+      const w = (parseFloat(getComputedStyle(app).marginLeft) || 0) - d.m;
+      if (Math.abs(w) >= 0.5) add(main.animate([{ transform: 'translateX(' + (-w / 2) + 'px)' }, { transform: 'none' }], o), 'fxb-desk3-stage');
+    }
+  }
+  /* while the panel is up: the open effect opening or closing, the card going, or the window crossing 1180 px decides again, in one step */
+  function desk3Sync() {
+    if (!b4rRoots.size) return;
+    const want = desk3Wanted();
+    if (want === document.body.classList.contains('fxb-desk3')) return;
+    if (!want) _desk3Narrow = !desk3Fits();
+    const d = desk3From(), vp = FM.viewport, keep = vp ? { x: vp.x, y: vp.y, scale: vp.scale } : null;
+    b4rSlideStop();
+    if (_b4rSnap) { _b4rSnap.close = b4rTake(); b4rAdoptHis(_b4rSnap); }
+    desk3Class(want);
+    b4rRefit();
+    if (vp && keep && (vp.x !== keep.x || vp.y !== keep.y || vp.scale !== keep.scale)) { vp.x = keep.x; vp.y = keep.y; vp.scale = keep.scale; try { vp.apply(); } catch (e) {} }
+    if (_b4rSnap) _b4rSnap.open = b4rTake();
+    desk3Ride(d, true, d.root);
+  }
+  /* S71f (the review): THE SETTINGS BESIDE THE BROWSER TAKE THE CLOCK BACK. They are live in the three columns and write at FM.time, which
+     the browser's preview moves 24 times a second: one drag of a ruler on a setting with keyframes left a key at every frame the preview
+     passed, over his own. So a press or a key in the card, or a wheel turn on one of its sliders, holds the preview first (holdLoop, below);
+     heard before the settings' own hands (capture), and only while the columns are up.
+     S71l: and so does a press on the rest of the editor that is no tap away (js/app.js): on the stage while the card's page works there, where a
+     fill is dragged to its place (js/fill-drag.js), and the right press that opens a clip's menu, whose keyframes are pasted at the playhead. */
+  const DESK3_HOLD = ['pointerdown', 'keydown', 'wheel'];
+  function desk3Hold(e) {
+    if (!document.body.classList.contains('fxb-desk3')) return;
+    if (e.type === 'wheel' && !(e.target && e.target.closest && e.target.closest('[role="slider"], input'))) return;   // scrolling the card writes nothing
+    holdLoop();
+  }
+  /* S71l (#1289): THE SETTINGS LET GO OF THE STAGE'S PREVIEW, AND WHAT IS PICKED HERE IS ON IT AGAIN. There is one preview (FM._fxPreview), and the card's
+     Filters use it too: a look under the mouse, and every way off a page of the card, left it empty (js/inspector.js clearFilterPreview), so the
+     numbers stayed on the tiles and the stage showed none of it. At rest, for the clock is his while he works in the card. */
+  function desk3Preview() {
+    if (FM._fxPreview || !_picked.length || !document.body.classList.contains('fxb-desk3')) return;
+    const layer = liveLayer();
+    if (!layer) return;
+    FM._fxPreview = { id: layer.id, list: previewStack() };
+    if (FM.requestRender) FM.requestRender();
+  }
+  /* S71l (#1289): THE CARD HAS TURNED TO ANOTHER LAYER (the right press on a clip chooses it), and the browser stayed on the one before: what was picked
+     beside the new layer's settings landed on the old one. It leaves as on a tap away, so the picks land on the layer they were picked for. */
+  function desk3Left() {
+    const id = FM.scene && FM.scene.selectedId;
+    return !!(_layer && id && id !== _layer.id && FM.layerById(FM.scene, _layer.id) && document.body.classList.contains('fxb-desk3') && FM.fxSheetExit && FM.fxSheetExit());
+  }
+  FM._fxPicksBack = desk3Preview;   // for the end of a look's preview, which rebuilds nothing (js/inspector.js restartFilterPreview)
+  function desk3Watch(on) {
+    if (_desk3Obs) { _desk3Obs.disconnect(); _desk3Obs = null; }
+    const insp = document.getElementById('inspector'), card = document.getElementById('inspector-panel'), app = document.getElementById('app');
+    if (card) DESK3_HOLD.forEach(t => { card.removeEventListener(t, desk3Hold, true); if (on) card.addEventListener(t, desk3Hold, { capture: true, passive: true }); });
+    if (app) { app.removeEventListener('pointerdown', desk3Hold, true); if (on) app.addEventListener('pointerdown', desk3Hold, { capture: true, passive: true }); }
+    if (!on || !insp || !window.MutationObserver) return;
+    _desk3Obs = new MutationObserver(() => { if (desk3Left()) return; desk3Sync(); desk3Preview(); });
+    _desk3Obs.observe(insp, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+    _desk3Obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });   // the card itself coming or going (S70's fullSet runs after the build)
+  }
+  window.addEventListener('resize', desk3Sync);
+  FM.fxB4r.desk3 = { wanted: desk3Wanted, on: function () { return document.body.classList.contains('fxb-desk3'); }, sync: desk3Sync, min: DESK3_MIN };   // suite seams for the 1289 tests
 
   // one watcher per root, torn down with the sheet — see the note above placeSheet
   function watchSheet(root) {
@@ -356,6 +504,7 @@ window.FM = window.FM || {};
       root.classList.remove('fxb-in-inspector');
       ['--fxb-top', '--fxb-left', '--fxb-right', '--fxb-bottom'].forEach(k => root.style.removeProperty(k));
       if (b4rRoots.has(root)) b4r(root, false);   // #1255 B4r: the canvas and the timeline back in the same step
+      _desk3Narrow = false;                       // S71l (#1289): closed, whatever its window did before
     }
     return sheet;
   };
@@ -367,6 +516,18 @@ window.FM = window.FM || {};
   // grid, so they are favouritable like everything else; readList has to stop filtering them out.
   // (Declared here, populated after the tile builders exist — see PSEUDO_TILES.) (#62)
   let _into = null;   // the filter container an add is destined for, or null for the layer's own stack
+  /* S71l (#1289): …AS THE LAYER HOLDS IT NOW. An undo puts new objects in the place of every layer's, and in the three columns he can undo with
+     this browser up: the filter he pressed + Add effect in was then no longer found, and what he picked for it landed on the layer's own
+     list. It is found again by what an undo leaves alone: what it is called, and which of the filters called that it was (_intoNth, read
+     while it is still the layer's own; -1 for one that never was). Null when that filter is really gone, or when none asked. */
+  let _intoNth = -1;
+  function intoNow(layer) {
+    if (!layer || !FM.isFxContainer(_into)) return null;
+    const same = (layer.effects || []).filter(e => FM.isFxContainer(e) && e.fid === _into.fid && e.name === _into.name), at = same.indexOf(_into);
+    if (at >= 0) { _intoNth = at; return _into; }
+    if (same[_intoNth]) _into = same[_intoNth];
+    return same[_intoNth] || null;
+  }
   // `_objblur` LEFT this table at queue 335: Motion Blur (Object) is a real registry effect now, so it
   // gets an ordinary tile, an ordinary row and a place inside a Filter. Mask is still layer state and
   // still needs the pseudo machinery, which is why the machinery stays.
@@ -484,7 +645,7 @@ window.FM = window.FM || {};
     let inst;
     if (preset && FM.effectPresets) {
       const st = layer.start || 0, du = layer.duration || 0;
-      const ph = (typeof _anchorTime === 'number') ? _anchorTime : ((typeof FM.time === 'number') ? FM.time : st);   // queue 722: where he PARKED it, not where the loop is
+      const ph = (!_held && typeof _anchorTime === 'number') ? _anchorTime : ((typeof FM.time === 'number') ? FM.time : st);   // queue 722: where he PARKED it, not where the loop is (S71l, #1289: with the loop held the playhead is his, so where it stands)
       const anchor = (ph >= st && ph < st + du - 0.01) ? ph : st;
       inst = FM.effectPresets.makeInstance(preset, anchor);
     } else if (seed) {
@@ -505,8 +666,8 @@ window.FM = window.FM || {};
     }
     if (!layer.effects) layer.effects = [];
     // Into a filter, if one asked for it AND it is still in this layer's stack — an undo between
-    // opening the browser and picking an effect can take the container with it.
-    const box = (_into && layer.effects.indexOf(_into) >= 0 && FM.isFxContainer(_into)) ? _into : null;
+    // opening the browser and picking an effect can take the container with it (or put it there again as a new object: intoNow).
+    const box = intoNow(layer);
     if (box && FM.isFxContainer(inst)) { if (FM.toast) FM.toast('A filter can’t hold another filter', 1800); return; }
     const dest = box ? box.effects : layer.effects;
     dest.forEach(e => { e._expanded = false; });          // accordion: the newcomer is the one open editor
@@ -886,8 +1047,27 @@ window.FM = window.FM || {};
      be, a different point from the one the row's thumbnail previewed. "Park the playhead on the beat, add Beat Slam,
      the hit lands there" is the promise; this is the time he parked it at, captured before the loop takes the clock. */
   let _anchorTime = null, _anchorScene = null;
+  /* S71f (#1289, the review): THE LOOP HELD. He works in the settings beside the browser (desk3Hold): the loop stops, what it previews stays on
+     the stage at rest, and the playhead goes back to where he parked it, so what he sets lands there. The next pick starts it again.
+     While it is held the playhead is his (the card's keyframe arrows move it), so where it stands at the next pick, at Add or at the
+     close is the parked time from then on (rePark). */
+  let _held = false;
+  function holdLoop() {
+    if (_held || !_loopTimer) return;
+    _held = true;
+    _loopGen++; clearTimeout(_loopTimer); _loopTimer = 0;
+    if (FM._pacedWait) FM._pacedWait(0);
+    settleFades(FM._fxPreview && FM._fxPreview.list);
+    if (typeof _anchorTime === 'number' && _anchorScene === FM.scene && FM.setTime) { try { FM.setTime(_anchorTime); } catch (e) { /* as stopPreview: a media element that is not ready must not take his press down with it */ } }
+  }
+  function rePark() {
+    if (!_held) return;
+    _held = false;
+    if (_anchorScene && _anchorScene === FM.scene && typeof FM.time === 'number') _anchorTime = FM.time;
+  }
   /* `backTo` is the parked time to put the playhead back on (queue 690) — see close(). Without one it repaints where it is. */
   function stopPreview(backTo) {
+    rePark();
     _loopGen++;   // a frame already running books no successor
     if (_loopTimer) { clearTimeout(_loopTimer); _loopTimer = 0; }
     if (FM._pacedWait) FM._pacedWait(0);   // the wait it had booked is over: the next drag's frame interval is all real
@@ -947,6 +1127,7 @@ window.FM = window.FM || {};
     if (!sheetMode()) return;
     const layer = (FM.scene && _layer) ? FM.scene.layers.find(l => l.id === _layer.id) : null;
     if (!layer) return;
+    rePark();   // S71f: before the loop moves the clock again
     FM._fxPreview = { id: layer.id, list: previewStack() };
     if (!_isoHeld) { _isoWas = FM.isolate || null; _isoHeld = true; }
     /* THE PREVIEW SHOWS THE WHOLE COMPOSITION NOW (queue 390) — and this REVERSES his own earlier words,
@@ -1011,7 +1192,7 @@ window.FM = window.FM || {};
     arm();
     if (threw) throw threw;   // the tap that restarted it still hears why, as it did before; the loop is booked first
   }
-  FM._fxPreviewLoop = () => ({ booked: !!_loopTimer, gen: _loopGen });   // for the suite
+  FM._fxPreviewLoop = () => ({ booked: !!_loopTimer, gen: _loopGen, held: _held });   // for the suite
 
   function togglePick(id) {
     const i = pickIndex(id);
@@ -2645,16 +2826,26 @@ window.FM = window.FM || {};
     open: function (layer, opts) {
       if (!root) FM.fxBrowser.init();
       if (!root) return;
-      _layer = layer || (FM.scene && FM.layerById(FM.scene, FM.scene.selectedId));
+      /* S71f (#1289, the review): in the three columns the card's own + Add Effect can be pressed while this browser is up beside it. For the
+         list it is adding to there is nothing to do; for another one (a filter's own) the picks stay with it, and in both the parked
+         time, because the clock here is the preview's */
+      const to = layer || (FM.scene && FM.layerById(FM.scene, FM.scene.selectedId));
+      const here = !!(_layer && to && to.id === _layer.id && document.body.classList.contains('fxb-desk3') && !root.classList.contains('hidden'));
+      const up = here && _anchorScene === FM.scene;
+      const into = (opts && opts.into) || null;
+      if (up && into === intoNow(to)) { _into = into; return; }   // S71l: asked again after an undo it is the same list too
+      _layer = to;
       // opts.into: add into a FILTER's own list rather than the layer's stack (queue 113). Held by
       // identity, and re-checked against the live layer at add time — the same reason addEffect
       // re-resolves the layer rather than trusting the one cached here.
-      _into = (opts && opts.into) || null;
+      _into = into; _intoNth = -1; intoNow(to);
       if (!_layer) { if (FM.toast) FM.toast('Select a layer first', 1400); return; }
       searchInput.value = ''; searchInput.classList.add('hidden');
-      _picked = [];
-      _anchorTime = (typeof FM.time === 'number') ? FM.time : null;   // queue 722: BEFORE restartPreview() moves the clock
-      _anchorScene = FM.scene;                                          // queue 690: the parked time belongs to THIS project — see close()
+      if (!up) {
+        _picked = []; _held = false;
+        _anchorTime = (typeof FM.time === 'number') ? FM.time : null;   // queue 722: BEFORE restartPreview() moves the clock
+        _anchorScene = FM.scene;                                          // queue 690: the parked time belongs to THIS project — see close()
+      }
       const sheet = FM.fxSheet(root);      // the sheet (queue 277, and PC too since 303) — geometry defined once, up top
       root.classList.remove('hidden');
       rebuild();
@@ -2681,6 +2872,7 @@ window.FM = window.FM || {};
          wrong time. Queue 722 already promised the parked time matters ("park the playhead on the beat, add
          Beat Slam, the hit lands there"); the hit landed there and he was taken somewhere else to look at it.
          Only when the project is the one he parked it in: a scene swapped underneath the sheet keeps its own. */
+      rePark();   // S71f: held, the playhead is already where he has it
       const parked = (typeof _anchorTime === 'number' && _anchorScene && _anchorScene === FM.scene) ? _anchorTime : null;
       _picked = []; _anchorTime = null; _anchorScene = null; FM.fxSheet(root, false);
       stopPreview(parked); stopAuto();

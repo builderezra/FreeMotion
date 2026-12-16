@@ -692,12 +692,14 @@ window.FM = window.FM || {};
   }
   function hide() {
     if (!panelEl) return;
+    var wasUp = document.body.classList.contains('aic-open');
     panelEl.classList.remove('open');
     panelEl.inert = true;   // closed = unreachable: nothing can focus or type into it off screen (queue 930 review)
     document.body.classList.remove('aic-open');
     if (inputEl) inputEl.blur();
     unwatchPlace();   // #1243 F3
     mac2Watch(false); mac2Sync();   // #1255 MAC2: the canvas and timeline get their room back
+    if (wasUp && FM._hugSeam && FM._hugSeam.redock) FM._hugSeam.redock();   // #1255 s70 refuter 2: the phone's open sheet hugs its page again (js/mobile.js)
   }
   function toggle() { (panelEl && panelEl.classList.contains('open')) ? hide() : show(); }
   function isOpen() { return !!(panelEl && panelEl.classList.contains('open')); }

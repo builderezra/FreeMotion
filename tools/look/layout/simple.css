@@ -1,0 +1,474 @@
+/* tools/look/layout/simple.css: THE SIMPLE EDITOR'S ROWS IN THE NEW LOOK (#1255, 1255-PICKS.md 3.10, his FINAL rows; lane s71b).
+   Every rule names the Simple editor (body.ed-simple, #sm-*, .sm-*), so tools/look/build.py writes it only since tools/look/MODE says
+   simple-lines: yes, and only a Simple release may ship it (the lock reads each such line as Simple's). Each rule sits under
+   html:root[data-ui="LOOK"][data-theme], so with the look off none is read and Simple is today's to the pixel; Full has no element any
+   of them names. Sizes, inks and states are the boards' (polish/canvas/project/simple*, text/), in the look's own names
+   (tokens-cutline.css, tokens-light.css); the face is Newsreader (fonts.css), not the boards' sans. */
+
+/* ═══ E1 Bench, SMN1 and Ask & edit (rows 232 to 234): the bar and the project row ═══
+   Simple's drawings in the set's stroke (rule 17: a 24 grid at 1.6; ICON is written at 1.8). The project row is E1-ask's: Ask & edit
+   first and every tool 59 px, so the row scrolls sideways on a phone and never squeezes; each tool its drawing in the first ink over
+   its name at 11 px in the second, 6 px apart. On a computer the row keeps today's spread across the band (E1D2's rail is a layout of
+   its own, 3.11). The bar stays one 56 px row: E1's 64 would take 8 px from the stage. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-ico { stroke-width: 1.6; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-tools .sm-tool { gap: 6px; font: 600 11px/1.1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-tools .sm-tool > .sm-tool-l { color: var(--n-t2); }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-tools .sm-run { padding: 0 4px; scroll-snap-type: x proximity; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-tools .sm-tool { flex: 0 0 59px; width: 59px; min-width: 59px; padding: 0; scroll-snap-align: start; }
+}
+/* E1's timeline, the parts its own rows hold: the ruler's seconds at 11 px and 600 in the third ink (they were 9 px), the Aa and Cc
+   row heads E1's 32 × 22 tabs with 11 px round ends at 12 px and 700, and the clip row's sound button E1's 44 px square with 9 px
+   corners and a strong hairline on the ground, its drawing in the first ink (a muted clip keeps today's yellow, which says so). The
+   rows' heights stay: the timeline's lanes are laid by js/simple-timeline.js (18 + sections + 56 + 32), and E1's 28 / 80 / 28 would
+   change where a finger finds a clip; left for his word with the bar's 64. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-ruler .sm-tick { font: 600 11px/1 var(--font-ui); color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-timeline .sm-glyph { width: 32px; height: 22px; margin-bottom: -22px; border-radius: 0 11px 11px 0; font: 700 12px/22px var(--font-ui); }
+/* a clip that shows its film keeps its name white on its shadow in Light too: film is dark as often as not (the ink of Light is for the plain clips) */
+html:root[data-ui="LOOK"][data-theme] #sm-timeline .sm-clip:has(> .sm-strip) { color: #fff; }
+html:root[data-ui="LOOK"][data-theme] #sm-timeline .sm-clip:has(> .sm-strip) > .sm-name { text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-main > .sm-mute:not(.on) { width: 44px; height: 44px; top: 6px; margin-left: -2px; border-radius: 9px; border: 1px solid var(--n-line-strong); background: var(--n-bg); color: var(--n-t1); }
+/* the play pill's pause sign while playing: the generated copy of styles.css's rule lost both bars to the colour map (it reads every
+   colour of a gradient as a wash), so under the look a playing pill showed no sign at all */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple.fm-playing #time-readout::before { background: linear-gradient(90deg, currentColor 0 35%, transparent 35% 65%, currentColor 65%); }
+
+/* ═══ Every slider Simple draws (rule 12; SSP2, SOP1, L1's Strength): a track you can see, 4 px of --n-strack (3.5:1 on the panel in
+   Dark, 3.8:1 in Light; today's --panel-3 was 1.2:1 in Dark), the accent from its start to the knob (--sm-p, written by
+   js/simple-tools.js only while a look is on), and SSP2's knob: 20 px in the first ink with a 2 px ring of the panel. The input is a
+   28 px box with the track drawn across its middle, so a finger finds it. ═══ */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple :is(#sm-tray, .sm-look) input[type="range"] { height: 28px; border-radius: 0;
+  background: linear-gradient(var(--n-accent), var(--n-accent)) 0 50% / calc(10px + var(--sm-p, 0) * (100% - 20px)) 4px no-repeat,
+    linear-gradient(var(--n-strack), var(--n-strack)) 0 50% / 100% 4px no-repeat; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple :is(#sm-tray, .sm-look) input[type="range"]::-webkit-slider-thumb { width: 20px; height: 20px; background: var(--n-t1); box-shadow: 0 0 0 2px var(--n-s1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple :is(#sm-tray, .sm-look) input[type="range"]::-moz-range-thumb { width: 20px; height: 20px; border: 0; border-radius: 50%; background: var(--n-t1); box-shadow: 0 0 0 2px var(--n-s1); }
+
+/* ═══ L1 Bench, polished (row 244): the Look panel ═══
+   L1-dark-phone and L1-light-phone: the tabs 34 px pills at 15 px, the one open a soft chip with no line (the generated tail draws the
+   chip: the paper chip in Dark, the ink chip in Light, rule 41) and the other in the third ink with no edge; the chips round at 13 px
+   and 500; the pictures 80 px with 9 px corners over names at 11 px and 500 in the second ink, 10 px apart, each name whole on up to
+   two lines (never an ellipsis); a section's name above its 80 px line in the strong hairline, in the third ink at 11 px and 600; the
+   Strength row 44 px, its name 13 px in the second ink and its value 13 px at 600. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-tabs { min-height: 44px; align-items: center; gap: 2px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-tab { min-height: 34px; padding: 0 14px; border-radius: 999px; font: 600 15px/1 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-tab:not([aria-pressed="true"]) { border-color: transparent; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-chip { border-radius: 999px; font: 500 13px/1 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-chip:not([aria-pressed="true"]) { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-strip { gap: 10px; padding-top: 18px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-tile { width: 80px; gap: 5px; font: 500 11px/1.15 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-tile:not([aria-pressed="true"]) { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-tile[aria-pressed="true"] { font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-th { width: 80px; height: 80px; border-radius: 9px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-name { max-width: 80px; white-space: normal; overflow: visible; text-overflow: clip; text-align: center; overflow-wrap: break-word; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-more { height: 80px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-sec { position: relative; flex: 0 0 1px; max-width: none; height: 80px; align-self: flex-start; margin: 0; padding: 0; border-left: 0; background: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-sec-l { position: absolute; left: 10px; top: -18px; font: 600 11px/14px var(--font-ui); color: var(--n-t3); text-transform: none; letter-spacing: 0; white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-row { min-height: 44px; gap: 12px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-l { font: 600 13px/1.2 var(--font-ui); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-v { flex-basis: 38px; font: 600 13px/1 var(--font-ui); color: var(--n-t1); }
+/* …and L1's space under Strength: Favourite, a 44 px button with 9 px corners, a strong hairline and the tile ground, 13.5 px at 600,
+   its 19 px heart 8 px before its word, filled in the accent's ink while the filter is one of his favourites; half the row, as L1 draws
+   it beside Hold to compare (left) */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-acts { display: flex; gap: 8px; padding: 6px 0 2px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-fav { flex: 0 1 calc(50% - 4px); min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 0 12px; border-radius: 9px; border: 1px solid var(--n-line-strong); background: var(--n-tile); color: var(--n-t1); font: 600 13.5px/1 var(--font-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-fav > .sm-ico { width: 19px; height: 19px; flex: none; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-look-fav[aria-pressed="true"] > .sm-ico { color: var(--n-accent-ink); fill: currentColor; }
+
+/* ═══ SCL2 Two shelves (row 235): a clip's tray (a clip or a picture, the trays that carry Replace) and the Clips row as named pills ═══
+   SCL2-dark-phone and SCL2-clips-dark-phone: each tool a 40 px pill, its drawing (18 px) before its name at 13 px and 600 in the first
+   ink, 7 px apart, on the ink at 6 in 100 (--n-pill) with 10 px corners, 6 px between pills; a tool that is on a soft chip (--n-pill-on)
+   with a hairline ring in the strong line, never a line under it (rule 11); a tool that rests in the third ink with its drawing faded;
+   Delete no fill, in the rose with a ring of it (rule 42); a section's line 1 × 22 in the hairline; the ‹ 48 px with a hairline on its
+   right; the fade at the end 44 px. The Clips row's four tools were words only: each gets the board's drawing (a mask of it, so it
+   takes the pill's ink). Departure: ONE shelf. The board's two take 46 px more of the bar on a selection, and the timeline would give
+   them up under the finger that chose the clip (T19: no row moves when something is selected), so they wait for his word. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run,
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-run { align-items: center; gap: 6px; padding: 0 8px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run > .sm-tool,
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-run > .sm-tool { flex: 0 0 auto; flex-direction: row; box-sizing: border-box; height: 40px; min-width: 0;
+  gap: 7px; padding: 0 13px 0 10px; border-radius: 10px; background: var(--n-pill); box-shadow: none; font: 600 13px/1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run > .sm-tool > .sm-ico { width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run > .sm-tool[aria-pressed="true"],
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-run > .sm-tool[aria-pressed="true"] { background: var(--n-pill-on); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run > .sm-tool[aria-disabled="true"],
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-run > .sm-tool[aria-disabled="true"] { opacity: 1; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run > .sm-tool[aria-disabled="true"] > .sm-ico { opacity: .55; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run > .sm-tool[data-tool="delete"] { background: none; color: var(--n-danger);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--n-danger) 50%, transparent); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-run > .sm-div { flex: none; width: 1px; height: 22px; margin: 0 3px; background: var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) > .sm-back,
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray > .sm-back { flex: 0 0 48px; width: 48px; min-width: 48px; margin: 6px 0; box-shadow: inset -1px 0 0 var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="replace"]) .sm-runbox > .sm-fade-e,
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-runbox > .sm-fade-e { width: 44px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-run > .sm-tool:is([data-tool="addClips"], [data-tool="extras"], [data-tool="closeAll"], [data-tool="sortDate"])::before {
+  content: ''; flex: none; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--sm-ic) center / 100% 100% no-repeat; mask: var(--sm-ic) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-tool[data-tool="addClips"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='6' width='12.5' height='12' rx='2'/%3E%3Cpath d='M7 6v12M3 10h4M3 14h4M19.5 8.5v7M16 12h7'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-tool[data-tool="extras"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='13' width='7.5' height='7.5' rx='1.5'/%3E%3Ccircle cx='16.8' cy='16.8' r='3.7'/%3E%3Cpath d='M12 3.5l4.3 7H7.7z'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-tool[data-tool="closeAll"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6v12M20.5 6v12M6.5 12H10M8 9.5l2.5 2.5L8 14.5M17.5 12H14M16 9.5L13.5 12l2.5 2.5'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="clips"] > #sm-tray .sm-tool[data-tool="sortDate"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5' width='12' height='14' rx='2'/%3E%3Cpath d='M3 9.5h12M6.5 3.5v3M11.5 3.5v3M19.5 6.5v11M17 15l2.5 2.5L22 15'/%3E%3C/svg%3E"); }
+
+/* ═══ SX1 Today's tray, polished (row 236, the text menu: a text's tray, the one that carries Edit words) ═══
+   SX1-dark-phone and SX1-light-phone: each tool at least 64 px, its drawing in the first ink over its name at 11 px and 600 in the
+   second, 6 px apart (a tool that is on keeps the tail's soft chip, its name in the first ink); Delete's drawing and name in the rose;
+   a section's line 1 × 28 in the strong hairline, 4 px each side; the end fade 36 px. A name longer than 64 px widens its tool, whole.
+   SX2's typing dock (row 236's second step) is the shared text editor's (js/text-edit.js): see the report. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="editwords"]) .sm-run > .sm-tool { flex: 0 0 auto; min-width: 64px; padding: 0 4px; gap: 6px; font: 600 11px/1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="editwords"]) .sm-run > .sm-tool:not([aria-pressed="true"]) > .sm-tool-l { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="editwords"]) .sm-run > .sm-tool[data-tool="delete"],
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="editwords"]) .sm-run > .sm-tool[data-tool="delete"] > .sm-tool-l { color: var(--n-danger); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="editwords"]) .sm-run > .sm-div { flex: none; width: 1px; height: 28px; margin: 0 4px; background: var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-mode="item"] > #sm-tray:has([data-tool="editwords"]) .sm-runbox > .sm-fade { width: 36px; }
+
+/* ═══ SC3 (row 242), partly: Captions › Caption looks ═══
+   SC-REC's looks: each sample on a 40 px plate in the warm wash (project content: a white caption reads on it in both looks; the Plate
+   look keeps its own box, written on the sample), its name at 11 px and 500 in the second ink; the look in use ringed in the first ink
+   with a gap of the panel and its name in the first ink at 600, never the vermilion ring and never a chip under it (rule 41: the board's
+   accent ring yields). Left: the typing in the list docked on the keyboard (js/text-edit.js, #439's written guard: his call). */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-tray .sm-tool.sm-caplook .sm-caplook-s { background: linear-gradient(160deg, #2b2230 0%, #58302c 62%, #86401f 100%); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="caplooks"] > #sm-tray .sm-tool.sm-caplook { font: 500 11px/1.1 var(--font-ui); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="caplooks"] > #sm-tray .sm-tool.sm-caplook[aria-pressed="true"] { background: none; box-shadow: none; color: var(--n-t1); font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="caplooks"] > #sm-tray .sm-tool.sm-caplook[aria-pressed="true"] .sm-caplook-s { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-t1); }
+
+/* ═══ SCA1 Row, polished (row 238) and SSO1 Row, polished (row 239): the Captions and the Sound rows ═══
+   SCA1-dark-phone and SSO1-dark-phone (their light boards differ only in ink): the ‹ 62 px wide, its 20 px drawing over the row's own
+   name (js/simple-tools.js writes it under the look) at 11 px and 600 in the third ink, with a hairline at its right; the row's tools
+   share the rest of the row (thirds for Captions, 1.32 : 1 : 1 for Sound, whose first name is the longest), each the board's drawing
+   (a mask, so it takes the tool's ink) in the first ink over its name at 11 px in the second, 6 px apart; Caption looks rests at 0.4.
+   The bar stays 56 px (E1's note), so the hairline stands 11 px from its top and foot, 34 px as the board's does. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray .sm-run > .sm-tool { flex: 1 1 0; min-width: 0; padding: 0 2px; gap: 6px; font: 600 11px/1.1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray .sm-run > .sm-tool > .sm-tool-l { color: var(--n-t2); white-space: normal; text-align: center; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray .sm-run > .sm-tool[aria-disabled="true"] { opacity: .4; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="sound"] > #sm-tray .sm-run > .sm-tool:first-child { flex-grow: 1.32; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray .sm-run > .sm-tool::before {
+  content: ''; flex: none; width: 22px; height: 22px; background: currentColor;
+  -webkit-mask: var(--sm-ic) center / 100% 100% no-repeat; mask: var(--sm-ic) center / 100% 100% no-repeat; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray > .sm-back { flex: 0 0 62px; width: 62px; min-width: 62px; flex-direction: column; gap: 5px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray > .sm-back > .sm-ico { width: 20px; height: 20px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray > .sm-back > .sm-tool-l { max-width: 58px; font: 600 11px/1.15 var(--font-ui); color: var(--n-t3); white-space: normal; text-align: center; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="captions"], [data-sub="sound"]) > #sm-tray > .sm-back::after { content: ''; position: absolute; right: 0; top: 11px; bottom: 11px; width: 1px; background: var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="captions"] > #sm-tray .sm-tool[data-tool="capType"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5.5' width='18' height='13' rx='2.6'/%3E%3Cpath d='M7 11h6M7 14.5h4M16.5 9v6.5'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="captions"] > #sm-tray .sm-tool[data-tool="capFind"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 10v4M6.5 7.5v9M9.5 9.5v5M13.5 9h7M13.5 12h7M13.5 15h4.5'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="captions"] > #sm-tray .sm-tool[data-tool="capLooks"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='5.5' width='18' height='13' rx='2.6'/%3E%3Cpath d='M6.8 15.5l2.6-6.2 2.6 6.2M7.8 13.3h3.2M17.3 11.4v4.1'/%3E%3Ccircle cx='15.4' cy='13.6' r='1.9'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="captions"] > #sm-tray .sm-tool[data-tool="capStyleTrack"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 18l4.5-12 4.5 12M5.2 13.5h5.6M20.5 11.5V18'/%3E%3Ccircle cx='17.5' cy='15' r='3'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="sound"] > #sm-tray .sm-tool[data-tool="music"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 3.5h7l4 4v13h-11zM13.5 3.5v4h4M11 17V11.6l3.6-.9'/%3E%3Ccircle cx='9.6' cy='17' r='1.5'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="sound"] > #sm-tray .sm-tool[data-tool="sfx"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 12h2.2l1.8-4.5 2.6 10 3-13 2.8 11.5 1.8-4h4.8'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="sound"] > #sm-tray .sm-tool[data-tool="voice"] { --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3.5' width='6' height='11' rx='3'/%3E%3Cpath d='M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5M9 20.5h6'/%3E%3C/svg%3E"); }
+
+/* ═══ SSP2 Slider on its own line (row 247) and SOP1 Slider, tidied (row 251): the Speed and the Opacity rows ═══
+   SSP2-dark-phone (SSP2-light-phone the same in ink): line 1 the ‹ and the five speeds as ONE segmented control running to 12 px from
+   the end, a 34 px well (the second surface, a hairline ring, 12 px corners) holding five equal 28 px segments at 13 px and 600 in the
+   second ink, tabular; the speed in use is the paper chip in Dark and the ink chip in Light (rule 41; the board's ringed well chip
+   yields), never a line under it; line 2 the slider the whole width with the readout beside it, the speed at 15 px and 700 in the
+   first ink over the new length at 11 px in the third. The row is 92 px (two 44 px lines, 4 apart): on a phone the timeline gives up the
+   36 px while it is up (SSP2 draws it at 192 of 220), so the stage keeps its size (#1243 rule 3). A clip whose speed changes over it
+   keeps today's line ("Speed changes over the clip", Use one speed). SOP1: the slider between 12 px margins, its value in a 60 × 32 box
+   on the second surface with a hairline ring and 6 px corners, at 13 px and 500, right-aligned (tap to type is new code: left). */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) { display: grid; grid-template-columns: 46px repeat(5, minmax(0, 1fr)) 12px;
+  grid-template-rows: 44px 44px; row-gap: 4px; align-items: center; align-content: center; height: 92px; flex-basis: 92px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) :is(.sm-runbox, .sm-run) { display: contents; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-fade { display: none; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) > .sm-back { grid-area: 1 / 1; height: 44px; margin-left: 2px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-run::before { content: ''; grid-area: 1 / 2 / 2 / 7; height: 34px; border-radius: 12px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-tool[data-tool^="sp"] { grid-row: 1; position: relative; z-index: 1; min-width: 0; min-height: 0; height: 28px;
+  margin: 0 1px; padding: 0; border-radius: 9px; font: 600 13px/1 var(--font-ui); color: var(--n-t2); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-tool[data-tool="sp0.5"] { grid-column: 2; margin-left: 4px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-tool[data-tool="sp1"] { grid-column: 3; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-tool[data-tool="sp1.5"] { grid-column: 4; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-tool[data-tool="sp2"] { grid-column: 5; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-tool[data-tool="sp3"] { grid-column: 6; margin-right: 4px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-speed-r { grid-area: 2 / 1 / 3 / -1; min-width: 0; margin: 0 62px 0 8px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-speed-out { grid-area: 2 / 1 / 3 / -1; justify-self: end; width: 54px; margin-right: 4px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-speed-v { font: 700 15px/1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-speed-out > .sm-len-v { font: 500 11px/1 var(--font-ui); color: var(--n-t3); }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="speed"] > #sm-tray .sm-speed-r) #sm-scroll { flex-basis: 186px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="speed"] > #sm-tray .sm-speed-r) #tl-centerline { height: 186px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="speed"] > #sm-tray .sm-speed-r):has(#sm-say.sm-saying) #tl-centerline { height: 142px; }
+}
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="opacity"] > #sm-tray .sm-opa-r { flex: 1 1 auto; margin: 0 12px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="opacity"] > #sm-tray .sm-opa-v { box-sizing: border-box; min-width: 60px; height: 32px; margin-right: 12px; padding: 0 10px;
+  display: inline-flex; align-items: center; justify-content: flex-end; border-radius: 6px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line);
+  font: 500 13px/1 var(--font-ui); color: var(--n-t1); font-variant-numeric: tabular-nums; }
+
+/* …and SOP1's tap to type: the number box js/simple-tools.js puts in the value's place, the same 60 × 32 box with a strong hairline. Only
+   where the keys are not on the screen: on a phone, and wherever a finger is the pointer, the app's own question asks for the number,
+   because the keyboard would lie over this bar (S71f). */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="opacity"] > #sm-tray .sm-opa-in { box-sizing: border-box; flex: none; width: 60px; height: 32px; margin: 0 12px 0 0; padding: 0 10px;
+  border-radius: 6px; border: 1px solid var(--n-line-strong); background: var(--n-s2); color: var(--n-t1); font: 500 13px/1 var(--font-ui); text-align: right; font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="opacity"] > #sm-tray .sm-opa-v[role="button"] { cursor: text; }
+
+/* ═══ A chosen option in a row of choices (rule 41) and SSS2's chips (row 253): Speed's five, Transition's kinds and Sound styles ═══
+   The tail drew a pressed choice as the soft chip of a tool that is on (#2d2a27 in Dark); a choice in a row of choices is the paper
+   chip in Dark and the ink chip in Light, never vermilion and never a line under it. SSS2-dark-phone's chips: 44 px, 12 px corners,
+   the second surface with a hairline ring, 12.5 px at 600 in the first ink, 5 px apart. Departures: ONE row of chips (the board's
+   shelf of two rows rises over the lane under the clips), and the board's sixteen drawings wait for the EM pass. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="speed"], [data-sub="transition"], [data-sub="soundstyles"]) > #sm-tray .sm-run > .sm-tool[aria-pressed="true"] { background: var(--n-t1); color: var(--n-bg); box-shadow: none; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="speed"], [data-sub="transition"], [data-sub="soundstyles"]) > #sm-tray .sm-run > .sm-tool[aria-pressed="true"] :is(svg, .sm-ico) { color: inherit; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] > #sm-tray .sm-run > .sm-tool:not(:has(.sm-ico)) { min-height: 36px; padding: 0 12px; border-radius: 999px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="soundstyles"] > #sm-tray .sm-run { align-items: center; gap: 5px; padding: 0 8px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="soundstyles"] > #sm-tray .sm-run > .sm-tool { flex: 0 0 auto; box-sizing: border-box; height: 44px; min-width: 0; padding: 0 11px;
+  border-radius: 12px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line); font: 600 12.5px/1 var(--font-ui); color: var(--n-t1); }
+
+/* ═══ STR2 Transition sheet (row 250), partly: each kind a small moving picture, the chosen one a thin ring ═══
+   Under the look js/simple-tools.js gives each of the row's kinds (None, Crossfade, Dip to black, Dip to white) a 44 × 30 picture of
+   two shots (a warm one, then a cool one: drawings, not his footage) that plays its own cut on a 2.4 s loop: None cuts, Crossfade
+   fades one into the other, a dip goes through black or white. Its name under it at 11 px and 500 in the second ink; the chosen
+   one's picture ringed in the first ink with a gap of the ground, its name in the first ink at 600, and no chip under it (the ring is
+   the mark, as SEF2's pictures). Reduced motion: still pictures. Left: the sheet itself (the board's grid of every transition: the app
+   has only these four kinds) and the picture shrinking as the sheet rises. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] > #sm-tray .sm-run > .sm-tool.sm-tr-tile { min-height: 0; min-width: 64px; padding: 0 4px; gap: 4px; border-radius: 0;
+  background: none; box-shadow: none; font: 500 11px/1.1 var(--font-ui); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] > #sm-tray .sm-run > .sm-tool.sm-tr-tile[aria-pressed="true"] { background: none; box-shadow: none; color: var(--n-t1); font-weight: 600; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-pic { position: relative; display: block; flex: none; width: 44px; height: 30px; border-radius: 6px; overflow: hidden;
+  background: linear-gradient(160deg, #2b2230 0%, #86401f 100%); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-pic::after { content: ''; position: absolute; inset: 0; background: linear-gradient(160deg, #1d3a4f 0%, #5fa3b8 100%);
+  opacity: 0; animation: sm-tr-cut 2.4s linear infinite; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-pic[data-kind="crossfade"]::after { animation-name: sm-tr-fade; animation-timing-function: ease-in-out; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-pic:is([data-kind="dipblack"], [data-kind="dipwhite"])::before { content: ''; position: absolute; inset: 0; z-index: 1;
+  background: #000; opacity: 0; animation: sm-tr-dip 2.4s ease-in-out infinite; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-pic[data-kind="dipwhite"]::before { background: #fff; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-tile[aria-pressed="true"] > .sm-tr-pic { box-shadow: 0 0 0 2px var(--n-s1), 0 0 0 3.5px var(--n-t1); }
+@keyframes sm-tr-cut { 0%, 49% { opacity: 0; } 50%, 96% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes sm-tr-fade { 0%, 25% { opacity: 0; } 60%, 92% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sm-tr-dip { 0%, 28% { opacity: 0; } 50% { opacity: 1; } 72%, 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-pic::after,
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transition"] .sm-tr-pic::before { animation: none; }
+}
+
+/* ═══ STF2 Two lines (row 252) and SSL2 Wide film (row 254): the Transform and the Slide rows, 104 px each ═══
+   STF2-dark-phone: line 1 the ‹, then Mirror, Flip, Turn, Centre and Reset at the end as 62 × 44 tools, each its drawing over its
+   name at 11 px and 600 in the second ink (one that is on: the tail's soft chip with a ring in the strong line); line 2 "Size" at 12 px
+   in the second ink, the size control and its value in SOP1's 60 × 32 box. The board's drag ruler is new code (Q17 keeps it): until it
+   comes the slider stands in its place, drawn as every Simple slider is. SSL2-dark-phone: line 1 the ‹, the readout ("from 0:01.2",
+   13 px in the first ink), and the two frame steps as 34 px round pills with a strong hairline ring and their drawings (a bar and a
+   wedge, 16 px), 12.5 px at 600; line 2 the film the whole width, 44 px tall with 6 px corners on the third surface (its window and
+   dim are drawn by the canvas: their new inks are new code). On a phone the timeline gives up the 48 px while either row is up, so the
+   stage keeps its size (#1243 rule 3). */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) { display: grid; grid-template-columns: 46px minmax(0, 1fr) repeat(5, 62px);
+  grid-template-rows: 48px 44px; align-items: center; height: 104px; flex-basis: 104px; padding-bottom: 12px; box-sizing: border-box; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto auto; column-gap: 6px;
+  grid-template-rows: 48px 44px; align-items: center; height: 104px; flex-basis: 104px; padding: 0 14px 12px 0; box-sizing: border-box; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="transform"], [data-sub="slide"]) > #sm-tray:has(.sm-size-r, .sm-slide) :is(.sm-runbox, .sm-run) { display: contents; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="transform"], [data-sub="slide"]) > #sm-tray:has(.sm-size-r, .sm-slide) .sm-fade { display: none; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar:is([data-sub="transform"], [data-sub="slide"]) > #sm-tray:has(.sm-size-r, .sm-slide) > .sm-back { grid-area: 1 / 1; height: 44px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool:is([data-tool="mirror"], [data-tool="flipv"], [data-tool="turn"], [data-tool="centre"], [data-tool="tfReset"]) {
+  grid-row: 1; box-sizing: border-box; width: 62px; height: 44px; min-width: 0; padding: 0; gap: 4px; font: 600 11px/1.1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool > .sm-ico { width: 21px; height: 21px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool:not([aria-pressed="true"]) > .sm-tool-l { color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--n-line-strong); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool[data-tool="mirror"] { grid-column: 3; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool[data-tool="flipv"] { grid-column: 4; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool[data-tool="turn"] { grid-column: 5; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool[data-tool="centre"] { grid-column: 6; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-tool[data-tool="tfReset"] { grid-column: 7; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-size-l { grid-area: 2 / 1 / 3 / 2; padding: 0 0 0 14px; font: 600 12px/1 var(--font-ui); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-size-r { grid-area: 2 / 2 / 3 / 7; min-width: 0; margin: 0 10px 0 6px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="transform"] > #sm-tray:has(.sm-size-r) .sm-size-v { grid-area: 2 / 7 / 3 / 8; justify-self: start; box-sizing: border-box; min-width: 60px; height: 32px; padding: 0 10px;
+  display: inline-flex; align-items: center; justify-content: flex-end; border-radius: 6px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line);
+  font: 500 13px/1 var(--font-ui); color: var(--n-t1); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-slide { grid-area: 2 / 1 / 3 / -1; position: relative; min-width: 0; margin: 0 2px 0 16px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-slide-film { height: 44px; border-radius: 6px; background: var(--n-s3); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-slide-v { position: absolute; left: 30px; top: -31px; font: 500 13px/1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-tool:is([data-tool="slidePrev"], [data-tool="slideNext"]) { grid-row: 1; flex-direction: row; box-sizing: border-box;
+  min-width: 0; min-height: 0; height: 34px; gap: 5px; padding: 0 12px 0 9px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--n-line-strong); font: 600 12.5px/1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-tool[data-tool="slidePrev"] { grid-column: 3;
+  --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6.5 6v12M18 6.5 10.5 12l7.5 5.5z'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-tool[data-tool="slideNext"] { grid-column: 4;
+  --sm-ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 6v12M6 6.5 13.5 12 6 17.5z'/%3E%3C/svg%3E"); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-tool:is([data-tool="slidePrev"], [data-tool="slideNext"])::before {
+  content: ''; flex: none; width: 16px; height: 16px; background: currentColor;
+  -webkit-mask: var(--sm-ic) center / 100% 100% no-repeat; mask: var(--sm-ic) center / 100% 100% no-repeat; }
+/* ═══ SL2 Text sheet (row 237): the Text panel js/simple-tools.js draws under the look (textSheet) ═══
+   SL2-dark-phone (SL-REC-light-phone the same in ink): the head 44 px (the ‹ and "Text" at 16 px and 600); 8 px under it Add text and
+   Draw side by side, each 48 px with 9 px corners, a strong hairline, the tile ground, 14 px at 600, its 22 px drawing 8 px before its
+   name (Add text's in the accent's ink); 16 px under them "Title looks" at 11 px and 600, spaced .04em, in the third ink; 9 px under it
+   the six looks three across, 10 px apart and 14 px in: each a 64 px plate with 9 px corners in the board's warm wash (project
+   content, never themed) with its look on the sample word at 20 px playing its own entrance on a 3.2 s loop (a rise, a pop, a fade,
+   typing, the letters closing in, a slide; reduced motion: none), and its name at 11.5 px and 500 in the second ink. On a phone the
+   sheet rises from the sheet line as Look's does; on a computer it is the band. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs { display: flex; flex-direction: column; padding: 0 0 16px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-head { height: 44px; display: flex; align-items: center; gap: 2px; padding: 0 6px 0 2px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-t { font: 600 16px/1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-big { display: flex; gap: 8px; margin-top: 8px; padding: 0 14px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-b { flex: 1 1 0; min-width: 0; height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 14px;
+  border-radius: 9px; border: 1px solid var(--n-line-strong); background: var(--n-tile); color: var(--n-t1); font: 600 14px/1 var(--font-ui); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-b > .sm-ico { width: 22px; height: 22px; flex: none; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-b[data-tool="addText"] > .sm-ico { color: var(--n-accent-ink); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-l { margin: 16px 0 9px; padding: 0 14px; font: 600 11px/1 var(--font-ui); letter-spacing: .04em; color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 0 14px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-look { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 0; border: 0; background: none; color: var(--n-t2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-plate { height: 64px; display: grid; place-items: center; overflow: hidden; border-radius: 9px; background: linear-gradient(160deg, #2b2230 0%, #58302c 62%, #86401f 100%); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-plate > .sm-caplook-s { max-width: none; margin: 0; background: transparent; font-size: 20px; line-height: 1.1; animation: sm-txs-rise 3.2s ease-out infinite; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-look[data-look="loud"] .sm-caplook-s { animation-name: sm-txs-pop; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-look[data-look="editorial"] .sm-caplook-s { animation-name: sm-txs-fade; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-look[data-look="typed"] .sm-caplook-s { animation-name: sm-txs-type; animation-timing-function: steps(5, end); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-look[data-look="cinema"] .sm-caplook-s { animation-name: sm-txs-close; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-look[data-look="slidein"] .sm-caplook-s { animation-name: sm-txs-slide; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-n { font: 500 11.5px/1.2 var(--font-ui); text-align: center; color: var(--n-t2); }
+@keyframes sm-txs-rise { 0% { opacity: 0; transform: translateY(8px); } 20%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes sm-txs-pop { 0% { opacity: 0; transform: scale(.4); } 14% { opacity: 1; transform: scale(1.12); } 22%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes sm-txs-fade { 0% { opacity: 0; } 25%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sm-txs-type { 0% { clip-path: inset(0 100% 0 0); } 40%, 85% { clip-path: inset(0 0 0 0); } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
+@keyframes sm-txs-close { 0% { opacity: 0; letter-spacing: .5em; } 30%, 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes sm-txs-slide { 0% { opacity: 0; transform: translateX(-24px); } 22%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-txs-plate > .sm-caplook-s { animation: none; }
+}
+
+/* ═══ SOV2 Your media in the row (row 240): the Overlay row ═══
+   SOV2-dark-phone (SOV-REC-light-phone the same in ink): one 84 px line: the ‹ with a 1 × 28 hairline beside it, the two doors
+   (Photo or video, Your media: js/simple-tools.js draws the board's drawings under the look) as 64 px squares on the second surface
+   with a strong hairline ring and 9 px corners, the drawing 24 px in the first ink, the name under it 5 px down at 11 px and 500 in
+   the second ink; then a 1 × 52 hairline and his newest twelve photos and videos, each its 64 px picture with 9 px corners and a faint
+   ring over its name. On a phone the timeline gives up the 28 px while the row is up, so the stage keeps its size and place.
+   Departures: no length badge on a video (the library's own length is not read here), and a file's name keeps today's ellipsis (his
+   own file names can run to any length; the fixed names are whole). */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray { height: 84px; flex-basis: 84px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray > .sm-back::after { content: ''; position: absolute; right: -4px; top: 50%; width: 1px; height: 28px; margin-top: -14px; background: var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray .sm-run { align-items: center; gap: 8px; padding: 0 8px 0 10px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray .sm-run > .sm-tool:is([data-tool="photoVideo"], [data-tool="yourMedia"]) { flex: 0 0 auto; min-width: 64px; padding: 0; gap: 5px;
+  font: 500 11px/1.15 var(--font-ui); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray .sm-run > .sm-tool:is([data-tool="photoVideo"], [data-tool="yourMedia"]) > .sm-ico { width: 64px; height: 64px; padding: 20px;
+  box-sizing: border-box; border-radius: 9px; background: var(--n-s2); box-shadow: inset 0 0 0 1px var(--n-line-strong); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray .sm-run > .sm-div { flex: none; width: 1px; height: 52px; margin: 0 2px; background: var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray .sm-tool.sm-libtile { flex: 0 0 64px; min-width: 64px; padding: 0; gap: 5px; font: 500 11px/1.15 var(--font-ui); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray .sm-libtile-img { width: 64px; height: 64px; margin: 0; border-radius: 9px; outline: 1px solid color-mix(in srgb, var(--n-t1) 9%, transparent); outline-offset: -1px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="overlay"] > #sm-tray .sm-libtile .sm-tool-l { max-width: 64px; }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="overlay"]) #sm-scroll { flex-basis: 194px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="overlay"]) #tl-centerline { height: 194px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="overlay"]):has(#sm-say.sm-saying) #tl-centerline { height: 150px; }
+}
+
+/* ═══ SMD2 Grid sheet, rising in the tools' place (row 241): Your media, the panel js/simple-tools.js draws under the look ═══
+   SMD2-dark-phone (SMD-REC-light-phone the same in ink): the head 48 px (the ‹, "Your media" in the display face at 21 px and 500,
+   spaced a hundredth tighter, and how many at 13 px and 500 in the third ink, tabular); the grid four across, 16 px in, 14 px between
+   rows and 8 between columns, each picture square with 9 px corners and a hairline ring over its name at 11 px and 500 in the second
+   ink (a file's name keeps one line with an ellipsis: his own names can be any length). On a computer, SMD-REC desk: three across. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds { display: flex; flex-direction: column; padding: 0 0 20px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-head { height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 2px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-t { font: 500 21px/1 var(--font-display); letter-spacing: -.01em; color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-n { font: 500 13px/1 var(--font-ui); color: var(--n-t3); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; padding: 8px 16px 0; }
+/* S71l: with nothing kept yet, a line under the title, from where the title starts */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-none { margin: 0; padding: 4px 20px 0 54px; font: 400 15px/1.4 var(--font-ui); color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-tile { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 0; border: 0; background: none; color: var(--n-t2); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+/* a video's length, on the corner of its picture as SMD2 draws it: white on a dark plate, the picture is his own and can be any colour */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-pic { position: relative; display: block; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-d { position: absolute; right: 4px; bottom: 4px; padding: 2px 5px; border-radius: 5px; background: rgba(0, 0, 0, .64); color: #fff; font: 600 11px/1.2 var(--font-ui); font-variant-numeric: tabular-nums; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: var(--n-s2); box-shadow: 0 0 0 1px var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-name { font: 500 11px/1.2 var(--font-ui); text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 10px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-mds-img { border-radius: 10px; }
+}
+/* the ‹ at the head of both sheets (SL2's Text, SMD2's Your media; js/simple-tools.js panelBack): as Look's and Export's own, a 44 px
+   square with no edge and no ground, its 22 px drawing in the first ink. styles.css draws a panel's ‹ only in the rows it names, so
+   without this one it was the browser's own grey button. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple :is(.sm-txs-head, .sm-mds-head) > .sm-pback { flex: 0 0 44px; width: 44px; min-width: 44px; height: 44px; padding: 0; border: 0; background: transparent; color: var(--n-t1);
+  display: flex; align-items: center; justify-content: center; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* ═══ SVO2r Level bars, up to 1000 % (row 248): the Volume row ═══
+   SVO2r-dark-phone (and -light-phone): one 78 px line: the ‹ with a 1 × 28 hairline beside it, the meter (24 bars bottom-aligned in
+   40 px, 3 px apart with a 6 px step at 100 %: twelve 14 px bars for 0 to 100 %, twelve 22 px ones above it; lit in the first ink,
+   the rest the track; the bar at the level 36 px with 3 px corners), its marks under it (1 × 4 ticks and 200, 500, 1000 % at 10.5 px
+   and 500 in the third ink), the readout 54 px at 15 px and 700, and Mute 60 px, its drawing over its name at 11 px in the second
+   ink. js/simple-tools.js builds the bars and marks under the look and keeps the range input over them, see-through. The marks stand
+   where this slider puts 200 and 500 % (its upper half runs in equal steps of loudness: 65 % and 85 % of the way), not at the board's
+   55.6 and 72.2 (a straight upper half would change how the slider feels: his call). On a phone the timeline gives up the 22 px.
+   Both the bars and the marks run along the KNOB'S TRAVEL, 10 px in from each end of the meter (half the 20 px knob every slider here
+   wears): the knob's centre is there at 0 and at the top, so a finger on a mark sets that level, and the bar lit as the level is the one
+   under the knob. Laid across the full width, a finger on the 500 mark of a 184 px meter set about 610 %. Every number is centred on
+   its tick, 1000 too, with its % hung after it (.sm-vol-unit, outside the centred box), so the figures stand over the knob's top and the
+   % reaches into the gap before the readout, below its figures. Set against the meter's end, 1000 % overprinted 500 on a 390 phone,
+   where 500 stands 85 % of the way along. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] > #sm-tray:has(.sm-vol-meter) { height: 78px; flex-basis: 78px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] > #sm-tray:has(.sm-vol-meter) .sm-run { gap: 10px; padding: 0 6px 0 12px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] > #sm-tray:has(.sm-vol-meter) > .sm-back::after { content: ''; position: absolute; right: -4px; top: 50%; width: 1px; height: 28px; margin-top: -14px; background: var(--n-line); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-meter { position: relative; flex: 1 1 auto; align-self: center; min-width: 120px; height: 58px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-bars { position: absolute; left: 10px; right: 10px; top: 0; height: 40px; display: flex; align-items: flex-end; gap: 3px; pointer-events: none; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-bar { flex: 1 1 0; min-width: 0; height: 14px; border-radius: 2px; background: var(--n-strack); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-bar.hi { height: 22px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-bar:nth-child(13) { margin-left: 3px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-bar.on { background: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-bar.at { height: 36px; border-radius: 3px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-marks { position: absolute; left: 0; right: 0; top: 44px; height: 14px; pointer-events: none; container-type: inline-size; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-mark { position: absolute; top: 4px; left: calc(10px + var(--sm-f, 0) * (100% - 20px)); transform: translateX(-50%); font: 500 10.5px/1 var(--font-ui); color: var(--n-t3); white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-mark::before { content: ''; position: absolute; left: 50%; top: -4px; width: 1px; height: 4px; background: var(--n-t3); }
+/* S71l: 500 and 1000 stand 15 hundredths of the travel apart, which a computer's row and a 390 px phone have not the room for: there 1000's figures stand
+   4 px clear of 500's, past the end of the travel (a press there is the top, as on them before), and its tick stays where 1000 is */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-mark:last-child { --sm-push: max(0px, 27.5px - .15 * (100cqw - 20px)); left: calc(10px + var(--sm-f, 0) * (100% - 20px) + var(--sm-push)); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-mark:last-child::before { left: calc(50% - var(--sm-push)); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-unit { position: absolute; left: 100%; top: 0; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] .sm-vol-meter > .sm-vol-r { position: absolute; left: 0; top: 0; width: 100%; height: 40px; margin: 0; opacity: 0; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] > #sm-tray:has(.sm-vol-meter) .sm-vol-v { flex: none; width: 54px; min-width: 0; padding: 0; font: 700 15px/1 var(--font-ui); color: var(--n-t1); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] > #sm-tray:has(.sm-vol-meter) .sm-tool[data-tool="mute"] { flex: 0 0 60px; min-width: 60px; gap: 6px; font: 600 11px/1.1 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="volume"] > #sm-tray:has(.sm-vol-meter) .sm-tool[data-tool="mute"]:not([aria-pressed="true"]) > .sm-tool-l { color: var(--n-t2); }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="volume"] > #sm-tray .sm-vol-meter) #sm-scroll { flex-basis: 200px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="volume"] > #sm-tray .sm-vol-meter) #tl-centerline { height: 200px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="volume"] > #sm-tray .sm-vol-meter):has(#sm-say.sm-saying) #tl-centerline { height: 156px; }
+}
+
+/* ═══ SEF2 Sections in the row (row 243): the Effects row ═══
+   SEF2-dark-phone (and -light-phone): line 1 the ‹ and the section chips (js/simple-tools.js fxChips under the look: a chip per
+   category with its count, 30 px round, 13 px at 600 in the second ink, the count at 12 px and 500 a step fainter; the section in view
+   the paper chip in Dark and the ink chip in Light, rule 41: the tail's pressed .sm-look-chip, never a line); line 2 the picture strip,
+   12 px in, 8 px apart, each effect its own 62 px picture with 9 px corners over its name at 11 px and 500 in the second ink, whole:
+   a long name widens its tile rather than being cut (today's strip cut it with an ellipsis). The row is 124 px (44 + 80: SEF2's 122
+   with a whole name's line); on a phone the timeline gives up the 68 px while it is up, so the stage keeps its size and place.
+   Departure: no Recent chip (Simple keeps no list of the effects it used). */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) { flex-wrap: wrap; align-content: flex-start; height: 124px; flex-basis: 124px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) > .sm-back { height: 44px; align-self: flex-start; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips { flex: 1 1 0; min-width: 0; height: 44px; display: flex; align-items: center; gap: 2px; padding-right: 8px;
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; touch-action: pan-x; -webkit-mask-image: linear-gradient(90deg, #000 86%, transparent); mask-image: linear-gradient(90deg, #000 86%, transparent); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips::-webkit-scrollbar { display: none; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips > .sm-fx-chip { flex: none; min-height: 30px; padding: 0 7px; border-radius: 999px; font: 600 13px/1 var(--font-ui); white-space: nowrap; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips > .sm-fx-chip:not([aria-pressed="true"]) { border-color: transparent; color: var(--n-t2); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips > .sm-fx-chip > .sm-fx-n { margin-left: 5px; font: 500 12px/1 var(--font-ui); opacity: .72; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) > .sm-runbox { flex: 1 0 100%; height: 80px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) .sm-fx-run { align-items: flex-start; gap: 8px; padding-left: 12px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) .sm-fx-sec { flex: 0 0 0px; width: 0; margin-right: -8px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) .sm-fx-tile { flex: 0 0 auto; min-width: 62px; padding: 0; gap: 5px; justify-content: flex-start; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) .sm-fx-th { width: 62px; height: 62px; border-radius: 9px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) .sm-fx-tile .sm-tool-l { max-width: none; overflow: visible; text-overflow: clip; white-space: nowrap; font: 500 11px/1.15 var(--font-ui); }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="effects"] > #sm-tray:has(> .sm-fx-chips) .sm-fx-tile:not([aria-pressed="true"]) .sm-tool-l { color: var(--n-t2); }
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips) #sm-scroll { flex-basis: 154px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips) #tl-centerline { height: 154px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="effects"] > #sm-tray > .sm-fx-chips):has(#sm-say.sm-saying) #tl-centerline { height: 110px; }
+}
+
+/* ═══ EM inside Simple (1255-PICKS.md row 300): the timeline's drawings, which js/simple-timeline.js puts in place of ◧, ▤, ✦ and +
+   under the look. The Overlay and Behind row heads 12 px in their 26 × 16 tabs, the Has moves badge 10 px, the add button's plus 20 px. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-glyph > .sm-em { display: block; width: 12px; height: 12px; margin: 5px auto 0; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-pro > .sm-em { display: block; width: 10px; height: 10px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple .sm-add > .sm-em { display: block; width: 20px; height: 20px; margin: auto; }
+/* …a spoken line's button that ended in a typed › ("Options ›", "Why? ›"): its words and the drawn chevron, 14 px, 3 px after them */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-say .sm-say-b:has(> .sm-say-go) { display: inline-flex; align-items: center; justify-content: center; gap: 3px; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-say .sm-say-b > .sm-say-go { display: block; flex: none; width: 14px; height: 14px; }
+/* …and the cog's Editor block, in either editor: the big switch's drawn Swap (js/app.js puts it in place of ⇄ under the look), 14 px */
+html:root[data-ui="LOOK"][data-theme] #cv-editor .ed-sw.big .ed-x > .ed-x-ic { display: block; width: 14px; height: 14px; }
+
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="transform"] > #sm-tray .sm-size-r, #sm-bar[data-sub="slide"] > #sm-tray .sm-slide) #sm-scroll { flex-basis: 174px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="transform"] > #sm-tray .sm-size-r, #sm-bar[data-sub="slide"] > #sm-tray .sm-slide) #tl-centerline { height: 174px; }
+  html:root[data-ui="LOOK"][data-theme] body.ed-simple:has(#sm-bar[data-sub="transform"] > #sm-tray .sm-size-r, #sm-bar[data-sub="slide"] > #sm-tray .sm-slide):has(#sm-say.sm-saying) #tl-centerline { height: 130px; }
+}
+
+/* ═══ S71f: what the review of Simple release 19 found here (12 Dec) ═══
+   THE LOOPS REST WHILE THE FILM PLAYS or the timeline moves: the Transition pictures and the title looks of the Text sheet, as the app's own
+   loops do (styles.css, #768 and #202). Paused, so nothing jumps when it stops. Written with the loops' own selectors and the state on top, or their
+   `animation` shorthand would start them again. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple:is(.fm-playing, .fm-moving) #sm-bar[data-sub="transition"] .sm-tr-pic::after,
+html:root[data-ui="LOOK"][data-theme] body.ed-simple:is(.fm-playing, .fm-moving) #sm-bar[data-sub="transition"] .sm-tr-pic[data-kind]::before,
+html:root[data-ui="LOOK"][data-theme] body.ed-simple:is(.fm-playing, .fm-moving) .sm-txs-plate > .sm-caplook-s { animation-play-state: paused; }
+/* 44 PX TO A FINGER: the boards draw Speed's five at 28 px, the Opacity value at 32 and Slide's two steps at 34. The drawing stays; the press
+   reaches 8, 6 and 5 px further up and down, inside the 44 px of their own row. */
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="speed"] > #sm-tray:has(.sm-speed-r) .sm-tool[data-tool^="sp"]::after { content: ''; position: absolute; inset: -8px 0; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="opacity"] > #sm-tray .sm-opa-v[role="button"] { position: relative; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="opacity"] > #sm-tray .sm-opa-v[role="button"]::after { content: ''; position: absolute; inset: -6px 0; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-tool:is([data-tool="slidePrev"], [data-tool="slideNext"]) { position: relative; }
+html:root[data-ui="LOOK"][data-theme] body.ed-simple #sm-bar[data-sub="slide"] > #sm-tray:has(.sm-slide) .sm-tool:is([data-tool="slidePrev"], [data-tool="slideNext"])::after { content: ''; position: absolute; inset: -5px 0; }

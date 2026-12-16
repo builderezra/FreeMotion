@@ -18,6 +18,24 @@ window.FM = window.FM || {};
   const W = () => FM.spineWords || {};
   const SECTIONS = ['captions', 'text', 'overlay', 'behind'];   // top → bottom inside the sections box (stacking order)
   const GLYPH = { captions: 'Cc', text: 'Aa', overlay: '◧', behind: '▤' };
+  /* #1255 S71b (EM, the drawn icon set, 1255-PICKS.md row 300): under the new look the row heads ◧ and ▤, the badge ✦ and the + at the end
+     of the clip row are the set's drawings (text/EM-icons: Overlay, Behind, Has moves; the plus the set draws for Add), 1.6 stroke on a
+     24 grid, the half fills at 0.42 as the sheet draws them. Fixed strings, never user data. With the look off they are today's
+     characters, and a switch of the look draws the timeline again. */
+  const EM_D = {
+    overlay: '<rect x="3" y="3" width="12" height="12" rx="2" fill="currentColor" stroke="none" opacity=".42"/><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M15 9h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-4"/>',
+    behind: '<path d="M15 9h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-4h6z" fill="currentColor" stroke="none" opacity=".42"/><rect x="3" y="3" width="12" height="12" rx="2"/><path d="M15 9h4a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-4"/>',
+    moves: '<path d="M8 12h8"/><path d="M5 8.5 8.5 12 5 15.5 1.5 12z" fill="currentColor"/><path d="M19 8.5l3.5 3.5-3.5 3.5-3.5-3.5z" fill="currentColor"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>'
+  };
+  const emOn = () => !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+  function emInto(node, name) {
+    if (!emOn() || !EM_D[name]) return node;
+    node.textContent = '';
+    node.insertAdjacentHTML('beforeend', '<svg class="sm-em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + EM_D[name] + '</svg>');
+    return node;
+  }
+  window.addEventListener('fm-look', () => { if (root && document.body.classList.contains('ed-simple') && FM.simpleTimeline && FM.simpleTimeline.rebuild) FM.simpleTimeline.rebuild(); });
   const RULER = 18, MAIN_H = 56, SOUND_H = 32, LANE = 32;
   let root = null, scroller = null, inner = null, rulerEl = null, secEl = null, mainEl = null, soundEl = null, sayEl = null, liveEl = null;
   let lastProg = -1, userScrollAt = 0, settleT = 0, R = null, strips = new Map();
@@ -177,6 +195,9 @@ window.FM = window.FM || {};
     const armed = () => up && performance.now() - t0 >= 400;
     btns.forEach(bd => {
       const b = el('button', 'sm-say-b', bd.label); b.type = 'button'; b.setAttribute('aria-disabled', 'true');
+      /* #1255 S71b (EM, the set's Back, next: "Every text ‹ Back and Next ›"): under the look a button that ends in a typed › ("Options ›",
+         "Why? ›", "More in Full ›") is its words and the drawn chevron; the words stay its name. With the look off: today's label. */
+      if (emOn() && / ›$/.test(String(bd.label))) { b.textContent = String(bd.label).replace(/ ›$/, ''); b.insertAdjacentHTML('beforeend', '<svg class="sm-em sm-say-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5"/></svg>'); }
       b.addEventListener('pointerdown', ev => { if (!armed()) { ev.preventDefault(); ev.stopPropagation(); } });
       b.addEventListener('click', ev => { ev.stopPropagation(); if (!armed()) { ev.preventDefault(); return; } const at = b.getBoundingClientRect(); clearSay(); try { bd.fn(at); } catch (e) {} });   // 2.6: the button's box, so a menu button (Options ›) can open beside itself
       ln.appendChild(b);
@@ -218,7 +239,7 @@ window.FM = window.FM || {};
 
   /* ─────────────── drawing ─────────────── */
   function badge(node, u) {
-    if (u.pro !== 'none') { const b = el('span', 'sm-pro', '✦'); b.title = (W().lines || {}).pro || 'Has moves and effects'; node.appendChild(b); }
+    if (u.pro !== 'none') { const b = emInto(el('span', 'sm-pro', '✦'), 'moves'); b.title = (W().lines || {}).pro || 'Has moves and effects'; node.appendChild(b); }
     if (u.media === 'missing') node.appendChild(el('span', 'sm-nofoot', (W().lines || {}).noFootage || 'No footage'));
     /* Phase 3 · Effects on an item (DESIGN §4.3, Q5): an effect segment that rides a clip but runs on past its end is left alone, and says so */
     if (u.kind === 'effect' && FM.spine && FM.spine.segmentOver && FM.spine.segmentOver(R, node.dataset.id)) {
@@ -620,7 +641,7 @@ window.FM = window.FM || {};
         if (!lanes.length) return;
         const box = el('div', 'sm-sec sm-sec-' + sec);
         box.dataset.sec = sec;
-        const glyph = el('div', 'sm-glyph', GLYPH[sec]);
+        const glyph = emInto(el('div', 'sm-glyph', GLYPH[sec]), sec);
         glyph.setAttribute('aria-hidden', 'true');
         glyph.title = ((W().sections || {})[sec]) || sec;
         box.appendChild(glyph);
@@ -750,7 +771,7 @@ window.FM = window.FM || {};
         });
       }
       // + at the end of the clip row: pick files, laid END TO END from the end of the main track (§15.1)
-      const add = el('button', 'sm-add', '+');
+      const add = emInto(el('button', 'sm-add', '+'), 'plus');
       add.type = 'button';
       add.setAttribute('aria-label', (W().a11y || {}).add || 'Add clips to the end'); add.title = add.getAttribute('aria-label');
       add.style.left = (xOf(R.trackEnd) + 8) + 'px';

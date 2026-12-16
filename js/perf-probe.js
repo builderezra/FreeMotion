@@ -244,7 +244,9 @@ window.FM = window.FM || {};
       lines.push('');
       lines.push('NOTE: this project is ' + P.width + '×' + P.height + ' (' + mp.toFixed(1) + ' megapixels).');
       lines.push('That is photo-sized, and every frame composites all of it. Almost certainly the');
-      lines.push('biggest single cost here, and the easiest to fix — see ⚙ → Canvas.');
+      /* #1255 S71b (EM): a plain-text report draws no icon, so under the look the cog is named by its word (Settings); with the look off
+         it is today's sign, from FM.cogMark (drawn-x.js), the one place in the app that types it (15 Dec) */
+      lines.push('biggest single cost here, and the easiest to fix — see ' + ((FM.newLook && FM.newLook.on && FM.newLook.on() && FM.lineWords && FM.IC) ? FM.lineWords(FM.IC.cog) : (FM.cogMark ? FM.cogMark() : 'Settings')) + ' → Canvas.');
     }
     return lines;
   }

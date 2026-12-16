@@ -537,7 +537,7 @@ window.FM = window.FM || {};
       /* #1246 U9 (the effect able to do what its picture shows): POWER, the TV switching off and on. Below 1 the picture squashes to a bright
          line across the middle, the line shrinks to a dot, the dot fades to black; keyframe it 1 → 0 to switch off, 0 → 1 to switch on.
          1 is every saved CRT, untouched (crtPower is a pass after the loops). */
-      { key: 'power', label: 'Power', min: 0, max: 1, step: 0.01, def: 1, note: 'Keyframe it from 1 to 0 to switch the TV off (a line, then a dot), 0 to 1 to switch it on' },
+      { key: 'power', label: 'Power', min: 0, max: 1, step: 0.01, def: 1, percent: true, note: 'Keyframe it from 100% to 0% to switch the TV off (a line, then a dot), 0% to 100% to switch it on' },
     ] },
     // ---- batch 6 ----
     { type: 'boxblur', label: 'Box Blur', params: [
@@ -1729,7 +1729,7 @@ window.FM = window.FM || {};
     // ---- batch 22: 3D (textured-mesh renderer via CANVAS_FX — [the reference app]'s 3D category) ----
     // Shared params: rotx/roty/rotz spin the solid (keyframe them to animate), size scales it
     // relative to the layer's rendered bounds, shading = strength of the fixed key light.
-    { type: 'cube3d', label: 'Cube', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6 }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 },
+    { type: 'cube3d', label: 'Cube', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 },
       /* #1246 U11: A LAYER PER FACE. The front is always this layer; each other face shows the layer picked for it (the whole of that
          layer's picture, as it is drawn at that moment), or this layer again when none is picked — the old cube, byte for byte. Hide a
          face's layer with its eye and it shows only on the cube. */
@@ -29098,7 +29098,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
          BLOOM runs the old picture further than the footage moves (the smear a repeated P-frame piles up); LATER CUTS says whether a cut
          after Start at moshes too (its keyframe deleted as well, the datamosher's habit) or comes in clean. legacy keeps every saved
          Datamosh Bloom as it drew: no detail, Bloom 1, cuts dragged as before. */
-      { key: 'detail', label: 'New detail', min: 0, max: 1, step: 0.02, def: 0.85, legacy: 0, note: 'How much of the new shot’s own movement is painted into the old picture — the real mosh look' },
+      { key: 'detail', label: 'New detail', min: 0, max: 1, step: 0.02, def: 0.85, percent: true, legacy: 0, note: 'How much of the new shot’s own movement is painted into the old picture — the real mosh look' },
       { key: 'bloom', label: 'Bloom', min: 1, max: 4, step: 0.1, def: 1.6, legacy: 1, unit: '×', note: 'The old picture runs further than the footage moves, so the smear piles up' },
       { key: 'cuts', label: 'Later cuts', def: 0, legacy: 0, options: [[0, 'Mosh them too'], [1, 'Clean reset']], note: 'A cut after Start at: smeared through like the first, or the clip plays clean from there' },
     ] },
@@ -30743,13 +30743,6 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   ];
   // routed like every pixel effect; pushed LAST, so it leads the NEW row (fx-registry CATEGORY_OF batch 64)
   AS_ROWS.forEach(r => { FM.EFFECTS.push(r); POSTFX[r.type] = 1; });
-  /* #1346: three amounts in percent, as every other one is on its own line. Their own lines were written by a Simple release (v18.41), and the
-     lock (tools/_fu_gate.py) keeps such a line as it is until the next one, which can put this on them and take it out here. */
-  [['crt', 'power'], ['cube3d', 'shading'], ['moshbloom', 'detail']].forEach(([type, key]) => {
-    const p = FM.EFFECTS.find(d => d.type === type).params.find(q => q.key === key);
-    p.percent = true;
-    if (key === 'power') p.note = 'Keyframe it from 100% to 0% to switch the TV off (a line, then a dot), 0% to 100% to switch it on';
-  });
   // a number in lo..hi; anything that is not a number (NaN from a bad keyframe) reads as `z`
   function asNum(v, lo, hi, z) { v = Number(v); return v === v ? (v < lo ? lo : (v > hi ? hi : v)) : z; }
   function asBits(r) { let n = 0; for (; r; r >>= 1) n += r & 1; return n; }
