@@ -590,8 +590,8 @@
       "needs": "aacEncode",
       "needs_why": "this browser has no AAC encoder (Linux Chrome, measured 8 Oct on the laptop), so Full exports no sound track and this encode never runs",
       "file": "js/exporter.js",
-      "old": "    enc.configure({ codec: 'mp4a.40.2', sampleRate, numberOfChannels: channels, bitrate: 160000 });\n    const chData = [];",
-      "new": "    enc.configure({ codec: 'mp4a.40.2', sampleRate, numberOfChannels: channels, bitrate: 96000 });\n    const chData = [];",
+      "old": "      error: e => { encErr = e; aw.error = e; console.error('audio encode', e); },\n    });",
+      "new": "      error: e => { encErr = e; aw.error = e; console.error('audio encode', e); },\n    });\n    { const c0 = enc.configure.bind(enc); enc.configure = function (c) { return c0(Object.assign({}, c, { bitrate: 96000 })); }; }   // full-unchanged self-test plant: never shipped",
       "widths": [
         "380"
       ],
