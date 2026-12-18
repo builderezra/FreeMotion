@@ -420,8 +420,8 @@
       "name": "friendtoast",
       "kind": "a friend's edit arriving in Full (6 Oct review B, DESIGN V12: 'A friend moved N clips')",
       "file": "js/collab-session.js",
-      "old": "          if (lid && A.cancelGesturesOn) { try { A.cancelGesturesOn(lid); } catch (e) {} }\n        }\n      }\n      keepIds = null;\n      if (A.afterApply) A.afterApply(sum);",
-      "new": "          if (lid && A.cancelGesturesOn) { try { A.cancelGesturesOn(lid); } catch (e) {} }\n        }\n      }\n      keepIds = null;\n      { const n = Object.keys(sum.layerIds).length; if (!oo.own && oo.by && oo.by !== S.mid && n) toast('A friend moved ' + n + (n === 1 ? ' clip' : ' clips'), 1800); }   // full-unchanged self-test plant: never shipped\n      if (A.afterApply) A.afterApply(sum);",
+      "old": "      if (A.afterApply) A.afterApply(sum);\n      if (A.autosave && !offProject()) { try { A.autosave(); } catch (e) {} }        // §8.6 step 6 / §7.1 step 12",
+      "new": "      { const n = Object.keys(sum.layerIds).length; if (!oo.own && oo.by && oo.by !== S.mid && n) toast('A friend moved ' + n + (n === 1 ? ' clip' : ' clips'), 1800); }   // full-unchanged self-test plant: never shipped\n      if (A.afterApply) A.afterApply(sum);\n      if (A.autosave && !offProject()) { try { A.autosave(); } catch (e) {} }        // §8.6 step 6 / §7.1 step 12",
       "widths": [
         "380"
       ],

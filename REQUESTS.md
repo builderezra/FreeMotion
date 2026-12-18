@@ -1,8 +1,10 @@
 # Ezra's requests — the running list
 
-> ## 📌 WHAT I NEED FROM YOU — updated 15 Dec at v18.84
+> ## 📌 WHAT I NEED FROM YOU — updated 18 Dec at v18.85
 >
-> **State:** v18.84 — **The Simple editor has the new look.** Every row and tray is as your boards draw it: Text and Your media open as sheets, Speed, Opacity and Volume have their sliders and marks, with the number there to tap and type, the tools are named pills, and the signs that were typed letters are drawn. Simple’s Size slider no longer shrinks a big title when you touch it. In the full editor on a PC, an effect’s settings now open beside the effects browser, the mouse wheel turns every ruler, and choosing a layer no longer makes a wide picture jump. Switch it on in Settings › New look (preview). **From you, two minutes on your iPhone:** open a project in the Simple editor with the new look on, try Text, Speed and Volume, and tell me anything that feels wrong. Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first. **Still yours to do:** take down the old v2.83 copy in your other repo (Claude-game-2 → the FreeMotion folder → ••• → Delete directory → Commit changes). **From you, most useful first:** **open FreeMotion cold from your Home Screen on your iPhone and say if the intro still lags, and if an empty project's clapper lid still gets cut off as it lifts (#1231, #1232)**; play a project on your iPhone where a clip has an effect on its sound, for a minute, then paste Settings → Reports → Your last playback (#663); export something short with sound on your iPhone, save it and play it in Photos: is there sound? (#215); open a project on your iPhone and paste Settings → Reports → Your last project open, or say it is smooth (#508); if a video has landed with no picture, paste Settings → Reports → A clip with no picture (#129); play a slideshow of about 20 photos once and say if the app reloads (#1057); and go through the 26 Sep question page in your other Claude account, or say it is out of date (#956). **One question that had gone missing since August:** should the finished requests move out of this file into a second one, or stay here? I would leave the file whole (#352).
+> **State:** v18.85 — **tools only, nothing in the app changes** (#1296, #980): the lock that keeps the Full editor unchanged moves one of its checks off the lines a live-session safety fix rewrites, so that fix and the rest of its batch can land in the next release. Nothing to do on your side
+>
+> v18.84 — **The Simple editor has the new look.** Every row and tray is as your boards draw it: Text and Your media open as sheets, Speed, Opacity and Volume have their sliders and marks, with the number there to tap and type, the tools are named pills, and the signs that were typed letters are drawn. Simple’s Size slider no longer shrinks a big title when you touch it. In the full editor on a PC, an effect’s settings now open beside the effects browser, the mouse wheel turns every ruler, and choosing a layer no longer makes a wide picture jump. Switch it on in Settings › New look (preview). **From you, two minutes on your iPhone:** open a project in the Simple editor with the new look on, try Text, Speed and Volume, and tell me anything that feels wrong. Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first. **Still yours to do:** take down the old v2.83 copy in your other repo (Claude-game-2 → the FreeMotion folder → ••• → Delete directory → Commit changes). **From you, most useful first:** **open FreeMotion cold from your Home Screen on your iPhone and say if the intro still lags, and if an empty project's clapper lid still gets cut off as it lifts (#1231, #1232)**; play a project on your iPhone where a clip has an effect on its sound, for a minute, then paste Settings → Reports → Your last playback (#663); export something short with sound on your iPhone, save it and play it in Photos: is there sound? (#215); open a project on your iPhone and paste Settings → Reports → Your last project open, or say it is smooth (#508); if a video has landed with no picture, paste Settings → Reports → A clip with no picture (#129); play a slideshow of about 20 photos once and say if the app reloads (#1057); and go through the 26 Sep question page in your other Claude account, or say it is out of date (#956). **One question that had gone missing since August:** should the finished requests move out of this file into a second one, or stay here? I would leave the file whole (#352).
 >
 > v18.83 — **The last of the new look’s screens are in: Sketching, Crop and Mask; the motion path, the tracker and Touch up; the cog’s menu, its Canvas page and Settings; Share; Ask & edit and the Director; the computer’s keyboard shortcuts.** Switch it on in Settings › New look (preview). Small drawings replace the letters and emoji that stood in for icons. On a PC a wide picture no longer hides behind the Add card. If you and a friend are on different versions, a swap code now says whose app to update, and the Update button is right there. **From you, when you like:** open those screens once with the new look on and tell me any that feel wrong.
 >
@@ -42399,6 +42401,7 @@ re-opened #480, which I had marked done and had not fixed.
       **STATUS: 🟢 READY — nothing is stopping this**
       Path: collab-session.js onBatch (about :1042, :1048) -> applyIncoming (:1118) -> D.apply(S.base, op) and applyLive (:711-712); also D.diffDoc(S.base, snapD) (:1248) with the raw snap.D. collab-diff's apply checks path and key only; validOp, badValue and the invariants run host-side only; there is no CSP. Impact: a modified host can set fillImage (fill mode media) or labelColor:url(...) to an https URL, a zero-click beacon (IP, online times, LAN probing) through the compositor or the timeline, or send values that freeze the guest and get autosaved. No script runs. The right shape (the finder's first fix was incomplete: sanitising live only makes live differ from S.base, and the guest's next diff sends the repair back as its own edit): reject each incoming op before it touches EITHER base or live (Host.validOp, already exported, collab-host.js about :1141, plus a per-key value check); run a later snap.D through the createLinked sanitiser (sanitizeImportedLayers + clampProjectDims); cover every applyLive route (the deferred release about :628, onSnap, the afterApply sites about :1519 and :2013). With #1297, a small code-only lane; the 921 tests must stay green (no network).
       📍 **11 Dec (the loop, at the logger's note):** SCHEMA_REV 47 is promised to this lane (sec1) AND to #1175's port (land/fx1175 takes 47 today). Whichever lands SECOND takes 48, with SCHEMA_FP re-measured by fp.sh.
+      📍 **v18.85 (18 Dec), step (1) done:** the lock’s friendtoast plant re-anchored on lines the same before and after this fix (afterApply, then autosave, once a friend’s message is applied), planting the same toast in the same place. Proved first: it lands exactly once and parses in v18.84’s tree and in the tree with this fix; planted into v18.84’s tree, the lock’s own run caught it at 380 by its own signature; then the lock’s own full PASS on the release tree (sources 75513a08564911269ca42a10). Step (2), the next release, ships this fix with the rest of its batch.
 - [ ] **1297 — A shape's fillImage is checked by prefix only and lands in an unquoted CSS url() (hunt LOW #1297)** (7 Dec 2026, the loop; the logger's security hunt at v18.74, confirmed; not his words)
       **STATUS: 🟢 READY — nothing is stopping this**
       storage.js (about :1971) keeps any fillImage starting data:image/; inspector.js (about :5455 at v18.74, :5731 in s70) writes 'url(' + fillImage + ')' unquoted, so 'data:image/png;base64,AAAA),url(https://x/b.png)' becomes two background layers and the browser fetches the second when the Fill card shows Media. It survives import, load, undo and the honest host's sanitiser. Fix both: the strict pattern /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/ (the app only writes toDataURL('image/jpeg'), inspector.js about :5301) AND a quoted URL at the sink. Note: the sink line is s70's (Simple-written once v18.75 ships), so the sink half needs a Simple window, or a new wrapper that quotes before the call.
@@ -43171,3 +43174,819 @@ re-opened #480, which I had marked done and had not fixed.
          - Only those eleven lines are allowed. Every other QR line stays guarded, and the two real-QR-reading tests still run only on the Mac.
          - Pictures: the logger checks the QR box at 390x844, 440x956 and PC, in Dark and Light, against his Share live board (SHR2) before it lands. Send the head.
          - Strike the QR ❓ASK wherever it is recorded (next.sh's STALE ASKS) and take line 6 off his steps (the logger has done his-steps.txt).
+- [ ] **1383 — Fifteen bugs from his test passes on v18.83 (new look Dark), with layout labels** (16 Dec 2026, 08:40 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Free Motion bugs from Ezra's test passes, all on v18.83, new look Dark. Label = where it shows. Some may be known.
+
+      1 R1 Monitor low: text Size ruler only takes arrow keys; Home/End do nothing, no box to type a size.
+      2 R2 Both low: Settings "Toggle dark mode" reads Off while new look Dark is on; switching it does nothing.
+      3 R3 Phone medium: tapping the middle of "Tap to add a layer" jumps playhead to project end, so the added layer lands at the end. Tapping the words doesn't.
+      4 R4 Both low: captions "+ New cue after this one" on cue 1 makes an empty 0.1s cue overlapping the end of cue 2, not one between them.
+      5 R5 Phone low: with a layer selected, clip panel covers canvas zoom and timeline zoom rows in View options.
+      6 R6 Both low: Home Templates/Elements search opens the projects search field and shows project date chips.
+      7 R7 Both low: Escape doesn't leave Home "Select…" mode; "Select all" never becomes "Deselect all".
+      8 R8 Both low: Simple tutorials cite others by file number; one file is hidden, so 08 and 11 point to wrong lessons.
+      9 R9 Both low: Simple tutorial "When to switch" still says "tap the gear, then Full"; panel now has "Swap editor".
+      10 R10 Phone low: Simple gear panel, opening Editor card moves it to 3rd place and shows two Swap editor switches.
+      11 R11 Phone low: Simple Look section labels break mid-word ("CINEMA/TIC").
+      12 R12 Both low: text-only project, Simple Look and Effects let you browse all, then refuse on tap.
+      13 R13 Both med-low: Simple Look over a clip row holding only a shape says applied but changes nothing; look sits below the shape.
+      14 R14 Both low: playhead exactly at clip start, "Move clip left to the playhead" does nothing, toast "No more source to extend into".
+      15 R15 Phone low: after a speed change shortens the project, playhead moves to new end but timecode shows old time.
+
+      **Logger's plan (not his words):** fifteen fixes. His labels say where each one shows: Monitor is a computer's width, Phone is 380, Both is both. His severities: clause 3 is medium, clause 13 is medium-low, and the rest are low. None of them is a taste pick, so nothing needs drawing first; clause 10's order is decided by his own report. Each clause gets a suite test that is red without its fix. Check each one at the widths its label names, in Dark and Light, with the look on (and off, where the code is shared).
+
+      Searched REQUESTS.md and the lanes' commits since 10 Dec. Two are known, and both are built and waiting for their releases: clause 10's two switches are #1377 (c), and clause 14 is #1380 clause 6. The rest are new. Line numbers are main at 08:45, v18.84's tree.
+
+      1. **(Monitor) Size keys and a typed box.** The text editor's Size drag value (js/text-edit.js tx2SizeRow :1218, its keydown :1227) takes only the arrows: one point, ten with Shift.
+         - Give it the keys every ruler has (js/inspector.js :227, :280, :2363): Home goes to this text's smallest size and End to its largest. Use sizeEnds(ly), the same ends as the drag (#1331). PageUp and PageDown move ten points.
+         - Give it a box to type, the way the look's rulers take a typed value (#1306). The drawn number (.te-tx2-dn) becomes a text box on a click or on Enter. Enter, or leaving the box, applies the value, kept inside sizeEnds, and writes back what was kept. Escape puts the old size back.
+         - Nothing new is drawn: the board's own number is the box.
+         - Test at 1280: Home, End and PageUp each set the size, and the number shows it. Type 250, Enter: the text is 250. Type 99999: it is the largest size, and the box says so.
+
+      2. **(Both) Toggle dark mode under the look.** The switch (js/settings.js:672) reads and writes homeLight. Under the look, homeLight chooses nothing: index.html:130 says the look's Dark or Light decides, "whatever Toggle dark mode says".
+         - Under the look, the switch is the look's own Dark and Light. It is On while New look is Dark ('cutline') and Off while it is Light ('light').
+         - A flip writes newLook and runs apply(), so the New look (preview) segment and the switch always agree. homeLight changes with it, so turning the look off keeps the same choice.
+         - With the look off, it is the same switch as today.
+         - Test: with the look on Dark, the switch reads On. Flip it: html[data-ui="light"], and the segment says Light. Flip it back: Dark.
+
+      3. **(Phone, medium) A tap on the add row moves the playhead.**
+         - Reproduce at 380: a project with layers, the playhead at 2 s. Tap the slim "Tap to add a layer" row in its middle, past the words. Today the playhead goes to the project's end, and the new layer starts there.
+         - The row itself only opens the menu (js/timeline.js: the row's builder ~:3585, open() ~:3653, openFromRow), so something under it moves the playhead. Find it by logging FM.setTime and every write to timelineEl.scrollLeft during that tap.
+         - There are two suspects. One is the lane's tap that puts the playhead where you tap, which clamps a tap past the end to the end (timeline.js ~:6118-6184). The other is the row's stretch (js/mobile.js openFromRow), which may move the scroll; on a phone the scroll is the time.
+         - Rule: a press anywhere on the add row belongs to the row, as the bare timeline's menu already treats it (:3172 skips .tl-addrow). The playhead stays where it is, and the layer lands at the playhead.
+         - Test at 380: tap the row's middle, its far right and its words. FM.time is unchanged each time, and the added layer starts there.
+
+      4. **(Both) "+ New cue after this one" overlaps cue 2.** The button (js/text-edit.js:1469) aims at the cue's end + 0.05 s and calls FM.captions.addCue (js/captions.js:150).
+         - Why his case happens: cue 2 starts where cue 1 ends, so that start is inside cue 2. The slide-past moves it to cue 2's end. Cue 2 runs to the layer's end, so the clamp to dur - MIN_CUE lays a 0.1 s cue over cue 2's last 0.1 s.
+         - Rule: a new cue never overlaps another.
+           - If there is a gap after the current cue, the new cue fills it, up to the default length.
+           - If there is no gap, the current cue gives up its second half, each part at least MIN_CUE. Cue 2 and every later cue keep their times, so captions from Detect speech stay in sync.
+           - If the cue is too short to share, the editor says so instead of making one: "No room after this caption. Make it longer first."
+         - addCue itself refuses (returns -1) rather than make an overlap, so every other way in keeps the rule: the new cue at the playhead (:101) and captions.js:515.
+         - Test: cues at 0-2 s and 2-4 s on a 4 s layer. Pressing + on cue 1 gives 0-1, then an empty 1-2 with the field on it, then 2-4. No two cues overlap after any press of +, including on the last cue and where there is a gap.
+
+      5. **(Phone) The clip panel covers View options.** Under the look, View options is FV2's card (tools/look/layout/editor.css:289): fixed in place, anchored under its button, with no z-index. So the clip panel that shows for a selected layer is drawn over the card's two lower rows (#vb-zoom, #vb-tlzoom).
+         - Rule: an open card is on top of the clip panel.
+         - Measure first: with a layer selected, run elementFromPoint at the centre of #vb-zoomin, #vb-zoomout, #vb-tlin and #vb-tlout.
+         - The card lives inside #stage. If #stage makes a stacking context, no z-index can lift the card out: show it in the top layer (the popover attribute) while it is open. Otherwise, give it a z-index above the sheet's.
+         - Test at 390 × 844, Dark and Light, a layer selected: elementFromPoint finds each of the four buttons, and a tap on each zooms.
+
+      6. **(Both) Home's search on Templates and Elements.** Home's search (js/home.js searchLook ~:3655, toggleSearch ~:3678) is the projects' search on every tab. Its words are the projects' ("Search a name or a date…", index.html:2627, aria-label "Search projects by name or date"). Under the look it also shows the date chips: Yesterday, Last week, This month and last month by name. Yet Templates and Elements are matched by name only (:3441, :3472).
+         - On Templates and Elements: no date chips. The field says "Search templates" or "Search elements", and so does its aria-label. That is the name the search button already has on those tabs (:3371).
+         - Projects stays as today.
+         - Test: on Templates there are no chips, and the field's placeholder and label say templates. On Projects the chips are back.
+
+      7. **(Both) Home's Select mode.**
+         - (a) Escape leaves Select. Today the only key handler is the computer's search (home.js ~:4648), and it skips Escape in Select. Escape in Select runs exitSelect (:2139) when no dialog, menu or Settings is open. That works at any width, with the look on or off.
+         - (b) "Select all" (the bar :2262 and the phone's header :2354) reads "Deselect all" once everything shown is selected. A tap then clears the selection and stays in Select. Unticking any one item turns the button back into "Select all".
+         - Test: Select, then Escape: no longer selecting. Select, then Select all: the button says Deselect all. Tap it: 0 selected, still in Select.
+
+      8. **(Both) Lessons cited by file number.** The list numbers lessons by their place in it (js/tutorials.js :236, :352, and "n of N" at :528). simple/06 (Change a clip's speed) is hidden (tutorials/index.json "hidden": true). So every file number after 05 names the wrong lesson:
+         - simple/03's "tutorial 11" (Drag clips) opens Edit with a friend;
+         - simple/14's "tutorial 08" and "tutorial 09";
+         - simple/08's "tutorials 02 to 07" and "tutorials 05 and 06".
+
+         Rule: a lesson names another by its title, in bold, never by a number, e.g. "see **Drag clips**". A reference to the hidden 06 names the lesson that teaches it now, Change speed and sound. The Full lessons get the same change (11, 16 and 20 cite 02, 04, 05 and 07), so a hidden or moved lesson can never break them either.
+
+         Test: a suite check over tutorials/*.md. No "tutorial NN" is left, and every bold lesson name is a title in index.json that is not hidden.
+
+      9. **(Both) "When to switch" teaches the old cog.** In tutorials/simple/08, step 1 ("Tap the gear at the top right, then What should you use?") and step 5 ("tap the gear, then Full in the top block … gear, Simple") describe the cog before #1243 ST2 and #1132.
+         - Say it the way lesson 01 does now: the gear, then **Swap editor**, and the same to come back. To read about both editors, open the Editor row.
+         - Update its Verification rows too.
+         - Test: no "then Full" or "gear, Simple" is left in the lessons, and 08's steps use 01's words.
+
+      10. **(Phone) The cog's Editor block.**
+          - (a) The two Swap editor switches are known: #1377 (c), built on the lanes that wait for their release (34ef51cf8, "The open Editor block of the cog says Swap editor once"). When it ships, check his case at 390.
+          - (b) The jump: styles.css:9314 puts the small blocks on top (order -2), and :9316 sends the open one to order 1, below the others. So the block he opened moves to third place.
+          - The logger's call, since his report says it should not move: on a phone each block keeps its place (Editor, Friends, Canvas, then App settings, the order they have at rest; check it at 390), and the open one grows where it is. The swap's flight (js/app.js cvPairSwap) then animates only sizes.
+          - On a computer it stays as it is.
+          - Test at 390: the Editor block holds the same place among the visible blocks, closed and open, and the focus stays on its button.
+
+      11. **(Phone) Section labels break inside a word.** "CINEMA/TIC" is drawn by the OLD look's rule (styles.css:13163-13164): a 64 px column, 9.5 px capitals and overflow-wrap: anywhere. Under the look, tools/look/layout/simple.css:63-64 draws the label above the strip without capitals.
+          - Measure first, at 390 in Dark with the look on: which rule draws .sm-look-sec-l (its computed text-transform, white-space and width), and why the look's rule misses there.
+          - Fix that, and fix the old rule too: a label never breaks inside a word (overflow-wrap normal, with the column as wide as its longest word).
+          - Test at 390, Dark and Light, look on and off: every section label is one line, or breaks only at a space.
+
+      12. **(Both) Look and Effects in a project with no clip.** Simple's Look and Effects open and show everything, and only a tap refuses: "Add a clip first, then a look over it" or "… an effect over it" (js/spine-edit.js :3703 lookNoClip, :4182 segmentNoClip).
+          - Say it first, the way Export does (js/simple-tools.js:1567). openLook (:2816) and openEffects(null) (:2937) ask the same question the plan asks. When there is nothing to go over, they say those same words in Simple's line and open nothing.
+          - A project that already has a look on still opens Look, so the look can be changed or taken off.
+          - His batch 3 clause 18 (next entry) is the same fault in a project with no clip at all, where Look also stayed open after refusing. The same check covers it, and Look never stays open after refusing.
+          - Test: in a text-only project and in an empty one, Look and Effects open no panel, and the line says the words. With a clip, both open as today.
+
+      13. **(Both, medium-low) The look sits under a shape.** The look goes "just above the top-most layer that is (or holds) a video or a picture. With no picture at all, the bottom" (js/spine-edit.js S.lookSlot :3582, lookMedia :3577). So when the clip row holds only a shape, the look lands under the shape and colours nothing, while the line still says it was applied (lookSetAll).
+          - The logger's call: the look colours every clip in the clip row, a shape clip included. Its slot is above the top-most clip of the row as well as above the top-most picture.
+          - The overlay titles, captions and shapes that lookLift lifts keep their own colours, as now.
+          - Test: a clip row holding only a red rectangle. Pick Black & White: the look's index is above the shape's, and the rectangle renders grey.
+
+      14. **(Both) "Move clip left to the playhead" on the clip's edge.** Known: #1380 clause 6, built on land/bugs1380 (0023a4e82) and waiting for its release.
+          - This time his path is the clip panel's button "Move clip left to the playhead" (js/inspector.js:5774, toPlayhead('move'), which is the A key's own body per queue 914.1), not the A key.
+          - When bugs1380 lands, check the button with the playhead exactly on the clip's start: it gives the edge line, never the source words. If the button reaches the move without the edge rule, send it through the same rule.
+          - Test: #1380's own test, run through the button.
+
+      15. **(Both, by his 09:55 update, U1 of the next entry) The counter keeps the old time, and Skip previous goes to 0.** FM.autoFitDuration (js/app.js ~:1035) clamps the playhead with `if (FM.time > end) FM.time = end;` and does nothing else. So the line moves at the next redraw, but the counter keeps the old time.
+          - When that clamp moves the playhead, it should do what spine-edit.js's putPlayhead (:3233) does: seek the videos, move the playhead and update the readout.
+          - Do the same for the undo clamp in js/history.js:215.
+          - His update adds that Skip previous then jumps to 0. Skip previous (#btn-tostart, js/app.js ~:9568) steps to the previous snap point: the project's start, a benchmark or the selected clip's edges (the list at :1964). From the new end, 0 is right only when nothing lies between.
+            - Reproduce his case. If ◀ skips a point that exists, find why the list misses it right after the speed change, and fix that.
+            - If 0 was the only point, the stale counter made it look wrong. Say so in the entry.
+          - Test at 380 and 1280: a 4 s clip, selected, a benchmark at 1 s, the playhead at 3.5 s, then speed 2x (now 2 s long). The counter reads the end and equals FM.time, and ◀ lands on 1 s. The same holds after an undo that shortens the project.
+- [ ] **1384 — Batch 3: twenty-five bugs and an idea from his v18.83 passes (new look Dark), with updates to R15 and F7** (16 Dec 2026, 09:55 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Free Motion bugs batch 3, v18.83, new look Dark. M=Monitor P=Phone B=Both. None block release.
+
+      Updates: R15 is B (timecode stale after speed change, Skip previous jumps to 0). F7 also on P (Scale aspect link looks like native box).
+
+      1 B: depth hints still say "Move & Transform" (now "Position / Scale").
+      2 B: Custom shape layer named "Drawing", sketch "Sketch".
+      3 B med: "does nothing here" badges treat Gradient fill as solid.
+      4 B: Filters search red box in orange focus ring; search focus styles differ.
+      5 B: caption clip name "Text" and "<" drawn over first cue chip.
+      6 B med: "+ Use as caption track" keeps 460 pt, words break, cues off frame.
+      7 B: layer ⋯ menu mixed case; "Media Info" on text is near-empty.
+      8 B: search matches inside words, no ranking ("type" → CRT before Type-On).
+      9 P: Group tiles numbered 1,2,3,4,6,7.
+      10 B: selection box ignores text Curve.
+      11 B: Customise Text "#FFFFFF" opens old unstyled field; P cuts off chips.
+      12 B: UK/US spelling mixed (Color/Colour, Grayscale, Solarize/Solarised).
+      13 B: Mixing Opacity 0-1 vs Simple %; typing 50 reverts (M) or does nothing (P).
+      14 B: Position / Scale labels inconsistent ("X tilt" vs "X Skew").
+      15 P: "+ Add behavior" scrolls to top, new card off screen.
+      16 B: Simple labels "the shape" vs toast "Drawing added" vs Full "Sketch".
+      17 B: "RETRO / ANALOGUE" breaks "ANALOG / UE"; P big gap under filters.
+      18 P: Simple no clip: Look/Effects let you pick then say "Add a clip first"; Look stays open.
+      19 B: "Loud" title preview chip dark text on dark chip.
+      20 B: two shapes both "Diamond".
+      21 B med: Type-On freezes text half typed whole clip (Progress 50%, no keys); Simple can't fix; Number Roll, Scramble, Dissolve, Odometer, wipes likely same.
+      22 B idea: Simple Add effect is one row of ~230, no sections/search.
+      23 P med: Simple portrait long text at 460 pt runs off frame; wrap handles off canvas; tooltip wrong.
+      24 B: empty Layer name saves blank.
+      25 B: Speed box too narrow, 100000% shows "10000 %".
+
+      **Logger's plan (not his words):** twenty-seven clauses: U1 and U2 for his two updates, then his 1 to 25.
+      - His labels say where each one shows: M is a computer's width, P is 380, B is both. None blocks a release.
+      - His severities: 3, 6, 21 and 23 are medium, 22 is an idea, and the rest are low.
+      - Each fix gets a suite test that is red without it. Check each one at the widths its label names, in Dark and Light, with the look on (and off where the code is shared).
+      - Line numbers are main at v18.84's tree (f0bb35187).
+
+      Known or shared:
+      - U1 and 18 are built in the 08:40 entry: U1 in its clause 15 (R15), 18 in its clause 12 (R12). Tick each pair together.
+      - 17's broken word is the same rule as R11 (the 08:40 entry's clause 11).
+      - 6 and 23 have one cause: Simple fits a new title's size to its first words, and the size stays when the text grows or becomes captions.
+      - 2 and 16 are one fix.
+      - 12 is settled by the app's own rule, "Labels use Australian spelling" (js/inspector.js:8827), which most of the app already follows.
+      - His "batch 2 (the F list)" is #1380, his twelve bugs of 14 Dec (his word, 16 Dec ~10:50). Its F7, by its own words, is #1380 clause 10.
+      - Also already known, on lane bugs1380 (v18.88):
+        - 20 is #1381 clause 1, with the same call: the gem becomes "Gem".
+        - 7 shares FM.layerMoreItems with #1380 clause 1.
+        - 15 may share its cause with #1381 clause 3 (js/inspector.js:9704, navChanged).
+
+      U1. **(Both) R15: the counter, and Skip previous.** Built in the 08:40 entry's clause 15, which now covers both widths and his ◀ case. Tick both together.
+
+      U2. **(Phone too) The Scale link button: #1380 clause 10.** It is known and built on lane bugs1380 (v18.88): the Scale row's link button (js/inspector.js ~:7536, button.mt-link and .on) takes the look's own link button. His update says the phone shows it too.
+         - When bugs1380 lands, run clause 10's test at 390 as well as 1280, in Dark and Light. If the phone draws a different element there, give it the same button.
+         - Check #1380 clause 11 (Canvas's "Scale the layers to fit" tick box becomes a switch) at 390 too.
+         - Tick U2 together with #1380 clause 10.
+
+      1. **(Both) "Move & Transform" in words he reads.** The card is Position / Scale now, but three messages still name the old one:
+         - the depth hint (js/inspector.js:8578, "…select it, open Move & Transform, and change Z…");
+         - the zero-scale toast (js/canvas-edit.js:357 and :580, "…set Scale in Move & Transform").
+
+         Say Position / Scale in all three. Comments can keep the old name.
+
+         Test: no string he can see (toast, hint, title, aria-label, lesson) says "Move & Transform" or "Move and Transform".
+
+      2. **(Both) One name per drawing tool.** Today:
+         - Sketching names its layer "Sketch" (js/draw-tool.js:327, :532).
+         - Custom shape names its layer "Drawing" (draw-tool.js:688, and FM.addPathLayer's default at js/app.js:4062).
+         - Simple's Draw is Full's Sketching, yet its toast says "Drawing added" and "That drawing was just deleted" (js/spine-words.js:177), and its words call the item "the shape" (spine-words.js:383).
+
+         Rule: a layer takes its tool's name.
+         - A Custom shape layer is called "Custom shape", and so is addPathLayer's default once its other callers are checked. A Sketching layer stays "Sketch".
+         - Simple says sketch: "Sketch added", "That sketch was just deleted", and "the sketch" for an open path made by Draw. A closed path or any other shape is still "the shape".
+         - Saved projects keep their names.
+
+         Test: Custom shape makes a layer called "Custom shape" and Sketching one called "Sketch". Simple's Draw toasts "Sketch added", and its tray says "the sketch".
+
+      3. **(Both, medium) "does nothing here" on a Gradient fill.** FM.fxDeadOnLayer (js/compositor.js:3601) proves an effect dead by pushing one pixel of the layer's flat colour through it (js/fx-browser.js:1592). A layer with Gradient fill on has many colours, so an effect that leaves the first one alone is called dead while it changes the rest (Greyscale on a white-to-red gradient, for one).
+         - Rule: run the proof on every colour the fill really has: each gradient stop, the midpoint between neighbouring stops, and the stroke colour when the stroke is on.
+         - The effect is dead only if it is dead on all of them. An image fill is never proved dead by colour.
+         - Test: a rectangle with a white-to-red gradient shows no Greyscale badge, in the browser or in the stack. A plain white rectangle still shows it.
+
+      4. **(Both) Search fields' focus.** Filters' search (.flt-q inside .flt-search, js/inspector.js:3503) shows a red box inside the orange ring, and each search field in the app focuses its own way.
+         - Measure first, at 1280 and 390 in Dark: focus the Filters field and read the computed outline, box-shadow and border of .flt-q and .flt-search, to find what draws the red box.
+         - Rule: under the look, every search field focuses the same way. Its own frame turns var(--n-accent-ink) on var(--n-s1), as .flt-search:focus-within (tools/look/layout/search-filters.css:85) and the effects field (:60) do, with no inner outline or box.
+         - That covers Filters, the effects and sound-effects browsers, Elements, Sounds, Presets, the Add menu and Home.
+         - Test: focus each field. Its input's computed outline is none, and its frame shows the same border colour as every other field's.
+
+      5. **(Both) The caption clip's name and "<" over the first cue.** A caption track's clip draws its cue chips (js/timeline.js:2659-2677), and the clip's own name ("Text") and a "<" are drawn over the first chip.
+         - Measure first: what draws the "<" (a trim grip or the clip's chevron).
+         - Rule: on a caption track the cues are the clip's words, so the clip's name is not drawn over them; it stays in the row's head and the clip's title.
+         - The "<" stays usable, and the first chip's text starts after it.
+         - Test at 380 and 1280: elementFromPoint at the middle of the first chip's text finds the chip, and no clip-name label overlaps any chip.
+
+      6. **(Both, medium) "+ Use as caption track" keeps a title's size.** The button (js/inspector.js:8442, :8900) calls FM.captions.makeTrack(layer), which keeps the text's size. So a 460 pt title becomes 460 pt captions: the words break and the cues run off the frame.
+         - Rule: becoming a caption track sets what Add → Captions sets (js/app.js:4164):
+           - the size is round(H / 22), or the text's own size if that is smaller;
+           - it sits 82 % of the way down, centred;
+           - its wrap width is inside the frame.
+         - The font, colour and weight stay. One undo puts it all back.
+         - Test: in a 1080 × 1920 project, a 460 pt text of three sentences becomes a caption track. Its size is at most 87, every cue's lines are inside the frame, and no word is broken.
+
+      7. **(Both) The layer ⋯ menu.** Its words (js/app.js FM.layerMoreItems :8407-8451) mix Title Case ("Flip Horizontally", "Create Clipping Mask", "Media Info") with sentence case ("Ask & edit…", "Layer colour tag").
+         - The logger's call: Title Case, which nine of its eleven already use: "Ask & Edit…" and "Layer Colour Tag".
+         - Media Info (FM.mediaInfoToast, :1209) is offered only when the layer has media (FM.media.get(layer.id)): a video, a picture, a GIF or a sound. For a text it said nothing but the clip's length.
+         - Build it on top of #1380 clause 1 (lane bugs1380), which already changes this function for sound-only layers, so the two don't conflict.
+         - Test: a text layer's menu has no Media Info and a video's has. Every label is Title Case.
+
+      8. **(Both) The search order.** The effects search (js/fx-browser.js searchMatches :2439) keeps every effect whose name, id, category, description or tag contains the typed letters anywhere, in registry order. So "type" lists CRT before Type-On.
+         - Rule: match only at the start of a word, and rank in this order:
+           1. the name, exactly;
+           2. the name starting with it;
+           3. a word of the name starting with it;
+           4. a tag or an old name;
+           5. the category;
+           6. the description.
+
+           Ties keep today's order.
+         - Use one shared function for the effects, sound effects, Filters and Elements searches.
+         - Old names still find renamed effects (#954, through its seam FM._fxSearchMatch).
+         - Test: "type" puts Type-On first, and "crt" puts CRT first. With "blur", the effects named Blur come before those that only mention it in their description.
+
+      9. **(Phone) A group's cards are numbered 1, 2, 3, 4, 6, 7.** A group's card grid (js/inspector.js categoryGrid :6239) numbers each card by its place in catsFor(layer) (:6275, cat-num). On a phone, #1255 FG2 draws Edit Group as the wide row above the grid (:6244, :6249), yet that card keeps its number, so the grid skips 5.
+         - Rule: the cards in the grid are numbered 1 to n in the order they are drawn.
+         - A key 1-9 opens the card that shows that number (the key handler, js/app.js ~:10965, reads the same order), so a number and its key always agree.
+         - Test at 390: a group's grid reads 1 to n with no gap, and on a computer pressing each number opens the card that shows it.
+
+      10. **(Both) The selection box ignores Curve.** A text with Curve (js/inspector.js:8409, layer.textCurve, drawn on an arc at js/compositor.js:5721) keeps the box of its straight line.
+          - Rule: the box, its handles and the area a click hits follow the curved text's real bounds, measured from the same arc layout the draw uses.
+          - Test: "Hello world" at Curve 180. The box holds every letter's centre from that layout, and a click on the top letter selects the layer.
+
+      11. **(Both) Customise Text's colour value.**
+          - A tap on "#FFFFFF" (js/text-edit.js:1258-1272, .te-tx2-hex) opens the old, unstyled colour field. Under the look it opens the look's own picker, the one Colouring & Media's fill colour opens.
+          - On a phone, the seven 44 px swatches and the value do not fit in the row, so the chips are cut off. At 380 the row fits: the value moves to the right of the row's title line, and the seven swatches share the full width (each still 44 px tall).
+          - Test at 390 and 440: all seven swatches are wholly inside the panel, and a tap on the value opens the look's picker.
+
+      12. **(Both) One spelling.** The app's own rule is Australian spelling (js/inspector.js:8827, "Labels use Australian spelling"), and most of the app follows it: Colour is on 156 lines against Color's 10, and Centre on 84 against Center's 4.
+          - Change every word he can read: Color to Colour, Grayscale to Greyscale, Gray to Grey, Solarize to Solarise, Center to Centre, Analog to Analogue, Behavior to Behaviour, and -ize to -ise.
+          - Ids, keys and saved data stay as they are. The search still finds the US spellings, kept as tags.
+          - Test: a suite check over every visible label, title, toast, aria-label and placeholder finds none of the US spellings. "color" and "grayscale" still find their effects.
+
+      13. **(Both) Mixing's Opacity reads 0 to 1.** On a computer, the row's box shows 0 to 1 ("1.00", js/inspector.js opacityDeskRow :880). On a phone, transformRow also shows 0 to 1 (:8831). Simple says percent. Typing 50 reverts on a computer and does nothing on a phone.
+          - Rule: Opacity reads and is typed in percent everywhere, 0 to 100 %, and is stored 0 to 1 as now. "50" or "50%" is half.
+          - The keyframes and the ruler keep working.
+          - Test: type 50 into Mixing's Opacity at 1280 and at 390. The layer's opacity is 0.5, and the box says 50 %.
+
+      14. **(Both) Position / Scale's labels.** "X tilt" and "Y tilt" (js/inspector.js:7687-7688) sit beside "X Skew", "Y Skew" (:7886-7887) and "Anchor X" (:7860).
+          - The logger's call: Title Case, like the rest of the card: "X Tilt" and "Y Tilt". Every hint or toast that names them says the same.
+          - Test: every label in the card is Title Case.
+
+      15. **(Phone) "+ Add behavior" jumps to the top.** A pick in the behaviours list (js/inspector.js behaviorsBlock :8070, afterBehavior :8087) rebuilds the panel. The phone's inspector jumps to the top, and the new card is off the screen.
+          - First check whether #1381 clause 3's fix (lane bugs1380; js/inspector.js:9704 sets scrollTop to 0 on navChanged) already keeps the place here.
+          - Rule: the inspector keeps its scroll through the rebuild, then brings the new card into view (block: nearest).
+          - Clause 12 makes the button read "+ Add behaviour".
+          - Test at 390: open Behaviours low in the card and add one. The new card's box is inside the inspector's visible box.
+
+      16. **(Both) The sketch's names in Simple.** Built with clause 2: Simple's toast says "Sketch added", and its words say "the sketch".
+
+      17. **(Both) "RETRO / ANALOGUE" breaks inside a word.**
+          - Filters' section label (js/filters.js:47) breaks as "ANALOG / UE". Use the same rule as R11 (the 08:40 entry's clause 11): a label never breaks inside a word, and it may break after " / ".
+          - On a phone there is also a big gap under the filters. Measure it at 390 (which box makes it), then close it.
+          - Test at 390 and 1280: every filter section label breaks only between words, and the space under the last filter row is the panel's normal padding.
+
+      18. **(Phone) Look and Effects with no clip.** Built in the 08:40 entry's clause 12 (R12), which now also covers a project with no clip at all. Look and Effects say "Add a clip first …" and open nothing, so Look can never stay open. Tick both together.
+
+      19. **(Both) The "Loud" sample chip.** Simple's Title looks draws a sample of each look (js/simple-tools.js titleLooksFill :519; capLookSample at :524 and :571). Loud's dark letters sit on a dark chip.
+          - Rule: each sample shows the look as the canvas shows it, with the look's own plate (its box or outline).
+          - Where the letters would still be under 3:1 against the chip, the chip gets a light plate.
+          - Test at 390, Dark and Light: every sample's letters measure at least 3:1 against what is behind them.
+
+      20. **(Both) Two shapes called "Diamond".** Known: #1381 clause 1 (his 14 Dec 14:15 list), built on lane bugs1380 (v18.88). That fix renames the library's gem (js/addmenu.js:152) to "Gem", and the four-sided Diamond (:370) keeps its name. He saw it again because v18.83 is older than that lane.
+          - When bugs1380 lands, check his case: the shapes menu shows one "Diamond" and one "Gem".
+          - Tick it together with #1381 clause 1.
+
+      21. **(Both, medium) Text animators that never move.** Type-On, Number Roll and Scramble Text start at Progress 50 % with no keyframes (js/compositor.js :1497, :1487, :1513), so the text sits half done for the whole clip.
+          - The wipes do the same (Wipe :1174, Radial Wipe :1183, and the Progress rows at :2452, :27190, :28559 and :29485), and so does Block Fade's Amount (:1146).
+          - Simple cannot fix any of them, since it has no keyframes.
+          - Rule: a NEW one plays by itself. Adding one, in Full or in Simple, writes two keyframes:
+            - Progress 0 % at the clip's start;
+            - 100 % at the start plus the shorter of 1.5 s and 60 % of the clip, eased out.
+          - First list every Progress-like row whose default lies between 0 and 1. His list names Number Roll, Scramble, Dissolve, Odometer and the wipes.
+          - An effect with its own follow or mode switch (:5549, :27184) keeps its own default. Saved effects without keys stay as they are.
+          - Test: add Type-On to a 4 s text. At the clip's start no letter shows, and at 1.5 s every letter does. Run the same test for each effect on the list, and through Simple's Add effect.
+
+      22. **(Both, idea) Sections and a search in Simple's Add effect.** Today it is one row of about 230 effects (js/simple-tools.js itemFxFill :1252, openItemEffects :2943). There are three options. The logger owes their pictures in the next gap, at 390 × 844, 440 × 956 and PC, in Dark and Light:
+          - **A (Recommended):** a row of section chips above the effect row: All, then Full's categories, with a search button first. A chip filters the row, and the search uses clause 8's order.
+          - **B:** the sections stacked as labelled rows in a taller panel.
+          - **C:** search first, with a short "Popular" row; everything else is found by searching.
+
+          Once the pictures exist, build the Recommended one switched on; he corrects it if he wants.
+
+          Test: in Simple, typing "type" shows Type-On first, and picking a chip shows only that section.
+
+      23. **(Phone, medium) Simple's long text in portrait.** Simple fits a new title's size to its first words (fitNewTitle; js/text-edit.js:520, _smFit). It does not fit again as the text grows, so in 1080 × 1920 a long text stays at 460 pt and runs off the frame. Then the wrap handles sit outside the canvas, and a tooltip is wrong.
+          - Rule: while the size is still Simple's own (_smFit), every change to the words fits it again. The longest word fits within 90 % of the frame's width, and the lines wrap inside the frame.
+          - The wrap handles never leave the visible canvas: past its edge, they sit on the edge.
+          - Measure which tooltip he saw, then make it say what that control does.
+          - Test at 390 in 1080 × 1920: type three sentences into a new Simple title. Every line is inside the frame, and both wrap handles are inside the canvas's box.
+
+      24. **(Both) A blank layer name.** The name fields write whatever is typed, on 'input':
+          - js/mobile.js:301, #clip-name-m;
+          - js/app.js ~:9683, #proj-name;
+          - js/app.js ~:9696, #proj-name-s.
+
+          So a cleared field saves a blank name.
+          - Rule: when the field is left empty, or holds only spaces (on change or blur), the name it had when it took focus comes back, and the field shows it.
+          - A project name does the same, falling back to "Untitled" if it never had one.
+          - Test: clear a layer's name and press Enter. The old name is back on the layer and in the field.
+
+      25. **(Both) The Speed box is too narrow.** Speed runs from 1 % to 100000 % (FM.LIMITS.speed, js/scene.js:43). The box is too narrow, so 100000 % shows as "10000 %". Under the look the box is the dial's number; otherwise it is rangeRow 'Speed %' (js/inspector.js ~:8796-8797).
+          - Measure first, at 390 and 1280: which box cuts the digit.
+          - Rule: the box fits the widest value, "100000 %", at every width. It uses tabular figures, and the box grows or the figures shrink.
+          - Test at 390 and 1280: set 100000 %. The box reads 100000 % in full.
+- [ ] **1385 — Batch 4: twenty-five bugs from his v18.83 passes (new look Dark), no blockers** (16 Dec 2026, 12:47 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Free Motion bugs batch 4 (v18.83, new look Dark), 25 bugs, no blockers. Some may be known.
+      1 T1 Both med: keyless Build a scene makes whole prompt one 175pt title off frame; 30s prompt builds 6s
+      2 T2: keyless builds switch project to 30fps
+      3 T3: keyless, no chat bubble, text stays in box; after Undo chat still says built
+      4 T4: "Coffee shop promo video" treated as edit, not new video
+      5 E1: no keyframes but Easing offers Bezier/Bounce/Steps; Bounce, Smooth path, Straighten (2pt) add empty undo steps
+      6 B1: Wiggle 2400 carries to Opacity as 2400.0%
+      7 G1: Bezier graph clips Overshoot/Anticipate, handle off canvas
+      8 P1: Speed + enabled at 8x, - at 0.1x; Zoom out enabled at 25% min
+      9 X1: Clear export marks no undo step; Mark end at 0:00 with no start accepted
+      10 CT1: Curve 180 text draws outside selection box
+      11 C1: Custom fps fills 30 not 60; 500 clamps header to 120, field keeps 500
+      12 EX1: GIF export header 360x640 50fps vs Smoothness 60fps; Monitor size chip 1080x1920
+      13 CP1: Use as caption track splits Text into Tex+t
+      14 CP2: caption cue chip overlaps clip name
+      15 SR1: Filters search has two focus rings
+      16 KB1: Settings > Keyboard shortcuts opens over Home; Close goes to Home
+      17 DM1: Toggle dark mode shows Off with Dark on, does nothing
+      18 TS1: Templates/Elements/Tutorials search keeps project label and date chips
+      19 LS1 Monitor: tutorial lessons 1-2 describe old layout
+      20 AK1: playhead at clip start, A/S enabled but do nothing
+      21 CM1 Monitor: Clipping Mask on only layer hides text, no warning
+      22 SH1: two Shape tiles named Diamond
+      23 TO1: Text Outline Inside draws like Outside
+      24 SS1: Shadow Soft/Drop chip ignores typed X/Y
+      25 SK1: Sketching bar Undo of erase saved as main undo step, main Undo replays it twice
+      All Both unless marked.
+
+      **Logger's plan (not his words):** twenty-five clauses, his 1 to 25, each under his own code (T1 to SK1).
+      - His labels say where each one shows: Monitor is a computer's width (19 and 21); every other one is Both, by his last line. None blocks a release. He marked 1 (T1) medium and gave no severity for the others.
+      - Each fix gets a suite test that is red without it. Check each one at the widths its label names, in Dark and Light, with the look on (and off where the code is shared).
+      - Line numbers are main at v18.84's tree (ee5a36b53).
+
+      Already known: tick each one together with its twin, and check his exact case when the twin lands.
+      - 10 (CT1) is #1384 clause 10: the selection box follows the curved text's own bounds. Add his case to its test: Curve 180.
+      - 12 (EX1) is #1380 clause 4 (lane bugs1380): the GIF tab shows what a GIF makes (360x640, 50 fps). His details are in it already: "Smoothness" is the fps list, and on a computer the picked size chip reads 1080x1920.
+      - 13 (CP1) is #1384 clause 6: the caption track keeps a size that breaks words, and "Tex+t" is that broken word.
+      - 14 (CP2) is #1384 clause 5.
+      - 15 (SR1) is #1384 clause 4: one search focus style. Today a red box sits inside the orange ring.
+      - 17 (DM1) is #1383 clause 2 (R2).
+      - 18 (TS1) is #1383 clause 6 (R6), widened to the Tutorials tab, and to the field's label (it still names projects) as well as the date chips.
+      - 20 (AK1) is #1380 clause 6 and #1383 clause 14 (R14): a key on a clip's edge says one plain line instead of nothing. His word "enabled" adds one thing: while the playhead is on the selected clip's edge (or outside it), the rail's A and S look dimmed, and pressing them still says the line. Test at a clip that does not start at 0, too.
+      - 22 (SH1) is #1381 clause 1 (lane bugs1380): the gem becomes "Gem".
+
+      New ones, in his order. "Keyless" is the chat with no key: Build a scene (js/ai-templates.js) and Watch a demo (js/ai-mock.js, dry run).
+      1. **(T1, medium) A keyless build reads his words for its length and makes a title that fits.**
+         - Today the button calls FM.aiTemplates.build(chipsFrom({}, text)) (js/ai-chat.js:292), so nothing reads the length he typed: the build is 6 s, and its cap is 30 (js/ai-templates.js:50).
+         - The title is his whole first clause (ai-chat.js:106, up to 60 letters), drawn as one line that never wraps at H/11 (ai-templates.js:58: 175 on a 1920-tall frame).
+         - My calls:
+           - The length comes from his words when no chip gives one ("30s", "30 seconds", "1 minute", minutes x 60), kept to 2..60. The cap at :50 rises from 30 to 60.
+           - The title is his subject without the asking words (make / build / create / generate (me) a / an, the length, "video" / "scene"), at most 6 words (the demo's own rule, ai-mock.js:12).
+           - It wraps inside the frame: wrapWidth = round(W x 0.86), the captions' column. fontSize = round(min(H/11, min(W,H)/7.2)), which is 150 on 1080x1920 (the demo's size) and stays 98 on 1920x1080. It steps down while the title needs more than 3 lines.
+           - A build never shortens a project that already runs longer: setProject's duration (js/ai-ops.js:201) cuts it to the build's length today.
+         - Test: on a 1080x1920 project with no key, send "Make a 30 second promo video for my coffee shop" and tap Build a scene. The project is 30 s, the title holds neither "Make" nor "30 second", and its box is inside the frame and under 40 % of its height. Undo, then the same at 1920x1080.
+      2. **(T2) A keyless build keeps his frame rate, as it already keeps his shape (v16.97).**
+         - Both keyless setProject ops hard-code 30 fps: js/ai-templates.js:56 and js/ai-mock.js:43, applied by js/ai-ops.js:200.
+         - Delete fps from both ops. Leave ai-ops.js alone: "make it 24 fps", asked in words, is a real edit, and the keyed path stays as it is.
+         - Test: on a 1920x1080 project at 60 fps, Build a scene, then Undo and Watch a demo. Each leaves 60 fps and 1920x1080. Do it on an empty 60 fps project too.
+      3. **(T3) Every keyless send clears the box and shows his words, and the chat follows Undo.**
+         - The keyless branch (js/ai-chat.js:273 to :306) returns before :309-311, which empty the box and draw his line. So his sentence stays typed, and the reply stands with nothing above it.
+         - Move those three lines up to just after the key check, so every send does them.
+         - Undo: the history's stepDone (js/history.js ~:240-251) sends one window event ('fm-history', with its kind). The chat remembers the history index right after each build. While Undo has taken that step back, the build's line reads "Undone. The starter scene was taken back."; Redo puts the built line back. Same for Watch a demo's "Built it".
+         - Test: no key, send "make a promo video": the box is empty and his line is in the log. Build, then Undo: the log says undone. Redo: built again.
+      4. **(T4) "Coffee shop promo video" asks for a new video.**
+         - The keyless check WANTS_SCENE (js/ai-chat.js:98) needs a make / build / create / generate verb, or a sentence that starts with a / an / new, so a bare noun phrase gets "Changes need it" and no build buttons.
+         - Add a third case: the sentence ends in a kind of video (video, reel, intro, outro, promo, advert, ad, commercial, trailer, teaser, animation), and the word before it is not the / this / that / my / our / your / its. Use no lookbehind (Safari before 16.4 cannot parse it). The dry run's rule (ai-mock.js:109) uses the same check.
+         - The same determiner rule keeps "make the video brighter" an edit (today the first case offers it a build).
+         - Test: "Coffee shop promo video", "coffee shop promo" and "Bakery opening reel" each offer both builds. CONTROL: "make the title bigger", "brighten the video", "trim my intro" and "make the video brighter" offer neither.
+
+      5. **(E1) With no keyframes, the Easing kinds and the path buttons that would change nothing are dimmed and do nothing. No do-nothing press adds an undo step.**
+         - The kinds row (Bezier / Bounce / Steps, js/graph-editor.js:510-519, a click at :517) goes to applyFamily (:216-220) and applyEzPreset (:204-215), which commit whether or not anything changed (:214). So do the named presets (applyPreset, :371-380) and Loop (:535-544). With no keys, redraw only hides the graph and fades the presets (:405); the kinds row stays live. Only Paste checks (:583).
+         - Why the step is "empty": commit() skips only a snapshot identical to the last one (js/history.js:353), and the selection is part of the snapshot. After a tap on a layer, a commit that changes nothing records a step that holds only the selection, and its Undo shows nothing. The general fix stays #1199; this clause stops these presses committing at all.
+         - The motion path bar (js/motion-path.js:236-245; the look's row presses the same buttons, :570-571) commits after Smooth path and after Straighten every time (:238, :243). On 2 points, Smooth path writes end tangents (js/scene.js:507-511): the line stays straight and only the timing eases. Straighten then deletes them (:519).
+         - Fix:
+           - With no keys, applyFamily, applyEzPreset, applyPreset and Loop return before writing or committing. Redraw's empty branch dims the kinds row and the presets (class dim, aria-disabled).
+           - smoothPathTangents skips an axis with fewer than 3 keys. Both path functions return whether they changed anything, and :238 and :243 commit only then.
+           - Smooth path is dimmed below 3 points; Straighten is dimmed when there are no tangents (clause 8's rule).
+         - Test:
+           - Setup: FM.history.reset(); layers A and L, L with no keys; commit with A selected, then FM.selectLayer(L.id).
+           - Mount FM.buildEasingEditor(L, 'move') and click the .es-fam whose _key is 'bounce': FM.history._commitSeq() (history.js:276) is unchanged.
+           - Path: key L's x/y at 0 s and 1 s, commit with A selected, FM.motionPath.open(L.id), click .mp-smooth then .mp-straight: no key has to/ti and _commitSeq() is unchanged.
+           - CONTROLS: with two x keys, Bounce makes exactly one step. With three path keys, Smooth path makes one step and kf[1].ti equals kf[1].to, not 0.
+      6. **(B1) A behavior moved to another channel keeps an amount that channel can hold.**
+         - The channel select (js/inspector.js:8033) calls retarget (js/behaviors.js:123-133). It converts the amount by unit (:128, CHANNEL_UNIT :89) but never fits it into the new channel's range.
+           - Wiggle's 2400 px (its cap, :44) becomes 24 on Opacity, shown on the 0-200 % ruler as "2400.0" (rangeRow prints toFixed(1), inspector.js:931; only a typed value is clamped, :946).
+           - Opacity then flickers hard between 0 and 1, and Scale has the same gap (2400 %).
+           - The load and undo cleaner clamps to the pixel range whatever the channel (js/storage.js:1658-1660), so the 24 survives a reload.
+         - Fix: retarget clamps the converted amount to the new channel's own range. For a percent channel that is AMOUNT_PCT_RANGE (:93) times the unit; for any other channel, the param's min and max.
+           - A number that does not fit lands on the new limit: 2400 px becomes 200 % on Opacity. One that fits carries over unchanged.
+           - The cleaner uses the same range, so a saved 24 on Opacity loads as 2.
+         - Test (model: tests.js:113400-113418):
+           - A shape, Move & Transform, + Add behavior, Wiggle (on X), params.amp = 2400, refresh.
+           - Set select.be-prop to 'opacity' and dispatch change: params.amp <= 2 and the Amount row's .fx-scrub-val reads "200.0" (today 24 and "2400.0"). The same with 'scale'.
+           - CONTROL: 30 becomes 0.3 and "30.0" on Opacity, and 30 again back on X.
+           - A project saved with amp 24 on Opacity opens with 2.
+      7. **(G1) The Bezier graph shows every curve and both handles, and a dragged handle follows the finger.**
+         - drawBez (js/graph-editor.js:84-96) always draws the height 0..1 (:85, grid()'s default). On the 320 px canvas with 26 px padding (:54, :478), only -0.097..1.097 shows.
+           - Overshoot's curve (peak about 1.098) and Anticipate's (dip about -0.098) are cut at the edge.
+           - Their handles (1.56 and -0.56, js/scene.js:103) are drawn about 124 px off the canvas.
+         - toGraph (:432-436) clamps a drag to -0.4..1.4. Its comment calls that the drawable band; it is not.
+           - A handle can go about 81 px out of view.
+           - The first drag on Overshoot's handle snaps it to 1.4.
+           - drawEzCurve already fits its range to its curve (:235-240), but toGraph still maps through 0..1, so a Bounce-family drag in y does not follow the finger either.
+         - Fix: drawBez fits its height to the curve and both handles, as drawEzCurve does: 0..1 when nothing leaves it, otherwise 8 % padding. It passes that range to grid(). toGraph maps y back through the range drawn, frozen from pointerdown to pointerup and clamped to it. Both graphs use this.
+         - Test (model: tests.js:13287-13324):
+           - Setup: a hidden host; L.transform.x keyed 0 to 100 over 0-1 s with kf[1].e = 'overshoot'; FM.time = 0.5; FM.buildEasingEditor(L, 'move').
+           - Find both handle discs by their white fill in getImageData: both are inside the canvas (today one is).
+           - Press, move 0 px and release on the left disc's centre: kf.bez stays within 0.02 of the preset (today it drops to 1.4).
+           - The same with 'anticipate'.
+           - CONTROL: easeInOut draws exactly 0..1.
+      8. **(P1) A button at its limit looks dimmed: speed at 8x and 0.1x, the canvas zoom at 800 % and 25 %.**
+         - The buttons:
+           - The speed pair is #vb-slower / #vb-faster (index.html:2416, :2418, Timeline options); the transport's speed mode reuses #btn-tostart / #btn-toend.
+           - The zoom pair is #vb-zoomin / #vb-zoomout (:2339, :2341, View options).
+         - stepViewRate (js/app.js:9447-9457) and stepRate (:9644-9654) clamp to 0.1x..8x, and setCanvasZoom (:1347-1357) to 25 %..800 %. A press at a limit silently does nothing and nothing dims. Only the timeline's own zoom pair dims today (syncViewBar, :9010).
+         - Fix:
+           - syncViewBar (already watching the rate, :9431) and syncRateUI (:9630-9643) dim the speed buttons.
+           - FM.viewport.apply (js/canvas-edit.js:56-77), which every zoom goes through, dims the zoom pair.
+           - The rule: class dim and aria-disabled="true" at a rate <= 0.1 or >= 8, and a zoom <= 25 % or >= 800 %. styles.css:2591 already draws .vb-z.dim at .38; the transport pair gets the same look under the new look.
+           - Pinch and wheel go down to 20 % (canvas-edit.js:605, :833; js/draw-tool.js:212), so Zoom out at 20 % jumps to 25 %: a zoom in. Every path gets one floor: 25 %.
+         - Test:
+           - FM.setPreviewRate(8): #vb-faster has .dim and #vb-slower does not; at 0.1, the reverse.
+           - FM.toggleSpeedMode(true) at 8: #btn-toend has .dim.
+           - FM.setCanvasZoom(0.25): #vb-zoomout has .dim and #vb-zoomin does not; at 8, the reverse; at 1, neither.
+           - A wheel zoom-out at 25 % stays at 25 % (today it reaches 20 %).
+           - Afterwards put back rate 1, speed mode off and FM.viewport.reset().
+      9. **(X1) Clearing the export marks is one undo step, and a mark that can make no range is refused.**
+         - The buttons are #vb-markin / #vb-markout / #vb-markclear (index.html:2422-2426, and the [ ] \ keys at js/app.js:10932-10934). In the handlers (:8400-8402), Mark start and Mark end commit; clearRegion does not.
+           - Undo after Clear undoes the mark before it.
+           - The cleared marks are folded into whatever commits next.
+           - The clear is not saved, because autosave runs inside commit (js/history.js:372).
+         - markRegionOut takes the playhead as it is. At 0:00 with no start it stores loopOut 0, adds an undo step and lights the ✕ (:9003-9004).
+           - The timeline draws nothing for it (js/timeline.js:6031).
+           - Export ignores it, because FM.hasLoopRegion needs the two marks more than 0.01 s apart (:2665), and falls back to the whole video (:7127-7133).
+         - Fix:
+           - clearRegion does nothing when nothing is marked; otherwise it clears and commits.
+           - Mark end refuses a playhead at or before 0.01 s; Mark start refuses one at or after the end minus 0.01 s.
+           - A refusal leaves the marks and the history as they were and toasts why: "Move the playhead past the start first." or "Move the playhead back from the end first."
+         - Test:
+           - FM.history.reset(); P.loopIn = 1, P.loopOut = 3, commit.
+           - Click #vb-markclear: both are null and _commitSeq() rose by 1. FM.history.undo() brings back 1 and 3.
+           - Clear again, set FM.time = 0 and click #vb-markout: loopOut stays null, _commitSeq() is unchanged, and the toast shows.
+           - CONTROL: at FM.time = 2, loopOut becomes 2 with one step.
+
+      11. **(C1) Canvas settings' Custom fps opens on his rate and shows what it will make.**
+         - This is cog > Canvas > Frame rate > Custom (index.html:3018, #cv-fps-num, whose markup says 30). Its header is the Canvas bar (#cv-mini-sub). Export's box is "Exact fps", and it already fills from the project.
+         - Opening fills the box only when his rate is off the list (js/app.js:10306-10307), so on a 60 fps project Custom shows the markup's 30. In the preset branch, also set the box to his rate.
+         - Only the header clamps (cvSummary). Write the clamped 1..120 back into the box on change, blur and Enter, so 500 becomes 120. That is #1380 clause 3's rule; add #cv-fps-num to its list (clause 3 names only Canvas's size boxes).
+         - New project's #hm-new-fps-num has the same gap (js/home.js ~:4148-4152): include it.
+         - For #1380 clause 3's own lines: Export's fps items are :258 and :820 (:236 and :809 are its size items).
+         - Test: on a 60 fps project open Canvas, pick Custom: the box reads 60. Type 500, change, blur: the box reads 120 and the header ends "120 fps". CONTROL: a 24 fps project opens on Custom showing 24.
+
+      16. **(KB1) Keyboard shortcuts opened from Settings closes back to Settings.**
+         - How it opens today:
+           - With the look on, the Settings index row (js/settings.js:1283-1285) calls go('keys') (:1431-1434), which presses the Keyboard shortcuts row's Show button (:852-853).
+           - That handler (actionRow, :340-350) closes Settings with handBack: false (:1657), then opens the sheet. So nothing remembers where to go back to.
+         - The sheet's Close (js/shortcuts.js:126-127) only hides it, which leaves whatever was under Settings:
+           - Home, when Settings came from Home's cog (js/home.js:4602) or profile menu (:4120), as on his steps. shortcuts.js:166 says so (#912).
+           - The editor, when it came from the canvas dialog (js/app.js:8523, :8537).
+         - Fix: open the sheet over Settings without closing Settings. The sheet's z 230 is above Settings' 220 (index.html:374-379).
+           - Centre the sheet while Settings is up: popOpen (shortcuts.js:170-180) knows only Home.
+           - Escape closes the sheet before Settings (settings.js:1648).
+           - Close then shows Settings as he left it, and Settings keeps its own way back.
+           - If the stacking fights this, a one-time onClose that reopens Settings the way again() does (:1702-1708) gives the same result.
+         - Test:
+           - Look on, Home open: FM.settings.open(), click .set-ixrow[data-ix="keys"]: FM.shortcuts.isOpen().
+           - Click the sheet's Close and wait 300 ms: FM.settings.isOpen() and FM.home.isOpen(), and the sheet is shut.
+           - Again with Home closed: Settings is open and Home is not.
+           - Escape with both up closes only the sheet.
+           - tests.js:23097-23102 still passes.
+      19. **(LS1, Monitor) Lessons 1 and 2 describe the new look's computer layout.**
+         - The computer boxes are tutorials/01-first-video.md:18 and tutorials/02-trim-and-split.md:15. lookSteps (js/tutorials.js:126-140) swaps only a line that carries a look comment ("look computer:", "look computer instead:", "look instead:"). Only lesson 07 has any, so with the look on these two boxes keep the old words.
+         - Out of date:
+           - 02:15 puts A, S and D "at the left end of the row with the time counter, just above the clip's panel". The clip's panel is now a full-height card on the left (tools/look/layout/inspector.css:976-991), with the keys at its top right (:996).
+           - 01:18, "Your clip's options then replace it": they now open as that card, and the picture slides right (inspector.css:989-991).
+           - 01:18, "Media tab (picture icon; name may be hidden)": the look's Add panel has a tab bar at its foot that always shows the names (add.css:214, js/addmenu.js:1328-1329).
+           - 01:18, "steps 1 to 3 are the same": on a computer, step 1's round + is the vermilion New project key in Home's top bar (tools/look/layout/pc-home.css:77-84).
+           - Check too: "Export is always showing: the up-arrow". Under the look it is a vermilion key, hidden while some panels are open (theme-cutline.css:2591, :3285, :3959).
+         - Still right: Back at the left end of the transport row, the Add panel at the bottom left, and Import media.
+         - Fix: give both boxes "look instead:" lines with the look's words, as lesson 07 does.
+           - Write them against the computer layout as it stands when this ships: the #1255 PC lanes still move things.
+           - Read them on screen at 1280 and 1440.
+         - Test:
+           - src = await FM.tutorials.load('02-trim-and-split.md'). With the look's computer words (lookSteps, then clean), the text no longer matches /left end of the row with the time counter/.
+           - CONTROL: FM.tutorials.clean(src) still matches it, so the look off keeps today's words.
+           - The same for lesson 1 with /name may be hidden/.
+      21. **(CM1, Monitor) Clipping Mask is refused, with a reason, when nothing lies below the layer.**
+         - Two entry points set 'mask-include' (FM.toggleClippingMask, js/app.js:1233-1237): the layer menu's Create Clipping Mask (js/app.js:8423) and Cutout > Stencil (js/inspector.js:8834).
+         - 'mask-include' draws as 'destination-in' (js/compositor.js:71): it keeps only what is already drawn under the layer's shape, and never paints the layer itself. With nothing below, his text disappears, and the toast still says "Clipping mask ON".
+         - Fix: one helper that both entry points ask before turning it on.
+           - A layer below means a higher index in its stack (renderScene draws from the last index, compositor.js:32338). It must draw something (not a null, camera or adjustment layer), be visible, and overlap in time.
+           - With no such layer below: the mask stays off, no undo step is added, and the toast says "Nothing below this layer to clip. Add a layer under it first."
+           - Turning it off always works.
+         - Test:
+           - FM.scene = { project: P, layers: [T] }, with T a text layer and FM.toast spied.
+           - FM.toggleClippingMask(T): T.blendMode is not 'mask-include', the toast matches /nothing below/i, and _commitSeq() is unchanged.
+           - CONTROL: with [T, a shape below], it becomes 'mask-include' and the toast says ON.
+           - The same through Cutout > Stencil.
+           - Afterwards put back FM.scene and FM.toast.
+      23. **(TO1) Text Outline Inside draws inside the letters.**
+         - The Outline page's Position (js/inspector.js:9307; text starts on Outside, :9303) writes stk.position.
+         - The text draw (js/compositor.js:25494-25541) doubles the width for everything but Center and strokes before the fill, so Inside draws exactly as Outside.
+           - Its comment (:25531-25533) says Inside "approximates outside — flagged in the inspector as Phase A", and nothing in the inspector flags it.
+           - The same rule is at :25517, :25525, drawHighlightLines (:5436, :5443, :5448), drawOdometerLines (:5669), drawArcLine (:5728) and drawAnimatedText (:4884).
+         - Fix: one helper that every text path uses.
+           - For Inside: draw the fill, then the double-width stroke with globalCompositeOperation 'source-atop' on the text's own plate (an offscreen canvas if it is not on one already), so only the half inside the letters shows.
+           - Or use the stroke effect's Inside (position 2, :771-779), as photos and videos already do (:3335-3345), with no strokeText.
+         - Test (model: tests.js:12452-12460):
+           - One text layer, white fill, stroke { enabled: true, width: 12, color: '#ff0000' }, drawn by FM.renderScene three times: with no stroke, with Outside, with Inside.
+           - Count the red pixels where the no-stroke render is empty: Outside > 0 (CONTROL), Inside about 0. Inside has red pixels inside the letters.
+           - Again with curved text, so the arc path is covered.
+      24. **(SS1) The Shadow's Soft / Drop chip follows typed X and Y.**
+         - Style (js/inspector.js:9373-9378) is a segRow, which lights its chip only when the page is built (:2896-2906).
+           - A typed X or Y (kfNumRow, :9383-9384) goes through apply (:2824-2830) with no refresh; so do a drag's release (:2834) and the look's ruler (:2838).
+           - The picture shows the offset shadow (js/compositor.js:3699-3708) while the chip still says Soft.
+         - Also: Soft sets the offsets to 0 (:9376), and Drop then gives back 8 / 8 instead of what he typed (:9377).
+         - Fix:
+           - kfNumRow takes an onCommit hook. The X and Y rows use it to repaint the Style chip on a change, on a drag's release and on the ruler's.
+           - Soft keeps the last offsets that were not zero for the session, in memory and not saved, so storage does not change.
+           - Drop puts them back; 8 / 8 only when there were none.
+         - Test:
+           - A text layer with shadow { enabled: true, blur: 16, dx: 0, dy: 0, color: '#000000', alpha: 100 }, selected, FM.inspector.openCategory('border'), and the Shadow tile opened as test 564 does (tests.js:99040-99064).
+           - Set input[aria-label="Position X"] to 10, dispatch change and wait 100 ms: dx is 10, and Drop has .on while Soft does not.
+           - CONTROL: typing 0 back lights Soft.
+           - Type 10 again, press Soft, then Drop: dx is 10, not 8.
+      25. **(SK1) The Sketching bar's Undo and Redo each move the main history one step, so each sketch step is undone once.**
+         - The bar's Undo (js/draw-tool.js:796, :809) runs undoStep (:549-559); redoStep is :560-566. The look's panel presses the same button (:848), and Cmd/Ctrl+Z goes the same way (:1323-1330).
+           - undoStep re-fits the Sketch (applySubs, :506-548), then commits the result as a NEW main step (:541-545).
+           - The erase was already a main step, when the finger came up (:284-288).
+           - So the main history reads: strokes, erased, strokes again. After Done, the first main Undo puts the erase back and the second takes it away again: "twice".
+           - Every bar Undo and Redo does this, for strokes too.
+         - Fix:
+           - undoStep and redoStep re-fit without committing, then move the main history one step (FM.history.undo() / redo()) and deselect again.
+           - The tool then re-reads its Sketch layer by id, because an undo puts new objects in.
+           - Every stroke and every erase drag is exactly one main step, so that one step is the same drawing.
+           - commitStroke's erasedLayer branch (:315-325) records nothing today: give it its commit, so the two histories stay one for one.
+         - Test (model: tests.js:17633-17711):
+           - An empty scene, FM.history.reset(), FM.startDraw('freehand'). Two strokes at y 60 and 100 (FM.drawTool._commit()), then FM.drawTool.stroke = 400 and _eraseAt([170, 100]).
+           - s = FM.history._steps(), then FM.drawTool._undo(): _steps().len equals s.len and the index is s.index - 1 (today both are one higher).
+           - FM.drawTool.finish(), then FM.history.undo() twice: no Sketch layer is left (today one with 2 strokes is).
+           - CONTROL: the bar's Redo after its Undo moves the index forward one, with the erase back.
+
+      Count: twenty-five. Nine are already known: 10, 12, 13, 14, 15, 17, 18, 20 and 22. Sixteen are new: 1 to 9, 11, 16, 19, 21 and 23 to 25. No question for him: every call above is the logger's. The code-reading agents' line numbers were checked against ee5a36b53 at 13:08.
+- [ ] **1386 — Batch 5: twenty-four bugs from his v18.84 passes (new look Dark)** (16 Dec 2026, 13:33 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Free Motion bugs batch 5 (v18.84, new look Dark), 24 bugs. Some may be known.
+      1 CH1: Camera warnings/toast say Move & Transform, card is Position / Scale
+      2 CH2: Camera help steps 4-5 put monitor icons in wrong places
+      3 SE1 Phone Simple: Ask & edit flush to left edge, first letter faded
+      4 SE2 Phone Simple: Text sheet second row cut off
+      5 SE3 Phone Simple: Size 100% readout looks tappable, does nothing
+      6 SE4 Monitor Simple: Opacity/Fade tool rows cut off in narrow left column
+      7 SE5: centre-start Adjust sliders fill orange from the left
+      8 MON2: Opacity units shown differently in different places
+      9 FOG1: Fog Near can exceed Far
+      10 CAM3: Camera Options tabs icons with no labels
+      11 FR1: Tutorial 17 Work with friends doesn't match v18.83 settings cog
+      12 FR2 Monitor: Not sharing shown twice, column wraps
+      13 HL1: Toggle dark mode reads off with new look Dark
+      14 KB1 Monitor: keyboard sheet third column touches divider; Shift 1 2 3 4 row missing /
+      15 CK1: at clip's exact start A and S stay enabled; A on Text says No more source
+      16 MP1: motion path white, vanishes over white text; Smooth with 2 points no feedback
+      17 VO1: Volume tray ticks cut through 200/500/1000% labels
+      18 SP1 (maybe by design): only Opacity number tap-to-type; v18.84 notes say Speed and Volume too
+      19 VO2: after Simple tray change focus jumps to Back, ring clipped, tool strip scrolls to start
+      20 QB1 Simple: Quieter background drops sound clip outline; reselect picks hidden copy Ding (noise reduced); reproduced twice
+      21 CE1: caption cue buttons use typed characters not new look icons; screen readers read them
+      22 CP1: Captions Start/End show unrounded numbers like 0.41666666666666674; typing Start 2 moved cue to 0.417s, past 0.5s sound end
+      23 EF1 Simple: whole-video Effects refuses on tap with Add a clip first despite Text clip
+      24 LY1 Monitor Simple: LAYER label disappears after Edit words closes
+      All Both unless marked.
+
+      **Logger's plan (not his words):** twenty-four clauses, his 1 to 24, each under his own code (CH1 to LY1).
+      - His labels say where each one shows: Phone (3, 4, 5); Monitor is a computer's width (6, 12, 14, 24); Simple (3 to 6, 20, 23, 24); every other one is Both, by his last line. He gave no severity, and none blocks a release.
+      - Each fix gets a suite test that is red without it. Check each one at the widths its label names, in Dark and Light, with the look on (and off where the code is shared).
+      - Line numbers are main at v18.84's tree (ee5a36b53).
+
+      Already known: tick each one together with its twin, and check his exact case when the twin lands.
+      - 8 (MON2) is #1384 clause 13: Opacity reads and is typed in percent everywhere, 0 to 100 %.
+      - 13 (HL1) is #1385 clause 17, which is #1383 clause 2 (R2).
+      - 15 (CK1) is #1385 clause 20 (#1380 clause 6, #1383 clause 14). His new detail: on a Text, A says "No more source to extend into" (js/timeline.js:164). A layer with no footage (a text, a shape, a picture) never hears about "source": at its start edge A and S say R14's plain line, and "No more source" is only for a video or a sound that has run out.
+      - 16 (MP1), its second half (Smooth with 2 points gives no feedback), is #1385 clause 5 (E1). Its first half is new, below.
+      - 23 (EF1) is #1383 clause 12 (R12) and #1384 clause 18: Effects refuse at the button, before anything opens, not after a pick. His new detail: the project's only clip is a Text (js/spine-edit.js:4182 refuses with segmentNoClip when no video or picture lies under the playhead), and to him a Text is a clip, so "Add a clip first" reads as false. The words name what is missing: "Effects go over a video or a picture. Add one first".
+      - 11 (FR1) joins #1385 clause 19 (LS1), the lessons that describe an old layout. Lesson 17 (Work with friends) is rewritten for v18.83's cog (its menu, then the Friends page) and Share live's three steps, and the sweep checks every lesson's words against today's screens.
+
+      New:
+      1. CH1. Shown lines still use the card's old name; #287 (v8.79) renamed Move & Transform to Position / Scale. The camera's depth warning (js/inspector.js:8578: "…open Move & Transform, and change Z…") and two toasts (js/canvas-edit.js:357 and :580: "…or set Scale in Move & Transform"). Fix: "Position / Scale". Test: trigger each and read the words; a sweep test finds no shown string with "Move & Transform" (comments are fine).
+      2. CH2. The camera's ? lesson (js/inspector.js camHelp :8519, its words in CAM_HELP, the same text the Tutorials tab shows): steps 4 and 5 put a drawn icon where it does not belong. Fix: each step's icon stands beside the word for the button it names, drawn from the same sheet as that button. Test: in steps 4 and 5 each icon is the one of the button the step names (compare the paths), at 390 and 1280.
+      3. SE1 (phone, Simple). Ask & edit, the first tool in the bottom row, sits flush on the left edge, and the row's fade lies over its first letter. Fix: the row starts 12 px in, as the other rows do, and fades only on a side with more to scroll to (no left fade at the start). Test at 390 and 440: the first tool's left edge is 12 px or more in, and at scrollLeft 0 the row's left is not masked.
+      4. SE2 (phone, Simple). The Text sheet's second row is cut off. Fix: the sheet is tall enough for both rows (or scrolls with the second row in reach). Test at 390x844 and 440x956: the second row's bottom is inside the sheet's visible box.
+      5. SE3 (phone, Simple). Transform's Size value (js/simple-tools.js:999, classes sm-vol-v sm-size-v) is drawn like Opacity's value, which types, and does nothing. Fix: it types, as Opacity's does (one helper with 18). Test: a tap on 100% asks for the number (the question card on a phone), and 150 sets Size to 150 % in one undo step.
+      6. SE4 (computer, Simple). In the narrow left column (371 px at 1280) the Opacity and Fade rows are cut off. Fix: each row fits the column, its label over the control where the row would not fit; nothing is cut. Test at 1280x800 and at 701 px wide: every control of both rows lies inside the column.
+      7. SE5. Adjust sliders whose zero is in the middle fill the accent from the left end to the thumb. Fix: such a slider fills from the middle to the thumb, on either side, with no fill at 0. Test: Brightness at +20 fills 50 % to 60 % of the track, at −20 40 % to 50 %, at 0 none; find every range with a negative minimum and a zero default.
+      9. FOG1. Fog's Near distance and Far distance are two independent rulers (js/inspector.js:8634 and :8635, −2000 to 4000 and −2000 to 8000), so Near can pass Far, where the help (:8516) says Near is untouched and Far is all fog. Fix: each stops at the other, as the fades do (#1380 clause 2): Near at most Far, Far at least Near, and a typed number lands on the limit. Test: Far 500, then Near 800 by typing and by dragging: Near is 500.
+      10. CAM3. Camera Options' tabs are icons alone (js/inspector.js:8541-8545: svgIcon and a hover title), so a phone shows no names. Fix: each tab shows a short name under its icon (View, Focus, Fog, Motion and so on) and carries the full one as its aria-label. Test: every .cam-tab has visible text and an aria-label, nothing cut, at 390 and 1280.
+      12. FR2 (computer). The cog's Friends page says "Not sharing" twice (js/collab-ui.js:458's status and :1640's "Not sharing · invite people", the cog row's sub line, index.html:3049), and its column wraps. Fix: it is said once, in the page's status, and the column keeps its lines whole at 1280 and 1440. Test: the visible cog card holds "Not sharing" once, and each of its lines is one line box.
+      14. KB1 (computer). Two things on the shortcuts sheet. (a) The third column's words touch the divider: each column keeps 16 px from it. (b) "⇧ 1 / 2 / 3 / 4" is drawn as ⇧ 1 2 3 4 on purpose (js/shortcuts.js:204-206, "as the board draws them"); his report overrules the board: the special case goes, and the row draws its joiners as every other row does. Test: (a) at 1280 and 1440 the third column's text starts 16 px or more from the divider; (b) the row's caps and joiners read ⇧, 1, /, 2, /, 3, /, 4.
+      16. MP1, first half. In the new look the motion path is pale (js/motion-path.js:115 draws rgba(255,178,159,.95) in Dark, and the look's path at :506-507 is paper over a halo), so it vanishes over white text. Fix: the path is the accent over a dark halo, in Dark and Light, readable over white and over black. Test: the path's stroke is the accent and its halo dark, in both themes.
+      17. VO1. In the Volume tray the marks' ticks cut through the 200 %, 500 % and 1000 % labels (tools/look/layout/simple.css:397-403, .sm-vol-mark and its ::before). Fix: each tick ends above its label with a 2 px gap. Test at 390, 440 and 1280, Dark and Light: no tick's box meets its label's text box.
+      18. SP1. Not by design: v18.84's notes say Speed, Opacity and Volume take a typed number, and only Opacity does (js/simple-tools.js:950-961, SOP1's tap-to-type under the look). Fix: Speed, Volume and Size (5) get Opacity's tap-to-type through one shared helper: a tap or Enter on the value opens a number box (the question card on a phone or with a finger), Enter or leaving sets it in one undo step, Escape keeps the old value. Test: Speed takes 2 (2x), Volume 150 (150 %), Size 150 (150 %), each one undo step, with CONTROL.
+      19. VO2. After a change in a Simple tray the focus jumps to the way back (‹), whose ring is clipped, and the tool strip scrolls back to its start: js/simple-tools.js:2655-2668 (panelBackEl, panelFocus) sends the focus to the panel's ‹ after a sync even when it was on a control in the tray. Fix: focus moves only when the focused control left the page with the bar; a change in the tray keeps it on the control he used (its rebuilt twin, found by data-tool); the strip keeps its scroll; the ‹ draws its ring inside itself, so nothing clips it. Test: by keyboard at 390, change Volume with the arrow keys: focus stays on the bars, the strip's scrollLeft is unchanged, the ring is whole.
+      20. QB1 (Simple). Quieter background's Apply adds a cleaned copy, "Ding (noise reduced)", through FM.addMediaLayer, which selects the copy (js/noise-reduction.js:448-475). In Simple the copy is a hidden twin (karaokeOf, twinKind 'denoise'), so the sound clip loses its outline and a tap on it picks the hidden copy. Fix: after Apply the clip it was applied to is selected again, and a tap in Simple's timeline never picks a twin: it picks the clip it draws. Test: in Simple, Apply on "Ding": the selection is Ding, outlined; a tap on the clip selects Ding (twice, as he did).
+      21. CE1. The caption cue rows' buttons are typed characters, not the look's drawn marks, and a screen reader reads the characters. Fix: each is drawn from the look's one sheet (as v18.83 did for close, back, sort, star, undo and play), with an aria-label that says what it does ("Delete caption"). Test: no cue button's text is a bare character, and each has an aria-label.
+      22. CP1. Captions' Start and End boxes show the raw number (0.41666666666666674 is 10/24 s, a frame time), and a typed Start of 2 moved the cue to 0.417 s, past the sound's end at 0.5 s. Only the End grip is bounded today (js/captions.js:476-479: inside the layer, at least 0.1 s long, kept to 3 places). Fix: both boxes show at most 2 decimals (0.42); a typed Start or End stays inside its caption layer and the sound it captions, at least 0.1 s from the other end, and lands on the limit when it does not fit, the box showing where it landed. Test: a cue at 10/24 s reads 0.42; on a 0.5 s sound, typing Start 2 leaves the cue inside 0 to 0.5.
+      24. LY1 (computer, Simple). The panel's LAYER label goes blank after Edit words closes: js/app.js:1295 writes it ("Layer" or "Inspector") only when not held, and Edit words leaves it empty. Fix: closing Edit words puts the label back. Test at 1280: select a text, Edit words, close it: the label reads Layer.
+
+      Count: twenty-four. Two are already known in full (8, 13), four in part (11, 15, 16, 23); eighteen are new. 5 and 18 share one helper. No question for him.
+- [ ] **1387 — Batch 6: twenty-five bugs from his v18.84 passes (new look Dark), no blockers** (16 Dec 2026, 14:38 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Free Motion bugs batch 6 (v18.84, new look Dark), 25 bugs, no blockers. Some may be known.
+      1 LK1: locked layer still changes via menu Flip/Fit/Stretch/Reset
+      2 RT1: Reset transform keeps Stretch and Flip but resets opacity
+      3 EZ1: keyframe menu never ticks the easing in use
+      4 CK1: at exact clip start or end A/S stay live; Move shows No more source to extend into
+      5 EX1 Monitor: Export Exact fps 500 sets 120 but box shows 500
+      6 EX2: GIF limits unexplained, chips disagree with header; See-through twice on Monitor
+      7 EX3 Phone: GIF Size list shows every option as 360x640
+      8 PH1 Phone: selection box keeps export-sheet size after sheet closes
+      9 PH3 Phone: after Add a camera, View options card stays open and covers timeline row
+      10 CM1: hints say Move & Transform, page is Position / Scale
+      11 PS1: X label tap does nothing visible; Z plain text, X/Y pills
+      12 SC1: Aspect ratio link button unstyled grey square with red bevel
+      13 PH4 Phone: adding or turning off a behavior scrolls inspector sheet to top
+      14 SP1: at clip end Speed 200% gives 2.5s but readout says 00:05:00
+      15 FS1: two focus rings on Filters (Phone) and Presets (Monitor) search
+      16 CL1: Clipping Mask on only or bottom layer hides it, no warning or indicator
+      17 PM1: Paste on timeline indented about 12px more than other menu items
+      18 PA1: Parent button never shows active when layer has a parent; timeline doesn't show parenting
+      19 LR1: clearing loop/export region not an undo step; Undo removes end mark
+      20 HD1 Monitor: Add menu header reads INSPECTOR Project 2 after Undo with nothing selected
+      21 TC1: Text Curve 60 letters stick out past selection box
+      22 NB1 Monitor: Project notes resize corner nearly invisible; enlarged notes cover screen
+      23 TL1: X tilt 45 draws hairline seams, text goes soft
+      24 TW1: Animate Typewriter Duration in (s) does nothing; only Stagger changes speed; Phone too
+      25 AK1: Animate By Character loses letter-pair spacing (T shifts off canvas at 460pt), preview and export
+      All Both unless marked.
+
+      **Logger's plan (not his words):** twenty-five clauses, his 1 to 25, each under his own code (LK1 to AK1).
+      - His labels say where each one shows: Monitor is a computer's width (5, 20, 22); Phone (7, 8, 9, 13); every other one is Both, by his last line (24 says "Phone too"). No blockers, by his words.
+      - Each fix gets a suite test that is red without it. Check each one at the widths its label names, in Dark and Light, with the look on (and off where the code is shared).
+      - Line numbers are main at v18.84's tree (ee5a36b53).
+
+      Already known: tick each one together with its twin, and check his exact case when the twin lands.
+      - 4 (CK1) is #1386 clause 15 (#1385 clause 20, #1380 clause 6, #1383 clause 14): his third report of it. New detail: Move (the rail's third key) says "No more source to extend into" at an edge too. Every key at an edge says the one plain line.
+      - 5 (EX1) is #1380 clause 3 (a number box shows what will be made) and #1385 clause 11 (C1).
+      - 6 (EX2) is #1380 clause 4 (lane bugs1380): the GIF tab shows what a GIF makes, and See-through background once. New detail: "GIF limits unexplained": one line under the GIF tab's head says the limits (640 px on the long side, 50 frames a second; js/export-card.js:373).
+      - 7 (EX3, phone) has #1380 clause 4's root: every GIF size is capped at :373, so each Size choice reads 360x640. The list offers the sizes a GIF can make, each once (640, 480 and 320 on the long side), the picked one is the one made, and none is shown twice.
+      - 10 (CM1) is #1386 clause 1 (CH1).
+      - 12 (SC1) is #1380 clause 10 and #1384 U2: the Scale link button, built on lane bugs1380.
+      - 13 (PH4, phone) is #1384 clause 15 (+ Add behavior scrolls to the top). New detail: turning a behaviour off does it too. Both keep the sheet's scroll, with the changed card in view.
+      - 15 (FS1) is #1384 clause 4 (#1385 clause 15, SR1). New detail: the Presets search on a computer has two rings too. One focus style for every search field.
+      - 16 (CL1) is #1385 clause 21 (CM1). New detail: on the bottom layer too, a mask with nothing under it hides the layer. The same warning and a mark on the layer's row.
+      - 19 (LR1) is #1385 clause 9 (X1). New details: the loop region's clear too; and Undo after a clear removes the end mark, because the clear was no step. Each clear is one undo step that brings back both marks.
+      - 20 (HD1, computer) joins #1386 clause 24 (LY1): the same title code (js/app.js:1288-1295) writes "Inspector" and the project's name while the Add menu holds the panel. While the Add menu is open, its own head stays; nothing writes over it.
+      - 21 (TC1) is #1384 clause 10 (#1385 clause 10, CT1): his case Curve 60 joins its test.
+
+      New:
+      1. LK1. A locked layer still changes through the ⋯ menu: Flip Horizontally and Vertically (js/app.js:8416-8417, FM.flipLayer :1173), Fit, Fill and Stretch to Composition Area (:8419-8421, FM.fitLayer :1153) and Reset transform (:6321) have no lock check, where FM.moveLayerToPlayhead (:6191) says "Clip is locked". Fix: each of them refuses on a locked layer with that line, and the menu shows them greyed. Test: lock a layer, then each item: nothing changes, and there is no undo step.
+      2. RT1. Reset transform (js/app.js:6321) sets x, y, scale and rotation, and also opacity = 1, while a flip and Stretch's separate scales stay. Fix: it resets the whole transform (position, scale with Stretch's own X and Y, rotation, flip) and never opacity, which has its own card. Test: a layer flipped, stretched and at 50 % opacity: after Reset transform it is unflipped, 1:1, centred, and still at 50 %.
+      3. EZ1. The keyframe menu (js/timeline.js:669, EASE_LABELS) never ticks the easing in use. Fix: the easing of the chosen keyframe carries `checked` (the tick #1255 EM2 draws); with several keyframes of different easings, none is ticked. Test: a keyframe on Ease Out opens the menu with Ease Out ticked and no other.
+      8. PH1 (phone). After Export closes, the selection box keeps the size the stage had while the sheet was up: js/export-card.js never re-syncs the selection chrome. Fix: the stage's chrome re-syncs whenever the stage changes size (a ResizeObserver on the stage), so every sheet that shrinks it is covered. Test at 390: select a layer, open Export, close it: the box matches the layer's drawn bounds within 1 px.
+      9. PH3 (phone). After Add > Camera (js/addmenu.js:256, FM.addCameraLayer) the camera's View options card stays open over the timeline's row. Fix: a new camera opens like any new layer, its card in the phone's sheet at the normal height with the timeline row in view, and it closes as the others do. Test at 390: add a camera: the timeline's rows are not covered, and the card closes.
+      11. PS1. In Position / Scale, a tap on the X label does nothing visible, and Z is plain text while X and Y are pills (X and Y are mtVBox, js/inspector.js:7509). Fix: Z is an mtVBox like X and Y, and a tap on a label puts the caret in its box (a drag still scrubs). Test: Z has X's classes; a tap on "X" focuses X's box.
+      14. SP1. With the playhead at a 5 s clip's end, Speed 200 % makes it 2.5 s, and a readout still says 00:05:00. Reproduce it first and name the readout. Fix: every readout of that clip's length or end follows the new length, and a playhead parked on the old end moves to the new one, as a trim does. Test: his case; each readout says 2.5 s.
+      17. PM1. Paste in the timeline's menu stands about 12 px further in than the other items (an empty icon or tick slot). Fix: it lines up. Test: every item's label in that menu starts at the same x, with nothing pasted and with something on the clipboard.
+      18. PA1. The Parent button (#btn-parent; js/app.js:1301 syncs it, :8391 opens the picker) never shows pressed when the layer has a parent, and the timeline shows no parenting. Fix: it is pressed (aria-pressed true) while the chosen layer has a parent, and a child's row carries a small link mark, with the parent's name in its title. Test: parent a shape to a null: the button is pressed and the shape's row shows the mark; unparent: both go.
+      22. NB1 (computer). Project notes (js/notepad.js): the resize corner can hardly be seen, and a big drag lets the notes cover the screen. Fix: the corner is drawn in the second ink (3:1 or more against its card), and the notes stop at the window less a margin (80 % of its width and height at most). Test at 1280: the grip's contrast, and a drag to the far corner leaves the cap's margin.
+      23. TL1. X tilt at 45 draws hairline seams across the layer, and its text goes soft. Fix: the tilted layer is drawn with no gaps between its pieces (they overlap, or it is one draw) from a picture made at the size it shows on the screen, so text stays sharp. Test: X tilt 45 on a solid rectangle shows no line darker than its fill; a text's edges at 45 are as sharp as at 0 within a set margin.
+      24. TW1 (both). Animate > Typewriter: Duration in (s) does nothing, and only Stagger changes the speed (the typewriter draw is js/compositor.js:3852-3863). A typed letter has no fade, so its own duration cannot show. Fix: for Typewriter, Duration in is how long the whole typing takes (Stagger follows it: the time divided by the letters), and Stagger is not shown. Test: "Hello world" with Duration in 2 s: the last letter appears at 2 s; at 4 s, at 4 s.
+      25. AK1. Animate By Character loses the space a letter pair has: each glyph is drawn by its own fillText (js/compositor.js ~:4796) at widths measured alone, so kerning goes (at 460 pt his T moves off the canvas), in the preview and in the export. Fix: each letter stands where it stands in the whole line: its x is the width of the text before it, measured as one string. Test: "To" and "AV" at 460 pt By Character: each letter's x matches the plain line within 0.5 px, in the preview and in an exported frame.
+
+      Count: twenty-five. Twelve tie to known items, in full or in part (4, 5, 6, 7, 10, 12, 13, 15, 16, 19, 20, 21); thirteen are new. 1 and 2 share Reset transform. No question for him.
+- [ ] **1388 — Batch 7: twenty new bugs from his v18.84 passes (new look Dark), no blockers** (16 Dec 2026, 15:46 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Free Motion bugs batch 7 (v18.84, new look Dark), 20 new bugs, no blockers. Some may be known.
+      1 Monitor: Make Shortcuts bigger enlarges panel but text stays small, about 40% empty
+      2 Phone: tapping or double-tapping a selected Text clip doesn't open the inspector
+      3 Phone (seen once): after a text edit the preview covered the timeline; only Escape restored it
+      4 Monitor: Align with 2 layers leaves an empty band about 330px tall
+      5 Monitor (maybe intended): header reads LAYER Text copy with several layers selected
+      6 Monitor: inside Edit Group nothing shows it; < tooltip says Back to projects but only leaves group
+      7 Monitor (maybe intended): Undo of Group leaves nothing selected
+      8 Phone: locked layer shows full handles, drag fails with no message
+      9 Both, minor: Parent shows on phone with 1 layer, Monitor needs 2
+      10 Both: Copy and Cmd+C give no toast
+      11 Monitor: opening Customise Text on a selected layer then Esc adds an empty undo step and clears Redo
+      12 Monitor: Position / Scale card shows no anchor dot until first edit
+      13 Both, minor: keyframe on a clip's first frame hides the left trim handle
+      14 Home search (maybe intended): no This week chip; Last week means 7-13 days ago, so 11 and 13 Dec projects give Nothing matched on 16 Dec
+      15 Phone: Home + button drifts from vermilion to pink; old colour animation still runs
+      16 Monitor (maybe intended): Tutorials with Move chapter open shows Start lesson 1; Next from Move 2 of 3 jumps to Start 5 of 5
+      17 Monitor: export card lacks tutorial-promised preview, Recommended mark, file sizes, greyed-Part reasons
+      18 Both: Sound tab and Export sound stay on in a project with no audio, no silent-file warning
+      19 Phone: when export sheet scrolls, Close X stays and covers the Smoothness tile
+      20 Phone: Between your marks greyed with no reason
+      Left out as repeats of earlier batches: edit keys at clip edge, Paste on timeline indent, Tutorials search date chips, GIF limits and sizes, See-through twice.
+
+      **Logger's plan (not his words):** checked against REQUESTS.md (to #1387) and main's code at v18.85. Five clauses tie to known items and fifteen are new. The fixes are decided here; only #6 needs pictures first. Verify each at 380/390 and 1280, Dark and Light where it shows. The UI clauses (1, 4, 6, 15, 19) land with the logger's .ok.
+
+      Ties (build each inside the item named):
+      - 5 → #1387 HD1 (the panel's label, js/app.js ~:1295): with several layers selected, the header reads "N layers", never one layer's name.
+      - 8 → #1387 LK1 (one lock rule): a locked layer draws no scale/rotate handles (its outline and a small lock instead). Every refused edit says "Layer is locked" once, as moveLayerToPlayhead's 'Clip is locked' does. Today the refusals are silent (js/canvas-edit.js:487 scale/rotate, :661 move).
+      - 9 → #1387 PA1 (the same line, js/app.js:1304). The phone shows Parent whenever something is selected (`if (!pcOwns) parBtn.style.display = sel ? '' : 'none'`), while the computer needs 2 layers. Both follow the computer: Parent shows only when there is another layer to parent to.
+      - 14 → #1383 c6 (Home's search, the same chips, js/home.js:3664). Add "This week" (Monday to today) and make "Last week" the calendar week before it (Monday to Sunday). On Wed 16 Dec his 11 and 13 Dec projects then show under Last week.
+      - 17 + 20 → with #1387 EX2 (the export card's words): the card and the lesson agree. Where the phone's card already has a thing (the "about N MB" size, tools/look/layout/export.css:10), the computer's gets it too. Where neither has it, the lesson's words change. 20: the phone's list greys "Between your marks" with no reason (js/export-card.js:831, `dis: … (o.value === 'loop' && !marks)`), while the computer's row says "not set, so the whole video" (:395) and the tile says "No marks set" (:728). The greyed row says why under its name: "No marks set: set a start and an end mark first".
+
+      New:
+      - 1 (Monitor) Make Shortcuts bigger grows the card but not its type. tools/look/layout/shortcuts.css:64 promises "the same grid in bigger type and more air", but the look's rules (:21-62) pin every size (11-16 px) with no big variant. Give the big card its own sizes (about 1.35×) and let the grid fill it. Test at 1280 and 1440: the big card's key text is at least 1.3× the small card's, and no empty band is over 15 % of the card.
+      - 2 (Phone) a tap or double-tap on a selected Text clip opens nothing. The computer's double-click opens the clip's card (js/timeline.js:2477), but dblclick never reaches a finger (the reason the comment at :2954 gives for keyframe dots). On touch, two kinds of tap open the card as the double-click does: a double-tap on any clip (two taps within 350 ms, no move), and a tap on an already-selected clip (no move, not on a trim grip). Test at 380 with touch events.
+      - 3 (Phone, seen once) after a text edit the stage covered the timeline until Escape. Reproduce first: edit a Text clip's words on a phone and close it each way (Done, a tap outside, Back, the sheet's drag). Find what Escape's path undoes that the others skip (js/text-edit.js's close paths), and give every way out the same clean-up. Test: each way out leaves the timeline uncovered.
+      - 4 (Monitor) Align with 2 layers leaves an empty band about 330 px tall. alignRow() (js/inspector.js:5891, appended at :10175) sits in a height kept from the single-layer card. The panel closes up round the row (his 2 Dec rule: no blank band). Test at 1280 with two layers selected: the gap under the last control is at most 24 px.
+      - 6 (Monitor) inside Edit Group nothing says so, and the < button's tooltip says Back to projects (index.html:2176) while it only leaves the group (js/app.js:8453; FM.enterGroup :5021, FM.exitGroup :5030). While FM.groupContext is set, the < reads "Leave group" (title and aria-label) and a visible "Editing group · <name>" marker shows. Pictures first: the logger draws two options (a breadcrumb in the top bar, or a band over the stage) with one Recommended, and the builder ships that one switched on.
+      - 7 (Monitor, maybe intended) Undo of Group leaves nothing selected (FM.groupSelection, js/app.js:4770). Undoing a Group selects the layers it puts back, and Redo selects the group again. Test both.
+      - 10 (Both) Copy and Cmd+C say nothing. FM.copySelection (js/app.js:5504) has no toast, while copying effects does ("Copied N effects", js/inspector.js:4290). Add "Copied 1 layer" / "Copied N layers" ("clips" when copied from the timeline) at the toast's usual length. Test.
+      - 11 (Monitor) opening Customise Text and pressing Escape adds an empty undo step and clears Redo. js/text-edit.js commits on close (FM.history.commit at :894, :1186, :1567) whether or not anything changed. Commit only a real change (compare with the state at open), so looking and leaving keeps Undo and Redo as they were. Test: Redo survives open → Escape.
+      - 12 (Monitor) the Position / Scale card shows no anchor dot until the first edit. The dot's rule is right (js/canvas-edit.js:1053, `FM._mtMode === 'anchor' || owns === 'transform'`), but the overlay is not redrawn when the card opens (the same missing re-sync as #1387 PH1). Redraw the selection when the card opens. Test: open the card, and the dot shows before any edit.
+      - 13 (Both, minor) a keyframe on a clip's first frame hides its left trim grip, because the diamond sits over it (js/timeline.js: the dots ~:2903, the grip ~:4620). The grip stays on top and grabbable, and a first-frame diamond is drawn half its width inside the clip so both show. Test: with a keyframe at the start, a press at the grip's centre reaches the grip.
+      - 15 (Phone) Home's + drifts from vermilion to pink because an old colour animation still runs under the look. It is not in tools/look/layout/home.css (only hm-n-fade and hm-n-up, :173-174), so look in css/ and js/home*.js for what animates #hm-new. Under the look the + stays the theme's accent. Test: 10 s after Home opens, the + equals the accent.
+      - 16 (Monitor, maybe intended) Tutorials: with the Move chapter open, the start button says lesson 1, and Next from Move 2 of 3 jumps to Start 5 of 5 (js/tutorials.js: GROUPS :226, "N of M" :331, the bar :528). Start begins the open chapter's first lesson. Next walks the open chapter, then moves to the next chapter's first lesson, never back to Start. Test.
+      - 18 (Both) a project with no sound still offers Sound and exports sound with no warning. The card already warns in amber for a one-layer export (js/export-card.js:362). When nothing has sound (no audio clips, no video with a sound track), the Sound kind greys with "No sound in this project", and a video export's summary says the same in amber. Test.
+      - 19 (Phone) when the export sheet scrolls, its Close X stays (sticky, tools/look/layout/export.css:153) and covers the Smoothness tile, which #1284 said must never happen. Give the X a sticky header band in the sheet's own background, so the tiles scroll under the band and not under a floating X. Test at 390 and 440: scrolled 200 px, the X overlaps no tile.
+- [ ] **1389 — Batch 8: twenty-two new bugs from his v18.84 passes (new look Dark), no blockers** (16 Dec 2026, 16:15 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Free Motion bugs batch 8 (v18.84, new look Dark), 22 new bugs, no blockers. Some may be known.
+      1 Path button dimmed: no tooltip or message, clicks don't reach it
+      2 Monitor: Mixing list Normal group has no header
+      3 Monitor a11y: Mixing list announced as 2 modes 5 modes
+      4 Blank or spaces-only layer name accepted
+      5 Keying only X while Position is keyed leaves diamond labels out of step
+      6 a11y: playhead head is an unnamed button that quietly adds/removes a benchmark
+      7 Phone a11y: Settings sheet reading order doesn't match visual order
+      8 Monitor: Shortcuts sheet says marker where app says Benchmark
+      9 Speed box too narrow: 1000x shows as 10000 %
+      10 1000x speed badge spills out of clip, ruler loses its marks
+      11 Speed easing with no keys: Loop does nothing, tabs don't respond, still says tap diamond
+      12 Lesson 8 Speed text out of date
+      13 Invalid hex (zzz, 12) + Enter: colour unchanged but adds empty undo step, wipes Redo, adds #ffffff to Recent
+      14 Text swatches disagree: black #14110d uppercase in Customise Text, #000000 lowercase in Colouring & Media
+      15 Copy selected gives no feedback; Duplicate, Paste look, Reset Speed do
+      16 Paste look on Text greys Speed (Nothing here moves or plays) though Speed changes a Text's length
+      17 Medium: locked layer still shows scale/rotate handles, Delete live, side cards edit it (Width 929.4 to 600); lock only stops canvas/timeline drag
+      18 Clip options menu mixes Title Case and sentence case; Media Info on Text only says clip 5.00s @ 60fps
+      19 a11y: layer Hide/Show eye isn't a button, keyboard can't reach it
+      20 Medium: spaces-only project name saved; Home shows nameless row, panel heading and More actions for label empty
+      21 a11y: timecode readout named only by the time, nothing says tap plays/pauses
+      22 a11y: v18.84 force-update chip click only, keyboard can't reach it
+      All Both unless marked. Left out as repeats: Tutorials/Elements date chips, playback speed limits, Clipping Mask on only layer.
+
+      **Logger's plan (not his words):** checked against REQUESTS.md (to #1387), batch 7 (the block before this one) and main's code at v18.85. Ten clauses tie to known items (one already built) and twelve are new. The fixes are decided here, and none needs pictures first. Verify at 380/390 and 1280, Dark and Light where it shows. The six a11y clauses (3, 6, 7, 19, 21, 22) share one test shape: Tab reaches the control, Enter or Space presses it, and its accessible name says what it does.
+
+      Ties (build each inside the item named):
+      - 1 → #1385 c5 (E1, the dimmed path buttons, js/motion-path.js:237 Smooth path, :242 Straighten) with batch 7's #20 rule (a greyed control says why). A dimmed path button stays hoverable and focusable (aria-disabled, not pointer-events: none). Its title says why ("Smooth path needs 3 points", "Straighten needs a curved path"), and a press says the same in a toast.
+      - 4 → #1384 c24 (a blank layer name): already logged. 20 joins it, with the same rule for projects. A name field trims; a blank or spaces-only name is never saved, and on blur or Enter the field returns to the last name. The project name fields are js/app.js:9872, :9885 and js/mobile.js:830 (writes on 'input'), plus FM.history renameProject (js/history.js:304). Home shows "Untitled project" for a blank name already saved, so its row, the panel heading and "More actions for …" are never empty. Test both at 390 and 1280.
+      - 9 → #1384 c25 (the Speed box too narrow): already logged, same words.
+      - 11 → #1385 c5 (E1) for Speed's easing. With no speed keyframes, the easing kinds, the tabs and Loop are dimmed and do nothing, and the hint says how to make the first speed keyframe; the other cards' hint is "Add a keyframe (◆) first…" (js/inspector.js:549, :893). Test: no undo step from any dimmed press.
+      - 13 → batch 7's #11 (commit only a real change). The colour field's hex (js/inspector.js:970) applies normHex (:958) on Enter (:978), so "zzz" or "12" becomes a colour write, an undo step, Redo wiped, and #ffffff pushed by addRecentColor (:959). Text that is not 3 or 6 hex digits changes nothing: the field returns to the current value and says "Not a colour: try #FF5A36". No write, no undo step, no Recent. Test: Redo survives "zzz" + Enter.
+      - 14 → #1384 c11 (Customise Text's colour value, the same row). Customise Text's black is #14110d (js/text-edit.js:988 TX2_SW) while Colouring & Media's is #000000 (js/inspector.js:6510 FILL_SWATCHES). The case differs too: text-edit.js:1304 writes upper case, and the hex field writes lower case. The logger's call: a "black" swatch writes #000000 everywhere (a content colour, not the theme's ink), and every hex reads in upper case. Test: the same text black from both places gives the same value and the same writing.
+      - 15 → batch 7's #10 (Copy says nothing, FM.copySelection js/app.js:5504): the same fix, once. Duplicate, Paste look and Reset Speed already say something.
+      - 17 → #1387 LK1 + batch 7's #8 (one lock rule), widened by his words: lock stops every way of changing the layer, not only the canvas and timeline drags. The canvas draws no scale/rotate handles. FM.deleteSelected (js/app.js:4485) has no lock check; it refuses with "Layer is locked: unlock it first". The inspector's cards for a locked layer are read-only (Width 929.4 stays 929.4), with "Locked" and an Unlock button at the card's top. Test each route: the handles, Delete, a card's box, the menu's Flip/Fit/Reset.
+      - 18 → #1384 c7 (the layer ⋯ menu's Title Case; Media Info only on media): ALREADY BUILT in the bugs1380 lane (v18.86, per the builder at 15:1x). The logger checks it in that lane's pictures.
+
+      New:
+      - 2 (Monitor) the Mixing list's Normal family has no head. A family of one mode gets an empty head (js/inspector.js:87-89, `el('span', 'blend-gl', single ? '' : name)`; 'Basic' holds only Normal, :8954). Every family gets its head, "Basic" included ("1 mode"). Test at 1280: every family in the list has a named head.
+      - 3 (Monitor a11y) the Mixing list reads "2 modes 5 modes". The count is CSS content (tools/look/layout/inspector.css:528, :549, `content: attr(data-n)`), which a screen reader reads as text. Give the count empty alt text (`content: attr(data-n) / ""`), and each family role="group" named by its family ("Darken, 5 modes"). Test: the accessibility tree names each family once.
+      - 5 (Both) keying only X while Position is keyed leaves the diamonds' labels out of step. Each row's diamond (js/inspector.js:6560-6561, :6630-6631, `on` / `here`) is worked out per row, so Position's own diamond and its X and Y disagree at a time where only X has a key. Reproduce first: key Position at 0 s, go to 1 s, key only X, then read every diamond and label. Rule: each axis shows its own key, and Position's diamond shows "here" only when both have one (half-filled when one does). Test that state.
+      - 6 (Both a11y) the playhead's head is an unnamed button whose press quietly adds or removes a benchmark (js/timeline.js:1608 click, :1671 pointerup). Name it by its state: "Add a benchmark at 0:03" / "Remove the benchmark at 0:03". A press says "Benchmark added" / "Benchmark removed" in a toast, as the M key's adding does. Test: Tab, then Enter, adds one and says so.
+      - 7 (Phone a11y) the Settings sheet's reading order differs from what is seen. The cog sheet reorders its blocks with CSS order (tools/look/layout/cog.css:24-26, `order: 1/2/3 !important` on .export-card, the groups and #cv-friends), so a screen reader and Tab follow the old order. Move the blocks themselves into the order drawn (once, when the sheet is built under the look) and drop the CSS order. Test at 390: Tab order equals top-to-bottom order.
+      - 8 (Monitor) the Shortcuts sheet says marker where the app says benchmark: js/shortcuts.js:40 'Add a timeline marker at the playhead' → 'Add a benchmark at the playhead', and any other line that means a benchmark. (:38's "add marker" is the Add menu's, not a benchmark: leave it.)
+      - 10 (Both) at 1000× the clip's speed badge spills out of the clip and a ruler loses its marks. The badge is .clip-speed (js/timeline.js:2275-2278). It stays inside its clip: it shortens to the number alone, then the icon alone, then hides (the speed stays in the clip's title). Reproduce the ruler first: it is either the timeline's ruler with a project a few frames long, or the Speed tape at its top end. Rule: marks never vanish; below a second the ruler counts frames. Test at 380 and 1280 with a 5 s clip at 100000 %.
+      - 12 (Both) Lesson 8's Speed text is out of date (tutorials/08-speed-up-or-slow-down.md). Walk the lesson against v18.85's Speed card at 390 and 1280, and rewrite every step that no longer matches: the dial's number and tap-to-type, the range, the clip's speed badge, speed keyframes and easing. Check tutorials/index.json's line for it too.
+      - 16 (Both) Paste look on a Text greys Speed with "Nothing here moves or plays" (js/inspector.js:5549, `!playsFootage(target) && !movesItself(target)`), yet Speed changes a Text's length. Speed stays live for every clip, since each has a length. The reason shows only where speed truly changes nothing. Test: Paste look from a 2× clip onto a Text halves its length.
+      - 19 (Both a11y) the layer's Hide/Show eye is not a button (js/timeline.js:1529, `eye.className = 'th-eye'`), so the keyboard cannot reach it. Make it a <button> with aria-pressed and the name "Hide <layer>" / "Show <layer>". Test: Tab, then Space, hides the layer.
+      - 21 (Both a11y) the timecode readout (index.html:2467, #time-readout, role=button) is named only by the time; its title ("Tap: play / pause · double-click: type a time · hold: …") is not read. Keep the time as its name and add aria-describedby pointing to a hidden line with the same words, so it reads "00:00:05, button, tap to play or pause…". Test the accessibility tree.
+      - 22 (Both a11y) the version chip's force-update (.ver and #ver-m, index.html:3355-3358, 'Tap to force-update to the very latest build') answers only a click. Give it role="button", tabindex 0, Enter/Space, and a name such as "v18.85: update to the latest build". Test: Tab, then Enter, starts the same update.
+- [ ] **1390 — A stack of a dozen moving effects makes its plates again in every frame (hunt LOW #1390)** (17 Dec 2026, 00:5x AWST, the loop: found by mem1’s #1095 test and measured; NOT his words)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      What happens: every canvas effect (Wiggle, Shake, Swing, Spin, Pulse, Drift, Orbit, Tiles, Round Corners…) draws the layer, with the effects before it, onto two plates kept for its depth in the stack (js/compositor.js drawCanvasEffect, _cfPool). A moving effect pads its plate (42 px each side at its defaults), and with a dozen of them in one stack each depth’s plates are used at two sizes in every frame, the padded one and the frame’s, so they are made again in every frame. Measured on a second identical draw at 322x486: 54 canvas widths set for twelve Wiggles (44 of them those plates, 10 the shared box-scan canvas, alphaBBoxFast’s _bbScan), 0 for one, two or three Wiggles, 0 for twelve Round Corners.
+      Why it is LOW: only a stack of many moving effects pays it. Each re-make throws a plate’s pixels away (about 0.9 MB at 406x570) and allocates them again, so a phone pays it in every frame of that layer.
+      A fix to weigh: keep a pair of plates per depth for each size it is used at (or key the pool by size), and the box-scan canvas likewise, so a stack that alternates sizes reuses both. Measure first from how many moving effects the churn starts (between four and twelve), and what a frame costs with and without it on his phone’s tier.
+      mem1’s #1095 test stacks twelve Round Corners because of this (its CONTROL refused twelve Wiggles, rightly).
+- [ ] **1391 — #1304 follow-up: about two dozen words the app shows still hold an em or en dash, mostly toasts and tooltips that #1304’s check never opens (hunt MEDIUM #1391)** (17 Dec 2026, 02:0x AWST, the logger’s scan while it checked spare1’s pictures; NOT his words, but his rule 16)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      Found when spare1 (#1233) added a new line, Storage full — autosave paused, copied from an older toast; spare1 now says Storage full: autosave paused. The logger’s scan of js/*.js found 64 string literals with an em or en dash, 28 of them on lines that look shown. At hunt4 (407ce7f36) they include: app.js 1209 (the line after Extract audio), 3793 (Project set to …), 5838, 5857 and 5876 (Media was not replaced …); collab-ui.js 3874, 3876, 4262, 4290, 4291; graph-editor.js 572, 583; inspector.js 887, 893; spine-edit.js 3116, 3253; spine-words.js 57, 85, 366; compositor.js 1493, 29148; storage.js 264 (the older Storage full toast).
+      Plan: reword each the way #1304 did (a colon, a full stop or two sentences, in his plain voice), and add a source test: no em or en dash in a string literal of js/*.js outside comments, with a short allow-list for the AI model prompts (js/ai-chat.js, js/ai-manifest.js), which he is never shown. The test must fail on today’s code. Keep #1304’s own exceptions, checking each: the exporter’s own warnings (#1294), a line the Simple editor wrote (a Simple window), and the line after Extract audio, which the check of the Full editor reads word for word (#1173). After the v18.85 batch.
