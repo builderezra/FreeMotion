@@ -185,6 +185,29 @@ window.FM = window.FM || {};
     }
     return null;
   }
+  /* #1296: ONE STRING MAY BE LONGER THAN STRING_LEAF: a fill picture the app made (js/inspector.js pickFillImage), a 1024 px JPEG as a data
+     address of 250 000 to 400 000 characters, written as a layer's `fillImage` or inside a layer that travels whole. Taken for a long word it
+     was refused here: in a live session the owner's own picture went off the owner's screen again, and a guest's whole change came back.
+     Which strings are such a picture is js/storage.js's rule (_safeFillImage: four still formats, base64, nothing after it), asked and not
+     copied; where that is not loaded every long string is refused, as before. Its length is held to OP_VALUE_BYTES like any other value's
+     (validOp, below). A guest asks validOp of what the host sends (js/collab-session.js checkIn), so both ends let the same picture through. */
+  function badOpValue(op) {
+    const v = op.v, p = op.p, pic = FM.storage && FM.storage._safeFillImage;
+    const ofLayer = op.o === 's' && p[0] === 'L';
+    if (typeof pic === 'function') {
+      if (ofLayer && p.length === 3 && p[2] === 'fillImage' && pic(v)) return null;
+      if ((op.o === 'li' || (ofLayer && p.length === 2)) && isPlainObject(v) && hasOwn(v, 'fillImage') && pic(v.fillImage)) {
+        const ks = Object.keys(v);
+        for (let i = 0; i < ks.length; i++) {
+          if (ks[i] === '__proto__') return 'proto';
+          const e = (ks[i] === 'fillImage') ? null : badValue(v[ks[i]], 1);
+          if (e) return e;
+        }
+        return null;
+      }
+    }
+    return badValue(v, 0);
+  }
   function validOp(op) {
     if (!op || typeof op !== 'object') return 'shape';
     const need = C.OP_GRAMMAR[op.o];
@@ -204,6 +227,9 @@ window.FM = window.FM || {};
          in the app is ambiguous after that (which of the two does `parent` mean?). Nothing the diff
          emits is ever a bare root, so refusing them costs nothing and closes the hole. */
       if (op.p.length < 2) return 'root';
+      /* #1296 (L85): §5.1's pointers (what template or element this project is a draft of, where its Back leads) are each device's own and no
+         diff names one. Set by a message, the open project was taken for a draft, and a draft is saved over the template it came from. */
+      if (op.p[0] === 'P' && (C.DENY || []).indexOf(op.p[1]) >= 0) return 'path';
       /* ⚠️ …AND THE BARE ROOT WAS NOT THE ONLY WAY IN. `s{p:['L',<id>]}` is one segment deeper and does
          the same damage from the other end: `v:{id:'B'}` renames a layer to an id another layer already
          has, and `v:{name:'x'}` deletes its `id` outright (patchObject drops what `v` omits), which
@@ -218,9 +244,9 @@ window.FM = window.FM || {};
       if ((op.o === 'ar' || op.o === 'am') && !P.isKeyedSeg(op.p[op.p.length - 1])) return 'path';
     }
     if (hasOwn(op, 'v')) {
-      const e = badValue(op.v, 0);
+      const e = badOpValue(op);
       if (e) return 'value:' + e;
-      if (canon(op.v).length > LIM.OP_VALUE_BYTES) return 'value:size';
+      if (P.rawSize(op.v) > LIM.OP_VALUE_BYTES) return 'value:size';
     }
     return null;
   }
@@ -237,7 +263,7 @@ window.FM = window.FM || {};
     for (let i = 0; i < tx.ops.length; i++) {
       const e = validOp(tx.ops[i]);
       if (e) return 'op[' + i + ']:' + e;
-      bytes += canon(tx.ops[i]).length;
+      bytes += P.rawSize(tx.ops[i]);
       if (bytes > LIM.TX_BYTES) return 'bytes';
     }
     return null;

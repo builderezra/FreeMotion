@@ -38,6 +38,8 @@ SHIPPED=0
 _WHY=""            # a refusal may be the repo working as INTENDED (see the docs-only batch gate) — say which
 _verdict() {
   _rc=$?
+  # the phone pass that runs beside the desktop one is a child of this ship: it ends with it (its driver closes its browser on TERM)
+  [ -n "${_PHONE_PID:-}" ] && kill "$_PHONE_PID" 2>/dev/null
   # only OUR lock: a refusal must never delete the lock of a ship that is still running (see the guard below)
   [ "$(ship_lock_pid .ship-in-progress)" = "$$" ] && rm -f .ship-in-progress
   { if [ "${SHIPPED:-0}" = 1 ]; then printf 'PUSHED %s\n' "$(git rev-parse --short HEAD 2>/dev/null)"
@@ -1002,25 +1004,35 @@ _PROVE_HASH="$(ship_tree_hash)"   # checked again just before `git add -A` (B6)
 # control to Snow & Rain and found that out after a whole 65-minute desktop pass. The test takes seconds, so it runs HERE, before
 # the proof and both passes, on every ship. Its message carries the measured number, but that number is taken at the CURRENT
 # revision and the revision is part of the hash: bump SCHEMA_REV first, then run this one test again for the number to paste.
-echo "→ the sync schema fingerprint (921 S1, seconds)…"
+# …AND WITH IT EVERY TEST THAT ONLY READS TEXT (#1230): 497 refused v18.19 at the end of a 61-minute desktop pass over a name in
+# tests.js. tools/_texttests.py lists them from the tests themselves; they still run in both passes, this only asks sooner.
+echo "→ the sync schema fingerprint (921 S1) and the tests that only read text, in one short run…"
 mkdir -p .claude/ship
 _SQ='921 S1 the schema fingerprint gate'
-printf '%s\n' "$_SQ" > .claude/ship/schema-title.txt
+python3 tools/_texttests.py > .claude/ship/text-titles.txt || { echo "❌ the tests that only read text could not be listed (tools/_texttests.py) — not committing, not pushing"; exit 1; }
+{ printf '%s\n' "$_SQ"; cat .claude/ship/text-titles.txt; } > .claude/ship/schema-title.txt
 _SPORT="$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1])')"
 ( exec tools/serve.sh "$_SPORT" ) >/dev/null 2>&1 & _SSRV=$!
 for _ in $(seq 1 20); do curl -s -o /dev/null "http://127.0.0.1:$_SPORT/tests/run.html" && break; sleep 0.5; done
-python3 tests/_cdp.py --port "$_SPORT" --width 1280 --names --timeout 300 --url "http://localhost:$_SPORT/tests/run.html?only=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1],safe=""))' "$_SQ")" > .claude/ship/schema-slice.out 2>&1
+python3 tests/_cdp.py --port "$_SPORT" --width 1280 --names --timeout 300 --url "http://localhost:$_SPORT/tests/run.html?only=$(python3 -c 'import sys,urllib.parse;print(urllib.parse.quote(open(sys.argv[1],encoding="utf-8").read().strip(),safe=""))' .claude/ship/schema-title.txt)" > .claude/ship/schema-slice.out 2>&1
 python3 tools/_spotjudge.py .claude/ship/schema-slice.out .claude/ship/schema-title.txt > .claude/ship/schema-slice.v
 kill "$_SSRV" 2>/dev/null
-if grep -q '^FAIL' .claude/ship/schema-slice.v; then
+_SV="$(awk -F'\t' -v t="$_SQ" '$2 == t' .claude/ship/schema-slice.v)"          # the fingerprint's own verdict
+_TV="$(awk -F'\t' -v t="$_SQ" '$2 != t && $1 == "FAIL"' .claude/ship/schema-slice.v)"   # the red ones of the rest
+if [ -n "$_TV" ]; then
+  echo "❌ A TEST THAT ONLY READS THE APP'S TEXT IS RED — not committing, not pushing (both passes would have said so in an hour):"
+  awk -F'\t' '{ print "   " substr($2, 1, 110) " — " substr($3, 1, 300) }' <<<"$_TV"
+fi
+if grep -q '^FAIL' <<<"$_SV"; then
   echo "❌ THE SYNC SCHEMA MOVED — not committing, not pushing:"
-  grep '^FAIL' .claude/ship/schema-slice.v | cut -f3 | cut -c1-300 | sed 's/^/   /'
+  cut -f3 <<<"$_SV" | cut -c1-300 | sed 's/^/   /'
   echo "   An effect's parameters, a sanitiser or the op grammar changed. Bump FM.collab.SCHEMA_REV in js/collab-core.js FIRST, then run"
   echo "   only this test again: the number it prints AT THE NEW REVISION is the SCHEMA_FP to paste (and bump collab-core.js's ?v=)."
   exit 1
 fi
-grep -q '^PASS' .claude/ship/schema-slice.v || { echo "❌ the schema fingerprint gate did not run ($(head -c 200 .claude/ship/schema-slice.v)) — not committing, not pushing"; exit 1; }
-echo "   ✅ the sync schema is the pinned one"
+[ -z "$_TV" ] || exit 1
+grep -q '^PASS' <<<"$_SV" || { echo "❌ the schema fingerprint gate did not run ($(head -c 200 .claude/ship/schema-slice.v)) — not committing, not pushing"; exit 1; }
+echo "   ✅ the sync schema is the pinned one, and $(grep -c '^PASS' .claude/ship/schema-slice.v) short tests passed"
 ship_phase prove
 echo "→ proving the release (its changed tests must fail without the fix)…"
 mkdir -p .claude/ship
@@ -1083,7 +1095,8 @@ _whyslow() {
 # read in the wrong place, a budget that says "unknown"); "FAILS ALONE" says look at the test or the code first. v17.26
 # took 13 ships, and every one of its reds had to be re-run by hand to learn which of the two it was.
 alone_diag() {   # $1 = the pass's saved driver output, $2 = width
-  local t q out v n=0
+  local t q out v n=0 beside=""
+  [ -n "${_PHONE_BESIDE:-}" ] && beside=", or on the load of the pass that ran beside it (FM_SHIP_ONE_BY_ONE=1 runs the two one after the other)"
   mapfile -t _RED < <(python3 tools/_redtitles.py "$1" 6 2>/dev/null)
   [ "${#_RED[@]}" -gt 0 ] || return 0
   echo "   ── each red test run ALONE at ${2}px (diagnosis only — the release is refused either way):"
@@ -1097,11 +1110,73 @@ alone_diag() {   # $1 = the pass's saved driver output, $2 = width
       v="$(python3 tools/_spotjudge.py ".claude/ship/alone-$n.out" ".claude/ship/alone-$n.t" | head -1)"
     fi
     case "$v" in
-      PASS*)  echo "      PASSES ALONE  ${t:0:110}   ← depends on what ran before it" ;;
+      PASS*)  echo "      PASSES ALONE  ${t:0:110}   ← depends on what ran before it$beside" ;;
       FAIL*)  echo "      FAILS ALONE   ${t:0:110}   ← $(cut -f3 <<<"$v" | cut -c1-140)" ;;
       *)      echo "      ? alone       ${t:0:110}   ($(cut -f3 <<<"$v" | cut -c1-120))" ;;
     esac
   done
+}
+# THE PHONE PASS'S VERDICT, read from .claude/ship/suite-phone.out: after it ran beside the desktop pass, or after it ran by itself (the
+# phone section below). Anything but a full green pass ends the ship here.
+phone_verdict() {
+  POUT="$(cat .claude/ship/suite-phone.out 2>/dev/null)"
+  PSUM="$(printf '%s' "$POUT" | grep -o '"summary": "[^"]*"' | head -1)"
+  if grep -q 'did not finish within' <<<"$POUT"; then
+    echo "⏱  THE PHONE PASS RAN OUT OF TIME after ${SUITE_TIMEOUT}s — it did NOT fail. Nothing committed or pushed."
+    printf '%s' "$POUT" | grep -o '"lastTest": "[^"]*"' | head -1
+    _whyslow
+    exit 1
+  fi
+  if grep -q '"error": "STALLED' <<<"$POUT"; then
+    echo "⏸  THE PHONE PASS STALLED — it did NOT fail. Nothing is committed or pushed. The driver said:"
+    printf '%s' "$POUT" | grep -oE '"(error|lastTest)": "[^"]*"' | head -2 | sed 's/^/   /'
+    _whyslow
+    exit 1
+  fi
+  if ! grep -q '"ok": true' <<<"$POUT" && ! grep -q 'FAIL' <<<"$POUT"; then
+    if [ -n "$PSUM" ]; then
+      echo "⚠️  THE PHONE PASS RAN BUT ENDED WITHOUT A VERDICT — no test failed. Nothing is committed or pushed. The runner said:"
+      echo "   $PSUM"
+    else
+      echo "⚠️  THE PHONE PASS DID NOT RUN — no test failed. Nothing is committed or pushed."
+      printf '%s' "$POUT" | grep -o '"error": "[^"]*"' | head -1
+    fi
+    echo "   The driver's full answer: .claude/ship/suite-phone.out"
+    exit 1
+  fi
+  if ! grep -q '"ok": true' <<<"$POUT"; then
+    echo "❌ SUITE IS RED AT PHONE WIDTH — not committing, not pushing."
+    if [ -z "${_DESK_RED:-}" ]; then
+      echo "   It is GREEN at 1280px, so this is a layout that only breaks on a phone — which is the"
+      echo "   one shape of bug this app can least afford, and exactly how queue 431 shipped."
+    fi
+    printf '%s' "$POUT" | _fails
+    leaks_report "$POUT" phone   # what earlier tests left changed (report only; tools/_testfloor.sh)
+    alone_diag .claude/ship/suite-phone.out 380
+    exit 1
+  fi
+  test_floor_check "$POUT" || { echo "   Not committing, not pushing."; exit 1; }
+  notrun_report "$POUT" phone || { _WHY="a test is NOT RUN HERE on the Mac"; exit 1; }
+  _PHONE_SEEN=1   # read, and green: the phone section asks for it, so no release gets past that section without this line
+}
+# ── BOTH WIDTHS AT ONCE (14 Dec) ─────────────────────────────────────────────────────────────────────────────────────────────
+# A release took about six hours on this laptop, and more than two of them were the phone pass waiting for the desktop pass to end.
+# Neither asks anything of the other, so where there is room for two browsers they run side by side. WHAT MUST BE GREEN DOES NOT
+# CHANGE: every test, at both widths, in one pass each, the same verdicts below; the other pass's load can turn a test red, never
+# green. A desktop red no longer hides the phone's: both lists are printed. The finger tests, a speed test that a pass called this
+# machine too slow for, and each red test alone still run by themselves, after both passes are over. A test that times the machine
+# inside a pass (921 S8's throttle) is timed beside the other pass now: that can cost a red, and the PASSES ALONE line says so.
+# One after the other, as before: on the Mac, under 8 cores, with less than 4500 MB free, or with FM_SHIP_ONE_BY_ONE=1 (when a red
+# passes alone and the cause is the other pass's load).
+both_widths_why_not() {   # prints why the two passes run one after the other; prints nothing when they run side by side
+  local c m
+  [ "${FM_SHIP_ONE_BY_ONE:-}" = 1 ] && { echo "FM_SHIP_ONE_BY_ONE=1"; return 0; }
+  [ "$(fm_os)" = Darwin ] && { echo "this is the Mac"; return 0; }
+  c="$(fm_ncpu 2>/dev/null)" || c=0
+  [ "${c:-0}" -ge 8 ] || { echo "${c:-0} cores, two browsers want 8"; return 0; }
+  m="$(fm_mem_available_mb 2>/dev/null)" || m=0
+  [ "${m:-0}" -ge 4500 ] || { echo "${m:-0} MB of memory free, two browsers want 4500"; return 0; }
+  return 0
 }
 
 if [ "$_last_suite" -gt 0 ]; then echo "→ running the suite (the last green pass took $(( _last_suite / 60 )) minutes; cap ${SUITE_TIMEOUT}s)…"
@@ -1111,11 +1186,31 @@ _suite_t0=$SECONDS
 # --progress: a pass that runs out of time leaves WHERE its time went (7 Oct: v17.24 stopped at test 765 of 2286 and the log
 # could not say whether the page froze or crawled). .claude/ship/ is gitignored.
 mkdir -p .claude/ship
+PHONE_RELEVANT="$(git diff --cached --name-only; git diff --name-only)"   # the phone section below says what this decides
+_PHONE_PID=""      # the phone pass's driver while it runs beside the desktop pass (the EXIT handler at the top ends it)
+_PHONE_BESIDE=""   # 1 = it ran beside the desktop pass, so the phone section below does not run it again
+if grep -qE '^(styles\.css|index\.html|js/)' <<<"$PHONE_RELEVANT"; then
+  _BW="$(both_widths_why_not)"
+  if [ -z "$_BW" ]; then
+    echo "→ …and at PHONE width (380px) beside it, in a browser of its own"
+    rm -f .claude/ship/suite-phone.out
+    # five seconds behind: a driver reaps stray browsers as it starts unless another driver is alive, and this one must find one
+    ( sleep 5; exec python3 tests/_cdp.py --port 8777 --width 380 --timeout $SUITE_TIMEOUT --progress .claude/ship/progress-phone.json ) > .claude/ship/suite-phone.out 2>&1 &
+    _PHONE_PID=$!; _PHONE_BESIDE=1
+  else echo "· the phone pass runs after the desktop pass, not beside it: $_BW"; fi
+fi
 OUT="$(python3 tests/_cdp.py --port 8777 --timeout $SUITE_TIMEOUT --progress .claude/ship/progress-desktop.json 2>&1)"
 _suite_secs=$(( SECONDS - _suite_t0 ))
 # KEPT, NOT THROWN AWAY (7 Oct, the first laptop ship): a pass that ended neither green nor red left nothing to read — the
 # driver's whole answer lived in this variable and died with the script, after 42 minutes of suite. .claude/ is gitignored.
 printf '%s\n' "$OUT" > .claude/ship/suite-desktop.out 2>/dev/null
+# Nothing below may share the machine with a suite (a red test alone, a finger, a speed test), so both passes end first. A desktop
+# pass that gave no verdict (a stall, the cap, no browser) refuses at once: the phone pass is ended, not waited for.
+if [ -n "$_PHONE_PID" ]; then
+  if ! grep -qE '"ok": true|FAIL' <<<"$OUT"; then kill "$_PHONE_PID" 2>/dev/null
+  elif kill -0 "$_PHONE_PID" 2>/dev/null; then echo "· the desktop pass is over (${_suite_secs}s); waiting for the phone pass beside it…"; fi
+  wait "$_PHONE_PID"; _PHONE_PID=""
+fi
 SUM="$(printf '%s' "$OUT" | grep -o '"summary": "[^"]*"' | head -1)"
 if grep -q 'did not finish within' <<<"$OUT"; then
   echo "⏱  THE SUITE RAN OUT OF TIME after ${SUITE_TIMEOUT}s — it did NOT fail. Nothing is committed or pushed."
@@ -1143,6 +1238,10 @@ if ! grep -q '"ok": true' <<<"$OUT"; then
     printf '%s' "$OUT" | _fails
     leaks_report "$OUT" desktop   # what earlier tests left changed (report only; tools/_testfloor.sh) — a red deep in a run is often one
     alone_diag .claude/ship/suite-desktop.out 1280
+    if [ -n "$_PHONE_BESIDE" ]; then
+      echo "   ── and the phone pass that ran beside it:"
+      ( _DESK_RED=1; phone_verdict && echo "✅ green at 380px: $PSUM" )
+    fi
   elif [ -n "$SUM" ]; then
     # …and a run that FINISHED with the runner's own Error summary (the app frame reloaded, the page navigated, the run
     # itself threw) is not "did not run": it ran to the end and said why it stopped. That summary is the answer — print it.
@@ -1168,6 +1267,7 @@ echo "✅ $SUM  (${_suite_secs}s)  $(printf "%s" "$OUT" | grep -o "\"browser\": 
 # PC SPEED BESIDE PHONE SPEED (#1098 clause 2): one line per metric the speed tests recorded — reported, never refused
 python3 tools/perf_report.py .claude/ship/suite-desktop.out "desktop pass"
 suite_seconds_record "$_suite_secs"   # this machine's line; the other machines' lines are kept (tools/_testfloor.sh)
+[ -z "$_PHONE_BESIDE" ] || phone_verdict   # it ran beside this one: a red one refuses now, before the finger tests
 
 # ── REAL FINGERS ON LINUX, ONE BROWSER EACH (7 Oct, #1097) ─────────────────────────────────────────────────────────────────
 # Off the Mac a full pass cannot give its ~90 real-finger tests the phone's media state: the first touch-emulation OFF takes the
@@ -1282,55 +1382,22 @@ NOTRUN_ALL="$NOTRUN_PASS"
 # paying five minutes to prove that on every one of them is how a gate gets switched off. Deliberately
 # NOT an allowlist of "UI files": such a list is right the day it is written and stale by the next
 # module, which is the failure mode this file exists to remove.
-PHONE_RELEVANT="$(git diff --cached --name-only; git diff --name-only)"
+# (PHONE_RELEVANT is read once, where the desktop pass starts: the phone pass usually runs beside it.)
 if grep -qE '^(styles\.css|index\.html|js/)' <<<"$PHONE_RELEVANT"; then
   ship_phase phone
-  # THE PHONE PASS WAITS FOR A SETTLED MACHINE, THEN GOES AHEAD REGARDLESS (8 Oct — RULES-AUDIT B6): up to 20 minutes for the
-  # 1-minute load to fall under the bar (fm_load_bar), printing what is busy — never a refusal after a green desktop pass.
-  _lw=0
-  while [ "$_lw" -lt 1200 ] && _L1="$(fm_load1)" && _LB="$(fm_load_bar)" && awk -v l="$_L1" -v b="$_LB" 'BEGIN{exit !(l > b)}'; do
-    if [ "$_lw" = 0 ]; then echo "· load $_L1 is over $_LB before the phone pass — waiting up to 20 minutes for it to fall, then going ahead regardless:"; _whyslow; fi
-    sleep 30; _lw=$((_lw + 30))
-  done
-  [ "$_lw" -gt 0 ] && echo "· waited ${_lw}s for the load (now $(fm_load1 2>/dev/null || echo ?))"
-  echo "→ running the suite again at PHONE width (380px)…"
-  POUT="$(python3 tests/_cdp.py --port 8777 --width 380 --timeout $SUITE_TIMEOUT --progress .claude/ship/progress-phone.json 2>&1)"
-  printf '%s\n' "$POUT" > .claude/ship/suite-phone.out 2>/dev/null   # kept, as the desktop pass's is
-  PSUM="$(printf '%s' "$POUT" | grep -o '"summary": "[^"]*"' | head -1)"
-  if grep -q 'did not finish within' <<<"$POUT"; then
-    echo "⏱  THE PHONE PASS RAN OUT OF TIME after ${SUITE_TIMEOUT}s — it did NOT fail. Nothing committed or pushed."
-    printf '%s' "$POUT" | grep -o '"lastTest": "[^"]*"' | head -1
-    _whyslow
-    exit 1
+  if [ -z "$_PHONE_BESIDE" ]; then
+    # THE PHONE PASS WAITS FOR A SETTLED MACHINE, THEN GOES AHEAD REGARDLESS (8 Oct — RULES-AUDIT B6): up to 20 minutes for the
+    # 1-minute load to fall under the bar (fm_load_bar), printing what is busy — never a refusal after a green desktop pass.
+    _lw=0
+    while [ "$_lw" -lt 1200 ] && _L1="$(fm_load1)" && _LB="$(fm_load_bar)" && awk -v l="$_L1" -v b="$_LB" 'BEGIN{exit !(l > b)}'; do
+      if [ "$_lw" = 0 ]; then echo "· load $_L1 is over $_LB before the phone pass — waiting up to 20 minutes for it to fall, then going ahead regardless:"; _whyslow; fi
+      sleep 30; _lw=$((_lw + 30))
+    done
+    [ "$_lw" -gt 0 ] && echo "· waited ${_lw}s for the load (now $(fm_load1 2>/dev/null || echo ?))"
+    echo "→ running the suite again at PHONE width (380px)…"
+    python3 tests/_cdp.py --port 8777 --width 380 --timeout $SUITE_TIMEOUT --progress .claude/ship/progress-phone.json > .claude/ship/suite-phone.out 2>&1
   fi
-  if grep -q '"error": "STALLED' <<<"$POUT"; then
-    echo "⏸  THE PHONE PASS STALLED — it did NOT fail. Nothing is committed or pushed. The driver said:"
-    printf '%s' "$POUT" | grep -oE '"(error|lastTest)": "[^"]*"' | head -2 | sed 's/^/   /'
-    _whyslow
-    exit 1
-  fi
-  if ! grep -q '"ok": true' <<<"$POUT" && ! grep -q 'FAIL' <<<"$POUT"; then
-    if [ -n "$PSUM" ]; then
-      echo "⚠️  THE PHONE PASS RAN BUT ENDED WITHOUT A VERDICT — no test failed. Nothing is committed or pushed. The runner said:"
-      echo "   $PSUM"
-    else
-      echo "⚠️  THE PHONE PASS DID NOT RUN — no test failed. Nothing is committed or pushed."
-      printf '%s' "$POUT" | grep -o '"error": "[^"]*"' | head -1
-    fi
-    echo "   The driver's full answer: .claude/ship/suite-phone.out"
-    exit 1
-  fi
-  if ! grep -q '"ok": true' <<<"$POUT"; then
-    echo "❌ SUITE IS RED AT PHONE WIDTH — not committing, not pushing."
-    echo "   It is GREEN at 1280px, so this is a layout that only breaks on a phone — which is the"
-    echo "   one shape of bug this app can least afford, and exactly how queue 431 shipped."
-    printf '%s' "$POUT" | _fails
-    leaks_report "$POUT" phone   # what earlier tests left changed (report only; tools/_testfloor.sh)
-    alone_diag .claude/ship/suite-phone.out 380
-    exit 1
-  fi
-  test_floor_check "$POUT" || { echo "   Not committing, not pushing."; exit 1; }
-  notrun_report "$POUT" phone || { _WHY="a test is NOT RUN HERE on the Mac"; exit 1; }
+  [ "${_PHONE_SEEN:-}" = 1 ] || phone_verdict
   touch_pass 380 .claude/ship/suite-phone.out phone .claude/ship/touch-desktop.json || { _WHY="${_FW_WHY:-a real-finger test was red at 380px}"; exit 1; }
   slow_pass 380 phone || { _WHY="a speed test was red at 380px"; exit 1; }
   win_pass 380 phone || { _WHY="an AAC test was red in Windows Chrome at 380px"; exit 1; }

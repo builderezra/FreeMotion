@@ -87,7 +87,10 @@ window.FM = window.FM || {};
    * snapping back the moment anything re-rendered. */
   function liveKfSubs(l) {
     const kf = l.subs.kf, t = FM.time || 0;
-    for (let i = 0; i < kf.length; i++) if (Math.abs(kf[i].t - t) < 1e-3 && Array.isArray(kf[i].v)) return kf[i].v;
+    /* #1197: ONE RULE FOR "THE KEY AT THE PLAYHEAD", half a frame, as every other property has had since queue 683. At 1 ms a key
+     * that a Speed or fps change had left off the frame grid was not found here, so the drag made a twin of it 2 ms away: the
+     * paused frame looked edited, and in playback the edit flicked on for one frame and the old outline came back. */
+    for (let i = 0; i < kf.length; i++) if (Math.abs(kf[i].t - t) < FM._halfFrame() && Array.isArray(kf[i].v)) return kf[i].v;
     return null;
   }
   function subsOf(l) {
@@ -104,7 +107,7 @@ window.FM = window.FM || {};
   function ensureKfHere(l) {
     if (!l || !l.subs || Array.isArray(l.subs) || !Array.isArray(l.subs.kf) || !l.subs.kf.length) return;
     const t = FM.time || 0, kf = l.subs.kf;
-    if (kf.some(k => Math.abs(k.t - t) < 1e-3)) return;
+    if (kf.some(k => Math.abs(k.t - t) < FM._halfFrame())) return;   // #1197: the same key liveKfSubs hands back
     const v = (FM.evalShapeSubs(l, t) || []).map(pl => pl.map(p => p.slice()));
     kf.push({ t: t, v: v, e: 'linear' }); kf.sort((a, b) => a.t - b.t);
     if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();

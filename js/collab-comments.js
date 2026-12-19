@@ -57,12 +57,12 @@ window.FM = window.FM || {};
   /* ═══ SMALL HELPERS ═══════════════════════════════════════════════════════════════════════════ */
   function el(tag, cls, text) { const d = document.createElement(tag); if (cls) d.className = cls; if (text != null) d.textContent = text; return d; }
   function btn(cls, text, fn) { const b = el('button', cls, text); b.type = 'button'; if (fn) b.addEventListener('click', fn); return b; }
-  function cleanName(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, LIM.NAME || 32); }
+  function cleanName(s) { if (FM.collab && FM.collab.ui && FM.collab.ui.cleanName) return FM.collab.ui.cleanName(s); return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, LIM.NAME || 32); }
   function cleanColor(c) { const s = String(c == null ? '' : c).toLowerCase(); return PALETTE.indexOf(s) >= 0 ? s : null; }
   function initials(name) {
     const w = cleanName(name).split(/\s+/).filter(Boolean);
     if (!w.length) return '?';
-    return ((w[0][0] || '') + (w.length > 1 ? (w[w.length - 1][0] || '') : '')).toUpperCase();
+    return ((Array.from(w[0])[0] || '') + (w.length > 1 ? (Array.from(w[w.length - 1])[0] || '') : '')).toUpperCase();
   }
   function isObj(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
   function rid(prefix) {
@@ -457,7 +457,7 @@ window.FM = window.FM || {};
     drawComposer();
     render();
     if (focusId) {
-      const t = card.querySelector('.cc-c[data-cid="' + focusId + '"]');
+      const t = Array.from(card.querySelectorAll('.cc-c')).filter(function (n) { return n.getAttribute('data-cid') === focusId; })[0];   // an id is compared, never read as a selector
       if (t) { t.classList.add('cc-focus'); try { t.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
     }
     return card;

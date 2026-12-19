@@ -164,14 +164,8 @@ window.FM = window.FM || {};
     }
   }
 
-  FM.audioPlay = {
-    // Start reversed-audio for every reversed clip, aligned to the current playhead.
-    start() {
-      this.stop();
-      const due = FM.scene.layers.filter(audible);
-      if (!due.length) return;          // nothing to play: don't spend a context on it
-      const audioCtx = ctx();
-      if (!audioCtx) return;
+  // one voice for each of these clips, aligned to the current playhead
+  function begin(audioCtx, due) {
       const when = audioCtx.currentTime;
       due.forEach(layer => {
         const m = FM.media.get(layer.id);
@@ -215,6 +209,24 @@ window.FM = window.FM || {};
           if (chain) { const i = chains.indexOf(chain); if (i >= 0) chains.splice(i, 1); try { chain.dispose(); } catch (e) {} }
         }
       });
+  }
+
+  FM.audioPlay = {
+    // Start reversed-audio for every reversed clip, aligned to the current playhead.
+    start() {
+      this.stop();
+      const due = FM.scene.layers.filter(audible);
+      if (!due.length) return;          // nothing to play: don't spend a context on it
+      const audioCtx = ctx();
+      if (!audioCtx) return;
+      begin(audioCtx, due);
+    },
+    /* #1237: Play no longer waits for the sound of a clip far along the timeline. When that has been read it gets its voice here, and the
+       ones already sounding are not touched: start() would cut them and splice new ones in. */
+    join() {
+      const due = FM.scene.layers.filter(l => audible(l) && !voices.some(v => v.layer === l));
+      const audioCtx = due.length ? ctx() : null;
+      if (audioCtx) begin(audioCtx, due);
     },
     /* #202 N2: Play keeps the reversed voices until its start wait ends, and that is a later animation frame, not the tap.
        iOS starts or resumes an AudioContext only inside a gesture (audio-fx-live.js and sfx.js rely on the same rule), so

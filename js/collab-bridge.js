@@ -356,9 +356,13 @@ window.FM = window.FM || {};
     /* §12.4: the guest's confirmed base, so a reload can work out what it still owes the host instead
        of losing it. IndexedDB rather than localStorage, because the linked project document is ALREADY
        in localStorage and a second copy of it there is what makes check 4's room calculation wrong. */
-    persistBase: function (state) {
-      const gpid = (C.session && C.session.gpid) || openPid();   // bughunt8 #2b: the copy THIS tab has open
+    persistBase: function (state, pid) {
+      const gpid = pid || (C.session && C.session.gpid) || openPid();   // bughunt8 #2b: the copy THIS tab has open
       if (!gpid) return false;
+      /* ⚠️ NEVER NEWER THAN THE PROJECT (#1296, L85). After a reload everything in which the stored project differs from this copy is taken for this person's own
+         unsent work. A full phone refuses the project while this store, another one, still has room: opened again, a friend who had only watched sent the room
+         back to the day the phone filled up, the layers made since deleted and the values put back, for everyone. An older copy costs nothing: the room answers from there. */
+      if (FM.storage.lastWriteRefused && FM.storage.lastWriteRefused()) return false;
       /* ⚠️ RETURN THE WRITE'S OWN PROMISE (queue 921). `collabPut` is async and turns a quota failure
          into a resolved `false`; dropping it here and answering `true` on the next line meant the one
          place that could have said "this guest has no recovery point" reported success instead. On a
@@ -368,6 +372,24 @@ window.FM = window.FM || {};
     },
     readBase: function (gpid) { return FM.storage.collabGet('collab:base:' + (gpid || openPid())); },
     dropBase: function (gpid) { return FM.storage.collabDel('collab:base:' + (gpid || openPid())); },
+    /* #1109: the ids of the layers the room has handed on since that copy was stored (js/collab-session.js `roomHad`). In localStorage, written at once: they are
+       asked after the very reload the copy above had no time, or no room, for. They go with the project (js/storage.js remove). `pid`: the project they are about,
+       which by the end of a write need not be the open one any more: the list of the project he had gone on to was wiped. */
+    saveRoomIds: function (ids, pid) {
+      const gpid = pid || (C.session && C.session.gpid) || openPid();
+      if (!gpid) return;
+      if (ids.length) localStorage.setItem('fm.collab.had.' + gpid, JSON.stringify(ids)); else localStorage.removeItem('fm.collab.had.' + gpid);
+    },
+    readRoomIds: function (pid) {
+      let ids = null;
+      try { ids = JSON.parse(localStorage.getItem('fm.collab.had.' + (pid || (C.session && C.session.gpid) || openPid())) || '[]'); } catch (e) {}
+      return Array.isArray(ids) ? ids : [];
+    },
+    // …and which of these the stored project still holds. Read as text: it can be megabytes, and an id that ops can name has nothing in it to escape
+    stillStored: function (ids, pid) {
+      const raw = localStorage.getItem('fm.proj.' + (pid || (C.session && C.session.gpid) || openPid())) || '';
+      return ids.filter(function (id) { return raw.indexOf('"id":"' + id + '"') >= 0; });
+    },
     installed: function () { return installed; },
     _touch: function () { lastLocalChangeAt = Date.now(); },
     _quiet: function () { lastLocalChangeAt = 0; pointers = 0; keyHeld = false; pointerInInspector = false; }

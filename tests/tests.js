@@ -24885,14 +24885,18 @@
       var r = strip.getBoundingClientRect(), cx = Math.round(r.left + r.width / 2), cy = Math.round(r.top + r.height / 2);
       var opts = function (x, y, type, up) { return { bubbles: true, cancelable: true, pointerId: 9, pointerType: type, isPrimary: true, clientX: x, clientY: y, button: 0, buttons: up ? 0 : 1 }; };
       // moves: dx per ~8ms sample; restMs: still time before the up; yOff: vertical offset of the moves (90 = fine mode)
-      var drive = async function (moves, restMs, type, yOff) {
-        centre();
+      /* #1105: A REAL MOVE CARRIES THE TIME THE HAND MADE IT, however late a busy machine hands it over; a made-up one carried the time it was sent, so under a
+         slowed CPU the eight moves and the two still ones lasted three times as long and the flick itself was slow (the census of 8 Oct). Each one is given
+         the hand's time here. every: ms between two moves */
+      var clock = 0, sent = function (name, o) { var e = new PointerEvent(name, o); Object.defineProperty(e, 'timeStamp', { value: clock }); strip.dispatchEvent(e); };
+      var drive = async function (moves, restMs, type, yOff, every) {
+        centre(); clock = performance.now();
         var x = cx, y = cy + (yOff || 0);
-        strip.dispatchEvent(new PointerEvent('pointerdown', opts(x, cy, type)));
-        for (var i = 0; i < moves.length; i++) { await sleep(8); x += moves[i]; strip.dispatchEvent(new PointerEvent('pointermove', opts(x, y, type))); }
-        if (restMs) await sleep(restMs);
+        sent('pointerdown', opts(x, cy, type));
+        for (var i = 0; i < moves.length; i++) { await sleep(8); clock += every || 8; x += moves[i]; sent('pointermove', opts(x, y, type)); }
+        if (restMs) { await sleep(restMs); clock += restMs; }
         var atUp = read();
-        strip.dispatchEvent(new PointerEvent('pointerup', opts(x, y, type, true)));
+        sent('pointerup', opts(x, y, type, true));
         await sleep(280);
         return { moved: read() !== atUp, atUp: atUp, after: read() };
       };
@@ -24900,6 +24904,9 @@
 
       var A = await drive(rep(8, -10).concat([0, 0]), 0, 'mouse', 0);
       if (!A.moved) throw new Error('A: a mouse flick that stalled for two samples before the click released did NOT glide (' + A.atUp + ' stayed) — the release velocity is still the last sample, not the last ' + T.window + 'ms; this is the "not always"');
+      // #1105: a busy machine hands over fewer moves, each further on, and the hand still stops for a moment before the button is let go
+      var A2 = await drive([-30, -30, -30, 0], 0, 'mouse', 0, 25);
+      if (!A2.moved) throw new Error('A2: a flick of four moves 25 ms apart, the last one still, did NOT glide (' + A2.atUp + ' stayed): a busy PC gives no more than that');
       var B = await drive(rep(8, 10), 160, 'mouse', 0);
       if (B.moved) throw new Error('B: a mouse held STILL for 160ms before release glided (' + B.atUp + ' → ' + B.after + ') — a parked value was flung by stale velocity');
       var C = await drive(rep(8, -10).concat([0, 0]), 0, 'mouse', 90);
@@ -32307,6 +32314,7 @@
       'session', 'attach', 'detach', 'share', 'join', 'leave', 'end', 'reopen', 'sameDeviceCopy', 'testMode',
       'beforeSnap', 'afterCommit', 'beforeFlush', 'undoActive', 'undo', 'redo', 'canUndo', 'canRedo',
       'redoDepth',   // #980 Phase 1 review R3: read-only, the editor switch's redo line counts the steps a session's own redo holds
+      'drew',        // #1199: js/history.js tells a session what a panel filled in while it drew; with no session it returns at once
       'onReset', 'reachable', 'isGuest', 'deferReload', '_pendingReload', '_undoHandover', '_reload', '_agentTag', 'lastError',
       /* S3 (queue 921): the codes-only half of the signalling, and the UI. Both are libraries at load —
          `signal` defines functions and `ui` defines an object that builds nothing at all until
@@ -33032,6 +33040,43 @@
         });
       }));
     });
+  });
+
+  test('1020 while a guest is frozen nothing a host sends grows its queue without end: 1500 words it never reads are not held at all, a goodbye, a refusal and an answer to an ask are held once each, and past the cap 1500 acks of edits nobody made add nothing (CONTROL: the ack of his own edit is held past the cap and counts once the freeze ends)', { item: '1020', budgetMs: 120000 }, async function () {
+    await memoryDeadline1019(withFakeNet921(async function () {
+      await withCollab921([layer921('A'), layer921('B')], async function (c) {
+        const g = c.addGuest(), cap = c.C.LIMITS.HELD_MESSAGES, frozen = Object.getOwnPropertyDescriptor(g.A, 'frozen');
+        let freeze = false;
+        const tell = function (n, make) { for (let i = 0; i < n; i++) g.G.onMessage('ctl', make(i)); };
+        try {
+          g.A.frozen = function () { return freeze; };
+          g.doc.layers[1].name = 'mine'; g.G.tick('full');
+          freeze = true;
+          if (g.G._outstanding().length !== 1) throw new Error('CONTROL: no edit of his was on its way before the freeze');
+          const cid = g.G._outstanding()[0].cid;
+          tell(1500, function (i) { return { t: 'word' + i, x: 'y'.repeat(100) }; });
+          if (g.G._queued()) throw new Error('the frozen guest holds ' + g.G._queued() + ' messages it never reads');
+          tell(3, function () { return { t: 'ask-no', why: 'no' }; });
+          tell(3, function () { return { t: 'role', role: 'editor' }; });
+          if (g.G._queued() !== 2) throw new Error('three answers to an ask and three roles are held as ' + g.G._queued() + ', not one of each');
+          tell(1, function () { return { t: 'settings', x: 'y'.repeat(100000) }; });
+          if (g.G._queued() !== 2) throw new Error('a word of 100 000 characters is held while the guest is frozen: five of sixteen million each would be too');
+          tell(cap + 1, function (i) { return { t: 'hash', seq: i, h: 'x' }; });
+          if (g.G._queued() !== 2) throw new Error('CONTROL: past the cap the guest holds ' + g.G._queued() + ' messages, not the two that are not the document’s');
+          tell(1500, function (i) { return { t: 'ack', cid: 100000 + i, seq: 1 }; });
+          if (g.G._queued() !== 2) throw new Error('past the cap ' + (g.G._queued() - 2) + ' acks of edits nobody made are held');
+          g.loop.settle();   // the host's own answers come in now: his edit's ack and its batches
+          tell(3, function () { return { t: 'ack', cid: cid, seq: 1, ops: [] }; });
+          if (g.G._queued() !== 3) throw new Error('CONTROL: his own edit’s ack is held ' + (g.G._queued() - 2) + ' times past the cap, not once');
+          freeze = false; g.G.tick('full'); g.loop.settle();
+          if (g.G._queued() || g.G._outstanding().length) throw new Error('after the freeze ' + g.G._queued() + ' messages are held and ' + g.G._outstanding().length + ' edits wait for an answer');
+          if (c.S.base.layers[1].name !== 'mine' || g.G.hash() !== c.S.hash()) throw new Error('CONTROL: the two copies do not agree after the freeze');
+        } finally {
+          if (frozen) Object.defineProperty(g.A, 'frozen', frozen); else delete g.A.frozen;
+          g.G.stop('left');
+        }
+      });
+    }));
   });
 
   test('1020 guest overflow keeps a role change and reconnects through a tail without going mute', { item: '1020', budgetMs: 120000 }, async function () {
@@ -35100,8 +35145,21 @@
       if (!start || !H.near(start.getBoundingClientRect().height, 48, 1) || !H.near(start.getBoundingClientRect().width, cc.getBoundingClientRect().width, 1) || getComputedStyle(start).backgroundColor !== ink.accent)
         say('Start sharing is not the 48 px vermilion key across step 1');
       const slots = Array.from(lis[1].querySelectorAll('.shr-slot'));
-      if (slots.map(function (s) { return s.textContent; }).join('|') !== 'Link|Short code' || slots.some(function (s) { return !s.querySelector('svg') || getComputedStyle(s).borderTopStyle !== 'dashed'; }))
-        say('step 2 does not hold the dashed Link and Short code, each with its drawing');
+      if (slots.map(function (s) { return s.textContent; }).join('|') !== 'Link|QR|Short code' || slots.some(function (s) { return !s.querySelector('svg') || getComputedStyle(s).borderTopStyle !== 'dashed'; }))
+        say('step 2 does not hold the dashed Link, QR and Short code, each with its drawing');
+      /* #1382, as the board draws them: each box's label is ONE line inside its box, and the row of boxes stays inside step 2's column */
+      const col2 = lis[1].querySelector('.shr-c'), c2 = col2 && col2.getBoundingClientRect();
+      slots.forEach(function (s) {
+        const sr = s.getBoundingClientRect(), tw = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+        for (let t = tw.nextNode(); t; t = tw.nextNode()) {
+          if (!t.textContent.trim()) continue;
+          const rg = document.createRange(); rg.selectNodeContents(t);
+          const rs = Array.from(rg.getClientRects()).filter(function (r) { return r.width > 0; }), b = rg.getBoundingClientRect();
+          if (rs.length !== 1) say('step 2’s ' + editor1255.q(t.textContent) + ' takes ' + rs.length + ' lines, not one');
+          if (b.left < sr.left - 0.5 || b.right > sr.right + 0.5 || b.top < sr.top - 0.5 || b.bottom > sr.bottom + 0.5) say('step 2’s ' + editor1255.q(t.textContent) + ' runs out of its box');
+        }
+        if (!c2 || sr.left < c2.left - 0.5 || sr.right > c2.right + 0.5) say('step 2’s ' + editor1255.q(s.textContent) + ' box runs out of the step’s column');
+      });
       const you = lis[2].querySelector('.shr-you'), dot = you && you.querySelector('.shr-dot');
       if (!you || !dot || !H.near(dot.getBoundingClientRect().width, 28) || you.querySelector('.shr-yname').textContent !== 'You' || !you.querySelector('.shr-setup')) say('step 3 does not hold you, your colour and Set up');
       const txt = root.textContent;
@@ -35344,11 +35402,20 @@
     } finally { await shr1255.shut(); await H.restore(was); unlook1255(); }
   });
 
-  test('1255 SHR2 · under the new look in the Full editor on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, Share live is a sheet of its own on the bottom of the screen and not shared yet the steps are its layout: 1 Tap Start sharing over the vermilion key, 2 Send your friend the link over the dashed Link, QR and Short code, 3 Start editing together over you, then who joins with the privacy line, the way in for a friend, the switch and Done, with the ? drawn and no dash (CONTROL: the look off opens the cog’s Friends block, and the cog’s own drawing fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+  test('1255 SHR2 · under the new look in the Full editor on a 390 × 844 and a 440 × 956 phone, in Dark and in Light, Share live is a sheet of its own on the bottom of the screen and not shared yet the steps are its layout: 1 Tap Start sharing over the vermilion key, 2 Send your friend the link over the dashed Link, QR and Short code, 3 Start editing together over you, then who joins with the privacy line, the way in for a friend, the switch and Done, with the ? drawn and no dash (CONTROL: the look off opens the cog’s Friends block, and the cog’s own drawing and the sheet with its QR box taken out each fail the probe)', { item: '1255', budgetMs: 90000 }, async function () {
     const E = editor1255, bad = [], was = await E.enter();
     try {
       await withLabs921(async function (ui) {
         if (!ui.shareHome) throw new Error('FM.collab.ui.shareHome is missing');
+        /* #1382: on a 360 px phone too, step 2's three boxes stay inside its column, each label on one line */
+        await atSize921(360, 780, async function () {
+          await home1255.setLook('cutline'); await sleep(150);
+          await ui.shareHome(); await shr1255.rest();
+          const s360 = document.getElementById('shr-hl2');
+          if (!s360) bad.push('at 360 × 780: Share live drew no sheet');
+          else shr1255.steps(s360, 'cutline', 'at 360 × 780: ', bad);
+          await shr1255.shut();
+        });
         for (const size of [[390, 844], [440, 956]]) {
           await atSize921(size[0], size[1], async function () {
             for (const lk of ['cutline', 'light']) {
@@ -35382,6 +35449,15 @@
               shr1255.sharePhone(sh, 'cutline', '', lifted);
               await shr1255.shut();
               if (!lifted.some(function (m) { return m.indexOf('not full width on the bottom') >= 0; })) throw new Error('CONTROL: with the sheet 20 px off the bottom the probe does not see it (' + lifted.join(' · ') + ')');
+              /* CONTROL · the sheet with its QR box taken out (#1382): step 2 is missed, so the box is measured, not assumed */
+              await ui.shareHome(); await shr1255.rest();
+              const sq = document.getElementById('shr-hl2'), noqr = [];
+              if (!sq) throw new Error('CONTROL: Share live drew no sheet to take the QR box out of');
+              const qbox = Array.from(sq.querySelectorAll('.shr-slot')).find(function (s) { return s.textContent === 'QR'; });
+              if (qbox) qbox.remove();
+              shr1255.steps(sq, 'cutline', '', noqr);
+              await shr1255.shut();
+              if (!noqr.some(function (m) { return m.indexOf('step 2 does not hold') >= 0; })) throw new Error('CONTROL: with the QR box taken out the probe does not see it (' + noqr.join(' · ') + ')');
             }
           });
         }
@@ -35390,7 +35466,7 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  test('1255 SHR2 · under the new look in the Full editor at 1280 × 800 and 1440 × 900, in Dark and in Light, Share live is one 820 px panel hung 9 px from the cog on its pointer: a 72 px head, the steps in a 400 px column with who joins to its right, and the switch and Done on one foot, and the cog pressed again closes it (CONTROL: the look off opens the cog’s Friends block, and the cog’s own drawing fails the probe)', { item: '1255', budgetMs: 90000 }, async function () {
+  test('1255 SHR2 · under the new look in the Full editor at 1280 × 800 and 1440 × 900, in Dark and in Light, Share live is one 820 px panel hung 9 px from the cog on its pointer: a 72 px head, the steps in a 400 px column with who joins to its right, step 2’s Link, QR and Short code each on one line inside its box, and the switch and Done on one foot, and the cog pressed again closes it (CONTROL: the look off opens the cog’s Friends block, the cog’s own drawing fails the probe, and step 2’s boxes as they were break Short code)', { item: '1255', budgetMs: 90000 }, async function () {
     const E = editor1255, bad = [], was = await E.enter();
     try {
       await withLabs921(async function (ui) {
@@ -35432,6 +35508,14 @@
               shr1255.sharePc(pn, 'light', '', moved);
               await shr1255.shut();
               if (!moved.some(function (m) { return m.indexOf('the pointer is not on the cog') >= 0; })) throw new Error('CONTROL: with the panel 20 px along the probe does not see its pointer off the cog (' + moved.join(' · ') + ')');
+              /* CONTROL · #1382: step 2's boxes as they were (three minmax(0, 1fr) columns, a label free to wrap) break Short code at 1280: the one line is measured, not assumed */
+              await ui.shareHome(); await shr1255.rest();
+              const wrapCss = document.createElement('style'), wrapped = [];
+              wrapCss.textContent = '#shr-hl2 .shr-slots { grid-auto-columns: minmax(0, 1fr) !important; } #shr-hl2 .shr-slot { min-width: 0 !important; white-space: normal !important; }';
+              document.head.appendChild(wrapCss);
+              try { await sleep(60); shr1255.steps(document.getElementById('shr-hl2'), 'light', '', wrapped); } finally { wrapCss.remove(); }
+              await shr1255.shut();
+              if (!wrapped.some(function (m) { return m.indexOf('lines, not one') >= 0; })) throw new Error('CONTROL: with step 2’s boxes as they were the probe does not see Short code on two lines (' + wrapped.join(' · ') + ')');
             }
           });
         }
@@ -41584,6 +41668,15 @@
         };
         const host = scriptedHost921(C, null, o);
         const line = function () { const x = document.getElementById('collab-banner'); return x && /^Sam needs to update$|^Sam’s FreeMotion is older than yours\. Ask Sam to update\. Your copy will come back by itself$/.test(x.textContent) ? x : null; };
+        /* this page is 900 px wide; on a phone the line has 240 px and is said short, with Update beside it only where this device is the one to update */
+        const phone = async function (want, key) {
+          await atSize921(390, 844, async function () {
+            ui.syncBanner();
+            const x = document.getElementById('collab-banner'), t = x && x.querySelector('.cb-text'), k = x && x.querySelector('.cb-act');
+            if (!t || t.textContent !== want || (k ? k.textContent : '') !== key) throw new Error('on a phone the line reads ' + (t ? t.textContent : 'nothing') + (k ? ', with ' + k.textContent + ' beside it' : '') + ', not ' + want + (key ? ' with ' + key : ''));
+          });
+          ui.syncBanner();
+        };
         try {
           if (typeof ui._versionWait === 'function') ui._versionWait(null);
           host.start();
@@ -41606,6 +41699,7 @@
           FM._exporting = wasExporting;
           const R = ui._recon();
           if (!R || R.gpid !== lc.gpid) throw new Error('the copy stopped listening for its owner for good: it would go on saying so until the project is opened again');
+          await phone('Sam needs to update', '');
           /* The owner's device says it is here, still on the older build: one ask, refused, and quiet again. */
           let fast = null;
           const kick = R.kick;
@@ -41625,6 +41719,14 @@
           await until921S6('the copy to come back by itself', function () { return C.session === s1 && s1.online && host.admitted === 2; }, 20000);
           await until921S6('the line to go', function () { return line() ? 0 : 1; }, 4000);
           await until921S6('the reconnect to stand down once the owner has welcomed it', function () { return ui._recon() ? 0 : 1; }, 4000);
+          /* The other way round: the owner is now on a newer build than this copy, so this device is the one to update. */
+          o.onHello = function (link) {
+            link.send('ctl', { t: 'deny', why: 'guest-older', app: 'v99.99', schema: C.SCHEMA_REV + 1 });
+            setTimeout(function () { try { link.close(); } catch (e) {} }, 250);
+          };
+          s1.endpoint().close();
+          await until921S6('the copy to say that it is the older one', function () { const x = document.getElementById('collab-banner'); return x && /^Sam’s FreeMotion is newer than yours\. Update to reconnect/.test(x.textContent) ? x : null; }, 20000);
+          await phone('Your app is older', 'Update');
         } finally {
           FM._exporting = wasExporting;
           if (typeof ui._versionWait === 'function') ui._versionWait(null);
@@ -54707,7 +54809,7 @@
       /* THE CONTROL, and it is what keeps the fix narrow: an ordinary undo that KEEPS the layer must
          keep the selection. Clearing it every time would cost him his place on every colour tweak. */
       FM.scene.selectedId = a.id; FM.scene.selectedIds = [a.id];
-      a.transform.x = 999;
+      FM.layerById(FM.scene, a.id).transform.x = 999;   // the layer that is in the scene: the undo above put a new object there, and a different selection alone is no step (#1199)
       FM.history.commit();
       FM.history.undo();
       await sleep(60);
@@ -73140,7 +73242,7 @@
       var r = { kind: 'video', el: { videoWidth: w, videoHeight: h, readyState: 4 }, duration: 10, frameCache: null };
       FM.media.set(id, r); recs.push(r); return r;
     };
-    var lay = function (id) { return { id: id, name: id, type: 'video', start: 0, duration: 10, trimStart: 0, visible: true, reversed: true, effects: [], behaviors: [] }; };
+    var lay = function (id) { return { id: id, name: id, type: 'video', start: 0, duration: 10, trimStart: 0, visible: true, reversed: true, effects: [{ id: 'trail', type: 'linearrepeat', enabled: true, params: { delay: 0.1 } }], behaviors: [] }; };   // #1236: only a clip drawn at other moments as well has its frames made ahead
     var scene = function (ls) { return { project: { width: 320, height: 240, fps: 30, duration: 10, background: '#000000' }, layers: ls, selectedId: null, selectedIds: [] }; };
     FM.buildFrameCache = async function (r, fps, p, o) {
       var w = r.el.videoWidth, h = r.el.videoHeight;
@@ -73187,7 +73289,7 @@
     var d0 = Object.getOwnPropertyDescriptor(FM, 'buildFrameCache');
     var k = isoKeep();
     var rec = function (id) { var r = { kind: 'video', el: { videoWidth: W, videoHeight: H, readyState: 4 }, duration: 10, frameCache: null, id860: id }; FM.media.set(id, r); recs.push(r); return r; };
-    var lay = function (id, start) { return { id: id, name: id, type: 'video', start: start, duration: 10, trimStart: 0, visible: true, reversed: true, effects: [], behaviors: [] }; };
+    var lay = function (id, start) { return { id: id, name: id, type: 'video', start: start, duration: 10, trimStart: 0, visible: true, reversed: true, effects: [{ id: 'trail', type: 'linearrepeat', enabled: true, params: { delay: 0.1 } }], behaviors: [] }; };   // #1236: only a clip drawn at other moments as well has its frames made ahead
     var scene = function (ls) { return { project: { width: 320, height: 240, fps: 30, duration: 30, background: '#000000' }, layers: ls, selectedId: null, selectedIds: [] }; };
     FM.buildFrameCache = async function (r, fps, p, o) {
       asked.push(o.maxBytes); who.push(r.id860);
@@ -73245,8 +73347,8 @@
   });
 
   /* #860 hunt #6 fixtures: PREVIEW FRAME CACHES under one budget (FM.previewFrameShare, js/frames.js). Each record is a stub video
-     whose layer is pushed into the open scene HIDDEN, so the account sees what the scene needs while render() and the compositor
-     never draw the fake element. The stub build SPENDS what it is asked for, in 960x540 frames (scaled, as a preview cache is),
+     whose layer is pushed into the open scene a little AHEAD of the playhead, so the account sees what the scene needs while render() and
+     the compositor never draw the fake element (until #1237 it was hidden: a hidden clip needs no frames now). The stub build SPENDS what it is asked for, in 960x540 frames (scaled, as a preview cache is),
      each a fake bitmap that counts its own close(), so a leak shows; like FM.buildFrameCache it marks the cache `account` only
      when the build was asked with that option (FM.ensureReverseCache asks with it). put() is the test's whole cleanup: the caches, the stub,
      then isoKeep (the scene's layers and the records).
@@ -73273,7 +73375,8 @@
     };
     kit.add = function (id, reversed) {
       var r = { kind: 'video', el: { videoWidth: kit.W, videoHeight: kit.H, readyState: 4 }, duration: 10, frameCache: null };
-      var l = { id: id, name: id, type: 'video', start: 0, duration: 10, trimStart: 0, visible: false, reversed: !!reversed, effects: [], behaviors: [] };
+      // #1237: shown, because a hidden clip needs no frames, and a little ahead of the playhead, so that the fake element is never drawn
+      var l = { id: id, name: id, type: 'video', start: (FM.time || 0) + 5, duration: 10, trimStart: 0, visible: true, reversed: !!reversed, effects: [], behaviors: [] };
       FM.media.set(id, r);
       kit.recs.push(r);
       FM.scene.layers.push(l);
@@ -101359,7 +101462,10 @@
    * a 3-minute soundtrack that was about to be thrown away, with Cancel looking ignored the whole time.
    * The Cancel is tapped from INSIDE the phase it is about (the prepare step's last call, then the mixer's
    * first decode), and the witnesses are the next things the export would do: decode the next clip, and
-   * build the resume signature that follows the mix, the AAC probe and the codec pick. */
+   * build the resume signature that follows the mix, the AAC probe and the codec pick.
+   * #1235 turned the order round: the sound is made, encoded and let go BEFORE the frames are decoded, so the two never share the
+   * memory. So both songs have been read by the time the prepare step ends, nothing more is read after a Cancel there, and a
+   * Cancel during the mix must stop the export before it decodes a frame. */
   test('916.3 Cancel during the prepare phase or the mix stops the export before it does any more work', { item: '916', budgetMs: 45000 }, async function () {
     if (!FM.exporter || typeof FM.exporter.run !== 'function') throw new Error('FM.exporter.run is not reachable');
     if (typeof VideoEncoder === 'undefined' || typeof window.Mp4Muxer === 'undefined') throw new Error('no WebCodecs or muxer here, so run() stops at its first line and nothing below is measured');
@@ -101375,7 +101481,7 @@
     const A = mkSong('x916 song A'), B = mkSong('x916 song B');
     let prepared = 0, decodes = 0, sigs = 0;
     const runOnce = async function () {
-      delete FM.media.get(A.id).audioBuffer; delete FM.media.get(B.id).audioBuffer;   // undecoded, so the mixer would decode them
+      [A, B].forEach(function (l) { const m = FM.media.get(l.id); delete m.audioBuffer; delete m._mixAudio; });   // undecoded, so the mixer would decode them; _mixAudio (queue 1172) is what the run before found, and since #1235 that run reads both songs
       try { await FM.exporter.run({ scale: 1, fps: 10, bitrate: 300000, name: 'x916cancel', from: 0, to: 1, outW: 64, outH: 64, onReady: function () {} }); }
       catch (e) { return e; }
       return null;
@@ -101384,21 +101490,25 @@
       FM.scene = scene([A, B], { project: { width: 64, height: 64, fps: 10, duration: 1, background: '#000000' } });
       XR.signature = function () { sigs++; return saved.sig.apply(XR, arguments); };
       // 1 — Cancel tapped during "Decoding frames…" (set by the prepare phase's own last step).
-      FM.resetMotionFlowCache = function () { prepared++; FM._exportCancel = true; if (saved.reset) return saved.reset.apply(this, arguments); };
+      let atPrep = -1;
+      FM.resetMotionFlowCache = function () { prepared++; if (atPrep < 0) atPrep = decodes; FM._exportCancel = true; if (saved.reset) return saved.reset.apply(this, arguments); };
       FM.decodeAudio = async function () { decodes++; return null; };
       let err = await runOnce();
       if (!prepared) throw new Error('CONTROL: the prepare phase never ran, so the Cancel was never tapped where this test says it was');
       if (!err || err.message !== 'CANCELLED') throw new Error('a Cancel during the prepare phase ended the export with ' + (err ? '"' + err.message + '"' : 'success') + ', not CANCELLED');
-      if (decodes) throw new Error('after Cancel the export went on into the audio mix (' + decodes + ' clip decode' + (decodes === 1 ? '' : 's') + ') — Cancel looks ignored for seconds while it builds a soundtrack it will throw away');
+      if (atPrep !== 2) throw new Error('the frames were decoded when ' + atPrep + ' of the 2 songs had been read: the sound is to be made first, so that a long mix and the decoded frames never stand in memory together (#1235)');
+      if (decodes !== atPrep) throw new Error('after Cancel the export went on reading sound (' + (decodes - atPrep) + ' more clip decode' + (decodes - atPrep === 1 ? '' : 's') + '), so Cancel looks ignored for seconds');
       if (sigs) throw new Error('after Cancel the export went on past the mix, the AAC probe and the codec pick — it only stopped at the frame loop');
       // 2 — Cancel tapped while the mix is being built: no further clip is decoded, and nothing after the mix runs.
-      FM.resetMotionFlowCache = saved.reset;
+      let framed = 0;
+      FM.resetMotionFlowCache = function () { framed++; if (saved.reset) return saved.reset.apply(this, arguments); };
       decodes = 0; sigs = 0;
       FM.decodeAudio = async function () { decodes++; FM._exportCancel = true; return null; };
       err = await runOnce();
       if (!err || err.message !== 'CANCELLED') throw new Error('a Cancel during the mix ended the export with ' + (err ? '"' + err.message + '"' : 'success') + ', not CANCELLED');
       if (decodes !== 1) throw new Error('Cancel landed while the first clip decoded, and the mixer went on to decode ' + (decodes - 1) + ' more');
       if (sigs) throw new Error('Cancel landed during the mix and the export went on past it into the AAC probe, the codec pick and the resume lookup');
+      if (framed) throw new Error('Cancel landed during the mix and the export went on to decode the frames');
     } finally {
       FM.resetMotionFlowCache = saved.reset; FM.decodeAudio = saved.decode; XR.signature = saved.sig;
       FM._exportCancel = false; FM._audioTrackDropped = null;
@@ -107938,6 +108048,105 @@
       made.forEach(id => { try { FM.media.remove(id); } catch (e) {} });
       try { FM.refreshAll(); } catch (e) {}
     }
+  });
+
+  /* #1277 — 'seeked' COMES BEFORE THE PICTURE DOES. On a busy device the browser puts a video's new picture up a moment after it says the seek is
+   * done, and the app copied the last one again: the test above, red in the ships of 4 and 15 Dec and green alone. That needs a machine under load,
+   * so here the browser is made late: late1277 answers for what the element shows (the app asks by making a VideoFrame of it), and after each
+   * 'seeked' that is still the last picture for as long as lagOf says (ms; null: for good). Each copy is written down with the frame the element
+   * showed then, the one it should have shown, and how long after its 'seeked' it was taken. */
+  function late1277(el, fps, lagOf) {
+    const realVF = window.VideoFrame, realCopy = window.createImageBitmap, due = new Set(), m = { shows: 0, asked: 0, took: [] };
+    const frameAt = () => Math.floor(el.currentTime * fps + 1e-6);
+    let n = 0, landed = performance.now();
+    m.shows = frameAt();
+    const on = () => {
+      const k = frameAt(), lag = lagOf(k, n++); landed = performance.now();
+      if (lag == null) return;
+      if (!lag) { m.shows = k; return; }
+      const id = setTimeout(() => { due.delete(id); m.shows = k; }, lag); due.add(id);
+    };
+    el.addEventListener('seeked', on);   // before the app's own, which is added with each seek
+    m.says = () => ({ timestamp: Math.round(m.shows * 1e6 / fps), duration: Math.round(1e6 / fps), close: function () {} });
+    window.VideoFrame = function (src, init) { if (src === el) { m.asked++; return m.says(); } return new realVF(src, init); };
+    window.createImageBitmap = function (src) { if (src === el) m.took.push({ want: frameAt(), got: m.shows, after: performance.now() - landed }); return realCopy.apply(window, arguments); };
+    m.stop = () => { el.removeEventListener('seeked', on); due.forEach(clearTimeout); window.VideoFrame = realVF; window.createImageBitmap = realCopy; };
+    return m;
+  }
+  const said1277 = took => took.filter(c => c.got !== c.want).slice(0, 4).map(c => 'frame ' + c.want + ' copied as frame ' + c.got).join(', ');
+
+  test('1277 the frames of a reversed clip are copied only once the video shows them, however late the browser puts them up', { item: '1277', budgetMs: 60000 }, async function () {
+    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof window.Mp4Muxer === 'undefined') throw new Error('setup: no WebCodecs or muxer in this browser, so the fixture clip cannot be made');
+    const rec = await hunt2dLoadWarm(await hunt2dIndexedClip(30, 30)), el = rec.el;
+    let late = null;
+    try {
+      // CONTROL: this browser says which picture its video shows: the frame's own moment, not the clock's, and how long it lasts
+      await new Promise(r => { el.addEventListener('seeked', r, { once: true }); el.currentTime = 10 / 30 + 0.01; });
+      let own = null;
+      for (let t0 = Date.now(); Date.now() - t0 < 5000; await new Promise(r => setTimeout(r, 20))) { const f = new VideoFrame(el); own = { at: f.timestamp, lasts: f.duration }; f.close(); if (Math.abs(own.at - 1e7 / 30) < 1000) break; }
+      if (Math.abs(own.at - 1e7 / 30) > 1000 || Math.abs(own.lasts - 1e6 / 30) > 1000) throw new Error('CONTROL: a VideoFrame of a video that stands in frame 10 of a 30 fps clip says ' + own.at + ' µs, lasting ' + own.lasts + ', not 333333 and 33333, so the app cannot know which picture it copies');
+      late = late1277(el, 30, (k, n) => [60, 0, 25, 140][n % 4]);
+      const fc = await FM.buildFrameCache(rec, 30, null, {});
+      if (!fc || fc.frames.filter(Boolean).length !== 30 || late.took.length !== 30) throw new Error('setup: the cache of the 1 s clip holds ' + (fc ? fc.frames.filter(Boolean).length : 'no') + ' frames from ' + late.took.length + ' copies, not 30 from 30');
+      const bad = late.took.filter(c => c.got !== c.want);
+      if (bad.length) throw new Error(bad.length + ' of the 30 frames were copied while the video still showed another one (' + said1277(late.took) + '), so an export of the reversed clip freezes there and leaves frames out');
+    } finally {
+      if (late) late.stop();
+      try { FM.clearFrameCache(rec); el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {}   // never registered on a layer, so just let the element go
+    }
+  });
+
+  test('1277 an export seek answers only once the video shows its frame, also where the video stands there already', { item: '1277', budgetMs: 60000 }, async function () {
+    if (!FM._exportSeekVideo || !FM.frameSeekTarget) throw new Error('setup: the exporter seek seam or FM.frameSeekTarget is gone');
+    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof window.Mp4Muxer === 'undefined') throw new Error('setup: no WebCodecs or muxer in this browser, so the fixture clip cannot be made');
+    const rec = await hunt2dLoadWarm(await hunt2dIndexedClip(30, 30)), el = rec.el;
+    let lag = 0;
+    const late = late1277(el, 30, () => lag);
+    const reads = async (what, frame, ms) => {
+      lag = ms;
+      await FM._exportSeekVideo(rec, frame / 30, 'test clip');
+      if (late.shows !== frame) throw new Error(what + ': the export was told that frame ' + frame + ' is there while the video still showed frame ' + late.shows + ', so it draws that one twice');
+    };
+    try {
+      await reads('a seek forward', 12, 90);
+      await reads('a seek to the next frame', 13, 60);
+      await reads('a seek back', 3, 160);
+      await reads('a seek whose picture is there at once', 20, 0);
+      lag = 120;   // somebody else (the filmstrip, the preview) has just put the video on the frame the export begins with
+      await new Promise(r => { el.addEventListener('seeked', r, { once: true }); el.currentTime = FM.frameSeekTarget(25 / 30, rec.duration); });
+      if (el.seeking || late.shows === 25) throw new Error('setup: the video does not stand on frame 25 with its picture still to come (seeking ' + el.seeking + ', showing ' + late.shows + ')');
+      await reads('a video that stands there already', 25, 120);
+    } finally {
+      late.stop();
+      try { el.pause(); el.removeAttribute('src'); el.load(); } catch (e) {}
+    }
+  });
+
+  test('1277 a picture that never comes holds a whole clip up for a second or two at most, and one that is there, or that the browser tells nothing about, not at all', { item: '1277', budgetMs: 60000 }, async function () {
+    if (typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined' || typeof window.Mp4Muxer === 'undefined') throw new Error('setup: no WebCodecs or muxer in this browser, so the fixture clip cannot be made');
+    const file = await hunt2dIndexedClip(30, 30), realVF = window.VideoFrame;
+    const build = async function (fps, lagOf, change) {
+      const rec = await hunt2dLoadWarm(file), late = late1277(rec.el, 30, lagOf);
+      try {
+        if (change) change(late, rec.el);
+        const fc = await FM.buildFrameCache(rec, fps, null, {});
+        if (!fc || fc.frames.filter(Boolean).length !== fps) throw new Error('setup: the cache of the 1 s clip at ' + fps + ' fps holds ' + (fc ? fc.frames.filter(Boolean).length : 'no') + ' frames');
+        return late;
+      } finally { late.stop(); try { FM.clearFrameCache(rec); rec.el.pause(); rec.el.removeAttribute('src'); rec.el.load(); } catch (e) {} }
+    };
+    // the sound runs on after the last picture: the video stands at the time asked and goes on showing its frame 9
+    const held = await build(30, k => (k < 10 ? 0 : null)), tail = held.took.slice(10), ms = Math.round(tail.reduce((sum, c) => sum + c.after, 0));
+    if (tail.length !== 20 || tail.some(c => c.got !== 9)) throw new Error('setup: after frame 9 the video should show nothing new, and the copies read ' + tail.map(c => c.got).join(','));
+    if (ms > 3000) throw new Error('the 20 copies after the last picture waited ' + ms + ' ms in all for one that never comes: every reversed clip whose sound runs on would take that much longer');
+    // a cache finer than the clip asks for each frame twice, and the second time the same picture is the right one
+    const twice = await build(60, () => 0);
+    if (twice.asked !== 60 || twice.took.some(c => c.got !== c.want)) throw new Error('with its picture there at once the video was looked at ' + twice.asked + ' times for 60 copies, not once each, so right pictures are waited for (' + said1277(twice.took) + ')');
+    // a browser that gives the clock's time instead of the frame's, and no length, is asked once and not waited for
+    const mute = await build(30, () => 0, (late, el) => { late.says = () => ({ timestamp: Math.round(el.currentTime * 1e6), duration: null, close: function () {} }); });
+    if (mute.asked !== 1 || mute.took.length !== 30) throw new Error('a browser that does not say which picture it shows was asked ' + mute.asked + ' times for ' + mute.took.length + ' copies, not once for 30');
+    // and one without VideoFrame copies as it always did
+    const none = await build(30, () => 0, () => { window.VideoFrame = undefined; });
+    if (none.took.length !== 30 || window.VideoFrame !== realVF) throw new Error('without VideoFrame the cache took ' + none.took.length + ' copies, not 30');
   });
 
   /* 690 (HUNT-d export 2) — EXPORT WHILE THE TIMELINE IS STILL DRAWING A CLIP'S THUMBNAILS, AND THE START OF THE VIDEO
@@ -167905,6 +168114,40 @@
     }
   });
 
+  test('1022 whatever he exports, putting the ready card away gives the focus back to the button that opened Export: a GIF, PNG frames and a WAV, as an MP4 does', { item: '1022', budgetMs: 60000 }, async function () {
+    const W = t985World({}), X = FM.exporter, was = { run: X.run, runGif: X.runGif, runFrames: X.runFrames, buildAudioMix: X.buildAudioMix }, bad = [];
+    const opener = ['btn-export', 'm-export'].map(function (id) { return document.getElementById(id); }).find(function (b) { return b && b.getClientRects().length; });
+    const d = document.getElementById('export-dialog'), card = document.getElementById('export-ready'), fmt = document.getElementById('exp-format');
+    const made = function (o) { return o.onReady({ name: '1022.bin', blob: new Blob(['1022']), seconds: 1, width: 320, height: 240, fps: 30, save: function () { return Promise.resolve('saved'); } }); };
+    try {
+      if (!opener) throw new Error('setup: no Export button is on the screen');
+      X.run = X.runGif = X.runFrames = made;
+      X.buildAudioMix = async function () { return { audioBuffer: new OfflineAudioContext(1, 4800, 48000).createBuffer(1, 4800, 48000), sampleRate: 48000, channels: 1 }; };
+      for (const f of ['mp4', 'gif', 'frames', 'audio']) {
+        opener.focus(); opener.click();
+        await a11yWait(function () { return !d.classList.contains('hidden'); }, '1022 Export opens for ' + f);
+        fmt.value = f; fmt.dispatchEvent(new Event('change', { bubbles: true }));
+        if (fmt.value !== f) throw new Error('setup: Export offers no ' + f);
+        document.getElementById('exp-go').click();
+        await a11yWait(function () { return !card.classList.contains('hidden'); }, '1022 the ready card after ' + f);
+        if (!card.contains(document.activeElement)) throw new Error('CONTROL: the ready card after ' + f + ' has no focus inside it');
+        document.getElementById('xr-discard').click();
+        await a11yWait(function () { return card.classList.contains('hidden') && document.getElementById('export-overlay').classList.contains('hidden'); }, '1022 ' + f + ' put away');
+        await a11yFrame('1022 the focus after ' + f);
+        const at = document.activeElement;
+        if (at !== opener) bad.push(f + ' leaves it on ' + (at && at !== document.body ? (at.id || at.tagName) : 'nothing'));
+      }
+    } finally {
+      Object.keys(was).forEach(function (k) { X[k] = was[k]; });
+      if (!card.classList.contains('hidden')) document.getElementById('xr-discard').click();
+      d.classList.add('hidden');
+      await a11yFrame('1022 formats cleanup');
+      if (FM._expPop) { FM._expPop(); FM._expPop = null; }
+      await a11yDeadline(t985Restore(W), '1022 formats restore');
+    }
+    if (bad.length) throw new Error('after the card is put away the focus is not on the Export button: ' + bad.join(' · '));
+  });
+
   test('1022 Canvas isolates the editor while its raised profile keeps keyboard focus', { item: '1022', budgetMs: 20000 }, async function () {
     const W = t985World({});
     try {
@@ -199051,6 +199294,31 @@
      is, handed over as a file (caught the way hunt2dCatchDownloads catches one, through the fixture's own stub so each
      descriptor goes back), so a damaged project can still be recovered later. Driven through the real card's ⋯ menu and
      the real FM.ask. CONTROL: an ordinary card's Delete… keeps its words and its Cancel, and still deletes. */
+  test('1005 a full store that refuses the kept copy of an unreadable project says nothing about autosave and changes nothing: the project’s own bytes stay, that it could not be read is said as always, and the one storage warning is still unspent when a real save is refused (CONTROL)', { item: '1005', budgetMs: 30000 }, async function () {
+    await hcWithin(safety1004(async function (s) {
+      const good = 'test1005full', broken = 'test1005broken', raw = 'garbage{', real = Storage.prototype.setItem;
+      const told = function () { return s.messages.filter(function (m) { return /storage full/i.test(m); }); };
+      let refuse = '';
+      localStorage.setItem('fm.projects', JSON.stringify([{ id: good }, { id: broken }]));
+      localStorage.setItem('fm.proj.' + good, JSON.stringify(scene([], { project: Object.assign({}, scene([]).project, { name: 'Readable control' }) })));
+      localStorage.setItem('fm.proj.' + broken, raw);
+      if (await s.within(FM.home._openProject(good, true), '1005 open the readable one') !== true) throw new Error('setup: the readable project did not open');
+      FM.scene.project.name = 'Saved once';
+      await s.within(FM.storage.save(), '1005 a save that lands');   // …which gives the once-only warning back, whatever an earlier test spent
+      s.stub(Storage.prototype, 'setItem', function (k, v) { if (refuse && String(k).indexOf(refuse) === 0) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); });
+      try {
+        s.messages.length = 0; refuse = 'fm.unreadable.';
+        if (await s.within(FM.home._openProject(broken, false), '1005 open the unreadable one') !== null) throw new Error('setup: the unreadable project was not refused');
+        if (localStorage.getItem('fm.unreadable.' + broken) !== null) throw new Error('setup: the copy was written, so nothing was refused');
+        if (localStorage.getItem('fm.proj.' + broken) !== raw) throw new Error('the unreadable project’s own bytes changed');
+        if (!s.messages.some(function (m) { return /could not be read/i.test(m); })) throw new Error('with the copy refused nothing says the project could not be read');
+        if (told().length) throw new Error('the refused copy says autosave stopped, which it did not: ' + told()[0]);
+        refuse = 'fm.proj.' + good; FM.scene.project.name = 'Work the disk refuses'; FM.storage.flushSync();
+        if (told().length !== 1) throw new Error('CONTROL: a save the disk refused is said ' + told().length + ' times, not once');
+      } finally { refuse = ''; }
+    }), 20000, '1005 the refused copy and cleanup');
+  });
+
   test('1005 Delete on a card that cannot be opened says so plainly, offers Save a copy first, and an ordinary card keeps its Delete', { item: '1005', budgetMs: 30000 }, async function () {
     await hcWithin(safety1004(async function (s) {
       const good = 'test1005plain', bad = 'test1005damaged', bare = 'test1005damaged2';
@@ -199545,10 +199813,11 @@
   /* #1010 — THE CPU BLUR MADE TWO BIG Float32Arrays ON EVERY CALL (js/compositor.js cpuBlurCanvas). It is the no-filter blur's
      last resort (no ctx.filter and no WebGL blur), and since #1114 every blurred or feathered Censor runs it each frame. The
      GPU blur is stood in by one that answers null, so FM._drawBlurredNoFilter takes the CPU path on every machine, and a
-     stand-in for window.Float32Array counts every array of 100,000 floats or more.
-     Then the two ends of the cap (review F4, F5): a 990x478 plate at r 5 pads to 1024x512, exactly CPU_BLUR_CAP floats, so
+     stand-in for window.Float32Array counts every array of 20,000 floats or more (one number a pixel since #1010's second half:
+     a 160x120 plate pads to 194x154, 29,876).
+     Then the two ends of the cap (review F4, F5): a 1566x1466 plate at r 5 pads to 1600x1500, exactly CPU_BLUR_CAP pixels, so
      it takes the kept pair and must GROW it past the warm call's size (else it reads and writes past the end, alpha 0 in
-     its middle); and an 800x800 plate at r 6 pads to 840x840, past the cap, so two blurs of it make exactly 4 new big arrays
+     its middle); and a 1620x1520 plate at r 6 pads to 1660x1560, past the cap, so two blurs of it make exactly 4 new big arrays
      (two per call, none kept). In suite order an earlier test may already have left a cap-sized pair; then the growth does
      not run here but nothing breaks either, and the lone run (?only=1010, the mutation) is the proof of the growth.
      FAILS on 6f8db2e3: three blurs of one 160x120 plate make 6 new big arrays.
@@ -199568,7 +199837,7 @@
     };
     try {
       if (gl) gl.blur = function () { return null; };
-      window.Float32Array = new Proxy(RealF32, { construct: function (t, args, nt) { if (typeof args[0] === 'number' && args[0] >= 100000) { big++; bigFloats += args[0]; } return Reflect.construct(t, args, nt); } });
+      window.Float32Array = new Proxy(RealF32, { construct: function (t, args, nt) { if (typeof args[0] === 'number' && args[0] >= 20000) { big++; bigFloats += args[0]; } return Reflect.construct(t, args, nt); } });
       window.__fmStep = '1010: three CPU blurs of one plate';
       await q1009Within(Promise.resolve().then(function () {
         run(160, 120, 5, '#ff4d6d');
@@ -199587,17 +199856,20 @@
         for (let i = 0; i < first.length; i++) if (first[i] !== again[i]) diff++;
         if (diff) throw new Error('the same blur drawn again after a different picture differs in ' + diff + ' bytes: the kept buffers carry the previous picture into the next');
         window.__fmStep = '1010: a plate exactly the size of the cap';
-        const capped = run(990, 478, 5, '#ff4d6d');
-        const m0 = (239 * 990 + 495) * 4, e0 = (239 * 990 + 294) * 4;
-        if (capped[m0 + 3] !== 255 || !(capped[e0 + 3] > 0 && capped[e0 + 3] < 255)) throw new Error('a plate whose padded size is exactly the cap (990x478 at r 5, 1024x512 padded) did not blur: middle alpha ' + capped[m0 + 3] + ', alpha 3 px outside its edge ' + capped[e0 + 3] + ': the kept buffers did not grow to fit it');
+        const capped = run(1566, 1466, 5, '#ff4d6d');
+        const m0 = (733 * 1566 + 783) * 4, e0 = (733 * 1566 + 467) * 4;
+        if (capped[m0 + 3] !== 255 || !(capped[e0 + 3] > 0 && capped[e0 + 3] < 255)) throw new Error('a plate whose padded size is exactly the cap (1566x1466 at r 5, 1600x1500 padded) did not blur: middle alpha ' + capped[m0 + 3] + ', alpha 3 px outside its edge ' + capped[e0 + 3] + ': the kept buffers did not grow to fit it');
         window.__fmStep = '1010: two plates past the cap';
         big = 0; bigFloats = 0;
-        const huge = run(800, 800, 6, '#ff4d6d');
-        run(800, 800, 6, '#ff4d6d');
+        const huge = run(1620, 1520, 6, '#ff4d6d');
+        run(1620, 1520, 6, '#ff4d6d');
         const hugeBig = big, hugeMB = Math.round(bigFloats * 4 / 1e5) / 10;
-        const h0 = (400 * 800 + 400) * 4, edge = (400 * 800 + 237) * 4;
+        const h0 = (760 * 1620 + 810) * 4, edge = (760 * 1620 + 483) * 4;
         if (huge[h0 + 3] !== 255 || !(huge[edge + 3] > 0 && huge[edge + 3] < 255)) throw new Error('a plate past the buffer cap did not blur: middle alpha ' + huge[h0 + 3] + ', alpha 3 px outside its edge ' + huge[edge + 3]);
-        if (hugeBig !== 4) throw new Error('two blurs of an 800x800 plate (840x840 padded, past the cap) made ' + hugeBig + ' new big Float32Arrays (' + hugeMB + ' MB), not 4: a plate past the cap must allocate two per call and keep none, or the kept pair stays that big for the session');
+        big = 0;
+        const frame = run(1080, 1920, 16, '#ff4d6d'), f0 = (960 * 1080 + 540) * 4;
+        if (big || frame[f0 + 3] !== 255) throw new Error('a full 1080x1920 frame blurred at r 16 made ' + big + ' new big arrays (its middle alpha ' + frame[f0 + 3] + '): every frame of it pays them again');
+        if (hugeBig !== 4) throw new Error('two blurs of a 1620x1520 plate (1660x1560 padded, past the cap) made ' + hugeBig + ' new big Float32Arrays (' + hugeMB + ' MB), not 4: a plate past the cap must allocate two per call and keep none, or the kept pair stays that big for the session');
       }), 30000, '1010 deadline: the CPU blurs');
     } finally {
       if (dF32) Object.defineProperty(window, 'Float32Array', dF32); else window.Float32Array = RealF32;
@@ -200146,6 +200418,27 @@
       keep.put();
       if (focus && document.contains(focus) && focus.focus) focus.focus({ preventScroll: true });
     }
+  });
+
+  test('1017 each layer row says which layer it is, that it is hidden or locked, and which one is chosen; its eye says what it does to which layer; and choosing the other layer moves the chosen one (CONTROL: the row that is not chosen does not say so)', { item: '1017', budgetMs: 30000 }, async function () {
+    const W = t985World({ layerName: 'Alpha 1017', second: 'Beta 1017', select: true }), bad = [];
+    const row = function (n) { return Array.from(document.querySelectorAll('#tl-tracks .track-head')).filter(function (h) { const t = h.querySelector('.th-name'); return t && t.textContent === n; })[0]; };
+    const is = function (when, n, label, eye, chosen) {
+      const h = row(n), e = h && h.querySelector('.th-eye'); if (!h || !e) throw new Error('setup: no row or no eye for ' + n + ' ' + when);
+      if (h.getAttribute('role') !== 'group' || h.getAttribute('aria-label') !== label) bad.push(when + ' the row says [' + h.getAttribute('role') + '] ' + h.getAttribute('aria-label') + ', not ' + label);
+      if (e.getAttribute('role') !== 'button' || e.getAttribute('aria-label') !== eye) bad.push(when + ' its eye says [' + e.getAttribute('role') + '] ' + e.getAttribute('aria-label') + ', not ' + eye);
+      if ((h.getAttribute('aria-current') === 'true') !== chosen) bad.push(when + ' ' + n + (chosen ? ' is chosen and does not say so' : ' says it is chosen'));
+    };
+    try {
+      const a = FM.scene.layers.find(function (l) { return l.name === 'Alpha 1017'; }), b = FM.scene.layers.find(function (l) { return l.name === 'Beta 1017'; });
+      if (!a || !b || !row('Alpha 1017') || !row('Beta 1017')) throw new Error('setup: the timeline does not show the two layers');
+      is('at first', 'Alpha 1017', 'Alpha 1017', 'Hide Alpha 1017', true);
+      is('at first', 'Beta 1017', 'Beta 1017', 'Hide Beta 1017', false);
+      b.visible = false; b.locked = true; FM.selectLayer(b.id); FM.refreshAll(); await sleep(120);
+      is('hidden, locked and chosen', 'Beta 1017', 'Beta 1017, hidden, locked', 'Show Beta 1017', true);
+      is('after the other is chosen', 'Alpha 1017', 'Alpha 1017', 'Hide Alpha 1017', false);
+    } finally { await a11yDeadline(t985Restore(W), '1017 rows restore'); }
+    if (bad.length) throw new Error(bad.join(' · '));
   });
 
   test('1017 clicking a layer after the play pill gives Tab back to layer selection', { item: '1017', budgetMs: 90000 }, async function () {
@@ -212988,7 +213281,9 @@
       await Promise.all(held);
       return res;
     };
-    return { has: u => store.has(key(u)), ask: ask };
+    /* the install, waited for whole; how many promises it handed to waitUntil */
+    const install = async () => { const held = []; (handlers.install || []).forEach(fn => fn({ waitUntil: p => { held.push(p); } })); await Promise.all(held); return held.length; };
+    return { has: u => store.has(key(u)), ask: ask, install: install };
   }
   test('1253 · clause 5 · the offline cache stores a picture file fetched under a key only when its bytes hash to that key: a tile file or manifest the site answers with other bytes under its key is not stored, the manifest still reaches the page and the tile file does not (drawn for another kit.js), under its own key each is stored, and a worker with no crypto.subtle.digest stores what it is given (CONTROL: a manifest and a file fetched under the build are stored as before)', { item: '1253' }, async function () {
     if (!(window.crypto && crypto.subtle)) throw new Error('setup: this page has no crypto.subtle (not a secure context), so no key can be made');
@@ -213022,6 +213317,61 @@
       if (body !== REDRAWN) bad.push('with no crypto in the worker, the page was not handed what the site sent for ' + u.slice(D.length));
       if (!w0.has(u)) bad.push('with no crypto in the worker, ' + u.slice(D.length) + ' was not stored, so the phone would fetch every picture at every menu');
     }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1340 · THE SAME RULE FOR THE FONT FILES (sw.js FONTS). The site answers every ?v= with the newest bytes, so a font fetched while a
+     release goes up could be stored under a key its bytes are not, and the cache would answer that key with it for good. The real sw.js
+     in swAsk1253's stub scope, asked for the four addresses the look's stylesheets declare: first over a network that answers each with
+     other bytes, then over one that answers with the files themselves, then over none.
+     FAILS BEFORE #1340: the install and the asset branch store whatever the network answers.
+     CONTROL: an app file, whose ?v= is a release's number and promises no bytes, is stored whatever comes. */
+  test('1340 · the offline cache stores a font file only when its bytes hash to the key it was fetched under: other bytes reach the page and are not stored, whether the install fetched them or the look asked for them, the file’s own bytes are stored both ways and answered with no network, and a worker with no crypto.subtle.digest stores what it is given (CONTROL: an app file under a release’s number is stored whatever its bytes)', { item: '1340', budgetMs: 60000 }, async function () {
+    if (!(window.crypto && crypto.subtle)) throw new Error('setup: this page has no crypto.subtle (not a secure context), so no key can be checked');
+    const O = 'https://builderezra.github.io', base = '/FreeMotion/', R = O + base, OTHER = 'the same typeface, another cut of it', bad = [];
+    const hex10 = async b => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b))).slice(0, 5).map(x => x.toString(16).padStart(2, '0')).join('');
+    const sheets = await font1255.sheets(), faces = sheets[Object.keys(sheets)[0]].map(f => f.url).sort();
+    if (faces.length !== 4 || !faces.every(u => /^fonts\/[\w-]+\.woff2\?v=[0-9a-f]{10}$/.test(u))) throw new Error('setup: the look declares ' + faces.join(', ') + ', not its four font files under keys of ten hex');
+    const say = { site: 'other' }, asked = [];
+    const net = function (req) {
+      const u = new URL(typeof req === 'string' ? req : req.url), at = u.pathname.slice(base.length) + u.search;
+      asked.push(at);
+      if (say.site === 'none') return Promise.reject(new TypeError('Failed to fetch'));
+      return say.site === 'own' && /^fonts\//.test(at) ? fetch('../' + at, { cache: 'no-store' }) : Promise.resolve(new Response(OTHER, { status: 200 }));
+    };
+    const w = await swAsk1253(O, base, net);
+    if (typeof w.install !== 'function') throw new Error('setup: swAsk1253 gives no install');
+    /* the install, over a site that answers with other bytes */
+    await w.install();
+    if (!faces.every(u => asked.indexOf(u) >= 0)) throw new Error('setup: the install asked for ' + asked.join(', ') + ', not the four faces');
+    faces.forEach(u => { if (w.has(R + u)) bad.push('the install stored ' + u + ' with bytes that are not its key’s: the cache would answer it with them for good'); });
+    /* the look asks for one: handed over, not stored */
+    const ask = async u => { const res = await w.ask(R + u); return res ? await res.clone().arrayBuffer() : null; };
+    const text = b => (b ? new TextDecoder().decode(new Uint8Array(b).slice(0, 80)) : 'nothing');
+    const first = text(await ask(faces[0]));
+    if (first !== OTHER) bad.push('the page that asked for ' + faces[0] + ' was handed ' + hb2Say(first) + ', not what the site sent');
+    if (w.has(R + faces[0])) bad.push('the worker stored ' + faces[0] + ' when the look asked for it, with bytes that are not its key’s');
+    await ask('js/app.js?v=9999');
+    if (!w.has(R + 'js/app.js?v=9999')) bad.push('CONTROL: an app file under a release’s number was not stored');
+    /* the site answers with the files themselves: the one asked for is stored, and the next install brings the other three */
+    say.site = 'own';
+    const own = await ask(faces[0]);
+    if (!own || (await hex10(own)) !== faces[0].slice(-10)) bad.push('the page was not handed the bytes of ' + faces[0] + ' once the site had them');
+    if (!w.has(R + faces[0])) bad.push(faces[0] + ' was not stored although its bytes are its key’s, so the look would fetch it at every launch');
+    await w.install();
+    faces.slice(1).forEach(u => { if (!w.has(R + u)) bad.push('the install did not store ' + u + ' although its bytes are its key’s'); });
+    say.site = 'none';
+    for (const u of faces) {
+      let b = null; try { b = await ask(u); } catch (e) {}
+      if (!b || (await hex10(b)) !== u.slice(-10)) bad.push('with no network ' + u + ' was answered with ' + (b ? 'other bytes' : 'nothing'));
+    }
+    /* a worker that cannot hash: it stores what it is given, at the install and when asked */
+    say.site = 'other';
+    const w0 = await swAsk1253(O, base, net, { crypto: undefined });
+    await w0.ask(R + faces[0]);
+    if (!w0.has(R + faces[0])) bad.push('with no crypto in the worker ' + faces[0] + ' was not stored when asked for, so the look would fetch it at every launch');
+    await w0.install();
+    faces.slice(1).forEach(u => { if (!w0.has(R + u)) bad.push('with no crypto in the worker the install did not store ' + u); });
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
@@ -215371,6 +215721,19 @@
     };
     await atPhoneWidth(function () { return look('380'); }, 380);
     await atWideWidth(function () { return look('1280'); }, 1280);
+  });
+
+  /* #1377, from the look at v18.84's pictures: the colour wheel's heading was the one American spelling */
+  test('1377 · the heading over the colour wheel on a layer’s Colouring & Media page is Colour Tune, the spelling of every other word there', async () => {
+    const E = editor1255, was = await E.enter(), o = { layer: null };
+    try {
+      o.layer = Object.assign(FM.makeLayer('image', { name: 'Tune 1377', x: 100, y: 100 }), { start: 0, duration: 4 }); FM.scene.layers.push(o.layer); FM.refreshAll();   // a picture: a shape or a title has no Colour Tune
+      await atSize921(390, 844, async function () {
+        FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250); FM.inspector.openCategory('color'); await sleep(300);
+        const heads = Array.from(document.querySelectorAll('#inspector .insp-sub-label')).map(function (e) { return e.textContent.trim(); });
+        if (!heads.some(function (h) { return h === 'Colour Tune'; }) || heads.some(function (h) { return /color/i.test(h); })) throw new Error('the page’s headings are ' + (heads.join(', ') || 'none') + '; one is Colour Tune and none is spelt color');
+      });
+    } finally { await inspector1255.shut(o); await E.leave(was); }
   });
 
   /* #1243 G9 — his words: "you have the friends button with like a plus. In the top left in there, get rid of that. We do not
@@ -228717,7 +229080,7 @@
         acts: tools.map(function (b) { return { dir: cs(b).flexDirection, drawn: !!b.querySelector('svg'), cut: b.scrollWidth > b.clientWidth + 1, name: b.textContent.trim() }; }),
         letters: boxes.map(function (b) { return String(getComputedStyle(b, '::before').content); }),
         caps: boxes.filter(function (b) { return vis(b.querySelector('.mt-vbox-lab')); }).length,
-        rulers: Array.from(panel.querySelectorAll('.mt-control > .mt-scrub')).map(function (s) { return s.getBoundingClientRect().height; }),
+        rulers: Array.from(panel.querySelectorAll('.mt-control > .mt-scrub, .mt-control > .mt-tape > .fx-scrub')).map(function (s) { return s.getBoundingClientRect().height; }),
         boxes: boxes.map(function (b) { return b.querySelector('.mt-vbox-val').getBoundingClientRect(); }),
         val: { ink: cs(val).color, size: cs(val).fontSize },
         link: vis(link) ? { r: link.getBoundingClientRect(), on: link.classList.contains('on'), bg: cs(link).backgroundColor, ring: String(cs(link).boxShadow) } : null,
@@ -230598,7 +230961,7 @@
       if (undrawn) into.push(who + undrawn + ' of the actions have no drawing');
       const lt = Array.from(panel.querySelectorAll('.es-boxes > .mt-vbox')).map(function (b) { return String(getComputedStyle(b, '::before').content); });
       if (lt[0] !== '"W"' || lt[1] !== '"H"') into.push(who + 'the boxes read ' + lt.join(' and ') + ', not W and H inside them');
-      const ru = Array.from(panel.querySelectorAll('.mt-control > .mt-scrub')).map(function (s) { return s.getBoundingClientRect().height; });
+      const ru = Array.from(panel.querySelectorAll('.mt-control > .mt-scrub, .mt-control > .mt-tape > .fx-scrub')).map(function (s) { return s.getBoundingClientRect().height; });
       if (!ru.length || ru.some(function (h) { return !H.near(h, 40); })) into.push(who + 'the rulers are ' + ru.map(Math.round).join(' and ') + ' px, not the compact 40 px ruler');
       const lk = panel.querySelector('.es-boxes > .es-link'), vals = Array.from(panel.querySelectorAll('.es-boxes > .mt-vbox > .mt-vbox-val')).map(function (v) { return v.getBoundingClientRect(); });
       const lr = vis(lk) ? lk.getBoundingClientRect() : null;
@@ -244116,31 +244479,6 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* THE SCHEMA MOVED ONLY BY THE TWO NEW TYPES (the rev-bump review of 11 Dec, a-1). Rev 47 is rev 46 plus Bokeh Lights and ASCII
-     Art: with the two left out of FM.fxRegistry.all() and SCHEMA_REV put back to 46, C.schemaFingerprint() is rev 46's pinned
-     1165714573301265, so nothing else this lane touched (another effect's controls, the sanitiser, the op grammar, the derived
-     writers) moved the rules two builds must agree on. CONTROL: at 46 with the two in, the number is another one, so leaving them
-     out is what matched; and the registry and the revision are put back (the fingerprint after is the one before). */
-  test('966 storage · the sync schema moved only by the two new effects: with Bokeh Lights and ASCII Art left out of the registry list and the schema revision put back to 46, the fingerprint is rev 46’s 1165714573301265 (CONTROL: at 46 with the two in it is another number)', { item: '966', budgetMs: 30000 }, function () {
-    _bkNeed(); _asNeed();
-    const C = need921('the schema fingerprint without the two new effects');
-    const REV46 = 1165714573301265, reg = FM.fxRegistry, all0 = reg.all, rev0 = C.SCHEMA_REV, bad = [];
-    const before = C.schemaFingerprint();
-    if (before === null) throw new Error('schemaFingerprint() could not be computed, so nothing here can be measured');
-    let shown = null, hidden = null;
-    try {
-      C.SCHEMA_REV = 46;
-      shown = C.schemaFingerprint();
-      reg.all = function () { return (all0.apply(reg, arguments) || []).filter(e => e && e.type !== 'bokeh' && e.type !== 'asciiart'); };
-      hidden = C.schemaFingerprint();
-    } finally { reg.all = all0; C.SCHEMA_REV = rev0; }
-    if (hidden !== REV46) bad.push('with the two new effects left out and the revision at 46 the fingerprint is ' + hidden + ', not rev 46’s ' + REV46 + ': something else in the rules moved');
-    if (shown === REV46) bad.push('CONTROL: at 46 with the two new effects in, the fingerprint is already rev 46’s, so leaving them out measured nothing');
-    const after = C.schemaFingerprint();
-    if (after !== before) bad.push('after the check the fingerprint is ' + after + ', not the ' + before + ' it was: the registry list or the revision was not put back');
-    if (bad.length) throw new Error(bad.join(' · '));
-  });
-
   /* A SAVE POINT RESTORED ON A BUILD THAT DOES NOT KNOW BOKEH LIGHTS (the rev-bump review of 11 Dec, a-7). A shared project's save
      points (collab:ckpt:…) are its whole document as it was, so one taken on this build can hold Bokeh Lights; Earlier versions… on
      a build without it restores the save point as a new project (duplicateFrom: its layers given new ids through the import
@@ -244156,7 +244494,7 @@
     const wasOpen = FM.home.isOpen(), orig = FM.projects.currentId(), made = [], bad = [];
     const reg = FM.fxRegistry, get0 = reg.get, all0 = reg.all, HIDE = { bokeh: 1, asciiart: 1 };
     const key = 'collab:ckpt:a7s966' + Date.now().toString(36) + ':' + Date.now();
-    const strip = l => { const c = JSON.parse(JSON.stringify(l, FM.jsonReplacer)); delete c.id; delete c.effects; return c; };
+    const strip = l => { const c = JSON.parse(JSON.stringify(l, FM.jsonReplacer)); delete c.id; delete c.effects; delete c.fxLater; return c; };
     const hasBokeh = layers => (layers || []).some(l => ((l && l.effects) || []).some(f => f && f.type === 'bokeh'));
     try {
       if (wasOpen) FM.home.close();
@@ -244171,7 +244509,11 @@
       if (!hasBokeh(doc.layers) || doc.layers.length !== 2) throw new Error('setup: the save point lost its Bokeh Lights or a layer before it was written');
       const want = doc.layers.map(l => ({ layer: _st966(strip(l)), fx: _st966((l.effects || []).filter(f => f.type !== 'bokeh').map(_look966)) }));
       const look = layers => (layers || []).map(l => ({ layer: _st966(strip(l)), fx: _st966((l.effects || []).map(_look966)) }));
+      /* #1357: what this build does not know waits in the layer, whole and with its place, for the version that does */
+      const saved = doc.layers[0].effects.filter(f => f.type === 'bokeh')[0], params = _st966(saved.params);
       const same = (where, got) => {
+        const w0 = ((got || [])[0] || {}).fxLater;
+        if (!w0 || w0.length !== 1 || w0[0].at !== 1 || !w0[0].fx || w0[0].fx.type !== 'bokeh' || _st966(w0[0].fx.params) !== params) bad.push(where + ' does not keep the Bokeh Lights waiting in its place with its settings: ' + _nq966(JSON.stringify(w0 || null)).slice(0, 200));
         if (hasBokeh(got)) bad.push(where + ' holds the Bokeh Lights, on a build that cannot draw it');
         const g = look(got);
         if (g.length !== want.length) bad.push(where + ' holds ' + g.length + ' layers, not the save point’s ' + want.length);
@@ -244545,9 +244887,9 @@
             await still1286(card1286());
             probe(who, bad, C0);
             if (size[0] === 1280 && previewOf()) {
-              /* the kept area follows Width while it scrubs, before any rebuild: a 70 px mouse drag of the Width ruler (mtScrub reads
-                 pointerdown and pointermove from a mouse), the kept area read against the crop of that moment, then let go still */
-              const sc = document.querySelector('#inspector .mt-panel.es-media .mt-control > .mt-scrub'), kept = document.querySelector('#inspector .es-dsrc .es-kept'), src = document.querySelector('#inspector .es-dsrc > .es-src');
+              /* the kept area follows Width while it scrubs, before any rebuild: a 70 px mouse drag of the Width ruler (since #1306 the
+                 tape’s hand, which reads pointerdown and pointermove from a mouse), the kept area read against the crop of that moment, then let go still */
+              const sc = document.querySelector('#inspector .mt-panel.es-media .mt-control > .mt-tape .fx-v2-hit'), kept = document.querySelector('#inspector .es-dsrc .es-kept'), src = document.querySelector('#inspector .es-dsrc > .es-src');
               if (!sc || !kept || !src) bad.push(who + 'setup: no Width ruler, or no kept area to follow it');
               else {
                 const r0 = sc.getBoundingClientRect(), x0 = r0.left + r0.width / 2, y0 = r0.top + r0.height / 2, w0 = FM.cropOf(o.layer, FM.time).w;
@@ -246650,7 +246992,7 @@
   /* An iPhone can have taken the finger before the app could keep the pull: its scroll begins by itself at about 10 px, and a quick finger passes from
    * under 6 px to over that between two moves. No browser here does that (this one waits for the page's answer to the first move past its slop), so
    * the pull is sent by this script as the phone would leave it: a cancelled pointer, then touches that can no longer be kept. */
-  test('1328 · when the phone takes a quick pull down on its Add menu for its own scroll, the menu follows the finger all the same and closes, in Dark and in Light: taken after a move of 4 px, or after the pull had begun, or on the grab line with the groups scrolled down, and by the next finger when the last one’s touches stopped without a word or its end never came; and a pull held still for a second and a half stays under the finger and closes as it lifts. A short, slow one leaves the menu open in its place, and so does one the phone ends itself, one a second finger joins and one whose tile leaves the page under it; a swipe up, a swipe across and a pull that began with the groups scrolled down never move it, even when they turn down (CONTROL: a move of 4 px is left to the browser)', { item: '1328', budgetMs: 120000 }, async function () {
+  test('1328 · when the phone takes a quick pull down on its Add menu for its own scroll, the menu follows the finger all the same and closes, in Dark and in Light: taken after a move of 4 px, or after the pull had begun, or on the grab line with the groups scrolled down, and by the next finger when the last one’s touches stopped without a word or its end never came; and a pull held still for a second and a half stays under the finger and, let go, goes back to its place, open (#1109: a flick is a fast last move). A short, slow one leaves the menu open in its place, and so does one the phone ends itself, one a second finger joins and one whose tile leaves the page under it; a swipe up, a swipe across and a pull that began with the groups scrolled down never move it, even when they turn down (CONTROL: a move of 4 px is left to the browser)', { item: '1328', budgetMs: 120000 }, async function () {
     const E = editor1255, H = home1255, A = a2r1255, W = add1328, bad = [], mem0 = A.mem(), was = await E.enter();
     try {
       await atSize921(390, 844, async function () {
@@ -246693,14 +247035,16 @@
           await W.fresh('object');
           W.sends(W.tile()).ptr('pointerdown', [0, 0]);   // a finger whose end never comes
           await closed('the next finger’s quick pull, after one whose end never came', W.taken(W.tile(), [[0, 4]], PULL, 'touchend', 16, { id: 1330 }));
-          /* a finger held still sends nothing at all */
+          /* a finger held still sends nothing at all: the sheet stays under it, and let go it goes back to its place, open. #1109 (v18.87): a
+             flick is a fast LAST move, so a quick pull that rests under the finger has no speed left when it lifts, and 96 px is under a
+             third of the sheet (until v18.87 the pull kept its speed and this closed the menu) */
           await W.fresh('object');
           const tl = W.tile(), held = W.taken(tl, [[0, 4]], PULL, '', 16);
           follows('a pull held still', held, 85);
           await sleep(1500);
           if (Math.abs(W.ty() - 96) > 2) bad.push(who + 'a pull held still for a second and a half has the sheet ' + Math.round(W.ty()) + ' px down, not the 96 its finger is at');
           W.sends(tl).touch('touchend', PULL[2], { late: true });
-          await closed('a pull held still, as the finger lifts,', held);
+          await stays('a pull held still, as the finger lifts,', held);
           /* it goes back to its place, open */
           await W.fresh('object');
           let what = 'a short, slow pull';
@@ -250137,8 +250481,8 @@
       if (bs.length !== 1) { into.push(who + bs.length + ' Done buttons show'); return; }
       const pr = pg.getBoundingClientRect(), end = pr.top + pg.clientTop + pg.clientHeight, r = b.getBoundingClientRect();
       if (!H.near(r.top - end, 10, 1.5)) into.push(who + 'what scrolls ends ' + (r.top - end).toFixed(1) + ' px above Done, not at the hairline 10 px above it');
-      const line = getComputedStyle(dlg(), '::after');
-      if (line.height !== '1px' || !H.near(window.innerHeight - parseFloat(line.bottom) - 1, end - 1, 1.5) || line.backgroundColor === 'rgba(0, 0, 0, 0)') into.push(who + 'no hairline closes it (' + line.height + ' ' + line.backgroundColor + ', ' + line.bottom + ' from the bottom)');
+      const line = getComputedStyle(dlg(), '::after');   // its height and its place are read off the rule even where nothing is drawn: content and position say that it is
+      if (line.content === 'none' || line.content === 'normal' || line.position !== 'fixed' || line.height !== '1px' || !H.near(window.innerHeight - parseFloat(line.bottom) - 1, end - 1, 1.5) || line.backgroundColor === 'rgba(0, 0, 0, 0)') into.push(who + 'no hairline closes it (content ' + line.content.replace(/"/g, '') + ', ' + line.position + ', ' + line.height + ' ' + line.backgroundColor + ', ' + line.bottom + ' from the bottom)');
       const behind = function (when) {
         const got = {};
         [r.left + 8, r.left + r.width * 0.3, r.left + r.width * 0.5, r.left + r.width * 0.7, r.right - 8].forEach(function (x) {
@@ -254836,4 +255180,6363 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
   // ── end S71l ──
+
+
+
+
+
+
+
+
+  /* ═══ #1296 (hunt MEDIUM): A GUEST CHECKS WHAT THE HOST SENDS (js/collab-session.js refusedIn, cleanRoomDoc, guestBaseOf) ═══════════
+     A plain guest (plainAdapter921: its own two trees, no DOM) is handed the host's messages by hand through S.onMessage, as 921 S2's
+     gap test does, so a host that is not this app can be played without one. No link and no network: nothing here is ever drawn,
+     and every remote address is on example.invalid. Each check reads BOTH trees, because refusing a value on screen alone would leave
+     base holding it and the next diff would send the screen's old value back as the guest's own edit. */
+  const PIC1296 = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAEB';
+  const PIC1296B = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAgAAAQABAAD/2wBDAAgG==';
+  function doc1296() {
+    const L = FM.makeLayer('shape', { name: 'Shape 1296', start: 0, duration: 3 });
+    L.id = 'l_1296a';
+    L.fillMode = 'media';
+    L.fillImage = PIC1296;
+    L.labelColor = '#3d7bff';
+    return { project: { width: 320, height: 240, fps: 30, duration: 3, background: '#000000' }, layers: [L] };
+  }
+  function guest1296(doc) {
+    const C = need921('the guest check (#1296)');
+    if (!C.Session || !C.bridge) throw new Error('FM.collab.Session / .bridge is missing, so no guest can be built');
+    const live = jclone921(doc);
+    const A = plainAdapter921(live, C.bridge.invariants());
+    const G = C.Session({ adapter: A, role: 'editor', mid: 'm1', base: jclone921(doc), epoch: 'e1296' });
+    G.bs = 1;
+    return { C: C, P: C.path, D: C.diff, G: G, A: A, live: live };
+  }
+  function same1296(g) {
+    return g.P.canon({ project: g.G.base.project, layers: g.G.base.layers }) === g.P.canon({ project: g.live.project, layers: g.live.layers });
+  }
+  /* the three ways the host's ops reach a guest's applyIncoming: a batch, a batch inside a tail, an ack (whose ops stand where the echo of this guest’s own edit does, for an edit it never sent) */
+  const ROUTES1296 = {
+    batch: function (G, ops) { G.onMessage('ctl', { t: 'b', seq: G.bs + 1, by: 'o', ops: ops }, null); },
+    tail: function (G, ops) { G.onMessage('ctl', { t: 'tail', from: G.bs, batches: [{ t: 'b', seq: G.bs + 1, by: 'o', ops: [], fix: ops }] }, null); },
+    ack: function (G, ops) { G.onMessage('ctl', { t: 'ack', cid: 9000 + G.bs, seq: G.bs + 1, ops: ops, fix: [] }, null); }
+  };
+
+  test('1296 · a guest refuses a host batch, tail or ack that sets a remote fill picture, a url() colour, a huge size or a 300 000 character string, in base and on screen alike, takes a whole layer or gradient as the sanitiser keeps it, and still takes an honest one (CONTROL: with the two checks stubbed open the same ops land)', { item: '1296', budgetMs: 30000 }, function () {
+    const lid = 'l_1296a';
+    const D0 = doc1296();
+    const was = D0.layers[0];
+    const newcomer = FM.makeLayer('shape', { name: 'Newcomer 1296', start: 0, duration: 2 });
+    newcomer.fillMode = 'media';
+    newcomer.fillImage = 'https://example.invalid/new1296.png';
+    const name300k = { o: 's', p: ['L', lid, 'name'], v: 'n'.repeat(300000) };
+    const hostile = [
+      ['a remote fill picture', { o: 's', p: ['L', lid, 'fillImage'], v: 'https://example.invalid/beacon1296.png' }, ['L', lid, 'fillImage'], was.fillImage],
+      ['a fill picture that closes its url() and opens a remote one', { o: 's', p: ['L', lid, 'fillImage'], v: 'data:image/png;base64,AAAA),url(https://example.invalid/b1296.png)' }, ['L', lid, 'fillImage'], was.fillImage],
+      ['a url() label colour', { o: 's', p: ['L', lid, 'labelColor'], v: 'url(https://example.invalid/l1296.png)' }, ['L', lid, 'labelColor'], was.labelColor],
+      ['a url() clip colour', { o: 's', p: ['L', lid, 'clipColor'], v: 'url(https://example.invalid/c1296.png)' }, ['L', lid, 'clipColor'], was.clipColor],
+      ['a shape width of 1e300', { o: 's', p: ['L', lid, 'shapeW'], v: 1e300 }, ['L', lid, 'shapeW'], was.shapeW],
+      ['a clip length of 1e300', { o: 's', p: ['L', lid, 'duration'], v: 1e300 }, ['L', lid, 'duration'], was.duration],
+      ['a project width of 1e9', { o: 's', p: ['P', 'width'], v: 1e9 }, ['P', 'width'], 320],
+      ['a 300 000 character name', name300k, ['L', lid, 'name'], was.name]
+    ];
+    const honest = [
+      { o: 's', p: ['L', lid, 'name'], v: 'honest 1296' },
+      { o: 's', p: ['L', lid, 'fillImage'], v: PIC1296B },
+      { o: 's', p: ['L', lid, 'labelColor'], v: '#ff8b3d' },
+      { o: 's', p: ['L', lid, 'shapeW'], v: 640 },
+      { o: 's', p: ['P', 'width'], v: 640 }
+    ];
+    const both = function (g, f) { [['base', g.G.base], ['screen', g.live]].forEach(function (t) { f(t[0], t[1]); }); };
+    Object.keys(ROUTES1296).forEach(function (route) {
+      const g = guest1296(D0);
+      try {
+        hostile.forEach(function (h) {
+          ROUTES1296[route](g.G, [h[1]]);
+          const inBase = g.D.valueAt(g.G.base, h[2]), onScreen = g.D.valueAt(g.live, h[2]);
+          if (!g.P.eq(inBase, h[3])) throw new Error('through a ' + route + ', ' + h[0] + ' reached the guest base: ' + String(JSON.stringify(inBase)).slice(0, 120));
+          if (!g.P.eq(onScreen, h[3])) throw new Error('through a ' + route + ', ' + h[0] + ' reached the guest screen: ' + String(JSON.stringify(onScreen)).slice(0, 120));
+        });
+        if (!same1296(g)) throw new Error('through a ' + route + ', the guest base and screen no longer agree after the refusals, so its next diff sends a repair as its own edit');
+        if (!(g.G.stats.refusedIn >= hostile.length)) throw new Error('through a ' + route + ', ' + g.G.stats.refusedIn + ' refusals were counted for ' + hostile.length + ' hostile ops');
+        /* WHOLE values: the host's own repair of them is written a level down, so a guest takes them as the sanitiser keeps them */
+        ROUTES1296[route](g.G, [{ o: 's', p: ['L', lid, 'fillGradient'], v: { enabled: true, type: 'linear', angle: 90, c0: 'red;background:url(https://example.invalid/g.png)', c1: '#000000' } }]);
+        both(g, function (which, t) {
+          const gr = g.D.valueAt(t, ['L', lid, 'fillGradient']);
+          if (!gr || gr.c0 !== '#3a7bd5' || gr.angle !== 90 || /url\(/i.test(JSON.stringify(gr))) throw new Error('through a ' + route + ', a gradient set whole with a url() stop reached the guest ' + which + ' as ' + JSON.stringify(gr) + ', not as the sanitiser keeps it (its stop #3a7bd5)');
+        });
+        /* …and one stop of it set on its own is asked on its own, and refused */
+        ROUTES1296[route](g.G, [{ o: 's', p: ['L', lid, 'fillGradient', 'c0'], v: 'red;background:url(https://example.invalid/g0.png)' }]);
+        both(g, function (which, t) {
+          if (g.D.valueAt(t, ['L', lid, 'fillGradient', 'c0']) !== '#3a7bd5') throw new Error('through a ' + route + ', a gradient stop that opens a url() reached the guest ' + which + ': ' + g.D.valueAt(t, ['L', lid, 'fillGradient', 'c0']));
+        });
+        ROUTES1296[route](g.G, [{ o: 'li', id: 'l_1296b', a: lid, v: newcomer }]);
+        both(g, function (which, t) {
+          const nl = g.D.valueAt(t, ['L', 'l_1296b']);
+          if (!nl) throw new Error('through a ' + route + ', a new layer with a remote fill picture is missing from the guest ' + which + ', so the host repair written after it lands on nothing');
+          if (nl.fillImage !== undefined) throw new Error('through a ' + route + ', the new layer reached the guest ' + which + ' with its remote fill picture ' + nl.fillImage);
+        });
+        if (!(g.G.stats.keptIn >= 2)) throw new Error('through a ' + route + ', ' + g.G.stats.keptIn + ' whole values were counted as taken as kept, not 2');
+        if (!same1296(g)) throw new Error('through a ' + route + ', the guest base and screen differ after the whole values');
+        /* an honest op beside a hostile one in the same message still lands */
+        ROUTES1296[route](g.G, [hostile[0][1]].concat(honest));
+        honest.forEach(function (op) {
+          if (!g.P.eq(g.D.valueAt(g.G.base, op.p), op.v) || !g.P.eq(g.D.valueAt(g.live, op.p), op.v)) throw new Error('through a ' + route + ', the honest ' + op.p.join('/') + ' did not land in both trees, so the check refuses ordinary work');
+        });
+        if (g.D.valueAt(g.G.base, ['L', lid, 'fillImage']) !== PIC1296B) throw new Error('through a ' + route + ', the remote fill picture sent beside the honest ops won');
+        /* a size cannot change over time (every reader takes it as it stands), so a list of keys is taken as the sanitiser keeps it, its first
+           value held to the bound, and a key list set inside a size finds nothing to go into; the same inside ONE message */
+        const anim = function (v) { return { kf: [{ t: 0, v: v, e: 'linear' }, { t: 1, v: 200, e: 'linear' }] }; }, far = [{ t: 0, v: 1e12, e: 'linear' }];
+        const sizes = function (what, w, h) { both(g, function (which, t) {
+          const got = [g.D.valueAt(t, ['L', lid, 'shapeW']), g.D.valueAt(t, ['L', lid, 'shapeH'])];
+          if (got[0] !== w || got[1] !== h) throw new Error('through a ' + route + ', ' + what + ' left the guest ' + which + ' with a box of ' + JSON.stringify(got) + ', not ' + w + ' by ' + h);
+        }); };
+        ROUTES1296[route](g.G, [{ o: 's', p: ['L', lid, 'shapeH'], v: 300 }, { o: 's', p: ['L', lid, 'shapeW'], v: anim(100) }]);
+        sizes('a width sent as a list of keys', 100, 300);
+        ROUTES1296[route](g.G, [{ o: 's', p: ['L', lid, 'shapeW', 'kf'], v: far }]);
+        sizes('a key list of 1e12 set inside a width', 100, 300);
+        ROUTES1296[route](g.G, [{ o: 's', p: ['L', lid, 'shapeH'], v: anim(50) }, { o: 's', p: ['L', lid, 'shapeH', 'kf'], v: far }]);
+        sizes('a height sent as a list of keys and a key of 1e12 set inside it in one message', 100, 50);
+        /* an object written deep that the sanitiser changes is a whole value too: a first keyframe on a looping clip carries the clip's
+           loopMode, which the sanitiser keeps only on a list of two keys or more. Refused, the host's repair (a delete under it) would land
+           on nothing and this guest could never animate the parameter. */
+        ROUTES1296[route](g.G, [{ o: 'ai', p: ['L', lid, 'effects'], k: '#u:fx1296cd', a: null, v: { uid: 'fx1296cd', type: 'blur', enabled: true, params: { radius: 4 } } }]);
+        ROUTES1296[route](g.G, [{ o: 's', p: ['L', lid, 'effects', '#u:fx1296cd', 'params', 'radius'], v: { kf: [{ t: 0, v: 6, e: 'linear' }], loopMode: 'cycle' } }]);
+        both(g, function (which, t) {
+          const r = g.D.valueAt(t, ['L', lid, 'effects', '#u:fx1296cd', 'params', 'radius']);
+          if (!r || !Array.isArray(r.kf) || r.kf.length !== 1 || r.kf[0].v !== 6) throw new Error('through a ' + route + ', a first keyframe on an effect parameter, sent with a loopMode, did not reach the guest ' + which + ' as the sanitiser keeps it: ' + JSON.stringify(r));
+        });
+        /* a key list set INSIDE a parameter that changes over time is judged on the whole layer: a list is a whole value, so it is taken as the
+           sanitiser keeps it, every key held to the parameter's own end. And in ONE message with the op that makes it change: the second is
+           judged against what the first left, not against a base where there is no list yet to go into */
+        const radius = ['L', lid, 'effects', '#u:fx1296cd', 'params', 'radius'], two = [{ t: 0, v: 7, e: 'linear' }, { t: 1, v: 1e12, e: 'linear' }];
+        const held = function (what) { both(g, function (which, t) {
+          const r = g.D.valueAt(t, radius), v = r && Array.isArray(r.kf) ? r.kf.map(function (f) { return f && f.v; }) : [];
+          if (v.length !== 2 || v[0] !== 7 || !(v[1] > 7 && v[1] < 1e6)) throw new Error('through a ' + route + ', ' + what + ' reached the guest ' + which + ' as ' + JSON.stringify(r) + ', not as two keys, 7 and the parameter’s own end');
+        }); };
+        ROUTES1296[route](g.G, [{ o: 's', p: radius.concat(['kf']), v: two }]);
+        held('two keys, 7 and 1e12, set inside an animated effect parameter');
+        ROUTES1296[route](g.G, [{ o: 's', p: radius, v: 4 }]);
+        ROUTES1296[route](g.G, [{ o: 's', p: radius, v: { kf: [{ t: 0, v: 5, e: 'linear' }] } }, { o: 's', p: radius.concat(['kf']), v: two }]);
+        held('a parameter made to change over time and two keys, 7 and 1e12, set inside it in the same message');
+        /* a layer set whole as a bare name keeps a transform and a timing (the sanitiser fills them in), so the timeline can draw it */
+        ROUTES1296[route](g.G, [{ o: 's', p: ['L', 'l_1296b'], v: { name: 'whole 1296' } }]);
+        both(g, function (which, t) {
+          const wl = g.D.valueAt(t, ['L', 'l_1296b']);
+          if (!wl || !wl.transform || typeof wl.transform !== 'object' || typeof wl.start !== 'number' || typeof wl.duration !== 'number') throw new Error('through a ' + route + ', a layer set whole as a bare name reached the guest ' + which + ' with no transform or timing: ' + JSON.stringify(wl));
+        });
+        if (!same1296(g)) throw new Error('through a ' + route + ', the guest base and screen differ after the honest ops');
+      } finally { try { g.G.stop('left'); } catch (e) {} }
+    });
+
+    /* A host repair (the current value of a refused op) carries a layer whole, and the app's own fill picture is longer than
+       STRING_LEAF: that is taken. CONTROL: the same repair with a 300 000 character name is not. */
+    const gb = guest1296(D0);
+    try {
+      const big = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(260000);
+      const withPic = FM.makeLayer('shape', { name: 'Big picture 1296', start: 0, duration: 2 });
+      withPic.fillMode = 'media';
+      withPic.fillImage = big;
+      gb.G.onMessage('ctl', { t: 'ack', cid: 9300, seq: gb.G.bs + 1, ops: [], fix: [{ o: 'li', id: 'l_1296c', a: lid, v: withPic }] }, null);
+      both(gb, function (which, t) {
+        if (gb.D.valueAt(t, ['L', 'l_1296c', 'fillImage']) !== big) throw new Error('a host repair carrying a layer whole with a ' + big.length + ' character JPEG fill picture did not reach the guest ' + which + ', so a refused delete or move leaves that layer gone there');
+      });
+      const withName = jclone921(withPic);
+      withName.name = 'n'.repeat(300000);
+      gb.G.onMessage('ctl', { t: 'ack', cid: 9301, seq: gb.G.bs + 1, ops: [], fix: [{ o: 'li', id: 'l_1296d', a: lid, v: withName }] }, null);
+      if (gb.D.valueAt(gb.G.base, ['L', 'l_1296d']) || gb.D.valueAt(gb.live, ['L', 'l_1296d'])) throw new Error('CONTROL: a host repair carrying a 300 000 character name beside the picture was taken, so the picture exception lets any long string through');
+    } finally { try { gb.G.stop('left'); } catch (e) {} }
+
+    /* CONTROL: the two checks stubbed open (the host's shape check, and the layer sanitiser each op is judged with), the same ops
+       land, so the refusals above are the checks and not something else */
+    const put = [];
+    const g = guest1296(D0);
+    try {
+      put.push(stub1194(g.C.Host, 'validOp', function () { return null; }));
+      put.push(stub1194(FM.storage, '_sanitizeLayers', function () {}));
+      ROUTES1296.batch(g.G, [hostile[0][1], name300k]);
+      if (g.D.valueAt(g.G.base, ['L', lid, 'fillImage']) !== hostile[0][1].v || g.D.valueAt(g.live, ['L', lid, 'fillImage']) !== hostile[0][1].v) throw new Error('CONTROL: with the checks stubbed open the remote fill picture still did not land, so the refusal above is not the check at work');
+      if (String(g.D.valueAt(g.G.base, ['L', lid, 'name'])).length !== 300000) throw new Error('CONTROL: with the checks stubbed open the 300 000 character name still did not land');
+    } finally {
+      while (put.length) { try { put.pop()(); } catch (e) {} }
+      try { g.G.stop('left'); } catch (e) {}
+    }
+  });
+
+  /* The logger's review of 093c79d7c: only an `s` at most two deep under a layer key was asked, and applyAi inserts into any array. So
+     an animated font size set whole (kept), then an entry of 1e12 put into its key list, then a value set by that entry's id, all
+     passed (a font size no longer has keys at all, so the test below puts them into a turning layer's). Now an element op into (or through) a list the diff only ever sets whole is refused outright, and every other op is judged
+     by the whole layer sanitiser on a scratch copy of its layer, at the place it wrote. */
+  test('1296 · a guest refuses a host op that writes where no honest host writes or that the layer sanitiser would undo: an entry put into a list of keys, one of them reached by its id, an effect parameter of 1e9, a transform taken away, a deep value on a layer from the same message, a marker put into the project list (CONTROL: an honest effect put into the effects list lands)', { item: '1296', budgetMs: 30000 }, function () {
+    const lid = 'l_1296a';
+    const D0 = doc1296();
+    const fx = FM.fxRegistry && FM.fxRegistry.makeInstance ? FM.fxRegistry.makeInstance('blur') : null;
+    if (!fx || !fx.params) throw new Error('setup: there is no blur in the effect registry');
+    fx.uid = 'fx1296ab';
+    fx.params.radius = 4;
+    const fxAt = ['L', lid, 'effects', '#u:fx1296ab'];
+    const turn = { kf: [{ t: 0, v: 10, e: 'linear', id: 'x' }] }, spin = ['L', lid, 'transform', 'rotation'];
+    const both = function (g, f) { [['base', g.G.base], ['screen', g.live]].forEach(function (t) { f(t[0], t[1]); }); };
+    Object.keys(ROUTES1296).forEach(function (route) {
+      const g = guest1296(D0);
+      try {
+        /* CONTROL: an honest element put into a keyed list (the diff's own `ai`) lands, so the refusals below are not refusing every insert */
+        ROUTES1296[route](g.G, [{ o: 'ai', p: ['L', lid, 'effects'], k: '#u:fx1296ab', a: null, v: fx }]);
+        both(g, function (which, t) {
+          const e = g.D.valueAt(t, fxAt);
+          if (!e || !e.params || e.params.radius !== 4) throw new Error('CONTROL: through a ' + route + ', an honest blur put into the effects list did not reach the guest ' + which + ' (' + JSON.stringify(e) + ')');
+        });
+        /* an effect parameter the sanitiser would clamp, written five deep */
+        ROUTES1296[route](g.G, [{ o: 's', p: fxAt.concat(['params', 'radius']), v: 1e9 }]);
+        both(g, function (which, t) {
+          if (g.D.valueAt(t, fxAt.concat(['params', 'radius'])) !== 4) throw new Error('through a ' + route + ', an effect radius of 1e9 reached the guest ' + which + ': ' + g.D.valueAt(t, fxAt.concat(['params', 'radius'])));
+        });
+        /* a delete whose container the sanitiser drops (an effect left with no type) is refused, not read as agreeing */
+        const rd = g.G.stats.refusedIn || 0;
+        ROUTES1296[route](g.G, [{ o: 'd', p: fxAt.concat(['type']) }]);
+        if ((g.G.stats.refusedIn || 0) !== rd + 1) throw new Error('through a ' + route + ', a delete of an effect type was not refused');
+        both(g, function (which, t) {
+          const e = g.D.valueAt(t, fxAt);
+          if (!e || e.type !== 'blur') throw new Error('through a ' + route + ', a delete of the effect type reached the guest ' + which + ': ' + JSON.stringify(e));
+        });
+        /* a transform taken away: the timeline throws on a layer with none */
+        ROUTES1296[route](g.G, [{ o: 'd', p: ['L', lid, 'transform'] }]);
+        both(g, function (which, t) {
+          const tr = g.D.valueAt(t, ['L', lid, 'transform']);
+          if (!tr || typeof tr !== 'object') throw new Error('through a ' + route + ', the host took the transform away on the guest ' + which);
+        });
+        /* the review's case: a rotation that changes over time, set whole, is kept, then an entry put into its key list, then its value and
+           its easing set by the entry's id. No honest host sends any of the three: a key list is only ever set whole. */
+        ROUTES1296[route](g.G, [{ o: 's', p: spin, v: turn }]);
+        if (!g.P.eq(g.D.valueAt(g.G.base, spin), turn)) throw new Error('setup: through a ' + route + ', an honest turning layer did not land');
+        const r0 = g.G.stats.refusedIn || 0;
+        ROUTES1296[route](g.G, [{ o: 'ai', p: spin.concat(['kf']), k: '#i:y', a: null, v: { t: 0, v: 1e12, e: 'linear' } }]);
+        if ((g.G.stats.refusedIn || 0) !== r0 + 1) throw new Error('through a ' + route + ', an entry of 1e12 put into the rotation key list was not refused');
+        ROUTES1296[route](g.G, [{ o: 's', p: spin.concat(['kf', '#i:x', 'v']), v: 1e12 }]);
+        ROUTES1296[route](g.G, [{ o: 's', p: spin.concat(['kf', '#i:x', 'e']), v: 'easeIn' }]);
+        if ((g.G.stats.refusedIn || 0) !== r0 + 3) throw new Error('through a ' + route + ', ' + ((g.G.stats.refusedIn || 0) - r0) + ' of the 3 writes into the rotation key list were refused');
+        both(g, function (which, t) {
+          if (!g.P.eq(g.D.valueAt(t, spin), turn)) throw new Error('through a ' + route + ', the rotation on the guest ' + which + ' became ' + JSON.stringify(g.D.valueAt(t, spin)));
+        });
+        /* a deep value on a layer that arrives in the same message is judged against that layer, not against a base that lacks it */
+        const fresh = FM.makeLayer('shape', { name: 'Fresh 1296', start: 0, duration: 2 });
+        ROUTES1296[route](g.G, [{ o: 'li', id: 'l_1296e', a: lid, v: fresh }, { o: 's', p: ['L', 'l_1296e', 'shapeW'], v: 1e300 }, { o: 's', p: ['L', 'l_1296e', 'shapeH'], v: 321 }]);
+        both(g, function (which, t) {
+          const w = g.D.valueAt(t, ['L', 'l_1296e', 'shapeW']), h = g.D.valueAt(t, ['L', 'l_1296e', 'shapeH']);
+          if (w !== fresh.shapeW || h !== 321) throw new Error('through a ' + route + ', a shape width of 1e300 and an honest height of 321 sent with their new layer in one message reached the guest ' + which + ' as ' + w + ' by ' + h + ', not ' + fresh.shapeW + ' by 321');
+        });
+        /* the project: a marker list set whole lands; a marker put into it element by element does not */
+        ROUTES1296[route](g.G, [{ o: 's', p: ['P', 'markers'], v: [{ t: 1, label: 'a' }] }]);
+        ROUTES1296[route](g.G, [{ o: 'ai', p: ['P', 'markers'], k: '#i:m1', a: null, v: { t: 1e300, label: 'm'.repeat(5000) } }]);
+        both(g, function (which, t) {
+          const mk = g.D.valueAt(t, ['P', 'markers']);
+          if (!Array.isArray(mk) || mk.length !== 1 || mk[0].t !== 1) throw new Error('through a ' + route + ', the project markers on the guest ' + which + ' are ' + String(JSON.stringify(mk)).slice(0, 120) + ', not the one honest marker');
+        });
+        if (!same1296(g)) throw new Error('through a ' + route + ', the guest base and screen differ at the end');
+      } finally { try { g.G.stop('left'); } catch (e) {} }
+    });
+  });
+
+  /* Round 3's hardening: a host op whose place base lacks is refused, so it cannot land in a place only live holds (an edit not sent
+     yet); this guest's own echo onto a place it has since deleted is still taken, as §8.5 counts it. */
+  test('1296 · a host op onto a place the guest base lacks is refused even where only the screen holds it, and the guest’s own echo onto a layer it has deleted since is still taken (CONTROL: the same host op lands once base holds the place)', { item: '1296', budgetMs: 30000 }, function () {
+    const lid = 'l_1296a';
+    /* thirteen layers, so a guest tick diffs none of them by itself (§9 hot set: every layer only up to twelve) and an edit to one
+       stays on the screen alone, as an edit not sent yet does */
+    const D13 = doc1296();
+    for (let i = 0; i < 12; i++) { const L = FM.makeLayer('shape', { name: 'Filler ' + i, start: 0, duration: 2 }); L.id = 'l_1296f' + i; D13.layers.push(L); }
+    const g = guest1296(D13);
+    try {
+      g.live.layers[0].fillGradient = { enabled: true, type: 'linear', angle: 90, c0: '#3a7bd5', c1: '#0a0c10' };
+      ROUTES1296.batch(g.G, [{ o: 's', p: ['L', lid, 'fillGradient', 'angle'], v: 45 }]);
+      if (g.D.valueAt(g.G.base, ['L', lid, 'fillGradient'])) throw new Error('setup: the screen only gradient reached base, so this is not a place only the screen holds');
+      if (g.D.valueAt(g.live, ['L', lid, 'fillGradient', 'angle']) !== 90) throw new Error('a host op onto a place the guest base lacks landed on the screen alone (angle ' + g.D.valueAt(g.live, ['L', lid, 'fillGradient', 'angle']) + ')');
+      if (!(g.G.stats.refusedIn >= 1)) throw new Error('a host op onto a place the guest base lacks was not counted as refused');
+      /* the same as the answer to an edit this guest never sent: only what it did send is its own echo */
+      const r1 = g.G.stats.refusedIn;
+      ROUTES1296.ack(g.G, [{ o: 's', p: ['L', lid, 'fillGradient', 'angle'], v: 46 }]);
+      if (g.D.valueAt(g.live, ['L', lid, 'fillGradient', 'angle']) !== 90) throw new Error('an answer to an edit this guest never sent put an angle of ' + g.D.valueAt(g.live, ['L', lid, 'fillGradient', 'angle']) + ' on a place only the screen holds, unasked');
+      if (g.G.stats.refusedIn !== r1 + 1) throw new Error('an answer to an edit this guest never sent was not counted as refused');
+      /* CONTROL: once base holds the gradient, the same host op lands in both trees */
+      ROUTES1296.batch(g.G, [{ o: 's', p: ['L', lid, 'fillGradient'], v: { enabled: true, type: 'linear', angle: 90, c0: '#3a7bd5', c1: '#0a0c10' } }]);
+      ROUTES1296.batch(g.G, [{ o: 's', p: ['L', lid, 'fillGradient', 'angle'], v: 45 }]);
+      if (g.D.valueAt(g.G.base, ['L', lid, 'fillGradient', 'angle']) !== 45 || g.D.valueAt(g.live, ['L', lid, 'fillGradient', 'angle']) !== 45) throw new Error('CONTROL: once base held the gradient, the host angle still did not land in both trees');
+    } finally { try { g.G.stop('left'); } catch (e) {} }
+
+    /* the own echo: renamed (tx 1), then deleted (tx 2), and only then the ack of tx 1 arrives */
+    const e = guest1296(doc1296());
+    try {
+      e.live.layers[0].name = 'renamed 1296';
+      e.G.tick('full');
+      e.live.layers.splice(0, 1);
+      e.G.tick('full');
+      if (e.D.valueAt(e.G.base, ['L', lid])) throw new Error('setup: the local delete did not reach the guest base');
+      const before = e.G.stats.refusedIn || 0;
+      e.G.onMessage('ctl', { t: 'ack', cid: 1, seq: e.G.bs + 1, ops: [{ o: 's', p: ['L', lid, 'name'], v: 'renamed 1296' }], fix: [] }, null);
+      if ((e.G.stats.refusedIn || 0) !== before) throw new Error('the guest refused its own echo onto a layer it had deleted since, so the ack echo count §8.5 reads was cut');
+    } finally { try { e.G.stop('left'); } catch (x) {} }
+  });
+
+  test('1296 · a later snapshot of the room reaches a guest cleaned as the join copy is: no remote fill picture, no url() colour, the sizes and the project clamped, base and screen equal (CONTROL: with the sanitiser stubbed out the same snapshot lands as sent)', { item: '1296', budgetMs: 30000 }, function () {
+    const hostileSnap = function () {
+      const bad = jclone921(doc1296());
+      const L = bad.layers[0];
+      L.fillImage = 'https://example.invalid/snap1296.png';
+      L.labelColor = 'url(https://example.invalid/snaplabel1296.png)';
+      L.shapeW = 1e12;
+      L.duration = 1e300;
+      bad.project.width = 1e9;
+      return { t: 'snap', epoch: 'e1296', seq: 5, D: bad };
+    };
+    const g = guest1296(doc1296());
+    try {
+      g.G.onMessage('ctl', hostileSnap(), null);
+      if (g.G.bs !== 5) throw new Error('setup: the snapshot was not taken (seq ' + g.G.bs + ')');
+      [['base', g.G.base], ['screen', g.live]].forEach(function (t) {
+        const L = t[1].layers[0], Pj = t[1].project;
+        if (!L) throw new Error('the guest ' + t[0] + ' lost its layer');
+        if (L.fillImage !== undefined) throw new Error('the snapshot put the remote fill picture ' + L.fillImage + ' in the guest ' + t[0]);
+        if (L.labelColor !== undefined) throw new Error('the snapshot put the label colour ' + L.labelColor + ' in the guest ' + t[0]);
+        if (L.shapeW !== 32768) throw new Error('the snapshot put a shape width of ' + L.shapeW + ' in the guest ' + t[0] + ', not the 32768 bound');
+        if (L.duration !== FM.LIMITS.duration) throw new Error('the snapshot put a clip length of ' + L.duration + ' in the guest ' + t[0] + ', not FM.LIMITS.duration');
+        if (Pj.width !== 7680) throw new Error('the snapshot put a project width of ' + Pj.width + ' in the guest ' + t[0] + ', not the 7680 clamp');
+      });
+      if (!same1296(g)) throw new Error('after the snapshot the guest base and screen differ');
+    } finally { try { g.G.stop('left'); } catch (e) {} }
+
+    /* CONTROL: the sanitiser stubbed out, the same snapshot lands as sent */
+    const put = [];
+    const c = guest1296(doc1296());
+    try {
+      put.push(stub1194(FM.storage, '_sanitizeLayers', function () {}));
+      put.push(stub1194(FM.storage, '_clampProjectDims', function () {}));
+      c.G.onMessage('ctl', hostileSnap(), null);
+      if (c.G.base.layers[0].fillImage !== 'https://example.invalid/snap1296.png' || c.live.layers[0].fillImage !== 'https://example.invalid/snap1296.png') throw new Error('CONTROL: with the sanitiser stubbed out the remote fill picture still did not land, so the clean reading above is not the sanitiser at work');
+      if (c.G.base.project.width !== 1e9) throw new Error('CONTROL: with the clamp stubbed out the project width still did not land as sent');
+    } finally {
+      while (put.length) { try { put.pop()(); } catch (e) {} }
+      try { c.G.stop('left'); } catch (e) {}
+    }
+  });
+
+  test('1296 · a guest that joins a room whose copy carries a remote fill picture, a url() label colour and a huge size starts with a base as clean as its screen (CONTROL: the screen copy is cleaned by the join, as it always was)', { item: '1296', budgetMs: 60000 }, async function () {
+    const C = need921('the join flow (#1296)');
+    if (!C.Session || !C.link || !C.bridge) throw new Error('FM.collab.Session / .link / .bridge is missing');
+    const ts = Date.now().toString(36);
+    const lid = 'l_1296j' + ts;
+    const hostDoc = {
+      project: { width: 320, height: 240, fps: 30, duration: 5, name: 'FX1296 join' },
+      layers: [{ id: lid, type: 'shape', shape: 'rect', name: 'joined', start: 0, duration: 2, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
+        shapeW: 1e12, shapeH: 300, fillMode: 'media', fillImage: 'https://example.invalid/join1296.png', labelColor: 'url(https://example.invalid/joinlabel1296.png)' }]
+    };
+    const inv = C.bridge.invariants();
+    const host = C.Host({ base: jclone921(hostDoc), invariants: inv, epoch: 'e1296j' });
+    const HS = C.Session({ adapter: plainAdapter921(hostDoc, inv), role: 'owner', mid: 'o', host: host });
+    const loop = C.link.LoopLink({ aTag: 'h', bTag: 'g', mode: 'manual' });
+    HS.addPeer(loop.a, { role: 'editor', name: 'Sam' });
+    const gdoc = { project: {}, layers: [] };
+    const gA = plainAdapter921(gdoc, inv);
+    const put = [];
+    try {
+      /* createLinked stands in for itself on the plain document, as in 921 S2's join window test: its own sanitiser on a copy, and that
+         copy is what the screen holds */
+      put.push(stub1194(FM.projects, 'createLinked', function (meta, D) {
+        const project = jclone921(D.project), layers = jclone921(D.layers);
+        FM.storage._sanitizeLayers(layers);
+        FM.storage._clampProjectDims(project);
+        gdoc.project = project; gdoc.layers = layers;
+        return 'p_1296j' + ts;
+      }));
+      put.push(stub1194(FM.projects, 'open', function () { return Promise.resolve(true); }));
+      const p = C.join({ link: loop.b, adapter: gA, role: 'editor', autoTick: false, timeoutMs: 8000 });
+      loop.pump(4);                                   // hello, then welcome and the snapshot, then the join handler
+      const joined = await by1194(p, 8000, 'the join');
+      const S = joined && joined.session;
+      if (!S) throw new Error('setup: the join resolved with no session');
+      const screen = gdoc.layers[0], based = S.base.layers[0];
+      if (!screen || !based || screen.id !== lid || based.id !== lid) throw new Error('setup: the joined copy does not hold the room layer');
+      if (screen.fillImage !== undefined || screen.labelColor !== undefined) throw new Error('CONTROL: the copy on screen kept the remote fill picture or the url() colour, so the join copy was never cleaned and this reading means nothing');
+      if (based.fillImage !== undefined) throw new Error('the joined base kept the remote fill picture ' + based.fillImage + ', which an undo of the fill, a refused edit or a revert to base puts back on screen');
+      if (based.labelColor !== undefined) throw new Error('the joined base kept the label colour ' + based.labelColor);
+      if (based.shapeW !== 32768 || screen.shapeW !== 32768) throw new Error('the joined base holds a shape width of ' + based.shapeW + ' and the screen ' + screen.shapeW + ', not the 32768 bound');
+      if (C.path.canon({ project: S.base.project, layers: S.base.layers }) !== C.path.canon({ project: gdoc.project, layers: gdoc.layers })) throw new Error('the joined base and the screen differ, so the first diff would send the difference as this guest’s own edit');
+    } finally {
+      while (put.length) { try { put.pop()(); } catch (e) {} }
+      try { C.end(); } catch (e) {} try { C.detach(); } catch (e) {}
+      C._undoHandover(false);
+      try { HS.stop('ended'); } catch (e) {}
+    }
+  });
+
+  /* A guest's OWN value the sanitiser would change comes back in its ack as the echo, before the host's repair (§8.5). It brings nothing
+     new in (base already holds it), and ownCorrections has to see it to match the repair after it, or the hunt/fz-clamp loop returns. */
+  test('1296 · a guest’s own size coming back in its ack is not refused, and the host repair after it lands in base and on screen (CONTROL: the same size from the host alone is refused)', { item: '1296', budgetMs: 30000 }, function () {
+    const lid = 'l_1296a';
+    const D0 = doc1296();
+    D0.layers[0].shapeW = 40000;                      // this guest dragged past the bound, and its tx carried it
+    const g = guest1296(D0);
+    try {
+      ROUTES1296.ack(g.G, [{ o: 's', p: ['L', lid, 'shapeW'], v: 40000 }]);
+      if (g.G.stats.refusedIn) throw new Error('the guest refused its own echo (' + g.G.stats.refusedIn + ' refusals), a value its base already holds, so ownCorrections never sees it');
+      g.G.onMessage('ctl', { t: 'ack', cid: 9100, seq: g.G.bs + 1, ops: [{ o: 's', p: ['L', lid, 'shapeW'], v: 40000 }], fix: [{ o: 's', p: ['L', lid, 'shapeW'], v: 32768 }] }, null);
+      if (g.G.stats.refusedIn) throw new Error('an ack with the echo and the host repair after it had ' + g.G.stats.refusedIn + ' op(s) refused');
+      if (g.D.valueAt(g.G.base, ['L', lid, 'shapeW']) !== 32768 || g.D.valueAt(g.live, ['L', lid, 'shapeW']) !== 32768) throw new Error('the host repair to 32768 did not land in both trees (base ' + g.D.valueAt(g.G.base, ['L', lid, 'shapeW']) + ', screen ' + g.D.valueAt(g.live, ['L', lid, 'shapeW']) + ')');
+      /* CONTROL: the same out of range size, now that base no longer holds it, is a host value like any other and is refused */
+      ROUTES1296.batch(g.G, [{ o: 's', p: ['L', lid, 'shapeW'], v: 40000 }]);
+      if (g.G.stats.refusedIn !== 1 || g.D.valueAt(g.G.base, ['L', lid, 'shapeW']) !== 32768) throw new Error('CONTROL: the out of range size from the host alone was not refused (' + g.G.stats.refusedIn + ' refusals, base ' + g.D.valueAt(g.G.base, ['L', lid, 'shapeW']) + '), so the echo reading above means nothing');
+      if (!same1296(g)) throw new Error('the guest base and screen differ at the end');
+    } finally { try { g.G.stop('left'); } catch (e) {} }
+  });
+
+  /* A base this device stored before the check (§12.4) can still hold what a host sent then. The load cleans the screen, so the reload's
+     recovery diff sees a difference, and a Viewer's is refused and reverted TO base (backstop, revertToBase): the stored base is cleaned
+     as a join's copy is, or the revert puts the remote picture back on screen. */
+  test('1296 · a reload that recovers from a stored base holding a remote fill picture from before this check never puts it on a viewer’s screen (CONTROL: the stored base read raw puts it there)', { item: '1296', budgetMs: 30000 }, function () {
+    const C = need921('the reload recovery (#1296)');
+    if (!C.Session || !C.bridge) throw new Error('FM.collab.Session / .bridge is missing, so no guest can be built');
+    const lid = 'l_1296a', remote = 'https://example.invalid/stored1296.png';
+    const D0 = doc1296();
+    const stored = jclone921(D0);
+    stored.layers[0].fillImage = remote;
+    const viewer = function () {
+      const live = jclone921(D0);
+      const G = C.Session({ adapter: plainAdapter921(live, C.bridge.invariants()), role: 'viewer', mid: 'm2', base: jclone921(D0), epoch: 'e1296' });
+      return { G: G, live: live };
+    };
+    const v = viewer();
+    try {
+      const q = v.G.recoverOutbox({ D: jclone921(stored), epoch: 'e1296', seq: 1 });
+      if (q) throw new Error('setup: a Viewer reload queued ' + q + ' op(s) for the owner');
+      if (v.live.layers[0].fillImage === remote) throw new Error('the reload put the remote fill picture kept in the stored base on the Viewer screen: the backstop reverts a refused change to base');
+      if (C.diff.valueAt(v.G.base, ['L', lid, 'fillImage']) === remote) throw new Error('the reload kept the remote fill picture in the guest base');
+    } finally { try { v.G.stop('left'); } catch (e) {} }
+
+    /* CONTROL: the sanitiser stubbed out, so the stored base is read raw, and the same reload puts the picture on the screen */
+    const put = [];
+    const c = viewer();
+    try {
+      put.push(stub1194(FM.storage, '_sanitizeLayers', function () {}));
+      c.G.recoverOutbox({ D: jclone921(stored), epoch: 'e1296', seq: 1 });
+      if (c.live.layers[0].fillImage !== remote) throw new Error('CONTROL: with the stored base read raw the Viewer screen still did not get the remote fill picture, so the reading above is not about the stored base');
+    } finally {
+      while (put.length) { try { put.pop()(); } catch (e) {} }
+      try { c.G.stop('left'); } catch (e) {}
+    }
+
+    /* …and a cleaning that throws falls back to the screen, never to the raw stored base */
+    const put2 = [];
+    const t = viewer();
+    try {
+      put2.push(stub1194(FM.storage, '_sanitizeLayers', function () { throw new Error('the sanitiser is down'); }));
+      t.G.recoverOutbox({ D: jclone921(stored), epoch: 'e1296', seq: 1 });
+      if (C.diff.valueAt(t.G.base, ['L', lid, 'fillImage']) === remote) throw new Error('with the sanitiser throwing, the reload took the raw stored base and its remote fill picture');
+      if (t.live.layers[0].fillImage === remote) throw new Error('with the sanitiser throwing, the remote fill picture in the raw stored base reached the Viewer screen');
+    } finally {
+      while (put2.length) { try { put2.pop()(); } catch (e) {} }
+      try { t.G.stop('left'); } catch (e) {}
+    }
+  });
+
+  /* ═══ #1297 (hunt LOW), the storage half: a fill picture is a base64 still and nothing else (storage.js safeFillImage) ═══════════ */
+  test('1297 · a fill picture that closes its url() and opens a remote one is dropped on load, import, undo and by the host sanitiser, and a real JPEG fill picture is kept (CONTROL: the old prefix test keeps the crafted one)', { item: '1297', budgetMs: 30000 }, function () {
+    const crafted = 'data:image/png;base64,AAAA),url(https://x/b.png)';
+    if (!/^data:image\//i.test(crafted)) throw new Error('CONTROL: the crafted value fails even the old prefix test, so it separates nothing');
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#e53935'; cx.fillRect(0, 0, 8, 8);
+    const jpeg = cv.toDataURL('image/jpeg', 0.85);
+    if (!/^data:image\/jpeg;base64,/.test(jpeg)) throw new Error('setup: the canvas gave no JPEG data URL (' + jpeg.slice(0, 30) + ')');
+    const shape = function (fill) { const L = FM.makeLayer('shape', { name: 'Fill 1297', start: 0, duration: 2 }); L.fillMode = 'media'; L.fillImage = fill; return L; };
+    const load = FM.storage_sanitizeUnsafeValues, layers = FM.storage._sanitizeLayers;
+    if (typeof load !== 'function' || typeof layers !== 'function') throw new Error('the load check or the layer sanitiser is not exposed, so neither door can be read');
+    const host = FM.collab && FM.collab.bridge && FM.collab.bridge.invariants ? FM.collab.bridge.invariants() : null;
+    if (!host || typeof host.layer !== 'function') throw new Error('the host sanitiser (FM.collab.bridge.invariants) is not reachable');
+    const doors = [['load', function (L) { load(L); }], ['import and undo', function (L) { layers([L]); }], ['the host sanitiser', function (L) { host.layer(L); }]];
+    const tricks = [crafted, 'data:image/png;base64,AAAA"),url("https://x/c.png', 'data:image/png;base64,AA AA', 'data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=',
+      'data:image/png,rawbytes', 'DATA:IMAGE/PNG;BASE64,AAAA', 'data:image/png;base64,AAAA==,url(https://x/d.png)'];
+    doors.forEach(function (door) {
+      tricks.forEach(function (bad, i) {
+        const L = shape(bad);
+        door[1](L);
+        if (L.fillImage !== undefined) throw new Error('through ' + door[0] + ', fill picture trick ' + (i + 1) + ' of ' + tricks.length + ' was kept, and the Fill card writes it into an unquoted CSS url()');
+      });
+      const ok = shape(jpeg);
+      door[1](ok);
+      if (ok.fillImage !== jpeg) throw new Error('through ' + door[0] + ', a real JPEG fill picture from canvas.toDataURL was dropped too, so the fix deletes the feature');
+    });
+  });
+
+  /* #1297, the second half: the one place a fill picture is written into a style. The crafted value's second picture is a data URL too, so
+     even the old source asks the network for nothing. */
+  test('1297 · the Fill card draws a media fill’s picture only as the app makes it: at 1280 × 800 with the look off and under the new look, a real JPEG is its one background, and a picture that closes its url() and opens another, put straight on the layer past every door, gets no picture on the card, which still offers Replace image (CONTROL: written as the card wrote it, that value is two backgrounds)', { item: '1297', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, bad = [], was = await E.enter(), crafted = 'data:image/png;base64,AAAA),url(data:image/gif;base64,R0lGODlhAQABAAAAACw=';
+    const urls = function (s) { return (String(s).match(/url\(/g) || []).length; };
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 8;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#e53935'; cx.fillRect(0, 0, 8, 8);
+    const jpeg = cv.toDataURL('image/jpeg', 0.85), L = FM.makeLayer('shape', { name: 'Fill card 1297', shape: 'rect', x: 540, y: 600, shapeW: 400, shapeH: 300, start: 0, duration: 4 });
+    L.fillMode = 'media'; L.fillImage = jpeg;
+    try {
+      const old = document.createElement('div'); old.style.backgroundImage = 'url(' + crafted + ')';
+      if (urls(old.style.backgroundImage) !== 2) throw new Error('CONTROL: the crafted value written as the card wrote it is ' + urls(old.style.backgroundImage) + ' backgrounds, not two, so it would show nothing');
+      FM.scene.layers.unshift(L); FM.refreshAll(); await sleep(100);
+      await atSize921(1280, 800, async function () {
+        for (const lk of ['', 'cutline']) {
+          await H.setLook(lk); await sleep(150);
+          const who = (lk ? E.who(lk) : 'with the look off') + ': ';
+          for (const pic of [['a real JPEG', jpeg, 1], ['the crafted picture', crafted, 0]]) {
+            L.fillImage = pic[1]; FM.selectLayer(L.id); FM.refreshAll(); FM.inspector.openCategory('color'); await sleep(200);
+            const body = document.querySelector('#inspector > .cat-body'), prev = Array.from(document.querySelectorAll('#inspector .fill-media-prev')), btn = body && Array.from(body.querySelectorAll('button')).find(function (b) { return /Replace image/.test(b.textContent); });
+            if (!btn) throw new Error('setup: ' + who + 'the Fill card is not on Media with ' + pic[0] + ' (no Replace image button)');
+            if (prev.length !== pic[2]) bad.push(who + pic[0] + ' has ' + prev.length + ' pictures on the card, not ' + pic[2]);
+            prev.forEach(function (p) { if (urls(p.style.backgroundImage) !== 1) bad.push(who + pic[0] + ' is drawn as ' + urls(p.style.backgroundImage) + ' backgrounds'); });
+          }
+        }
+      });
+    } finally {
+      const i = FM.scene.layers.indexOf(L); if (i >= 0) FM.scene.layers.splice(i, 1);
+      try { FM.selectLayer(null); } catch (e) {}
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1298 (hunt LOW, hardening): a layer's text and drawn size are bounded on the way in (storage.js boundLayerSizes) ═════════ */
+  test('1298 · a layer from a file holds its text to 200 000 characters, its font size to 1 to 7680 and its shape box to 1 to 32768, on a load as on an import, and one held as a list of keys is its first usable value (CONTROL: an ordinary text and shape layer keep theirs, a font size of 6000 too, and a second pass changes nothing)', { item: '1298', budgetMs: 30000 }, function () {
+    const layers = FM.storage._sanitizeLayers, load = FM.storage_sanitizeUnsafeValues;
+    if (typeof layers !== 'function' || typeof load !== 'function') throw new Error('the layer sanitiser or the load check is not exposed, so neither door can be read');
+    [['an import', layers], ['a load', function (all) { all.forEach(load); }]].forEach(function (door) {
+    const san = door[1], at = 'through ' + door[0] + ', ';
+    const T = FM.makeLayer('text', { name: 'Text 1298', start: 0, duration: 2, text: 't'.repeat(300000), fontSize: 1e9 });
+    const S = FM.makeLayer('shape', { name: 'Shape 1298', start: 0, duration: 2, shapeW: 1e12, shapeH: -5 });
+    const K = FM.makeLayer('text', { name: 'Animated 1298', start: 0, duration: 2 });
+    K.fontSize = { kf: [{ t: 0, v: 'big', e: 'linear' }, { t: 1, v: 1e9, e: 'linear' }, { t: 2, v: 48, e: 'linear' }] };
+    K.text = { kf: [{ t: 0, v: null, e: 'linear' }, { t: 1, v: 'first', e: 'linear' }, { t: 2, v: 'second', e: 'linear' }] };
+    const W = FM.makeLayer('text', { name: 'Odd 1298', start: 0, duration: 2 });
+    W.fontSize = 0;
+    W.text = 42;
+    const N = FM.makeLayer('shape', { name: 'Words 1298', start: 0, duration: 2 });
+    N.shapeW = '120';
+    N.shapeH = { kf: [{ t: 0, v: 'x', e: 'linear' }] };
+    const okT = FM.makeLayer('text', { name: 'Plain 1298', start: 0, duration: 2, text: 'Hello', fontSize: 96 });
+    const okS = FM.makeLayer('shape', { name: 'Plain shape 1298', start: 0, duration: 2, shapeW: 400, shapeH: 300 }), big = FM.makeLayer('text', { name: 'Large 1298', start: 0, duration: 2, text: 'A', fontSize: 6000 });
+    const all = [T, S, K, W, N, okT, okS, big];
+    san(all);
+    if (typeof T.text !== 'string' || T.text.length !== 200000) throw new Error(at + 'a 300 000 character text came in at ' + (typeof T.text === 'string' ? T.text.length + ' characters' : typeof T.text) + ', not cut to 200 000');
+    if (T.fontSize !== 7680) throw new Error(at + 'a font size of 1e9 came in as ' + T.fontSize + ', not 7680');
+    if (S.shapeW !== 32768 || S.shapeH !== 1) throw new Error(at + 'a shape box of 1e12 by -5 came in as ' + S.shapeW + ' by ' + S.shapeH + ', not 32768 by 1');
+    if (K.fontSize !== 7680 || K.text !== 'first') throw new Error(at + 'a font size and a text held as lists of keys came in as ' + JSON.stringify([K.fontSize, K.text]) + ', not as the first usable value of each, 7680 and first');
+    if (W.fontSize !== 1) throw new Error(at + 'a font size of 0 came in as ' + W.fontSize + ', not 1');
+    if (W.text !== '42') throw new Error(at + 'a text that is the number 42 came in as ' + JSON.stringify(W.text) + ', not as its two figures');
+    if (N.shapeW !== 120) throw new Error(at + 'a shape width held as the word 120 came in as ' + JSON.stringify(N.shapeW) + ', not the number 120');
+    if ('shapeH' in N) throw new Error(at + 'a height held as a list with no usable key came in as ' + JSON.stringify(N.shapeH) + ' rather than going');
+    if (okT.text !== 'Hello' || okT.fontSize !== 96 || okS.shapeW !== 400 || okS.shapeH !== 300 || big.fontSize !== 6000) throw new Error('CONTROL: ' + at + 'an ordinary layer lost its own values (' + JSON.stringify([okT.text, okT.fontSize, okS.shapeW, okS.shapeH, big.fontSize]) + '), so the bound touches what it must not');
+    const once = JSON.stringify(all);
+    san(all);
+    if (JSON.stringify(all) !== once) throw new Error('CONTROL: ' + at + 'a second pass changed the layers again, so the bound is not a fixed point and every undo would rewrite them');
+    });
+  });
+
+  // ── 1306: one feel, the tapes under the size boxes and the rulers outside the inspector ──
+  /* js/inspector.js mtTape (Move & Transform's Size and Skew, a clip's Customise Shape) and FM._rulerHand (the sound pads' options, Audio
+   * react's three rulers, Touch up's five); tools/look/layout/size-tapes.css. The hand itself is #1290's, held by the 1290 tests. */
+  const r1306 = {
+    MW: 400, MH: 300,
+    /* the pages: LINK off gives each side its own strip. OF: what each strip drives; then, in the tape's own unit, where it rests and what a
+       screen reader hears there, its name, the number box it types in, a slow stroke in px (a quarter of a notch to 7 px), the grid that
+       stroke rests on (a tenth of a pixel of a 250 and a 150 px side, a hundredth of a degree, a pixel), and whether a slow push holds at its rest */
+    PAGES: [
+      { name: 'Size', mode: 'scale', link: true, of: ['scale'], per: 100, rest: 100, says: '100%', lab: ['Width and height together'], box: ['Width'], slow: 9, grid: [1 / 25], holds: true },
+      { name: 'Size with the sides apart', mode: 'scale', link: false, of: ['scaleX', 'scaleY'], per: 100, rest: 100, says: '100%', lab: ['Width', 'Height'], box: ['Width', 'Height'], slow: 9, grid: [1 / 25, 1 / 15], holds: true },
+      { name: 'Skew', mode: 'skew', link: true, of: ['skewX', 'skewY'], per: 1, rest: 0, says: '0°', lab: ['X Skew', 'Y Skew'], box: ['X Skew', 'Y Skew'], slow: 9, grid: [0.01, 0.01], holds: true },
+      { name: 'Customise Shape', crop: true, link: true, of: ['w'], per: 1, rest: 200, says: '200px', lab: ['Width and height together'], box: ['Width'], slow: 40, grid: [1] },
+      { name: 'Customise Shape with the sides apart', crop: true, link: false, of: ['w', 'h'], per: 1, rest: 200, says: '200px', lab: ['Width', 'Height'], box: ['Width', 'Height'], slow: 40, grid: [1, 1] },
+    ],
+    tapes: function () { return Array.from(document.querySelectorAll('#inspector .mt-control > .mt-tape > .fx-scrub')); },
+    bands: function () { return Array.from(document.querySelectorAll('#inspector .mt-control > .mt-scrub')); },
+    hand: function (s) { return s ? s.querySelector(':scope > .fx-v2-hit') : null; },
+    boxOf: function (label) { return Array.from(document.querySelectorAll('#inspector .mt-vbox-val')).filter(function (v) { return v.getAttribute('aria-label') === label; })[0] || null; },
+    /* the number under the tape's centre line, read off the drawing (true while the tape is not a moved window: under 4000 px in) */
+    stands: function (s) {
+      const m = new DOMMatrixReadOnly(getComputedStyle(s.querySelector(':scope > .fx-scrub-ticks')).transform).m41;
+      return s._o.min - m / (+s.dataset.tick) * (+s.dataset.q);
+    },
+    read: function (P, L, i) {
+      if (P.crop) return FM.cropOf(L, FM.time)[P.of[i]];
+      const p = L.transform[P.of[i]];
+      return (p == null ? (P.mode === 'scale' ? 1 : 0) : FM.evalProp(p, FM.time)) * P.per;
+    },
+    /* every number of the page at V, in the tape's unit (a size with the sides apart keeps its uniform scale at 1) */
+    put: function (P, L, v) {
+      if (P.crop) { L.crop = { x: 50, y: 40, w: v, h: v }; return; }
+      const t = L.transform; t.scale = 1; delete t.scaleX; delete t.scaleY; t.skewX = 0; t.skewY = 0;
+      P.of.forEach(function (k) { t[k] = v / P.per; });
+    },
+    lock: async function (on, look) {
+      const c = document.querySelector('#inspector .mt-panel.es-media .mt-control'); if (!c) throw new Error('setup: the clip shows no Customise Shape page');
+      if (c.classList.contains('mt-control-dual') !== on) return;
+      const b = document.querySelector(look ? '#inspector .mt-panel.es-media .es-boxes > .es-link' : '#inspector .es-toprow > .es-aspect');
+      if (!b) throw new Error('setup: Customise Shape has no link between Width and Height');
+      b.click(); await still1286(card1286());
+    },
+    open: async function (P, o, look) {
+      const L = P.crop ? o.pic : o.layer;
+      r1306.put(P, L, P.rest);
+      FM._mtMode = P.mode || 'move'; FM._mtLink = P.link;
+      FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await still1286(card1286());
+      FM.inspector.openCategory(P.crop ? 'element' : 'transform'); await still1286(card1286());
+      if (FM.inspector._full) FM.inspector._full.settle();
+      if (P.crop) await r1306.lock(P.link, look);
+      return L;
+    },
+    again: async function (P, L) { r1306.put(P, L, P.rest); FM.inspector.refresh(); await still1286(card1286()); },
+    /* a press on EL moved DX px in two steps, held still, let go (so nothing glides), by a mouse or a finger */
+    push: async function (el, dx, kind) {
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      const pe = function (type, px, b) { el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41306, pointerType: kind, isPrimary: true, clientX: px, clientY: y, button: type === 'pointermove' ? -1 : 0, buttons: b })); };
+      pe('pointerdown', x, 1); await sleep(30); pe('pointermove', x + dx / 2, 1); await sleep(30); pe('pointermove', x + dx, 1); await sleep(220); pe('pointerup', x + dx, 0); await sleep(60);
+    },
+    /* the sound pads open on a sound with a Pitch in semitones: its box, its ruler and its pad */
+    pads: async function () {
+      const A = aud1255, sheet = function () { return document.getElementById('msx-sheet'); };
+      const d = FM.sfx.search('').filter(function (x) { return FM.sfx.drawerFor(x).some(function (r) { return r.label === 'Pitch' && !r.c.values && r.c.unit === 'st' && r.c.step === 1 && r.c.def === 0; }); })[0];
+      if (!d) throw new Error('setup: no sound has a Pitch in semitones');
+      FM.sfx.open(); await still1286(sheet());
+      const p = sheet() && Array.from(sheet().querySelectorAll('.msx-pad')).find(function (b) { return b.dataset.sfxid === d.id; });
+      if (!p) return null;
+      p.click(); await sleep(80); FM.sfx.stopPreview();
+      const opts = sheet().querySelector('.msx-dock .msx-opts'), more = sheet().querySelector('.msx-dock .msx-more');
+      if (!A.seen(opts) && A.seen(more)) more.click();
+      await still1286(sheet());
+      const v = Array.from(sheet().querySelectorAll('.msx-oval')).find(function (i) { return i.getAttribute('aria-label') === 'Pitch'; });
+      return v ? { box: v, strip: v.closest('.msx-opt').querySelector('.fx-scrub'), pad: p } : null;
+    },
+    /* a key pressed on N, and the number N says */
+    key: function (n, k, shift) { n.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: k, shiftKey: !!shift, bubbles: true, cancelable: true })); },
+    says: function (n) { return +n.getAttribute('aria-valuenow'); },
+    typed: function (box, words) { box.value = words; box.dispatchEvent(new Event('change', { bubbles: true })); },
+    turn: async function (el, opts) { el.dispatchEvent(new WheelEvent('wheel', Object.assign({ deltaY: -100, deltaMode: 0, bubbles: true, cancelable: true }, opts || {}))); await sleep(460); },
+  };
+
+  test('1306 · under the new look at 1280 × 800 and on a 390 × 844 phone the strips under the size boxes (Move & Transform’s Size and Skew, a clip’s Customise Shape, with the sides linked and apart) are the tape every other ruler is, 40 px with its name and its number: pushed left it raises, in one step for undo, and stands at its number; a wheel notch is one whole percent, degree or pixel and Shift ten; a slow push rests only on numbers the box over it shows; a change made elsewhere moves it; a double-click, or a second quick tap on the phone, types in its own box (CONTROL: with the look off today’s band is there with no hand, and pushed left it lowers)', { item: '1306', budgetMs: 150000 }, async function () {
+    const E = editor1255, H = home1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null, pic: null };
+    const mode0 = Object.getOwnPropertyDescriptor(FM, '_mtMode'), link0 = Object.getOwnPropertyDescriptor(FM, '_mtLink'), commit0 = FM.history.commit;
+    let commits = 0;
+    const near = function (a, b, t) { return Math.abs(a - b) <= (t == null ? 1e-6 : t); }, r3 = function (v) { return Math.round(v * 1000) / 1000; };
+    const drawn = function (P, who) {
+      const T = R.tapes();
+      if (R.bands().length) bad.push(who + 'today’s band is still there');
+      if (T.length !== P.of.length) { bad.push(who + T.length + ' tapes, not ' + P.of.length); return false; }
+      T.forEach(function (s, i) {
+        const h = R.hand(s), r = s.getBoundingClientRect(), p = s.closest('.mt-panel').getBoundingClientRect();
+        if (!h || !s._v2) { bad.push(who + P.lab[i] + ' has no hand'); return; }
+        if (!H.near(r.height, 40) || !(r.width > 120) || r.left < p.left - 1 || r.right > p.right + 1) bad.push(who + P.lab[i] + ' is ' + H.px(r) + ', not 40 px tall inside its page ' + H.px(p));
+        if (h.getAttribute('role') !== 'slider' || h.getAttribute('aria-label') !== P.lab[i] || h.getAttribute('aria-valuetext') !== P.says) bad.push(who + 'a screen reader hears ' + [h.getAttribute('role'), h.getAttribute('aria-label'), h.getAttribute('aria-valuetext')].join(', ') + ', not slider, ' + P.lab[i] + ', ' + P.says);
+      });
+      if (T.length === 2) { const a = T[0].getBoundingClientRect(), b = T[1].getBoundingClientRect(); if (!H.near(b.top - a.bottom, 8, 1)) bad.push(who + 'the two tapes stand ' + r3(b.top - a.bottom) + ' px apart, not 8'); }
+      return T.every(function (s) { return !!R.hand(s) && !!s._v2; });
+    };
+    const feels = async function (P, L, who, phone) {
+      for (let i = 0; i < P.of.length; i++) {
+        const w = who + P.lab[i] + ': ', s = function () { return R.tapes()[i]; }, at = function () { return R.read(P, L, i); };
+        await R.again(P, L); commits = 0;
+        await R.push(R.hand(s()), -70, phone ? 'touch' : 'mouse');
+        const v = at();
+        if (!(v > P.rest + 1)) bad.push(w + 'pushed 70 px left it went from ' + P.rest + ' to ' + r3(v) + ', not up');
+        if (commits !== 1) bad.push(w + 'one push made ' + commits + ' steps for undo');
+        if (!near(R.stands(s()), v, 0.15) || !near(+R.hand(s()).getAttribute('aria-valuenow'), v, 0.01)) bad.push(w + 'at ' + r3(v) + ' the tape stands at ' + r3(R.stands(s())) + ' and says ' + R.hand(s()).getAttribute('aria-valuenow'));
+        await R.again(P, L);
+        if (!phone) {
+          await R.turn(R.hand(s())); const n1 = at() - P.rest; await R.again(P, L);
+          await R.turn(R.hand(s()), { shiftKey: true }); const n10 = at() - P.rest; await R.again(P, L);
+          if (!near(n1, 1) || !near(n10, 10)) bad.push(w + 'a wheel notch moved it ' + r3(n1) + ' and a Shift notch ' + r3(n10) + ', not 1 and 10');
+        }
+        s()._v2.stroke(P.slow, 0.02); s()._v2.settle(); await sleep(40);
+        const m = at() - P.rest, raw = P.slow * 0.25 / 7, shown = parseFloat(R.boxOf(P.box[i]).textContent), real = P.mode === 'scale' ? FM.layerSize(L)[i ? 'h' : 'w'] * at() / 100 : at();
+        if (!near(m, raw, P.grid[i] / 2 + 1e-4) || !near(m / P.grid[i], Math.round(m / P.grid[i]), 1e-3)) bad.push(w + 'a slow push of ' + P.slow + ' px moved it ' + r3(m) + ', not ' + r3(raw) + ' on its grid of ' + r3(P.grid[i]));
+        if (!near(shown, real, 0.004)) bad.push(w + 'after a slow push its box says ' + shown + ' and it is ' + r3(real) + ': between two numbers the box can tell apart');
+        if (P.holds) {
+          R.put(P, L, P.rest - 0.1); FM.inspector.refresh(); await still1286(card1286());
+          s()._v2.stroke(P.slow, 0.02); s()._v2.settle(); await sleep(40);
+          if (!near(at(), P.rest)) bad.push(w + 'a slow push from just under ' + P.rest + ' went on to ' + r3(at()) + ', with no hold there');
+          await R.again(P, L);
+        }
+        R.put(P, L, P.rest + 20); FM.inspector.syncTransform();
+        if (!near(R.stands(s()), P.rest + 20, 0.15) || !near(+R.hand(s()).getAttribute('aria-valuenow'), P.rest + 20, 0.01)) bad.push(w + 'changed elsewhere to ' + (P.rest + 20) + ', the tape stands at ' + r3(R.stands(s())) + ' and says ' + R.hand(s()).getAttribute('aria-valuenow'));
+        await R.again(P, L);
+        const h = R.hand(s()), hr = h.getBoundingClientRect(), xy = { bubbles: true, cancelable: true, clientX: hr.left + hr.width / 2, clientY: hr.top + hr.height / 2 };
+        if (phone) { h.dispatchEvent(new MouseEvent('click', xy)); await sleep(100); h.dispatchEvent(new MouseEvent('click', xy)); } else h.dispatchEvent(new MouseEvent('dblclick', xy));
+        await sleep(60);
+        const a = document.activeElement;
+        if (!a || !a.isContentEditable || a.getAttribute('aria-label') !== P.box[i]) bad.push(w + (phone ? 'a second quick tap' : 'a double-click') + ' left the focus on ' + (a ? (a.getAttribute('aria-label') || a.className || a.tagName) : 'nothing') + ', not typing in ' + P.box[i]);
+        if (a && a.blur) a.blur(); await sleep(60);
+      }
+    };
+    try {
+      FM.history.commit = function () { commits++; return commit0.apply(this, arguments); };
+      o.layer = hb2Layer('Size tapes 1306', 0, 4); o.layer.shapeW = 250; o.layer.shapeH = 150;
+      o.pic = FM.makeLayer('image', { name: 'Crop tapes 1306', x: 100, y: 100, start: 0, duration: 4 });
+      FM.media.set(o.pic.id, { kind: 'image', el: document.createElement('canvas'), width: R.MW, height: R.MH, duration: 0 });
+      FM.scene.layers.push(o.layer, o.pic); FM.refreshAll();
+      for (const size of [[1280, 800], [390, 844]]) {
+        const phone = size[0] < 700;
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            for (const P of R.PAGES) {
+              const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', ' + P.name + ', ', L = await R.open(P, o, !!lk);
+              try {
+                if (!lk) {
+                  const B = R.bands();
+                  if (B.length !== P.of.length || R.tapes().length || document.querySelector('#inspector .mt-control .fx-v2-hit')) throw new Error('CONTROL: with the look off ' + P.name + ' shows ' + B.length + ' of today’s bands and ' + R.tapes().length + ' tapes');
+                  if (P === R.PAGES[0]) { await R.push(B[0], -70, 'mouse'); if (!(R.read(P, L, 0) < P.rest - 1)) throw new Error('CONTROL: today’s band pushed 70 px left left Size at ' + R.read(P, L, 0) + ', so the push cannot tell the two apart'); }
+                } else if (drawn(P, who) && (phone ? lk === 'light' : lk === 'cutline')) await feels(P, L, who, phone);
+              } finally { if (P.crop) await R.lock(true, !!lk); }
+            }
+          }
+        });
+      }
+    } finally {
+      FM.history.commit = commit0;
+      if (mode0) Object.defineProperty(FM, '_mtMode', mode0); else delete FM._mtMode;
+      if (link0) Object.defineProperty(FM, '_mtLink', link0); else delete FM._mtLink;
+      await inspector1255.shut({ layer: o.pic }); await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · under the new look the rulers outside the inspector take the same hand: a sound pad’s Pitch and Audio react’s Sensitivity, Smoothing and Threshold at 1280 × 800 and on a 390 × 844 phone, and Touch up’s X, Y, Width, Height and Angle on the computer; each is the slider a screen reader meets, by its own name, and a wheel notch is its own one step, said in its box’s own words (CONTROL: with the look off the pads have no hand)', { item: '1306', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null, song: null };
+    /* STRIP's hand by its name; what SAYS reads before and after one notch */
+    const took = async function (who, name, strip, says, from, to) {
+      const h = R.hand(strip);
+      if (!h || !strip._v2) { bad.push(who + name + ' has no hand'); return; }
+      if (h.getAttribute('role') !== 'slider' || h.getAttribute('aria-label') !== name || strip.hasAttribute('role')) bad.push(who + name + ' is ' + h.getAttribute('role') + ' ' + h.getAttribute('aria-label') + (strip.hasAttribute('role') ? ' inside another ' + strip.getAttribute('role') : '') + ', not the one slider ' + name);
+      const a = says(); await R.turn(h); const b = says();
+      if (a !== from || b !== to) bad.push(who + name + ' went from ' + a + ' to ' + b + ' on a wheel notch, not from ' + from + ' to ' + to);
+    };
+    const pads = r1306.pads;
+    const fx = { type: 'touchup', enabled: true, params: { x: 30, y: 30, w: 30, h: 20 } };
+    try {
+      o.layer = hb2Layer('Outside rulers 1306', 0, 4); o.layer.effects = [fx]; o.song = A.beatLayer('Outside rulers’ beats 1306');
+      FM.scene.layers.push(o.layer, o.song); FM.setTime(1, true); FM.refreshAll(); await sleep(150);
+      for (const size of [[1280, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook(''); await sleep(150);
+          const off = await pads();
+          if (document.querySelector('#msx-sheet .fx-v2-hit')) throw new Error('CONTROL: with the look off the sound pads’ options carry the hand' + (off ? '' : ' with no Pitch in sight'));
+          A.shut(); await sleep(150);
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ', ', P = await pads();
+            if (!P || !P.strip) bad.push(who + 'the sound pads show no Pitch ruler');
+            else await took(who + 'the sound pads’ ', 'Pitch', P.strip, function () { return P.box.value; }, '0 st', '+1 st');
+            FM.sfx.stopPreview(); A.shut(); await sleep(150);
+            FM.audioReact.openSheet(o.song); await sleep(300); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(document.getElementById('ar-sheet'));
+            const rows = Array.from(document.querySelectorAll('#ar-sheet .ar2-irow'));
+            if (rows.length !== 3) bad.push(who + 'Audio react shows ' + rows.length + ' rulers, not three');
+            else for (const W of [['Sensitivity', '×1.0', '×1.1'], ['Smoothing', '40%', '41%'], ['Threshold', 'Off', '1%']]) {
+              const r = rows.filter(function (x) { return x.textContent.indexOf(W[0]) >= 0; })[0], v = r && r.querySelector('.ar2-val');
+              if (!v) bad.push(who + 'Audio react has no ' + W[0]); else await took(who + 'Audio react’s ', W[0], r.querySelector('.fx-scrub'), function () { return v.value; }, W[1], W[2]);
+            }
+            A.shut(); await sleep(150);
+            if (size[0] < 700) continue;
+            fx.params = { x: 30, y: 30, w: 30, h: 20 };
+            FM.selectLayer(o.layer.id); FM.refreshAll(); FM.touchupTool.open(o.layer.id, fx); await sleep(300);
+            const four = Array.from(document.querySelectorAll('#n-tool .n-xy4 .n-xyc')), ang = document.querySelector('#n-tool .n-vrow');
+            if (four.length !== 4 || !ang) bad.push(who + 'Touch up shows ' + four.length + ' values and ' + (ang ? 'an' : 'no') + ' Angle, not four and one');
+            else {
+              for (const c of four) {
+                const name = c.querySelector('.n-lb').textContent, num = c.querySelector('.n-num'), at = { X: '30%', Y: '30%', Width: '30%', Height: '20%' }[name];
+                await took(who + 'Touch up’s ', name, c.querySelector('.fx-scrub'), function () { return num.textContent; }, at, parseInt(at, 10) + '.5%');
+              }
+              const vv = ang.querySelector('.n-vv');
+              await took(who + 'Touch up’s ', 'Angle', ang.querySelector('.fx-scrub'), function () { return vv.value; }, '0°', '1°');
+            }
+            FM.touchupTool.close(); await sleep(150);
+          }
+        });
+      }
+    } finally {
+      try { if (FM.touchupTool.isOpen()) FM.touchupTool.close(); } catch (e) {}
+      A.shut(); await inspector1255.shut({ layer: o.song }); await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · under the new look at 1280 × 800 the rulers in Audio react and the sound pads take the keyboard: an arrow key on Sensitivity, Smoothing and Threshold steps it and Enter types its number, Enter on a sound’s Pitch types and adds nothing, and a number typed in a box or set on the Threshold line is the number the ruler says (CONTROLS: a key the rulers have no use for stays in the sheet and is heard once it is shut, and Enter on the pad itself still adds its sound)', { item: '1306', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null, song: null };
+    let out = 0; const heard = function (e) { if (e.key === 'Unidentified') out++; };
+    const at = function () { const a = document.activeElement; return a ? (a.getAttribute('aria-label') || a.className || a.tagName) : 'nothing'; };
+    window.addEventListener('keydown', heard);
+    try {
+      o.song = A.beatLayer('Rulers and keys 1306'); FM.scene.layers.push(o.song); FM.setTime(1, true); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        FM.audioReact.openSheet(o.song); await sleep(300); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(document.getElementById('ar-sheet'));
+        const rows = Array.from(document.querySelectorAll('#ar-sheet .ar2-irow'));
+        for (const W of [['Sensitivity', '×1.0', '×1.1', 1.1, '2', 2], ['Smoothing', '40%', '41%', 41, '70', 70], ['Threshold', 'Off', '1%', 1, '30', 30]]) {
+          const r = rows.filter(function (x) { return x.textContent.indexOf(W[0]) >= 0; })[0], v = r && r.querySelector('.ar2-val'), h = r && R.hand(r.querySelector('.fx-scrub'));
+          if (!v || !h) throw new Error('setup: Audio react shows no ruler for ' + W[0]);
+          const was0 = v.value; h.focus(); R.key(h, 'ArrowRight'); await sleep(460);
+          if (was0 !== W[1] || v.value !== W[2] || R.says(h) !== W[3]) bad.push('an arrow key on ' + W[0] + ' took it from ' + was0 + ' to ' + v.value + ' and it says ' + R.says(h) + ', not from ' + W[1] + ' to ' + W[2]);
+          out = 0; R.key(h, 'Unidentified'); if (out) bad.push('a key ' + W[0] + ' has no use for goes on to the editor behind the sheet');
+          R.key(h, 'Enter'); await sleep(40); if (document.activeElement !== v) bad.push('Enter on ' + W[0] + ' left the keys on ' + at() + ', not in its box');
+          R.typed(v, W[4]); await sleep(40); if (R.says(h) !== W[5]) bad.push(W[0] + ' typed as ' + W[4] + ' shows ' + v.value + ' and says ' + R.says(h));
+          v.blur();
+          if (W[0] === 'Threshold') {
+            const t = document.querySelector('#ar-sheet .ar2-thh'); if (!t) throw new Error('setup: the graph has no Threshold line to move');
+            R.key(t, 'ArrowUp'); await sleep(40); if (v.value !== '31%' || R.says(h) !== 31) bad.push('the Threshold line moved to ' + v.value + ' and the ruler says ' + R.says(h) + ', not 31');
+          }
+        }
+        A.shut(); await sleep(150);
+        out = 0; R.key(document.body, 'Unidentified'); if (out !== 1) throw new Error('CONTROL: with the sheet shut that key was heard ' + out + ' times, so it cannot show one that got away');
+        const P = await R.pads(), sheet = document.getElementById('msx-sheet'), add = sheet && sheet.querySelector('.msx-add');
+        if (!P || !P.strip || !R.hand(P.strip) || !add) throw new Error('setup: the sound pads show no Pitch ruler, or no Add');
+        let adds = 0; add.addEventListener('click', function (e) { adds++; e.stopImmediatePropagation(); }, true);
+        const h = R.hand(P.strip); h.focus(); R.key(h, 'Enter'); await sleep(60);
+        if (adds || document.activeElement !== P.box) bad.push('Enter on Pitch added ' + adds + ' sounds and left the keys on ' + at() + ', not in its box');
+        R.typed(P.box, '3'); await sleep(40); if (P.box.value !== '+3 st' || R.says(h) !== 3) bad.push('Pitch typed as 3 shows ' + P.box.value + ' and says ' + R.says(h));
+        P.box.blur(); adds = 0; P.pad.focus(); R.key(P.pad, 'Enter'); await sleep(60);
+        if (adds !== 1) throw new Error('CONTROL: Enter on the pad itself pressed Add ' + adds + ' times, not once');
+        A.shut(); await sleep(150);
+        /* any ruler of the app, its tape moved by something else */
+        let n = 10; const s = FM._tickStrip({ min: 0, max: 100, step: 1, unit: '%', dflt: null, read: function () { return n; }, apply: function (v) { n = v; }, release: function () {} });
+        FM._rulerHand(s, null, { label: 'Probe 1306', unit: '' });
+        if (R.says(R.hand(s)) !== 10) throw new Error('setup: the probe’s ruler says ' + R.says(R.hand(s)) + ' at 10');
+        n = 40; s._sync(40); if (R.says(R.hand(s)) !== 40 || R.hand(s).getAttribute('aria-valuetext') !== '40%') bad.push('a ruler moved to 40 by something else says ' + R.hand(s).getAttribute('aria-valuetext'));
+      });
+    } finally { window.removeEventListener('keydown', heard); A.shut(); await inspector1255.shut({ layer: o.song }); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · Touch up’s rulers end where the box does: under the new look at 1280 × 800, with the box 30 % wide and 20 % tall at 30 %, the End key and a long push take X, Y, Width and Height to 70, 80, 70 and 70 %, the tape and what it says are there too, and the way back moves the box at once (CONTROL: short of its end each goes half a percent a notch)', { item: '1306', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null }, fx = { type: 'touchup', enabled: true, params: {} };
+    try {
+      o.layer = hb2Layer('Touch up ends 1306', 0, 4); o.layer.effects = [fx]; FM.scene.layers.push(o.layer); FM.setTime(1, true); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        for (const W of [['X', 30, 70], ['Y', 30, 80], ['Width', 30, 70], ['Height', 20, 70]]) {
+          fx.params = { x: 30, y: 30, w: 30, h: 20 };
+          FM.selectLayer(o.layer.id); FM.refreshAll(); FM.touchupTool.open(o.layer.id, fx); await sleep(300);
+          const c = Array.from(document.querySelectorAll('#n-tool .n-xy4 .n-xyc')).filter(function (x) { return x.querySelector('.n-lb').textContent === W[0]; })[0];
+          const s = c && c.querySelector('.fx-scrub'), h = R.hand(s), num = c && c.querySelector('.n-num'), at = function () { return parseFloat(num.textContent); };
+          if (!h || !s._v2) throw new Error('setup: Touch up shows no ruler for ' + W[0]);
+          const is = function (how, want) { if (at() !== want || Math.abs(R.says(h) - want) > 1e-6 || Math.abs(R.stands(s) - want) > 0.2) bad.push(W[0] + ', ' + how + ': the box is at ' + num.textContent + ', the tape at ' + (Math.round(R.stands(s) * 10) / 10) + ' and it says ' + R.says(h) + ', not ' + want); };
+          await R.turn(h); if (at() !== W[1] + 0.5) throw new Error('CONTROL: a notch on ' + W[0] + ' went from ' + W[1] + ' to ' + num.textContent);
+          h.focus(); R.key(h, 'End'); await sleep(80); is('the End key', W[2]);
+          R.key(h, 'ArrowLeft'); await sleep(80); is('one arrow key back', W[2] - 0.5);
+          await sleep(460);
+          s._v2.stroke(6000, 2); await sleep(80); is('a long push', W[2]);
+          s._v2.stroke(-70, 0.3); await sleep(80); if (!(at() <= W[2] - 3)) bad.push(W[0] + ', pushed 70 px back from its end, is still at ' + num.textContent);
+          s._v2.settle(); await sleep(60);
+          FM.touchupTool.close(); await sleep(150);
+        }
+      });
+    } finally { try { if (FM.touchupTool.isOpen()) FM.touchupTool.close(); } catch (e) {} await inspector1255.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · the numbers over Size and Skew take their tapes along: under the new look at 1280 × 800, with the sides linked and apart, arrow keys on a number, and a drag on it that has not let go yet, leave the tape standing at what the layer has and saying it (CONTROL: the layer did change each time)', { item: '1306', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null };
+    const mode0 = Object.getOwnPropertyDescriptor(FM, '_mtMode'), link0 = Object.getOwnPropertyDescriptor(FM, '_mtLink'), r3 = function (v) { return Math.round(v * 1000) / 1000; };
+    try {
+      o.layer = hb2Layer('Numbers and tapes 1306', 0, 4); o.layer.shapeW = 250; o.layer.shapeH = 150; FM.scene.layers.push(o.layer); FM.refreshAll();
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        for (const G of [[R.PAGES[0], [['Width', 0], ['Height', 0]]], [R.PAGES[1], [['Width', 0], ['Height', 1]]], [R.PAGES[2], [['X Skew', 0], ['Y Skew', 1]]]]) {
+          const P = G[0], L = await R.open(P, o, true);
+          for (const B of G[1]) {
+            const is = function (how) {
+              const v = R.read(P, L, B[1]), s = R.tapes()[B[1]], h = R.hand(s);
+              if (!(v > P.rest + 0.4)) throw new Error('CONTROL: ' + how + ' on ' + B[0] + ' (' + P.name + ') left it at ' + r3(v) + ', from ' + P.rest);
+              if (Math.abs(R.stands(s) - v) > 0.15 || Math.abs(R.says(h) - v) > 0.001) bad.push(P.name + ', ' + B[0] + ', ' + how + ': the layer is at ' + r3(v) + ', the tape stands at ' + r3(R.stands(s)) + ' and says ' + R.says(h));
+            };
+            await R.again(P, L);
+            for (let i = 0; i < 5; i++) R.key(R.boxOf(B[0]), 'ArrowUp', true);
+            await sleep(40); is('five arrow keys');
+            await R.again(P, L);
+            const n = R.boxOf(B[0]), r = n.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+            const pe = function (type, px, b) { n.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41307, pointerType: 'mouse', isPrimary: true, clientX: px, clientY: y, button: type === 'pointermove' ? -1 : 0, buttons: b })); };
+            pe('pointerdown', x, 1); await sleep(30); pe('pointermove', x + 20, 1); await sleep(30); pe('pointermove', x + 40, 1); await sleep(220);
+            try { is('dragged and still held'); } finally { pe('pointerup', x + 40, 0); await sleep(60); await still1286(card1286()); }
+          }
+        }
+      });
+    } finally {
+      if (mode0) Object.defineProperty(FM, '_mtMode', mode0); else delete FM._mtMode;
+      if (link0) Object.defineProperty(FM, '_mtLink', link0); else delete FM._mtLink;
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 1306 ──
+
+  // ── 1299: Filters, a side of the effects browser ──
+  /* js/fx-browser.js setSide / fltSide, js/inspector.js filtersSection(layer, host), tools/look/layout/search-filters.css (its last block) */
+  const r1299 = {
+    root: function () { return document.getElementById('fx-browser'); },
+    sw: function (name, at) { return Array.from((at || r1299.root()).querySelectorAll('.fxmode-btn')).filter(function (b) { return b.textContent === name; })[0] || null; },
+    tab: function () { return r1299.root().querySelector('.flt-mfl2'); },
+    tiles: function () { return Array.from(r1299.root().querySelectorAll('.flt-mfl2 .flt-tile[data-fltid]')); },
+    own: function () { return r1299.root().querySelector(':scope > .fxb-commit'); },
+    open: async function (L, opts) { FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(120); FM.inspector.openCategory('effects'); await sleep(200); FM.fxBrowser.open(L, opts); await r1299.still(); },
+    go: async function (name) { const b = r1299.sw(name); if (!b) throw new Error('setup: the browser has no ' + name + ' in its switch'); b.click(); await r1299.still(); },
+    still: async function () { await sleep(450); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); if (FM.inspector._full) FM.inspector._full.settle(); await sleep(60); },
+    kinds: function (L) { return (L.effects || []).map(function (e) { return e.type; }); },
+    shown: function (n) { return !!n && n.getClientRects().length > 0 && getComputedStyle(n).visibility !== 'hidden'; },
+  };
+
+  test('1299 · under the new look on a 390 × 844 phone, at 1280 × 800 and at 1440 × 900, in Dark and in Light, Filters in the Add Effect menu’s switch shows the filters in that menu: its head stays where it is with Filters chosen, its own field and add bar go, the filters’ field, Empty filter and chips stay at the top of the list, three pictures across on the phone, at 1280 × 800 where the panel is a third of the window and in the three columns, and four at 1440 × 900 where it has the board’s width, the add bar at the foot once one is picked with its number on the picture’s corner; a star keeps his place; Visual brings the effects back (CONTROL: with the look off Filters shuts the menu and opens the card’s own tab)', { item: '1299', budgetMs: 180000 }, async function () {
+    const E = editor1255, H = home1255, R = r1299, bad = [], was = await E.enter(), o = { layer: null };
+    try {
+      o.layer = hb2Layer('Filters side 1299', 0, 4); FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const size of [[390, 844, 3], [1280, 800, 3], [1440, 900, 4]]) {
+        const phone = size[0] < 700;
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook(''); await sleep(150);
+          await R.open(o.layer); await R.go('Filters');
+          if (FM.fxBrowser.isOpen() || !document.querySelector('#inspector .flt-top')) throw new Error('CONTROL: with the look off Filters left the browser ' + (FM.fxBrowser.isOpen() ? 'open' : 'shut') + ' and the card ' + (document.querySelector('#inspector .flt-top') ? 'on its tab' : 'without its tab'));
+          FM.inspector.openCategory('home'); await sleep(150);
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ': ', say = function (s) { bad.push(who + s); };
+            await R.open(o.layer);
+            const top0 = R.root().querySelector('.fxb-top').getBoundingClientRect(), sw0 = R.sw('Filters').getBoundingClientRect(), box0 = R.root().getBoundingClientRect();
+            await R.go('Filters');
+            if (!FM.fxBrowser.isOpen() || FM.fxBrowser.side() !== 'filters' || !R.tab()) { say('Filters left the menu ' + (FM.fxBrowser.isOpen() ? 'open on ' + FM.fxBrowser.side() : 'shut')); FM.fxBrowser.close(); continue; }
+            if (document.querySelector('#inspector .flt-top')) say('the card shows its own Filters tab as well');
+            const top1 = R.root().querySelector('.fxb-top').getBoundingClientRect(), sw1 = R.sw('Filters').getBoundingClientRect(), box = R.root().getBoundingClientRect();
+            if (!H.near(top0.top, top1.top) || !H.near(top0.height, top1.height) || !H.near(sw0.left, sw1.left) || !H.near(sw0.top, sw1.top) || !H.near(box0.top, box.top) || !H.near(box0.width, box.width)) say('the head moved: ' + H.px(top0) + ' and its Filters ' + H.px(sw0) + ', then ' + H.px(top1) + ' and ' + H.px(sw1));
+            if (!R.sw('Filters').classList.contains('on') || R.sw('Visual').classList.contains('on')) say('Filters is not the chosen side');
+            ['.fxb-search-input', ':scope > .fxb-sover', ':scope > .fxb-commit'].forEach(function (s) { if (R.shown(R.root().querySelector(s))) say('the effects’ own ' + s.replace(':scope > ', '') + ' is still shown'); });
+            const list = R.root().querySelector('.fxb-scroll'), lr = list.getBoundingClientRect(), tp = R.tab().querySelector('.flt-top');
+            const q = tp.querySelector('.flt-search').getBoundingClientRect(), em = tp.querySelector('.flt-empty').getBoundingClientRect(), ch = tp.querySelector('.flt-chips').getBoundingClientRect();
+            if (!H.near(q.height, 44) || !H.near(em.height, 44) || !H.near(q.top, em.top) || !(ch.top >= q.bottom) || !H.near(q.left - lr.left, 16) || !H.near(box.right - em.right, 16, 1.6)) say('the field is ' + H.px(q) + ', Empty filter ' + H.px(em) + ' and the chips ' + H.px(ch) + ' in a list ' + H.px(lr));
+            const g = R.tab().querySelectorAll('.flt-grid'), first = Array.from(g).find(function (x) { return x.children.length >= 5; }), row = Array.from(first.children).filter(function (t) { return H.near(t.getBoundingClientRect().top, first.children[0].getBoundingClientRect().top); });
+            /* #1299 (the logger, 16 Dec): the board drew this menu at its own width (#1285), the panel's 460 px, which it has from a 1438 px
+               window up (effects.css); narrower, the panel is a third of the window, 409 px at 1280 (v18.83: three effects across where four
+               cut their names), and the board's tile keeps whole names three across there, as in M6r desk's three columns (#1289, body.fxb-desk3) */
+            const desk3 = document.body.classList.contains('fxb-desk3'), across = desk3 ? 3 : size[2];
+            if (row.length !== across) say(row.length + ' pictures across, not ' + across + (desk3 ? ' in the three columns' : '') + ' (the list ' + Math.round(lr.width) + ' px wide, its grid ' + Math.round(first.getBoundingClientRect().width) + ' px)');
+            /* down the list: the first rows stay at its top */
+            list.scrollTop = 500; await sleep(120);
+            const tr = tp.getBoundingClientRect();
+            if (!(list.scrollTop > 300) || !H.near(tr.top, lr.top)) say('scrolled to ' + list.scrollTop + ' the field’s rows are at ' + tr.top.toFixed(1) + ', not at the list’s top ' + lr.top.toFixed(1));
+            /* a pick: its number on the picture, the bar at the foot */
+            const bar = R.tab().querySelector('.flt-commit'); if (R.shown(bar)) say('the add bar is up with nothing picked');
+            const t = R.tiles().find(function (x) { const r = x.getBoundingClientRect(); return r.top > tr.bottom + 4 && r.bottom < lr.bottom - 130; });
+            if (!t) throw new Error('setup: no filter is whole in the list');
+            t.click(); await sleep(150);
+            const n = t.querySelector('.fxb-pick'), nr = n && n.getBoundingClientRect(), th = t.querySelector('.flt-thumb').getBoundingClientRect(), br = bar.getBoundingClientRect();
+            if (!n || n.textContent !== '1' || !H.near(nr.left, th.left) || !H.near(nr.top, th.top) || !H.near(nr.height, 18)) say('the picked picture’s number is ' + (n ? n.textContent + ' at ' + H.px(nr) : 'missing') + ', not 1 on the corner of ' + H.px(th));
+            if (!R.shown(bar) || !H.near(br.bottom, box.bottom, 1.2) || !H.near(br.left, lr.left) || !(br.height > 90 && br.height < 125)) say('the add bar is ' + H.px(br) + ', not across the foot of ' + H.px(box));
+            const over = Array.from(R.root().querySelectorAll('.flt-mfl2 *')).filter(function (x) { const r = x.getBoundingClientRect(); return r.width > 0 && r.right > box.right + 1 && !x.closest('.flt-chips'); });
+            if (over.length) say(over.length + ' parts stand past the right edge, the first .' + over[0].className);
+            /* a star: drawn again, his place kept, the pick kept */
+            const y = list.scrollTop, id = t.dataset.fltid, had = FM.filters.isFave(id);
+            t.querySelector('.flt-fave').click(); await sleep(200);
+            const lit = R.root().querySelector('.flt-tile[data-fltid="' + id + '"] .flt-fave');
+            if (FM.filters.isFave(id) === had) say('the star did nothing'); else { if (!lit || lit.classList.contains('on') === had) say('the star does not show what it was set to'); FM.filters.toggleFave(id); }
+            if (!H.near(list.scrollTop, y, 1.5) || !R.root().querySelector('.flt-tile.is-picked[data-fltid="' + id + '"]')) say('after a star the list is at ' + list.scrollTop + ', not ' + y + (R.root().querySelector('.flt-tile.is-picked') ? '' : ', with nothing picked'));
+            R.tab().querySelector('.fxb-commit-clear').click(); await sleep(80);
+            await R.go('Visual');
+            if (FM.fxBrowser.side() !== 'visual' || R.tab() || !R.root().querySelector('.fxb-cats, .fxb-recents') || (!phone && !R.shown(R.root().querySelector('.fxb-search-input')))) say('Visual did not bring the effects menu back');
+            if ((o.layer.effects || []).length) { say('looking added ' + R.kinds(o.layer).join(', ')); o.layer.effects = []; }
+            FM.fxBrowser.close(); await sleep(150);
+          }
+        });
+      }
+    } finally { try { FM.fxBrowser.close(); } catch (e) {} await inspector1255.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1299 · what he numbers in the Add Effect menu is added whichever way he leaves a side, each time in one step for undo: an effect picked and then Filters adds the effect and stays in the menu; a filter picked and then Add, the close button, Esc or Visual adds the filter, and only Visual stays; Clear then the close button adds nothing; the audio menu’s Filters opens the same side; the playhead he parked is where he left it and a filter picked shows on his picture (CONTROL: an undo takes back one thing at a time)', { item: '1299', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, R = r1299, bad = [], was = await E.enter(), o = { layer: null }, commit0 = FM.history.commit;
+    let commits = 0;
+    const L = function () { return FM.scene.layers.find(function (l) { return l.id === o.layer.id; }); };
+    const fresh = async function () { L().effects = []; FM.setTime(1.5, true); await R.open(L()); commits = 0; };
+    const pick = async function () { const t = R.tiles()[0]; t.click(); await sleep(120); return t; };
+    const BOX = FM.FX_CONTAINER;
+    try {
+      FM.history.commit = function () { commits++; return commit0.apply(this, arguments); };
+      o.layer = hb2Layer('Filters ways out 1299', 0, 4); FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          const who = size[0] + ': ', is = function (what, kinds, open, n) {
+            const k = R.kinds(L()).join(',');
+            if (k !== kinds || FM.fxBrowser.isOpen() !== open || commits !== n) bad.push(who + what + ' left [' + k + '], the menu ' + (FM.fxBrowser.isOpen() ? 'open' : 'shut') + ' and ' + commits + ' steps for undo, not [' + kinds + '], ' + (open ? 'open' : 'shut') + ' and ' + n);
+          };
+          /* an effect picked, then Filters */
+          await fresh();
+          const fx = Array.from(R.root().querySelectorAll('[data-fxid]')).filter(function (b) { const r = FM.fxRegistry.get(b.dataset.fxid); return !!r && R.shown(b); })[0];
+          if (!fx) throw new Error('setup: the menu shows no effect to pick');
+          fx.click(); await sleep(150);
+          if (FM._fxPicks().length !== 1) throw new Error('setup: a tap picked ' + FM._fxPicks().length + ' effects');
+          await R.go('Filters');
+          is('an effect picked and then Filters', FM.fxRegistry.get(fx.dataset.fxid).type || fx.dataset.fxid, true, 1);
+          if (!(Math.abs(FM.time - 1.5) < 0.02)) bad.push(who + 'the playhead is at ' + FM.time.toFixed(2) + ' s on the Filters side, not where he parked it (1.5)');
+          /* a filter picked: on his picture, then Visual */
+          L().effects = []; commits = 0; await pick();
+          const pv = FM._fxPreview;
+          if (!pv || pv.id !== L().id || pv.list.length !== 1 || pv.list[0].type !== BOX) bad.push(who + 'a filter picked previews ' + (pv ? pv.list.length + ' things' : 'nothing') + ' on his picture');
+          await R.go('Visual'); is('a filter picked and then Visual', BOX, true, 1);
+          FM.fxBrowser.close(); await sleep(150);
+          /* Add, the close button, Esc */
+          const ways = [['Add', function () { R.tab().querySelector('.fxb-commit-go').click(); }], ['the close button', function () { R.root().querySelector('.fxb-close').click(); }], ['Esc', function () { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true })); }]];
+          for (const w of ways) {
+            await fresh(); await R.go('Filters'); await pick(); w[1](); await R.still();
+            is('a filter picked and then ' + w[0], BOX, false, 1);
+            if (FM.inspector.currentView() !== 'effects') bad.push(who + w[0] + ' left the card on ' + FM.inspector.currentView() + ', not on its effects');
+            if (FM._fxPreview) bad.push(who + w[0] + ' left a preview on his picture');
+            if (!(Math.abs(FM.time - 1.5) < 0.02)) bad.push(who + w[0] + ' left the playhead at ' + FM.time.toFixed(2) + ' s, not 1.5');
+          }
+          /* Clear, then out: nothing */
+          await fresh(); await R.go('Filters'); await pick(); R.tab().querySelector('.fxb-commit-clear').click(); await sleep(80); R.root().querySelector('.fxb-close').click(); await R.still();
+          is('Clear and then the close button', '', false, 0);
+          /* shut from elsewhere (its layer deleted, another project opened): nothing added and nothing left numbered */
+          await fresh(); await R.go('Filters'); await pick(); FM.fxBrowser.close(); await R.still();
+          is('a filter picked and the menu shut from elsewhere', '', false, 0);
+          if (FM.fxFilters.picks() || FM._fxPreview || R.tiles().length) bad.push(who + 'shut from elsewhere, the menu left ' + FM.fxFilters.picks() + ' filters numbered, ' + R.tiles().length + ' pictures mounted and ' + (FM._fxPreview ? 'a' : 'no') + ' preview');
+        });
+      }
+      /* the audio menu's Filters, on a clip with sound and a picture */
+      await atSize921(390, 844, async function () {
+        const A = aud1255, v = A.beatLayer('Filters from audio 1299'); v.x = 540; v.y = 700; const m = FM.media.get(v.id); m.width = 320; m.height = 240; o.clip = v; FM.scene.layers.push(v); FM.refreshAll(); await sleep(150);
+        FM.selectLayer(v.id); FM.refreshAll(); await sleep(150); FM.audioFxBrowser.open(v); await R.still();
+        const b = R.sw('Filters', document.getElementById('afx-browser')); if (!b || b.classList.contains('off')) throw new Error('setup: the audio menu offers no Filters for this clip');
+        b.click(); await R.still();
+        if (!FM.fxBrowser.isOpen() || FM.fxBrowser.side() !== 'filters' || !R.tab() || FM.fxBrowser.layerId() !== v.id) bad.push('the audio menu’s Filters opened ' + (FM.fxBrowser.isOpen() ? 'the effects menu on ' + FM.fxBrowser.side() : 'no menu'));
+        FM.fxBrowser.close(); await sleep(150);
+        await R.open(v); if (FM.fxBrowser.side() !== 'visual') bad.push('the menu opened again on ' + FM.fxBrowser.side() + ', not on the effects');
+      });
+    } finally { FM.history.commit = commit0; try { FM.fxBrowser.close(); } catch (e) {} try { FM.audioFxBrowser.close(); } catch (e) {} await inspector1255.shut({ layer: o.clip }); await inspector1255.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  test('1299 · one list of filters beside an open effect’s settings: at 1280 × 800 under the new look, with the Add Effect menu and the settings side by side, the menu’s Filters keeps the settings up and the playhead at 2 s; the card’s own Filters then changes nothing, and its + Add Effect takes the menu back to the effects with the filter he numbered added; and with the card on its own Filters, the menu’s Filters takes the card back to its effects (CONTROL: while the menu is on its effects, the card’s Filters does open in the card)', { item: '1299', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, D = desk1289, Z = s71f, R = r1299, bad = [], was = await E.enter(), o = { layer: null }, t0 = FM.time;
+    const cardTo = async function (w) {
+      const b = Array.from(document.querySelectorAll('#inspector .fxmode-btn')).filter(function (x) { return x.textContent.trim() === w && x.getClientRects().length; })[0];
+      if (!b) throw new Error('setup: the card’s switch has no ' + w);
+      await Z.press(b); await D.settle();
+    };
+    const left = function () { return (Z.on() ? '' : ', the three columns gone') + ', the menu on ' + FM.fxBrowser.side() + (FM.inspector.filtersOpen() ? ' and the card on its Filters' : ''); };
+    try {
+      await atSize921(1280, 800, async function () {
+        await M.open(o); await H.setLook('cutline'); await sleep(150);
+        await Z.cols(o, 18);
+        await R.go('Filters'); await D.settle();
+        if (FM.fxBrowser.side() !== 'filters') throw new Error('setup: the menu’s switch did not go to Filters');
+        if (!Z.on() || !Z.card() || Math.abs(FM.time - 2) > 0.02) bad.push('the menu’s Filters left the playhead at ' + FM.time.toFixed(2) + ' s' + left());
+        const t = R.tiles()[0]; if (!t) throw new Error('setup: the menu shows no filter');
+        t.click(); await sleep(150);
+        if (FM.fxFilters.picks() !== 1) throw new Error('setup: a tap numbered ' + FM.fxFilters.picks() + ' filters');
+        await cardTo('Filters');
+        if (FM.inspector.filtersOpen() || FM.fxFilters.picks() !== 1 || !Z.on()) bad.push('the card’s Filters left ' + FM.fxFilters.picks() + ' numbered' + left());
+        if (FM.inspector.filtersOpen()) { FM.inspector.openFxTab('visual'); await sleep(200); }
+        FM.fxBrowser.open(o.layer); await sleep(250); await D.settle();
+        const kinds = R.kinds(FM.layerById(FM.scene, o.layer.id));
+        if (FM.fxBrowser.side() !== 'visual' || kinds.length !== 2 || !Z.on()) bad.push('the card’s + Add Effect left ' + kinds.length + ' things on the layer' + left() + ', not the two with the menu on its effects');
+        /* the other way round */
+        await Z.cols(o); await cardTo('Filters');
+        if (!FM.inspector.filtersOpen() || !Z.on()) throw new Error('CONTROL: with the menu on its effects the card’s Filters did not open beside it' + left());
+        await R.go('Filters'); await D.settle();
+        if (FM.inspector.filtersOpen() || FM.fxBrowser.side() !== 'filters' || !Z.on()) bad.push('the menu’s Filters with the card on its own left' + left().slice(1));
+      });
+    } finally { await M.shutBrowser(); try { FM.inspector.openFxTab('visual'); } catch (e) {} await inspector1255.shut(o); try { FM.setTime(t0); } catch (e) {} await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1299 · filters numbered in the Add Effect menu stay his while he goes about the card beside it: at 1280 × 800 under the new look, with the menu on its Filters and one numbered, another section of the card, its way back and its own Back leave it numbered, shown on his picture and under the same Add, which adds it; and the Filters button in Colouring & Media opens no second list beside the menu’s (CONTROL: with the menu on its effects that button opens the card’s own list, and leaving that list drops what was numbered there)', { item: '1299', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, D = desk1289, Z = s71f, R = r1299, bad = [], was = await E.enter(), o = { layer: null }, t0 = FM.time;
+    const lists = function () { return Array.from(document.querySelectorAll('.flt-mfl2')).filter(R.shown).length; };
+    const layer = function () { return FM.layerById(FM.scene, o.layer.id); };
+    const button = function () { const b = Array.from(document.querySelectorAll('#inspector .insp-filter-shortcut')).filter(R.shown)[0]; if (!b) throw new Error('setup: Colouring & Media shows no Filters button'); return b; };
+    const stands = function (how) {
+      const pv = FM._fxPreview, go = R.tab() && R.tab().querySelector('.fxb-commit-go');
+      if (!Z.on() || FM.fxBrowser.side() !== 'filters') { bad.push(how + ' took the menu off its Filters' + (Z.on() ? '' : ' and the three columns down')); return; }
+      if (FM.fxFilters.picks() !== 1 || !pv || pv.id !== layer().id || pv.list.length !== 1 || !R.shown(go)) bad.push(how + ' left ' + FM.fxFilters.picks() + ' numbered, ' + (pv ? pv.list.length : 'nothing') + ' on his picture and the Add bar ' + (R.shown(go) ? 'up' : 'gone'));
+    };
+    try {
+      await atSize921(1280, 800, async function () {
+        await M.open(o); await H.setLook('cutline'); await sleep(150);
+        await Z.cols(o, 18); await R.go('Filters'); await D.settle();
+        const t = R.tiles()[0]; if (!t) throw new Error('setup: the menu shows no filter');
+        t.click(); await sleep(150);
+        if (FM.fxFilters.picks() !== 1 || !FM._fxPreview) throw new Error('setup: a tap numbered ' + FM.fxFilters.picks() + ' filters');
+        FM.inspector.openCategory('transform'); await sleep(200); await D.settle(); stands('another section of the card');
+        FM.inspector.back(); await sleep(200); await D.settle(); stands('Back in the card');
+        FM.inspector.openCategory('color'); await sleep(200); await D.settle();
+        button().click(); await sleep(200); await D.settle();
+        if (FM.inspector.filtersOpen() || lists() !== 1) bad.push('the Filters button in Colouring & Media left ' + lists() + ' lists of filters on the screen' + (FM.inspector.filtersOpen() ? ', the card on its own' : ''));
+        stands('the Filters button in Colouring & Media');
+        if (FM.inspector.filtersOpen()) { FM.inspector.openFxTab('visual'); await sleep(200); }
+        FM.inspector.openCategory('color'); await sleep(200); const b = document.querySelector('#inspector .cat-back'); if (!b) throw new Error('setup: the card has no way back');
+        b.click(); await sleep(200); await D.settle(); stands('the card’s way back');
+        const go = R.tab() && R.tab().querySelector('.fxb-commit-go'), before = R.kinds(layer()).length;
+        if (go) go.click(); await R.still();
+        if (R.kinds(layer()).length !== before + 1 || FM.fxBrowser.isOpen()) bad.push('the menu’s Add then left ' + R.kinds(layer()).length + ' things on the layer, from ' + before + ', and the menu ' + (FM.fxBrowser.isOpen() ? 'open' : 'shut'));
+        /* what he searched for goes with the side, as it does with the card's own list */
+        await Z.cols(o); await R.go('Filters'); const q = R.tab().querySelector('.flt-q'); if (!q) throw new Error('setup: the menu’s Filters have no search field');
+        q.value = 'glow'; q.dispatchEvent(new Event('input', { bubbles: true })); await sleep(80);
+        await R.go('Visual'); await R.go('Filters');
+        if (!R.tab().querySelector('.flt-q') || R.tab().querySelector('.flt-q').value) bad.push('back on the menu’s Filters his old search was still there');
+        await R.go('Visual'); await D.settle();
+        /* the card's own list, with the menu on its effects */
+        FM.inspector.openCategory('color'); await sleep(200); button().click(); await sleep(250); await D.settle();
+        if (!FM.inspector.filtersOpen() || lists() !== 1) throw new Error('CONTROL: with the menu on its effects the Filters button opened ' + lists() + ' lists');
+        const own = Array.from(document.querySelectorAll('#inspector .flt-tile[data-fltid]')).filter(R.shown)[0]; own.click(); await sleep(150);
+        if (FM.fxFilters.picks() !== 1) throw new Error('CONTROL: a tap in the card’s own list numbered ' + FM.fxFilters.picks());
+        FM.inspector.openCategory('transform'); await sleep(200);
+        if (FM.fxFilters.picks() || FM._fxPreview) throw new Error('CONTROL: leaving the card’s own list kept ' + FM.fxFilters.picks() + ' numbered');
+      });
+    } finally { await M.shutBrowser(); try { FM.inspector.openFxTab('visual'); } catch (e) {} await inspector1255.shut(o); try { FM.setTime(t0); } catch (e) {} await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1299 · the add bar of the menu’s Filters is the card’s: with two pictures in the project, under the new look on a 390 × 844 phone and at 1280 × 800, Add to all stands right beside Add at the bar’s right end (CONTROLS: it does in the card, and with one picture there is no Add to all and Add is at the right end alone)', { item: '1299', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, R = r1299, bad = [], was = await E.enter(), o = { layer: null, b: null };
+    const pic = function (name, x) {
+      const L = FM.makeLayer('image', { name: name, x: x, y: 600, start: 0, duration: 4 });
+      FM.media.set(L.id, { kind: 'image', el: document.createElement('canvas'), width: 200, height: 200, duration: 0 }); return L;
+    };
+    const bar = function (at) {
+      const tab = Array.from(document.querySelectorAll(at + ' .flt-mfl2')).filter(R.shown)[0], t = tab && Array.from(tab.querySelectorAll('.flt-tile[data-fltid]')).filter(R.shown)[0];
+      if (!t) throw new Error('setup: ' + at + ' shows no filter'); return { tab: tab, tile: t };
+    };
+    const measure = function (tab) {
+      const line = tab.querySelector('.fxb-commit-go').closest('.flt-line'), g = line.querySelector('.fxb-commit-go').getBoundingClientRect(), a = line.querySelector('.flt-all'), l = line.getBoundingClientRect();
+      return { right: Math.round(l.right - g.right), gap: R.shown(a) ? Math.round(g.left - a.getBoundingClientRect().right) : null };
+    };
+    try {
+      o.layer = pic('Bar one 1299', 300); o.b = pic('Bar two 1299', 700); FM.scene.layers.push(o.layer, o.b); FM.refreshAll();
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          const who = 'at ' + size[0] + ' px ';
+          FM.selectLayer(o.layer.id); FM.refreshAll(); await sleep(120); FM.inspector.openCategory('filters'); await R.still();
+          const c = bar('#inspector'); c.tile.click(); await sleep(150); const own = measure(c.tab);
+          if (own.gap == null || own.gap < 4 || own.gap > 12 || own.right > 16) throw new Error('CONTROL: ' + who + 'the card’s own bar has Add to all ' + own.gap + ' px from Add and Add ' + own.right + ' px from the end');
+          await R.open(o.layer); await R.go('Filters'); bar('#fx-browser').tile.click(); await sleep(150);
+          const m = measure(R.tab());
+          if (m.gap !== own.gap || m.right > 16) bad.push(who + 'the menu’s bar has Add to all ' + m.gap + ' px from Add and Add ' + m.right + ' px from the end, not ' + own.gap + ' and at the end as in the card');
+          R.tab().querySelector('.fxb-commit-clear').click(); FM.fxBrowser.close(); await sleep(150);
+          FM.scene.layers = FM.scene.layers.filter(function (l) { return l.id !== o.b.id; }); FM.refreshAll();
+          await R.open(o.layer); await R.go('Filters'); bar('#fx-browser').tile.click(); await sleep(150);
+          const one = measure(R.tab());
+          if (one.gap != null || one.right > 16) throw new Error('CONTROL: ' + who + 'with one picture the bar has Add to all ' + one.gap + ' and Add ' + one.right + ' px from the end');
+          R.tab().querySelector('.fxb-commit-clear').click(); FM.fxBrowser.close(); await sleep(150);
+          FM.scene.layers.push(o.b); FM.refreshAll();
+        });
+      }
+    } finally { try { FM.fxBrowser.close(); } catch (e) {} try { FM.inspector.openFxTab('visual'); } catch (e) {} await inspector1255.shut({ layer: o.b }); await inspector1255.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  test('1299 · on a computer a filter’s star stands on its picture’s top-right corner, as MFL-REC desk draws it: under the new look in Dark and in Light, at 1440 × 900 in the Add Effect menu’s Filters and at 1280 × 800 in the card’s own, the star’s box is the picture’s top-right 34 px, a white star 15 px in a 24 px disc of rgba(10, 8, 6, .5) and the support yellow when on, and the names have the tile’s width: Teal & Orange, Bleach Bypass, Cross Process and CRT Monitor each stand on one line in the menu, and Teal & Orange on the card; on a 390 × 844 phone the star stays at the tile’s foot under its picture, as MFL2 draws it (CONTROL: the star at the foot and the name’s 20 px beside it put back, as a computer had them, fail both)', { item: '1299', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, R = r1299, bad = [], was = await E.enter(), o = { layer: null };
+    const NAMES = ['Teal & Orange', 'Bleach Bypass', 'Cross Process', 'CRT Monitor'];
+    const OLD = ':is(#inspector, #fx-browser) .flt-mfl2 .flt-tile > .flt-fave { top: auto !important; right: -6px !important; bottom: -4px !important; width: 28px !important; height: 34px !important; }'
+      + ' :is(#inspector, #fx-browser) .flt-mfl2 .flt-tile > .flt-name { padding-right: 20px !important; }';
+    const tileOf = function (tab, name) { return Array.from(tab.querySelectorAll('.flt-tile[data-fltid]')).filter(function (t) { const n = t.querySelector(':scope > .flt-name'); return !!n && n.textContent.trim() === name && R.shown(t); })[0] || null; };
+    /* the lines a name stands on: its words’ boxes, one row each */
+    const lines = function (n) {
+      const g = document.createRange(), tops = []; g.selectNodeContents(n);
+      Array.from(g.getClientRects()).forEach(function (r) { if (r.width > 0.5 && !tops.some(function (y) { return Math.abs(y - r.top) < 3; })) tops.push(r.top); });
+      return tops.length;
+    };
+    /* a computer’s tiles in TAB: each star on its picture’s corner and each name on one line (in the look’s own face: its file is waited for
+       first), the star’s drawing on the first; WHO’s misses into INTO, and which of the two kinds missed */
+    const desk = function (tab, names, who, into) {
+      const miss = { star: false, name: false };
+      names.forEach(function (name, i) {
+        const t = tileOf(tab, name), th = t && t.querySelector(':scope > .flt-thumb'), fv = t && t.querySelector(':scope > .flt-fave'), nm = t && t.querySelector(':scope > .flt-name');
+        if (!th || !fv || !nm) throw new Error('setup: ' + who + 'shows no ' + name + ' with its picture, name and star');
+        const hr = th.getBoundingClientRect(), sr = fv.getBoundingClientRect(), n = lines(nm), ns = getComputedStyle(nm);
+        if (!H.near(sr.width, 34) || !H.near(sr.height, 34) || sr.left < hr.right - 34.6 || sr.right > hr.right + 0.6 || sr.top < hr.top - 0.6 || sr.bottom > hr.top + 34.6) { miss.star = true; into.push(who + name + '’s star is ' + H.px(sr) + ', not the top-right 34 px of its picture ' + H.px(hr)); }
+        if (n !== 1) { miss.name = true; into.push(who + name + ' stands on ' + n + ' lines, its words given ' + (nm.clientWidth - parseFloat(ns.paddingLeft) - parseFloat(ns.paddingRight)).toFixed(1) + ' px of a ' + hr.width.toFixed(1) + ' px tile'); }
+        if (i) return;
+        const a = getComputedStyle(fv, '::after'), b = getComputedStyle(fv, '::before'), shade = fv.matches(':hover') ? 'rgba(10, 8, 6, 0.72)' : 'rgba(10, 8, 6, 0.5)';
+        if (a.content === 'none' || a.width !== '24px' || a.height !== '24px' || a.borderTopLeftRadius !== '50%' || a.backgroundColor !== shade || b.width !== '15px' || b.height !== '15px') into.push(who + 'the star is drawn ' + b.width + ' in ' + (a.content === 'none' ? 'no disc' : 'a disc ' + a.width + ' × ' + a.height + ' with ' + a.borderTopLeftRadius + ' corners in ' + a.backgroundColor) + ', not 15 px in a 24 px disc of ' + shade);
+        const on0 = fv.classList.contains('on');
+        fv.classList.remove('on'); const off = getComputedStyle(fv).color;
+        fv.classList.add('on'); const lit = getComputedStyle(fv).color;
+        fv.classList.toggle('on', on0);
+        if (off !== 'rgb(255, 255, 255)' || lit !== 'rgb(242, 193, 78)') into.push(who + 'the star is ' + off + ', and ' + lit + ' when on, not white and the support yellow');
+      });
+      return miss;
+    };
+    /* …and with a computer’s rules of before put back, the probe finds both */
+    const control = async function (tab, names, who) {
+      const st = document.createElement('style'), old = [];
+      let m = null;
+      st.textContent = OLD; document.head.appendChild(st);
+      try { await sleep(80); m = desk(tab, names, '', old); } finally { st.remove(); await sleep(40); }
+      if (!m.star || !m.name) throw new Error('CONTROL: ' + who + 'with the star at the foot and the name’s 20 px put back the probe ' + (m.star ? 'finds the star and passes the names' : m.name ? 'finds the names and passes the star' : 'passes both'));
+    };
+    try {
+      o.layer = hb2Layer('Corner star 1299', 0, 4); FM.scene.layers.push(o.layer); FM.refreshAll();
+      for (const size of [[1440, 900], [1280, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const who = E.who(lk) + ' at ' + size[0] + ' × ' + size[1] + ' ', face = async function () { if (document.fonts) await document.fonts.ready; };
+            if (size[0] === 1280) {
+              FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(120);
+              FM.inspector.openCategory('filters'); await R.still(); await face();
+              const tab = Array.from(document.querySelectorAll('#inspector .flt-mfl2')).filter(R.shown)[0];
+              if (!tab) throw new Error('setup: ' + who + 'the card shows no Filters');
+              desk(tab, NAMES.slice(0, 1), who + 'on the card: ', bad);
+              if (lk === 'cutline') await control(tab, NAMES.slice(0, 1), who + 'on the card ');
+              FM.inspector.openFxTab('visual'); await sleep(150);
+              continue;
+            }
+            await R.open(o.layer); await R.go('Filters'); await face();
+            if (FM.fxBrowser.side() !== 'filters' || !R.tab()) throw new Error('setup: ' + who + 'the menu did not go to its Filters');
+            if (size[0] === 1440) {
+              desk(R.tab(), NAMES, who + 'in the menu: ', bad);
+              if (lk === 'cutline') await control(R.tab(), NAMES, who + 'in the menu ');
+            } else {
+              const t = tileOf(R.tab(), NAMES[0]), th = t && t.querySelector(':scope > .flt-thumb'), fv = t && t.querySelector(':scope > .flt-fave');
+              if (!th || !fv) throw new Error('setup: ' + who + 'the menu shows no ' + NAMES[0] + ' with its picture and star');
+              const hr = th.getBoundingClientRect(), sr = fv.getBoundingClientRect(), disc = getComputedStyle(fv, '::after').content !== 'none';
+              if (!((sr.top + sr.bottom) / 2 > hr.bottom) || disc) bad.push(who + 'in the menu: the star is ' + H.px(sr) + (disc ? ' in a disc' : '') + ', not MFL2’s at the tile’s foot under its picture ' + H.px(hr));
+            }
+            FM.fxBrowser.close(); await sleep(150);
+          }
+        });
+      }
+    } finally { try { FM.fxBrowser.close(); } catch (e) {} try { FM.inspector.openFxTab('visual'); } catch (e) {} await inspector1255.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1299 · the card’s Filters beside the menu’s are answered where the filters are: at 1280 × 800 under the new look, with the Add Effect menu on its Filters beside an open effect’s settings, one filter Sam numbered and the menu’s list scrolled down, the card’s own Filters pressed with a mouse and the Filters button in Colouring & Media pressed with a key each take that list back to its top with its search ready to type in, and a finger’s press takes it to the top and leaves the search alone (no keyboard over the list); each time the filter stays numbered and there is one list of filters on the screen (CONTROL: the press as it was, answered by nothing, leaves the list down and the search without the typing)', { item: '1299', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, D = desk1289, Z = s71f, R = r1299, bad = [], was = await E.enter(), o = { layer: null }, t0 = FM.time;
+    const lists = function () { return Array.from(document.querySelectorAll('.flt-mfl2')).filter(R.shown).length; };
+    const sw = function () { const b = Array.from(document.querySelectorAll('#inspector .fxmode-btn')).filter(function (x) { return x.textContent.trim() === 'Filters' && x.getClientRects().length; })[0]; if (!b) throw new Error('setup: the card’s switch has no Filters'); return b; };
+    const button = function () { const b = Array.from(document.querySelectorAll('#inspector .insp-filter-shortcut')).filter(R.shown)[0]; if (!b) throw new Error('setup: Colouring & Media shows no Filters button'); return b; };
+    const list = function () { return R.root().querySelector('.fxb-scroll'); };
+    /* the menu’s list down past its first sections, and the typing nowhere */
+    const down = async function () {
+      list().scrollTop = 600; await sleep(80);
+      const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur();
+      if (!(list().scrollTop > 200)) throw new Error('setup: the menu’s list went down to ' + Math.round(list().scrollTop) + ' only');
+    };
+    /* what HOW left, into INTO: the list at its top, the typing in the menu’s search when TYPING and never otherwise, the filter numbered, one list */
+    const probe = function (how, typing, into) {
+      const miss = { top: false, typed: false };
+      if (!Z.on() || FM.fxBrowser.side() !== 'filters') { into.push(how + ' took the menu off its Filters' + (Z.on() ? '' : ' and the three columns down')); return miss; }
+      const q = R.tab() && R.tab().querySelector('.flt-q'), a = document.activeElement, y = list().scrollTop;
+      if (y > 0.5) { miss.top = true; into.push(how + ' left the menu’s list ' + Math.round(y) + ' px down, not at its top'); }
+      if (!q || (a === q) !== typing) { miss.typed = true; into.push(how + (typing ? ' left the typing in ' + (a ? a.tagName.toLowerCase() + (a.className ? '.' + String(a.className).split(' ')[0] : '') : 'nothing') + ', not in the menu’s search' : ' put the typing in the menu’s search, which raises a keyboard over the list')); }
+      if (FM.fxFilters.picks() !== 1 || lists() !== 1 || FM.inspector.filtersOpen()) into.push(how + ' left ' + FM.fxFilters.picks() + ' filters numbered and ' + lists() + ' lists of filters on the screen');
+      return miss;
+    };
+    try {
+      await atSize921(1280, 800, async function () {
+        await M.open(o); await H.setLook('cutline'); await sleep(150);
+        await Z.cols(o, 18); await R.go('Filters'); await D.settle();
+        if (FM.fxBrowser.side() !== 'filters' || !R.tab()) throw new Error('setup: the menu’s switch did not go to Filters');
+        const t = R.tiles()[0]; if (!t) throw new Error('setup: the menu shows no filter');
+        t.click(); await sleep(150);
+        if (FM.fxFilters.picks() !== 1) throw new Error('setup: a tap numbered ' + FM.fxFilters.picks() + ' filters');
+        /* CONTROL: the press as it was, answered by nothing */
+        const own = Object.prototype.hasOwnProperty.call(FM.fxBrowser, 'fltTop'), real = FM.fxBrowser.fltTop, old = [];
+        let m = null;
+        FM.fxBrowser.fltTop = function () { return false; };
+        try { await down(); await Z.press(sw()); await D.settle(); m = probe('the card’s Filters as it was', true, old); }
+        finally { if (own) FM.fxBrowser.fltTop = real; else delete FM.fxBrowser.fltTop; }
+        if (!m.top || !m.typed) throw new Error('CONTROL: the card’s Filters answered by nothing left ' + (m.top ? 'the list down, and the typing in the menu’s search' : m.typed ? 'the list at its top' : 'the list at its top and the typing in the menu’s search') + (old.length ? ' · ' + old.join(' · ') : ''));
+        /* a finger: the top, and no keyboard */
+        await down();
+        const s = sw(), p = Z.mid(s), finger = function (type) { Z.pe(s, type, Object.assign({ pointerId: 72, pointerType: 'touch' }, p)); };
+        finger('pointerdown'); finger('pointerup'); s.click(); await sleep(220); await D.settle();
+        probe('the card’s Filters pressed with a finger', false, bad);
+        /* a mouse */
+        await down(); await Z.press(sw()); await D.settle();
+        probe('the card’s Filters pressed with a mouse', true, bad);
+        /* a key, on the Filters button in Colouring & Media */
+        FM.inspector.openCategory('color'); await sleep(200); await D.settle();
+        await down();
+        const b = button(); b.focus(); Z.key(b, 'Enter', 'Enter'); b.click(); await sleep(220); await D.settle();
+        probe('the Filters button in Colouring & Media pressed with a key', true, bad);
+      });
+    } finally { await M.shutBrowser(); try { FM.inspector.openFxTab('visual'); } catch (e) {} await inspector1255.shut(o); try { FM.setTime(t0); } catch (e) {} await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 1299 ──
+
+  // ── 1300, its other half ──
+  test('1300 · the audio effects menu’s way to the group before and the group after: under the new look on a 390 × 844 phone and at 1280 × 800, in Dark and in Light, it carries the app’s own pair of arrows, 16 px, the one before the name going back and after it going on (CONTROL: the pair it had is another drawing)', { item: '1300', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, bad = [], was = await E.enter(), o = { layer: null };
+    const ds = function (html) { const t = document.createElement('template'); t.innerHTML = html; return Array.from(t.content.querySelectorAll('path')).map(function (p) { return p.getAttribute('d'); }).join(' '); };
+    const want = [ds(FM.ICON.back), ds(FM.ICON.next)];
+    if (!want[0] || !want[1] || want[0] === 'M14.5 6l-6 6 6 6' || want[1] === 'M9.5 6l6 6-6 6') throw new Error('CONTROL: the app’s arrows read ' + want.join(' and ') + ', so the probe cannot tell the pair this footer had from them');
+    try {
+      const v = A.beatLayer('Audio arrows 1300'); o.layer = v; FM.scene.layers.push(v); FM.refreshAll(); await sleep(150);
+      for (const size of [[390, 844], [1280, 800]]) {
+        await atSize921(size[0], size[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            await H.setLook(lk); await sleep(150);
+            const view = await mvo1274.openCat(v, 'eq'), who = E.who(lk) + ' at ' + size[0] + ': ';
+            const bs = view ? Array.from(view.querySelectorAll('.afxb-catnav > .afxb-catnav-btn')) : [];
+            if (bs.length !== 2) throw new Error('setup: ' + who + 'the group’s footer has ' + bs.length + ' neighbours');
+            bs.forEach(function (b, i) {
+              const g = b.querySelector(':scope > svg'), w = b.querySelector(':scope > span'), d = g ? Array.from(g.querySelectorAll('path')).map(function (p) { return p.getAttribute('d'); }).join(' ') : '';
+              const gr = g && g.getBoundingClientRect(), wr = w && w.getBoundingClientRect();
+              if (d !== want[i]) bad.push(who + b.textContent + '’s arrow is ' + (d || 'missing') + ', not ' + want[i]);
+              if (!gr || !wr || !H.near(gr.width, 16) || !H.near(gr.height, 16) || (i ? gr.left < wr.right - 0.5 : gr.right > wr.left + 0.5) || Math.abs((gr.top + gr.bottom) / 2 - (wr.top + wr.bottom) / 2) > 1.5) bad.push(who + b.textContent + '’s arrow is ' + (gr ? H.px(gr) : 'missing') + ' beside its name ' + (wr ? H.px(wr) : '?'));
+            });
+            FM.audioFxBrowser.close(); await sleep(150);
+          }
+        });
+      }
+    } finally { try { FM.audioFxBrowser.close(); } catch (e) {} await inspector1255.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 1300, its other half ──
+
+  /* ═══ #1011: what an export that fails leaves open. The encoders are stand-ins (a machine may have no H.264 or AAC); the frames counted are the real
+     VideoFrame and AudioData. ═══ */
+  const open1011 = {
+    Enc: function (encs, failAt) {
+      return class {
+        constructor() { this.state = 'unconfigured'; this.encodeQueueSize = 0; this.calls = 0; encs.push(this); }
+        configure() { this.state = 'configured'; }
+        encode() { this.calls++; if (this.calls === failAt) throw new Error('boom 1011'); }
+        async flush() {}
+        close() { this.state = 'closed'; }
+        static async isConfigSupported(c) { return { supported: true, config: c }; }
+      };
+    },
+    count: function (name) {
+      const Real = window[name], close = Real.prototype.close, n = { made: 0, closed: 0 };
+      window[name] = class extends Real { constructor() { super(...arguments); n.made++; } };
+      Real.prototype.close = function () { n.closed++; return close.call(this); };
+      n.back = function () { window[name] = Real; Real.prototype.close = close; };
+      return n;
+    },
+  };
+
+  test('1011 an export that fails closes every frame and its encoder: a video whose encoder refuses the third frame, and one whose third picture cannot be drawn (CONTROL: an export that does not fail makes ten frames and closes ten)', { item: '1011', budgetMs: 60000 }, async function () {
+    if (!window.VideoFrame || !window.VideoEncoder) throw new Error('setup: this browser has no VideoFrame to count');
+    const video0 = window.VideoEncoder, render0 = FM.renderScene, scene0 = FM.scene;
+    const run = async function (failWhere) {
+      const encs = [], n = open1011.count('VideoFrame'); let drawn = 0, err = '';
+      try {
+        window.VideoEncoder = open1011.Enc(encs, failWhere === 'encode' ? 3 : -1);
+        if (failWhere === 'draw') FM.renderScene = function () { if (++drawn === 3) throw new Error('boom 1011'); return render0.apply(this, arguments); };
+        const L = FM.makeLayer('shape', { shape: 'rect', x: 32, y: 32, shapeW: 40, shapeH: 40, fill: '#f44', start: 0, duration: 1 });
+        FM.scene = { project: { width: 64, height: 64, fps: 10, duration: 1, background: '#000' }, layers: [L], selectedId: null, selectedIds: [] };
+        try { await FM.exporter.run({ scale: 1, fps: 10, bitrate: 300000, name: 'x1011', from: 0, to: 1, outW: 64, outH: 64, onReady: function () {} }); } catch (e) { err = String(e && e.message || e); }
+      } finally { window.VideoEncoder = video0; FM.renderScene = render0; FM.scene = scene0; n.back(); }
+      return { err: err, made: n.made, closed: n.closed, encs: encs.map(function (e) { return e.state; }) };
+    };
+    const bad = [];
+    try {
+      const c = await run('');
+      if (c.made !== 10 || c.closed !== 10) throw new Error('CONTROL: an export that does not fail made ' + c.made + ' frames and closed ' + c.closed + (c.err ? ' (' + c.err + ')' : ''));
+      for (const where of ['encode', 'draw']) {
+        const r = await run(where);
+        if (r.err.indexOf('boom 1011') < 0 || r.encs.length !== 1) throw new Error('setup: the ' + where + ' failure did not end the export (' + r.err + ', ' + r.encs.length + ' encoders)');
+        if (r.made !== r.closed) bad.push('the ' + where + ' failure left ' + (r.made - r.closed) + ' of ' + r.made + ' frames open');
+        if (r.encs[0] !== 'closed') bad.push('the ' + where + ' failure left the encoder ' + r.encs[0]);
+      }
+    } finally { if (FM.exportResume) { try { await FM.exportResume.clear(); } catch (e) {} } }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1011 a sound that fails to encode closes every piece of it and both encoders: the one that measures the warm-up and the one that writes the sound', { item: '1011', budgetMs: 60000 }, async function () {
+    if (!window.AudioData || !window.AudioEncoder || !window.AudioDecoder) throw new Error('setup: this browser has no AudioData to count');
+    const audio0 = window.AudioEncoder, encs = [], n = open1011.count('AudioData'); let err = '';
+    try {
+      window.AudioEncoder = open1011.Enc(encs, 3);
+      const total = 1024 * 8, ch = new Float32Array(total);
+      try { await FM._encodeAudio(function () {}, { audioBuffer: { length: total, numberOfChannels: 1, getChannelData: function () { return ch; } }, sampleRate: 48000, channels: 1 }); } catch (e) { err = String(e && e.message || e); }
+    } finally { window.AudioEncoder = audio0; n.back(); }
+    if (err.indexOf('boom 1011') < 0 || encs.length !== 2) throw new Error('setup: the failure did not reach the sound’s end (' + err + ', ' + encs.length + ' encoders)');
+    const open = encs.map(function (e, i) { return e.state === 'closed' ? '' : (i ? 'the sound’s' : 'the warm-up’s') + ' encoder left ' + e.state; }).filter(Boolean);
+    if (n.made !== n.closed) open.push((n.made - n.closed) + ' of ' + n.made + ' pieces of sound left open');
+    if (open.length) throw new Error(open.join(' · '));
+  });
+  // ── end 1011 ──
+
+  test('1049 a list of templates, elements or fonts that cannot be read loses none of their files at start-up, not even after something new is saved over it (CONTROL: with the list readable a file nothing lists goes, and a listed one stays)', { item: '1049', budgetMs: 30000 }, async function () {
+    const F = FM.fonts, bad = [];
+    await hcWithin(safety1004(async function (s) {
+      for (const kind of [['tpl:', 'fm.templates', FM.templates], ['elem:', 'fm.elements', FM.elements], ['font:', 'fm.fonts', F]]) {
+        const lost = kind[0] + 't1049', named = kind[0] + 't1049named', aside = 'fm.unreadable.' + kind[1];
+        const put = function () { s.records.set(lost, { file: 1 }); s.records.set(named, { file: 1 }); };
+        const sweep = async function (when) {
+          await s.within(FM.projects.pruneOrphans(), '1049 ' + kind[1] + ' ' + when);
+          if (!s.records.has(lost) || !s.records.has(named)) bad.push(kind[1] + ', ' + when + ': its files were deleted');
+          put();
+        };
+        localStorage.removeItem(aside); put();
+        for (const raw of ['[{"id":"t1049na', '{"id":"t1049named"}']) { localStorage.setItem(kind[1], raw); await sweep('unreadable ' + raw); }
+        const shown = kind[2].list();
+        if (!Array.isArray(shown) || shown.length) bad.push(kind[1] + ' shows ' + JSON.stringify(shown) + ' for a list it cannot read');
+        if (!/t1049na/.test(localStorage.getItem(aside) || '')) bad.push(kind[1] + ': the text that could not be read was not put aside');
+        localStorage.setItem(kind[1], JSON.stringify([{ id: 't1049new' }]));   // …and something new is saved
+        await sweep('after something new was saved');
+        localStorage.removeItem(aside); localStorage.setItem(kind[1], JSON.stringify([{ id: 't1049named' }]));
+        await s.within(FM.projects.pruneOrphans(), '1049 control ' + kind[1]);
+        if (s.records.has(lost) || !s.records.has(named)) throw new Error('CONTROL: with ' + kind[1] + ' readable the sweep kept a file nothing lists, or took the listed one');
+        // saved between the scan and the deletes: the list is read again where the files go
+        s.records.set(lost, { file: 1 });
+        s.calls.onKeys = function () { localStorage.setItem(kind[1], JSON.stringify([{ id: 't1049named' }, { id: 't1049' }])); };
+        await s.within(FM.projects.pruneOrphans(), '1049 saved meanwhile ' + kind[1]); s.calls.onKeys = null;
+        if (!s.records.has(lost)) bad.push(kind[1] + ': a file listed while the sweep was reading was deleted');
+        s.records.clear();
+      }
+    }), 25000, '1049 the lists');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1049 a save point or another project that cannot be read keeps every file it may name, at start-up and when a project is deleted (CONTROL: readable again, the file nothing names goes and the one the save point names stays)', { item: '1049', budgetMs: 30000 }, async function () {
+    const bad = [];
+    await hcWithin(safety1004(async function (s) {
+      const ck = 'collab:ckpt:p1049other:1', doc = 'fm.proj.p1049', other = 'fm.proj.p1049b';
+      let fails = true;
+      s.records.get = function (k) { if (fails && k === ck) throw new Error('the read failed'); return Map.prototype.get.call(this, k); };
+      const put = function () {
+        s.records.set(ck, JSON.stringify({ project: { name: 'x' }, layers: [{ id: 'l1049named' }] }));
+        ['l1049named', 'l1049lost'].forEach(function (id) { s.records.set(id, { file: 1 }); });
+        localStorage.setItem(doc, JSON.stringify(scene([{ id: 'l1049named' }, { id: 'l1049lost' }])));
+        localStorage.setItem('fm.projects', JSON.stringify([{ id: 'p1049' }]));
+      };
+      const left = function () { return ['l1049named', 'l1049lost'].filter(function (id) { return s.records.has(id); }).join(); };
+      const all = 'l1049named,l1049lost';
+      put(); localStorage.removeItem(doc);
+      const opened = s.calls.dbOpen - s.calls.dbClose;
+      await s.within(FM.projects.pruneOrphans(), '1049 a save point that cannot be read');
+      if (left() !== all) bad.push('at start-up with a save point that could not be read only ' + (left() || 'nothing') + ' was left');
+      if (s.calls.dbOpen - s.calls.dbClose !== opened) bad.push('the sweep that stood down left the store open');
+      put(); await s.within(FM.projects.remove('p1049'), '1049 delete with a save point that cannot be read');
+      if (left() !== all) bad.push('deleting a project with a save point that could not be read left only ' + (left() || 'nothing'));
+      fails = false; put(); s.calls.onKeys = function () { throw new Error('the files cannot be listed'); };
+      await s.within(FM.projects.remove('p1049'), '1049 delete while the files cannot be listed'); s.calls.onKeys = null;
+      if (left() !== all) bad.push('deleting a project while the files, and so the save points, could not be listed left only ' + (left() || 'nothing'));
+      put(); localStorage.setItem(other, 'garbage{');
+      await s.within(FM.projects.remove('p1049'), '1049 delete beside an unreadable project');
+      if (left() !== all) bad.push('deleting a project beside one that could not be read left only ' + (left() || 'nothing'));
+      localStorage.removeItem(other); put();
+      await s.within(FM.projects.remove('p1049'), '1049 delete, all readable');
+      if (left() !== 'l1049named') throw new Error('CONTROL: with everything readable, deleting the project left ' + (left() || 'nothing') + ', not the one file the save point names');
+      put(); localStorage.removeItem(doc);
+      await s.within(FM.projects.pruneOrphans(), '1049 sweep, all readable');
+      if (left() !== 'l1049named') throw new Error('CONTROL: with everything readable, the sweep left ' + (left() || 'nothing') + ', not the one file the save point names');
+    }), 25000, '1049 the save point');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1042 a font he adds while a file’s own fonts are still being read in stays in the list, with the file’s own (CONTROL: read in again, the same fonts are not listed twice)', { item: '1042', budgetMs: 20000 }, async function () {
+    const F = FM.fonts, realFF = window.FontFace, was = localStorage.getItem('fm.fonts');
+    const one = function (family) { return { name: family + '.ttf', family: family, css: family + ', sans-serif', dataURL: 'data:font/ttf;base64,AAAAAAAAAAA=' }; };
+    const mine = function () { return F.list().filter(function (f) { return /^FMF1042/.test(f.family); }); };
+    const names = function () { return mine().map(function (f) { return f.family; }).sort().join(); };
+    const want = 'FMF1042a,FMF1042b,FMF1042picked';
+    try {
+      window.FontFace = function () { this.load = function () { return Promise.resolve(); }; };
+      document.fonts.add = function () {};
+      const reading = F.applyEmbedded({ a: one('FMF1042a'), b: one('FMF1042b') });
+      const l = F.list(); l.push({ id: 'f1042picked', name: 'Picked', family: 'FMF1042picked', css: 'FMF1042picked, sans-serif' });   // the picker lists one while the file’s are read
+      localStorage.setItem('fm.fonts', JSON.stringify(l));
+      const failed = await a11yDeadline(reading, '1042 the file’s fonts');
+      if (failed) throw new Error('setup: ' + failed + ' of the file’s two fonts did not go in');
+      if (names() !== want) throw new Error('the list holds ' + names() + ', not ' + want);
+      await a11yDeadline(F.applyEmbedded({ a: one('FMF1042a'), b: one('FMF1042b') }), '1042 again');
+      if (names() !== want) throw new Error('CONTROL: read in again, the list holds ' + names());
+    } finally {
+      window.FontFace = realFF; try { delete document.fonts.add; } catch (e) {}
+      for (const f of mine()) await F.remove(f.id);
+      if (was === null) localStorage.removeItem('fm.fonts'); else localStorage.setItem('fm.fonts', was);
+    }
+  });
+
+  test('1052 1053 an opened file: the word false is not yes for a camera’s focus, its fog and a note’s reminder, and a number written as text is that number in a sound effect, a behaviour, Trim Path, a dash and the Repeater (CONTROLS: true stays yes, a word that is no number gives the default, a number past the limit is held to it)', { item: '1052', budgetMs: 15000 }, async function () {
+    const bad = [], clean = function (l) { const a = [l]; FM.storage._sanitizeLayers(a); return a[0]; };
+    const is = function (what, got, want) { if (got !== want) bad.push(what + ': ' + JSON.stringify(got) + ', not ' + JSON.stringify(want)); };
+    const cam = function (v) { const c = FM.makeLayer ? FM.makeLayer('camera') : { type: 'camera' }; return clean(Object.assign(c, { type: 'camera', focus: { enabled: v, distance: 0 }, fog: { enabled: v } })); };
+    const no = cam('false'), yes = cam(true);
+    is('focus, the word false', no.focus.enabled, false); is('fog, the word false', no.fog.enabled, false);
+    is('CONTROL: focus, true', yes.focus.enabled, true); is('CONTROL: fog, true', yes.fog.enabled, true);
+    const P = { width: 320, height: 240, fps: 30, duration: 3, notes: [{ id: 'a', text: 'x', remind: 'false' }, { id: 'b', text: 'y', remind: true }, { id: 'c', text: 'z', remind: false }] };
+    FM.storage._clampProjectDims(P);
+    is('the note whose reminder is the word false', !!P.notes[0].remind, false); is('CONTROL: a note with a reminder', P.notes[1].remind, true); is('CONTROL: a note without one', P.notes[2].remind, false);
+    is('CONTROL: the notes', P.notes.map(function (n) { return n.text; }).join(''), 'xyz');
+    const pd = FM.audioFxRegistry.paramsOf('reverb').filter(function (p) { return isFinite(p.min) && isFinite(p.max) && p.max > p.min; })[0], mid = pd.min + (pd.max - pd.min) / 4;
+    const sound = function (v) { const p = {}; p[pd.key] = v; return clean({ type: 'audio', start: 0, duration: 2, audioFx: [{ type: 'reverb', params: p }] }).audioFx[0].params[pd.key]; };
+    is('a reverb’s ' + pd.key, sound(String(mid)), mid); is('CONTROL: the same as a number', sound(mid), mid);
+    is('CONTROL: a word', sound('loud'), sound(undefined)); is('CONTROL: past its limit', sound(String(pd.max + 5)), pd.max); is('CONTROL: an empty text', sound(' '), sound(undefined));
+    const wig = clean({ type: 'shape', start: 0, duration: 2, behaviors: [{ type: 'wiggle', prop: 'x', params: { amp: '35.5', freq: 'fast' } }] }).behaviors[0].params;
+    is('a wiggle’s amount', wig.amp, 35.5); is('CONTROL: a word for its speed', wig.freq, 2);
+    const sh = clean({ type: 'shape', start: 0, duration: 2, trimPath: { enabled: true, start: '0.25', end: '0.5' }, stroke: { width: 4, color: '#ffffff', dash: { enabled: true, length: '20', gap: '1e9' } }, repeater: { enabled: true, copies: '4', opacity: 'half' } });
+    is('Trim Path’s end', sh.trimPath.end, 0.5); is('Trim Path’s start', sh.trimPath.start, 0.25);
+    is('a dash', sh.stroke.dash.length, 20); is('CONTROL: a gap past its limit', sh.stroke.dash.gap, 4000);
+    is('the Repeater’s copies', sh.repeater.copies, 4); is('CONTROL: a word for its opacity', sh.repeater.opacity, 1);
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1227 the sound sheet (the look off): Escape empties its search, then closes it, and the panel behind stays where it was; and a tap beside the card closes it only when the tap is over, so nothing behind is touched (CONTROL: a press on the card that ends beside it closes nothing)', { item: '1227', budgetMs: 30000 }, async function () {
+    const W = t985World({ select: true }), H = home1255, was = H.look ? H.look() : (document.documentElement.getAttribute('data-ui') || ''), bad = [];
+    const sheet = function () { return document.querySelector('.sfx-scrim'); };
+    const at = function (x, y, kinds) {   // as a browser does: each part of the tap goes to what is under it by then
+      kinds.forEach(function (k) {
+        const n = document.elementFromPoint(x, y), o = { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0 };
+        if (n) n.dispatchEvent(k === 'click' ? new MouseEvent(k, o) : new PointerEvent(k, o));
+      });
+    };
+    const esc = function (n) { const e = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }); (n || document.body).dispatchEvent(e); return e; };
+    try {
+      await H.setLook(''); await sleep(150);
+      const id = FM.scene.selectedId, panel = function () { const p = document.getElementById('inspector'); return p ? p.textContent.slice(0, 400) : ''; };
+      FM.sfx.open(); await sleep(120);
+      if (!sheet()) throw new Error('setup: the sheet did not open');
+      const before = panel(), q = Array.from(sheet().querySelectorAll('input')).filter(function (i) { return i.type !== 'range'; })[0];
+      if (q) {
+        q.focus(); q.value = 'door'; q.dispatchEvent(new Event('input', { bubbles: true })); await sleep(60);
+        esc(q); await sleep(60);
+        if (!sheet() || q.value) bad.push('Escape in the search left ' + (sheet() ? 'the word ' + q.value : 'no sheet'));
+      }
+      if (sheet()) { const e = esc(); if (!e.defaultPrevented) bad.push('Escape is not the sheet’s'); }
+      await sleep(60);
+      if (sheet()) bad.push('Escape left the sheet up');
+      if (panel() !== before || FM.scene.selectedId !== id) bad.push('Escape changed the panel behind the sheet');
+      if (!sheet()) { FM.sfx.open(); await sleep(120); }
+      const c = sheet().querySelector('.sfx-card').getBoundingClientRect(), x = 3, y = 3;
+      if (c.left <= x && c.top <= y) throw new Error('setup: the sheet leaves nothing beside its card');
+      at(c.left + c.width / 2, c.top + 12, ['pointerdown']); at(x, y, ['pointerup']);
+      sheet().dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: x, clientY: y }));
+      if (!sheet()) throw new Error('CONTROL: a press on the card that ended beside it closed the sheet');
+      at(x, y, ['pointerdown']);
+      if (!sheet()) bad.push('the press alone closed the sheet: the rest of the tap lands on what is behind it');
+      at(x, y, ['pointerup', 'click']); await sleep(60);
+      if (sheet()) bad.push('a whole tap beside the card left the sheet up');
+      if (FM.scene.selectedId !== id) bad.push('after the tap the layer is not chosen any more');
+    } finally { if (FM.sfx.close) FM.sfx.close(); else if (sheet()) sheet().remove(); await H.setLook(was); await a11yDeadline(t985Restore(W), '1227 restore'); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('980 a wheel zoom of his camera that still waits to become one undo step is counted by the switch to the other editor and made before it (CONTROL: with nothing waiting the switch makes no step)', { item: '980', budgetMs: 30000 }, async function () {
+    if (!FM.editor || !FM.editor.plan) throw new Error('setup: no FM.editor.plan');
+    const W = t985World({}), cv = document.getElementById('preview'), bad = [];
+    try {
+      const cam = FM.makeLayer('camera', { name: 'Camera 980', start: 0, duration: 24 });
+      FM.scene.layers.unshift(cam); FM.selectLayer(cam.id); FM.refreshAll(); FM.history.commit(); await sleep(80);
+      const steps = function () { return FM.editor.plan('simple').steps; }, n0 = FM.history._commitSeq(), s0 = FM.evalProp(cam.transform.scale, FM.time);
+      if (steps() !== 0 || FM.hasPendingCommit()) throw new Error('CONTROL: with nothing waiting the switch plans ' + steps() + ' steps');
+      const r = cv.getBoundingClientRect();
+      cv.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2, bubbles: true, cancelable: true }));
+      if (FM.evalProp(cam.transform.scale, FM.time) === s0 || FM.history._commitSeq() !== n0) throw new Error('setup: the wheel did not zoom the camera, or its step was made at once');
+      if (!FM.hasPendingCommit() || steps() !== 1) bad.push('with the zoom waiting the switch plans ' + steps() + ' steps, not one');
+      FM.flushPendingCommit();
+      if (FM.history._commitSeq() !== n0 + 1 || FM.hasPendingCommit() || steps() !== 0) bad.push('settled, the zoom made ' + (FM.history._commitSeq() - n0) + ' steps and the switch plans ' + steps());
+    } finally { if (FM.flushPendingCommit) FM.flushPendingCommit(); await a11yDeadline(t985Restore(W), '980 wheel restore'); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1029 a project, a template and an element whose name is too long for its card say it in full to a resting pointer', { item: '1029', budgetMs: 30000 }, async function () {
+    const full = 'A name of sixty letters and more that no card on Home can show on one line', bad = [];
+    const cards = Array.from(document.querySelectorAll('.hm-name'));
+    /* the card's words and what the resting pointer says are one string (home.js named), so they are compared without the spaces at their
+       ends on BOTH sides: a stored name can have one, and v18.87's first desktop pass found a card called Untitled that differed (it passed
+       alone). Should one ever differ in another way, its words and its title are given with every character that does not print spelled out */
+    const esc1029 = function (s) { return String(s).replace(/[^\x21\x23-\x7e]/g, function (c) { return '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0'); }).slice(0, 90); };
+    cards.filter(function (n) { return n.title.trim() !== n.textContent.trim(); }).forEach(function (n) { bad.push('a card on Home called ' + n.textContent.trim().slice(0, 30) + ' says ' + (n.title || 'nothing') + ' (its words ' + esc1029(n.textContent) + ', its title ' + esc1029(n.title) + ')'); });
+    const made = FM.home._named ? FM.home._named(full) : null;
+    if (!made || made.title !== full || made.textContent !== full) bad.push('a long name says ' + (made ? made.title || 'nothing' : 'nothing: no FM.home._named'));
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ THE OCTOBER AUDIT'S FIXES THAT TODAY'S CODE STILL NEEDED (#1106 #1108 #1109 #1110 #1112 #1113 #1118 #1126 and #1001) ═══════════════════════ */
+  /* the editor on screen while FN runs, Home as it was after */
+  async function offHome1106(fn) {
+    const home = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
+    if (home) { FM.home.close(); await sleep(80); }
+    try { return await fn(); } finally { if (home) { FM.home.open(); await sleep(80); } }
+  }
+
+  /* A typed number was put on the ruler's own steps, so a default that stands between two of them could not be typed back: Luma Key's Threshold starts at 0.25
+   * on a ruler of 0.02, and typing the 0.25 he was looking at made it 0.26. */
+  test('1108 · the number a ruler shows can be typed back into it: Luma Key’s Threshold starts at 0.25 on a ruler of 0.02 steps, and typed 0.25 stays 0.25 and 0.33 stays 0.33 (CONTROL: 0.30, which is on its steps, is 0.30)', { item: '1108', budgetMs: 30000 }, async function () {
+    const saved = FM.scene, bad = [], cv = document.createElement('canvas'); cv.width = cv.height = 32; cv.getContext('2d').fillRect(0, 0, 32, 32);
+    await offHome1106(async function () {
+      const L = FM.makeLayer('image', { name: 'Typed 1108', x: 160, y: 120, start: 0, duration: 4 });
+      try {
+        FM.media.set(L.id, { kind: 'image', el: cv, width: 32, height: 32 });
+        const fx = FM.fxRegistry.makeInstance('lumakey'); fx._expanded = true; L.effects = [fx];
+        FM.scene = scene([L]); FM.refreshAll(); FM.selectLayer(L.id); await sleep(200);
+        FM.inspector.openCategory('effects'); await sleep(300);
+        const row = Array.from(document.querySelectorAll('#inspector-panel .fx-scrub-row')).find(function (r) { return ((r.querySelector('.fx-scrub-label') || {}).textContent || '').trim() === 'Threshold'; });
+        const box = row && row.querySelector('.fx-scrub-val');
+        if (!box) throw new Error('setup: no Threshold row with a number in the open Luma Key');
+        if (fx.params.threshold !== 0.25 || parseFloat(box.value) !== 0.25) throw new Error('setup: a new Luma Key starts at ' + fx.params.threshold + ' and its box says ' + box.value + ', so nothing here stands between the steps');
+        const typed = async function (v) { box.value = v; box.dispatchEvent(new Event('change', { bubbles: true })); await sleep(120); return FM.evalProp(fx.params.threshold, FM.time); };
+        const on = await typed('0.30');
+        if (Math.abs(on - 0.3) > 1e-9) throw new Error('CONTROL: 0.30 typed made it ' + on);
+        for (const v of ['0.25', '0.33']) { const got = await typed(v); if (Math.abs(got - parseFloat(v)) > 1e-9) bad.push(v + ' typed made it ' + got); }
+      } finally { FM.scene = saved; FM.media.remove(L.id); try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {} }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1108 · Paste look fits a copied filter to the layer it lands on: a text’s filter of Counter and Blur pasted on a shape keeps Blur and leaves Counter, which only works on text', { item: '1108', budgetMs: 30000 }, async function () {
+    const saved = FM.scene, clip0 = FM.clipboard;
+    await offHome1106(async function () {
+      try {
+        const txt = FM.makeLayer('text', { name: 'Look 1108', text: 'Hi', start: 0, duration: 4 }), R = FM.fxRegistry;
+        txt.effects = [{ type: FM.FX_CONTAINER, enabled: true, name: 'Mixed', effects: [R.makeInstance('counter'), R.makeInstance('blur')] }];
+        const shp = FM.makeLayer('shape', { name: 'Lands 1108', shape: 'rect', x: 160, y: 120, shapeW: 80, shapeH: 80, fill: '#c05030', start: 0, duration: 4 });
+        if (!R.supportsLayer('counter', txt) || R.supportsLayer('counter', shp)) throw new Error('setup: Counter is not for text alone any more, pick another effect');
+        FM.scene = scene([shp]); FM.clipboard = [{ snapshot: JSON.parse(JSON.stringify(txt)) }];
+        FM.refreshAll(); FM.selectLayer(shp.id); await sleep(200);
+        FM.openPasteStyle(shp); await sleep(120);
+        const tiles = Array.from(document.querySelectorAll('.ps-overlay .ps-cat')), isFx = function (b) { return /effect/i.test(b.title || ''); }, tile = tiles.find(isFx);
+        if (!tile || tile.disabled) throw new Error('CONTROL: Effects cannot be picked for a copied filter (' + (tile ? tile.title : 'no such tile') + ')');
+        tiles.forEach(function (b) { if (b.classList.contains('on') !== isFx(b) && !b.disabled) b.click(); });
+        document.querySelector('.ps-overlay .ps-paste').click(); await sleep(200);
+        const out = FM.layerById(FM.scene, shp.id).effects || [], box = out.find(function (e) { return FM.isFxContainer(e); });
+        if (!box) throw new Error('CONTROL: the pasted filter did not arrive (' + out.map(function (e) { return e.type; }).join(', ') + ')');
+        const types = (box.effects || []).map(function (e) { return e.type; });
+        if (types.indexOf('blur') < 0) throw new Error('CONTROL: the effect that suits a shape was left out: ' + types.join(', '));
+        if (types.indexOf('counter') >= 0) throw new Error('an effect for text alone landed inside a filter on a shape, where it can never run: ' + types.join(', '));
+      } finally {
+        FM.scene = saved; FM.clipboard = clip0; document.querySelectorAll('.ps-overlay').forEach(function (o) { o.remove(); });
+        try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {}
+      }
+    });
+  });
+
+  /* An undefined entry in a list is stored as null, and one null among the layers threw on the way in: the project never opened, and at a start nothing behind it did. */
+  test('1106 · a stored project with an empty entry among its layers opens with its real ones: null, a word and a list are left out, a caption without times goes and a timed one stays, its times made numbers', { item: '1106', budgetMs: 30000 }, async function () {
+    await hcWithin(safety1004(async function (s) {
+      const id = 'test1106open', plain = function (o) { return JSON.parse(JSON.stringify(o, FM.jsonReplacer)); };
+      const a = plain(FM.makeLayer('shape', { name: 'Real one', shape: 'rect', x: 60, y: 60, shapeW: 40, shapeH: 40, fill: '#c05030', start: 0, duration: 2 }));
+      const t = plain(FM.makeLayer('text', { name: 'Captions', text: 'Hi', start: 0, duration: 2 }));
+      t.captions = [{ text: 'no times' }, { text: 'timed', start: '0.5', end: 1.5 }, null, { text: 'no end', start: 1 }];
+      localStorage.setItem('fm.projects', JSON.stringify([{ id: id }]));
+      localStorage.setItem('fm.proj.' + id, JSON.stringify(scene([a, null, 'junk', [], t])));
+      let ok = null, why = '';
+      try { ok = await s.within(FM.home._openProject(id, true), '1106 open'); } catch (e) { why = ': ' + e.message; }
+      if (ok !== true) throw new Error('the project did not open' + why + ' (' + s.messages.join(' | ') + ')');
+      const got = FM.scene.layers.map(function (l) { return l && l.name; }).join(', ');
+      if (got !== 'Real one, Captions') throw new Error('it opened with the layers ' + got + ', not Real one and Captions');
+      const cues = FM.scene.layers[1].captions;
+      if (cues.length !== 1 || !cues[0] || cues[0].text !== 'timed' || cues[0].start !== 0.5 || cues[0].end !== 1.5) throw new Error('its captions are ' + JSON.stringify(cues) + ', not the one timed cue from 0.5 to 1.5');
+    }), 25000, '1106 open');
+  });
+
+  test('1106 · deleting a project with an empty entry among its layers deletes the files of the real ones (CONTROL: a file another project uses is kept)', { item: '1106', budgetMs: 30000 }, async function () {
+    await hcWithin(safety1004(async function (s) {
+      const keep = 'test1106keep', gone = 'test1106gone', lay = function (id) { return { id: id, type: 'video', name: id, start: 0, duration: 1, transform: {} }; };
+      localStorage.setItem('fm.projects', JSON.stringify([{ id: keep }, { id: gone }]));
+      localStorage.setItem('fm.proj.' + keep, JSON.stringify(scene([lay('lay1106shared')])));
+      localStorage.setItem('fm.proj.' + gone, JSON.stringify(scene([null, lay('lay1106a'), 'junk', lay('lay1106shared'), lay('lay1106b')])));
+      ['lay1106a', 'lay1106b', 'lay1106shared'].forEach(function (k) { s.records.set(k, { name: k }); });
+      await s.within(FM.projects.remove(gone), '1106 remove');
+      if (localStorage.getItem('fm.proj.' + gone) !== null) throw new Error('setup: the project itself was not deleted');
+      if (s.deleted.indexOf('lay1106shared') >= 0) throw new Error('CONTROL: a file the other project uses was deleted');
+      const left = ['lay1106a', 'lay1106b'].filter(function (k) { return s.deleted.indexOf(k) < 0; });
+      if (left.length) throw new Error('the project is gone and ' + left.length + ' of its 2 files stayed on the device (' + left.join(', ') + ')');
+    }), 25000, '1106 remove');
+  });
+
+  /* The text editor closed inside the add, with a step of its own: the group and the old choice. The first Undo took back something he could not see. */
+  test('1109 · Add group with the text editor open is one step: one Undo takes the group away (CONTROL: with no editor open it is one step too)', { item: '1109', budgetMs: 30000 }, async function () {
+    const layers0 = FM.scene.layers.slice(), sel0 = FM.scene.selectedId, dur0 = FM.scene.project.duration;
+    const fresh = function () {
+      if (FM.textEdit && FM.textEdit.stop) FM.textEdit.stop();
+      FM.scene.layers.length = 0; FM.scene.project.duration = 0; FM.selectLayer(null); FM.history.reset(); FM.addShapeLayer('rect'); FM.history.commit();
+    };
+    await offHome1106(async function () {
+      try {
+        fresh(); let n0 = FM.history._steps().len; FM.addEmptyGroup();
+        if (FM.history._steps().len - n0 !== 1) throw new Error('CONTROL: Add group with no editor open made ' + (FM.history._steps().len - n0) + ' steps');
+        fresh(); FM.addTextLayer();
+        if (!(FM.textEdit && FM.textEdit.isActive && FM.textEdit.isActive())) throw new Error('setup: adding a text opened no editor');
+        n0 = FM.history._steps().len; const had = FM.scene.layers.length;
+        FM.addEmptyGroup();
+        const steps = FM.history._steps().len - n0;
+        FM.history.undo();
+        if (steps !== 1 || FM.scene.layers.length !== had) throw new Error('Add group made ' + steps + ' steps, and one Undo leaves ' + FM.scene.layers.length + ' layers, not the ' + had + ' before it');
+      } finally {
+        if (FM.textEdit && FM.textEdit.stop) FM.textEdit.stop();
+        FM.scene.layers = layers0; FM.scene.project.duration = dur0; FM.scene.selectedId = sel0; FM.history.reset(); FM.refreshAll();
+      }
+    });
+  });
+
+  /* A guest's phone stores its copy of the room two seconds after a batch. A layer that only ARRIVED in those seconds looked like the guest's own unsent work after a
+   * reload, and it was handed back as new: the owner's delete was undone for everybody by a phone that had only watched. */
+  test('1109 · a guest who reloads does not hand back a layer the owner has deleted, sending nothing it only guesses at before the room has answered, and still sends a layer of their own (CONTROL: that layer, and one nobody removed, are on the owner’s side once)', { item: '1109', budgetMs: 90000 }, async function () {
+    await withCollab921([layer921('A')], async function (c) {
+      const C = c.C, g = c.addGuest({ name: 'Sam' }), clone = jclone921, has = function (id) { return function (l) { return l.id === id; }; };
+      const stored = { epoch: g.G.epoch, seq: g.G.bs, cid: g.G.cid, D: clone({ project: g.G.base.project, layers: g.G.base.layers }) };   // what the phone had stored
+      FM.scene.layers.push(layer921('Y', { id: 'a1109_Y' }), layer921('Z', { id: 'a1109_Z' }));
+      FM.history.commit(); g.loop.settle();
+      if (!g.doc.layers.some(has('a1109_Y')) || !g.doc.layers.some(has('a1109_Z'))) throw new Error('setup: the owner’s two new layers never reached the guest');
+      g.doc.layers.push(layer921('mine', { id: 'a1109_mine' }));   // the guest's own, made as the link went
+      g.G.setOnline(false); g.loop.partition('g0');
+      FM.scene.layers.splice(FM.scene.layers.findIndex(has('a1109_Y')), 1);
+      FM.history.commit(); g.loop.settle();
+      if (FM.scene.layers.some(has('a1109_Y'))) throw new Error('setup: the owner still has Y');
+      /* the phone loads the app again: on screen what it had shown, underneath the older stored copy */
+      const A2 = plainAdapter921(g.doc, C.bridge.invariants()), loop2 = C.link.LoopLink({ aTag: 'h', bTag: 'g0b', mode: 'manual' });
+      c.S.addPeer(loop2.a, { role: 'editor', name: 'Sam', color: '#44aaff', mid: g.mid });
+      const G2 = C.Session({ adapter: A2, role: 'editor', mid: g.mid, base: clone(stored.D), epoch: stored.epoch });
+      G2.bs = stored.seq; G2.cid = stored.cid;
+      const owed = G2.recoverOutbox(stored);
+      G2.setLink(loop2.b); loop2.b.send('ctl', G2._helloMsg({ name: 'Sam' }));
+      A2.doc().layers.filter(has('a1109_mine'))[0].name = 'mine, renamed'; G2.beforeSnap(); G2.afterCommit();   // an edit before a word has come back: it sends what waits
+      G2.tick('full'); loop2.settle(); G2.tick('full'); loop2.settle();
+      const n = function (arr, id) { return arr.filter(has(id)).length; }, bad = [];
+      if (!owed) throw new Error('CONTROL: the guest believed it owed nothing, so nothing was tried');
+      if (n(FM.scene.layers, 'a1109_mine') !== 1) throw new Error('CONTROL: the guest’s own layer is on the owner’s side ' + n(FM.scene.layers, 'a1109_mine') + ' times, not once');
+      if (FM.scene.layers.filter(has('a1109_mine'))[0].name !== 'mine, renamed') throw new Error('CONTROL: the guest’s edit from before the answer never reached the owner');
+      if (n(FM.scene.layers, 'a1109_Z') !== 1) throw new Error('CONTROL: the layer nobody removed is on the owner’s side ' + n(FM.scene.layers, 'a1109_Z') + ' times');
+      if (n(FM.scene.layers, 'a1109_Y')) bad.push('the owner deleted Y and has it again, handed back by the guest');
+      if (n(A2.doc().layers, 'a1109_Y')) bad.push('the guest still shows Y');
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  /* The layer's own sheet on a phone: a pull that rests before the lift is no flick, and one whose end the phone never reports does not leave the sheet deaf. */
+  test('1109 · the layer’s sheet on a 390 px phone: a quick pull that then rests under the finger leaves it open, and after a pull whose end never came the next pull still closes it (CONTROL: an ordinary pull closes it)', { item: '1109', budgetMs: 40000 }, async function () {
+    const saved = FM.scene, insp = document.getElementById('inspector-panel'), bad = [];
+    const open = function () { return insp.classList.contains('open'); };
+    await offHome1106(async function () {
+      try {
+        await atPhoneWidth(async function () {
+          const L = FM.makeLayer('shape', { name: 'Pull 1109', shape: 'rect', x: 160, y: 120, shapeW: 80, shapeH: 80, fill: '#48f', start: 0, duration: 4 });
+          FM.scene = scene([L]); FM.refreshAll();
+          const raise = async function (what) {
+            FM.selectLayer(null); await sleep(350); FM.selectLayer(L.id);
+            for (let i = 0; i < 20 && !open(); i++) await sleep(50);
+            await sleep(450);
+            if (!open()) throw new Error('setup: the layer’s sheet did not come up ' + what);
+          };
+          /* a finger on the sheet's grab bar, FAR of the sheet's height down in N moves, at rest for REST ms; END false: it goes and nobody is told */
+          const pull = async function (id, far, n, step, rest, end) {
+            const r = document.getElementById('insp-grab').getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, d = insp.getBoundingClientRect().height * far;
+            const pe = function (on, t, cy, b) { on.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: cy, buttons: b })); };
+            pe(document.getElementById('insp-grab'), 'pointerdown', y, 1);
+            for (let i = 1; i <= n; i++) { await sleep(step); pe(document.getElementById('insp-grab'), 'pointermove', y + d * i / n, 1); }
+            await sleep(rest);
+            if (end) pe(window, 'pointerup', y + d, 0);
+            await sleep(600);
+          };
+          await raise('at first');
+          await pull(61, 0.6, 6, 20, 0, true);
+          if (open()) throw new Error('CONTROL: an ordinary pull of more than half its height left the sheet open');
+          await raise('before the pull that rests');
+          await pull(62, 0.13, 2, 8, 500, true);
+          if (!open()) bad.push('a short quick pull, half a second at rest, then the lift closed the sheet');
+          if (!open()) await raise('again');
+          await pull(63, 0.3, 4, 20, 0, false);   // the end never comes
+          if (!open()) throw new Error('setup: a pull with no end closed the sheet by itself');
+          await pull(64, 0.6, 6, 20, 0, true);
+          if (open()) bad.push('after a pull whose end never came, the next pull down does nothing');
+        });
+      } finally { FM.scene = saved; try { FM.selectLayer(null); FM.refreshAll(); } catch (e) {} await sleep(120); }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1109 · a quick pull on the Add menu that then rests under the finger does not close it when the finger lifts, at 390 px (CONTROL: the same pull lifted at once closes it)', { item: '1109', budgetMs: 60000 }, async function () {
+    const sheet = document.getElementById('add-sheet'), fab = document.getElementById('add-fab');
+    if (!sheet || !fab) throw new Error('setup: no #add-sheet or #add-fab');
+    /* 16 Dec: this was a real finger, and a real finger here ends this pull as a cancelled pointer (seen: down, 12 px, 113 px, then a cancel), which puts
+       the sheet back whatever its speed: it passed with the fix and without it. Like the layer's sheet test above, the pull is now the pointer events the
+       sheet reads: 12 px (past the 9 a pull needs), then to 28 % of the sheet 16 ms later, short of the third that closes it by its length alone, so
+       only its speed can close it. */
+    await offHome1106(async function () {
+      try {
+        await atPhoneWidth(async function () {
+          const raise = async function (what) {
+            if (sheet.classList.contains('open')) { FM._addSheetClose(); await sleep(500); }
+            fab.click(); await sleep(700);
+            if (!sheet.classList.contains('open') || !document.getElementById('add-grab')) throw new Error('setup: the Add menu did not open with its grab line ' + what);
+          };
+          const pull = async function (id, rest) {
+            const g = document.getElementById('add-grab'), r = g.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, d = Math.round(sheet.getBoundingClientRect().height * 0.28);
+            const pe = function (on, t, cy, b) { on.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', isPrimary: true, clientX: x, clientY: cy, buttons: b })); };
+            pe(g, 'pointerdown', y, 1);
+            await sleep(16); pe(g, 'pointermove', y + 12, 1);
+            await sleep(16); pe(g, 'pointermove', y + d, 1);
+            await sleep(rest); pe(window, 'pointerup', y + d, 0);
+            await sleep(700);
+            return d;
+          };
+          await raise('for the pull that rests');
+          const d = await pull(1109, 600);
+          if (!sheet.classList.contains('open')) throw new Error('a quick pull of ' + d + ' px, 600 ms at rest, then the lift closed the Add menu');
+          await raise('for the CONTROL');
+          await pull(1110, 0);
+          if (sheet.classList.contains('open')) throw new Error('CONTROL: the same quick pull lifted at once left the Add menu open, so that the one at rest stayed open says nothing');
+        });
+      } finally { try { if (sheet.classList.contains('open') && FM._addSheetClose) FM._addSheetClose(); } catch (e) {} await sleep(80); }
+    });
+  });
+
+  /* Right moved a member of a group turned a quarter DOWN: the arrow wrote to the layer's own numbers, which are in the group's turned space. */
+  test('1110 · an arrow key moves the layer that way on the screen, in a group that is turned, sized or flipped too, 1 px and 10 with Shift (CONTROL: a plain layer, and one in an untouched group, still go to the next whole pixel, and the group is left as it was)', { item: '1110', budgetMs: 60000 }, async function () {
+    const P = FM.scene.project, keep = FM.scene.layers.slice(), sel = [FM.scene.selectedId, FM.scene.selectedIds], was = [P.width, P.height, P.duration, FM.time], bad = [];
+    const mid = function (l) { const b = FM._layerAABB(l, FM.time, FM.scene); return [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]; };
+    const press = function (code, shift) { document.dispatchEvent(new KeyboardEvent('keydown', { code: code, key: code, shiftKey: !!shift, bubbles: true, cancelable: true })); };
+    const dirs = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowDown: [0, 1], ArrowUp: [0, -1] };
+    const pick = function (l) { FM.scene.selectedId = l.id; FM.scene.selectedIds = [l.id]; };
+    const rects = function (n) {
+      FM.scene.layers.length = 0; FM.history.reset();
+      for (let i = 0; i < n; i++) FM.addShapeLayer('rect');
+      FM.scene.layers.forEach(function (l, i) { l.shapeW = l.shapeH = 40; l.start = 0; l.duration = 4; l.transform.x = 100 + i * 60; l.transform.y = 80 + i * 60; });
+      FM.autoFitDuration();
+      return FM.scene.layers.slice();
+    };
+    const member = function (o) {
+      const two = rects(2);
+      FM.scene.selectedIds = two.map(function (l) { return l.id; }); FM.scene.selectedId = two[0].id; FM.groupSelection();
+      const g = FM.scene.layers.find(function (l) { return l.type === 'group'; });
+      if (!g || two[0].parent !== g.id) throw new Error('setup: the two layers are not in a group');
+      if (o.turn != null) g.transform.rotation = o.turn;
+      if (o.size != null) g.transform.scale = o.size;
+      if (o.flip) g.flipH = true;
+      pick(two[0]); return { l: two[0], g: g };
+    };
+    await offHome1106(async function () {
+      try {
+        P.width = 300; P.height = 240; P.duration = 4; FM.time = 1;
+        const plain = rects(1)[0]; plain.transform.x = 100.4; pick(plain); press('ArrowRight');
+        if (plain.transform.x !== 101) throw new Error('CONTROL: Right took a plain layer from 100.4 to ' + plain.transform.x + ', not to 101');
+        const m0 = member({}); m0.l.transform.x = 100.4; const g0 = JSON.stringify(m0.g); press('ArrowRight');
+        if (m0.l.transform.x !== 101) throw new Error('CONTROL: Right took a layer in an untouched group from 100.4 to ' + m0.l.transform.x + ', not to 101');
+        if (JSON.stringify(m0.g) !== g0) bad.push('an arrow key on a layer in an untouched group wrote into the group');
+        for (const o of [{ turn: 90 }, { turn: 90, size: 2 }, { turn: 30 }, { size: 1.5 }, { turn: -45, size: 0.5 }, { flip: true }, { flip: true, turn: 90 }]) {
+          for (const code of Object.keys(dirs)) for (const shift of [false, true]) {
+            const l = member(o).l, a = mid(l); press(code, shift);
+            const b = mid(l), n = shift ? 10 : 1, want = [dirs[code][0] * n, dirs[code][1] * n], got = [b[0] - a[0], b[1] - a[1]];
+            if (Math.abs(got[0] - want[0]) > 0.05 || Math.abs(got[1] - want[1]) > 0.05) bad.push(code + (shift ? ' with Shift' : '') + ' in a group with ' + JSON.stringify(o) + ' moved the layer ' + got.map(function (v) { return v.toFixed(2); }).join(', ') + ' on the screen, not ' + want.join(', '));
+          }
+        }
+      } finally {
+        FM.scene.layers = keep; FM.scene.selectedId = sel[0]; FM.scene.selectedIds = sel[1]; P.width = was[0]; P.height = was[1]; P.duration = was[2]; FM.time = was[3];
+        try { FM.history.reset(); FM.refreshAll(); } catch (e) {}
+      }
+    });
+    if (bad.length) throw new Error(bad.length + ' of them, first ' + bad.slice(0, 3).join(' · '));
+  });
+
+  test('1110 · a project’s name is cut to 200 characters as it is given, by Rename and by Duplicate as by New project: its card and the open project say the same, a copy of a long name still ends in copy, and no emoji is cut in half (CONTROL: an ordinary name is kept)', { item: '1110', budgetMs: 60000 }, async function () {
+    const orig = FM.projects.currentId(), wasOpen = FM.home.isOpen(), made = [], bad = [];
+    const nameOf = function (id) { return (FM.projects.list().find(function (p) { return p.id === id; }) || {}).name || ''; };
+    if (wasOpen) FM.home.close();
+    try {
+      const a = await FM.projects.create({ name: '1110 plain name', width: 320, height: 240 }); made.push(a);
+      if (nameOf(a) !== '1110 plain name') throw new Error('CONTROL: an ordinary name is kept as ' + nameOf(a));
+      const b = await FM.projects.create({ name: 'n'.repeat(300), width: 320, height: 240 }); made.push(b);
+      if (nameOf(b).length !== 200) throw new Error('CONTROL: New project keeps ' + nameOf(b).length + ' of 300 characters, not 200');
+      FM.projects.rename(a, 'r'.repeat(199) + '😀 and more');
+      if (/[\ud800-\udbff]$/.test(nameOf(a))) bad.push('Rename cut an emoji in half');
+      if (nameOf(a).length > 200) bad.push('Rename keeps ' + nameOf(a).length + ' characters');
+      FM.projects.rename(a, 'r'.repeat(300));
+      if (nameOf(a).length !== 200) bad.push('Rename keeps ' + nameOf(a).length + ' of 300 characters, not 200');
+      const had = FM.projects.list().map(function (p) { return p.id; });
+      if (!(await FM.projects.duplicate(a))) throw new Error('setup: Duplicate did not work');
+      const d = FM.projects.list().find(function (p) { return had.indexOf(p.id) < 0; }); made.push(d.id);
+      if (d.name.length > 200 || !/ copy$/.test(d.name)) bad.push('the copy of a 200-character name has ' + d.name.length + ' characters and ends in ' + d.name.slice(-8));
+      await FM.projects.open(a, { confirmed: true }); await sleep(150);
+      if (FM.scene.project.name !== nameOf(a)) bad.push('opened, the project’s name is ' + FM.scene.project.name.length + ' characters and its card’s ' + nameOf(a).length);
+    } finally { await hcCleanup(made, orig, wasOpen); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1110 · a time that is not a number leaves the playhead where it is, in setTime and scrubTime (CONTROL: 2, 99, -3 and Infinity go to 2, the end, the start and the end, and 1.5 as text to 1.5)', { item: '1110', budgetMs: 30000 }, async function () {
+    const P = FM.scene.project, keep = FM.scene.layers.slice(), was = [P.duration, FM.time, FM.playing], bad = [];
+    await offHome1106(async function () {
+      try {
+        const L = FM.makeLayer('shape', { shape: 'rect', x: 50, y: 50, shapeW: 40, shapeH: 40, fill: '#fff' }); L.start = 0; L.duration = 4;
+        FM.scene.layers.length = 0; FM.scene.layers.push(L); FM.autoFitDuration(); FM.playing = false;
+        [[2, 2], [99, 4], [-3, 0], [Infinity, 4], ['1.5', 1.5]].forEach(function (c) { FM.setTime(c[0]); if (Math.abs(FM.time - c[1]) > 1e-6) throw new Error('CONTROL: setTime of ' + c[0] + ' left the playhead at ' + FM.time + ', not ' + c[1]); });
+        [NaN, undefined, null, 'x'].forEach(function (v) {
+          ['setTime', 'scrubTime'].forEach(function (f) { FM.setTime(2); FM[f](v); if (!(Math.abs(FM.time - 2) <= 1e-6)) bad.push(f + ' of ' + String(v) + ' left the playhead at ' + FM.time + ', not at 2'); });
+        });
+        FM.time = NaN; FM.setTime(NaN);
+        if (!isFinite(FM.time)) bad.push('a playhead that was not a number stays so');
+      } finally { FM.scene.layers = keep; P.duration = was[0]; FM.time = was[1]; FM.playing = was[2]; try { FM.refreshAll(); } catch (e) {} }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* The list keeps 120, newest first. Saving one more dropped the last, his oldest, and said nothing. */
+  test('1112 · saving a 121st effect preset is refused in words and deletes nothing, and after one is deleted there is room again (CONTROL: 120 save, and saving over one of them at the limit works)', { item: '1112', budgetMs: 60000 }, function () {
+    const EP = FM.effectPresets; if (!EP || !EP._storageKey) throw new Error('setup: no FM.effectPresets');
+    const keep = localStorage.getItem(EP._storageKey), toast = FM.toast, said = [];
+    const names = function () { return JSON.parse(localStorage.getItem(EP._storageKey)).map(function (p) { return p.name; }); };
+    try {
+      FM.toast = function (m) { said.push(String(m || '')); };
+      localStorage.removeItem(EP._storageKey);
+      const e = FM.fxRegistry.makeInstance('blur'), ids = [], mk = function (i) { e.params.radius = 1 + (i % 40); const p = EP.capture(e, 'p' + i); p.name = 'p' + i; return p; };
+      for (let i = 0; i < 120; i++) { const p = mk(i); if (!EP.save(p)) throw new Error('CONTROL: preset ' + (i + 1) + ' of 120 was refused: ' + said.join(' | ')); ids.push(p.id); }
+      const again = mk(7); again.id = ids[7]; again.name = 'p7 renamed';
+      if (!EP.save(again) || names().length !== 120 || names().indexOf('p7 renamed') < 0) throw new Error('CONTROL: saving over one of the 120 did not replace it');
+      said.length = 0;
+      const ok = EP.save(mk(120));
+      if (names().indexOf('p0') < 0) throw new Error('saving a 121st preset deleted the oldest one' + (said.length ? '' : ' and said nothing'));
+      if (ok || names().length !== 120) throw new Error('the 121st preset was ' + (ok ? 'taken' : 'refused') + ' and the list holds ' + names().length);
+      if (!said.some(function (m) { return /120/.test(m) && /delete/i.test(m); })) throw new Error('the refusal does not say what to do: ' + JSON.stringify(said));
+      EP.remove(ids[3]);
+      if (!EP.save(mk(121))) throw new Error('with one deleted the next preset is still refused');
+    } finally { FM.toast = toast; if (keep === null) localStorage.removeItem(EP._storageKey); else localStorage.setItem(EP._storageKey, keep); }
+  });
+
+  /* After an Undo of Replace media the layer is back at its old revision a moment before its old file is: the new file's frames were drawn once under the old name, and
+   * the old file found them there. */
+  test('1112 · after Undo of a replaced video its bar on the timeline shows the clip that came back, and after Redo the one that replaced it (CONTROL: before the replace it is red, after it blue)', { item: '1112', budgetMs: 30000 }, async function () {
+    const saved = FM.scene, bad = [];
+    const rec = function (fill, rev) {
+      const f = document.createElement('canvas'); f.width = 32; f.height = 24; const g = f.getContext('2d'); g.fillStyle = fill; g.fillRect(0, 0, 32, 24);
+      return { kind: 'video', el: document.createElement('video'), width: 160, height: 120, duration: 4, stripFrames: [f], rev: rev };
+    };
+    await offHome1106(async function () {
+      const L = FM.makeLayer('video', { name: 'Strip 1112', start: 0, duration: 4 });
+      const bar = function () {
+        FM.timeline.rebuild();
+        const c = document.querySelector('#tl-tracks .clip[data-id="' + L.id + '"] .clip-filmstrip');
+        if (!c) throw new Error('setup: the clip has no strip of pictures on its bar');
+        const d = c.getContext('2d').getImageData(4, 16, 1, 1).data;
+        return !d[3] ? 'empty' : d[0] > d[2] ? 'red' : 'blue';
+      };
+      try {
+        FM.scene = scene([L]); FM.media.set(L.id, rec('#ff0000', 0));
+        if (bar() !== 'red') throw new Error('CONTROL: the first clip’s bar is ' + bar());
+        FM.media.set(L.id, rec('#0000ff', 1)); L.mediaRev = 1;
+        if (bar() !== 'blue') throw new Error('CONTROL: after the replace its bar is ' + bar());
+        L.mediaRev = 0; bar();   // Undo: the layer is back, its file is still on the way
+        FM.media.set(L.id, rec('#ff0000', 0));
+        if (bar() !== 'red') bad.push('after Undo the clip is the red one and its bar is ' + bar());
+        L.mediaRev = 1; bar();   // Redo
+        FM.media.set(L.id, rec('#0000ff', 1));
+        if (bar() !== 'blue') bad.push('after Redo the clip is the blue one and its bar is ' + bar());
+      } finally { FM.scene = saved; FM.media.remove(L.id); try { FM.refreshAll(); } catch (e) {} }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* one shape with a Glow on a screen of its own, no layer presets but those FN saves; everything put back after */
+  async function presets1113(fn) {
+    const layers0 = FM.scene.layers.slice(), sel0 = FM.scene.selectedId, P = FM.layerPresets, list0 = JSON.stringify(P.list()), tags0 = localStorage.getItem('fm.presettags');
+    const clear = function () { P.list().slice().forEach(function (p) { P.remove(p.name); }); };
+    await offHome1106(async function () {
+      try {
+        FM.scene.layers.length = 0; FM.history.reset(); FM.addShapeLayer('ellipse');
+        const L = FM.scene.layers[0]; L.start = 0; L.duration = 4; L.effects = [FM.fxRegistry.makeInstance('glow')];
+        FM.selectLayer(L.id); clear();
+        return await fn(L, {
+          rows: function () { return Array.from(document.querySelectorAll('#inspector .insp-preset-name')).map(function (n) { return n.textContent; }); },
+          chip: function (t) { return Array.from(document.querySelectorAll('#inspector .preset-chip')).find(function (c) { return c.textContent === t; }); },
+        });
+      } finally {
+        try { clear(); localStorage.setItem('fm.layerpresets', list0); } catch (e) {}
+        try { if (tags0 == null) localStorage.removeItem('fm.presettags'); else localStorage.setItem('fm.presettags', tags0); } catch (e) {}
+        FM.scene.layers.length = 0; layers0.forEach(function (l) { FM.scene.layers.push(l); }); FM.scene.selectedId = sel0;
+        try { FM.history.reset(); FM.inspector.refresh(); } catch (e) {}
+      }
+    });
+  }
+
+  test('1113 · the Presets card is never left empty by its own filter: with a tag’s chip on, clearing that tag, or deleting the last preset that has it, shows every preset again', { item: '1113', budgetMs: 30000 }, async function () {
+    await presets1113(async function (L, v) {
+      const tagged = async function (name, tag) {
+        FM.presetTags.set('lp:' + name, [tag]); FM.inspector.openCategory('presets'); await sleep(250);
+        const c = v.chip(tag); if (!c) throw new Error('setup: no chip for the tag ' + tag);
+        c.click(); await sleep(250);
+        if (v.rows().join(', ') !== name) throw new Error('setup: the chip shows ' + v.rows().join(', ') + ', not ' + name + ' alone');
+      };
+      FM.layerPresets.save('Card A', L); FM.layerPresets.save('Card B', L);
+      await tagged('Card A', 'warm1113');
+      FM.presetTags.set('lp:Card A', ['']); await sleep(300);   // Tags… answered with nothing
+      if (v.rows().length !== 2) throw new Error('with its last tag cleared the card shows ' + (v.rows().join(', ') || 'nothing') + ', and no chip is left to turn the filter off');
+      await tagged('Card B', 'cold1113');
+      FM.layerPresets.remove('Card B'); await sleep(300);
+      if (v.rows().join(', ') !== 'Card A') throw new Error('with the last tagged preset deleted the card shows ' + (v.rows().join(', ') || 'nothing') + ', not Card A');
+    });
+  });
+
+  test('1113 · renaming a layer preset keeps the Update button on a layer that came from it (CONTROL: the button is there before)', { item: '1113', budgetMs: 30000 }, async function () {
+    await presets1113(async function (L) {
+      const up = function () { const b = document.querySelector('#inspector .insp-preset-update'); return b ? b.textContent : ''; };
+      FM.layerPresets.save('Look 1113', L); FM.layerPresets.apply('Look 1113', L);
+      FM.inspector.openCategory('presets'); await sleep(250);
+      if (L.fromPreset !== 'Look 1113' || up().indexOf('Look 1113') < 0) throw new Error('CONTROL: a layer from Look 1113 has the Update button ' + (up() || '(none)'));
+      if (!FM.layerPresets.rename('Look 1113', 'Renamed 1113')) throw new Error('setup: the rename was refused');
+      await sleep(300);
+      if (L.fromPreset !== 'Renamed 1113' || up().indexOf('Renamed 1113') < 0) throw new Error('after the rename the layer says it came from ' + L.fromPreset + ' and its Update button is ' + (up() || 'gone'));
+    });
+  });
+
+  test('1113 · a long preset name with no space in it stays inside its row and clear of the delete button, and the panel does not scroll sideways, with the look off and in Dark', { item: '1113', budgetMs: 40000 }, async function () {
+    const was = await editor1255.enter(), bad = [];
+    try {
+      await presets1113(async function (L) {
+        FM.layerPresets.save('Cinematic_Teal_Orange_Final_v2_FIX_new_1113_' + 'x'.repeat(40), L);
+        for (const lk of ['', 'cutline']) {
+          const who = lk ? 'Dark: ' : 'the look off: ';
+          await home1255.setLook(lk); FM.selectLayer(null); FM.selectLayer(L.id); FM.inspector.openCategory('presets'); await sleep(350);
+          const box = document.getElementById('inspector'), row = document.querySelector('#inspector .insp-preset-row'), name = row && row.querySelector('.insp-preset-name'), del = row && row.querySelector('.fxp-del');
+          if (!row || !name || !del) throw new Error('setup: ' + who + 'the preset has no row with a name and a delete button');
+          const n = name.getBoundingClientRect(), d = del.getBoundingClientRect(), r = row.getBoundingClientRect();
+          if (!(n.width > 0)) throw new Error('setup: ' + who + 'the name is not on screen');
+          if (n.right > r.right + 1) bad.push(who + 'the name ends at ' + n.right.toFixed(0) + ', past its row’s edge at ' + r.right.toFixed(0));
+          if (d.width && n.left < d.left && n.right > d.left + 1 && n.bottom > d.top + 1 && n.top < d.bottom - 1) bad.push(who + 'the name ends at ' + n.right.toFixed(0) + ', under the delete button at ' + d.left.toFixed(0));
+          if (box.scrollWidth > box.clientWidth + 1) bad.push(who + 'the panel scrolls sideways, ' + box.scrollWidth + ' px wide in ' + box.clientWidth);
+        }
+      });
+    } finally { await editor1255.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* The room's record (its link, its keys, its people) was written under the project on screen, not the room's own, so a project he had only opened looked shared. */
+  test('1118 · a friend let in after the owner has opened another project is written into the room’s own project, not the one on screen (CONTROL: the room’s own record has them)', { item: '1118', budgetMs: 240000 }, async function () {
+    const C = need921S6('the room’s record of an admission'), real = FM.projects.currentId, realOpen = FM.storage.openProjectId, other = 'a1118_other', key = function (id) { return 'fm.collab.host.' + id; };
+    await withFakeNet921(async function () {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          const H = await relayHost921(ui, ctx);
+          const g = await relayGuest921(C, H.room, { key: H.room.keys.auth, mode: 'link', name: 'Sam', mk: 'mk-sam-1118-000000000' });
+          const card = await until921S6('the knock card', function () { return document.getElementById('collab-knock'); });
+          /* 16 Dec: the app reads the project on screen from FM.storage.openProjectId first (collab-ui.js currentPid), so that is what puts another one there.
+             With only FM.projects.currentId changed, the room was always written under its own project, and this passed on the code before the fix as well. */
+          try { FM.storage.openProjectId = FM.projects.currentId = function () { return other; }; card.querySelector('.ck-yes').click(); await g.wait('welcome'); } finally { FM.projects.currentId = real; FM.storage.openProjectId = realOpen; }
+          const stray = localStorage.getItem(key(other)); localStorage.removeItem(key(other));
+          const mine = JSON.parse(localStorage.getItem(key(ctx.pid)) || 'null');
+          g.close();
+          if (stray) throw new Error('letting Sam in wrote this room’s link, keys and people under the other project: it now looks shared');
+          if (!mine || !Object.keys(mine.members || {}).length) throw new Error('CONTROL: the room’s own record has nobody in it after the admission');
+        });
+      });
+    });
+  });
+
+  test('1118 · the Share panel’s switch for who may use the link is written into the room’s own project when another one is on screen (CONTROL: the room’s own record takes it)', { item: '1118', budgetMs: 120000 }, async function () {
+    need921S6('the room’s record of a switch');
+    const real = FM.projects.currentId, realOpen = FM.storage.openProjectId, other = 'a1118_other_switch', key = function (id) { return 'fm.collab.host.' + id; };
+    await withFakeNet921(async function () {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function (ctx) {
+          await relayHost921(ui, ctx); await ui.share();
+          const letIn = Array.from(document.querySelectorAll('#collab-share .cs-seg .cs-segbtn')).find(function (b) { return /Let them in/.test(b.textContent); });
+          if (!letIn) throw new Error('setup: the Share panel has no Let them in');
+          try { FM.storage.openProjectId = FM.projects.currentId = function () { return other; }; letIn.click(); } finally { FM.projects.currentId = real; FM.storage.openProjectId = realOpen; }   // the project on screen as the app reads it (see the test above)
+          const stray = localStorage.getItem(key(other)); localStorage.removeItem(key(other));
+          const mine = JSON.parse(localStorage.getItem(key(ctx.pid)) || 'null');
+          ui.close();
+          if (stray) throw new Error('the switch wrote the room under the other project: it now looks shared');
+          if (!mine || !mine.settings || mine.settings.ask !== false) throw new Error('CONTROL: the room’s own record did not take the switch');
+        });
+      });
+    });
+  });
+
+  test('1118 · a project shared after another one was gets a room of its own, written under it, and the first one’s room stays as it was (CONTROL: the first project has a room to keep)', { item: '1118', budgetMs: 180000 }, async function () {
+    const C = need921S6('two projects shared in turn'), wasHome = FM.home.isOpen(), orig = FM.projects.currentId(), made = [];
+    const rec = function (id) { return JSON.parse(localStorage.getItem('fm.collab.host.' + id) || 'null'); };
+    if (wasHome) FM.home.close();
+    await withLabs921(async function (ui) {
+      try {
+        made.push(await FM.projects.create({ name: '1118 first', width: 320, height: 240 }));
+        await ui.share(); ui.close();
+        const first = rec(made[0]);
+        if (!first || !first.sid) throw new Error('CONTROL: sharing the first project wrote no room');
+        made.push(await FM.projects.create({ name: '1118 second', width: 320, height: 240 }));
+        await until921S6('the first project to pause', function () { return !C.session; }, 6000);
+        await ui.share(); ui.close();
+        await until921S6('the second project to be shared', function () { const x = C.session; return x && x.isOwner && x.pid === made[1] ? x : null; }, 6000);
+        const second = rec(made[1]), kept = rec(made[0]);
+        if (!kept || kept.sid !== first.sid) throw new Error('sharing a second project wrote its new room over the first one’s');
+        if (!second || !second.sid || second.sid === first.sid) throw new Error('the second project has ' + (second ? 'the first one’s room' : 'no room') + ', not one of its own');
+      } finally {
+        try { if (C.session) C.end(); } catch (e) {}
+        try { if (orig && FM.projects.currentId() !== orig) await FM.projects.open(orig); } catch (e) {}
+        for (const id of made) { try { await FM.projects.remove(id); } catch (e) {} }
+        if (wasHome) FM.home.open();
+      }
+    });
+  });
+
+  test('1118 · a name in a live session is never cut inside an emoji and carries no mark that turns the writing round, in the people list and in the comments (CONTROL: an accent and a joined emoji stay, a control character goes)', { item: '1118' }, function () {
+    const U = FM.collab && FM.collab.ui; if (!U || !U.cleanName) throw new Error('setup: no FM.collab.ui.cleanName');
+    const half = /[\ud800-\udbff](?![\udc00-\udfff])|(?:^|[^\ud800-\udbff])[\udc00-\udfff]/, bad = [];
+    const cut = U.cleanName('a' + '😀'.repeat(40));
+    if (half.test(cut)) bad.push('a name cut at the limit ends in half an emoji');
+    if (cut.length > 32 || cut.length < 30) bad.push('a name of 81 units is cut to ' + cut.length + ', not to 32 or the whole emoji before it');
+    ['‪', '‭', '‮', '⁦', '⁧', '⁩'].forEach(function (c) { if (U.cleanName('Sa' + c + 'm') !== 'Sam') bad.push('U+' + c.charCodeAt(0).toString(16) + ', which turns the writing round, stays in a name'); });
+    const joined = 'Zoë 👩‍💻';
+    if (U.cleanName(joined) !== joined) throw new Error('CONTROL: an accent and a joined emoji were damaged');
+    if (U.cleanName('  Sam\u0007  ') !== 'Sam') throw new Error('CONTROL: a control character or the spaces round a name stay');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* The project made for the file stayed behind, empty and named after the file, and he was left standing in it. */
+  test('1126 · a project file that fails as it is opened leaves no empty project behind and puts him back where he was, from Import and from a backup, whether the opening throws or refuses', { item: '1126', budgetMs: 90000 }, async function () {
+    const real = FM.storage.applyScene, orig = FM.projects.currentId(), wasOpen = FM.home.isOpen(), made = [], bad = [];
+    const file = function (n) { return { app: 'freemotion', project: { name: n, width: 320, height: 240, fps: 30, duration: 3, background: '#000000' }, layers: [], selectedId: null }; };
+    if (wasOpen) FM.home.close();
+    try {
+      /* the project he is in stands in the middle of the list, so landing on the first other one is never it */
+      for (const n of ['1126 before', '1126 keeper', '1126 after']) made.push(await FM.projects.create({ name: n, width: 320, height: 240 }));
+      const keep = made[1]; await FM.projects.open(keep, { confirmed: true });
+      const look = function (how) {
+        const left = FM.projects.list().filter(function (p) { return /^1126 broken/.test(p.name); });
+        if (left.length) { bad.push(how + ': ' + left.length + ' empty project named after the file stays'); left.forEach(function (p) { if (made.indexOf(p.id) < 0) made.push(p.id); }); }
+        if (FM.projects.currentId() !== keep) bad.push(how + ': he is left in another project');
+      };
+      for (const how of ['throws', 'refuses']) {
+        FM.storage.applyScene = how === 'throws' ? async function () { throw new Error('forced by test 1126'); } : async function () { return false; };
+        let ok = null; try { ok = await FM.storage.importObject(file('1126 broken ' + how), null, { quiet: true }); } catch (e) { bad.push('Import, ' + how + ': the import itself threw'); }
+        if (ok) throw new Error('CONTROL: the import said it worked');
+        look('Import, ' + how);
+        if (FM.projects.currentId() !== keep) await FM.projects.open(keep, { confirmed: true });
+        const r = await FM.storage.restoreBackup({ app: 'freemotion', backup: true, projects: [file('1126 broken b ' + how)] }, null);
+        if (r.ok || (r.failed || []).length !== 1) throw new Error('CONTROL: the backup did not say its one project failed: ' + JSON.stringify(r));
+        look('from a backup, ' + how);
+        if (FM.projects.currentId() !== keep) await FM.projects.open(keep, { confirmed: true });
+      }
+    } finally { FM.storage.applyScene = real; await hcCleanup(made, orig, wasOpen); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1126 · after he holds a picture in the Add menu and answers No, the next tap on it adds it (CONTROL: holding it asks once)', { item: '1126', budgetMs: 60000 }, async function () {
+    const KEY = 'fm.medialib', kept = localStorage.getItem(KEY), ask0 = window.confirm, use0 = FM.mediaLib.use; let host = null, used = 0, asked = 0;
+    try {
+      localStorage.removeItem(KEY);
+      if (!FM.mediaLib.add({ kind: 'video', file: { name: '1126.mp4', type: 'video/mp4', size: 10, lastModified: 1 }, width: 100, height: 100, duration: 3 }, 'k_1126')) throw new Error('setup: the library took no picture');
+      FM.mediaLib.use = function () { used++; }; window.confirm = function () { asked++; return false; };
+      host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:360px;height:420px;z-index:99999;background:#222'; document.body.appendChild(host);
+      FM.addMenu.render(host, { variant: 'sheet' });
+      Array.from(host.querySelectorAll('.addmenu-tab')).filter(function (t) { return /Media/.test(t.textContent); }).forEach(function (t) { t.click(); });
+      await sleep(300);
+      const card = host.querySelector('.addmenu-media');
+      if (!card) throw new Error('setup: no picture on the Media tab');
+      card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 5, pointerType: 'touch', isPrimary: true, buttons: 1 }));
+      await sleep(750);
+      if (asked !== 1) throw new Error('CONTROL: holding the picture asked ' + asked + ' times');
+      await sleep(450); card.click();
+      if (used !== 1) throw new Error('the first tap after the answer No added it ' + used + ' times, not once');
+    } finally {
+      window.confirm = ask0; FM.mediaLib.use = use0; if (host) host.remove();
+      if (kept === null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, kept);
+    }
+  });
+
+  /* ═══ #1296 · #1297, THE SECOND REVIEW'S FINDINGS (aud1): an answer to an edit nobody made, a full list pushed from its front, an order
+     statement for a list that has none, a copy that is no document, and a colour or a picture that reaches a style or a request by another door
+     than the one closed first. Every address is on example.invalid and, with the checks at work, none of them is ever asked for. ═══ */
+  function blur1296(uid) {
+    const e = FM.fxRegistry && FM.fxRegistry.makeInstance ? FM.fxRegistry.makeInstance('blur') : null;
+    if (!e || !e.params) throw new Error('setup: there is no blur in the effect registry');
+    e.uid = uid;
+    return e;
+  }
+
+  test('1296 · a host that keeps putting one more entry at the front of a full effects list does not make it grow on a guest: the last entry goes each time, as the sanitiser has it, in base and on screen alike (CONTROL: in a list with room nothing goes)', { item: '1296', budgetMs: 30000 }, function () {
+    const lid = 'l_1296a', name = function (n) { return 'fx1296' + ('00' + n).slice(-3); };
+    [['a full list', 120, 120, 'fx1296116', 3], ['CONTROL: a list of three', 3, 6, 'fx1296002', 0]].forEach(function (c) {
+      const D0 = doc1296();
+      D0.layers[0].effects = Array.from({ length: c[1] }, function (_, i) { return blur1296(name(i)); });
+      const g = guest1296(D0);
+      try {
+        for (let n = 900; n < 903; n++) ROUTES1296.batch(g.G, [{ o: 'ai', p: ['L', lid, 'effects'], k: '#u:' + name(n), a: null, v: blur1296(name(n)) }]);
+        [['base', g.G.base], ['screen', g.live]].forEach(function (t) {
+          const l = g.D.valueAt(t[1], ['L', lid, 'effects']);
+          if (l.length !== c[2]) throw new Error(c[0] + ' of ' + c[1] + ', one more entry put at its front three times: ' + l.length + ' entries on the guest ' + t[0] + ', not ' + c[2]);
+          if (l[0].uid !== 'fx1296902' || l[l.length - 1].uid !== c[3]) throw new Error(c[0] + ': the guest ' + t[0] + ' runs from ' + l[0].uid + ' to ' + l[l.length - 1].uid + ', not from fx1296902 to ' + c[3]);
+        });
+        if ((g.G.stats.shedIn || 0) !== c[4]) throw new Error(c[0] + ': ' + (g.G.stats.shedIn || 0) + ' entries were counted as gone, not ' + c[4]);
+        if (!same1296(g)) throw new Error(c[0] + ': the guest base and screen differ at the end');
+      } finally { try { g.G.stop('left'); } catch (e) {} }
+    });
+  });
+
+  test('1296 · a guest takes an order statement only for the layer list or for a list whose entries have an id of their own, and a message whose lists are no lists neither throws nor takes the rest of it along (CONTROL: an honest order of two effects lands)', { item: '1296', budgetMs: 30000 }, function () {
+    const lid = 'l_1296a', D0 = doc1296();
+    D0.layers[0].effects = [blur1296('fx1296aa'), blur1296('fx1296bb')];
+    D0.layers[0].transform.opacity = { kf: [{ t: 0, v: 0, e: 'linear' }, { t: 1, v: 0.5, e: 'linear' }, { t: 2, v: 1, e: 'linear' }] };
+    const g = guest1296(D0), both = function (f) { [['base', g.G.base], ['screen', g.live]].forEach(function (t) { f(t[0], t[1]); }); };
+    const send = function (what, m) {
+      const seq = g.G.bs + 1;
+      try { g.G.onMessage('ctl', Object.assign({ t: 'b', seq: seq, by: 'o', ops: [] }, m), null); } catch (e) { throw new Error(what + ' threw on the guest: ' + (e && e.message)); }
+      if (g.G.bs !== seq) throw new Error(what + ' was not counted, so the guest asks for the whole room again (at ' + g.G.bs + ', not ' + seq + ')');
+    };
+    const order = function () { return [g.G.base, g.live].map(function (t) { return g.D.valueAt(t, ['L', lid, 'effects']).map(function (e) { return e.uid.slice(-2); }).join(''); }).join(' '); };
+    const times = function () { return [g.G.base, g.live].map(function (t) { return g.D.valueAt(t, ['L', lid, 'transform', 'opacity', 'kf']).map(function (k) { return k.t; }).join(''); }).join(' '); };
+    try {
+      send('an honest order', { ord: [{ p: ['L', lid, 'effects'], f: 'uid', k: ['fx1296bb', 'fx1296aa'] }] });
+      if (order() !== 'bbaa bbaa') throw new Error('CONTROL: an honest order of two effects did not land in both trees (' + order() + '), so the refusals below are not about the list they name');
+      send('an order of a key list', { ord: [{ p: ['L', lid, 'transform', 'opacity', 'kf'], f: 't', k: [2, 1, 0] }] });
+      if (times() !== '012 012') throw new Error('a host put the keys of an opacity in another order by their times (' + times() + '), and the animation runs backwards');
+      send('an order by a field that is no id', { ord: [{ p: ['L', lid, 'effects'], f: 'type', k: ['blur'] }] });
+      send('an order with entries that are no statements', { ops: [{ o: 's', p: ['L', lid, 'name'], v: 'after 1296' }], ord: [null, 'x', { p: 7, k: [] }, { p: ['L', lid, 'effects'], f: 'uid', k: 'word' }, { p: ['L', lid, 'effects'], f: 'uid', k: ['fx1296aa', 'fx1296bb'] }] });
+      if (order() !== 'aabb aabb') throw new Error('the honest order after four that are none did not land (' + order() + ')');
+      both(function (which, t) { if (g.D.valueAt(t, ['L', lid, 'name']) !== 'after 1296') throw new Error('the edit beside the order statements that are none did not reach the guest ' + which); });
+      const refused = g.G.stats.refusedIn;
+      send('a batch whose lists are no lists', { ops: { length: 1 }, fix: 7, ord: { length: 5 } });
+      if (g.G.stats.refusedIn !== refused) throw new Error('an order that is no list was gone through by the length it gives itself (' + (g.G.stats.refusedIn - refused) + ' entries), and one of 1e12 never ends');
+      const tail = function (what, batches) { try { g.G.onMessage('ctl', { t: 'tail', from: g.G.bs, batches: batches }, null); } catch (e) { throw new Error(what + ' threw on the guest: ' + (e && e.message)); } };
+      tail('a tail with no list of batches', undefined);
+      tail('a tail with an empty batch in it', [null, { t: 'b', seq: g.G.bs + 1, by: 'o', ops: [{ o: 's', p: ['L', lid, 'name'], v: 'tail 1296' }] }]);
+      both(function (which, t) { if (g.D.valueAt(t, ['L', lid, 'name']) !== 'tail 1296') throw new Error('the batch after an empty one did not reach the guest ' + which); });
+      try { g.G.onMessage('ctl', { t: 'ack', cid: 9400, seq: g.G.bs + 1, ops: 'word', fix: { length: 1 }, rej: [null, 4], lost: 'x', ord: 3 }, null); } catch (e) { throw new Error('an answer whose lists are no lists threw on the guest: ' + (e && e.message)); }
+      if (!same1296(g)) throw new Error('the guest base and screen differ at the end');
+    } finally { try { g.G.stop('left'); } catch (e) {} }
+  });
+
+  test('1296 · a later copy of the room that is no document leaves base and screen as they were, and one with entries that are no layers is taken without them (CONTROL: the layer beside them lands)', { item: '1296', budgetMs: 30000 }, function () {
+    const D0 = doc1296(), trees = function (g) { return g.P.canon([g.G.base, g.live]); };
+    [['nothing', undefined], ['a word', 'word'], ['a list', []], ['one whose layers are a word', { project: D0.project, layers: 'word' }], ['one with no layers', { project: D0.project }], ['one whose project is a number', { project: 7, layers: [] }]].forEach(function (c) {
+      const g = guest1296(D0), was = trees(g);
+      try {
+        try { g.G.onMessage('ctl', { t: 'snap', epoch: 'e1296x', seq: 9, D: c[1] }, null); } catch (e) { throw new Error('a copy that is ' + c[0] + ' threw on the guest: ' + (e && e.message)); }
+        if (trees(g) !== was) throw new Error('a copy that is ' + c[0] + ' was taken: the guest has ' + (Array.isArray(g.live.layers) ? g.live.layers.length : 'no') + ' layers on screen, not the one it had');
+        if (g.G.bs !== 1 || g.G.epoch !== 'e1296') throw new Error('a copy that is ' + c[0] + ' moved the guest to ' + g.G.epoch + ' at ' + g.G.bs + ' without being taken, so it reads as up to date');
+      } finally { try { g.G.stop('left'); } catch (e) {} }
+    });
+    const g = guest1296(D0), other = jclone921(D0.layers[0]);
+    other.id = 'l_1296b'; other.name = 'beside 1296';
+    try {
+      g.G.onMessage('ctl', { t: 'snap', epoch: 'e1296', seq: 9, D: { project: D0.project, layers: [null, 'word', [], { type: 'shape', name: 'no id 1296' }, Object.assign(jclone921(other), { id: 'x"],[data-id' }), other].concat(D0.layers) } }, null);
+      [['base', g.G.base], ['screen', g.live]].forEach(function (t) {
+        const ids = t[1].layers.map(function (l) { return l && l.id; }).join();
+        if (ids !== 'l_1296b,l_1296a') throw new Error('a copy with five entries that are no layers of ours left the guest ' + t[0] + ' with ' + ids + ', not with l_1296b,l_1296a');
+      });
+    } finally { try { g.G.stop('left'); } catch (e) {} }
+  });
+
+  /* a join whose first copy TAMPER has changed on its way, as a host that is not this app could send it. createLinked stands in for itself, as in
+     the join test above; `made` holds every document it was asked to make a project of */
+  async function join1296(tamper) {
+    const C = need921('the join flow (#1296)');
+    if (!C.Session || !C.link || !C.bridge) throw new Error('FM.collab.Session / .link / .bridge is missing');
+    const ts = Date.now().toString(36), lid = 'l_1296k' + ts, inv = C.bridge.invariants();
+    const hostDoc = {
+      project: { width: 320, height: 240, fps: 30, duration: 5, name: 'FX1296 odd join' },
+      layers: [{ id: lid, type: 'shape', shape: 'rect', name: 'joined', start: 0, duration: 2, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, shapeW: 300, shapeH: 300, fill: '#3a7bd5' }]
+    };
+    const HS = C.Session({ adapter: plainAdapter921(hostDoc, inv), role: 'owner', mid: 'o', host: C.Host({ base: jclone921(hostDoc), invariants: inv, epoch: 'e1296k' }) });
+    const loop = C.link.LoopLink({ aTag: 'h', bTag: 'g', mode: 'manual' }), send = loop.a.send;
+    loop.a.send = function (ch, m) { return send(ch, (m && m.t === 'snap') ? Object.assign({}, m, { D: tamper(jclone921(m.D)) }) : m); };
+    HS.addPeer(loop.a, { role: 'editor', name: 'Sam' });
+    const gdoc = { project: {}, layers: [] }, put = [], out = { lid: lid, made: [] };
+    try {
+      put.push(stub1194(FM.projects, 'createLinked', function (meta, D) {
+        out.made.push(D);
+        gdoc.project = jclone921(D.project); gdoc.layers = jclone921(D.layers);
+        FM.storage._sanitizeLayers(gdoc.layers); FM.storage._clampProjectDims(gdoc.project);
+        return 'p_1296k' + ts;
+      }));
+      put.push(stub1194(FM.projects, 'open', function () { return Promise.resolve(true); }));
+      const p = C.join({ link: loop.b, adapter: plainAdapter921(gdoc, inv), role: 'editor', autoTick: false, timeoutMs: 8000 });
+      loop.pump(4);
+      try { out.layers = (await by1194(p, 8000, 'the join')).session.base.layers.map(function (l) { return l && l.id; }).join(); }
+      catch (e) { out.why = (e && e.why) || String((e && e.message) || e); }
+      return out;
+    } finally {
+      while (put.length) { try { put.pop()(); } catch (e) {} }
+      try { C.end(); } catch (e) {} try { C.detach(); } catch (e) {}
+      C._undoHandover(false);
+      try { HS.stop('ended'); } catch (e) {}
+    }
+  }
+
+  test('1296 · a join whose first copy is no document says it failed and makes no project of it, and one with entries that are no layers makes a project without them (CONTROL: the copy as its owner sent it joins with its one layer)', { item: '1296', budgetMs: 60000 }, async function () {
+    const whole = await join1296(function (D) { return D; });
+    if (whole.why || whole.made.length !== 1 || whole.layers !== whole.lid) throw new Error('CONTROL: the copy as its owner sent it ended as ' + (whole.why || whole.layers) + ' with ' + whole.made.length + ' projects made, not as a join with its one layer');
+    for (const c of [['a word', 'word'], ['a document with no layers', { project: { width: 320 } }], ['one whose layers are a word', { project: { width: 320 }, layers: 'word' }]]) {
+      const r = await join1296(function () { return c[1]; });
+      if (r.made.length) throw new Error('a first copy that is ' + c[0] + ' was handed on to be made into a project (' + String(JSON.stringify(r.made[0])).slice(0, 80) + ')');
+      if (!/"why":"failed"/.test(String(r.why))) throw new Error('a first copy that is ' + c[0] + ' ended as ' + (r.why || 'a join') + ', not as a join that failed');
+    }
+    const odd = await join1296(function (D) { D.layers = [null, 'word', { type: 'shape', name: 'no id 1296' }].concat(D.layers); return D; });
+    if (odd.why) throw new Error('a first copy with three entries that are no layers did not join (' + odd.why + ')');
+    if (odd.made[0].layers.length !== 1 || odd.layers !== odd.lid) throw new Error('a first copy with three entries that are no layers was made into a project of ' + odd.made[0].layers.length + ' entries, not of its one layer: one that is empty keeps the project from ever opening');
+  });
+
+  /* ═══ #1297: a colour is a colour, wherever it is written ═══ */
+  const TRICK1297 = '#fff,#000),url(//example.invalid/fill1297.png),linear-gradient(#fff';
+  const COLOURS1297 = ['#3a7bd5', '#fff', '#11223344', 'tomato', 'transparent', 'rgb(1, 2, 3)', 'rgba(1,2,3,.5)', 'hsl(120deg 50% 50% / 0.4)', 'oklch(0.7 0.1 200)', 'color(display-p3 1 0 0)', 'color-mix(in srgb, red 40%, blue)'];
+
+  test('1297 · a shape’s fill, a text’s colour or a project’s background that could be more than a colour goes on load, import, undo and by the host’s sanitiser, key by key where it changes over time, and every spelling of a colour stays (CONTROL: the crafted one begins as a colour does)', { item: '1297', budgetMs: 30000 }, function () {
+    if (TRICK1297[0] !== '#') throw new Error('CONTROL: the crafted value does not begin as a colour, so it separates nothing from the old test of its first character');
+    const host = FM.collab && FM.collab.bridge && FM.collab.bridge.invariants ? FM.collab.bridge.invariants() : null;
+    if (!host || typeof host.layer !== 'function') throw new Error('the host sanitiser (FM.collab.bridge.invariants) is not reachable');
+    const doors = [['load', FM.storage_sanitizeUnsafeValues], ['import and undo', function (L) { FM.storage._sanitizeLayers([L]); }], ['the host sanitiser', function (L) { host.layer(L); }]];
+    const tricks = [TRICK1297, 'url(//example.invalid/a.png)', 'image-set(//example.invalid/a.png 1x)', 'red url(//example.invalid/a.png)', 'var(--x)', '#fff;background:red', '#fff\\', 'r/**/ed', { a: 1 }, ['#fff'], 7, true];
+    const key = function (t, v) { return { t: t, v: v, e: 'linear' }; };
+    doors.forEach(function (door) {
+      [['shape', 'fill'], ['text', 'color']].forEach(function (kind) {
+        const through = function (v) { const L = FM.makeLayer(kind[0], { name: 'Paint 1297', start: 0, duration: 2 }); L[kind[1]] = v; door[1](L); return L[kind[1]]; };
+        const who = 'through ' + door[0] + ', the ' + kind[1] + ' of a ' + kind[0] + ' ';
+        tricks.forEach(function (v) { const got = through(v); if (got !== undefined) throw new Error(who + 'came in as ' + JSON.stringify(got) + ', which is more than a colour'); });
+        COLOURS1297.forEach(function (v) { const got = through(v); if (got !== v) throw new Error(who + JSON.stringify(v) + ' came in as ' + JSON.stringify(got) + ', so an honest colour is lost'); });
+        const some = through({ kf: [key(0, '#ffffff'), key(1, TRICK1297), key(2, '#000000')] });
+        if (!FM.isAnimated(some) || some.kf.map(function (k) { return k.v; }).join() !== '#ffffff,#000000') throw new Error(who + 'with one crafted key of three came in as ' + JSON.stringify(some) + ', not as the two that are colours');
+        const none = through({ kf: [key(0, TRICK1297), key(1, 'url(//example.invalid/b.png)')] });
+        if (none !== undefined) throw new Error(who + 'with no key that is a colour came in as ' + JSON.stringify(none));
+      });
+    });
+    const back = function (v) { const p = { width: 320, height: 240, fps: 30, duration: 2, background: v }; FM.storage._clampProjectDims(p); return p.background; };
+    tricks.forEach(function (v) { if (back(v) !== null) throw new Error('a project background came in as ' + JSON.stringify(back(v)) + ', which is more than a colour'); });
+    COLOURS1297.forEach(function (v) { if (back(v) !== v) throw new Error('the project background ' + v + ' came in as ' + JSON.stringify(back(v)) + ', so an honest colour is lost'); });
+  });
+
+  test('1297 · a colour or a picture that is more than one, put straight on a layer past every door, is drawn nowhere: not along the clip, not on a swatch, not asked for by the canvas, and not taken from a saved look (CONTROL: an honest track of colours is drawn along the clip, and honest values pass all four)', { item: '1297', budgetMs: 30000 }, function () {
+    const key = function (t, v) { return { t: t, v: v, e: 'linear' }; };
+    const S = FM.makeLayer('shape', { name: 'Sink 1297', start: 0, duration: 2 }), T = FM.makeLayer('text', { name: 'Swatch 1297', start: 0, duration: 2 });
+    S.fillMode = 'solid';
+    S.fill = { kf: [key(0, '#ffffff'), key(2, '#000000')] };
+    if (!FM._clipColorStops(S)) throw new Error('CONTROL: an honest track of two colours gives no stops along the clip');
+    S.fill = { kf: [key(0, '#ffffff'), key(2, TRICK1297)] };
+    if (FM._clipColorStops(S)) throw new Error('the clip is drawn with the stops ' + JSON.stringify(FM._clipColorStops(S)) + ', so the address in them is asked for');
+    [[S, 'fill', '#3a7bd5'], [T, 'color', '#ffffff']].forEach(function (c) {
+      c[0][c[1]] = '#12ab34';
+      if (FM._fillGet(c[0]) !== '#12ab34') throw new Error('CONTROL: the swatch of a ' + c[0].type + ' is given ' + FM._fillGet(c[0]) + ', not its own colour');
+      c[0][c[1]] = 'url(//example.invalid/s1297.png)';
+      if (FM._fillGet(c[0]) !== c[2]) throw new Error('the swatch of a ' + c[0].type + ' is given ' + FM._fillGet(c[0]) + ' to write into its style, not its own default ' + c[2]);
+    });
+    const asked = [], put = [];
+    try {
+      put.push(stub1194(window, 'Image', function () { return { width: 0, height: 0, get src() { return ''; }, set src(v) { if (v) asked.push(v); } }; }));
+      const pic = function (v) { const L = FM.makeLayer('shape', { name: 'Canvas 1297', start: 0, duration: 2 }); L.fillMode = 'media'; L.fillImage = v; FM.fillPanLimit(L, 0); };
+      pic(PIC1296);
+      if (asked.join() !== PIC1296) throw new Error('CONTROL: the canvas asked for ' + JSON.stringify(asked).slice(0, 80) + ', not for the honest picture, so it is not read here');
+      pic('https://example.invalid/canvas1297.png');
+      if (asked.length !== 1) throw new Error('the canvas asked for ' + asked[1] + ', an address out of the app');
+    } finally {
+      try { FM._pruneFillImages(true); } catch (e) {}
+      while (put.length) { try { put.pop()(); } catch (e) {} }
+    }
+    const look = function (d) { const L = FM.makeLayer('shape', { name: 'Look 1297', start: 0, duration: 2 }); FM.layerPresets.applyTo(Object.assign({ effects: [], fillMode: 'media' }, d), L); return L; };
+    const ok = look({ fill: '#12ab34', fillImage: PIC1296 });
+    if (ok.fill !== '#12ab34' || ok.fillImage !== PIC1296) throw new Error('CONTROL: an honest saved look did not land (' + JSON.stringify([ok.fill, ok.fillImage]) + ')');
+    const L = look({ fill: 'url(//example.invalid/look1297.png)', fillImage: 'https://example.invalid/look1297.png', fillGradient: { enabled: true, type: 'linear', angle: 90, c0: 'red;background:url(//example.invalid/g1297.png)', c1: '#000000' } });
+    if (/example\.invalid/.test(JSON.stringify(L))) throw new Error('a saved look put an address on the layer: ' + JSON.stringify([L.fill, L.fillImage, L.fillGradient]));
+  });
+
+  test('1297 · the page itself refuses a picture, a style’s picture and a video from any other address, before anything is sent, from a rule that stands above everything it loads (CONTROL: a data: picture, a blob: picture and the app’s own icon load)', { item: '1297', budgetMs: 60000 }, async function () {
+    const head = Array.from(document.head.children), rule = document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    if (!rule) throw new Error('the page has no rule of its own about where pictures may come from');
+    const first = head.findIndex(function (n) { return /^(?:LINK|SCRIPT|STYLE)$/.test(n.tagName); });
+    if (first >= 0 && head.indexOf(rule) > first) throw new Error('the rule stands below a ' + head[first].tagName + ', which it then does not hold for');
+    const seen = [], made = [], on = function (e) { seen.push(e.effectiveDirective + ' ' + e.blockedURI); };
+    document.addEventListener('securitypolicyviolation', on);
+    const load = function (el, src) {
+      made.push(el);
+      return new Promise(function (res) {
+        const t = setTimeout(function () { res('nothing in 5 s'); }, 5000), end = function (v) { return function () { clearTimeout(t); res(v); }; };
+        el.onload = el.onloadeddata = end('loaded'); el.onerror = end('refused');
+        el.src = src;
+      });
+    };
+    const refused = function (kind, what) { if (!seen.some(function (s) { return s.indexOf(kind + ' https://example.invalid') === 0; })) throw new Error(what + ' from another address was asked for: the page raised nothing (' + (seen.join(' · ') || 'no refusal at all') + ')'); seen.length = 0; };
+    const cv = document.createElement('canvas'); cv.width = cv.height = 8;
+    const blob = URL.createObjectURL(await new Promise(function (res) { cv.toBlob(res, 'image/png'); })), icon = document.querySelector('link[rel="apple-touch-icon"], link[rel~="icon"]');
+    const div = document.createElement('div');
+    try {
+      for (const c of [['a data: picture', cv.toDataURL('image/png')], ['a blob: picture', blob], ['the app’s own icon', icon.href]]) {
+        const r = await load(new Image(), c[1]);
+        if (r !== 'loaded') throw new Error('CONTROL: ' + c[0] + ' is ' + r + ', so the rule refuses what the app needs (' + seen.join(' · ') + ')');
+      }
+      if (seen.length) throw new Error('CONTROL: something of the app’s own was refused: ' + seen.join(' · '));
+      await load(new Image(), 'https://example.invalid/page1297.png'); await sleep(50);
+      refused('img-src', 'a picture');
+      div.style.cssText = 'position:fixed;left:0;top:0;width:4px;height:4px;background-image:url(https://example.invalid/style1297.png)';
+      document.body.appendChild(div); div.getBoundingClientRect(); await sleep(300);
+      refused('img-src', 'a style’s picture');
+      await load(document.createElement('video'), 'https://example.invalid/page1297.mp4'); await sleep(50);
+      refused('media-src', 'a video');
+    } finally {
+      document.removeEventListener('securitypolicyviolation', on);
+      made.forEach(function (el) { el.onload = el.onloadeddata = el.onerror = null; try { el.removeAttribute('src'); if (el.load) el.load(); } catch (e) {} });
+      div.remove(); URL.revokeObjectURL(blob);
+    }
+  });
+
+  /* ═══ PL1: A RENAMED EFFECT OR PARAMETER KEEPS EVERY OLD SAVE (FM.fxAliases, js/fx-registry.js) ═══ */
+  /* AU17-2, now with the alias table: A RENAME NEEDS AN ALIAS. A saved project keeps only the effect types and parameter keys the registry knows
+     (anything else is dropped on load, and the autosave then writes the loss back), so renaming `radius` to `size` would silently reset every saved
+     Blur. This pins every type and key that exists in v17.32. A name that is gone passes ONLY if FM.fxAliases carries it to something that exists;
+     otherwise it fails with the line to add. New types and keys are fine: they are not in the list. The list only ever grows. */
+  const PL1_PINNED = (function () {
+    return ["blur:radius", "brightness:amount", "contrast:amount", "saturate:amount", "hue:deg", "grayscale:amount", "sepia:amount", "invert:amount", "glow:radius,passes,strength,color", "vignette:amount,size,round,feather,x,y,mode,color,hilite", "chromakey:tolerance,softness,despill,color", "lumakey:threshold,softness,mode", "rgbsplit:amount,angle,radial,green", "pixelate:size,aspect,smooth", "posterize:levels,mix,channels,gamma", "mirror:mode,position", "tint:amount,range,preserve,mode,soft,color", "threshold:level,softness,color,color2", "duotone:amount,balance,contrast,blend,color,color2", "solarize:threshold,softness,mix,mode", "gamma:gamma,red,green,blue", "temperature:amount,tint,preserve,method,range", "noise:amount,speed,size,grain,color", "scanlines:amount,spacing,thickness,roll", "vibrance:amount,skin,highlights", "sharpen:amount,radius,threshold,mode", "thermal:amount,palette,low,high", "dither:levels,scale,matrix,mono", "halftone:size,angle,gain,shape", "wave:amount,wavelength,phase,vertical,angle", "ripple:amount,wavelength,phase,centerx,centery", "twirl:amount,centerx,centery,radius", "bulge:amount,centerx,centery,radius", "edge:amount,polarity,threshold,mix,blend", "emboss:amount,angle,mono,blend", "exposure:stops,offset,rolloff,gamma,space", "fisheye:amount,centerx,centery,radius", "squish:source,amount,spread,bulge,firmness,inset,walls,collide", "kaleidoscope:segments,phase,centerx,centery", "glitch:amount,bands,speed,split,dir,jitter,blocks,seed,wrap", "zoomblur:amount,centerx,centery,samples", "crt:amount,scale,scanline,mask,vignette", "boxblur:radius,aspect,passes", "spinblur:amount,centerx,centery,samples", "gradientmap:amount,stops,midpoint,reverse,blend,dither,color,color3,color2", "colorize:amount,lift,blend,color", "checker:size,mix,ratio,angle,color", "grid:size,thickness,mix,angle,color", "mosaic:size,aspect,gap,sample", "lensblur:radius,bloom,samples,blades", "dots:size,radius,opacity,softness,color", "polarcoords:amount,mode", "bend:amount,axis,position", "glass:amount,scale,axis,seed", "lightglow:amount,radius,threshold,knee,passes,outside,blend,from,color", "longshadow:length,angle,color", "halftonelines:size,angle,weight,softness", "clouds:amount,scale,drift,color", "rays:count,x,y,intensity,phase,color", "stripes:size,direction,duty,strength,color", "darkglow:amount,radius,threshold,knee,passes,outside,blend", "stroke:width,position,shape,softness,gap,color", "smoothedges:radius,choke,quality", "liquidglass:amount,frost,clarity,sheen,bevel,tint,angle,color", "roundcorners:style,radius", "filmgrain:amount,size,shape,color,shadows,highlights,speed,soft,seed", "blocknoise:amount,size,aspect,speed", "starfield:amount,size,variation,twinkle,twinklespeed,color", "curl:amount,wavelength,phase,centerx,centery", "bumpmap:amount,angle,relief,ambient", "edgeglow:source,amount,radius,color", "contourlines:levels,smooth,thickness,paper,color,color2", "grunge:amount,scale,darkness,color", "iridescence:amount,scale,bands,blur,motion,speed", "fractalwarp:amount,evolve,scale,detail", "motionblur:distance,angle,samples", "colorbalance:red,green,blue,range,preserve,soft", "highlightsshadows:highlights,shadows,whites,blacks,width,radius,sat", "tiltshift:center,softness,blur,angle", "dropshadow:distance,angle,softness,spread,smooth,opacity,shadowonly,color", "chromaticaberration:amount,angle,radial", "innerglow:radius,intensity,color", "unsharpmask:amount,radius,threshold", "hextiles:size", "linstreaks:length,angle,samples,both,threshold,color", "blink:rate,duty,min,phase", "flicker:amount,speed,seed", "flashdark:amount,speed,soft,floor,seed,rhythm,hold", "pulseopacity:speed,depth,phase", "dissolve:amount,direction,soft,speed,front", "blockdissolve:amount,size,dir,seed", "wipe:progress,angle,softness", "radialwipe:progress,start,centerx,centery,softness", "solidmatte:amount,color", "mattechoker:choke,feather,contrast", "mattefringe:width,opacity,feather,color", "gridrepeat:count,rows,mirror,stagger", "linearrepeat:count,spacing,angle,fade", "scatterarray:count,spread,sizevary,rotate,fade,seed", "radialrepeat:count,rotate,mirror,twist,centerx,centery", "mirrortile:size,offsetx,offsety,axis,shape", "channelremap:mode,mix,luma", "gradientoverlay:angle,shape,blend,mid,dither,amount,color,color2", "lensflare:x,y,intensity,size,rays,rotation,ghosts,halo,streak,color,color2", "roughenedges:amount,scale", "hexarray:size,thickness,opacity,color", "electricedges:amount,speed,soft,color", "glowscan:speed,width,amount,direction,angle,span,pause,loop,color", "spinstreaks:amount,centerx,centery,decay,samples,threshold,dir", "fractalridges:amount,scale,sharpness,seed,mode,bands,blend,speed,driftX,driftY,color,color2", "smoothbevel:depth,strength,angle", "zoomstreaks:amount,centerx,centery,threshold,samples", "innerblur:radius,edge,bleed,aspect,passes", "contourstrips:levels,mix,alternate,offset,color,color2", "innerpinch:amount,radius,centerx,centery", "crosshatch:spacing,density,weight,angle,color", "counter:progress,from,to,decimals,group,wrap", "textprogress:progress,unit,dir,cursor", "textrandomizer:progress,speed,chars", "textcurve:curve,mode", "textreverse:unit", "textrepeat:count,sep", "textpad:length,ch,side", "textspacing:spacing,word,line,mode", "texttransform:mode", "timecode:mode,offset,dir,source", "bleachbypass:amount,desat,contrast", "tealorange:amount,pivot,spread,mode,skin,balance,keep", "crossprocess:amount,variant,lift,gain", "lightleak:amount,x,y,size,speed,wander,flicker,blend,color,color2", "letterbox:ratio,size,metric,orient,offset,feather,opacity,color", "border:width,inset,radius,opacity,color", "faded:amount,lift,desat,tone,crush,rolloff,fadecol", "nightvision:amount,color,noise,gain", "sketch:amount,darkness,threshold,tooth", "cube3d:rotx,roty,rotz,size,shading,light", "box3d:rotx,roty,rotz,depth,size,shading,light", "cylinder3d:rotx,roty,rotz,length,size,shading,light", "sphere3d:rotx,roty,rotz,size,shading,light", "ellipsoid3d:rotx,roty,rotz,height,depth,size,shading,light", "torus3d:rotx,roty,rotz,thickness,size,shading,light", "ring3d:rotx,roty,rotz,hole,depth,size,shading,light", "pyramid3d:rotx,roty,rotz,size,shading,light", "octahedron3d:rotx,roty,rotz,size,shading,light", "hexprism3d:rotx,roty,rotz,depth,size,shading,light", "starprism3d:rotx,roty,rotz,points,inner,depth,size,shading,light", "starpoly3d:rotx,roty,rotz,spike,size,shading,light", "heart3d:rotx,roty,rotz,depth,size,shading,light", "hollowbox3d:rotx,roty,rotz,wall,depth,size,shading,light", "axiscross3d:rotx,roty,rotz,arm,size,shading,light", "pagecurl:amount,angle,radius,shading,light", "fliplayer:mode,keep,pivotx,pivoty", "rasterextrude:depth,angle,darken", "wiggle:amount,speed,amounty,rotate,scale,octaves,seed", "shake:amount,speed,twist,zoom,jitter,smear,smearlen,direction,overscan,seed", "swing:angle,speed,pivotx,pivoty,phase,damping", "spin:speed,offset,pivotx,pivoty", "pulse:amount,speed,phase,wave,stretch,pivotx,pivoty", "drift:x,y,wrap", "orbit:radius,speed,phase,ry,depth,face", "squeeze:amount,axis,position", "tiles:mode,count,gap,mirror,source", "motionflow:style,amount,samples,threshold,softness", "objectblur:shutter,samples,phase", "softglow:amount,radius,threshold,knee,passes,outside,blend,from,color", "replacecolor:tolerance,mode,softness,color,color2", "spotcolor:tolerance,desat,boost,invert,color", "fourcolor:amount,blend,spread,color,color2,color3,color4", "spectralmap:amount,span,offset,saturation", "radialshadow:reach,x,y,color", "voronoi:cells,edge,motion,speed,wall", "tunnel:amount,radius,centerx,centery", "turbulentdisplace:amount,scale,evolve,seed", "stretchseg:y,height,amount,softness", "tileshift:size,amount", "tilerotate:size,angle", "wrapshift:offsetx,offsety", "palettemap:mode,count,amount,color,color2,color3,color4", "lightning:count,intensity,thickness,jitter,forks,flicker,seed,angle,color", "displacemap:source,amount,channel", "polardisplace:source,radius,angle,centerx,centery", "touchup:x,y,w,h,mode,feather,strength", "copybg:", "magnifybg:zoom", "fillbehind:blur,zoom,dim", "particles:rate,lifetime,direction,spread,speed,gravity,sizeStart,sizeEnd,opacityStart,opacityEnd,spin,shape,blend,color,color2", "levels:channel,inblack,inwhite,gamma,outblack,outwhite", "halation:amount,threshold,tightness,spread,knee,color", "framestutter:rate,mode,blend,duty,trail,offset,random", "shockwave:radius,width,strength,rim,chroma,x,y", "speedlines:count,mode,angle,inner,aspect,length,width,jitter,spin,boil,x,y,blend,color", "weather:kind,amount,size,speed,wind,length,depth,opacity,color", "hslbands:band,hue,sat,lum,range,centre,width", "timewarp:duration,direction,mode,barwidth,glow,loop,color", "chromakeypro:tolerance,softness,despill,edgedesat,view,color", "lightwrap:intensity,reach,radius,mode", "dispersion:progress,direction,distance,scale,softness,glow,color", "vhstape:amount,chromableed,halo,wobble,tracking,trackspeed,headswitch", "compresscrunch:quality,blocksize,chromablock,ringing,fry", "temporaldenoise:strength,threshold,spatial", "lensdistort:k1,k2,zoom,chroma", "pixelsort:density,low,high,length,direction,order", "lumamatte:source,channel,invert,black,white,feather", "compoundblur:source,radius,levels,invert", "matchgrade:source,amount,mode", "filter:strength"];
+  })();
+  // `have(type)` -> the keys of a type that exists, or null; `table` -> an alias table. Returns the names that a saved project can hold and that mean nothing now.
+  function pl1Gone(have, table) {
+    const gone = [];
+    PL1_PINNED.forEach(s => {
+      const i = s.indexOf(':'), type = s.slice(0, i), ks = s.slice(i + 1) ? s.slice(i + 1).split(',') : [];
+      if (!have(type)) { const r = FM.fxRegistry.aliasResolve(type, undefined, have, table); if (!have(r.type)) gone.push(type + ' (the whole effect)'); return; }
+      ks.forEach(k => { if (have(type).indexOf(k) < 0) { const r = FM.fxRegistry.aliasResolve(type, k, have, table); if (have(r.type).indexOf(r.key) < 0) gone.push(type + '.' + k); } });
+    });
+    return gone;
+  }
+  // an alias table that would do harm: hides a name that still exists, loops, or points at nothing
+  function pl1Problems(have, table) {
+    const bad = [];
+    Object.keys(table.types).forEach(o => {
+      if (have(o)) bad.push('type ' + o + ' is aliased but still exists');
+      let t = o, n = 0; while (n++ < 9 && !have(t) && typeof table.types[t] === 'string') t = table.types[t];
+      if (!have(t)) bad.push('type ' + o + ' leads to ' + t + ', which does not exist (or loops)');
+    });
+    Object.keys(table.params).forEach(ty => {
+      const real = FM.fxRegistry.aliasResolve(ty, undefined, have, table).type;
+      if (real !== ty) bad.push('params are filed under ' + ty + ', which is an old type name; file them under ' + real);
+      if (!have(real)) { bad.push('params are filed under ' + ty + ', which does not exist'); return; }
+      Object.keys(table.params[ty]).forEach(o => {
+        if (have(real).indexOf(o) >= 0) bad.push(ty + '.' + o + ' is aliased but still exists');
+        let k = o, n = 0; while (n++ < 9 && have(real).indexOf(k) < 0 && typeof table.params[ty][k] === 'string') k = table.params[ty][k];
+        if (have(real).indexOf(k) < 0) bad.push(ty + '.' + o + ' leads to ' + k + ', which does not exist (or loops)');
+      });
+    });
+    return bad;
+  }
+  const pl1HaveReal = (t) => { const r = FM.fxRegistry.get(t); return r ? r.params.map(p => p.key) : null; };
+  test('AU17-2 every effect type and parameter key a v17.32 project can hold still exists, or is carried by an alias', { item: 'AU17', budgetMs: 30000 }, function () {
+    if (!FM.fxAliases || !FM.fxRegistry.aliasResolve) throw new Error('FM.fxAliases is not reachable');
+    const gone = pl1Gone(pl1HaveReal, FM.fxAliases);
+    if (gone.length) throw new Error(gone.length + ' effect type(s) or parameter key(s) a saved project can hold are gone: ' + gone.slice(0, 12).join(', ') + (gone.length > 12 ? ' …' : '') + ' — a renamed key resets that setting in every saved project; add an alias in FM.fxAliases (js/fx-registry.js): FM.fxAliases.types.oldtype = \'newtype\' or FM.fxAliases.params.newtype = { oldkey: \'newkey\' }, and keep the old name in this list');
+    if (PL1_PINNED.length < 150) throw new Error('CONTROL: the pinned list is suspiciously short (' + PL1_PINNED.length + ')');
+  });
+
+  test('PL1 the guard demands an alias for a rename and accepts one that exists, and a bad table is refused', { item: 'PL1', budgetMs: 30000 }, function () {
+    if (!FM.fxAliases || !FM.fxRegistry.aliasResolve) throw new Error('FM.fxAliases is not reachable');
+    // a pretend build where Blur's `radius` became `size`, and `glow` became `halo`
+    const fake = { blur: ['size'], halo: PL1_PINNED.filter(s => /^glow:/.test(s))[0].slice(5).split(',') };
+    PL1_PINNED.forEach(s => { const i = s.indexOf(':'), t = s.slice(0, i); if (t !== 'blur' && t !== 'glow') fake[t] = s.slice(i + 1) ? s.slice(i + 1).split(',') : []; });
+    const have = (t) => fake[t] || null;
+    const empty = { types: Object.create(null), params: Object.create(null) };
+    const g0 = pl1Gone(have, empty);
+    if (g0.indexOf('blur.radius') < 0 || g0.indexOf('glow (the whole effect)') < 0) throw new Error('with no alias the guard did not flag the rename: ' + g0.slice(0, 5).join(', '));
+    const table = { types: Object.assign(Object.create(null), { glow: 'halo' }), params: Object.assign(Object.create(null), { blur: { radius: 'size' } }) };
+    const g1 = pl1Gone(have, table);
+    if (g1.length) throw new Error('with the alias the guard still failed: ' + g1.slice(0, 5).join(', '));
+    if (pl1Problems(have, table).length) throw new Error('a correct table was called harmful: ' + pl1Problems(have, table).join(', '));
+    // the harmful ones
+    const shadow = { types: Object.create(null), params: Object.assign(Object.create(null), { blur: { size: 'radius' } }) };
+    if (!pl1Problems(have, shadow).some(m => /still exists/.test(m))) throw new Error('an alias hiding a name that still exists was not refused');
+    const loop = { types: Object.assign(Object.create(null), { glow: 'halo2', halo2: 'glow' }), params: Object.create(null) };
+    if (!pl1Problems(have, loop).some(m => /does not exist/.test(m))) throw new Error('an alias loop was not refused');
+    const dead = { types: Object.create(null), params: Object.assign(Object.create(null), { blur: { radius: 'nothing' } }) };
+    if (!pl1Problems(have, dead).some(m => /does not exist/.test(m))) throw new Error('an alias to a name that does not exist was not refused');
+    const oldFiled = { types: Object.assign(Object.create(null), { glow: 'halo' }), params: Object.assign(Object.create(null), { glow: { radius: 'x' } }) };
+    if (!pl1Problems(have, oldFiled).some(m => /old type name/.test(m))) throw new Error('params filed under an old type name were not refused');
+    // and the table that ships is clean
+    const live = pl1Problems(pl1HaveReal, FM.fxAliases);
+    if (live.length) throw new Error('the shipped alias table is harmful: ' + live.join(', '));
+  });
+
+  // the sanitiser every load, import, undo, paste and collab clone goes through
+  test('PL1 a saved effect whose parameter or type was renamed keeps its value, keyframes included', { item: 'PL1', budgetMs: 30000 }, function () {
+    if (!FM.fxAliases || !FM.storage || !FM.storage._sanitizeEffects) throw new Error('FM.fxAliases is not reachable');
+    const A = FM.fxAliases, hadT = Object.assign(Object.create(null), A.types), hadP = Object.assign(Object.create(null), A.params);
+    const run = (effects) => { const h = { effects: JSON.parse(JSON.stringify(effects)) }; FM.storage._sanitizeEffects(h); return h.effects; };
+    const kf = { kf: [{ t: 0, v: 2, e: 'linear' }, { t: 1, v: 20, e: 'linear' }] };
+    try {
+      // pretend Blur.radius was once called `size`, Glow.radius was `reach` then `spread`, and the type `glow` was once `bloom`
+      A.params.blur = { size: 'radius' };
+      A.params.glow = { reach: 'spread', spread: 'radius' };
+      A.types.bloom = 'glow';
+      const out = run([
+        { type: 'blur', enabled: true, params: { size: 9 } },
+        { type: 'blur', enabled: true, params: { size: kf } },
+        { type: 'blur', enabled: true, params: { size: 3, radius: 11 } },
+        { type: 'bloom', enabled: true, params: { reach: 14, passes: 2 } },
+        { type: 'glow', enabled: false, params: { reach: 7 } },
+      ]);
+      if (out.length !== 5) throw new Error('an aliased effect was dropped: ' + out.length + ' of 5 survived');
+      if (out[0].params.radius !== 9 || 'size' in out[0].params) throw new Error('a renamed number did not carry over: ' + JSON.stringify(out[0].params));
+      if (!out[1].params.radius || !Array.isArray(out[1].params.radius.kf) || out[1].params.radius.kf.length !== 2 || out[1].params.radius.kf[1].v !== 20) throw new Error('a renamed animated parameter lost its keyframes: ' + JSON.stringify(out[1].params));
+      if (out[2].params.radius !== 11) throw new Error('when both the old and the new key are present the new one must win, got ' + out[2].params.radius);
+      if (out[3].type !== 'glow' || out[3].params.radius !== 14 || out[3].params.passes !== 2) throw new Error('a renamed type with a two-step renamed key did not carry over: ' + JSON.stringify(out[3]));
+      if (out[4].type !== 'glow' || out[4].enabled !== false || out[4].params.radius !== 7) throw new Error('a disabled effect lost its state or value: ' + JSON.stringify(out[4]));
+      // control: a key that is NOT aliased is still dropped, and a type that is not aliased is still refused
+      const ctl = run([{ type: 'blur', enabled: true, params: { nonsense: 5, radius: 4 } }, { type: 'neverexisted', enabled: true, params: {} }]);
+      if (ctl.length !== 1 || ctl[0].params.nonsense !== undefined || ctl[0].params.radius !== 4) throw new Error('the whitelist stopped dropping unknown names: ' + JSON.stringify(ctl));
+      // control 2: an alias may never rewrite a name that still exists (a bad table must not eat a live setting)
+      A.params.blur = { radius: 'size' };
+      const shadow = run([{ type: 'blur', enabled: true, params: { radius: 4 } }]);
+      if (shadow.length !== 1 || shadow[0].params.radius !== 4) throw new Error('an alias rewrote a parameter that still exists: ' + JSON.stringify(shadow));
+      A.params.blur = { size: 'radius' };
+      // the same through a Filter container's children, which are sanitised one level down
+      const f = run([{ type: FM.FX_CONTAINER, enabled: true, params: {}, effects: [{ type: 'blur', enabled: true, params: { size: 6 } }] }]);
+      if (!f.length || !f[0].effects || !f[0].effects.length || f[0].effects[0].params.radius !== 6) throw new Error('an aliased effect inside a Filter was dropped: ' + JSON.stringify(f));
+    } finally { A.types = hadT; A.params = hadP; }
+  });
+
+  test('PL1 an effect preset saved under the old names still loads under the new ones', { item: 'PL1', budgetMs: 30000 }, function () {
+    if (!FM.fxAliases || !FM.effectPresets) throw new Error('FM.fxAliases is not reachable');
+    const A = FM.fxAliases, hadT = Object.assign(Object.create(null), A.types), hadP = Object.assign(Object.create(null), A.params);
+    const KEY = 'fm.fx.userpresets', keep = (function () { try { return localStorage.getItem(KEY); } catch (e) { return null; } })();
+    try {
+      A.params.blur = { size: 'radius' }; A.types.softener = 'blur';
+      const ok = FM.effectPresets.save({ id: 'pl1old', fx: 'softener', name: 'PL1 old', desc: '', dur: 0, params: { size: 12 } });
+      const mine = FM.effectPresets.for('blur').mine.filter(p => p.id === 'pl1old')[0];
+      if (!ok || !mine) throw new Error('a preset saved under an old effect name did not load (save returned ' + ok + ')');
+      if (mine.fx !== 'blur' || mine.params.radius !== 12 || 'size' in mine.params) throw new Error('the preset kept the old names: ' + JSON.stringify(mine));
+      // control: with the table empty the same preset is refused, not guessed at
+      A.types = Object.create(null); A.params = Object.create(null);
+      if (FM.effectPresets.save({ id: 'pl1old2', fx: 'softener', name: 'PL1 old 2', desc: '', dur: 0, params: { size: 12 } })) throw new Error('control: an unknown effect name was accepted with no alias');
+    } finally {
+      A.types = hadT; A.params = hadP;
+      try { FM.effectPresets.remove('pl1old'); FM.effectPresets.remove('pl1old2'); } catch (e) {}
+      try { if (keep == null) localStorage.removeItem(KEY); else localStorage.setItem(KEY, keep); } catch (e) {}
+    }
+  });
+
+  /* #1119: the MQTT stream reader of a live session's meeting place (js/collab-signal.js, FM.collab.signal.mqtt.reader) */
+  test('1119 · the relay’s reader takes a burst of small whole packets in one frame, and refuses only what is left waiting or a frame far too big', function () {
+    const MQ = FM.collab && FM.collab.signal && FM.collab.signal.mqtt;
+    if (!MQ || !MQ.reader) throw new Error('FM.collab.signal.mqtt.reader is not on this build');
+    const one = MQ.publish('fm1/x', new Uint8Array(100)), n = 700, burst = new Uint8Array(one.length * n);
+    for (let i = 0; i < n; i++) burst.set(one, i * one.length);
+    if (burst.length <= 65536) throw new Error('CONTROL: the burst is not over the 64 KB cap (' + burst.length + ')');
+    const got = MQ.reader()(burst);
+    if (got === null) throw new Error('a ' + burst.length + '-byte frame of ' + n + ' whole packets was called no MQTT at all: the socket would drop and come back into the same burst');
+    if (got.length !== n) throw new Error('read ' + got.length + ' of ' + n + ' packets');
+    if (!got.every(function (p) { return p.type === 3 && p.body.length === one.length - 2; })) throw new Error('a packet of the burst was cut wrong');
+    // the cap still does its job: an unfinished packet that grows past it, and a frame far past anything a broker sends
+    const r = MQ.reader(1000), head = r(new Uint8Array([0x30, 0xFF, 0xFF, 0x03]));
+    if (!head || head.length) throw new Error('CONTROL: the first bytes of a long packet were not kept waiting: ' + (head && head.length));
+    if (r(new Uint8Array(1200)) !== null) throw new Error('an unfinished packet past the cap was kept');
+    if (MQ.reader(1000)(new Uint8Array(9000)) !== null) throw new Error('a frame nine times the cap was read');
+    // however the bytes are cut, the packets are the same
+    const r2 = MQ.reader(); let total = 0;
+    for (let i = 0; i < burst.length; i += 997) {
+      const o = r2(burst.subarray(i, Math.min(burst.length, i + 997)));
+      if (o === null) throw new Error('cut into pieces of 997 bytes the same stream was refused at ' + i);
+      total += o.length;
+    }
+    if (total !== n) throw new Error('cut into pieces, ' + total + ' of ' + n + ' packets were read');
+    // a frame of nothing but the smallest packets there are is read in one pass, not copied once for each of them
+    const tiny = new Uint8Array(400000), t0 = performance.now();
+    for (let i = 0; i < tiny.length; i += 2) tiny[i] = 0xD0;
+    const many = MQ.reader()(tiny), took = performance.now() - t0;
+    if (!many || many.length !== 200000) throw new Error('a frame of 200000 two-byte packets read ' + (many && many.length));
+    if (took > 3000) throw new Error('reading a frame of 200000 two-byte packets took ' + Math.round(took) + ' ms: the page stands still for a frame a stranger can send');
+  });
+
+  /* ═══ #1357: WHAT THIS VERSION OF THE APP DOES NOT KNOW IS KEPT (js/storage.js splitLater, laterParams, laterSaid) ═══ */
+  const fx1357 = function (type, params, uid) { const f = { type: type, enabled: true, params: params || {} }; if (uid) f.uid = uid; return f; };
+  /* the app as an older version of itself while FN runs: it has no Glow, and no Feather in Vignette */
+  async function older1357(fn) {
+    const reg = FM.fxRegistry, get = reg.get;
+    const back = stub1194(reg, 'get', function (t) {
+      const r = get.call(reg, t);
+      if (t === 'glow') return null;
+      return t === 'vignette' && r ? Object.assign({}, r, { params: r.params.filter(function (p) { return p.key !== 'feather'; }) }) : r;
+    });
+    try { return await fn(); } finally { back(); }
+  }
+
+  test('1357 a project opened and saved in a version without one of its effects keeps it, and a setting that version does not know: both wait, the project says so in one line, and the first version that knows them has them back in their places with every value and key (CONTROLS: the effects it does know are there throughout, and nothing is said once nothing waits)', { item: '1357', budgetMs: 60000 }, async function () {
+    const bad = [], moving = { kf: [{ t: 0, v: 4, e: 'linear' }, { t: 1, v: 30, e: 'easeIn' }] };
+    const stack = function (n) { return [fx1357('blur', { radius: 3 }, 'fx1357a' + n), fx1357('glow', { radius: moving, color: '#ff8800' }, 'fx1357b' + n), fx1357('vignette', { amount: 0.5, feather: 0.25 }, 'fx1357c' + n)]; };
+    await hcWithin(safety1004(async function (s) {
+      const id = 'p1357', key = 'fm.proj.' + id, P = FM.storage;
+      const S = FM.makeLayer('shape', { name: 'S', start: 0, duration: 2 }), T = FM.makeLayer('text', { name: 'T', text: 'a', start: 0, duration: 2 });
+      S.effects = stack('1').concat([Object.assign(fx1357(FM.FX_CONTAINER, { strength: 1 }, 'fx1357d1'), { effects: stack('2') })]);
+      T.effects = []; T.captions = [{ start: 0, end: 1, text: 'a', effects: stack('3') }];
+      localStorage.setItem('fm.projects', JSON.stringify([{ id: id }]));
+      localStorage.setItem(key, JSON.stringify(scene([S, T])));
+      const stacks = function () { const l = FM.scene.layers; return [l[0].effects, l[0].effects.filter(function (f) { return f.type === FM.FX_CONTAINER; })[0].effects, l[1].captions[0].effects]; };
+      const names = function () { return stacks().map(function (a) { return a.map(function (f) { return f.type; }).join(' '); }).join(' | '); };
+      const said = function () { return s.messages.filter(function (m) { return /newer version/.test(m); }); };
+      /* out of it first: opening the project that is open loads nothing */
+      const open = async function (what) { await s.within(FM.projects.open(null), '1357 leaving before ' + what); s.messages.length = 0; await s.within(FM.projects.open(id), '1357 ' + what); await sleep(700); };
+      const save = function () { P.markDirty(); P.flushSync(); return localStorage.getItem(key) || ''; };
+      await open('the version that knows them all');
+      /* every value he had is as it was. An import also writes the settings a file left out, each at its default: those are not compared */
+      const same = function (f, g) { return !!f && f.type === g.type && f.uid === g.uid && f.enabled === g.enabled && Object.keys(g.params).every(function (k) { return JSON.stringify(f.params[k]) === JSON.stringify(g.params[k]); }) && (g.effects || []).every(function (e, n) { return same((f.effects || [])[n], e); }); };
+      const whole = JSON.stringify(stacks()), all = 'blur glow vignette filter | blur glow vignette | blur glow vignette';
+      if (names() !== all) throw new Error('setup: the project opened with ' + names());
+      if (said().length) throw new Error('CONTROL: with nothing waiting it says ' + said()[0]);
+      await older1357(async function () {
+        for (const when of ['the older version', 'the older version, a second time']) {
+          await open(when);
+          if (names() !== 'blur vignette filter | blur vignette | blur vignette') throw new Error('CONTROL: in ' + when + ' the stacks are ' + names());
+          if (stacks().some(function (a) { return a.some(function (f) { return f.type === 'vignette' && 'feather' in f.params; }); })) throw new Error('CONTROL: ' + when + ' knows the setting it should not');
+          const raw = save();
+          if (raw.indexOf('#ff8800') < 0 || raw.indexOf('feather') < 0) bad.push(when + ' wrote the project back without ' + (raw.indexOf('#ff8800') < 0 ? 'the effect' : 'the setting'));
+          if (said().length !== 1 || said()[0].indexOf('3 effects in this project need') !== 0) bad.push(when + ' says ' + JSON.stringify(said()) + ' about the three that wait');
+        }
+        const w = [];
+        await s.within(P.applyScene(JSON.parse(localStorage.getItem(key)), w), '1357 import');
+        if (!w.some(function (m) { return /^3 effects in this project need a newer version/.test(m); })) bad.push('the same project brought in as a file says ' + JSON.stringify(w));
+      });
+      await open('the version that knows them all, again');
+      if (names() !== all) bad.push('back in the version that knows them the stacks are ' + names());
+      else {
+        const now = stacks();
+        JSON.parse(whole).forEach(function (a, i) { a.forEach(function (g, j) { if (!same(now[i][j], g)) bad.push('back in the version that knows them one is ' + JSON.stringify(now[i][j]).slice(0, 300) + ', not ' + JSON.stringify(g).slice(0, 300)); }); });
+      }
+      if (/fxLater|"later"/.test(JSON.stringify(FM.scene.layers))) bad.push('something still waits: ' + JSON.stringify(FM.scene.layers).match(/.{30}(?:fxLater|"later").{60}/)[0]);
+      if (said().length) bad.push('CONTROL: with nothing waiting it still says ' + said()[0]);
+    }), 50000, '1357 open and save');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1357 what waits is plain, small and few, and a second look at it changes nothing: junk and a giant one are dropped, at most 24 wait, one that is known goes back where it stood while the rest go on waiting (CONTROLS: a setting’s own value wins over one that waited, and a value the setting cannot take is dropped)', { item: '1357' }, function () {
+    const bad = [], is = function (what, got, want) { if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(what + ': ' + JSON.stringify(got) + ', not ' + JSON.stringify(want)); };
+    const clean = function (l) { const a = JSON.parse(JSON.stringify(l)); FM.storage._sanitizeEffects(a); const once = JSON.stringify(a); FM.storage._sanitizeEffects(a); if (JSON.stringify(a) !== once) bad.push('a second look changed ' + once.slice(0, 200) + ' into ' + JSON.stringify(a).slice(0, 200)); return a; };
+    const types = function (l) { return l.effects.map(function (f) { return f.type; }); }, waits = function (l) { return (l.fxLater || []).map(function (w) { return [w.at, w.fx.type]; }); };
+    const a = clean({ effects: [fx1357('blur'), fx1357('vignette')], fxLater: [{ at: 3, fx: fx1357('aurora1357') }, { at: 1, fx: fx1357('glow', { passes: 2 }) }] });
+    const o = clean({ effects: [fx1357('blur'), fx1357('vignette')], fxLater: [{ at: 0, fx: fx1357('aurora1357') }, { at: 2, fx: fx1357('glow') }] });
+    is('one that is back while an earlier one still waits is in its place', [types(o), waits(o)], [['blur', 'glow', 'vignette'], [[0, 'aurora1357']]]);
+    is('the known one is back in its place', types(a), ['blur', 'glow', 'vignette']); is('with its value', a.effects[1].params.passes, 2); is('the other still waits', waits(a), [[3, 'aurora1357']]);
+    const j = clean({ effects: [null, 5, { type: 'two words' }, JSON.parse('{"type": "__proto__"}'), fx1357('big1357', { a: 'x'.repeat(70000) }), fx1357('fine1357'), { type: 'penmask', maskId: 'gone' }], fxLater: [null, 'x', { fx: { type: 7 } }, { at: -1, fx: fx1357('old1357') }, { at: 1.5, fx: fx1357('old1357b') }] });
+    is('junk does not wait', waits(j), [[5, 'fine1357'], [120, 'old1357'], [120, 'old1357b']]); is('nor is it in the stack', j.effects, []);
+    is('a few wait, no more', waits(clean({ effects: Array.from({ length: 60 }, function (_, i) { return fx1357('new1357x' + i); }) })).length, 24);
+    const p = function (f) { return clean({ effects: [Object.assign({ type: 'blur', enabled: true }, f)] }).effects[0]; };
+    const own = p({ params: { radius: 5 }, later: { radius: 9, notyet: 3 } });
+    is('CONTROL: the setting’s own value wins', own.params.radius, 5); is('what it does not know goes on waiting', own.later, { notyet: 3 });
+    const back = p({ params: {}, later: { radius: 9 } });
+    is('a setting it knows again is back', back.params.radius, 9); is('and waits no more', 'later' in back, false);
+    const no = p({ params: {}, later: { radius: 'wide' } });
+    is('CONTROL: a value it cannot take', [no.params, 'later' in no], [{}, false]);
+    is('a name that is none', 'later' in p({ params: JSON.parse('{"__proto__": 1, "a b": 2}') }), false);
+    const lone = clean({ fxLater: [{ at: 0, fx: fx1357('glow') }] }); is('one that waits with no stack beside it', [types(lone), 'fxLater' in lone], [['glow'], false]);
+    const junk = clean({ effects: 'x', fxLater: 7 }); is('neither of them a list', junk, { effects: [] });
+    const cue = { type: 'text', captions: [{ start: 0, end: 1, text: 'a', fxLater: [{ at: 0, fx: fx1357('glow') }] }] }; is('a caption of a track', types(clean(cue).captions[0]), ['glow']);
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1357 a layer’s sound effects and behaviours are left as they are while the script that knows them has not arrived, on an Undo as on a load, and a list that is none goes (CONTROL: with the scripts there one neither knows goes and the others stay)', { item: '1357', budgetMs: 30000 }, function () {
+    const bad = [], san = FM.storage._sanitizeLayers;
+    const A = FM.audioFxRegistry.all()[0].type, B = FM.behaviorRegistry.all()[0].type;
+    const layer = function () { const l = FM.makeLayer('video', { name: 'Kept 1357', start: 0, duration: 2 }); l.audioFx = [FM.audioFxRegistry.makeInstance(A), { type: 'later1357', enabled: true, params: {} }]; l.behaviors = [FM.behaviorRegistry.makeInstance(B), { type: 'later1357', enabled: true, prop: 'x', params: {} }]; return l; };
+    const kinds = function (l) { return [l.audioFx, l.behaviors].map(function (a) { return a ? a.map(function (x) { return x.type; }).join() : 'none'; }).join(' | '); };
+    const there = layer(); san([there]);
+    if (kinds(there) !== A + ' | ' + B) throw new Error('CONTROL: with the scripts there the lists are ' + kinds(there));
+    const l = layer(), was = JSON.stringify([l.audioFx, l.behaviors]), back = [stub1194(FM, 'audioFxRegistry', undefined), stub1194(FM, 'behaviorRegistry', undefined)];
+    try {
+      san([l]);
+      if (JSON.stringify([l.audioFx, l.behaviors]) !== was) bad.push('without the scripts the lists came out as ' + kinds(l));
+      const w = { type: 'video', id: 'w1357', name: 'W', start: 0, duration: 1, audioFx: 'x', behaviors: 7 }; san([w]);
+      if ('audioFx' in w || 'behaviors' in w) bad.push('what is no list was kept');
+    } finally { back.forEach(function (f) { f(); }); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1357 in a copy of a project, a template or a file what waits comes along, and a layer it names is the copy’s own (CONTROL: a text in it that is no layer’s id stays)', { item: '1357' }, function () {
+    const M = FM.makeLayer('shape', { name: 'M' }), S = FM.makeLayer('shape', { name: 'S' }), bad = [];
+    S.effects = [fx1357('matte1357', { source: M.id, faces: { a: M.id }, word: 'hello' }), fx1357('blur', { radius: 2, face1357: M.id }), Object.assign(fx1357(FM.FX_CONTAINER, { strength: 1 }), { effects: [fx1357('matte1357', { source: M.id })] })];
+    const out = FM.storage._reIdLayers([M, S]).layers, m = out[0].id, s = out[1], w = s.fxLater && s.fxLater[0] && s.fxLater[0].fx.params;
+    if (m === M.id) throw new Error('setup: the copy has the same ids');
+    const f = s.effects.filter(function (x) { return x.type === FM.FX_CONTAINER; })[0], kid = f && f.fxLater && f.fxLater[0] && f.fxLater[0].fx.params, b = s.effects.filter(function (x) { return x.type === 'blur'; })[0];
+    if (!w) bad.push('the effect this version does not know did not come along');
+    else if (w.source !== m || !w.faces || w.faces.a !== m) bad.push('it names ' + JSON.stringify([w.source, w.faces]) + ', not the copy’s layer ' + m);
+    if (w && w.word !== 'hello') bad.push('CONTROL: its text is ' + w.word);
+    if (!kid || kid.source !== m) bad.push('inside a filter it names ' + (kid ? kid.source : 'nothing: it did not come along'));
+    if (!b || !b.later || b.later.face1357 !== m) bad.push('a setting of a blur names ' + JSON.stringify(b && b.later));
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1357 an effect no version here knows, put on a layer by a guest of a live session, is in nobody’s stack, waits on both sides alike, and the two copies agree (CONTROL: a blur put on beside it is in both stacks)', { item: '1357', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A')], async function (c) {
+      const g = c.addGuest(), types = function (l) { return (l.effects || []).map(function (f) { return f.type; }).join(); }, waits = function (l) { return (l.fxLater || []).map(function (w) { return w.fx.type; }).join(); };
+      try {
+        g.doc.layers[0].effects = [fx1357('blur', { radius: 4 }, 'fx1357aa'), fx1357('notyet1357', { a: 1 }, 'fx1357bb')];
+        g.G.tick('full'); g.loop.settle(); c.S.tick('full'); g.loop.settle(); g.G.tick('full'); g.loop.settle();
+        const h = FM.scene.layers[0], q = g.doc.layers[0];
+        if (types(h) !== 'blur' || types(q) !== 'blur') throw new Error('CONTROL: the stacks hold ' + types(h) + ' here and ' + types(q) + ' at the guest, not the blur alone');
+        if (waits(h) !== 'notyet1357' || waits(q) !== 'notyet1357') throw new Error('the effect nobody knows waits as ' + (waits(h) || 'nothing') + ' here and ' + (waits(q) || 'nothing') + ' at the guest');
+        if (c.S.hash() !== g.G.hash()) throw new Error('the two copies do not agree');
+      } finally { g.G.stop('left'); }
+    });
+  });
+
+  /* ═══ THE SECOND REVIEW OF THE HUNT BATCH: what it found in #1049, #1017, #1042, #1011 and #1358 ═══ */
+  test('1049 on a full device: a list of templates, elements or fonts that cannot be read, with no room for its copy, still loses none of their files when something is saved over it; and when not even a mark fits, the save is refused and the text stays (CONTROL: with room its whole text is put aside)', { item: '1049', budgetMs: 30000 }, async function () {
+    const F = FM.fonts, bad = [];
+    await hcWithin(safety1004(async function (s) {
+      for (const kind of [['tpl:', 'fm.templates', FM.templates], ['elem:', 'fm.elements', FM.elements], ['font:', 'fm.fonts', F]]) {
+        const key = kind[1], aside = 'fm.unreadable.' + key, lost = kind[0] + 't1049full', real = Storage.prototype.setItem, hurt = '[{"id":"t1049full","name":"' + 'x'.repeat(400);
+        let room = Infinity;
+        const cost = function (k, v) { return v === null ? 0 : k.length + v.length; };
+        const put = function (text, left) { room = Infinity; localStorage.removeItem(aside); localStorage.setItem(key, text); s.records.clear(); s.records.set(lost, { file: 1 }); room = left; };
+        const save = async function (when) {   // any save writes the whole list: taking one out that is not there is the shortest
+          kind[2].list(); await s.within(kind[2].remove('t1049none'), '1049 ' + key + ' ' + when);
+          await s.within(FM.projects.pruneOrphans(), '1049 sweep ' + key + ' ' + when);
+          if (!s.records.has(lost)) bad.push(key + ', ' + when + ': its files were deleted');
+        };
+        const back = stub1194(Storage.prototype, 'setItem', function (k, v) {   // as a full store does it: what needs more than is left is refused, and a shorter text gives room back
+          if (k === key || k === aside) { const need = cost(k, String(v)) - cost(k, this.getItem(k)); if (need > room) throw new DOMException('full', 'QuotaExceededError'); room -= need; }
+          return real.call(this, k, v);
+        });
+        try {
+          put(hurt, Infinity); await save('with room');
+          if (localStorage.getItem(aside) !== hurt) throw new Error('CONTROL: with room the text of ' + key + ' was not put aside whole');
+          put(hurt, 10); await save('full');
+          if (localStorage.getItem(aside) === null) bad.push(key + ', full: nothing says any more that its names were lost');
+          put('x[', 10); await save('with no room even for a mark');
+          if (localStorage.getItem(key) !== 'x[') bad.push(key + ', with no room even for a mark: its text was written over with ' + localStorage.getItem(key));
+        } finally { back(); localStorage.removeItem(aside); localStorage.removeItem(key); s.records.clear(); }
+      }
+    }), 25000, '1049 a full device');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1017 the eye of a row pressed by a click alone, as a screen reader presses it, hides the layer in one undo step and does not choose it, and a second one shows it again (CONTROL: a mouse’s own press, with the click that comes after it, hides it once)', { item: '1017', budgetMs: 30000 }, async function () {
+    const W = t985World({ layerName: 'Alpha 1017e', second: 'Beta 1017e', select: true }), bad = [];
+    const eye = function (id) { const e = document.querySelector('#tl-tracks .th-eye[data-lid="' + id + '"]'); if (!e) throw new Error('setup: no eye on the row'); return e; };
+    const click = function (n) { n.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })); };
+    try {
+      const a = FM.scene.layers.find(function (l) { return l.name === 'Alpha 1017e'; }), b = FM.scene.layers.find(function (l) { return l.name === 'Beta 1017e'; }), n0 = FM.history._commitSeq();
+      click(eye(b.id)); await sleep(60);
+      if (b.visible !== false) bad.push('the click alone left the layer shown');
+      if (FM.scene.selectedId !== a.id) bad.push('it chose the layer');
+      if (FM.history._commitSeq() !== n0 + 1) bad.push('it made ' + (FM.history._commitSeq() - n0) + ' undo steps, not one');
+      FM.selectLayer(a.id); click(eye(b.id)); await sleep(60);
+      if (b.visible === false) bad.push('a second one did not show it again');
+      b.visible = true; FM.refreshAll(); await sleep(60);
+      const e = eye(b.id), o = { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
+      e.dispatchEvent(new PointerEvent('pointerdown', o)); e.dispatchEvent(new PointerEvent('pointerup', Object.assign({}, o, { buttons: 0 })));
+      if (e.isConnected) click(e);   // the press draws the row again, and a browser sends no click for a press on what is gone
+      await sleep(60);
+      if (b.visible !== false) bad.push('CONTROL: a mouse’s press and its click left the layer shown');
+    } finally { await a11yDeadline(t985Restore(W), '1017 eye restore'); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1358 a slider that still glides after a flick, the look off, counts as a step that waits and makes it when asked, once (CONTROLS: at rest nothing waits, and after a glide that ends by itself nothing does)', { item: '1358', budgetMs: 30000 }, async function () {
+    const n = document.createElement('div'), bad = []; let settled = 0, moved = 0, clock = performance.now();
+    n.style.cssText = 'position:fixed;left:0;top:0;width:200px;height:40px';
+    document.body.appendChild(n);
+    const sent = function (name, x, up) { const e = new PointerEvent(name, { bubbles: true, cancelable: true, pointerId: 9, pointerType: 'mouse', isPrimary: true, clientX: x, clientY: 10, button: 0, buttons: up ? 0 : 1 }); Object.defineProperty(e, 'timeStamp', { value: clock }); n.dispatchEvent(e); };
+    const flick = function () { sent('pointerdown', 150); for (let i = 1; i <= 8; i++) { clock += 8; sent('pointermove', 150 - i * 10); } sent('pointerup', 70, true); };
+    try {
+      const G = FM._attachGlide(n, function () { moved++; return true; }, function () { settled++; });
+      if (FM.hasPendingCommit()) throw new Error('CONTROL: something waits before anything was touched');
+      flick();
+      if (settled) throw new Error('setup: the flick did not glide');
+      if (!FM.hasPendingCommit()) bad.push('in the middle of the glide nothing is said to wait');
+      FM.flushPendingCommit();
+      if (settled !== 1 || FM.hasPendingCommit()) bad.push('asked for, the glide made ' + settled + ' steps and ' + (FM.hasPendingCommit() ? 'still waits' : 'waits no more'));
+      const at = moved; await sleep(150);
+      if (moved !== at || settled !== 1) bad.push('after its step was made the glide went on (' + (moved - at) + ' moves, ' + settled + ' steps)');
+      flick(); G.stop(); if (FM.hasPendingCommit()) bad.push('a glide that a new press stopped still waits');
+      const was = settled; flick();
+      for (let i = 0; i < 100 && settled === was; i++) await sleep(100);
+      if (settled !== was + 1) throw new Error('setup: the second glide did not end by itself');
+      if (FM.hasPendingCommit()) bad.push('CONTROL: after a glide that ended by itself something waits');
+    } finally { FM.settleRulers(); n.remove(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1042 the same font coming in by two doors at once is in the list once, with one file, and one whose list cannot be written leaves no file behind (CONTROL: the font that is listed has its file)', { item: '1042', budgetMs: 30000 }, async function () {
+    const F = FM.fonts, realFF = window.FontFace, was = localStorage.getItem('fm.fonts'), bad = []; let back = null;
+    const one = function (family) { return { name: family + '.ttf', family: family, css: family + ', sans-serif', dataURL: 'data:font/ttf;base64,AAAAAAAAAAA=' }; };
+    const mine = function () { return F.list().filter(function (f) { return /^FMF1042/.test(f.family); }); }, files = function () { return FM.storage.listMediaKeys('font:'); };
+    try {
+      window.FontFace = function () { this.load = function () { return Promise.resolve(); }; };
+      document.fonts.add = function () {};
+      const before = await files();
+      const r = await a11yDeadline(Promise.all([F.applyEmbedded({ a: one('FMF1042twice') }), F.applyEmbedded({ b: one('FMF1042twice') })]), '1042 two doors');
+      const now = (await files()).filter(function (k) { return before.indexOf(k) < 0; });
+      if (r.join() !== '0,0') bad.push('the two doors report ' + r.join() + ' fonts that did not go in');
+      if (mine().length !== 1) bad.push('the list holds it ' + mine().length + ' times');
+      if (now.length !== 1) bad.push('it has ' + now.length + ' files');
+      if (mine()[0] && !(await F.getFile(mine()[0].id))) throw new Error('CONTROL: the font that is listed has no file');
+      const real = Storage.prototype.setItem;
+      back = stub1194(Storage.prototype, 'setItem', function (k, v) { if (k === 'fm.fonts') throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); });
+      const failed = await a11yDeadline(F.applyEmbedded({ c: one('FMF1042full') }), '1042 a list that cannot be written'); back(); back = null;
+      const left = (await files()).filter(function (k) { return before.indexOf(k) < 0 && now.indexOf(k) < 0; });
+      if (failed !== 1) bad.push('a font whose list could not be written is reported as ' + failed + ' that did not go in');
+      if (left.length) bad.push('it left ' + left.length + ' files behind');
+    } finally {
+      if (back) back();
+      window.FontFace = realFF; try { delete document.fonts.add; } catch (e) {}
+      for (const f of mine()) await F.remove(f.id);
+      if (was === null) localStorage.removeItem('fm.fonts'); else localStorage.setItem('fm.fonts', was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1011 a sound whose encoder refuses its settings, or that has no channel to read, leaves no encoder open (CONTROL: both failures are told to whoever asked for the sound)', { item: '1011', budgetMs: 60000 }, async function () {
+    if (!window.AudioData || !window.AudioEncoder) throw new Error('setup: this browser has no AudioEncoder');
+    const audio0 = window.AudioEncoder, bad = [], ch = new Float32Array(1024 * 4);
+    for (const where of ['its settings refused', 'no channel']) {
+      const encs = []; let err = '';
+      try {
+        const Enc = open1011.Enc(encs, -1);
+        window.AudioEncoder = class extends Enc { configure() { if (where === 'its settings refused') throw new Error('boom 1011'); super.configure(); } };
+        const buf = { length: ch.length, numberOfChannels: 1, getChannelData: function () { if (where === 'no channel') throw new Error('boom 1011'); return ch; } };
+        try { await a11yDeadline(FM._encodeAudio(function () {}, { audioBuffer: buf, sampleRate: 48000, channels: 1 }), '1011 ' + where); } catch (e) { err = String(e && e.message || e); }
+      } finally { window.AudioEncoder = audio0; }
+      if (err.indexOf('boom 1011') < 0 || !encs.length) throw new Error('CONTROL: with ' + where + ' the sound ended as ' + (err || 'if nothing had happened') + ', ' + encs.length + ' encoders made');
+      const open = encs.filter(function (e) { return e.state !== 'closed'; }).length;
+      if (open) bad.push('with ' + where + ' ' + open + ' of ' + encs.length + ' encoders are left open');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ WHAT A SECOND READING OF THE SAFETY FIXES FOUND (12 Dec): the door beside each one that was closed first. #1102 a font's name in a file, #1106 the
+     other places that walk a stored project's layers, #1296 a removal before an addition, the comments and a loop of parents, #1020 the weight of what
+     waits, #1297 a colour's key with no time, PL1 an effect under its old name on the clipboard and in the Presets card. ═══ */
+  test('1102 · a file’s own font goes in only under a name the app itself makes: one that takes the app’s own typeface, or carries a second name or a style along, changes no letter (CONTROL: a name of the app’s own form goes in)', { item: '1102', budgetMs: 20000 }, async function () {
+    const F = FM.fonts, realFF = window.FontFace, was = localStorage.getItem('fm.fonts'), faces = [];
+    const one = function (family) { return { name: 'sam1102.ttf', family: family, css: family + ', sans-serif', dataURL: 'data:font/ttf;base64,AAAAAAAAAAA=' }; };
+    const mine = function () { return F.list().filter(function (f) { return f && f.name === 'sam1102.ttf'; }); };
+    const bad = ['Inter', 'FMF1102ok, Inter', 'fmf1102low', 'FMF', 'FMF1102-a', 'FMF' + 'a'.repeat(61), 'FMF1102ok;color:red', 'FMF1102nl\n', ''];
+    try {
+      window.FontFace = function (family) { faces.push(family); this.load = function () { return Promise.resolve(); }; };
+      document.fonts.add = function () {};
+      const file = { ok: one('FMF1102ok') };
+      bad.forEach(function (b, i) { file['b' + i] = one(b); });
+      const failed = await a11yDeadline(F.applyEmbedded(file), '1102 the file’s fonts');
+      const listed = mine().map(function (f) { return f.family; }).join(' | ');
+      if (listed.indexOf('FMF1102ok') < 0) throw new Error('CONTROL: a font under a name of the app’s own form did not go in (' + failed + ' refused)');
+      if (faces.join(' | ') !== 'FMF1102ok') throw new Error('the page was given fonts to draw with under these names: ' + faces.join(' | '));
+      if (listed !== 'FMF1102ok') throw new Error('his fonts list now holds ' + listed);
+      if (failed !== bad.length) throw new Error(failed + ' of the ' + bad.length + ' other names were counted as not gone in, so the file does not say that its text looks different here');
+    } finally {
+      window.FontFace = realFF; try { delete document.fonts.add; } catch (e) {}
+      for (const f of mine()) await F.remove(f.id);
+      if (was === null) localStorage.removeItem('fm.fonts'); else localStorage.setItem('fm.fonts', was);
+    }
+  });
+
+  /* an honest list of N blurs on one layer, a guest of it, and the uids its two copies hold */
+  function list1296(n) {
+    const lid = 'l_1296a', name = function (i) { return 'fx1296' + ('00' + i).slice(-3); }, D0 = doc1296();
+    D0.layers[0].effects = Array.from({ length: n }, function (_, i) { return blur1296(name(i)); });
+    const g = guest1296(D0), at = ['L', lid, 'effects'];
+    const uids = function (tree) { return g.D.valueAt(tree, at).map(function (e) { return e.uid.slice(-3); }); };
+    return { g: g, at: at, name: name, seg: function (i) { return '#u:' + name(i); }, base: function () { return uids(g.G.base); }, live: function () { return uids(g.live); },
+      add: function (i, after) { return { o: 'ai', p: at, k: '#u:' + name(i), a: after == null ? null : '#u:' + name(after), v: blur1296(name(i)) }; },
+      send: function (ops, fix) { g.G.onMessage('ctl', { t: 'b', seq: g.G.bs + 1, by: 'o', ops: ops, fix: fix || [] }, null); } };
+  }
+
+  test('1296 · somebody takes one entry out of a full list and puts another in, in one message: the guest has the new one too, at its place (CONTROL: with nothing taken out the list stays as long as it was)', { item: '1296', budgetMs: 30000 }, function () {
+    const w = list1296(120);
+    try {
+      w.send([{ o: 'ar', p: w.at.concat(w.seg(5)) }, w.add(900, 119)]);
+      [['base', w.base()], ['screen', w.live()]].forEach(function (t) {
+        const l = t[1];
+        if (l.indexOf('900') < 0) throw new Error('the entry that was put in is missing from the guest ' + t[0] + ', which holds ' + l.length + ' of 120');
+        if (l.length !== 120 || l[119] !== '900' || l.indexOf('005') >= 0) throw new Error('the guest ' + t[0] + ' holds ' + l.length + ' entries, the last of them ' + l[l.length - 1] + (l.indexOf('005') >= 0 ? ', and the one that was taken out' : ''));
+      });
+      if (w.g.G.stats.refusedIn || w.g.G.stats.shedIn) throw new Error((w.g.G.stats.refusedIn || 0) + ' of two honest changes were refused and ' + (w.g.G.stats.shedIn || 0) + ' entries dropped');
+      w.send([w.add(901, 900)]);
+      if (w.base().length !== 120 || w.live().length !== 120) throw new Error('CONTROL: one more entry at the end of the full list left ' + w.base().length + ' in base and ' + w.live().length + ' on screen');
+    } finally { try { w.g.G.stop('left'); } catch (e) {} }
+  });
+
+  test('1296 · the last entry of a full list is moved to the front and another is put before it, in one message: the guest loses the same entry the owner’s device loses (CONTROL: the two copies on the guest agree)', { item: '1296', budgetMs: 30000 }, function () {
+    const w = list1296(120);
+    try {
+      /* on the owner's device: 119, 000 … 118, then 900 in front of them is one too many, and the last, 118, goes; its answer says so */
+      w.send([{ o: 'am', p: w.at.concat(w.seg(119)), a: null }, w.add(900, null)], [{ o: 'ar', p: w.at.concat(w.seg(118)) }]);
+      if (w.base().join() !== w.live().join()) throw new Error('CONTROL: the guest base and its screen hold other entries');
+      const l = w.live();
+      if (l.length !== 120 || l[0] !== '900' || l[1] !== '119' || l[119] !== '117') throw new Error('the owner holds 900, 119, 000 to 117; the guest holds ' + l.length + ' entries, from ' + l.slice(0, 3).join(', ') + ' to ' + l[l.length - 1]);
+    } finally { try { w.g.G.stop('left'); } catch (e) {} }
+  });
+
+  test('1296 · a message that would make two layers each other’s parent leaves no loop on a guest, in base and on screen alike, and one that passes through a loop on its way to a right end is taken whole (CONTROL: one honest parent lands)', { item: '1296', budgetMs: 30000 }, function () {
+    const mk = function (id) { const l = FM.makeLayer('shape', { name: id, start: 0, duration: 3 }); l.id = id; return l; };
+    const D0 = { project: { width: 320, height: 240, fps: 30, duration: 3, background: '#000000' }, layers: [mk('l_1296a'), mk('l_1296b')] };
+    const par = function (id, v) { return { o: 's', p: ['L', id, 'parent'], v: v }; };
+    const read = function (t) { return t.layers.map(function (l) { return l.name.slice(-1) + '>' + (l.parent ? l.parent.slice(-1) : '-'); }).join(' '); };
+    const looped = function (t) { return t.layers.some(function (l) { let n = 0, c = l; while (c && c.parent && n < 9) { c = t.layers.filter(function (x) { return x.id === c.parent; })[0]; n++; } return n >= 9; }); };
+    const g = guest1296(D0);
+    try {
+      ROUTES1296.batch(g.G, [par('l_1296a', 'l_1296b')]);
+      if (read(g.live) !== 'a>b b>-' || read(g.G.base) !== 'a>b b>-') throw new Error('CONTROL: an honest parent came in as ' + read(g.live) + ' on screen and ' + read(g.G.base) + ' in base');
+      ROUTES1296.batch(g.G, [par('l_1296b', 'l_1296a'), par('l_1296a', null)]);
+      if (read(g.live) !== 'a>- b>a' || read(g.G.base) !== 'a>- b>a') throw new Error('the two layers changed places, parent and child, and the guest has ' + read(g.live) + ' on screen and ' + read(g.G.base) + ' in base, not a>- b>a');
+      Object.keys(ROUTES1296).forEach(function (route) {
+        ROUTES1296[route](g.G, [par('l_1296b', 'l_1296a'), par('l_1296a', 'l_1296b')]);
+        [['base', g.G.base], ['screen', g.live]].forEach(function (t) { if (looped(t[1])) throw new Error('through a ' + route + ', two layers are each other’s parent on the guest ' + t[0] + ': ' + read(t[1])); });
+        if (!same1296(g)) throw new Error('through a ' + route + ', the guest base and screen differ after it (' + read(g.G.base) + ' and ' + read(g.live) + '), so its next look sends a change nobody made');
+      });
+    } finally { try { g.G.stop('left'); } catch (e) {} }
+  });
+
+  test('1296 · the comments a project brings along are put in the shape the app reads: what is no comment goes, a list and a text without end are cut, and a list as the app writes it comes through untouched (CONTROL: a field this version does not know stays)', { item: '1296', budgetMs: 30000 }, function () {
+    const clean = function (list) { const p = { width: 320, height: 240, fps: 30, duration: 3, background: '#000000', comments: list }; FM.storage._clampProjectDims(p); return p.comments; };
+    const sam = { mid: 'm3', name: 'Sam', color: '#ff6b6b' }, reply = function (i) { return { id: 'r_' + i, by: sam, at: 1700000000000 + i, text: 'reply ' + i }; };
+    const honest = [{ id: 'c_1', by: { mid: 'o', name: 'You', color: '#8a8f98' }, at: 1700000000000, text: 'Logo lands on the cut', replies: [reply(1), reply(2)], t: 1.5, lid: 'l_1296a', ls: 0.5 },
+      { id: 'c_2', by: sam, at: 1700000000001, text: 'x'.repeat(2000), replies: [], resolved: false }, { id: 'c_3', by: sam, at: 1700000000002, text: 'done', resolved: true, mood: 'happy', rank: 2 },
+      { id: 'c_4', by: sam, at: 1700000000003, text: 'on the part pulled out before its first frame', t: 1, lid: 'l_1296a', lo: -1 }];
+    const was = JSON.stringify(honest);
+    if (JSON.stringify(clean(honest)) !== was) throw new Error('CONTROL: comments as the app writes them, one with two fields it does not know, were changed');
+    const many = Array.from({ length: 1500 }, function (_, i) { return { id: 'c_' + i, by: sam, at: 1, text: 'a', replies: [] }; });
+    let l = clean(many);
+    if (l.length !== 1000 || l[999].id !== 'c_999') throw new Error('a list of 1500 comments came in as ' + l.length);
+    l = clean([null, 'word', [], 7, {}, { id: 'a b' }, { id: 'x'.repeat(65) }, { id: 'constructor' }, { id: 'c_ok', text: 'real' }]);
+    if (l.length !== 1 || l[0].id !== 'c_ok') throw new Error('of nine entries with one comment among them, ' + l.length + ' came in');
+    l = clean([{ id: 'c_1', text: 'y'.repeat(50000), by: { mid: 'm1', name: 'N'.repeat(5000) }, at: 'soon', t: 'x', lid: 'no id', ls: -4, lo: 1e9, resolved: 'false', more: { deep: [1] }, long: 'z'.repeat(5000),
+      replies: Array.from({ length: 700 }, function (_, i) { return Object.assign(reply(i), { replies: [1], text: i ? 'r' : { no: 1 } }); }) }]);
+    const c = l[0], left = Object.keys(c).sort().join();
+    if (c.text.length !== 2000) throw new Error('a text of 50 000 characters came in with ' + c.text.length);
+    if (left !== 'id,replies,text') throw new Error('a comment whose other fields hold what they cannot came in with ' + left);
+    if (c.replies.length !== 400 || c.replies[0].text !== '' || c.replies.some(function (r) { return 'replies' in r; })) throw new Error('700 replies came in as ' + c.replies.length + ', the first one saying ' + String(c.replies[0].text));
+    if (clean('word') !== undefined) throw new Error('a word where the comments belong was kept');
+    if (clean([{ id: 'c_1', text: 'a', replies: 'word' }])[0].replies.length !== 0) throw new Error('a word where the replies belong was kept');
+    /* …and the same by a live session: a comment the host sends is taken as it is kept here, and one past the count sends the last one out */
+    const D0 = doc1296(); D0.project.comments = many.slice(0, 1000);
+    const g = guest1296(D0);
+    try {
+      ROUTES1296.batch(g.G, [{ o: 'ai', p: ['P', 'comments'], k: '#i:c_new', a: null, v: { id: 'c_new', by: sam, at: 1, text: 'z'.repeat(3000), replies: [] } }]);
+      [['base', g.G.base], ['screen', g.live]].forEach(function (t) {
+        const cs = t[1].project.comments;
+        if (cs[0].id !== 'c_new' || cs[0].text.length !== 2000) throw new Error('on the guest ' + t[0] + ' the new comment is ' + cs[0].id + ' with ' + cs[0].text.length + ' characters');
+        if (cs.length !== 1000) throw new Error('the guest ' + t[0] + ' holds ' + cs.length + ' comments');
+      });
+    } finally { try { g.G.stop('left'); } catch (e) {} }
+  });
+
+  test('1296 · the comments card opens at a comment whose id would end the rule that looks for it (CONTROL: at an ordinary one it opens the same way)', { item: '1296', budgetMs: 60000 }, async function () {
+    need921S7('comments');
+    await withLabs921(async function () {
+      await withCollab921([layer921('A', { duration: 6 })], async function (ctx) {
+        const odd = 'c"1] , [x', CM = ctx.C.comments;
+        FM.scene.project.comments = [{ id: 'c_1', by: { mid: 'o', name: 'Sam', color: '#ff6b6b' }, at: 1, text: 'first', replies: [], t: 1 }, { id: odd, by: { mid: 'o', name: 'Sam', color: '#ff6b6b' }, at: 2, text: 'second', replies: [], t: 2 }];
+        try {
+          [['c_1', 'first', 'CONTROL: '], [odd, 'second', '']].forEach(function (r) {
+            let why = '';
+            try { CM.open({ at: r[0] }); } catch (e) { why = e && e.message; }
+            const on = Array.from(document.querySelectorAll('#collab-comments .cc-focus'));
+            if (why) throw new Error(r[2] + 'opening the card at the comment ' + r[1] + ' threw: ' + why);
+            if (on.length !== 1 || on[0].textContent.indexOf(r[1]) < 0) throw new Error(r[2] + 'the card opened at the comment ' + r[1] + ' shows ' + on.length + ' comments as the one');
+            CM.close();
+          });
+        } finally { CM.close(); delete FM.scene.project.comments; }
+      });
+    });
+  });
+
+  test('1020 · a message padded out in keys the document never holds weighs what it weighs: a frozen guest does not keep five of them, the host refuses one over its limit (CONTROL: the same messages without the padding are held, and the same change is taken)', { item: '1020', budgetMs: 120000 }, async function () {
+    const C = need921('the weight of a message'), V = C.Host.validOp, over = C.LIMITS.OP_VALUE_BYTES, pad = function (n) { return Array.from({ length: Math.ceil(n / 100000) }, function () { return 'y'.repeat(100000); }); };
+    const op = function (v) { return { o: 'ai', p: ['P', 'notes'], k: '#i:n_1', a: null, v: Object.assign({ id: 'n_1', text: 'a note' }, v) }; };
+    if (V(op({}))) throw new Error('CONTROL: an ordinary note was refused: ' + V(op({})));
+    if (!V(op({ _pad: pad(over + 200000) }))) throw new Error('the host took a note that came with ' + over + ' characters of padding');
+    await memoryDeadline1019(withFakeNet921(async function () {
+      await withCollab921([layer921('A'), layer921('B')], async function (c) {
+        const g = c.addGuest(), frozen = Object.getOwnPropertyDescriptor(g.A, 'frozen'); let freeze = false;
+        const tell = function (n, make) { for (let i = 0; i < n; i++) g.G.onMessage('ctl', make(i)); };
+        try {
+          g.A.frozen = function () { return freeze; }; freeze = true;
+          tell(5, function (i) { return { t: 'hash', seq: i, h: 'x' }; });
+          if (g.G._queued() !== 5) throw new Error('CONTROL: of five ordinary messages the frozen guest holds ' + g.G._queued());
+          tell(1, function () { return { t: 'settings', _pad: 'y'.repeat(100000) }; });
+          if (g.G._queued() !== 5) throw new Error('a word padded to 100 000 characters is held while the guest is frozen');
+          const part = pad(C.LIMITS.HELD_BYTES / 3);
+          tell(5, function (i) { return { t: 'hash', seq: 10 + i, h: 'x', _pad: part }; });
+          if (g.G._queued() > 5) throw new Error('the frozen guest holds ' + (g.G._queued() - 5) + ' messages of ' + Math.round(C.LIMITS.HELD_BYTES / 3) + ' characters each, past its limit of ' + C.LIMITS.HELD_BYTES + ' for all of them');
+          freeze = false; g.G.tick('full'); g.loop.settle();
+          if (g.G._queued() || g.G.hash() !== c.S.hash()) throw new Error('CONTROL: after the freeze ' + g.G._queued() + ' messages are held, or the two copies differ');
+        } finally {
+          if (frozen) Object.defineProperty(g.A, 'frozen', frozen); else delete g.A.frozen;
+          g.G.stop('left');
+        }
+      });
+    }));
+  });
+
+  test('1297 · a fill that changes over time and has keys without a time keeps the ones that have one, and with none left it is no fill at all, not an empty thing that is no colour (CONTROL: two right keys stay as they are)', { item: '1297', budgetMs: 20000 }, function () {
+    const fill = function (kf) { const l = FM.makeLayer('shape', { name: 'Shape 1297', start: 0, duration: 2 }); l.fill = { kf: kf }; FM.storage._sanitizeLayers([l]); return l; };
+    const a = { t: 0, v: '#ff0000', e: 'linear' }, b = { t: 1, v: '#00ff00', e: 'linear' };
+    const right = fill([a, b]);
+    if (!right.fill || !right.fill.kf || right.fill.kf.length !== 2) throw new Error('CONTROL: two right keys came in as ' + JSON.stringify(right.fill));
+    const some = fill([{ v: '#0000ff' }, a, { t: 'x', v: '#0000ff' }, b]);
+    if (!some.fill || !some.fill.kf || some.fill.kf.map(function (k) { return k.t + k.v; }).join() !== '0#ff0000,1#00ff00') throw new Error('two right keys among four came in as ' + JSON.stringify(some.fill));
+    const none = fill([{ v: '#0000ff' }, { t: 'x', v: '#0000ff' }]);
+    if ('fill' in none) throw new Error('a fill with no key that has a time came in as ' + JSON.stringify(none.fill) + ', which is neither a colour nor a change of one');
+  });
+
+  test('1106 · a stored project with an empty entry among its layers is packed, saved as a file, copied and, as a draft, thrown away with its real ones (CONTROL: the project is on the device and has two)', { item: '1106', budgetMs: 60000 }, async function () {
+    await hcWithin(safety1004(async function (s) {
+      const id = 'test1106pack', plain = function (o) { return JSON.parse(JSON.stringify(o, FM.jsonReplacer)); }, bad = [];
+      const mk = function (name, lid) { const l = plain(FM.makeLayer('shape', { name: name, shape: 'rect', x: 60, y: 60, shapeW: 40, shapeH: 40, fill: '#c05030', start: 0, duration: 2 })); l.id = lid; return l; };
+      const put = function (pid) { localStorage.setItem('fm.proj.' + pid, JSON.stringify(scene([mk('One', 'lay1106p1'), null, 'junk', [], mk('Two', 'lay1106p2')]))); };
+      const names = function (ls) { return (ls || []).map(function (l) { return l && l.name; }).join(', '); };
+      const tryIt = async function (what, fn) { try { const said = await s.within(fn(), '1106 ' + what); if (said) bad.push(what + ': ' + said); } catch (e) { bad.push(what + ' failed: ' + (e && e.message)); } };
+      localStorage.setItem('fm.projects', JSON.stringify([{ id: id, name: 'Sam 1106' }])); put(id);
+      if (JSON.parse(localStorage.getItem('fm.proj.' + id)).layers.filter(function (l) { return l && l.name; }).length !== 2) throw new Error('CONTROL: the stored project does not hold its two layers');
+      await tryIt('packing it', async function () { const got = await FM._packFromProject(id, true), n = names(got && got.pack && got.pack.layers); return n === 'One, Two' ? '' : 'the pack holds ' + n; });
+      const files = hunt2dCatchDownloads();
+      try {
+        await tryIt('saving it as a file', async function () {
+          if (await FM.storage.exportProjectFile(id) !== true || !files.files.length) return 'no file was handed over';
+          const n = names(JSON.parse(await files.files[0].blob.text()).layers);
+          return n === 'One, Two' ? '' : 'the file holds ' + n;
+        });
+      } finally { files.stop(); }
+      await tryIt('copying it', async function () {
+        if (await FM.projects.duplicate(id) !== true) return 'it was not copied';
+        const copy = FM.projects.list().filter(function (p) { return p.id !== id; })[0], n = names(copy && JSON.parse(localStorage.getItem('fm.proj.' + copy.id)).layers);
+        return n === 'One, Two' ? '' : 'the copy holds ' + n;
+      });
+      ['lay1106p1', 'lay1106p2'].forEach(function (k) { s.records.set(k, { name: k }); });
+      await tryIt('throwing the draft away', async function () {
+        await FM.projects.discardDraft(id);
+        const left = ['lay1106p1', 'lay1106p2'].filter(function (k) { return s.deleted.indexOf(k) < 0; });
+        return left.length ? left.length + ' of its 2 files stayed on the device' : '';
+      });
+      if (bad.length) throw new Error(bad.join(' · '));
+    }), 50000, '1106 pack');
+  });
+
+  test('PL1 an effect copied, saved as a preset or waiting under a name it no longer has comes back under its new one, and a stored preset goes on the layer checked, not as it stands (CONTROL: a name no version had stays out)', { item: 'PL1', budgetMs: 60000 }, async function () {
+    const A = FM.fxAliases, hadT = Object.assign(Object.create(null), A.types), hadP = Object.assign(Object.create(null), A.params), layers0 = FM.scene.layers.slice(), time0 = FM.time;
+    const keep = ['fm.fxclip', 'fm.fxpresets'].map(function (k) { return [k, localStorage.getItem(k)]; }), one = function (type, params) { return { type: type, enabled: true, params: params }; };
+    const frame = function () { return sleep(150); }, row = function (nm) { return Array.from(document.querySelectorAll('.insp-preset-row')).filter(function (r) { const b = r.querySelector('.fxp-name'); return b && b.textContent === nm; })[0]; };
+    try {
+      A.params.blur = { size: 'radius' }; A.types.softener = 'blur';
+      localStorage.setItem('fm.fxclip', JSON.stringify([one('softener', { size: 12 }), one('neverexisted', {})]));
+      const got = FM.fxClipboard.read();
+      if (got.length !== 1 || got[0].type !== 'blur' || got[0].params.radius !== 12) throw new Error('an effect copied under its old name is pasted as ' + JSON.stringify(got));
+      /* a setting that waited (#1357) under a name that has changed since */
+      const h = { effects: [Object.assign(one('blur', {}), { later: { size: 9 } })] };
+      FM.storage._sanitizeEffects(h);
+      if (h.effects[0].params.radius !== 9 || h.effects[0].later) throw new Error('a setting that waited under its old name is ' + JSON.stringify(h.effects[0]));
+      /* the Presets card */
+      FM.fxPresets._write([{ name: 'Sam old', effects: [one('softener', { size: 14 })] }, { name: 'Sam odd', effects: [one('blur', { radius: 'lots', more: { deep: 1 } })] }, { name: 'Sam none', effects: [one('neverexisted', {})] }]);
+      const L = FM.makeLayer('shape', { shape: 'rect', x: 200, y: 200, shapeW: 200, shapeH: 200, fill: '#4af' }); L.start = 0; L.duration = 4;
+      await offHome1106(async function () {
+        FM.scene.layers.push(L); FM.selectLayer(L.id); FM.time = 1; FM.inspector.openCategory('presets'); FM.inspector.refresh(); await frame();
+        const none = row('Sam none');
+        if (!none || !none.classList.contains('broken')) throw new Error('CONTROL: a preset of an effect no version had is ' + (none ? 'offered' : 'not on the card'));
+        const tap = async function (nm) { const r = row(nm), b = r && (r.querySelector('.fxp-name') || r); if (!r || r.classList.contains('broken')) throw new Error('the preset ' + nm + ' is ' + (r ? 'called broken' : 'not on the card')); b.click(); await frame(); return L.effects[0]; };
+        const old = await tap('Sam old');
+        if (!old || old.type !== 'blur' || old.params.radius !== 14) throw new Error('a preset saved under the old name put ' + JSON.stringify(old) + ' on the layer');
+        const odd = await tap('Sam odd');
+        if (!odd || odd.type !== 'blur' || typeof odd.params.radius === 'string' || 'more' in odd.params) throw new Error('a stored preset with a word for its radius went on the layer as ' + JSON.stringify(odd));
+      });
+    } finally {
+      A.types = hadT; A.params = hadP; keep.forEach(function (k) { if (k[1] === null) localStorage.removeItem(k[0]); else localStorage.setItem(k[0], k[1]); });
+      FM.scene.layers.length = 0; Array.prototype.push.apply(FM.scene.layers, layers0); FM.selectLayer(null); FM.time = time0; FM.refreshAll();
+    }
+  });
+  /* ═══ WHAT A THIRD READING OF THE SAFETY FIXES FOUND (13 Dec): the host's own door refused the long fill picture the guest's let in, an entry
+     named by another kind of key, a loop of parents that waited under a finger or came back with a guest's own, a layer handed back over a copy
+     of the room, a font's name without end, a font under a key of another shape, a gradient's first colour, and what only counts as the number 0. ═══ */
+  test('1296 · a fill picture as long as the app makes one goes through a live session, from the owner and from a guest, on a layer that is there and inside a new one, and stays on the screen it was put on (CONTROL: a name of 300 000 characters is not taken)', { item: '1296', budgetMs: 90000 }, async function () {
+    /* stills of noise, so their JPEG is as long as a photo's */
+    const cv = document.createElement('canvas'); cv.width = cv.height = 560;
+    const cx = cv.getContext('2d'), im = cx.createImageData(560, 560), bad = [];
+    const pics = [1, 2, 3, 4].map(function (seed) {
+      let s = seed;
+      for (let i = 0; i < im.data.length; i++) { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; im.data[i] = (i & 3) === 3 ? 255 : (s >> 16) & 255; }
+      cx.putImageData(im, 0, 0);
+      return cv.toDataURL('image/jpeg', 0.85);
+    });
+    await withCollab921([layer921('A'), layer921('B')], async function (c) {
+      const lim = c.C.LIMITS, g = c.addGuest({ name: 'Sam' }), A = c.ids[0], B = c.ids[1];
+      if (!pics.every(function (p) { return p.length > lim.STRING_LEAF && p.length < lim.OP_VALUE_BYTES; })) throw new Error('setup: the four pictures are ' + pics.map(function (p) { return p.length; }).join(', ') + ' characters, and each should be over the ' + lim.STRING_LEAF + ' a text may have');
+      const hear = function (where, layers, id, pic, what) {
+        const l = layers.filter(function (x) { return x.id === id; })[0];
+        if (!l) bad.push(what + ': ' + where + ' has no such layer');
+        else if (l.fillImage !== pic) bad.push(what + ': on ' + where + ' the layer has ' + (l.fillImage == null ? 'no picture' : 'another picture'));
+      };
+      const both = function (id, pic, what) { hear('the owner’s screen', FM.scene.layers, id, pic, what); hear('the guest’s screen', g.doc.layers, id, pic, what); };
+      const owner = function () { FM.history.commit(); g.loop.settle(); }, guest = function () { g.G.beforeSnap(); g.G.afterCommit(); g.loop.settle(); };
+      FM.scene.layers.filter(function (l) { return l.id === A; })[0].fillImage = pics[0]; owner();
+      both(A, pics[0], 'a picture the owner put on a layer');
+      FM.scene.layers.push(layer921('C', { id: 'a1296_own', fillMode: 'media', fillImage: pics[1] })); owner();
+      both('a1296_own', pics[1], 'a new layer of the owner’s with a picture');
+      g.doc.layers.filter(function (l) { return l.id === B; })[0].fillImage = pics[2]; guest();
+      both(B, pics[2], 'a picture the guest put on a layer');
+      g.doc.layers.push(layer921('D', { id: 'a1296_sam', fillMode: 'media', fillImage: pics[3] })); guest();
+      both('a1296_sam', pics[3], 'a new layer of the guest’s with a picture');
+      g.doc.layers.filter(function (l) { return l.id === B; })[0].name = 'n'.repeat(300000); guest();
+      const named = FM.scene.layers.filter(function (l) { return l.id === B; })[0].name;
+      if (named.length > 100) throw new Error('CONTROL: the owner took a name of ' + named.length + ' characters from the guest, so any long text goes through');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1296 · a host that names a note by another kind of key than the list is kept by is not followed: the note goes into no list, a full one does not grow on a guest, and the text of one there stays; and where the last note of a full list has no name, or one no change can carry, the new one stays out (CONTROL: one named by its own kind goes into a list with room, and into a full one in the last one’s place, and its text can be changed)', { item: '1296', budgetMs: 30000 }, function () {
+    const at = ['P', 'notes'], bad = [], name = function (i) { return 'n1296' + ('00' + i).slice(-3); };
+    const put = function (i, kind) { return { o: 'ai', p: at, k: (kind === 'uid' ? '#u:x' : '#i:') + name(i), a: null, v: { id: name(i), text: 'note ' + i } }; };
+    const on = function (n, ops, over) {
+      const D0 = doc1296();
+      D0.project.notes = Array.from({ length: n }, function (_, i) { return { id: name(i), text: 'note ' + i }; });
+      const g = guest1296(D0);
+      try {
+        if (over) { over(g.G.base.project.notes); over(g.live.project.notes); }
+        ops.forEach(function (o) { ROUTES1296.batch(g.G, o); });
+        return [g.G.base, g.live].map(function (t) { const l = t.project.notes; return l.length + ' from ' + (l[0].id || 'none') + ' to ' + (l[l.length - 1].id || 'none'); });
+      } finally { try { g.G.stop('left'); } catch (e) {} }
+    };
+    const want = function (what, got, right, control) {
+      ['base', 'screen'].forEach(function (w, i) { if (got[i] !== right) { const said = what + ': the guest ' + w + ' has ' + got[i] + ', not ' + right; if (control) throw new Error('CONTROL: ' + said); bad.push(said); } });
+    };
+    want('one note into a list of three', on(3, [[put(900, 'id')]]), '4 from n1296900 to n1296002', true);
+    want('one note into a full list', on(500, [[put(900, 'id')]]), '500 from n1296900 to n1296498', true);
+    want('one note named by a uid into a list of three', on(3, [[put(900, 'uid')]]), '3 from n1296000 to n1296002');
+    want('three notes named by a uid, which the next change takes away again, into a full list', on(500, [900, 901, 902].map(function (i) { return [put(i, 'uid'), { o: 'd', p: at.concat('#i:' + name(i), 'uid') }]; })), '500 from n1296000 to n1296499');
+    want('a note into a full list whose last one has no name', on(500, [[put(950, 'id')]], function (l) { delete l[499].id; }), '500 from n1296000 to none');
+    want('a note into a full list whose last one has a name no change can carry', on(500, [[put(950, 'id')], [put(951, 'id')]], function (l) { l[499].id = 'n 1296499'; }), '500 from n1296000 to n 1296499');
+    ['#i:' + name(1), '#u:x1'].forEach(function (seg, odd) {
+      const D0 = doc1296(); D0.project.notes = [0, 1, 2].map(function (i) { return { id: name(i), text: 'note ' + i }; });
+      const g = guest1296(D0);
+      try {
+        g.G.base.project.notes[1].uid = 'x1'; g.live.project.notes[1].uid = 'x1';
+        ROUTES1296.batch(g.G, [{ o: 's', p: at.concat(seg, 'text'), v: 'changed' }]);
+        [['base', g.G.base], ['screen', g.live]].forEach(function (t) {
+          const said = t[1].project.notes[1].text;
+          if (!odd && said !== 'changed') throw new Error('CONTROL: a note named by its own kind of key kept its text in the guest ' + t[0] + ': ' + said);
+          if (odd && said !== 'note 1') bad.push('a note named by a uid had its text changed in the guest ' + t[0]);
+        });
+      } finally { try { g.G.stop('left'); } catch (e) {} }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* two layers each other's parent: every walk up from one of them goes round */
+  function loop1296(t) { return t.layers.some(function (l) { let n = 0, c = l; while (c && c.parent && n < 9) { const up = c.parent; c = t.layers.filter(function (x) { return x.id === up; })[0]; n++; } return n >= 9; }); }
+  test('1296 · a parent that waited while a finger held its layer makes no loop when the finger lets go, in base and on screen alike (CONTROL: a waiting parent that closes none lands on both)', { item: '1296', budgetMs: 60000 }, async function () {
+    for (const closes of [false, true]) {
+      await withCollab921([layer921('A'), layer921('B'), layer921('C')], async function (c) {
+        const g = c.addGuest({ name: 'Sam' }), A = c.ids[0], B = c.ids[1], L = g.doc.layers, P = c.P;
+        const par = function (id, v) { return { o: 's', p: ['L', id, 'parent'], v: v }; }, up = function (t, id) { return t.layers.filter(function (l) { return l.id === id; })[0].parent || null; };
+        g.A._busyHands = true;                                                                   // Sam drags A to the end of the list and holds on
+        L.push(L.splice(L.findIndex(function (l) { return l.id === A; }), 1)[0]);
+        g.G.tick('full');
+        g.G.onMessage('ctl', { t: 'b', seq: g.G.bs + 1, by: 'o', ops: (closes ? [par(B, A)] : []).concat([par(A, B)]), fix: [] }, null);
+        if (g.G.stats.deferredN !== 1 || up(g.doc, A) !== null) throw new Error('setup: the parent of the layer under the finger did not wait (' + g.G.stats.deferredN + ' waiting, its parent on screen ' + up(g.doc, A) + ')');
+        g.A._busyHands = false; g.G.tick('full');                                                // …and lets go
+        if (!closes) { if (up(g.doc, A) !== B || up(g.G.base, A) !== B) throw new Error('CONTROL: with no loop in it the waiting parent did not land'); return; }
+        [['in base', g.G.base], ['on the screen', g.doc]].forEach(function (t) { if (loop1296(t[1])) throw new Error('the finger let go, and ' + t[0] + ' of the guest A and B are each other’s parent'); });
+        if (P.canon(g.G.base.layers) !== P.canon(g.doc.layers)) throw new Error('after it the guest’s base and screen differ, so its next look sends a change nobody made');
+      });
+    }
+  });
+
+  test('1296 · a parent a guest set while away and one the owner set meanwhile make no loop when the room sends a whole copy, in base and on screen alike (CONTROL: with none of the owner’s the guest’s own parent is still there)', { item: '1296', budgetMs: 60000 }, async function () {
+    for (const closes of [false, true]) {
+      await withCollab921([layer921('A'), layer921('B')], async function (c) {
+        const g = c.addGuest({ name: 'Sam' }), A = c.ids[0], B = c.ids[1], P = c.P, get = function (t, id) { return t.layers.filter(function (l) { return l.id === id; })[0]; };
+        g.G.setOnline(false);
+        get(g.doc, B).parent = A; g.G.beforeSnap(); g.G.afterCommit();
+        if (!g.G._outstanding().length) throw new Error('setup: the guest’s own parent is not waiting to be sent');
+        const room = jclone921({ project: c.S.base.project, layers: c.S.base.layers });
+        if (closes) get(room, A).parent = B;
+        g.G.onMessage('ctl', { t: 'snap', epoch: g.G.epoch, seq: g.G.bs + 1, D: room }, null);
+        if (!closes) { if (get(g.doc, B).parent !== A || get(g.G.base, B).parent !== A) throw new Error('CONTROL: the guest’s own parent went with the room’s copy'); return; }
+        [['in base', g.G.base], ['on the screen', g.doc]].forEach(function (t) { if (loop1296(t[1])) throw new Error('after the room’s copy, ' + t[0] + ' of the guest A and B are each other’s parent'); });
+        if (P.canon(g.G.base.layers) !== P.canon(g.doc.layers)) throw new Error('after it the guest’s base and screen differ, so its next look sends a change nobody made');
+      });
+    }
+  });
+
+  test('1109 · a guest who reloads does not hand back a layer the owner has deleted when the room answers with a whole copy of itself either, and still sends a layer of their own (CONTROL: that layer, and one nobody removed, are on the owner’s side once, and the room did answer with a copy)', { item: '1109', budgetMs: 90000 }, async function () {
+    let pid = null;
+    await withCollab921([layer921('A')], async function (c) {
+      const C = c.C, g = c.addGuest({ name: 'Sam' }), clone = jclone921, has = function (id) { return function (l) { return l.id === id; }; }, bad = [];
+      let had = [];
+      g.A.saveRoomIds = function (ids) { had = ids; };
+      const stored = { epoch: 'e1109_before', seq: g.G.bs, cid: g.G.cid, D: clone({ project: g.G.base.project, layers: g.G.base.layers }) };   // what the phone had stored, from before the owner's own reload
+      const own = function () { FM.history.commit(); g.loop.settle(); }, drop = function (id) { FM.scene.layers.splice(FM.scene.layers.findIndex(has(id)), 1); };
+      FM.scene.layers.push(layer921('Y', { id: 'a1109_Y2' }), layer921('Z', { id: 'a1109_Z2' }), layer921('W', { id: 'a1109_W2' })); own();
+      if (!['Y2', 'Z2', 'W2'].every(function (n) { return g.doc.layers.some(has('a1109_' + n)); })) throw new Error('setup: the owner’s three new layers never reached the guest');
+      drop('a1109_W2'); own();
+      if (had.join() !== 'a1109_Y2,a1109_Z2,a1109_W2') bad.push('the guest remembers ' + (had.join(', ') || 'nothing') + ' of the room’s new layers, not the two that are still there and the one the stored project may still show');
+      g.doc.layers.push(layer921('W', { id: 'a1109_W2' }));   // …as it does: the owner deleted W a moment before the phone loads the app again, and nothing was saved since
+      g.doc.layers.push(layer921('mine', { id: 'a1109_mine2' }));   // the guest's own, made as the link went
+      g.G.setOnline(false); g.loop.partition('g0');
+      drop('a1109_Y2'); own();
+      /* the phone loads the app again: on screen what it had shown, underneath the older stored copy, beside it the list */
+      const A2 = plainAdapter921(g.doc, C.bridge.invariants()), loop2 = C.link.LoopLink({ aTag: 'h', bTag: 'g0c', mode: 'manual' });
+      A2.readRoomIds = function () { return had; }; A2.saveRoomIds = function (ids) { had = ids; }; A2.persistBase = function () { return true; };
+      c.S.addPeer(loop2.a, { role: 'editor', name: 'Sam', color: '#44aaff', mid: g.mid });
+      const G2 = C.Session({ adapter: A2, role: 'editor', mid: g.mid, base: clone(stored.D), epoch: stored.epoch });
+      G2.bs = stored.seq; G2.cid = stored.cid;
+      const owed = G2.recoverOutbox(stored);
+      G2.setLink(loop2.b); loop2.b.send('ctl', G2._helloMsg({ name: 'Sam' }));
+      G2.tick('full'); loop2.settle(); G2.tick('full'); loop2.settle();
+      const n = function (arr, id) { return arr.filter(has(id)).length; };
+      if (!owed) throw new Error('CONTROL: the guest believed it owed nothing, so nothing was tried');
+      if (!G2.stats.snaps) throw new Error('CONTROL: the room answered with its batches, not with a copy, so this is the test before it again');
+      if (n(FM.scene.layers, 'a1109_mine2') !== 1) throw new Error('CONTROL: the guest’s own layer is on the owner’s side ' + n(FM.scene.layers, 'a1109_mine2') + ' times, not once');
+      if (n(FM.scene.layers, 'a1109_Z2') !== 1) throw new Error('CONTROL: the layer nobody removed is on the owner’s side ' + n(FM.scene.layers, 'a1109_Z2') + ' times');
+      if (n(FM.scene.layers, 'a1109_Y2')) bad.push('the owner deleted Y and has it again, handed back by the guest');
+      if (n(A2.doc().layers, 'a1109_Y2')) bad.push('the guest still shows Y');
+      if (n(FM.scene.layers, 'a1109_W2') || n(A2.doc().layers, 'a1109_W2')) bad.push('W, deleted a moment before the load, is back on ' + (n(FM.scene.layers, 'a1109_W2') ? 'the owner’s side' : 'the guest’s screen'));
+      /* once the stored copy holds them the list has nothing left to say */
+      if (G2._outstanding().length) throw new Error('setup: the guest still owes something, so it stores no copy');
+      G2.persist();
+      if (had.length) bad.push('after the copy was stored the guest still remembers ' + had.join(', '));
+      if (bad.length) throw new Error(bad.join(' · '));
+      /* the app's own list: kept beside the open project, and gone with it */
+      pid = c.pid;
+      C.bridge.saveRoomIds(['a1109_Z2']);
+      if (C.bridge.readRoomIds().join() !== 'a1109_Z2') throw new Error('the app’s own list gave back ' + (C.bridge.readRoomIds().join(', ') || 'nothing'));
+    });
+    if (localStorage.getItem('fm.collab.had.' + pid) !== null) throw new Error('the project is deleted and its list of the room’s layers is still on the device');
+  });
+
+  test('1296 · the copy a guest’s device makes of a room is made of real layers and of a real project, whoever hands it over (CONTROL: an honest one is made, and its one layer is in it)', { item: '1296', budgetMs: 60000 }, async function () {
+    const PR = FM.projects, made = [], bad = [], D0 = doc1296();
+    const make = function (D) { const id = PR.createLinked({ name: '1296 a copy' }, D); if (id) made.push(id); return id; };
+    const read = function (id) { return [JSON.parse(localStorage.getItem('fm.proj.' + id)), PR.list().find(function (p) { return p.id === id; })]; };
+    try {
+      const ok = make(D0);
+      if (!ok || read(ok)[0].layers.length !== 1 || read(ok)[1].layers !== 1) throw new Error('CONTROL: an honest copy of one layer was not made, or not with its layer');
+      [['a list', []], ['a word', 'room'], ['a number', 5]].forEach(function (p) { if (make({ project: p[1], layers: D0.layers })) bad.push('a copy was made of a room whose project is ' + p[0]); });
+      const id = make({ project: D0.project, layers: [null, 'junk', D0.layers[0], [1]] });
+      if (!id) throw new Error('CONTROL: no copy was made of a room with one real layer among others');
+      const got = read(id);
+      if (got[0].layers.length !== 1 || !got[0].layers[0] || got[0].layers[0].id !== 'l_1296a') bad.push('the stored copy holds ' + got[0].layers.length + ' layers, not the one real one');
+      if (got[1].layers !== 1) bad.push('its card says ' + got[1].layers + ' layers');
+      const L1 = function (id) { const l = JSON.parse(JSON.stringify(D0.layers[0])); if (id === undefined) delete l.id; else l.id = id; return l; };
+      const odd = make({ project: D0.project, layers: [L1('l_1296a'), L1('l_1296a'), L1(), L1('a b'), L1(7), L1('toString'), L1('prototype'), L1('l_1296b')] });
+      const kept = odd ? read(odd)[0].layers.map(function (l) { return String(l.id); }).join(', ') : 'nothing';
+      if (kept !== 'l_1296a, l_1296b') bad.push('of eight layers, two with a name of their own, the copy holds ' + kept);
+      let deep = {}; for (let i = 0, d = deep; i < 80; i++) { d.n = {}; d = d.n; }
+      if (make({ project: D0.project, layers: [Object.assign(L1('l_1296c'), { junk1296: deep })] })) bad.push('a copy was made of a room whose layer goes eighty levels down');
+      const many = make({ project: D0.project, layers: Array.from({ length: 2005 }, function (_, i) { return { id: 'l_1296m' + i, type: 'group', name: 'g', start: 0, duration: 1 }; }) });
+      const held = many ? read(many)[0].layers.length : 0;
+      if (held !== 2005) bad.push('a copy of a room of 2005 layers holds ' + held + ', and each one it lacks is deleted from the owner’s project');
+    } finally { for (const id of made) { try { await PR.remove(id); } catch (e) {} } }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1340 · a font asked for under a key of another shape reaches the page and is kept under none of them (CONTROL: under its own ten characters it is kept)', { item: '1340', budgetMs: 30000 }, async function () {
+    if (!(window.crypto && crypto.subtle)) throw new Error('setup: this page has no crypto.subtle (not a secure context), so no key can be checked');
+    const O = 'https://builderezra.github.io', base = '/FreeMotion/', R = O + base, bad = [];
+    const sheets = await font1255.sheets(), own = sheets[Object.keys(sheets)[0]].map(function (f) { return f.url; }).sort()[0], file = own.split('?')[0], key = own.slice(-10);
+    if (!/^[0-9a-f]{10}$/.test(key)) throw new Error('setup: the look asks for ' + own + ', which has no key of ten characters');
+    const w = await swAsk1253(O, base, function () { return fetch('../' + file, { cache: 'no-store' }); });
+    const size = async function (v) { const r = await w.ask(R + file + '?v=' + v); return r ? (await r.clone().arrayBuffer()).byteLength : 0; };
+    if (!(await size(key)) || !w.has(R + own)) throw new Error('CONTROL: the font under its own key did not reach the page or was not kept');
+    for (const v of ['1', '18.85', String(parseInt(key, 16)).padStart(13, '0')]) {
+      if (!(await size(v))) bad.push('under ' + v + ' the page was handed nothing');
+      if (w.has(R + file + '?v=' + v)) bad.push('under ' + v + ', which promises nothing about its bytes, the font was kept for good');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1297 · a gradient starts with the colour the layer has, however its fill spells it, and keeps it over a load, and the card’s picture of it takes neither an address nor half a colour (CONTROL: an ordinary hex starts as it is, and two plain colours are drawn)', { item: '1297', budgetMs: 60000 }, async function () {
+    const E = editor1255, was = await E.enter(), bad = [], odd = 'oklch(0.7 0.15 150)';
+    if (!CSS.supports('color', odd)) throw new Error('setup: this browser does not know ' + odd);
+    const L = FM.makeLayer('shape', { name: 'Gradient 1297', shape: 'rect', x: 540, y: 600, shapeW: 400, shapeH: 300, start: 0, duration: 4 });
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+    const cx = cv.getContext('2d'); cx.fillStyle = odd; cx.fillRect(0, 0, 1, 1);
+    const px = cx.getImageData(0, 0, 1, 1).data, seen = '#' + [0, 1, 2].map(function (i) { return ('0' + px[i].toString(16)).slice(-2); }).join('');
+    const card = async function () { FM.selectLayer(L.id); FM.refreshAll(); FM.inspector.openCategory('color'); await sleep(200); };
+    const prev = function () { const p = document.querySelector('#inspector .grad-preview'); if (!p) throw new Error('setup: the Fill card shows no gradient'); return p.style.background || p.style.backgroundImage || ''; };
+    try {
+      FM.scene.layers.unshift(L);
+      await atSize921(1280, 800, async function () {
+        for (const c of [['#c2185b', '#c2185b', true], [odd, seen, false], ['rgb(194, 24, 91)', '#c2185b', false], ['rebeccapurple', '#663399', false], ['rgba(194, 24, 91, 1)', '#c2185b', false]]) {
+          L.fill = c[0]; L.fillMode = 'solid'; delete L.fillGradient; await card();
+          const tab = Array.from(document.querySelectorAll('#inspector .fill-tab')).find(function (b) { return b.title === 'Gradient'; });
+          if (!tab) throw new Error('setup: the Fill card has no Gradient tab');
+          tab.click(); await sleep(150);
+          const first = L.fillGradient && L.fillGradient.c0, copy = JSON.parse(JSON.stringify(L));
+          FM.storage_sanitizeUnsafeValues(copy);
+          const said = 'a fill of ' + c[0] + ' made a gradient from ' + first + ', and after a load from ' + copy.fillGradient.c0 + ', not from ' + c[1];
+          if (first !== c[1] || copy.fillGradient.c0 !== c[1]) { if (c[2]) throw new Error('CONTROL: ' + said); bad.push(said); }
+          const boxes = Array.from(document.querySelectorAll('#inspector input[type="color"]')).map(function (i) { return i.value.toLowerCase(); });
+          if (boxes.length && boxes.indexOf(c[1]) < 0) { const w = 'a fill of ' + c[0] + ' shows the swatches ' + boxes.join(', ') + ', none of them ' + c[1]; if (c[2]) throw new Error('CONTROL: ' + w); bad.push(w); }
+        }
+        L.fillGradient = { enabled: true, type: 'linear', angle: 90, c0: '#c2185b', c1: '#0a0c10' }; await card();
+        if (!/gradient\(/.test(prev())) throw new Error('CONTROL: two plain colours are not drawn on the card: ' + (prev() || 'nothing'));
+        [['half a colour', { c0: '#fff), red' }], ['an address', { c1: 'red;background:url(https://example.invalid/g1297.png)' }], ['an angle that is a text', { angle: '90deg), url(https://example.invalid/a1297.png' }]].forEach(function (c) {
+          L.fillGradient = Object.assign({ enabled: true, type: 'linear', angle: 90, c0: '#c2185b', c1: '#0a0c10' }, c[1]);
+          FM.inspector.refresh();
+          const now = prev();
+          if (!/gradient\(/.test(now)) bad.push('with ' + c[0] + ' the card draws ' + (now || 'nothing'));
+          if (/example\.invalid/.test(now)) bad.push('with ' + c[0] + ' the card asks for it');
+        });
+      });
+    } finally {
+      const i = FM.scene.layers.indexOf(L); if (i >= 0) FM.scene.layers.splice(i, 1);
+      try { FM.selectLayer(null); } catch (e) {}
+      FM.refreshAll(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1102 · the fonts of a file take little room in the list every project shares: a name is cut at 200 characters, one that is no text is Imported font, and past a hundred of them the rest stay out and are counted (CONTROL: an ordinary name goes in as it is, and so does the hundredth)', { item: '1102', budgetMs: 40000 }, async function () {
+    const F = FM.fonts, realFF = window.FontFace, was = localStorage.getItem('fm.fonts'), bad = [];
+    const one = function (family, name) { return { name: name, family: family, css: family + ', sans-serif', dataURL: 'data:font/ttf;base64,AAAAAAAAAAA=' }; };
+    const mine = function () { return F.list().filter(function (f) { return f && /^FMF1102q/.test(f.family); }); };
+    try {
+      window.FontFace = function () { this.load = function () { return Promise.resolve(); }; };
+      document.fonts.add = function () {};
+      const file = { a: one('FMF1102qa', 'Sam Sans.ttf'), b: one('FMF1102qb', 'x'.repeat(1500000)), c: one('FMF1102qc', ['a list']), d: one('FMF1102qd', ' \u0007 ') };
+      for (let i = 0; i < 95; i++) file['n' + i] = one('Inter', 'refused');
+      file.y = one('FMF1102qy', 'the hundredth'); file.z = one('FMF1102qz', 'one past it');
+      const failed = await a11yDeadline(F.applyEmbedded(file), '1102 the file’s many fonts');
+      const got = {}; mine().forEach(function (f) { got[f.family.slice(-1)] = f.name; });
+      if (got.a !== 'Sam Sans.ttf' || got.y !== 'the hundredth') throw new Error('CONTROL: the ordinary name went in as ' + got.a + ' and the hundredth font as ' + got.y);
+      if (String(got.b).length !== 200) bad.push('a name of 1 500 000 characters went in with ' + (got.b == null ? 'no entry' : got.b.length + ' of them'));
+      ['c', 'd'].forEach(function (k) { if (got[k] !== 'Imported font') bad.push('a name that says nothing went in as ' + JSON.stringify(got[k]).replace(/["]/g, '’')); });
+      if ('z' in got) bad.push('the font past the hundredth went in');
+      if (failed !== 96) bad.push(failed + ' fonts are counted as not gone in, not 96');
+    } finally {
+      window.FontFace = realFF; try { delete document.fonts.add; } catch (e) {}
+      for (const f of mine()) await F.remove(f.id);
+      if (was === null) localStorage.removeItem('fm.fonts'); else localStorage.setItem('fm.fonts', was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1110 · an empty text, one of blanks, true, false and an empty list are no time either: the playhead stays where it is (CONTROL: 0, and 1.5 as text with blanks round it, are times)', { item: '1110', budgetMs: 30000 }, async function () {
+    const P = FM.scene.project, keep = FM.scene.layers.slice(), was = [P.duration, FM.time, FM.playing], bad = [];
+    await offHome1106(async function () {
+      try {
+        const L = FM.makeLayer('shape', { shape: 'rect', x: 50, y: 50, shapeW: 40, shapeH: 40, fill: '#fff' }); L.start = 0; L.duration = 4;
+        FM.scene.layers.length = 0; FM.scene.layers.push(L); FM.autoFitDuration(); FM.playing = false;
+        [[0, 0], ['0', 0], [' 1.5 ', 1.5]].forEach(function (c) { FM.setTime(2); FM.setTime(c[0]); if (Math.abs(FM.time - c[1]) > 1e-6) throw new Error('CONTROL: setTime of ' + c[0] + ' left the playhead at ' + FM.time + ', not ' + c[1]); });
+        [['an empty text', ''], ['blanks', '   '], ['false', false], ['true', true], ['an empty list', []]].forEach(function (v) {
+          ['setTime', 'scrubTime'].forEach(function (f) { FM.setTime(2); FM[f](v[1]); if (!(Math.abs(FM.time - 2) <= 1e-6)) bad.push(f + ' of ' + v[0] + ' left the playhead at ' + FM.time + ', not at 2'); });
+        });
+      } finally { FM.scene.layers = keep; P.duration = was[0]; FM.time = was[1]; FM.playing = was[2]; try { FM.refreshAll(); } catch (e) {} }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  test('1296 · the owner holds a layer and has just made it the child of another, as somebody makes that one its child: no loop is left on the owner’s screen, while the finger is down or after it lifts (CONTROL: a parent that closes no loop arrives under the finger)', { item: '1296', budgetMs: 60000 }, async function () {
+    const bad = [];
+    for (const how of ['plain', 'down', 'lifted']) {
+      await withCollab921([layer921('A'), layer921('B'), layer921('C')], async function (c) {
+        const g = c.addGuest({ name: 'Sam' }), O = c.S.adapter, real = O.interacting, ids = c.ids, by = function (t, id) { return t.layers.filter(function (l) { return l.id === id; })[0]; };
+        const A = ids[0], B = ids[1], C3 = ids[2], live = function () { return { layers: FM.scene.layers }; };
+        try {
+          O.interacting = function () { return true; };
+          if (how === 'lifted') FM.scene.layers.push(FM.scene.layers.splice(FM.scene.layers.findIndex(function (l) { return l.id === C3; }), 1)[0]);
+          by(live(), B).parent = A; c.S._pushLocal('full');                                       // the owner puts B into A, and holds on
+          by(g.doc, A).parent = how === 'plain' ? C3 : B; g.G.tick('full'); g.loop.settle();      // Sam, who has not heard, puts A into B (or into C)
+          if (how === 'plain') { if (by(live(), A).parent !== C3 || by(live(), B).parent !== A) throw new Error('CONTROL: with no loop in it Sam’s parent did not reach the owner’s screen'); return; }
+          if (loop1296(c.S.base)) throw new Error('setup: the owner’s own base has the loop, which the host takes out itself');
+          if (loop1296(live())) bad.push('with the finger still down A and B are each other’s parent on the owner’s screen');
+          if (how === 'lifted') { O.interacting = function () { return false; }; c.S._release(); if (loop1296(live())) bad.push('the finger lifted, and A and B are each other’s parent on the owner’s screen'); }
+          O.interacting = function () { return false; }; c.S.tick('full'); g.loop.settle(); c.S.tick('full'); g.loop.settle();
+          if (c.P.canon(c.S.base.layers) !== c.P.canon(FM.scene.layers)) bad.push(how + ': after it the owner’s screen and the room differ');
+          if (c.P.canon(g.doc.layers) !== c.P.canon(FM.scene.layers)) bad.push(how + ': after it Sam’s screen and the owner’s differ');
+        } finally { O.interacting = real; }
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1296 · two groups that are each other’s parent can be deleted: both go, with what is in them, in one step (CONTROL: a group inside a group goes with it, and a layer outside stays)', { item: '1296', budgetMs: 60000 }, async function () {
+    const E = editor1255, was = await E.enter(), keep = FM.scene.layers.slice(), bad = [];
+    const G = function (name, parent) { const l = FM.makeLayer('group', { name: name, start: 0, duration: 3 }); l.parent = parent || null; return l; };
+    try {
+      for (const loops of [false, true]) {
+        const one = G('One 1296'), two = G('Two 1296', one.id), inside = FM.makeLayer('shape', { name: 'In 1296', start: 0, duration: 3 }), out = FM.makeLayer('shape', { name: 'Out 1296', start: 0, duration: 3 });
+        inside.parent = two.id; if (loops) one.parent = two.id;
+        FM.scene.layers = [one, two, inside, out]; FM.selectLayer(null); FM.refreshAll();
+        let said = ''; try { FM.deleteLayer(one.id); } catch (e) { said = (e && e.name) || 'an error'; }
+        const left = FM.scene.layers.map(function (l) { return l.name; }).join(', ');
+        if (said || left !== 'Out 1296') { const w = (loops ? 'two groups in a loop' : 'a group in a group') + ': the delete ' + (said ? 'ended in ' + said : 'was made') + ' and left ' + (left || 'nothing'); if (!loops) throw new Error('CONTROL: ' + w); bad.push(w); }
+      }
+    } finally { FM.scene.layers = keep; try { FM.selectLayer(null); } catch (e) {} FM.refreshAll(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1109 · a layer the owner deletes a moment before a guest’s phone loads the app again does not come back either, though the stored project still shows it, and one the guest puts back with Undo is the guest’s own again (CONTROL: once the stored project has lost it, the list of the room’s layers is empty)', { item: '1109', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A')], async function (c) {
+      const g = c.addGuest({ name: 'Sam' }), has = function (id) { return function (l) { return l.id === id; }; }, bad = [], Y = 'a1109_late', Z = 'a1109_undone';
+      let had = [], stored = [];
+      g.G.gpid = 'p1109_copy';
+      const pids = [];
+      g.A.saveRoomIds = function (ids, pid) { had = ids; pids.push(pid); };
+      g.A.persistBase = function (st, pid) { pids.push(pid); return true; };
+      g.A.stillStored = function (ids, pid) { pids.push(pid); return ids.filter(function (id) { return stored.indexOf(id) >= 0; }); };
+      const own = function () { FM.history.commit(); g.loop.settle(); }, drop = function (id) { FM.scene.layers.splice(FM.scene.layers.findIndex(has(id)), 1); };
+      FM.scene.layers.push(layer921('Y', { id: Y }), layer921('Z', { id: Z })); own();
+      if (!g.doc.layers.some(has(Y)) || !g.doc.layers.some(has(Z))) throw new Error('setup: the owner’s two new layers never reached the guest');
+      stored = [Y, Z];                                                                           // the phone saves the project…
+      drop(Y); drop(Z); own();                                                                  // …and the owner deletes both
+      if (g.doc.layers.some(has(Y))) throw new Error('setup: the delete never reached the guest');
+      if (had.indexOf(Y) < 0) bad.push('the layer is off the list at once, while the stored project still shows it: the next load takes it for the guest’s own');
+      g.doc.layers.push(layer921('Z', { id: Z })); g.G._pushLocal('full');                      // an Undo of Sam’s puts Z back
+      if (had.indexOf(Z) >= 0) bad.push('the layer the guest put back with Undo is still on the list of the room’s');
+      g.loop.settle();
+      g.G.persist();
+      if (had.indexOf(Y) < 0 && !bad.length) bad.push('the copy was stored and the layer is off the list, though the stored project still shows it');
+      stored = [Z];                                                                              // the project is saved without it
+      g.G.persist();
+      if (had.length) { const w = 'the stored project has lost the layer and the list still says ' + had.join(', '); if (bad.length) bad.push(w); else throw new Error('CONTROL: ' + w); }
+      if (!pids.length || pids.some(function (p) { return p !== 'p1109_copy'; })) bad.push('the list and the copy are kept under ' + (pids.filter(function (p) { return p !== 'p1109_copy'; })[0] || 'no project') + ', whatever project is open by then, not under the guest’s own');
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1109 · the list of a room’s layers goes under the project it is about, which by the end of a write need not be the open one (CONTROL: with none named it is the open one’s)', { item: '1109', budgetMs: 30000 }, async function () {
+    const B = need921('the bridge').bridge, K = 'fm.collab.had.', open = FM.storage.openProjectId && FM.storage.openProjectId(), mine = 'p1109_other', bad = [];
+    const was = open ? localStorage.getItem(K + open) : null;
+    try {
+      B.saveRoomIds(['a1109_x'], mine);
+      if (localStorage.getItem(K + mine) !== '["a1109_x"]') bad.push('the project named has no list of its own');
+      if (open && localStorage.getItem(K + open) !== was) bad.push('the open project’s list was written instead');
+      if (B.readRoomIds(mine).join() !== 'a1109_x') bad.push('asked for that project’s list it answers ' + (B.readRoomIds(mine).join(', ') || 'nothing'));
+      localStorage.setItem('fm.proj.' + mine, JSON.stringify({ rev: 1, project: {}, layers: [{ id: 'a1109_here', type: 'shape' }] }));
+      const still = B.stillStored ? B.stillStored(['a1109_here', 'a1109_gone'], mine).join() : 'no answer';
+      if (still !== 'a1109_here') bad.push('of the two ids the stored project holds one, and the answer is ' + (still || 'neither'));
+      if (open) { B.saveRoomIds(['a1109_y']); if (B.readRoomIds().join() !== 'a1109_y') throw new Error('CONTROL: with no project named the open one’s list was not kept'); }
+    } finally {
+      localStorage.removeItem(K + mine); localStorage.removeItem('fm.proj.' + mine);
+      if (open) { if (was === null) localStorage.removeItem(K + open); else localStorage.setItem(K + open, was); }
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1102 · past a thousand fonts in the list every project shares an opened file adds none, and says how many stayed out (CONTROL: below a thousand its font goes in)', { item: '1102', budgetMs: 60000 }, async function () {
+    const F = FM.fonts, realFF = window.FontFace, was = localStorage.getItem('fm.fonts'), bad = [];
+    const one = function (family) { return { x: { name: 'Sam Sans.ttf', family: family, css: family + ', sans-serif', dataURL: 'data:font/ttf;base64,AAAAAAAAAAA=' } }; };
+    const list = function (n) { return Array.from({ length: n }, function (_, i) { return { id: 'f1102z' + i, name: 'n', family: 'FMF1102z' + i, css: 'FMF1102z' + i + ', sans-serif' }; }); };
+    try {
+      window.FontFace = function () { this.load = function () { return Promise.resolve(); }; };
+      document.fonts.add = function () {};
+      localStorage.setItem('fm.fonts', JSON.stringify(list(999)));
+      const first = await a11yDeadline(F.applyEmbedded(one('FMF1102r')), '1102 the thousandth font'), n = F.list().length;
+      if (first || n !== 1000) throw new Error('CONTROL: with 999 fonts in the list the file’s own did not go in (' + first + ' stayed out, the list holds ' + n + ')');
+      const second = await a11yDeadline(F.applyEmbedded(one('FMF1102s')), '1102 one font more');
+      if (F.list().length !== 1000) bad.push('the list grew to ' + F.list().length);
+      if (second !== 1) bad.push(second + ' fonts are said to have stayed out, not one');
+    } finally {
+      window.FontFace = realFF; try { delete document.fonts.add; } catch (e) {}
+      for (const f of F.list().filter(function (x) { return x && /^FMF1102[rs]$/.test(x.family); })) await F.remove(f.id);
+      if (was === null) localStorage.removeItem('fm.fonts'); else localStorage.setItem('fm.fonts', was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  // ── 1306 and 1299, a second reading: a key, a hand or a side that still did something to the wrong thing ──
+  test('1306 · a key pressed in a panel of the new look stays in it: with a layer chosen, Delete, Space, S and 2 on a ruler of Sound effects, on one of its pads and with nothing focused, at 1280 × 800 and on a 390 × 844 phone, and in Elements and Audio react at 1280, do nothing to the editor behind, while at 1280 Ctrl+Z in Sound effects and Elements still takes back a step, though never from a ruler; and Esc in Audio react shuts it and leaves the card on the page it was on (CONTROL: with every panel shut each of the four does its own thing)', { item: '1306', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null, song: null };
+    const KEYS = [['Delete', 'Delete'], [' ', 'Space'], ['s', 'KeyS'], ['2', 'Digit2']], did = [];
+    const own = [[FM, 'deleteSelected'], [FM, 'togglePlay'], [FM.timeline, 'clipKey'], [FM.inspector, 'openCategoryByIndex'], [FM.history, 'undo']].map(function (p) { return { on: p[0], k: p[1], f: p[0][p[1]] }; });
+    const press = function (n) { did.length = 0; KEYS.forEach(function (k) { n.dispatchEvent(new KeyboardEvent('keydown', { key: k[0], code: k[1], bubbles: true, cancelable: true })); }); return did.slice(); };
+    try {
+      o.layer = hb2Layer('Keys stay in 1306', 0, 4); o.song = A.beatLayer('Beats stay in 1306');
+      FM.scene.layers.push(o.layer, o.song); FM.setTime(1, true); FM.refreshAll(); await sleep(150);
+      own.forEach(function (p) { p.on[p.k] = function () { did.push(p.k); return true; }; });
+      for (const size of [[1280, 800], [390, 844]]) {
+        await atSize921(size[0], size[1], async function () {
+          await H.setLook('cutline'); await sleep(150);
+          FM.selectMode = false; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(150);
+          const who = 'at ' + size[0] + ' × ' + size[1] + ', ';
+          const stays = function (how, n) { const d = press(n); if (d.length) bad.push(who + how + ' the keys went on to ' + d.join(', ')); };
+          const steps = function (how, n, want) {
+            did.length = 0; n.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', code: 'KeyZ', ctrlKey: true, bubbles: true, cancelable: true }));
+            if (did.join() !== (want ? 'undo' : '')) bad.push(who + how + ' Ctrl+Z ' + (want ? 'took no step back' : 'took back a step of the project behind'));
+          };
+          const free = press(document.body);
+          if (free.length !== KEYS.length) throw new Error('CONTROL: ' + who + 'with every panel shut the four keys went to ' + (free.join(', ') || 'nothing') + ', so the probe cannot show one that gets away');
+          const P = await R.pads(), hand = P && R.hand(P.strip);
+          if (!hand) throw new Error('setup: ' + who + 'Sound effects shows no Pitch ruler');
+          stays('on Pitch’s ruler', hand); stays('on a pad', P.pad); stays('with nothing focused in Sound effects', document.body);
+          if (size[0] > 700) { steps('on Pitch’s ruler', hand, false); steps('on a pad', P.pad, true); steps('with nothing focused in Sound effects', document.body, true); }
+          if (!document.getElementById('msx-sheet')) throw new Error('setup: one of the keys shut Sound effects');
+          A.shut(); await sleep(150);
+          if (size[0] < 700) return;
+          FM.elementsBrowser.open(); await sleep(60); await still1286(document.getElementById('el-browser'));
+          const x = document.querySelector('#el-browser .fxb-close');
+          if (!A.seen(x)) throw new Error('setup: Elements did not open');
+          stays('in Elements', x); steps('in Elements', x, true); FM.elementsBrowser.close(); await sleep(150);
+          FM.inspector.openCategory('transform'); await sleep(200);
+          FM.audioReact.openSheet(o.song); await sleep(300); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(document.getElementById('ar-sheet'));
+          const h = document.querySelector('#ar-sheet .ar2-irow .fx-v2-hit');
+          if (!h || FM.inspector.currentView() !== 'transform') throw new Error('setup: Audio react shows ' + (h ? 'a' : 'no') + ' ruler and the card behind is on ' + FM.inspector.currentView());
+          stays('on Sensitivity’s ruler', h); stays('with nothing focused in Audio react', document.body);
+          A.key('Escape'); await sleep(150);
+          if (document.getElementById('ar-sheet') || FM.inspector.currentView() !== 'transform') bad.push(who + 'Esc left Audio react ' + (document.getElementById('ar-sheet') ? 'up' : 'shut') + ' and the card behind on ' + FM.inspector.currentView() + ', not shut with the card on the page it was on');
+        });
+      }
+    } finally {
+      own.forEach(function (p) { p.on[p.k] = p.f; });
+      try { FM.elementsBrowser.close(); } catch (e) {}
+      A.shut(); await inspector1255.shut({ layer: o.song }); await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · a key or a wheel notch on a ruler and then at once a drag on it are one step: under the new look at 1280 × 800, on the tape under Size and on an effect’s setting with keyframes, the step that still waited does not come in the middle of the drag, the ruler stays under the hand to its end, and one undo goes back to before the key (CONTROL: left alone, the key makes a step of its own, and on the setting with keyframes the panel is drawn again)', { item: '1306', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, R = r1306, Z = s71f, bad = [], was = await E.enter(), o = { layer: null }, t0 = FM.time;
+    const mode0 = Object.getOwnPropertyDescriptor(FM, '_mtMode'), link0 = Object.getOwnPropertyDescriptor(FM, '_mtLink');
+    const ix = function () { return FM.history._commitSeq(); }, r1 = function (v) { return Math.round(v * 10) / 10; };   // steps made: a full history, at its 120, keeps its index
+    /* the two rulers: each put back to its rest and that made a step, its hand, and what it drives */
+    const W = [
+      { name: 'Size’s tape', fresh: async function () { await R.again(R.PAGES[0], Z.live(o)); FM.history.commit(); },
+        open: async function () { await R.open(R.PAGES[0], o, true); }, hit: function () { return R.hand(R.tapes()[0]); }, at: function () { return r1(R.read(R.PAGES[0], Z.live(o), 0)); } },
+      { name: 'an effect’s setting with keyframes', drawn: true, fresh: async function () { Z.live(o).effects[0].params.distance = { kf: [{ t: 0, v: 10 }, { t: 3, v: 50 }] }; FM.history.commit(); await M.page(o); },
+        open: async function () { await M.page(o); }, hit: function () { const r = M.row('Distance'); return r && r.hit; }, at: function () { return r1(FM.evalProp(Z.live(o).effects[0].params.distance, 2)); } }
+    ];
+    try {
+      await atSize921(1280, 800, async function () {
+        await M.open(o); await H.setLook('cutline'); await sleep(350); FM.setTime(2);   // past the wheel latch of anything scrolled before
+        for (const w of W) {
+          await w.open(); await w.fresh();
+          const step = function (how) {
+            const h = w.hit(), v = w.at(); if (!h) throw new Error('setup: ' + w.name + ' has no hand');
+            if (how === 'a wheel notch') Z.wheel(h); else { h.focus(); Z.key(h, 'ArrowRight', 'ArrowRight'); }
+            if (Math.abs(w.at() - v - 1) > 0.11) throw new Error('setup: ' + how + ' on ' + w.name + ' took it from ' + v + ' to ' + w.at());
+            return h;
+          };
+          let n0 = ix(), h = step('an arrow key'); await sleep(560);
+          if (ix() !== n0 + 1 || h.isConnected === !!w.drawn) throw new Error('CONTROL: left alone, an arrow key on ' + w.name + ' made ' + (ix() - n0) + ' steps and the panel ' + (h.isConnected ? 'was not' : 'was') + ' drawn again');
+          for (const how of ['an arrow key', 'a wheel notch']) {
+            await w.fresh(); n0 = ix(); const v0 = w.at(); h = step(how); const v1 = w.at(), p = Z.mid(h); await sleep(60);
+            /* a mouse's drag, 64 px in half a second and then held still, so nothing glides: the step's moment ends inside it */
+            Z.pe(h, 'pointerdown', p);
+            for (let i = 1; i <= 8; i++) { await sleep(60); Z.pe(h, 'pointermove', { clientX: p.clientX - 8 * i, clientY: p.clientY }); }
+            await sleep(220); const kept = h.isConnected, mid = ix() - n0;
+            Z.pe(h, 'pointerup', { clientX: p.clientX - 64, clientY: p.clientY }); await sleep(120);
+            const v2 = w.at(), n = ix() - n0, who = how + ' on ' + w.name + ' and then a drag on it: ';
+            if (!kept) bad.push(who + 'the panel was drawn again in the middle of the drag, and its ruler was gone');
+            else if (!(v2 > v1 + 1)) bad.push(who + 'the drag took it from ' + v1 + ' to ' + v2);
+            if (mid || n !== 1) bad.push(who + mid + ' steps made while the hand was on it and ' + n + ' in all, not one at its end');
+            FM.history.undo(); await sleep(120);
+            if (w.at() !== v0) bad.push(who + 'undo left it at ' + w.at() + ', not at ' + v0 + ' as before the key');
+          }
+        }
+      });
+    } finally {
+      if (mode0) Object.defineProperty(FM, '_mtMode', mode0); else delete FM._mtMode;
+      if (link0) Object.defineProperty(FM, '_mtLink', link0); else delete FM._mtLink;
+      await inspector1255.shut(o); try { FM.setTime(t0); } catch (e) {} await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1299 · the Add Effect menu goes with its layer: at 1280 × 800 under the new look, with the menu beside the settings, the undo that takes the layer away shuts the menu, from its Filters with one numbered and from its effects, and nothing says a filter was added; a layer that goes by another road gets no filter, and Add, Empty filter and the way out say nothing; another layer chosen takes the menu from beside the settings, its numbered filter put on the layer it was numbered for; and where the menu stands alone a filter, numbered or under the mouse, is shown on the layer Add adds it to (CONTROLS: an undo that leaves the layer leaves the menu up with the filter numbered, and Add on a layer that is there says it was added)', { item: '1299', budgetMs: 90000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, D = desk1289, Z = s71f, R = r1299, bad = [], was = await E.enter(), o = { layer: null, b: null }, t0 = FM.time;
+    const toast0 = FM.toast, said = [], ix = function () { return FM.history._commitSeq(); };
+    const here = function () { return FM.layerById(FM.scene, o.layer.id); }, added = function () { return said.filter(function (s) { return /^Added/.test(s); }); };
+    /* the menu beside the settings, on its Filters with the first numbered, or on its effects with one picked */
+    const up = async function (filters) {
+      Z.live(o); await Z.cols(o);
+      if (filters) {
+        await R.go('Filters'); await D.settle(); const t = R.tiles()[0]; if (!t) throw new Error('setup: the menu shows no filter');
+        t.click(); await sleep(150); if (FM.fxFilters.picks() !== 1) throw new Error('setup: a tap numbered ' + FM.fxFilters.picks() + ' filters');
+      } else { await Z.pick(0); if (FM._fxPicks().length !== 1) throw new Error('setup: a tap picked ' + FM._fxPicks().length + ' effects'); }
+      said.length = 0;
+    };
+    const gone = async function (how) {
+      const open = FM.fxBrowser.isOpen();
+      if (open) { R.root().querySelector('.fxb-close').click(); await sleep(250); }
+      if (open || added().length || FM._fxPreview || FM.fxBrowser.isOpen()) bad.push(how + ' left the menu ' + (open ? 'up' : 'shut') + (added().length ? ', and its way out said ' + added().join(', ') : '') + (FM._fxPreview ? ', with a preview still on' : ''));
+    };
+    try {
+      FM.toast = function (m) { said.push(String(m)); return toast0.apply(this, arguments); };
+      await atSize921(1280, 800, async function () {
+        FM.history.commit(); const n0 = ix();
+        await M.open(o); await H.setLook('cutline'); await sleep(150); FM.history.commit();
+        o.fx.params.distance = 30; FM.history.commit();
+        if (ix() !== n0 + 2) throw new Error('setup: the layer and its setting made ' + (ix() - n0) + ' steps, not two');
+        await up(true);
+        FM.history.undo(); await sleep(200); await D.settle();
+        if (!here() || !FM.fxBrowser.isOpen() || FM.fxBrowser.side() !== 'filters' || FM.fxFilters.picks() !== 1) throw new Error('CONTROL: an undo that left the layer left the menu ' + (FM.fxBrowser.isOpen() ? 'on ' + FM.fxBrowser.side() + ' with ' + FM.fxFilters.picks() + ' numbered' : 'shut'));
+        FM.history.undo(); await sleep(250);
+        if (here()) throw new Error('setup: the next undo did not take the layer away');
+        await gone('the undo that took the layer away, with a filter numbered,');
+        FM.history.redo(); await sleep(250); if (!here()) throw new Error('setup: Redo did not bring the layer back');
+        await up(false); FM.history.undo(); await sleep(250);
+        if (here()) throw new Error('setup: the undo after Redo did not take the layer away');
+        await gone('the undo that took the layer away, with an effect picked,');
+        FM.history.redo(); await sleep(250);
+        /* by another road: nothing told the menu */
+        await up(true); const dead = here(), n = dead.effects.length;
+        FM.scene.layers = FM.scene.layers.filter(function (l) { return l !== dead; });
+        R.tab().querySelector('.fxb-commit-go').click(); await sleep(150);
+        if (FM.fxFilters.picks() !== 1) bad.push('Add with the layer gone left ' + FM.fxFilters.picks() + ' filters numbered, not the one');
+        if (R.tab()) { R.tab().querySelector('.flt-empty').click(); await sleep(150); }
+        if (R.root().querySelector('.fxb-close') && FM.fxBrowser.isOpen()) { R.root().querySelector('.fxb-close').click(); await sleep(250); }
+        if (dead.effects.length !== n || added().length || FM.fxBrowser.isOpen()) bad.push('a layer gone by another road got ' + (dead.effects.length - n) + ' filters, the menu said ' + (added().join(', ') || 'nothing') + ' and its close button left it ' + (FM.fxBrowser.isOpen() ? 'up' : 'shut'));
+        dead.effects.length = n; FM.scene.layers.push(dead); FM.selectLayer(dead.id); FM.refreshAll(); await sleep(150);
+        /* another layer chosen: from beside the settings the menu goes as on a tap away (S71l); alone it stays */
+        o.b = hb2Layer('Beside it 1299', 0, 4); FM.scene.layers.push(o.b); FM.refreshAll();
+        const other = function () { return (FM.layerById(FM.scene, o.b.id).effects || []).length; };
+        await up(true); let k = here().effects.length; FM.selectLayer(o.b.id); await R.still();
+        if (FM.fxBrowser.isOpen() || FM._fxPreview || here().effects.length !== k + 1 || other() || added().length !== 1) bad.push('another layer chosen beside the settings left the menu ' + (FM.fxBrowser.isOpen() ? 'up' : 'shut') + (FM._fxPreview ? ' and a preview on' : '') + ', put ' + (here().effects.length - k) + ' filters on the layer they were numbered for and ' + other() + ' on the other, and said ' + (added().join(', ') || 'nothing'));
+        /* a layer with no effect has no settings for the menu to stand beside */
+        o.c = hb2Layer('Alone 1299', 0, 4); FM.scene.layers.push(o.c); FM.refreshAll();
+        const lone = function () { return FM.layerById(FM.scene, o.b.id); }, third = function () { return (FM.layerById(FM.scene, o.c.id).effects || []).length; };
+        await R.open(lone()); await R.go('Filters'); await D.settle();
+        if (document.body.classList.contains('fxb-desk3')) throw new Error('setup: the menu opened beside the settings, not alone');
+        FM.selectLayer(o.c.id); await sleep(200); await D.settle();
+        if (!FM.fxBrowser.isOpen() || FM.fxBrowser.side() !== 'filters') throw new Error('setup: choosing another layer took the menu away');
+        const on = function (how) { const pv = FM._fxPreview; if (!pv || pv.id !== lone().id) bad.push(how + ' is shown on ' + (!pv ? 'nothing' : (pv.id === o.c.id ? 'the layer chosen beside the menu' : 'another layer')) + ', not on the one Add adds to'); };
+        const T = R.tiles(); if (T.length < 2) throw new Error('setup: the menu shows ' + T.length + ' filters');
+        T[0].click(); await sleep(150); on('a filter numbered');
+        Z.pe(T[1], 'pointerover'); await sleep(80);
+        if (FM._fltHover() !== T[1].dataset.fltid) throw new Error('setup: a filter under the mouse is not being shown');
+        on('a filter under the mouse'); Z.pe(T[1], 'pointerout', { relatedTarget: document.body }); await sleep(80); on('the numbered filter after it');
+        k = other(); said.length = 0; R.tab().querySelector('.fxb-commit-go').click(); await R.still();
+        if (other() !== k + 1 || third() || added().length !== 1) throw new Error('CONTROL: Add put ' + (other() - k) + ' on the menu’s layer and ' + third() + ' on the other, and said ' + (added().join(', ') || 'nothing'));
+      });
+    } finally { FM.toast = toast0; await M.shutBrowser(); try { FM.inspector.openFxTab('visual'); } catch (e) {} await inspector1255.shut({ layer: o.c }); await inspector1255.shut({ layer: o.b }); await inspector1255.shut(o); try { FM.setTime(t0); } catch (e) {} await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · a key stops a ruler’s glide where it stands: at 1280 × 800 under the new look, with Distance’s ruler still going after a flick, Home takes it to its least and it stays there, and the flick and the key are one step for undo; on a setting with keyframes an arrow key is one step from where the glide stood and the keys are still on the ruler once the panel is drawn again, and Enter opens the number to type in, with what the flick did there to undo (CONTROL: left alone, the glide goes on)', { item: '1306', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, M = m6r1255, Z = s71f, bad = [], was = await E.enter(), o = { layer: null }, t0 = FM.time;
+    const ix = function () { return FM.history._commitSeq(); }, P = function () { return Z.live(o).effects[0].params; };
+    const at = function () { return Math.round(FM.evalProp(P().distance, 2) * 10) / 10; }, keys = function () { return { kf: [{ t: 0, v: 10 }, { t: 3, v: 50 }] }; };
+    const fresh = async function (v) { P().distance = v; FM.history.commit(); await M.page(o); return ix(); };
+    const on = function () { const a = document.activeElement; return a ? (a.getAttribute('aria-label') || a.className || a.tagName) : 'nothing'; };
+    const flick = async function () {
+      const R = M.row('Distance'); if (!R || !R.hit || !R.row._m6r) throw new Error('setup: the open Drop Shadow has no ruler for Distance');
+      R.hit.focus(); if (!R.row._m6r.glide(-0.7, false)) throw new Error('setup: a flick at 0.7 px a millisecond did not glide');
+      await sleep(90); if (!R.row._m6r.gliding()) throw new Error('setup: the glide was over after 90 ms');
+      return R;
+    };
+    try {
+      await atSize921(1280, 800, async function () {
+        await M.open(o); await H.setLook('cutline'); await sleep(150); FM.setTime(2);
+        await fresh(20); let R = await flick(); const a = at(); await sleep(90);
+        if (!(a > 20) || !(at() > a)) throw new Error('CONTROL: left alone, the glide took Distance from 20 to ' + a + ' and then to ' + at());
+        FM.settleRulers(); await sleep(60);
+        let n0 = await fresh(20); R = await flick(); Z.key(R.hit, 'Home', 'Home'); const h0 = at(); await sleep(300); const h1 = at();
+        if (h0 !== 0 || h1 !== 0 || R.row._m6r.gliding()) bad.push('Home during a glide took Distance to ' + h0 + ', and 300 ms later it was at ' + h1 + (R.row._m6r.gliding() ? ' and still gliding' : '') + ', not at its least, 0');
+        FM.settleRulers(); await sleep(60); const n = ix() - n0; FM.history.undo(); await sleep(120);
+        if (n !== 1 || at() !== 20) bad.push('a flick and then Home made ' + n + ' steps, and one undo left Distance at ' + at() + ', not at 20');
+        /* a setting with keyframes */
+        n0 = await fresh(keys()); R = await flick(); const g = at(); Z.key(R.hit, 'ArrowRight', 'ArrowRight'); const g1 = at(); await sleep(560);
+        if (Math.abs(g1 - g - 1) > 0.11 || Math.abs(at() - g1) > 0.01 || ix() - n0 !== 1) bad.push('an arrow key during a glide took a setting with keyframes from ' + g + ' to ' + g1 + ', then to ' + at() + ' in ' + (ix() - n0) + ' steps, not one step up, in one');
+        const f = document.activeElement;
+        if (!f || !f.matches || !f.matches('#inspector [role="slider"]') || f.getAttribute('aria-label') !== 'Distance') bad.push('after it the keys are on ' + on() + ', not on the ruler');
+        await fresh(keys()); R = await flick(); const e = at(); Z.key(R.hit, 'Enter', 'Enter'); await sleep(300);
+        const r = M.row('Distance'), held = !!r && r.row.classList.contains('fx-m6r-on');   // the row as it stands by now: whether the panel was drawn again for it is not asked
+        if (!r || document.activeElement !== r.box || held) bad.push('Enter during a glide left the keys on ' + on() + (R.box.isConnected ? '' : ', the panel drawn again') + (held ? ', the ruler still lit' : '') + ', not in its number');
+        if (!(e > 37)) throw new Error('setup: the flick left the setting at ' + e);
+        if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        FM.history.undo(); await sleep(150);
+        if (at() !== 36.7) bad.push('undo after that left it at ' + at() + ', not at 36.7 as before the flick');
+      });
+    } finally { try { FM.settleRulers(); } catch (e) {} await inspector1255.shut(o); try { FM.setTime(t0); } catch (e) {} await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1299 · one list of filters by the audio menu’s door as well: at 1280 × 800 under the new look, on a clip with sound, with the settings beside the Add Effect menu and the card on its own Filters with one numbered, the menu’s Audio and then the audio menu’s Filters open the menu’s own with none numbered and the card back on its effects, and once that menu is shut no second list stands in the card with a number on a picture and an Add that adds nothing (CONTROL: that door opens the menu on its Filters)', { item: '1299', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, D = desk1289, M = m6r1255, R = r1299, Z = s71f, bad = [], was = await E.enter(), o = { layer: null }, t0 = FM.time;
+    const numbered = function (at) { return document.querySelectorAll(at + ' .flt-tile.is-picked').length; };
+    try {
+      await atSize921(1280, 800, async function () {
+        const v = A.beatLayer('One list 1299'), m = FM.media.get(v.id), fx = FM.fxRegistry.makeInstance('dropshadow');
+        v.x = 540; v.y = 700; m.width = 320; m.height = 240; fx._expanded = true; v.effects = [fx]; o.layer = v; o.fx = fx;
+        FM.scene.layers.push(v); FM.refreshAll(); FM.selectMode = false; FM.selectLayer(v.id); FM.syncSelectionChrome(); FM.refreshAll();
+        await H.setLook('cutline'); await sleep(250);
+        await Z.cols(o); FM.inspector.openFxTab('filters'); await sleep(250); await D.settle();
+        const t = Array.from(document.querySelectorAll('#inspector .flt-tile[data-fltid]')).filter(R.shown)[0];
+        if (!FM.inspector.filtersOpen() || !t) throw new Error('setup: the card did not open its own Filters beside the menu');
+        t.click(); await sleep(150);
+        if (FM.fxFilters.picks() !== 1 || numbered('#inspector') !== 1) throw new Error('setup: a tap in the card’s own list numbered ' + FM.fxFilters.picks());
+        await R.go('Audio');
+        const a = document.getElementById('afx-browser'), b = R.sw('Filters', a);
+        if (a.classList.contains('hidden') || !b || b.classList.contains('off')) throw new Error('setup: the menu’s Audio opened no audio menu with Filters in its switch');
+        b.click(); await R.still(); await D.settle();
+        if (!FM.fxBrowser.isOpen() || FM.fxBrowser.side() !== 'filters' || !R.tab()) throw new Error('CONTROL: the audio menu’s Filters left the Add Effect menu ' + (FM.fxBrowser.isOpen() ? 'on ' + FM.fxBrowser.side() : 'shut'));
+        if (FM.inspector.filtersOpen() || FM.fxFilters.picks() || numbered('#fx-browser')) bad.push('the audio menu’s Filters left the card ' + (FM.inspector.filtersOpen() ? 'on its own list' : 'on its effects') + ' and ' + FM.fxFilters.picks() + ' numbered');
+        /* what he numbers there is his, and Clear and the close button add nothing */
+        const c = R.tab().querySelector('.fxb-commit-clear'); if (R.shown(c)) { c.click(); await sleep(100); }
+        const n = Z.live(o).effects.length; R.root().querySelector('.fxb-close').click(); await R.still(); await D.settle();
+        if (FM.fxBrowser.isOpen()) throw new Error('setup: its close button left the menu up');
+        if (FM.inspector.filtersOpen() || numbered('#inspector') || Z.live(o).effects.length !== n) bad.push('with the menu shut the card is ' + (FM.inspector.filtersOpen() ? 'on its own list, ' + numbered('#inspector') + ' numbered on its picture and ' + FM.fxFilters.picks() + ' for its Add' : 'on its effects') + ', and ' + (Z.live(o).effects.length - n) + ' filters were added');
+      });
+    } finally { try { FM.audioFxBrowser.close(); } catch (e) {} await M.shutBrowser(); try { FM.inspector.openFxTab('visual'); } catch (e) {} await inspector1255.shut(o); try { FM.setTime(t0); } catch (e) {} await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · Rotation’s dial turns with its number: under the new look at 1280 × 800, three Shift arrow keys on the number, and a drag on it that has not let go yet, leave the dial’s knob and the degrees inside it at what the layer has (CONTROL: the layer did turn each time)', { item: '1306', budgetMs: 30000 }, async function () {
+    const E = editor1255, H = home1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null }, P = { name: 'Rotation', mode: 'rotate', link: true, of: ['rotation'], per: 1, rest: 0 };
+    const mode0 = Object.getOwnPropertyDescriptor(FM, '_mtMode'), link0 = Object.getOwnPropertyDescriptor(FM, '_mtLink');
+    try {
+      o.layer = hb2Layer('Number and dial 1306', 0, 4); FM.scene.layers.push(o.layer); FM.refreshAll();
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const L = await R.open(P, o, true);
+        const is = function (how, want) {
+          const v = R.read(P, L, 0), k = document.querySelector('#inspector .mt-dial-knob'), t = document.querySelector('#inspector .mt-dial-read');
+          if (!k || !t) throw new Error('setup: the Rotation page shows no dial');
+          if (Math.abs(v - want) > 0.01) throw new Error('CONTROL: ' + how + ' left the layer at ' + v + '°, not at ' + want + '°');
+          const a = v * Math.PI / 180;
+          if (t.textContent !== Math.round(v) + '°' || Math.abs(parseFloat(k.style.left) - 50 - 50 * Math.cos(a)) > 0.1 || Math.abs(parseFloat(k.style.top) - 50 - 50 * Math.sin(a)) > 0.1) bad.push(how + ': the layer is at ' + v + '°, the dial says ' + t.textContent + ' with its knob at ' + k.style.left + ', ' + k.style.top);
+        };
+        await R.again(P, L);
+        for (let i = 0; i < 3; i++) R.key(R.boxOf('Rotation'), 'ArrowUp', true);
+        await sleep(40); is('three Shift arrow keys', 30);
+        await R.again(P, L);
+        const n = R.boxOf('Rotation'), r = n.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+        const pe = function (type, px, b) { n.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 41308, pointerType: 'mouse', isPrimary: true, clientX: px, clientY: y, button: type === 'pointermove' ? -1 : 0, buttons: b })); };
+        pe('pointerdown', x, 1); await sleep(30); pe('pointermove', x + 20, 1); await sleep(30); pe('pointermove', x + 40, 1); await sleep(220);
+        try { is('a drag of 40 px still held', 20); } finally { pe('pointerup', x + 40, 0); await sleep(60); await still1286(card1286()); }
+      });
+    } finally {
+      if (mode0) Object.defineProperty(FM, '_mtMode', mode0); else delete FM._mtMode;
+      if (link0) Object.defineProperty(FM, '_mtLink', link0); else delete FM._mtLink;
+      await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1299 · filters numbered on the card’s own list go with that list: at 1280 × 800 under the new look, with one numbered and shown on his picture, + Empty filter, a number key to another section, a second layer chosen with it and the layer let go each leave none numbered and the picture as it is, and + Empty filter adds the empty one alone (CONTROLS: a star, which draws the list again, leaves it numbered and shown; and the number key does open the other section)', { item: '1299', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, R = r1299, bad = [], was = await E.enter(), o = { layer: null, b: null };
+    const tiles = function () { return Array.from(document.querySelectorAll('#inspector .flt-tile[data-fltid]')).filter(R.shown); };
+    const number = async function () {
+      FM.selectMode = false; FM.scene.selectedIds = [o.layer.id]; FM.selectLayer(o.layer.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(120);
+      FM.inspector.openFxTab('filters'); await sleep(250); if (FM.inspector._full) FM.inspector._full.settle();
+      const t = tiles()[0]; if (!t) throw new Error('setup: the card shows no filter');
+      t.click(); await sleep(150); stands('a tap on a filter'); return t;
+    };
+    const stands = function (how) {
+      const pv = FM._fxPreview;
+      if (FM.fxFilters.picks() !== 1 || !pv || pv.id !== o.layer.id || !document.querySelector('#inspector .flt-tile.is-picked')) throw new Error('CONTROL: ' + how + ' left ' + FM.fxFilters.picks() + ' numbered and ' + (pv ? 'a' : 'no') + ' preview on his picture');
+    };
+    const gone = function (how) { if (FM.fxFilters.picks() || FM._fxPreview) bad.push(how + ' left ' + FM.fxFilters.picks() + ' filter numbered' + (FM._fxPreview ? ' and shown on his picture' : '')); };
+    try {
+      o.layer = hb2Layer('Numbered 1299', 0, 4); o.b = hb2Layer('And another 1299', 0, 4); FM.scene.layers.push(o.layer, o.b); FM.refreshAll();
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const id = (await number()).dataset.fltid, had = FM.filters.isFave(id);
+        document.querySelector('#inspector .flt-tile[data-fltid="' + id + '"] .flt-fave').click(); await sleep(200);
+        try { stands('a star'); } finally { if (FM.filters.isFave(id) !== had) FM.filters.toggleFave(id); }
+        document.querySelector('#inspector .flt-empty').click(); await sleep(200);
+        gone('+ Empty filter');
+        if (o.layer.effects.length !== 1 || !FM.isFxContainer(o.layer.effects[0]) || o.layer.effects[0].effects.length) bad.push('+ Empty filter put ' + R.kinds(o.layer).join(', ') + ' on the layer, not one empty filter');
+        o.layer.effects = [];
+        await number(); if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: '1', code: 'Digit1', bubbles: true, cancelable: true })); await sleep(200);
+        if (FM.inspector.filtersOpen() || FM.inspector.currentView() === 'effects') throw new Error('CONTROL: the number key left the card on ' + FM.inspector.currentView());
+        gone('a number key to another section');
+        await number(); FM.scene.selectedIds = [o.layer.id, o.b.id]; FM.refreshAll(); await sleep(200);
+        if (FM.inspector.filtersOpen()) throw new Error('setup: a second layer chosen left the card on its Filters');
+        gone('a second layer chosen with it');
+        await number(); FM.selectLayer(null); await sleep(200);
+        if (FM.scene.selectedId) throw new Error('setup: the layer was not let go');
+        gone('the layer let go');
+      });
+    } finally {
+      FM.fxFilters.clear(); FM.scene.selectedIds = []; FM.selectLayer(null);
+      await inspector1255.shut({ layer: o.b }); await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · a ruler says what its box says and stands at what was kept: at 1280 × 800 under the new look 5.7 typed on a polygon’s Sides keeps 6, with the tape at 6 and 6 said, and 5.7 typed on Reduction keeps 5.7 and its box shows it; Audio react’s Threshold says Off at nothing and Sensitivity ×1.2 for a 1.2 typed in it, and a sound’s Pitch +5 st for a 5 (CONTROL: each setting did keep the number)', { item: '1306', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, A = aud1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null, song: null };
+    /* WANT in the box, WANT heard, and N the number under both */
+    const same = function (who, box, strip, want, n) {
+      const h = R.hand(strip); if (!h) throw new Error('setup: ' + who + ' has no hand');
+      const now = h.getAttribute('aria-valuenow'), text = h.getAttribute('aria-valuetext');
+      if (box.value !== want || text !== want || now !== String(n)) bad.push(who + ' shows ' + box.value + ', and a screen reader hears ' + text + ' at ' + now + ', not ' + want + ' at ' + n);
+      if (Math.abs(R.stands(strip) - n) > 0.05) bad.push(who + '’s tape stands at ' + (Math.round(R.stands(strip) * 100) / 100) + ', not ' + n);
+    };
+    const row = function (root, name) {
+      const b = Array.from(root.querySelectorAll('.fx-scrub-val')).filter(function (i) { return i.getAttribute('aria-label') === name; })[0], w = b && b.closest('.prop-row');
+      if (!w || !w.querySelector('.fx-scrub')) throw new Error('setup: the card has no ruler for ' + name);
+      return { box: b, strip: w.querySelector('.fx-scrub') };
+    };
+    const card = async function (L, key) {
+      FM.selectMode = false; FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(120);
+      FM.inspector.openCategory(key); await still1286(card1286()); if (FM.inspector._full) FM.inspector._full.settle();
+      return document.getElementById('inspector');
+    };
+    try {
+      o.layer = hb2Layer('Sides said 1306', 0, 4); o.layer.shape = 'polygon'; o.layer.sides = 5; o.song = A.beatLayer('Beats said 1306');
+      FM.scene.layers.push(o.layer, o.song); FM.setTime(1, true); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        const S = row(await card(o.layer, 'element'), 'Sides');
+        R.typed(S.box, '5.7'); await sleep(60);
+        if (o.layer.sides !== 6) throw new Error('CONTROL: 5.7 typed on Sides left the layer with ' + o.layer.sides);
+        same('Sides', S.box, S.strip, '6', 6);
+        FM.noiseReduction.setOpen(o.song, true);
+        const N = row(await card(o.song, 'volume'), 'Reduction (dB)'), kept = FM.noiseReduction.settingsFor(o.song);
+        R.typed(N.box, '5.7'); await sleep(60);
+        if (kept.reduction !== 5.7) throw new Error('CONTROL: 5.7 typed on Reduction kept ' + kept.reduction);
+        same('Reduction', N.box, N.strip, '5.7', 5.7);
+        FM.audioReact.openSheet(o.song); await sleep(300); if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle(); await still1286(document.getElementById('ar-sheet'));
+        const ar = function (name) {
+          const w = Array.from(document.querySelectorAll('#ar-sheet .ar2-irow')).filter(function (x) { return x.textContent.indexOf(name) >= 0; })[0];
+          if (!w) throw new Error('setup: Audio react shows no ' + name);
+          return { box: w.querySelector('.ar2-val'), strip: w.querySelector('.fx-scrub') };
+        };
+        const G = ar('Sensitivity'), T = ar('Threshold');
+        same('Threshold at nothing', T.box, T.strip, 'Off', 0);
+        R.typed(T.box, '30'); await sleep(40); same('Threshold', T.box, T.strip, '30%', 30);
+        R.typed(G.box, '1.2'); await sleep(40); same('Sensitivity', G.box, G.strip, '×1.2', 1.2);
+        A.shut(); await sleep(150);
+        const P = await R.pads(); if (!P || !P.strip) throw new Error('setup: the sound pads show no Pitch ruler');
+        R.typed(P.box, '5'); await sleep(40); same('Pitch', P.box, P.strip, '+5 st', 5);
+        R.typed(P.box, '0'); await sleep(40); same('Pitch at nothing', P.box, P.strip, '0 st', 0);
+      });
+    } finally {
+      FM.sfx.stopPreview(); A.shut(); if (o.song) FM.noiseReduction.setOpen(o.song, false);
+      await inspector1255.shut({ layer: o.song }); await inspector1255.shut(o); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1306 · Touch up’s rulers say where they end: under the new look at 1280 × 800, with the box 30 % wide and 20 % tall at 30 %, a screen reader hears X end at 70, Y at 80, Width and Height at 70; made 70 % wide the box leaves X an end at 30, said at once though X itself did not move (CONTROL: X’s End key does stop at the number it says)', { item: '1306', budgetMs: 60000 }, async function () {
+    const E = editor1255, H = home1255, R = r1306, bad = [], was = await E.enter(), o = { layer: null }, fx = { type: 'touchup', enabled: true, params: { x: 30, y: 30, w: 30, h: 20 } };
+    try {
+      o.layer = hb2Layer('Touch up says its ends 1306', 0, 4); o.layer.effects = [fx]; FM.scene.layers.push(o.layer); FM.setTime(1, true); FM.refreshAll(); await sleep(150);
+      await atSize921(1280, 800, async function () {
+        await H.setLook('cutline'); await sleep(150);
+        FM.selectLayer(o.layer.id); FM.refreshAll(); FM.touchupTool.open(o.layer.id, fx); await sleep(300);
+        const of = function (name) {
+          const c = Array.from(document.querySelectorAll('#n-tool .n-xy4 .n-xyc')).filter(function (x) { return x.querySelector('.n-lb').textContent === name; })[0];
+          const h = c && R.hand(c.querySelector('.fx-scrub')); if (!h) throw new Error('setup: Touch up shows no ruler for ' + name);
+          return { hit: h, num: c.querySelector('.n-num') };
+        };
+        const ends = function (how, name, want) { const e = of(name).hit.getAttribute('aria-valuemax'); if (e !== String(want)) bad.push(how + ' ' + name + ' is said to end at ' + e + ', not ' + want); };
+        [['X', 70], ['Y', 80], ['Width', 70], ['Height', 70]].forEach(function (w) { ends('at first', w[0], w[1]); });
+        of('Width').hit.focus(); R.key(of('Width').hit, 'End'); await sleep(120);
+        if (of('Width').num.textContent !== '70%' || of('X').num.textContent !== '30%') throw new Error('setup: the End key left the box at X ' + of('X').num.textContent + ', ' + of('Width').num.textContent + ' wide');
+        ends('in a wider box', 'X', 30); ends('in a wider box', 'Y', 80);
+        of('X').hit.focus(); R.key(of('X').hit, 'End'); await sleep(120);
+        if (of('X').num.textContent !== '30%') throw new Error('CONTROL: X’s End key took it to ' + of('X').num.textContent);
+        await sleep(460);
+      });
+    } finally { try { if (FM.touchupTool.isOpen()) FM.touchupTool.close(); } catch (e) {} await inspector1255.shut(o); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ── 1366, four small things in the same screens. (a) the cog's Friends block cut a long name with dots once the role key beside it wore its drawn arrow; the Share sheet has it on two lines. */
+  test('1255 COG2 · a friend’s long name is whole in the cog’s Friends block under the new look, in Dark and in Light: on two lines on a 390 × 844 phone and not cut at 1280 × 800, each line inside its row and clear of the role key (CONTROL: the dots put back are seen)', { item: '1255', budgetMs: 90000 }, async function () {
+    const E = editor1255, C2 = cog2, T = tools1255, was = await E.enter(), bad = [];
+    const LONG = 'Alexandra Montgomery Fitzwilliam';   // 32 characters, the most a name may have
+    const probe = function (who, two, into) {
+      const li = Array.from(document.querySelectorAll('#cv-fr-body .cs-person')).filter(function (r) { const n = r.querySelector('.cs-pname'); return n && n.textContent === LONG; })[0];
+      if (!C2.seen(li)) { into.push(who + 'the friend is not in the block'); return; }
+      const nm = li.querySelector('.cs-pname'), key = li.querySelector('.cs-role').getBoundingClientRect(), row = li.getBoundingClientRect(), t = document.createRange();
+      if (nm.scrollWidth > nm.clientWidth + 1 || getComputedStyle(nm).textOverflow === 'ellipsis') into.push(who + 'the name is cut (' + nm.scrollWidth + ' px of it in ' + nm.clientWidth + ')');
+      t.selectNodeContents(nm);
+      const lines = Array.from(t.getClientRects()).filter(function (r) { return r.width > 0; });
+      if (two && lines.length !== 2) into.push(who + 'the name is on ' + lines.length + ' line(s), not two');
+      lines.forEach(function (r) { if (r.right > key.left + 0.5 || r.top < row.top - 0.5 || r.bottom > row.bottom + 0.5) into.push(who + 'a line of the name, ' + T.px(r) + ', leaves its row ' + T.px(row) + ' or lies on the role key ' + T.px(key)); });
+    };
+    try {
+      await withLabs921(async function () {
+        await withCollab921([layer921('A')], async function (ctx) {
+          ctx.S.host.join('mx', { role: 'commenter', name: LONG, color: '#ff9f43' });   // the longest word a role key has, so the least room for the name
+          for (const s of [[390, 844], [1280, 800]]) await atSize921(s[0], s[1], async function () {
+            for (const lk of ['cutline', 'light']) {
+              await home1255.setLook(lk); await rest1286(120);
+              FM.openCanvasDialog({ block: 'friends' }); await rest1286(750);
+              probe(E.who(lk) + ' at ' + s[0] + ' px: ', s[0] === 390, bad);
+              if (lk === 'light') {
+                const st = live1255.style('html:root #cv-friends#cv-friends .cs-pname { white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; }'), cut = [];
+                try { await sleep(60); probe('', false, cut); } finally { st.remove(); }
+                if (!cut.some(function (m) { return m.indexOf('the name is cut') === 0; })) throw new Error('CONTROL: at ' + s[0] + ' px with the dots back the probe sees only: ' + cut.join(' · '));
+              }
+              await C2.cogShut();
+            }
+          });
+        });
+      });
+    } finally { await C2.cogShut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (b) the key back from a page inside the block stood at the top and 8 px out at the side of the box that scrolls it, so its focus ring was cut there; and the ring round Start sharing at its sides. */
+  test('1255 COG2 · on a 390 × 844 phone under the new look, in Dark and in Light, the focus ring round the way back is whole on each page inside the cog’s Friends block (how it works, the sharing settings, Earlier versions), and so is the ring round Start sharing (CONTROL: with the box as it was, the ring is seen cut at its top and its left)', { item: '1255', budgetMs: 120000 }, async function () {
+    const E = editor1255, C2 = cog2, was = await E.enter(), bad = [], body = document.getElementById('cv-fr-body');
+    /* this run has no front window, so :focus never matches in it: every rule that asks for it is written again with a class in its place, in the sheets' own order */
+    const focused = function () {
+      const out = [], walk = function (rs) {
+        Array.from(rs).forEach(function (r) {
+          if (r.cssRules && r.conditionText !== undefined) { if (!r.media || window.matchMedia(r.conditionText).matches) walk(r.cssRules); return; }
+          if (r.selectorText && /:focus/.test(r.selectorText)) out.push(r.selectorText.replace(/:focus-within/g, '.t-fw').replace(/:focus-visible|:focus/g, '.t-fo') + ' { ' + r.style.cssText + ' }');
+        });
+      };
+      Array.from(document.styleSheets).forEach(function (ss) { try { walk(ss.cssRules); } catch (e) {} });
+      if (out.length < 20) throw new Error('setup: only ' + out.length + ' focus rules were read');
+      return live1255.style(out.join('\n'));
+    };
+    /* the ring lies outside its key; whatever box scrolls or clips that key must leave it room on all four sides */
+    const ring = async function (who, el, into) {
+      if (!C2.seen(el)) { into.push(who + 'is not there'); return; }
+      body.scrollTop = 0; const st = focused(); el.classList.add('t-fo');
+      try {
+        await sleep(40);
+        const cs = getComputedStyle(el), w = parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth), r = el.getBoundingClientRect(), cut = {};
+        if (cs.outlineStyle === 'none' || !(w >= 2)) { into.push(who + 'has no ring (' + cs.outlineStyle + ' ' + cs.outlineWidth + ')'); return; }
+        for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+          const ps = getComputedStyle(p); if (ps.overflowX === 'visible' && ps.overflowY === 'visible') continue;
+          const b = p.getBoundingClientRect(), x = b.left + p.clientLeft, y = b.top + p.clientTop;
+          [['left', x - (r.left - w)], ['top', y - (r.top - w)], ['right', r.right + w - x - p.clientWidth], ['bottom', r.bottom + w - y - p.clientHeight]].forEach(function (s) { if (s[1] > 0.5) cut[s[0]] = Math.max(cut[s[0]] || 0, s[1]); });
+        }
+        const k = Object.keys(cut); if (k.length) into.push(who + 'has its ring cut: ' + k.map(function (s) { return cut[s].toFixed(1) + ' px at the ' + s; }).join(', '));
+      } finally { el.classList.remove('t-fo'); st.remove(); }
+    };
+    const open = async function () { FM.openCanvasDialog({ block: 'friends' }); await rest1286(750); };
+    const back = function () { return body.querySelector('.cs-backbtn'); };
+    const pages = async function (who, into) {
+      document.getElementById('cv-fr-q').click(); await rest1286(120); await ring(who + 'the way back from how it works ', back(), into);
+      back().click(); await rest1286(120);
+      body.querySelector('.cs-foot > .cs-gear').click(); await rest1286(120); await ring(who + 'the way back from the sharing settings ', back(), into);
+      body.querySelector('.cs-versions-nav').click(); await rest1286(120); await ring(who + 'the way back from Earlier versions ', back(), into);
+    };
+    try {
+      await withLabs921(async function (ui) {
+        await withCollab921([layer921('A')], async function () {
+          await atSize921(390, 844, async function () {
+            for (const lk of ['cutline', 'light']) { await home1255.setLook(lk); await rest1286(120); await open(); await pages(E.who(lk) + ': ', bad); await C2.cogShut(); }
+            const was4 = live1255.style('html:root #canvas-dialog#canvas-dialog#canvas-dialog #cv-fr-body { margin: 0 !important; padding: 4px 0 0 !important; } html:root #canvas-dialog#canvas-dialog#canvas-dialog #cv-fr-body .cs-backrow { margin-top: -4px !important; }'), seen = [];
+            try { await open(); await pages('', seen); } finally { was4.remove(); await C2.cogShut(); }
+            if (seen.filter(function (m) { return /px at the left/.test(m) && /px at the top/.test(m); }).length !== 3) throw new Error('CONTROL: with the box as it was the probe sees only: ' + seen.join(' · '));
+            FM.collab.end(); ui.syncBanner(); await sleep(150);
+            for (const lk of ['cutline', 'light']) { await home1255.setLook(lk); await rest1286(120); await open(); await ring(E.who(lk) + ': Start sharing ', body.querySelector('.cs-start'), bad); await C2.cogShut(); }
+          });
+        });
+      });
+    } finally { await C2.cogShut(); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* (c) the playhead stands at the window's middle, and Export is the panel that docks on the right: the play row's far keys came under that middle, and the playhead's knob lay on them. */
+  test('1255 · with Export open on a computer the playhead’s knob stands under the band that holds the play row’s far keys and lies on none of them, at 1280 × 800, 1440 × 900 and 1100 × 800, in Dark and in Light, at four times, and while the file is made; with Export shut the line begins where it did (CONTROL: the line begun in that band again is seen on the keys)', { item: '1255', budgetMs: 150000 }, async function () {
+    const E = editor1255, M = mxd1255, T = tools1255, by = meet1255.by, rest = meet1255.rest, bad = [], was = await E.enter(), keep = M.el('exp-format').value, t0 = FM.time, o = { L: null };
+    const begins = function () { return Math.round(T.rect(by('tl-centerline')).top - T.rect(by('timeline-panel')).top); };
+    const probe = function (who, into) {
+      const k = T.rect(by('tl-headtap')), far = T.rect(by('t-far'));
+      if (!(k.width > 4) || !(far.width > 40)) { into.push(who + 'there is no knob or no far key to read'); return; }
+      const on = Array.from(by('transport').querySelectorAll('button, .ver')).filter(T.vis).filter(function (b) {
+        const r = T.rect(b); return Math.min(r.right, k.right) - Math.max(r.left, k.left) > 3 && Math.min(r.bottom, k.bottom) - Math.max(r.top, k.top) > 3;
+      });
+      if (on.length) into.push(who + 'the knob at ' + T.px(k) + ' lies on ' + on.map(function (b) { return b.id || b.className; }).join(' and '));
+      if (k.top < far.bottom - 4) into.push(who + 'the knob begins at ' + Math.round(k.top) + ', not under the far keys, which end at ' + Math.round(far.bottom));
+    };
+    try {
+      o.L = ai2T.layer();
+      for (const s of [[1280, 800], [1440, 900], [1100, 800]]) await atSize921(s[0], s[1], async function () {
+        for (const lk of ['cutline', 'light']) {
+          await home1255.setLook(lk); await sleep(150);
+          FM.selectLayer(o.L.id); FM.refreshAll(); await rest();
+          const who = E.who(lk) + ' at ' + s[0] + ': ', first = begins();
+          await M.open(); await rest();
+          if (!by('export-dialog').hasAttribute('data-n-full') || !(T.rect(by('app')).right < s[0] - 300)) throw new Error('setup: ' + who + 'Export is not the panel at the right, the app ends at ' + Math.round(T.rect(by('app')).right));
+          for (const t of [0, 1.25, 2.5, 3.5]) { FM.setTime(t); FM.timeline.updatePlayhead(); await sleep(60); probe(who + 'at ' + t + ' s ', bad); }
+          if (s[0] === 1280 && lk === 'light') {
+            const st = M.style('#tl-centerline { top: var(--tl-top, 40px) !important; }'), seen = [];
+            try { await sleep(60); probe('', seen); } finally { st.remove(); }
+            if (!seen.some(function (m) { return / lies on /.test(m); })) throw new Error('CONTROL: with the line begun in the band again the probe sees only: ' + seen.join(' · '));
+          }
+          await M.shut(); await rest();
+          if (s[0] === 1280) {
+            by('export-overlay').classList.remove('hidden'); await sleep(350); await rest();
+            try { probe(who + 'while the file is made ', bad); } finally { by('export-overlay').classList.add('hidden'); }
+            await sleep(150); await rest();
+          }
+          if (begins() !== first) bad.push(who + 'with Export shut the line begins ' + begins() + ' px down the timeline, not ' + first);
+        }
+      });
+    } finally {
+      try { by('export-overlay').classList.add('hidden'); } catch (e) {}
+      await M.shut(); M.format(keep); if (o.L) ai2T.drop(o.L); FM.setTime(t0, true); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1296 · L85 · a layer Sam made with no connection is still there after the link came back for a moment and the app was opened again (CONTROL: the layer the owner deleted meanwhile is not, and the room sent its whole copy both times)', { item: '1296', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A')], async function (c) {
+      const C = c.C, g = c.addGuest({ name: 'Sam' }), clone = jclone921, bad = [], MINE = 'a1296_mine', GONE = 'a1296_gone';
+      const n = function (t, id) { return t.layers.filter(function (l) { return l.id === id; }).length; };
+      let had = [];
+      g.A.saveRoomIds = function (ids) { had = ids; };
+      const stored = { epoch: 'e1296_before', seq: g.G.bs, cid: g.G.cid, D: clone({ project: g.G.base.project, layers: g.G.base.layers }) };   // the copy Sam's phone keeps beside the project
+      FM.scene.layers.push(layer921('gone', { id: GONE })); FM.history.commit(); g.loop.settle();
+      if (!n(g.doc, GONE)) throw new Error('setup: the owner’s new layer never reached Sam');
+      g.G.setOnline(false); g.loop.partition('g0');                                              // out of reach: Sam makes a layer, the owner deletes one
+      g.doc.layers.push(layer921('mine', { id: MINE })); g.G._pushLocal('full');
+      const shown = clone(g.doc);                                                                // the project as Sam's phone saved it
+      FM.scene.layers.splice(FM.scene.layers.findIndex(function (l) { return l.id === GONE; }), 1); FM.history.commit();
+      if (!g.G._outstanding().length) throw new Error('setup: Sam’s own layer is not waiting to be sent');
+      /* the room's whole copy gets through, and the link dies again before anything of Sam's does */
+      g.G.onMessage('ctl', { t: 'snap', epoch: c.S.epoch, seq: c.S.host.seq, D: clone({ project: c.S.base.project, layers: c.S.base.layers }) }, null);
+      if (!g.G.stats.snaps || n(g.doc, GONE)) throw new Error('CONTROL: the room’s copy never landed on Sam’s screen');
+      if (!n(g.doc, MINE)) bad.push('the room’s copy took Sam’s own layer off the screen');
+      if (had.indexOf(MINE) >= 0) bad.push('the phone remembers the layer Sam made as one the room had and deleted');
+      /* Sam opens the app again, and the link holds this time */
+      const A2 = plainAdapter921(shown, C.bridge.invariants()), loop2 = C.link.LoopLink({ aTag: 'h', bTag: 'g0c', mode: 'manual' });
+      A2.readRoomIds = function () { return had; }; A2.saveRoomIds = function (ids) { had = ids; }; A2.persistBase = function () { return true; };
+      c.S.addPeer(loop2.a, { role: 'editor', name: 'Sam', color: '#44aaff', mid: g.mid });
+      const G2 = C.Session({ adapter: A2, role: 'editor', mid: g.mid, base: clone(stored.D), epoch: stored.epoch });
+      G2.bs = stored.seq; G2.cid = stored.cid;
+      const owed = G2.recoverOutbox(stored);
+      G2.setLink(loop2.b); loop2.b.send('ctl', G2._helloMsg({ name: 'Sam' }));
+      G2.tick('full'); loop2.settle(); G2.tick('full'); loop2.settle();
+      if (!owed || !G2.stats.snaps) throw new Error('CONTROL: opened again, the phone ' + (owed ? 'got no whole copy of the room' : 'believed it owed nothing') + ', so nothing was tried');
+      if (n(shown, GONE) || n(FM.scene, GONE)) throw new Error('CONTROL: the layer the owner deleted is back on ' + (n(shown, GONE) ? 'Sam’s screen' : 'the owner’s side'));
+      if (n(shown, MINE) !== 1) bad.push('the layer Sam made is on Sam’s own screen ' + n(shown, MINE) + ' times, not once');
+      if (n(FM.scene, MINE) !== 1) bad.push('the owner has the layer Sam made ' + n(FM.scene, MINE) + ' times, not once');
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1296 · L85 · a friend who joins a project of 2005 layers gets all of them and takes none away from the owner (CONTROL: a layer Sam does delete there is gone from the owner’s side, and only that one)', { item: '1296', budgetMs: 60000 }, async function () {
+    const C = need921('the session engine'), PR = FM.projects, inv = C.bridge.invariants(), clone = jclone921, N = 2005, made = [], bad = [];
+    const D = { project: doc1296().project, layers: Array.from({ length: N }, function (_, i) { return { id: 'l_1296n' + i, type: 'group', name: 'g', start: 0, duration: 1 }; }) };
+    FM.storage._sanitizeLayers(D.layers); FM.storage._clampProjectDims(D.project);               // as the owner's project is tidied before anybody can join
+    try {
+      const id = PR.createLinked({ name: '1296 a big copy' }, D);
+      if (!id) throw new Error('setup: no copy was made of a project of 2005 layers');
+      made.push(id);
+      const open = JSON.parse(localStorage.getItem('fm.proj.' + id)), own = clone(D);
+      if (open.layers.length !== N) bad.push('Sam’s copy holds ' + open.layers.length + ' of the 2005 layers');
+      const S = C.Session({ adapter: plainAdapter921(own, inv), role: 'owner', host: C.Host({ base: clone(D), invariants: inv }) });
+      const loop = C.link.LoopLink({ aTag: 'h', bTag: 'g0', mode: 'manual' }), mid = S.addPeer(loop.a, { role: 'editor', name: 'Sam', color: '#44aaff' });
+      const G = C.Session({ adapter: plainAdapter921(open, inv), role: 'editor', mid: mid, base: clone(D), epoch: S.epoch });
+      G.setLink(loop.b); G.bs = S.host.seq;
+      G.tick('full'); loop.settle();                                                             // Sam has only joined: there is nothing to send
+      const left = own.layers.length;
+      if (left !== N) bad.push('Sam only joined, and the owner is left with ' + left + ' of the 2005 layers');
+      open.layers.splice(open.layers.findIndex(function (l) { return l.id === 'l_1296n7'; }), 1);
+      G.tick('full'); loop.settle();
+      if (own.layers.length !== left - 1 || own.layers.some(function (l) { return l.id === 'l_1296n7'; })) throw new Error('CONTROL: Sam deleted one layer and the owner went from ' + left + ' to ' + own.layers.length);
+    } finally { for (const id of made) { try { await PR.remove(id); } catch (e) {} } }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1296 · L85 · a clip that stayed put and becomes a main clip, the Undo of that, and a mask put in together with its effect are whole on Sam’s screen at once (CONTROL: a new name and size are too)', { item: '1296', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A', { sm: { stay: true } }), layer921('B')], async function (c) {
+      const g = c.addGuest({ name: 'Sam' }), P = c.P, A = c.ids[0], bad = [], of = function (t) { return t.layers.filter(function (l) { return l.id === A; })[0]; };
+      const marks = function (l) { return Object.keys(l.sm || {}).join(' and ') || 'no mark'; }, types = function (l) { return (l.effects || []).map(function (e) { return e.type; }).join(', ') || 'no effect'; };
+      const says = function (l) { return marks(l) + ', ' + types(l) + ', ' + (l.masks || []).length + ' masks'; };
+      const step = function (what, act, want) {
+        act(of(FM.scene)); g.loop.settle();
+        const o = of(FM.scene), s = of(g.doc);
+        if (want && says(o) !== want) throw new Error('setup: ' + what + ', and the owner’s own clip has ' + says(o) + ', not ' + want);
+        return P.canon(s) === P.canon(o) && P.canon(of(g.G.base)) === P.canon(of(c.S.base)) ? '' : what + ': the owner’s clip has ' + says(o) + ', Sam’s has ' + says(s);
+      };
+      if (marks(of(FM.scene)) !== 'stay' || marks(of(g.doc)) !== 'stay') throw new Error('setup: the clip does not stay put on both sides');
+      const plain = step('a new name and size', function (l) { l.name = 'A two'; l.transform.scale = 2; FM.history.commit(); });
+      if (plain) throw new Error('CONTROL: ' + plain);
+      bad.push(step('made a main clip', function (l) { FM.spine.setFlag(l, 'main', true); FM.history.commit(); }, 'main, no effect, 0 masks'));
+      bad.push(step('Undo', function () { c.S.undo(); }, 'stay, no effect, 0 masks'));
+      bad.push(step('a mask put in with its effect', function (l) {      // both in one step, as the app puts them in
+        l.masks = [{ id: 'm1296L85', enabled: true, mode: 'add', feather: 0, opacity: 1, invert: false, closed: true, path: [[0, 0], [80, 0], [80, 80]] }];
+        l.effects.push({ type: 'penmask', enabled: true, maskId: 'm1296L85', params: {} }); FM.history.commit();
+      }, 'stay, penmask, 1 masks'));
+      if (g.G.stats.refusedIn) bad.push(g.G.stats.refusedIn + ' changes of an honest owner were refused');
+      const said = bad.filter(Boolean);
+      if (said.length) throw new Error(said.join(' · '));
+    });
+  });
+
+  test('1296 · L85 · a mark taken off Sam’s clip leaves no empty one behind, and what the owner’s app takes back in the same message stays away (CONTROL: three values no FreeMotion keeps are refused, each counted once, and so is the delete that would leave a mask with no outline)', { item: '1296', budgetMs: 60000 }, async function () {
+    const mask = function (id) { return { id: id, enabled: true, mode: 'add', feather: 0, opacity: 1, invert: false, closed: true, path: [[0, 0], [80, 0], [80, 80]] }; };
+    await withCollab921([layer921('A', { sm: { stay: true } }), layer921('B', { sm: { main: true }, masks: [mask('m1296L85b')] })], async function (c) {
+      const g = c.addGuest({ name: 'Sam' }), A = c.ids[0], B = c.ids[1], bad = [], at = function (id, more) { return ['L', id].concat(more); };
+      const get = function (id, take) { return [g.doc, g.G.base].map(function (t) { return JSON.stringify(take(t.layers.filter(function (l) { return l.id === id; })[0])) || 'nothing'; }); };
+      const send = function (ops, fix) { g.G.onMessage('ctl', { t: 'b', seq: g.G.bs + 1, by: 'o', ops: ops, fix: fix || [] }, null); };
+      const sm = function (l) { return l.sm; };
+      if (get(A, sm).join() !== '{"stay":true},{"stay":true}' || get(B, sm).join() !== '{"main":true},{"main":true}') throw new Error('setup: the two clips do not have their marks: ' + get(A, sm).concat(get(B, sm)).join(' '));
+      send([
+        { o: 's', p: at(A, ['fillImage']), v: 'https://example.com/a.png' },
+        { o: 's', p: at(A, ['fontSize']), v: 1e12 },
+        { o: 'ai', p: at(A, ['effects']), k: '#u:u1296a', a: null, v: { type: 'penmask', maskId: 'm1296none', uid: 'u1296a' } }
+      ]);
+      const kept = get(A, function (l) { return [l.fillImage, l.fontSize === 1e12, (l.effects || []).length]; });
+      if (kept.join() !== '[null,false,0],[null,false,0]') throw new Error('CONTROL: of a remote picture, a huge size and an effect whose mask is nowhere Sam has ' + kept.join(' '));
+      if (g.G.stats.refusedIn !== 3) throw new Error('CONTROL: three bad values, and ' + (g.G.stats.refusedIn || 0) + ' are counted as refused');
+      send([{ o: 'd', p: at(B, ['masks', '#i:m1296L85b', 'path']) }]);
+      const outline = get(B, function (l) { return (l.masks || []).map(function (m) { return Array.isArray(m.path); }); });
+      if (outline.join() !== '[true],[true]' || g.G.stats.refusedIn !== 4) throw new Error('CONTROL: the delete of a mask’s outline was not refused: Sam’s clip has a mask with one: ' + outline.join(' ') + ', refused ' + g.G.stats.refusedIn);
+      send([{ o: 'ai', p: at(A, ['effects']), k: '#u:u1296b', a: null, v: { type: 'penmask', maskId: 'm1296L85a', uid: 'u1296b' } }, { o: 's', p: at(A, ['masks']), v: [mask('m1296L85a')] }]);
+      const pair = get(A, function (l) { return [(l.effects || []).length, (l.masks || []).length]; });
+      if (pair.join() !== '[1,1],[1,1]') bad.push('a mask and its effect came in one message with nothing to repair, and Sam’s clip has ' + pair[0] + ' of them on screen and ' + pair[1] + ' underneath');
+      send([{ o: 'd', p: at(A, ['sm', 'stay']) }]);
+      if (get(A, sm).join() !== 'nothing,nothing') bad.push('the owner’s clip has no mark any more and Sam’s has ' + get(A, sm)[0] + ' on screen and ' + get(A, sm)[1] + ' underneath');
+      send([{ o: 's', p: at(B, ['sm', 'stay']), v: true }], [{ o: 'd', p: at(B, ['sm', 'stay']) }, { o: 'd', p: at(B, ['sm', 'main']) }]);
+      if (get(B, sm).join() !== 'nothing,nothing') bad.push('the owner’s app set a mark and took it back in one message, and Sam’s clip has ' + get(B, sm)[0] + ' on screen and ' + get(B, sm)[1] + ' underneath');
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1296 · L85 · the order the owner gave the layers, and the effects of one, while Sam was away is Sam’s too when the room answers with its whole copy (CONTROL: before the link went Sam had the old order, and a name changed meanwhile comes with the copy as well)', { item: '1296', budgetMs: 60000 }, async function () {
+    const fx = function (type) { return { type: type, enabled: true, params: {} }; };
+    await withCollab921([layer921('A', { effects: [fx('blur'), fx('glow'), fx('tint')] }), layer921('B'), layer921('C')], async function (c) {
+      const g = c.addGuest({ name: 'Sam' }), L = FM.scene.layers, A = c.ids[0], bad = [];
+      const order = function (t) { return t.layers.map(function (l) { return l.name; }).join(' '); };
+      const effects = function (t) { return t.layers.filter(function (l) { return l.id === A; })[0].effects.map(function (e) { return e.type; }).join(' '); };
+      if (order(g.doc) !== 'A B C' || effects(g.doc) !== 'blur glow tint') throw new Error('CONTROL: before the link went Sam had ' + order(g.doc) + ' with ' + effects(g.doc));
+      g.G.setOnline(false); g.loop.partition('g0');
+      L.filter(function (l) { return l.id === A; })[0].effects.reverse();                         // the last effect first…
+      L[1].name = 'Bee'; L.unshift(L.pop());                                                      // …and the last layer on top
+      FM.history.commit();
+      if (order(FM.scene) !== 'C A Bee' || effects(FM.scene) !== 'tint glow blur') throw new Error('setup: the owner has ' + order(FM.scene) + ' with ' + effects(FM.scene));
+      g.G.onMessage('ctl', { t: 'snap', epoch: c.S.epoch, seq: c.S.host.seq, D: jclone921({ project: c.S.base.project, layers: c.S.base.layers }) }, null);
+      if (!g.G.stats.snaps || !g.doc.layers.some(function (l) { return l.name === 'Bee'; })) throw new Error('CONTROL: the room’s copy never landed on Sam’s screen');
+      [['on Sam’s screen', g.doc], ['underneath it', g.G.base]].forEach(function (t) {
+        if (order(t[1]) !== 'C A Bee') bad.push('the owner’s layers stand as C A Bee, and ' + t[0] + ' they stand as ' + order(t[1]));
+        if (effects(t[1]) !== 'tint glow blur') bad.push('the owner’s effects stand as tint glow blur, and ' + t[0] + ' they stand as ' + effects(t[1]));
+      });
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1296 · L85 · Sam’s phone is too full to save the project, Sam only watches and opens the app again, and nothing the owner made meanwhile is taken away from anybody (CONTROL: with room on the phone its copy of the room is stored, and what the owner made was on Sam’s screen)', { item: '1296', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A'), layer921('B')], async function (c) {
+      const C = c.C, g = c.addGuest({ name: 'Sam' }), clone = jclone921, bad = [], NEW = 'a1296_new', key = 'fm.proj.' + c.pid;
+      const n = function (t) { return t.layers.filter(function (l) { return l.id === NEW; }).length; }, first = function (t) { return t.layers.filter(function (l) { return l.id === c.ids[0]; })[0].name; };
+      const realSet = Storage.prototype.setItem, realPut = FM.storage.collabPut, realToast = FM.toast;
+      let full = false, copy = null;
+      g.G.gpid = 'p1296_full';
+      g.A.persistBase = function (st, pid) { return C.bridge.persistBase(st, pid); };            // the app's own, which asks the app's own store; the project open in this page stands for Sam's
+      try {
+        FM.toast = function () {};
+        FM.storage.collabPut = function (k, v) { copy = clone(v); return Promise.resolve(true); };
+        Storage.prototype.setItem = function (k, v) { if (full && k === key) throw new DOMException('refused by the 1296 test', 'QuotaExceededError'); return realSet.call(this, k, v); };
+        if (!FM.storage.flushSync()) throw new Error('setup: the project was refused before the store was full');
+        await g.G.persist();
+        if (!copy) throw new Error('CONTROL: with room on the phone no copy of the room was stored');
+        const shown = clone(g.doc);                                                              // Sam's project as it was last saved
+        full = true;
+        FM.scene.layers.push(layer921('new', { id: NEW })); FM.scene.layers[0].name = 'A two'; FM.history.commit(); g.loop.settle();
+        if (!n(g.doc) || first(g.doc) !== 'A two') throw new Error('CONTROL: what the owner made never reached Sam’s screen');
+        FM.storage.flushSync();
+        if (!FM.storage.lastWriteRefused()) throw new Error('setup: the full store did not refuse the project');
+        await g.G.persist();
+        /* Sam opens the app again: the project from before, and whatever copy is stored beside it */
+        const A2 = plainAdapter921(shown, C.bridge.invariants()), loop2 = C.link.LoopLink({ aTag: 'h', bTag: 'g0c', mode: 'manual' });
+        c.S.addPeer(loop2.a, { role: 'editor', name: 'Sam', color: '#44aaff', mid: g.mid });
+        const G2 = C.Session({ adapter: A2, role: 'editor', mid: g.mid, base: clone(copy.D), epoch: copy.epoch });
+        G2.bs = copy.seq; G2.cid = copy.cid;
+        G2.recoverOutbox(copy);
+        G2.setLink(loop2.b); loop2.b.send('ctl', G2._helloMsg({ name: 'Sam' }));
+        G2.tick('full'); loop2.settle(); G2.tick('full'); loop2.settle();
+        if (n(FM.scene) !== 1) bad.push('Sam only watched, and the layer the owner made is gone from the owner’s project');
+        if (first(FM.scene) !== 'A two') bad.push('the owner’s layer has its old name back');
+        if (n(shown) !== 1 || first(shown) !== 'A two') bad.push('Sam’s own screen does not show what the owner made');
+      } finally { full = false; Storage.prototype.setItem = realSet; FM.storage.collabPut = realPut; FM.storage.flushSync(); FM.toast = realToast; }
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1296 · L85 · a layer Sam deleted and put back with Undo, with no connection, is still there when the app is opened again (CONTROL: the owner had taken the delete, and the room sent its whole copy)', { item: '1296', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A')], async function (c) {
+      const C = c.C, g = c.addGuest({ name: 'Sam' }), clone = jclone921, bad = [], Z = 'a1296_undone', n = function (t) { return t.layers.filter(function (l) { return l.id === Z; }).length; };
+      let had = [];
+      g.A.saveRoomIds = function (ids) { had = ids; };
+      const stored = { epoch: 'e1296_before', seq: g.G.bs, cid: g.G.cid, D: clone({ project: g.G.base.project, layers: g.G.base.layers }) };
+      FM.scene.layers.push(layer921('Z', { id: Z })); FM.history.commit(); g.loop.settle();       // the owner's layer, which Sam's phone has stored no copy of yet
+      if (!n(g.doc)) throw new Error('setup: the owner’s new layer never reached Sam');
+      g.doc.layers.splice(g.doc.layers.findIndex(function (l) { return l.id === Z; }), 1); g.G.beforeSnap(); g.G.afterCommit(); g.loop.settle();
+      if (n(FM.scene) || !had.length) throw new Error('CONTROL: Sam’s delete ' + (n(FM.scene) ? 'never reached the owner' : 'is on no list of the room’s layers'));
+      g.G.setOnline(false); g.loop.partition('g0');
+      g.G.undo();
+      if (n(g.doc) !== 1) throw new Error('setup: Undo did not put the layer back on Sam’s screen');
+      if (had.indexOf(Z) >= 0) bad.push('the layer Sam put back is still on the phone’s list of layers the room has deleted');
+      const A2 = plainAdapter921(g.doc, C.bridge.invariants()), loop2 = C.link.LoopLink({ aTag: 'h', bTag: 'g0c', mode: 'manual' });
+      A2.readRoomIds = function () { return had; }; A2.saveRoomIds = function (ids) { had = ids; }; A2.persistBase = function () { return true; };
+      c.S.addPeer(loop2.a, { role: 'editor', name: 'Sam', color: '#44aaff', mid: g.mid });
+      const G2 = C.Session({ adapter: A2, role: 'editor', mid: g.mid, base: clone(stored.D), epoch: stored.epoch });
+      G2.bs = stored.seq; G2.cid = stored.cid;
+      G2.recoverOutbox(stored);
+      G2.setLink(loop2.b); loop2.b.send('ctl', G2._helloMsg({ name: 'Sam' }));
+      G2.tick('full'); loop2.settle(); G2.tick('full'); loop2.settle();
+      if (!G2.stats.snaps) throw new Error('CONTROL: the room answered with its batches, not with a copy');
+      if (n(g.doc) !== 1) bad.push('the layer Sam put back is on Sam’s own screen ' + n(g.doc) + ' times, not once');
+      if (n(FM.scene) !== 1) bad.push('the owner has the layer Sam put back ' + n(FM.scene) + ' times, not once');
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1296 · L85 · no message from the room turns an open project into the draft of a template or an element, the owner’s or Sam’s (CONTROL: an ordinary value of the project sent the same three ways is taken each time)', { item: '1296', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A')], async function (c) {
+      const g = c.addGuest({ name: 'Sam' }), bad = [], KEYS = ['ofTemplate', 'ofTemplateRev', 'ofElement', 'returnTo', 'fromTemplate'];   // where a project came from and where its Back leads: each device's own
+      const held = function (t) { return KEYS.filter(function (k) { return k in t.project; }).join(', '); };
+      const look = function (how, name, whose, shown, under) {
+        if (shown.project.name !== name) throw new Error('CONTROL: ' + how + ' named the project ' + name + ', and ' + whose + ' is called ' + shown.project.name);
+        if (held(shown) || held(under)) bad.push(how + ' put ' + (held(shown) || held(under)) + ' on ' + whose + ' project');
+      };
+      try {
+        KEYS.concat(['name']).forEach(function (k, i) { c.S.onMessage('ctl', { t: 'tx', cid: g.G.cid + 1 + i, ops: [{ o: 's', p: ['P', k], v: 'from Sam' }] }, g.mid); });
+        look('Sam’s message', 'from Sam', 'the owner’s', FM.scene, c.S.base);
+        g.G.onMessage('ctl', { t: 'b', seq: g.G.bs + 1, by: 'o', fix: [], ops: KEYS.concat(['name']).map(function (k) { return { o: 's', p: ['P', k], v: 'from the owner' }; }) }, null);
+        look('the owner’s message', 'from the owner', 'Sam’s', g.doc, g.G.base);
+        const D = jclone921({ project: c.S.base.project, layers: c.S.base.layers });
+        KEYS.concat(['name']).forEach(function (k) { D.project[k] = 'from the copy'; });
+        g.G.onMessage('ctl', { t: 'snap', epoch: c.S.epoch, seq: c.S.host.seq, D: D }, null);
+        look('the owner’s whole copy', 'from the copy', 'Sam’s', g.doc, g.G.base);
+      } finally { KEYS.forEach(function (k) { delete FM.scene.project[k]; }); }
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1296 · L85 · an order of the layers with something in it that is no name is left alone, and the rest of the owner’s message counts (CONTROL: a plain list of names is followed)', { item: '1296', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A'), layer921('B')], async function (c) {
+      const g = c.addGuest({ name: 'Sam' }), A = c.ids[0], B = c.ids[1], bad = [];
+      const order = function (t) { return t.layers.map(function (l) { return l.name; }).join(', '); };
+      const send = function (name, ord) {
+        try { g.G.onMessage('ctl', { t: 'b', seq: g.G.bs + 1, by: 'o', ops: [{ o: 's', p: ['L', A, 'name'], v: name }], fix: [], ord: ord.map(function (k) { return { p: null, f: 'id', k: k }; }) }, null); }
+        catch (e) { bad.push('the message that names the layer ' + name + ' stopped half way: ' + (e && e.message)); }
+      };
+      send('A two', [[B, A]]);
+      if (order(g.doc) !== 'B, A two' || bad.length) throw new Error('CONTROL: the owner put B on top and named the other A two, and Sam has ' + order(g.doc) + ' ' + bad.join());
+      send('A three', [[{ toString: 1, valueOf: 1 }, A, B], [A, B]]);
+      send('A four', []);
+      [['Sam’s screen', g.doc], ['the copy underneath', g.G.base]].forEach(function (t) { if (order(t[1]) !== 'A four, B') bad.push('the owner has A four, B and ' + t[0] + ' has ' + order(t[1])); });
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+
+
+
+
+
+  /* ═══ THE OCTOBER HUNT'S OLDER FINDINGS, FIXED TOGETHER (#1197 to #1207, #1221, #1222) ═══════════════════════════════════════
+   * Each test fails on the source before its fix, and each carries the case beside it that was right before and after. */
+  async function world1197(layers, project, fn) {
+    const saved = FM.scene, t0 = FM.time || 0, clip0 = FM.clipboard;
+    return offHome1106(async function () {
+      FM.scene = scene(layers, { project: Object.assign({ name: 'World 1197', width: 1080, height: 1080, fps: 30, duration: 4, background: '#000000' }, project || {}) });
+      try {
+        if (FM.contextMenu) FM.contextMenu.hide();
+        if (FM.pause) FM.pause();
+        FM.setTime(0); FM.selectLayer(null); FM.refreshAll(); FM.history.reset(); await sleep(80);
+        return await fn();
+      } finally {
+        try { if (FM.pointEdit.isActive()) FM.pointEdit.stop(); } catch (e) {}
+        try { if (FM.maskTool.isActive()) FM.maskTool.stop(); } catch (e) {}
+        try { FM.timeline._abortGestures(); } catch (e) {}
+        try { FM.contextMenu.hide(); } catch (e) {}
+        document.querySelectorAll('.ps-overlay').forEach(function (o) { o.remove(); });
+        layers.concat(FM.scene.layers).forEach(function (l) { try { if (l) FM.media.remove(l.id); } catch (e) {} });
+        FM.clipboard = clip0; FM.scene = saved;
+        try { FM.inspector.openCategory('home'); FM.selectLayer(null); FM.refreshAll(); FM.timeline.rebuild(); FM.setTime(t0); FM.history.reset(); } catch (e) {}
+      }
+    });
+  }
+  const sq1197 = function (x, w) { const r = x + (w || 200); return [[x, 100], [r, 100], [r, 300], [x, 300]]; };
+  const copy1197 = function (o) { return JSON.parse(JSON.stringify(o)); };
+  const far1197 = function (a, b) { if (!a || !b || a.length !== b.length) return Infinity; let d = 0; a.forEach(function (p, i) { d = Math.max(d, Math.abs(p[0] - b[i][0]), Math.abs(p[1] - b[i][1])); }); return d; };
+
+  test('1197 · the colour diamond says what its tap will do on a key a few milliseconds off the frame: it is lit, and the tap takes that key out (CONTROLS: the same on a key exactly on the frame, and between two keys it is hollow and the tap adds one)', { item: '1197', budgetMs: 30000 }, async function () {
+    const F = 23 / 30, bad = [];
+    const L = FM.makeLayer('shape', { name: 'Diamond 1197', shape: 'rect', x: 540, y: 540, shapeW: 300, shapeH: 300, fill: '#ff0000', start: 0, duration: 4 });
+    L.fillMode = 'solid';
+    await world1197([L], null, async function () {
+      const cases = [{ at: F, now: F, lit: true, left: 2, what: 'CONTROL: on a key exactly on the frame' }, { at: 0.76923, now: 1.2, lit: false, left: 4, what: 'CONTROL: between two keys' },
+        { at: 0.76923, now: F, lit: true, left: 2, what: 'on a key 2.6 ms from the frame' }];
+      for (const c of cases) {
+        L.fill = { kf: [{ t: 0, v: '#ff0000', e: 'linear' }, { t: c.at, v: '#0000ff', e: 'linear' }, { t: 2, v: '#00ff00', e: 'linear' }] };
+        FM.setTime(c.now); FM.selectLayer(L.id); FM.refreshAll(); FM.inspector.openCategory('color'); await sleep(200);
+        const b = document.querySelector('#inspector .fill-readout .fill-kf') || document.querySelector('#inspector .fill-kf');
+        if (!b) throw new Error('setup: Colouring shows no keyframe diamond for a solid colour');
+        const lit = b.classList.contains('here'), says = b.title;
+        b.click(); await sleep(60);
+        const n = L.fill && L.fill.kf ? L.fill.kf.length : 0;
+        if (lit === c.lit && n === c.left) continue;
+        const m = c.what + ' the diamond is ' + (lit ? 'lit' : 'hollow') + ' (' + says + ') and the tap left ' + n + ' of 3 keys';
+        if (/^CONTROL/.test(c.what)) throw new Error(m);
+        bad.push(m);
+      }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1197 · moving a point of a drawn shape or of a mask on a key a few milliseconds off the frame moves that key and makes no twin beside it, and the lit diamond of each takes its key out (CONTROLS: the same on a key exactly on the frame, and between two keys an edit makes a key of its own)', { item: '1197', budgetMs: 60000 }, async function () {
+    const F = 23 / 30, G = 24 / 30, bad = [];
+    const u = function (x) { return [[[x, 0.2], [x + 0.2, 0.2], [x + 0.2, 0.8], [x, 0.8]]]; };
+    const S = FM.makeLayer('shape', { name: 'Points 1197', shape: 'rect', x: 540, y: 540, shapeW: 400, shapeH: 400, fill: '#3a7bd5', start: 0, duration: 4 });
+    S.shape = 'path'; S.closed = true; delete S.points;
+    const M = FM.makeLayer('shape', { name: 'Mask 1197', shape: 'rect', x: 540, y: 540, shapeW: 1080, shapeH: 1080, fill: '#c04070', start: 0, duration: 4 });
+    const m = FM.masks.make('add'); M.masks = [m];
+    const say = function (what, s) { if (/^CONTROL/.test(what)) throw new Error(what + ' ' + s); bad.push(what + ' ' + s); };
+    await world1197([S, M], null, async function () {
+      for (const c of [{ at: F, now: F, n: 3, what: 'CONTROL: on a key exactly on the frame' }, { at: 0.76923, now: 1.2, n: 4, what: 'CONTROL: between two keys' }, { at: 0.76923, now: F, n: 3, what: 'on a key 2.6 ms from the frame' }]) {
+        // the points of a drawn shape: 60 px to the right, the way the panel's pad and its X box write them
+        S.subs = { kf: [{ t: 0, v: u(0.1), e: 'linear' }, { t: c.at, v: u(0.3), e: 'linear' }, { t: 2, v: u(0.6), e: 'linear' }] };
+        FM.setTime(c.now); FM.selectLayer(S.id); FM.refreshAll(); await sleep(60);
+        FM.pointEdit.start(S.id, { embedded: true });
+        const before = FM.evalShapeSubs(S, c.now)[0][0][0];
+        FM.pointEdit.moveSel(60, 0); await sleep(40);
+        FM.pointEdit.stop();
+        if (S.subs.kf.length !== c.n) say(c.what, 'moving a point left the shape with ' + S.subs.kf.length + ' keys, not ' + c.n);
+        // one frame on, the edit is still there: it has run 1 frame of the way to the next key, 0.6 at 2 s
+        const k = S.subs.kf.filter(function (x) { return Math.abs(x.t - c.now) < 0.5 / 30; })[0], got = FM.evalShapeSubs(S, c.now + 1 / 30)[0][0][0];
+        const want = before + 60 / 400; // where the moved point stands now
+        const next = want + (0.6 - want) * (c.now + 1 / 30 - (k ? k.t : c.now)) / (2 - (k ? k.t : c.now));
+        if (Math.abs(got - next) > 0.004) say(c.what, 'one frame after the edit the point stands at ' + got.toFixed(4) + ' of the width, not ' + next.toFixed(4) + ': the old outline is back');
+        // a mask's point, through the pad a finger uses
+        m.path = { kf: [{ t: 0, v: sq1197(100), e: 'linear' }, { t: c.at, v: sq1197(400), e: 'linear' }, { t: 2, v: sq1197(700), e: 'linear' }] };
+        FM.selectLayer(M.id); FM.refreshAll(); await sleep(60);
+        FM.maskTool.open(M.id, m.id); await sleep(200);
+        FM.maskTool._select(0); await sleep(80);
+        const pad = (document.querySelector('#mask-bar') || document.body).querySelector('.mk-pad');
+        if (!pad) throw new Error('setup: the mask editor has no pad for the selected point');
+        const p0 = FM.maskTool._points()[0][0];
+        const send = function (t, x, b) { pad.dispatchEvent(new PointerEvent(t, { bubbles: true, cancelable: true, clientX: x, clientY: 100, pointerId: 1, pointerType: 'touch', isPrimary: true, buttons: b })); };
+        send('pointerdown', 100, 1); send('pointermove', 160, 1); send('pointerup', 160, 0); await sleep(80);
+        const p1 = FM.maskTool._points()[0][0];
+        FM.maskTool.stop(); await sleep(40);
+        if (!(p1 - p0 > 20)) throw new Error('setup: the pad moved the mask point ' + (p1 - p0).toFixed(1) + ' px');
+        if (m.path.kf.length !== c.n) say(c.what, 'moving a mask point left the mask with ' + m.path.kf.length + ' keys, not ' + c.n);
+        const mk = m.path.kf.filter(function (x) { return Math.abs(x.t - c.now) < 0.5 / 30; })[0], mt = mk ? mk.t : c.now;
+        const mGot = FM.evalMaskPath(m, c.now + 1 / 30)[0][0], mWant = p1 + (700 - p1) * (c.now + 1 / 30 - mt) / (2 - mt);
+        if (Math.abs(mGot - mWant) > 1.5) say(c.what, 'one frame after the edit the mask point stands at ' + mGot.toFixed(1) + ', not ' + mWant.toFixed(1));
+      }
+      // the lit diamonds: two keys, the playhead on the second
+      for (const c of [{ at: F, what: 'CONTROL: on a key exactly on the frame' }, { at: 0.76923, what: 'on a key 2.6 ms from the frame' }]) {
+        S.subs = { kf: [{ t: 0, v: u(0.1), e: 'linear' }, { t: c.at, v: u(0.3), e: 'linear' }] };
+        FM.setTime(F); FM.selectLayer(S.id); FM.refreshAll(); FM.pointEdit.start(S.id); FM.inspector.openCategory('element'); await sleep(200);
+        const d = document.querySelector('.pep-panel .mt-kf');
+        if (!d || !d.classList.contains('here')) throw new Error('setup: the Edit Points diamond is ' + (d ? 'not lit' : 'not there'));
+        d.click(); await sleep(60);
+        const n = S.subs && S.subs.kf ? S.subs.kf.length : 0;
+        try { FM.pointEdit.stop(); } catch (e) {}
+        if (n !== 1) say(c.what, 'the lit Edit Points diamond was pressed and the shape has ' + n + ' keys, not 1');
+        m.path = { kf: [{ t: 0, v: sq1197(100), e: 'linear' }, { t: c.at, v: sq1197(400), e: 'linear' }] };
+        FM.selectLayer(M.id); FM.refreshAll(); FM.inspector.openCategory('effects'); await sleep(200);
+        const b = document.querySelector('#inspector .mask-item .kf-btn');
+        if (!b || !b.classList.contains('here')) throw new Error('setup: the mask diamond is ' + (b ? 'not lit' : 'not there'));
+        b.click(); await sleep(60);
+        const k = m.path && m.path.kf ? m.path.kf.length : 0;
+        if (k !== 1) say(c.what, 'the lit mask diamond was pressed and the mask has ' + k + ' keys, not 1');
+      }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1197 · an ease picked on a lit diamond goes on the move into it, also when that key stands a few milliseconds off the frame (CONTROLS: on a key exactly on the frame, between two keys the move under the playhead, and a hair past the first key the first move)', { item: '1197', budgetMs: 10000 }, async function () {
+    await world1197([], null, async function () {
+      const pick = function (at, now, fps) {
+        FM.scene.project.fps = fps || 30; FM.time = now;
+        const p = { kf: [{ t: 0.5, v: 0, e: 'linear' }, { t: at, v: 50, e: 'linear' }, { t: 2, v: 100, e: 'linear' }] };
+        return p.kf.indexOf(FM._pickEaseKfs(function () { return p; }, ['x']).kfs[0]);
+      };
+      const F = 23 / 30;
+      if (pick(F, F) !== 1 || pick(0.7643, 1.2) !== 2 || pick(F, 0.5005) !== 1) throw new Error('CONTROL: on the frame, between two keys and just past the first key the ease went on moves ' + [pick(F, F), pick(0.7643, 1.2), pick(F, 0.5005)].join(', ') + ', not 1, 2, 1');
+      if (pick(0.7643, F) !== 1) throw new Error('with the playhead on the diamond at 0.7643 s the ease went on move ' + pick(0.7643, F) + ', the one AFTER it, not the one into it');
+      if (pick(0.7643, 0.489) !== 1) throw new Error('11 ms before the first key, which is the key at the playhead, the ease went on move ' + pick(0.7643, 0.489));
+    });
+  });
+
+  test('1198 · Detect speech over the whole project keeps each typed caption on the speech it was typed for when the caption clip starts later (CONTROLS: in the clip only, and with a caption clip that starts at 0, they stay where they are today)', { item: '1198', budgetMs: 20000 }, async function () {
+    const C = FM.captions, ids = [], bad = [];
+    let segs = [];
+    const offDec = stub1194(FM, 'decodeAudio', async function () { return { sampleRate: 8000, length: 80000, duration: 10, numberOfChannels: 1 }; });
+    const offDet = stub1194(FM, 'detectSpeech', async function () { return { segments: segs.map(function (s) { return { start: s[0], end: s[1] }; }), stats: {} }; });
+    const go = async function (start, cues, speech, mode) {
+      const v = FM.makeLayer('video', { name: 'Voice 1198', start: 0, duration: 10 }); v.start = 0; v.duration = 10; v.trimStart = 0; v.speed = 1; ids.push(v.id);
+      FM.media.set(v.id, { kind: 'video', file: new Blob(['x'], { type: 'audio/wav' }), duration: 10, width: 0, height: 0 });
+      const cap = FM.makeLayer('text', { text: '' }); cap.start = start; cap.duration = 6; cap.text = ''; cap.captions = cues.map(function (c) { return { start: c[0], end: c[1], text: c[2] }; });
+      segs = speech;
+      await by1194(C.detect(cap, v, null, mode), 5000, 'detect in ' + mode);
+      const out = {};
+      (cap.captions || []).forEach(function (c) { if (c.text) out[c.text] = [+(cap.start + c.start).toFixed(3), +(cap.start + c.end).toFixed(3)].join('-'); });
+      return { start: cap.start, at: out, n: (cap.captions || []).length };
+    };
+    try {
+      const a = await go(4, [[0.5, 2, 'Hello']], [[1, 2], [4.5, 6]], 'clip');
+      if (a.at.Hello !== '4.5-6' || a.start !== 4) throw new Error('CONTROL: in the clip only, the caption typed over 4.5 to 6 s went to ' + JSON.stringify(a));
+      const b = await go(0, [[4.5, 6, 'Hello']], [[1, 2], [4.5, 6]], 'project');
+      if (b.at.Hello !== '4.5-6' || b.start !== 0) throw new Error('CONTROL: with the caption clip at 0 the caption typed over 4.5 to 6 s went to ' + JSON.stringify(b));
+      const c = await go(4, [[0.5, 2, 'Hello']], [[1, 2], [4.5, 6]], 'project');
+      if (c.start !== 1 || c.n !== 2) throw new Error('setup: the caption clip was to move back to 1 s with two captions: ' + JSON.stringify(c));
+      if (c.at.Hello !== '4.5-6') bad.push('the caption typed over the speech at 4.5 to 6 s now stands at ' + c.at.Hello + ' s');
+      const d = await go(4, [[4.5, 6, 'Bye']], [[1, 2], [8.5, 10]], 'project');
+      if (d.at.Bye !== '8.5-10') bad.push('the caption typed over the speech at 8.5 to 10 s ' + (d.at.Bye ? 'now stands at ' + d.at.Bye + ' s' : 'is gone'));
+    } finally { offDet(); offDec(); ids.forEach(function (id) { try { FM.media.remove(id); } catch (e) {} }); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1199 · Redo survives tapping another clip after an Undo, with a panel open that fills in values as it draws, and a change of selection alone is no step (CONTROLS: Redo is there straight after the Undo and brings the edit back, and a real edit made after an Undo still ends it)', { item: '1199', budgetMs: 40000 }, async function () {
+    const bad = [], H = FM.history;
+    const mk = function (name, x) { return FM.makeLayer('shape', { name: name, shape: 'rect', x: x, y: 540, shapeW: 200, shapeH: 200, fill: '#3a7bd5', start: 0, duration: 4 }); };
+    const A = mk('A 1199', 300), B = mk('B 1199', 700), L = function (id) { return FM.layerById(FM.scene, id); };
+    await world1197([A, B], null, async function () {
+      // a step without any undo: the selection alone
+      FM.selectLayer(A.id); L(A.id).transform.x = 310; H.commit();
+      const n0 = H._steps().len;
+      FM.selectLayer(B.id);
+      if (H.wouldStep && H.wouldStep()) bad.push('with only another clip selected, the app expects the next commit to be a step');
+      H.commit();
+      if (H._steps().len !== n0) bad.push('selecting another clip and letting go of a slider where it was added an undo step that changes nothing');
+      // undo, tap another clip, a commit that changed nothing
+      FM.selectLayer(A.id); L(A.id).transform.x = 320; H.commit(); H.undo();
+      if (L(A.id).transform.x !== 310 || !H.canRedo()) throw new Error('CONTROL: straight after the Undo the box is at ' + L(A.id).transform.x + ' and Redo is ' + (H.canRedo() ? 'there' : 'gone'));
+      FM.selectLayer(B.id); H.commit();
+      if (!H.canRedo()) bad.push('after an Undo, tapping another clip and letting go of a slider where it was took Redo away');
+      else { H.redo(); if (L(A.id).transform.x !== 320) bad.push('Redo came back without the edit (the box is at ' + L(A.id).transform.x + ')'); H.undo(); }
+      // CONTROL: a real edit after the undo is a new way forward, and ends it
+      L(B.id).transform.x = 705; H.commit();
+      if (H.canRedo()) throw new Error('CONTROL: a real edit after an Undo left the old Redo in place');
+      // Outline & Shadows gives a layer its shadow as it draws
+      delete L(A.id).shadow; delete L(A.id).stroke; H.reset();
+      FM.selectLayer(A.id); FM.inspector.openCategory('border'); await sleep(200);
+      if (!L(A.id).shadow) throw new Error('setup: Outline & Shadows no longer fills in a shadow as it draws, so this half cannot judge anything');
+      L(A.id).stroke = { enabled: true, width: 8, color: '#ffffff' }; H.commit(); H.undo(); await sleep(60);
+      if (!H.canRedo()) throw new Error('CONTROL: straight after the Undo in Outline & Shadows there is no Redo');
+      H.commit();
+      if (!H.canRedo()) bad.push('with Outline & Shadows open, an Undo and then a slider let go where it was took Redo away');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1203 · a keyframe dragged past its neighbour and then given up by a second finger leaves the animation as it was (CONTROL: the same drag given up before it reaches the neighbour)', { item: '1203', budgetMs: 40000 }, async function () {
+    const saved = FM.scene, bad = [];
+    await offHome1106(async function () {
+      try {
+        const L = await huntKfFixture();   // x keyed 100, 500, 300 at 1, 3 and 5 s
+        const kf = function () { return L.transform.x.kf; }, at = function (t) { return FM.evalProp(L.transform.x, t); };
+        const drag = async function (to) {
+          const d = huntDotAt(3), e = huntDotAt(5);
+          if (!d || !e) throw new Error('setup: the diamonds at 3 and 5 s are not on the timeline');
+          const r = d.getBoundingClientRect(), pps = (e.getBoundingClientRect().left - r.left) / 2, x = r.left + r.width / 2, y = r.top + r.height / 2;
+          const o = { bubbles: true, cancelable: true, pointerId: 31, pointerType: 'mouse', isPrimary: true, button: 0, buttons: 1 };
+          d.dispatchEvent(new PointerEvent('pointerdown', Object.assign({}, o, { clientX: x, clientY: y })));
+          await sleep(420);   // held until it arms
+          for (let k = 1; k <= 4; k++) window.dispatchEvent(new PointerEvent('pointermove', Object.assign({}, o, { button: -1, clientX: x + (to - 3) * pps * k / 4, clientY: y })));
+          const t = kf().filter(function (k) { return k.v === 500; })[0].t;
+          FM.timeline._abortGestures(); await sleep(40);
+          return t;
+        };
+        const near = await drag(3.6);
+        if (!(near > 3.3 && near < 4)) throw new Error('setup: the drag carried the key to ' + near + ' s, not 3.6');
+        if (kf().map(function (k) { return k.t; }).join() !== '1,3,5' || at(6) !== 300) throw new Error('CONTROL: a drag given up at 3.6 s left the keys at ' + kf().map(function (k) { return k.t; }).join() + ' s');
+        FM.timeline.rebuild(); await sleep(120);
+        const past = await drag(5.6);
+        if (!(past > 5.1)) throw new Error('setup: the drag carried the key to ' + past + ' s, not past the one at 5 s');
+        const ts = kf().map(function (k) { return k.t; }).join();
+        if (ts !== '1,3,5') bad.push('the keys stand in the order ' + ts + ' s');
+        if (Math.abs(at(6) - 300) > 1e-6 || Math.abs(at(4) - 400) > 1e-6) bad.push('the layer stands at ' + at(4) + ' at 4 s and ' + at(6) + ' at 6 s, where it was at 400 and 300');
+      } finally {
+        try { FM.timeline._abortGestures(); FM.timeline.stopMomentum(); } catch (e) {}
+        FM.scene = saved; try { FM.inspector.openCategory('home'); FM.selectLayer(null); FM.refreshAll(); FM.timeline.rebuild(); } catch (e) {}
+      }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1204 · a layer that outlives the parent it follows keeps the parent’s last pose after that parent is split, and one before both halves the first (CONTROLS: the same at every moment a half is on screen, its last one included)', { item: '1204', budgetMs: 20000 }, async function () {
+    const P = FM.makeLayer('shape', { name: 'Parent 1204', shape: 'rect', x: 0, y: 540, shapeW: 100, shapeH: 100, fill: '#3a7bd5', start: 1, duration: 9 });
+    P.transform.x = { kf: [{ t: 1, v: 20, e: 'linear' }, { t: 10, v: 200, e: 'linear' }] };
+    const C = FM.makeLayer('shape', { name: 'Child 1204', shape: 'rect', x: 0, y: 0, shapeW: 50, shapeH: 50, fill: '#e2574c', start: 0, duration: 12 });
+    C.parent = P.id;
+    await world1197([C, P], { duration: 12 }, async function () {
+      const at = function (id, t) { return FM.evalProp(FM.clipAt(FM.scene, id, t).transform.x, t); };
+      const times = [2, 5.5, 6, 9, 10, 11, 0.5], before = times.map(function (t) { return at(P.id, t); });
+      FM.time = 5.5;
+      await by1194(FM.splitLayer(P.id), 8000, 'the split');
+      const T = FM.scene.layers.filter(function (l) { return l !== P && l !== C; })[0];
+      if (!T || T.splitOf !== P.splitOf) throw new Error('setup: the split made no second half');
+      const bad = [];
+      times.forEach(function (t, i) {
+        const v = at(P.id, t);
+        if (Math.abs(v - before[i]) < 1e-6) return;
+        if (t >= 1 && t <= 10) throw new Error('CONTROL: at ' + t + ' s the child follows ' + v + ', not ' + before[i]);
+        bad.push('at ' + t + ' s, ' + (t > 10 ? 'after' : 'before') + ' both halves, the child is at ' + v + ', not ' + before[i]);
+      });
+      const first = at(T.id, 0.5);   // …and one that names the second half, before both
+      if (Math.abs(first - 20) > 1e-6) bad.push('a child of the second half is at ' + first + ' before both halves, not 20');
+      if (bad.length) throw new Error(bad.join(' | '));
+    });
+  });
+
+  test('1205 · cutting a clip in the middle of a mask’s move leaves the mask where it was at every moment of both halves (CONTROLS: a cut on a key, and between two masks with a different number of points, where it steps as it always has)', { item: '1205', budgetMs: 30000 }, async function () {
+    const bad = [], tri = [[500, 100], [700, 300], [500, 300]];
+    const run = async function (first, second, cut, ts) {
+      const L = FM.makeLayer('shape', { name: 'Roto 1205', shape: 'rect', x: 540, y: 540, shapeW: 1080, shapeH: 1080, fill: '#3a7bd5', start: 0, duration: 4 });
+      const m = FM.masks.make('add'); m.path = { kf: [{ t: 0, v: copy1197(first), e: 'linear' }, { t: 2, v: copy1197(second), e: 'linear' }] }; L.masks = [m];
+      let worst = 0, where = '';
+      await world1197([L], null, async function () {
+        const was = ts.map(function (t) { return copy1197(FM.evalMaskPath(L.masks[0], t)); });
+        FM.time = cut;
+        await by1194(FM.splitLayer(L.id), 8000, 'the split');
+        const T = FM.scene.layers.filter(function (l) { return l !== L; })[0];
+        if (!T || !T.masks || !T.masks[0]) throw new Error('setup: the second half has no mask');
+        ts.forEach(function (t, i) { const d = far1197(FM.evalMaskPath((t < cut ? L : T).masks[0], t), was[i]); if (d > worst) { worst = d; where = 'at ' + t + ' s the mask is ' + (d === Infinity ? 'another shape' : Math.round(d) + ' px from where it was'); } });
+      });
+      return worst > 0.5 ? where : '';
+    };
+    const onKey = await run(sq1197(100), sq1197(500), 2, [0.5, 1, 1.5, 2, 3]);
+    if (onKey) throw new Error('CONTROL: cut on a key, ' + onKey);
+    const steps = await run(sq1197(100), tri, 1, [0.5, 1.5, 1.99, 2, 3]);
+    if (steps) throw new Error('CONTROL: between a mask of four points and one of three, ' + steps);
+    const mid = await run(sq1197(100), sq1197(500), 1, [0.25, 0.5, 0.9, 1, 1.25, 1.5, 2]);
+    if (mid) bad.push('cut at 1 s, ' + mid);
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1206 · after a caption is cut in two, trimming either half keeps the highlight on the word being said (CONTROLS: straight after the cut, and a caption that was never cut, trimmed the same way)', { item: '1206', budgetMs: 30000 }, async function () {
+    _b9need();
+    const line = 'one two six ten', bad = [];
+    const mk = function () { const L = _b9text({ text: '', duration: 4, fontSize: 28 }); L.captions = [{ start: 0, end: 4, text: line }]; return L; };   // a word a second
+    const lit = function (L, t) { return _b9lit(L, t, { follow: 1 }, [line]); };
+    const L = mk(), whole = mk();
+    await world1197([L, whole], null, async function () {
+      FM.time = 2;
+      await by1194(FM.splitLayer(L.id), 8000, 'the split');
+      const T = FM.scene.layers.filter(function (l) { return l !== L && l !== whole; })[0];
+      if (!T || !T.captions || !T.captions.length) throw new Error('setup: the second half has no caption');
+      if (lit(L, 1.5) !== '0100' || lit(T, 2.6) !== '0010') throw new Error('CONTROL: straight after the cut the halves light ' + lit(L, 1.5) + ' at 1.5 s and ' + lit(T, 2.6) + ' at 2.6 s, not 0100 and 0010');
+      L.duration = 1.8;                  // what the first half's own end grip writes
+      FM.trimLayerHead(T, 0.5);          // and what the second half's start grip does
+      if (lit(L, 1.5) !== '0100') bad.push('with the first half trimmed to 1.8 s the highlight at 1.5 s is on ' + lit(L, 1.5) + ', not the second word: it runs ahead of the voice');
+      if (lit(T, 2.6) !== '0010' || lit(T, 3.05) !== '0001') bad.push('with half a second off the second half the highlight is on ' + lit(T, 2.6) + ' at 2.6 s and ' + lit(T, 3.05) + ' at 3.05 s, not the third word and then the fourth');
+      FM.trimLayerHead(L, 0.5);          // …and the first half's start: where its words END moves with it
+      if (lit(L, 1.05) !== '0100') bad.push('with half a second off the start of the first half the highlight at 1.05 s is on ' + lit(L, 1.05) + ', not the second word');
+      FM.trimLayerHead(T, -0.5);
+      if (lit(T, 2.6) !== '0010') bad.push('put back to where it was cut, the second half lights ' + lit(T, 2.6) + ' at 2.6 s');
+      FM.trimLayerHead(whole, 0.5); whole.duration = 3;
+      if (lit(whole, 1.5) !== '0100' || lit(whole, 2.6) !== '0010') throw new Error('CONTROL: a caption that was never cut lights ' + lit(whole, 1.5) + ' and ' + lit(whole, 2.6) + ' after the same trims');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1207 · Text Reverse, Type-On and Scramble never break an emoji or a flag in two, and Type-On counts one of them as one letter (CONTROLS: plain text comes out letter for letter as it did)', { item: '1207', budgetMs: 20000 }, function () {
+    const FX = FM.TEXT_FX, bad = [];
+    const run = function (k, text, p) { const st = { text: text, letterSpacing: 0 }; FX[k](st, p, 0, { localT: 0 }); return st; };
+    const half = function (s) { return /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s) || (s.match(/[\u{1F1E6}-\u{1F1FF}]/gu) || []).length % 2 === 1; };
+    const flag = '\u{1F1E6}\u{1F1FA}', grin = '\u{1F600}', plain = 'hello world', n = plain.length;
+    if (run('textreverse', 'ab cd', { unit: 0 }).text !== 'dc ba') throw new Error('CONTROL: ab cd reversed is ' + run('textreverse', 'ab cd', { unit: 0 }).text);
+    for (let k = 0; k <= 20; k++) {
+      const want = plain.slice(0, Math.round(n * k / 20)), got = run('textprogress', plain, { progress: k / 20 }).text;
+      if (got !== want) throw new Error('CONTROL: Type-On at ' + (5 * k) + ' % shows ' + got + ', not ' + want);
+      if (run('textprogress', plain, { progress: k / 20, dir: 1 }).text !== plain.slice(n - Math.round(n * k / 20))) throw new Error('CONTROL: Type-On from the end at ' + (5 * k) + ' % is not the last letters');
+    }
+    if (run('textrandomizer', plain, { progress: 1 }).text !== plain || run('textrandomizer', 'a' + grin + flag, { progress: 1 }).text !== 'a' + grin + flag) throw new Error('CONTROL: a finished Scramble is not the text itself');
+    const r1 = run('textreverse', 'Hi ' + grin, { unit: 0 }).text, r2 = run('textreverse', 'ab ' + flag, { unit: 0 }).text;
+    if (r1 !== grin + ' iH' || r2 !== flag + ' ba') bad.push('Text Reverse breaks the emoji or the flag: ' + JSON.stringify([r1, r2]));
+    const text = 'Go ' + grin + flag + ' now';   // 9 letters to a person, 14 units
+    let broke = [];
+    for (let k = 0; k <= 40; k++) [0, 1, 2].forEach(function (dir) { [0, 2].forEach(function (cursor) { const s = run('textprogress', text, { progress: k / 40, dir: dir, cursor: cursor }).text; if (half(s)) broke.push((100 * k / 40) + ' %, direction ' + dir + (cursor ? ' with a caret' : '')); }); });
+    if (broke.length) bad.push('Type-On shows half an emoji or a lone flag letter at ' + broke.length + ' places (' + broke.slice(0, 3).join('; ') + ')');
+    if (run('textprogress', text, { progress: 4 / 9 }).text !== 'Go ' + grin) bad.push('Type-On four letters in shows ' + JSON.stringify(run('textprogress', text, { progress: 4 / 9 }).text));
+    broke = [];
+    for (let k = 0; k <= 40; k++) [0, 1, 2, 3].forEach(function (order) { [0, 3].forEach(function (ahead) {
+      const s = run('textrandomizer', text, { progress: k / 40, order: order, ahead: ahead, unit: 0 }).text;
+      if (s.length !== text.length) throw new Error('Scramble changed the length of the text from ' + text.length + ' to ' + s.length);
+      if (half(s)) broke.push((100 * k / 40) + ' %, order ' + order + (ahead ? ' with three ahead' : ''));
+    }); });
+    if (broke.length) bad.push('Scramble shows half an emoji or a lone flag letter at ' + broke.length + ' places (' + broke.slice(0, 3).join('; ') + ')');
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1221 · a project named in another alphabet keeps its name on the video, the picture, the sound file and the line that promises it (CONTROLS: a plain name is as it was, and the characters a file name cannot hold are still taken out)', { item: '1221', budgetMs: 60000 }, async function () {
+    const other = 'Привет 東京 ' + '\u{1F3AC}', cases = [['Plain Reel-1', 'Plain Reel-1', true], ['a/b: c?', 'a b c', true], [other, other, false]], bad = [];
+    const keep = isoKeep(), fmt = document.getElementById('exp-format'), fmt0 = fmt.value;
+    const W = t985World({}), dl = hunt2dCatchDownloads();
+    let name = null;
+    const offRun = stub1194(FM.exporter, 'run', async function (o) { name = o && o.name; });
+    const say = function (control, s) { if (control) throw new Error('CONTROL: ' + s); bad.push(s); };
+    try {
+      for (const c of cases) {
+        FM.scene.project.name = c[0]; name = null;
+        fmt.value = 'mp4'; await by1194(FM._runExport(), 10000, 'the video export');
+        if (name !== c[1]) say(c[2], 'the video of ' + c[0] + ' is named ' + name);
+        const n0 = dl.files.length;
+        fmt.value = 'frame'; await by1194(FM._runExport(), 10000, 'the picture export');
+        for (let i = 0; i < 40 && dl.files.length === n0; i++) await sleep(50);
+        const pic = dl.files[n0] ? dl.files[n0].name : 'nothing';
+        if (pic.indexOf(c[1] + '-') !== 0 || !/\.png$/.test(pic)) say(c[2], 'the picture of ' + c[0] + ' is named ' + pic);
+        fmt.value = 'mp4';
+        await t985Open();
+        t985Kind('gif', 'GIF').click(); await sleep(30); t985Kind('video', 'Video').click(); await sleep(30);
+        const line = document.getElementById('xa-tech').textContent;
+        if (line.indexOf('“' + c[1] + '.mp4”') < 0) say(c[2], 'the card promises ' + line.slice(-60));
+        document.getElementById('exp-cancel').click(); await sleep(60);
+      }
+      // the sound file, as its Save card names it
+      await hbAudScene([], 2); FM.scene.project.name = other;
+      const card = document.getElementById('export-ready');
+      const done = FM._runAudioOnlyExport({ m4a: false });
+      for (let i = 0; i < 200 && card.classList.contains('hidden'); i++) await sleep(100);
+      const said = (document.getElementById('xr-name') || {}).textContent || '';
+      const x = document.getElementById('xr-discard'); if (x && !card.classList.contains('hidden')) x.click();
+      await by1194(Promise.resolve(done).catch(function () {}), 5000, 'the sound export');
+      if (said !== other + '.wav') bad.push('the sound of ' + other + ' is named ' + said);
+    } finally { offRun(); dl.stop(); fmt.value = fmt0; await t985Restore(W); keep.put(); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1222 · a clip cut half a millisecond before a speed that drops and holds keeps every frame of its footage after the cut (CONTROL: the same clip before the cut)', { item: '1222', budgetMs: 20000 }, async function () {
+    const ts = 0.5 + 0.4 / 120, start = 3, cut = start + ts - 0.0005;
+    const exact = function (t) { return 100 * Math.min(t, ts) + Math.max(0, t - ts); };
+    const L = FM.makeLayer('video', { name: 'Hold 1222', start: start, duration: 2 });
+    L.start = start; L.duration = 2; L.trimStart = 0;
+    L.speed = { kf: [{ t: start, v: 100, e: 'linear' }, { t: start + ts, v: 1, e: 'hold' }] };
+    await world1197([L], { duration: 5 }, async function () {
+      const frames = [ts + 0.001, 0.6, 1.2, 1.5], was = frames.map(function (t) { return FM.layerLocalTime(L, start + t); });
+      was.forEach(function (v, i) { if (Math.abs(v - exact(frames[i])) > 0.001) throw new Error('CONTROL: ' + frames[i] + ' s into the clip the footage is at ' + v + ' s, not ' + exact(frames[i])); });
+      FM.time = cut;
+      await by1194(FM.splitLayer(L.id), 8000, 'the split');
+      const T = FM.scene.layers.filter(function (l) { return l !== L; })[0];
+      if (!T || T.start !== cut) throw new Error('setup: the second half starts at ' + (T && T.start));
+      const bad = [];
+      frames.forEach(function (t, i) { const v = FM.layerLocalTime(T, start + t); if (Math.abs(v - was[i]) > 0.001) bad.push('at ' + t + ' s the footage is ' + (v - was[i]).toFixed(4) + ' s from where it was'); });
+      if (bad.length) throw new Error(bad.join(' | '));
+    });
+  });
+
+  /* #1202. The clip here is a canvas that seeks like a video: frame k of its 30 a second is one flat colour (an even frame has red in it, an odd one none, and
+   * green counts up), so the picture says which frames it was drawn from. The preview's small frames are all blue. */
+  test('1202 · a still picture of a reversed clip shows that moment from the clip itself at full size, not stretched from the preview’s small frames, and one slowed down with frame blending mixes its two neighbours the same way; the clip is put back as it stood and nothing is kept (CONTROLS: a plain clip, and one whose frames are already at full size, are saved at once without a seek)', { item: '1202', budgetMs: 30000 }, async function () {
+    const iso = isoKeep(), W = 90, H = 160, N = 60, bad = [], seeks = [], taken = [];
+    const time0 = FM.time, cib0 = window.createImageBitmap, blob0 = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'toBlob'), dl = hunt2dCatchDownloads();
+    const colour = function (k) { return [k % 2 ? 0 : 240, k * 4, 120]; };
+    const flat = function (rgb) { const c = document.createElement('canvas'); c.width = 2; c.height = 2; const g = c.getContext('2d'); g.fillStyle = 'rgb(' + rgb.join(',') + ')'; g.fillRect(0, 0, 2, 2); return c; };
+    const el = document.createElement('canvas'), pen = el.getContext('2d'); el.width = W; el.height = H;
+    let at = 0, px = null;
+    const paint = function () { pen.fillStyle = 'rgb(' + colour(Math.min(N - 1, Math.floor(at * 30 + 1e-6))).join(',') + ')'; pen.fillRect(0, 0, W, H); };
+    const small = function () { return { fps: 30, effFps: 30, count: N, frames: new Array(N).fill(flat([0, 0, 255])), decoded: N, duration: 2, scaled: true, w: 2, h: 2 }; };
+    const rec = { kind: 'video', el: el, width: W, height: H, duration: 2, frameCache: small() };
+    Object.defineProperties(el, {
+      readyState: { value: 4 }, videoWidth: { value: W }, videoHeight: { value: H }, duration: { value: 2 }, paused: { value: true }, muted: { value: false, writable: true },
+      currentTime: { get: function () { return at; }, set: function (v) { seeks.push({ t: v, busy: FM.seekBusy(rec) }); at = v; paint(); setTimeout(function () { el.dispatchEvent(new Event('seeked')); }, 0); } },
+    });
+    el.pause = function () {}; el.play = function () { return Promise.resolve(); };
+    const near = function (a, b) { return !!a && a[3] > 250 && b.every(function (v, i) { return Math.abs(a[i] - v) <= 3; }); };
+    /* one still: its middle pixel, and whether it was saved at once */
+    const still = async function () {
+      px = null; const n = seeks.length, r = FM.snapshotPNG({ scale: 1 }), now = !(r && typeof r.then === 'function');
+      if (!now) await r;
+      return { px: px, now: now, seeks: seeks.length - n };
+    };
+    const left = function (what, stood) {
+      if (rec._stillCache || FM._drawingStill) bad.push(what + ': the frames the still took are still on the clip');
+      const open = taken.filter(function (b) { return b.closed !== 1; }).length;
+      if (open) bad.push(what + ': ' + open + ' of the ' + taken.length + ' full-size frames it took were not closed once');
+      if (at !== stood || el.muted !== false) bad.push(what + ': the clip was left at ' + at + ' s' + (el.muted ? ', muted' : '') + ', not at ' + stood + ' s as it stood');
+      if (FM.seekBusy(rec)) bad.push(what + ': the clip still counts as busy, so the preview never seeks it again');
+    };
+    try {
+      window.createImageBitmap = function (src) {
+        return cib0.apply(window, arguments).then(function (b) {
+          if (src === el) { const shut = b.close; b.closed = 0; b.close = function () { b.closed++; shut.call(b); }; b.was = [b.width, b.height]; taken.push(b); }
+          return b;
+        });
+      };
+      HTMLCanvasElement.prototype.toBlob = function (cb, type) {
+        px = Array.from(this.getContext('2d').getImageData(this.width >> 1, this.height >> 1, 1, 1).data);
+        setTimeout(function () { cb(new Blob([new Uint8Array(8)], { type: type || 'image/png' })); }, 0);
+      };
+      const L = FM.makeLayer('video', { name: 'A clip', x: FM.scene.project.width / 2, y: FM.scene.project.height / 2 });
+      Object.assign(L, { start: 0, duration: 2, trimStart: 0, trimEnd: 2, speed: 1, reversed: true });
+      FM.scene.project.duration = 4;   // on a page of its own the project is empty and 0 s long, and a still is never taken past the end (queue 631): every one of them was of 0 s
+      FM.scene.layers.length = 0; FM.scene.layers.push(L); FM.media.set(L.id, rec);
+      const moment = function () { return FM.layerLocalTime(L, FM.frameExportTime(FM.time)) * 30; };
+
+      FM.time = 0.4; at = 0.25; paint();
+      const k = Math.round(moment()), a = await still();
+      if (!near(a.px, colour(k))) bad.push('reversed, at 0.4 s: the still shows ' + a.px + (near(a.px, [0, 0, 255]) ? ' (the preview’s small frame)' : '') + ', not the clip’s own frame ' + k + ', ' + colour(k));
+      if (!taken.length || taken.some(function (b) { return b.was[0] !== W || b.was[1] !== H; })) bad.push('reversed: ' + taken.length + ' frames were taken from the clip, ' + taken.map(function (b) { return b.was.join('x'); }).join(' ') + ', not one of ' + W + 'x' + H);
+      if (seeks.some(function (s) { return !s.busy; })) bad.push('reversed: while the still seeks the clip the preview may seek it too');
+      left('reversed', 0.25);
+
+      /* half speed with frame blending: 11/30 s is the clip's 5.5th frame */
+      taken.length = 0; rec.frameCache = small(); Object.assign(L, { reversed: false, frameBlend: true, speed: 0.5, duration: 4 });
+      FM.time = 11 / 30; at = 0.25; paint();
+      const m = moment(), i = Math.floor(m), mix = colour(i).map(function (v, z) { return v + (colour(i + 1)[z] - v) * (m - i); }), b = await still();
+      if (!(m - i > 0.3 && m - i < 0.7)) throw new Error('setup: 11/30 s at half speed is frame ' + m + ' of the clip, not one between two');
+      if (!near(b.px, mix)) bad.push('frame blended at half speed: the still shows ' + b.px + ', not ' + mix.map(Math.round) + ', half of frame ' + i + ' and half of the next');
+      left('frame blended', 0.25);
+
+      /* while the clip's frames are being made the still waits its turn, and does not save a wrong one */
+      taken.length = 0; rec.frameCache = small(); Object.assign(L, { reversed: true, frameBlend: false, speed: 1, duration: 2 });
+      FM.time = 0.4; at = 0.25; paint();
+      const hold = FM.holdSeekLock(rec); await hold.ready;
+      const p = still(); await sleep(60);
+      if (px) bad.push('with the clip held by another build, the still did not wait for it');
+      hold.release(); const c = await p;
+      if (!near(c.px, colour(k))) bad.push('after the wait the still shows ' + c.px + ', not ' + colour(k));
+      left('after the wait', 0.25);
+
+      /* CONTROLS */
+      taken.length = 0; rec.frameCache = Object.assign(small(), { scaled: false, frames: Array.from({ length: N }, function (x, z) { return flat(colour(z)); }) });
+      const d = await still();
+      if (!d.now || d.seeks || !near(d.px, colour(k))) bad.push('CONTROL: with the clip’s frames already at full size the still ' + (d.now ? 'was saved at once' : 'waited') + ' after ' + d.seeks + ' seeks and shows ' + d.px);
+      rec.frameCache = null; L.reversed = false; FM.time = 0.5; at = 0.5; paint();
+      const e = await still();
+      if (!e.now || e.seeks || !near(e.px, colour(15))) bad.push('CONTROL: a plain clip’s still ' + (e.now ? 'was saved at once' : 'waited') + ' after ' + e.seeks + ' seeks and shows ' + e.px + ', not what the clip shows, ' + colour(15));
+    } finally {
+      window.createImageBitmap = cib0; Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', blob0);
+      await sleep(30); dl.stop(); FM.time = time0; iso.put();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1234. A clip here is a canvas that seeks like a video: frame k of its 30 a second is one flat colour that says k, so the stage says which frame of the file it
+   * shows. room(n): the preview, and the export, each have room for n of its frames in all, as a phone has for a real video's. */
+  function world1234() {
+    const iso = isoKeep(), W = 32, H = 18, time0 = FM.time, cib0 = window.createImageBitmap, w = { made: [] };
+    /* AN EXPORT RUNS IN THE EDITOR (16 Dec). Export on a Home card opens the project first, and the app exports nothing with Home in front.
+       A test before this one can leave Home open (a live-session test puts back the Home it found, a fixture project deleted under it):
+       then this scene is never made as long as its clips, and Home's late card picture is drawn in the middle of the export, one picture
+       too many. prove's one pass ran the 1236 test right after such a test and read 101 pictures where 100 are made. */
+    if (FM.home && FM.home.isOpen && FM.home.isOpen()) FM.home.close();
+    const own = ['frameCacheLimits', 'previewFrameTotal', '_exportBytes', 'play', 'wantFrameCache', 'buildFrameCache'].map(function (k) { return [k, Object.getOwnPropertyDescriptor(FM, k)]; });
+    const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true });
+    cv.width = W; cv.height = H;
+    FM.scene = hunt2dScene([], { width: W, height: H, duration: 60 });
+    /* red runs up through forty frames and back down through the next forty, green counts the forties: two neighbours are always near each other */
+    const colour = function (k) { const b = Math.floor(k / 40), m = k % 40; return [(b % 2 ? 39 - m : m) * 6, b * 5, 200]; };
+    const told = function (p) {
+      if (!(p[3] > 250 && Math.abs(p[2] - 200) < 4)) return null;
+      const b = Math.round(p[1] / 5), m = p[0] / 6;
+      return b * 40 + (b % 2 ? 39 - m : m);
+    };
+    window.createImageBitmap = function (src) {
+      return cib0.apply(window, arguments).then(function (b) {
+        if (src && src.clip1234) { const shut = b.close; b.closed = 0; b.close = function () { b.closed++; shut.call(b); }; w.made.push(b); }
+        return b;
+      });
+    };
+    w.room = function (n) {
+      FM.frameCacheLimits = function () { return { maxDim: 960, maxBytes: W * H * 4 * n }; };
+      FM.previewFrameTotal = function (l) { return l.maxBytes; };
+      FM._exportBytes = W * H * 4 * n;
+    };
+    w.clip = function (secs, props) {
+      const el = document.createElement('canvas'), pen = el.getContext('2d'), seeks = [];
+      let at = 0;
+      el.width = W; el.height = H; el.clip1234 = true;
+      const paint = function () { pen.fillStyle = 'rgb(' + colour(Math.min(secs * 30 - 1, Math.floor(at * 30 + 1e-6))).join(',') + ')'; pen.fillRect(0, 0, W, H); };
+      Object.defineProperties(el, {
+        readyState: { value: 4 }, videoWidth: { value: W }, videoHeight: { value: H }, duration: { value: secs }, paused: { value: true }, muted: { value: false, writable: true },
+        currentTime: { get: function () { return at; }, set: function (v) { seeks.push(v); at = v; paint(); queueMicrotask(function () { el.dispatchEvent(new Event('seeked')); }); } },
+      });
+      el.pause = function () {}; el.play = function () { return Promise.resolve(); };
+      paint();
+      const rec = { kind: 'video', el: el, width: W, height: H, duration: secs, stripFrames: [], audioBuffer: null };
+      const L = FM.makeLayer('video', { name: 'A clip', x: W / 2, y: H / 2 });
+      Object.assign(L, { start: 0, duration: secs, trimStart: 0, speed: 1 }, props);
+      FM.media.set(L.id, rec); FM.scene.layers.push(L);
+      return { L: L, rec: rec, seeks: seeks };
+    };
+    w.only = function (c) { FM.scene.layers.forEach(function (l) { l.visible = l === c.L; }); };
+    w.shown = function (t) { g.clearRect(0, 0, W, H); FM.renderScene(g, FM.scene, t); return told(g.getImageData(W >> 1, H >> 1, 1, 1).data); };
+    w.of = function (bmp) { g.clearRect(0, 0, W, H); g.drawImage(bmp, 0, 0); return told(g.getImageData(W >> 1, H >> 1, 1, 1).data); };
+    /* every tick of the clip at `fps`: the ticks at which the stage does not show the file's frame that lies at the nearest of `fps` a second */
+    w.wrong = function (L, fps) {
+      const out = [];
+      for (let i = 0; i < Math.round(L.duration * fps); i++) {
+        const t = L.start + i / fps, want = Math.floor((Math.round(FM.layerLocalTime(L, t) * fps) / fps + 0.0005) * 30 + 1e-6), k = w.shown(t);
+        if (k == null || Math.abs(k - want) > 0.2) out.push('at ' + (i / fps).toFixed(2) + ' s frame ' + (k == null ? 'none' : k.toFixed(1)) + ', not ' + want);
+      }
+      return out;
+    };
+    w.say = function (list) { return list.length + ' of its moments are wrong: ' + list.slice(0, 3).join('; '); };
+    w.put = function () {
+      window.createImageBitmap = cib0;
+      own.forEach(function (d) { if (d[1]) Object.defineProperty(FM, d[0], d[1]); else delete FM[d[0]]; });
+      w.made.forEach(function (b) { if (!b.closed) { try { b.close(); } catch (e) {} } });
+      FM.time = time0; iso.put();
+    };
+    return w;
+  }
+
+  test('1234 · a three-second cut from a minute of video, reversed, plays and exports from its own frames, every one of them at the full rate, where it had the few of the whole minute that fell inside it; slowed down with frame blending it has them too, a still shows the frame the export has, a cut too long for the room thins only what it shows, and a short clip shown whole is prepared exactly as before', { item: '1234', budgetMs: 90000 }, async function () {
+    const w = world1234(), bad = [];
+    try {
+      w.room(100);
+      const c = w.clip(60, { trimStart: 20, duration: 3, reversed: true });
+      await FM.ensureReverseCache(c.L);
+      const a = w.wrong(c.L, 24), far = c.seeks.slice(0, -1).filter(function (t) { return t < 18.9 || t > 24.1; }).length;   // the last seek puts the clip back where it stood
+      if (a.length) bad.push('the preview, reversed: ' + w.say(a));
+      if (!c.rec.frameCache || c.rec.frameCache.count > 100) bad.push('the preview holds ' + (c.rec.frameCache && c.rec.frameCache.count) + ' frames, with room for 100');
+      if (far) bad.push(far + ' of the frames prepared are more than a second from the part the clip shows');
+
+      /* #1236: an export reads a clip as it gets to it; only one drawn at other moments as well, under a Trail with a Time offset, has its frames made ahead */
+      const trail = [{ type: 'linearrepeat', enabled: true, params: { delay: 0.1 } }];
+      c.L.effects = trail; await FM.exporter.prepareCaches(FM.scene, 30); c.L.effects = [];
+      const b = w.wrong(c.L, 30), names = (FM._exportThinned || []).map(function (t) { return t.name + ' ' + t.effFps; });
+      if (b.length) bad.push('the export, reversed: ' + w.say(b));
+      if (names.length) bad.push('the export says frames were left out to fit memory (' + names.join(', ') + '), and they all fitted');
+      if (!c.rec.frameCache || c.rec.frameCache.scaled) bad.push('the export draws from the preview’s frames');
+
+      FM.clearFrameCache(c.rec);
+      const t = 17 / 30, still = await FM.exporter.stillClipFrames(FM.scene, [c.L], t), sc = still.recs.get(c.rec), pick = sc && sc.frames[FM.frameCachePick(sc, FM.layerLocalTime(c.L, t), false).a];
+      if (!pick || w.of(pick) !== 673) bad.push('a still at 17/30 s takes frame ' + (pick && w.of(pick)) + ' of the clip, and the export shows 673 there');
+      still.close();
+
+      Object.assign(c.L, { reversed: false, frameBlend: true, speed: 0.5, duration: 6 });
+      await FM.ensureReverseCache(c.L);
+      const fb = c.rec.frameCache;
+      if (!fb || !(fb.effFps > 23.9)) bad.push('slowed down with frame blending it has ' + (fb && fb.effFps.toFixed(1)) + ' frames a second to mix, not 24');
+      let off = 0;
+      for (let i = 0; i < 48; i++) { const k = w.shown(i / 8), at = FM.layerLocalTime(c.L, i / 8) * 30; off = Math.max(off, k == null ? 99 : Math.abs(k - at)); }
+      if (off > 3) bad.push('slowed down with frame blending the picture is up to ' + off.toFixed(1) + ' frames from where it should be');
+
+      FM.clearFrameCache(c.rec); Object.assign(c.L, { reversed: true, frameBlend: false, speed: 1, duration: 10 });
+      await FM.ensureReverseCache(c.L);
+      const seen = new Set(); let far10 = 0;
+      for (let i = 0; i < 240; i++) { const k = w.shown(i / 24); seen.add(k); far10 = Math.max(far10, k == null ? 99 : Math.abs(k / 30 - FM.layerLocalTime(c.L, i / 24))); }
+      if (seen.size < 90 || far10 > 0.12) bad.push('ten seconds with room for 100 frames show ' + seen.size + ' different ones, up to ' + far10.toFixed(2) + ' s from where they should be');
+
+      /* CONTROL */
+      FM.clearFrameCache(c.rec); FM.scene.layers.length = 0;
+      const s = w.clip(3, { reversed: true });
+      await FM.ensureReverseCache(s.L);
+      const asked = s.seeks.slice(0, 72), old = Array.from({ length: 72 }, function (x, i) { return FM.frameSeekTarget((i * 3) / 72, 3); });
+      if (!s.rec.frameCache || s.rec.frameCache.count !== 72 || asked.some(function (v, i) { return v !== old[i]; })) bad.push('CONTROL: a 3 s clip shown whole is prepared from ' + asked.length + ' other moments than before');
+      const r = w.wrong(s.L, 24);
+      if (r.length > 1) bad.push('CONTROL: a 3 s clip shown whole: ' + w.say(r));   // its first moment, reversed, is past its last frame and shows that one
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1234 · a reversed clip pulled out past the frames it has shows each new moment at once, from the clip itself, paused and playing, and Play makes it new frames and closes the old; pulled out by half a second it goes on from those it has, two layers of one clip get frames that serve both, and an effect or an export that reads the clip at other moments has them made again the same way', { item: '1234', budgetMs: 90000 }, async function () {
+    const w = world1234(), bad = [];
+    const once = function (frames, what) { const n = frames.filter(function (b) { return b && b.closed !== 1; }).length; if (n) bad.push(what + ': ' + n + ' of the ' + frames.length + ' old frames were not closed once'); };
+    try {
+      w.room(400);
+      const c = w.clip(60, { trimStart: 20, duration: 3, reversed: true });
+      await FM.ensureReverseCache(c.L);
+      const had = c.rec.frameCache, frames = had.frames.slice();
+      Object.assign(c.L, { trimStart: 19.5, duration: 3.5 });
+      await FM.ensureReverseCache(c.L);
+      if (c.rec.frameCache !== had) bad.push('pulled out by half a second, its frames were prepared again');
+
+      Object.assign(c.L, { trimStart: 16, duration: 7 });
+      c.seeks.length = 0; FM.setTime(6.5); await sleep(20);
+      if (w.shown(6.5) !== 495) bad.push('pulled out by four seconds and parked on the new part, the stage shows frame ' + w.shown(6.5) + ', not 495' + (c.seeks.length ? '' : ': the clip was never sought there'));
+      c.seeks.length = 0; FM.setTime(3); await sleep(20);
+      if (c.seeks.length || w.shown(3) !== 600) bad.push('parked where it has frames the stage shows ' + w.shown(3) + ', not 600, after ' + c.seeks.length + ' seeks');
+      c.seeks.length = 0; FM.time = 6; FM._syncMediaToClock();
+      if (!c.seeks.some(function (v) { return Math.abs(v - 17) < 0.01; })) bad.push('while playing, the clip is not sought to a moment it has no frame for');
+      c.seeks.length = 0; FM.time = 3; FM._syncMediaToClock();
+      if (c.seeks.length) bad.push('while playing, the clip is sought where it has frames');
+
+      let played = 0; FM.play = function () { played++; };
+      await FM.requestPlay();
+      if (!played) bad.push('Play did not start');
+      const r = w.wrong(c.L, 24);
+      if (c.rec.frameCache === had || r.length) bad.push('after Play the pulled-out clip plays ' + (c.rec.frameCache === had ? 'from its old frames' : w.say(r)));
+      once(frames, 'new frames after Play');
+
+      /* one build running, two more asked for: one inside its part, one of another */
+      const d = w.clip(60, { duration: 3 }), one = function (from, to) { return FM.buildFrameCache(d.rec, 24, null, { maxDim: 960, from: from, to: to }); };
+      const p1 = one(20, 23), p2 = one(21, 22), p3 = one(40, 43);
+      if (p1 !== p2) bad.push('a part inside the one being prepared is prepared again');
+      const first = (await p1).frames.slice();
+      await p3;
+      if (!FM.frameCacheCovers(d.rec.frameCache, { from: 40, to: 43 })) bad.push('asked for another part while one was being prepared, the clip has the frames of the first');
+      once(first, 'another part');
+
+      /* two layers of one clip */
+      FM.scene.layers.length = 0; FM.clearFrameCache(c.rec); FM.clearFrameCache(d.rec);
+      const e = w.clip(60, { trimStart: 20, duration: 2, reversed: true }), twin = Object.assign(FM.makeLayer('video', { name: 'A clip again' }), { start: 4, duration: 2, trimStart: 26, speed: 1, reversed: true });
+      FM.media.set(twin.id, e.rec); FM.scene.layers.push(twin);
+      await FM.ensureReverseCache(e.L);
+      if (!FM.frameCacheServes(e.L) || !FM.frameCacheServes(twin)) bad.push('two layers of one clip: the frames made for ' + (FM.frameCacheServes(e.L) ? 'the first do not serve the second' : 'it do not serve the first'));
+      e.L.effects = [{ type: 'linearrepeat', enabled: true, params: { delay: 0.1 } }]; await FM.exporter.prepareCaches(FM.scene, 30); e.L.effects = [];   // #1236: made ahead only for a clip drawn at other moments as well
+      if (!FM.frameCacheServes(e.L) || !FM.frameCacheServes(twin)) bad.push('two layers of one clip: the export has frames for only one of them');
+
+      /* Time Echo draws a clip that is not reversed at other moments, from its frames */
+      FM.scene.layers.length = 0; FM.clearFrameCache(e.rec);
+      const asked = [], f = w.clip(60, { trimStart: 20, duration: 3 });
+      f.L.effects = [{ type: 'timeecho', enabled: true, params: { count: 2, spacing: 0.1 } }];
+      await FM.ensureReverseCache(f.L);
+      const its = f.rec.frameCache;
+      FM.wantFrameCache = function (id) { asked.push(id); };
+      w.shown(2);
+      if (asked.length) bad.push('CONTROL: Time Echo asks again for the frames the clip has');
+      await FM.exporter.prepareCaches(FM.scene, 30);
+      if (f.rec.frameCache !== its) bad.push('CONTROL: an export prepares frames again that are only measured or echoed, and were all there');
+      Object.assign(f.L, { trimStart: 10, duration: 13 }); w.shown(2);
+      if (asked.indexOf(f.L.id) < 0) bad.push('pulled out past its frames, Time Echo goes on without asking for new ones');
+      await FM.exporter.prepareCaches(FM.scene, 30);
+      if (!FM.frameCacheServes(f.L)) bad.push('pulled out past its frames, the clip is exported with an echo from the old ones');
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1234 · when a second reversed clip needs the room the first gives up the frames it does not show before any it does, so both play at the full rate', { item: '1234', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [];
+    try {
+      w.room(100);
+      const a = w.clip(60, { trimStart: 20, duration: 1.5, reversed: true });
+      await FM.ensureReverseCache(a.L);
+      const had = a.rec.frameCache.frames.slice();
+      if (had.length < 80) throw new Error('setup: the first clip holds ' + had.length + ' frames, so it has few to spare');
+      const b = w.clip(60, { trimStart: 40, duration: 1.5, reversed: true });
+      await FM.ensureReverseCache(b.L);
+      const fa = a.rec.frameCache, fb = b.rec.frameCache;
+      if (!fa || !fb) throw new Error('setup: a clip has no frames at all');
+      if (fa.count + fb.count > 100) bad.push('the two hold ' + (fa.count + fb.count) + ' frames, with room for 100');
+      [['the first', a], ['the second', b]].forEach(function (p) { w.only(p[1]); const r = w.wrong(p[1].L, 24); if (r.length) bad.push(p[0] + ': ' + w.say(r)); });
+      const gone = had.filter(function (f) { return fa.frames.indexOf(f) < 0; });
+      if (gone.some(function (f) { return f.closed !== 1; }) || fa.frames.some(function (f) { return f.closed; })) bad.push('of the ' + gone.length + ' frames given up some were not closed once, or one still in use was');
+      if (fa.frames.length !== fa.count || !FM.frameCacheServes(a.L)) bad.push('the first says it has ' + fa.count + ' frames and has ' + fa.frames.length + (FM.frameCacheServes(a.L) ? '' : ', and they no longer reach from its one end to the other'));
+      Object.assign(a.L, { trimStart: 19.5, duration: 2 });
+      if (FM.frameCacheServes(a.L)) bad.push('pulled out by half a second, the first still counts as having the frames it gave up');
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1234 · a reversed clip that comes in through a crossfade has frames for what the crossfade shows of it before its start', { item: '1234', budgetMs: 60000 }, async function () {
+    const w = world1234(), none = [];
+    try {
+      w.room(80);
+      FM.scene.project.sm = { adopted: true, v: FM.SM_V };
+      w.clip(60, { duration: 3, sm: { main: true } });
+      const b = w.clip(60, { start: 3, trimStart: 20, duration: 3, reversed: true, sm: { main: true }, trIn: { type: 'crossfade', d: 1 } });
+      await FM.ensureReverseCache(b.L);
+      let past = 0;
+      for (let t = 2.51; t < 3; t += 1 / 30) {
+        const tr = FM.transitionAt(FM.scene, t);
+        if (!tr || tr.inc !== b.L) throw new Error('setup: no crossfade at ' + t.toFixed(2) + ' s');
+        const at = FM.layerLocalTime(FM.transitionProxy(b.L, tr, t), t);
+        past = Math.max(past, at - 23);
+        if (!FM.frameCacheHas(b.rec.frameCache, at)) none.push(at.toFixed(2));
+      }
+      if (!(past > 0.4)) throw new Error('setup: the crossfade shows the clip only ' + past.toFixed(2) + ' s past its end');
+    } finally { w.put(); }
+    if (none.length) throw new Error('the crossfade shows the clip at ' + none.slice(0, 3).join(', ') + '… s of its file, and no frames were prepared there');
+  });
+
+  test('1234 · a cut from a long clip is tracked through the frames of its own part of the file, to the same path as a clip that is only that part, and the frames a track leaves with a reversed clip are the preview’s to replace', { item: '1234', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [];
+    try {
+      const run = async function (cut, reversed) {
+        const f = trackerFixture(), m = FM.media.get(f.layer.id); let opts = null;
+        if (cut) { f.layer.trimStart = 20; m.duration = 60; Object.assign(m.frameCache, { first: 600, t0: 20, t1: 24, span: 4 }); }
+        if (reversed) { f.layer.reversed = true; m.frameCache.scaled = true; }
+        FM.buildFrameCache = async function (r, fps, p, o) { opts = o; return r.frameCache; };   // the fixture brings the frames
+        FM.scene.layers.push(f.layer);
+        const n = await FM.tracker.track(f.layer, f.seed, f.seedT, f.box, function () {});
+        const x = f.layer.transform.x;
+        return { n: n, path: ((x && x.kf) || []).map(function (k) { return k.t.toFixed(4) + ':' + k.v.toFixed(3); }).join(' '), opts: opts, left: m.frameCache };
+      };
+      const whole = await run(false), cut = await run(true);
+      if (!whole.n || whole.path.length < 20) throw new Error('setup: the square was not tracked: ' + whole.path);
+      if (cut.path !== whole.path) bad.push('the cut is tracked to ' + (cut.path || 'nothing').slice(0, 90) + ', the same clip on its own to ' + whole.path.slice(0, 90));
+      if (!cut.opts || !(Math.abs(cut.opts.from - 20) < 1e-6 && Math.abs(cut.opts.to - 24) < 1e-6)) bad.push('the frames are asked for from ' + (cut.opts && cut.opts.from) + ' to ' + (cut.opts && cut.opts.to) + ' s of the file, and the clip shows 20 to 24');
+      const back = await run(true, true);
+      if (!back.left || back.left.account !== true) bad.push('a reversed clip keeps the frames its track made, and they can never be replaced when it is pulled out');
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1235: A LONG PROJECT'S SOUND WAS HELD IN MEMORY THROUGH THE WHOLE EXPORT ═════════════════════════════════════════════════
+     The mix is 23 MB of samples a minute. It was rendered on top of the decoded frames and then held until the file was done, though
+     the encoded sound (1.2 MB a minute) is all the file needs. 916.3, beside the Cancel tests, holds the new order: sound, then
+     frames. This one asks the browser itself whether the samples are gone: a real collection (hf2Gc), then a WeakRef to the buffer
+     the mixer rendered, read while run() is still waiting on onReady. */
+  test('1235 · an export says it is waiting while clips load back, then makes its sound and lets go of the mixed samples: none are held when the file is ready, and the file has its sound (CONTROL: the mix was seen, as long as the export)', { item: '1235', budgetMs: 90000 }, async function () {
+    const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!Off || typeof WeakRef !== 'function') throw new Error('setup: no OfflineAudioContext or no WeakRef here');
+    const real = Off.prototype.startRendering, run0 = FM.exporter.run, refs = [], said = [], bad = [];
+    let held = -1, waited = null;
+    const offRender = stub1194(Off.prototype, 'startRendering', function () {
+      const p = real.apply(this, arguments);
+      p.then(function (b) { if (b && b.length === 24000) refs.push(new WeakRef(b)); }, function () {});
+      return p;
+    });
+    const offBack = stub1194(FM.storage, 'hydrateRun', function () { return waited || (waited = sleep(700)); });
+    const offRun = stub1194(FM.exporter, 'run', function (o) {
+      const ready = o.onReady;
+      return run0.call(FM.exporter, Object.assign({}, o, {
+        onProgress: function (p, s) { said.push(String(s)); },
+        onReady: async function (r) {
+          await hf2Gc('the mixed soundtrack of an export');
+          held = refs.filter(function (w) { return !!w.deref(); }).length;
+          return ready(r);
+        },
+      }));
+    });
+    let r = null;
+    try { r = await ax2WithOpusPath(false, ax2Export); }
+    finally { offRun(); offBack(); offRender(); }
+    if (!r.ready || !r.ready.blob) throw new Error('CONTROL: the export made no file');
+    if (!refs.length) throw new Error('CONTROL: no half-second mix was seen being rendered, so nothing below means anything');
+    if (held < 0) throw new Error('setup: the export never reached its ready card');
+    if (said.indexOf('Loading clips…') < 0) bad.push('a run pressed while clips were loading back never said so (it said ' + JSON.stringify(said.slice(0, 3)) + ')');
+    if (held) bad.push(held + ' of ' + refs.length + ' mixed soundtracks were still held when the file was ready: 23 MB of memory for every minute, through every frame');
+    if (!r.soun || !r.ready.hasAudio || !/audio\s+TRACK WRITTEN/.test(r.report)) bad.push('the file lost its sound with the samples (track ' + r.soun + ', card ' + r.ready.hasAudio + ')');
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1235 · Sound only says the soundtrack could not be built when the browser cannot make the mixer, and offers no file (CONTROLS: the same sound is saved when it can, and a range with no sound in it still says that)', { item: '1235', budgetMs: 60000 }, async function () {
+    const keep = isoKeep(), said = [], cards = [], bad = [];
+    const offToast = stub1194(FM, 'toast', function (m) { said.push(String(m)); });
+    const go = async function () {
+      said.length = 0; cards.length = 0;
+      await by1194(FM._runAudioOnlyExport({ m4a: false, onReady: async function (c) { cards.push(c); } }), 20000, 'the sound-only export');
+    };
+    const none = 'nothing in this range makes a sound';
+    let offA = null, offB = null;
+    try {
+      await hbAudScene([], 2);
+      await go();
+      if (cards.length !== 1 || !cards[0].blob) throw new Error('CONTROL: the sound-only export made no file with the mixer working (it said ' + JSON.stringify(said) + ')');
+      const no = function () { throw new RangeError('the number of frames is too large'); };
+      offA = stub1194(window, 'OfflineAudioContext', no);
+      if (window.webkitOfflineAudioContext) offB = stub1194(window, 'webkitOfflineAudioContext', no);
+      await go();
+      if (cards.length) bad.push('a file was offered with no mixer to make it');
+      if (!said.some(function (s) { return /could not be built/.test(s); })) bad.push('it never said the soundtrack could not be built, only ' + JSON.stringify(said));
+      if (said.some(function (s) { return s.indexOf(none) >= 0; })) bad.push('it said that nothing in the range makes a sound, over a two-second song');
+      offA(); offA = null; if (offB) { offB(); offB = null; }
+      FM.scene.layers.length = 0;
+      await go();
+      if (cards.length || !said.some(function (s) { return s.indexOf(none) >= 0; })) throw new Error('CONTROL: a range with no sound in it said ' + JSON.stringify(said) + ' and offered ' + cards.length + ' file(s)');
+    } finally { if (offA) offA(); if (offB) offB(); offToast(); keep.put(); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  /* ═══ Eight gaps another AI's review found in the fixes above (13 Dec), each beside the entry it belongs to ═══ */
+  test('1206 · a caption half that was trimmed stays the middle of its caption: an Animate preset does not run again at its new edge, a second cut keeps the highlight on the word being said, and so does a caption trimmed first and cut after (CONTROLS: a caption that was never cut enters at its trimmed head, and one edge dragged into the clip is an ordinary cue again)', { item: '1206', budgetMs: 30000 }, async function () {
+    _b9need();
+    const line = 'one two six ten', bad = [], span = function (L) { return FM.captions.animSpan(L.captions[0], L.duration); };
+    const mk = function () { const L = _b9text({ text: '', duration: 4, fontSize: 28 }); L.captions = [{ start: 0, end: 4, text: line }]; return L; };   // a word a second
+    const lit = function (L, t) { return _b9lit(L, t, { follow: 1 }, [line]); };
+    const cut = async function (L, t) {
+      const had = FM.scene.layers.slice(); FM.time = t; await by1194(FM.splitLayer(L.id), 8000, 'the split');
+      const B = FM.scene.layers.filter(function (l) { return had.indexOf(l) < 0; })[0];
+      if (!B || !B.captions || !B.captions.length) throw new Error('setup: the second half of a cut at ' + t + ' s has no caption');
+      return B;
+    };
+    const L = mk(), head = mk(), tail = mk(), whole = mk();
+    await world1197([L, head, tail, whole], null, async function () {
+      FM.trimLayerHead(whole, 0.5);
+      if (span(whole).from !== 0) throw new Error('CONTROL: a caption that was never cut enters at ' + span(whole).from + ' s of its trimmed clip, not at its new head');
+      const T = await cut(L, 2);
+      FM.trimLayerHead(T, 0.5); L.duration = 1.5;
+      if (Math.abs(span(T).from + 2.5) > 1e-6) bad.push('the second half, its head trimmed, enters again at ' + span(T).from + ' s: its caption began 2.5 s before');
+      if (Math.abs(span(L).to - 4) > 1e-6) bad.push('the first half, its end trimmed, leaves at ' + span(L).to + ' s: its caption ends at 4 s');
+      const U = await cut(T, 2.8);
+      if (lit(T, 2.6) !== '0010' || lit(U, 2.9) !== '0010' || lit(U, 3.1) !== '0001') bad.push('cut a second time, the trimmed half lights ' + lit(T, 2.6) + ', ' + lit(U, 2.9) + ' and ' + lit(U, 3.1) + ' at 2.6, 2.9 and 3.1 s, not 0010, 0010 and 0001');
+      FM.trimLayerHead(head, 0.5);
+      const H = await cut(head, 2.2);
+      if (lit(H, 3.05) !== '0001' || lit(head, 1.05) !== '0100') bad.push('trimmed at its head and cut after, a caption lights ' + lit(H, 3.05) + ' at 3.05 s and ' + lit(head, 1.05) + ' at 1.05 s, not 0001 and 0100');
+      if (Math.abs(span(H).from + 1.7) > 1e-6) bad.push('…and its animation is said to have begun at ' + span(H).from + ' s of the second half, not where the trimmed clip began');
+      tail.duration = 3.5;
+      await cut(tail, 2);
+      if (lit(tail, 1.8) !== '0100') bad.push('trimmed at its end and cut after, a caption lights ' + lit(tail, 1.8) + ' at 1.8 s, not 0100');
+      H.start = 0; H.duration = 4; FM.shiftLayerCues(H, -2.2); tail.duration = 4;      // both pulled out again, past the trim that came before the cut
+      if (span(H).from > 1e-6) bad.push('pulled out again to where its caption begins, the second half of a trimmed clip comes in at ' + span(H).from.toFixed(2) + ' s: until then it is not there');
+      if (span(tail).to < 4 - 1e-6) bad.push('pulled out again to where its caption ends, the first half of a trimmed clip leaves at ' + span(tail).to.toFixed(2) + ' s of 4');
+      T.captions[0].start = 0.1;
+      if (span(T).from !== 0.1) throw new Error('CONTROL: with its start dragged into the clip the cue still enters at ' + span(T).from + ' s');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1207 · Scramble counts an emoji as one letter: with a family of four in the text the letters settle at the same Progress as with an x in its place, in all four orders and with one scrambled ahead (CONTROLS: nothing has settled at 0, and at 100 the text is the text)', { item: '1207', budgetMs: 20000 }, function () {
+    const bad = [], fam = '\u{1F468}‍\u{1F469}‍\u{1F467}‍\u{1F466}';
+    const run = function (text, p) { const st = { text: text, letterSpacing: 0 }; FM.TEXT_FX.textrandomizer(st, p, 0, { localT: 0 }); return st.text; };
+    /* which of the letters stand as typed. None of them can come up in the scramble, which draws capitals, digits and signs */
+    const done = function (parts, p) {
+      const s = run(parts.join(''), p); let at = 0;
+      return parts.map(function (c) { const ok = s.slice(at, at + c.length) === c; at += c.length; return ok ? 1 : 0; }).join('');
+    };
+    [['last', ['a', 'b', ' ', 'x'], ['a', 'b', ' ', fam]], ['first', ['x', ' ', 'a', 'b'], [fam, ' ', 'a', 'b']], ['in the middle', ['a', 'x', 'b', 'c', 'd'], ['a', fam, 'b', 'c', 'd']]].forEach(function (w) {
+      [0, 1, 2, 3].forEach(function (order) { [0, 1].forEach(function (ahead) {
+        const off = [];
+        for (let k = 0; k <= 40; k++) {
+          const p = { progress: k / 40, order: order, ahead: ahead, unit: 0 }, plain = done(w[1], p), emoji = done(w[2], p);
+          if (k === 0 && /1/.test(plain.replace(plain[w[1].indexOf(' ')], ''))) throw new Error('CONTROL: at Progress 0 some letters have settled already: ' + plain);
+          if (k === 40 && (/0/.test(plain) || /0/.test(emoji))) throw new Error('CONTROL: at Progress 100 not every letter has settled: ' + plain + ', ' + emoji);
+          if (plain !== emoji) off.push((2.5 * k) + ' %: ' + emoji + ', not ' + plain);
+        }
+        if (off.length) bad.push('a family ' + w[0] + ', order ' + order + (ahead ? ', one ahead' : '') + ', is out of step at ' + off.length + ' of 41 places (' + off[0] + ')');
+      }); });
+    });
+    if (bad.length) throw new Error(bad.slice(0, 3).join(' | '));
+  });
+
+  test('1198 · Detect speech over the whole project gives a plain text’s words to the first speech it finds, wherever the text stood (CONTROLS: in the clip only, as today, and a text that starts at 0)', { item: '1198', budgetMs: 20000 }, async function () {
+    const C = FM.captions, ids = [], bad = [];
+    const offDec = stub1194(FM, 'decodeAudio', async function () { return { sampleRate: 8000, length: 80000, duration: 10, numberOfChannels: 1 }; });
+    let segs = [];
+    const offDet = stub1194(FM, 'detectSpeech', async function () { return { segments: segs.map(function (s) { return { start: s[0], end: s[1] }; }), stats: {} }; });
+    const go = async function (start, speech, mode) {
+      const v = FM.makeLayer('video', { name: 'Voice 1198', start: 0, duration: 10 }); Object.assign(v, { start: 0, duration: 10, trimStart: 0, speed: 1 }); ids.push(v.id);
+      FM.media.set(v.id, { kind: 'video', file: new Blob(['x'], { type: 'audio/wav' }), duration: 10, width: 0, height: 0 });
+      const cap = FM.makeLayer('text', { text: 'Hello world' }); Object.assign(cap, { start: start, duration: 2, text: 'Hello world' }); delete cap.captions; segs = speech;
+      await by1194(C.detect(cap, v, null, mode), 5000, 'detect in ' + mode);
+      return (cap.captions || []).map(function (c) { return (cap.start + c.start).toFixed(1) + '-' + (cap.start + c.end).toFixed(1) + ':' + c.text; }).join(' ');
+    };
+    try {
+      const a = await go(5, [[5.5, 6.5]], 'clip'), b = await go(0, [[1, 1.8], [6, 7]], 'project');
+      if (a !== '5.5-6.5:Hello world' || b !== '1.0-1.8:Hello world 6.0-7.0:') throw new Error('CONTROL: in the clip only it made ' + a + ', and with the text at 0 ' + b);
+      const c = await go(5, [[1, 2.5]], 'project'), d = await go(5, [[1, 2.5], [8, 9]], 'project');
+      if (c !== '1.0-2.5:Hello world') bad.push('typed at 5 s with the only speech at 1 s, the words are gone: ' + c);
+      if (d !== '1.0-2.5:Hello world 8.0-9.0:') bad.push('with speech on either side the captions are ' + d);
+    } finally { offDet(); offDec(); ids.forEach(function (id) { try { FM.media.remove(id); } catch (e) {} }); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1235 · a GIF and a picture sequence count as an export before their frames are decoded, as a video does, so a refresh warns and a friend’s edits wait (CONTROLS: each made its file, and the mark is down again after it)', { item: '1235', budgetMs: 60000 }, async function () {
+    const bad = [], own = Object.getOwnPropertyDescriptor(FM, '_exportThinned');
+    let seen = [], val = FM._exportThinned;
+    const s = FM.makeLayer('shape', { name: 'Box 1235', shape: 'rect', x: 32, y: 32, shapeW: 30, shapeH: 30, fill: '#2a9d8f', start: 0, duration: 4 });
+    await world1197([s], { width: 64, height: 64 }, async function () {
+      try {
+        /* the decode begins by emptying the list of what it had to keep back: the moment to ask */
+        Object.defineProperty(FM, '_exportThinned', { configurable: true, get: function () { return val; }, set: function (v) { if (Array.isArray(v) && !v.length) seen.push(!!FM._exporting); val = v; } });
+        for (const how of ['runGif', 'runFrames']) {
+          let made = null; seen = [];
+          await by1194(FM.exporter[how]({ scale: 1, fps: 10, from: 0, to: 0.2, name: 'probe-1235', format: 'png', onProgress: function () {}, onReady: async function (r) { made = r; } }), 30000, how);
+          if (!made || !made.blob || !seen.length) throw new Error('CONTROL: ' + how + ' made ' + (made ? 'a file' : 'nothing') + ' and its decode was seen ' + seen.length + ' times');
+          if (FM._exporting) throw new Error('CONTROL: after ' + how + ' the app still says an export runs');
+          if (!seen[0]) bad.push((how === 'runGif' ? 'a GIF' : 'a picture sequence') + ' decodes its frames before it counts as an export');
+        }
+      } finally { if (own) { Object.defineProperty(FM, '_exportThinned', own); FM._exportThinned = val; } else { delete FM._exportThinned; FM._exportThinned = val; } }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1235 · a Cancel while clips load back ends the sound there: no room is made for a mix nobody wants, so nothing says the file will be without sound (CONTROL: without the Cancel the room is asked for)', { item: '1235', budgetMs: 30000 }, async function () {
+    const was = { e: FM._exporting, c: FM._exportCancel }, key = window.OfflineAudioContext ? 'OfflineAudioContext' : 'webkitOfflineAudioContext';
+    let asked = 0, end = null, said = [];
+    const offBack = stub1194(FM.storage, 'hydrateRun', function () { return new Promise(function (r) { end = r; }); });
+    const offRoom = stub1194(window, key, function () { asked++; throw new RangeError('no room (1235 test)'); });
+    const go = async function (cancel) {
+      FM._exporting = true; FM._exportCancel = false; asked = 0; said = [];
+      const p = FM.exporter.buildAudioMix(FM.scene, 0, 60, function (s) { said.push(s); }).then(function (m) { return m; }, function (e) { return String(e && e.message); });
+      await by1194((async function () { while (!said.length) await sleep(20); })(), 5000, 'the wait for clips to be said');
+      if (cancel) FM._exportCancel = true; else end();
+      return by1194(p, 5000, 'the mix to give up');
+    };
+    try {
+      const a = await go(false);
+      if (asked !== 1 || !/no room/.test(String(a))) throw new Error('CONTROL: without a Cancel the mixer was asked for ' + asked + ' times and the mix came to ' + a);
+      const b = await go(true);
+      if (asked || b !== null) throw new Error('after a Cancel the mixer was asked for ' + asked + ' times and the mix came to ' + b + ', not to nothing');
+    } finally { FM._exporting = was.e; FM._exportCancel = was.c; if (end) end(); offRoom(); offBack(); }
+  });
+
+  test('1199 · Redo survives an Undo, a tap on another clip and the opening of its Colouring or its Outline & Shadows, which fill in a clip’s defaults as they draw (CONTROLS: they do fill them in, a step is still kept for an edit that was waiting, and Redo brings the edit back)', { item: '1199', budgetMs: 40000 }, async function () {
+    const bad = [], H = FM.history;
+    const mk = function (name, x) { return FM.makeLayer('shape', { name: name, shape: 'rect', x: x, y: 540, shapeW: 200, shapeH: 200, fill: '#3a7bd5', start: 0, duration: 4 }); };
+    for (const how of [['color', 'Colouring', function (l) { return !!l.fillMode; }], ['border', 'Outline & Shadows', function (l) { return !!l.shadow; }]]) {
+      const A = mk('A 1199', 300), B = mk('B 1199', 700), L = function (id) { return FM.layerById(FM.scene, id); };
+      ['fillMode', 'fillOpacity', 'shadow', 'stroke', 'colorGrade'].forEach(function (k) { delete B[k]; });
+      await world1197([A, B], null, async function () {
+        FM.selectLayer(A.id); L(A.id).transform.x = 320; H.commit(); H.undo(); await sleep(60);
+        if (L(A.id).transform.x !== 300 || !H.canRedo()) throw new Error('CONTROL: straight after the Undo the box is at ' + L(A.id).transform.x + ' and Redo is ' + (H.canRedo() ? 'there' : 'gone'));
+        if (how[2](L(B.id))) throw new Error('setup: the second clip has what ' + how[1] + ' fills in before it was opened');
+        FM.selectLayer(B.id); FM.inspector.openCategory(how[0]); await sleep(150);
+        if (!how[2](L(B.id))) throw new Error('CONTROL: ' + how[1] + ' no longer fills anything in as it draws, so this cannot judge anything');
+        H.commit();
+        if (!H.canRedo()) { bad.push('after an Undo, opening ' + how[1] + ' of another clip and letting go of a slider where it was took Redo away'); return; }
+        H.redo(); await sleep(60);
+        if (L(A.id).transform.x !== 320) bad.push('Redo came back without the edit (the box is at ' + L(A.id).transform.x + ')');
+        H.undo(); await sleep(60);
+        const n = H._steps().index; L(B.id).transform.x = 705; FM.inspector.openCategory('home'); FM.inspector.openCategory(how[0]); await sleep(100); H.commit();
+        if (H._steps().index !== n + 1) throw new Error('CONTROL: an edit that was waiting when ' + how[1] + ' was drawn made no step of its own');
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1197 · Draw more and the Eraser change the key the lit diamond is about, also when it stands a few milliseconds off the frame, and make no twin beside it (CONTROLS: the same for a key exactly on the frame, and between two keys a new one is made)', { item: '1197', budgetMs: 20000 }, async function () {
+    const bad = [], flat = [[[0, 0], [1, 0], [1, 1]]], stroke = [[[10, 10], [200, 10], [200, 260]]];
+    const go = function (key, at) {
+      const L = FM.makeLayer('shape', { shape: 'path', x: 100, y: 100, shapeW: 50, shapeH: 50, start: 0, duration: 4 });
+      L.subs = { kf: [{ t: 0, v: JSON.parse(JSON.stringify(flat)), e: 'linear' }, { t: key, v: JSON.parse(JSON.stringify(flat)), e: 'linear' }] };
+      FM.scene.layers.push(L); FM.time = at;
+      FM.refitPathLayer(L, stroke);
+      return L.subs.kf.map(function (k) { return +(+k.t).toFixed(5); }).join(' ');
+    };
+    await world1197([], null, async function () {
+      const on = go(23 / 30, 23 / 30), between = go(2, 1), off = go(0.76923, 23 / 30);
+      if (on !== '0 0.76667' || between !== '0 1 2') throw new Error('CONTROL: on the frame the keys stand at ' + on + ', between two keys at ' + between);
+      if (off !== '0 0.76923') bad.push('a stroke on a key 2.6 ms off the frame leaves keys at ' + off + ' s: it made a twin, and shows for one frame when played');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1202 · a still picture inside a crossfade takes the reversed clip that is coming in from the clip itself at full size too, before its own start (CONTROL: the crossfade is on there, and after it the same still does)', { item: '1202', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [], blob0 = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'toBlob'), dl = hunt2dCatchDownloads();
+    let px = null;
+    try {
+      w.room(80);
+      FM.scene.project.sm = { adopted: true, v: FM.SM_V };
+      w.clip(60, { duration: 3, sm: { main: true } });
+      const b = w.clip(60, { start: 3, trimStart: 20, duration: 3, reversed: true, sm: { main: true }, trIn: { type: 'crossfade', d: 1 } });
+      const blue = document.createElement('canvas'); blue.width = blue.height = 2; { const g = blue.getContext('2d'); g.fillStyle = 'rgb(0,0,255)'; g.fillRect(0, 0, 2, 2); }
+      HTMLCanvasElement.prototype.toBlob = function (cb, type) {
+        px = Array.from(this.getContext('2d').getImageData(this.width >> 1, this.height >> 1, 1, 1).data);
+        setTimeout(function () { cb(new Blob([new Uint8Array(8)], { type: type || 'image/png' })); }, 0);
+      };
+      const still = async function (t) {
+        b.rec.frameCache = { fps: 30, effFps: 30, count: 1800, frames: new Array(1800).fill(blue), decoded: 1800, duration: 60, scaled: true, w: 2, h: 2 };   // the preview's small frames, all blue
+        FM.time = t; w.made.length = 0; px = null;
+        const tr = FM.transitionAt(FM.scene, t), q = tr ? FM.transitionProxy(b.L, tr, t) : b.L, k = Math.round(FM.layerLocalTime(q, t) * 30);
+        const r = FM.snapshotPNG({ scale: 1 }); if (r && r.then) await by1194(r, 20000, 'the still');
+        await sleep(30);
+        const el = b.rec.el; el.currentTime = k / 30; const own = el.getContext('2d').getImageData(2, 2, 1, 1).data;
+        return { tr: tr, px: px, red: Math.round(own[0] * (tr ? tr.p : 1)), took: w.made.length };
+      };
+      const after = await still(3.9);
+      if (after.tr || !after.took || Math.abs(after.px[0] - after.red) > 4) throw new Error('CONTROL: after the crossfade the still took ' + after.took + ' frames and shows ' + after.px + ', not red ' + after.red);
+      const mid = await still(2.9);
+      if (!mid.tr || mid.tr.inc !== b.L || mid.red < 12) throw new Error('setup: at 2.9 s there is no crossfade, or the clip has no red to tell it by (' + mid.red + ')');
+      if (!mid.took) bad.push('inside the crossfade no frame was taken from the clip itself');
+      if (Math.abs(mid.px[0] - mid.red) > 5) bad.push('inside the crossfade the still shows ' + mid.px + ', with red ' + mid.red + ' if the clip’s own frame were in it');
+    } finally { Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', blob0); dl.stop(); w.put(); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1199 · in a live session too Redo survives a panel that fills in a clip’s defaults as it draws, for the owner and for a guest, and the others get the defaults (CONTROL: one of them changed by hand is a step of its own, and costs the Redo)', { item: '1199', budgetMs: 60000 }, async function () {
+    await withCollab921([layer921('A'), layer921('B')], async function (c) {
+      const g = c.addGuest({ name: 'Sam' }), bad = [], A = c.ids[0], B = c.ids[1], copy = function (o) { return JSON.parse(JSON.stringify(o, FM.jsonReplacer)); };
+      const at = function (t, id) { return t.layers.filter(function (l) { return l.id === id; })[0]; };
+      const sides = [
+        { who: 'the owner', S: c.S, doc: function () { return FM.scene; }, other: function () { return g.doc; }, key: 'shadow', v: { enabled: false, blur: 16, dx: 0, dy: 0, color: '#000000', alpha: 100 }, sub: 'blur', by: 24 },
+        { who: 'the guest', S: g.G, doc: function () { return g.doc; }, other: function () { return FM.scene; }, key: 'colorGrade', v: { hue: 0, sat: 1 }, sub: 'sat', by: 1.5 }];
+      for (const s of sides) {
+        const commit = function () { s.S.beforeSnap(); s.S.afterCommit(); g.loop.settle(); }, name = at(s.doc(), A).name;
+        at(s.doc(), A).name = 'Renamed'; commit();
+        if (!s.S.undo()) throw new Error('setup: ' + s.who + ' has nothing to undo');
+        g.loop.settle();
+        if (!s.S.canRedo() || at(s.doc(), A).name !== name) throw new Error('CONTROL: after the Undo ' + s.who + ' has no Redo');
+        const L = at(s.doc(), B), was = copy(L);
+        if (s.key in was) throw new Error('setup: the clip has a ' + s.key + ' already');
+        L[s.key] = copy(s.v);                                        // the panel draws, and the next commit changes nothing
+        if (s.S.drew) s.S.drew(was, copy(L));
+        s.S.tick('full'); g.loop.settle(); commit();
+        if (!s.S.canRedo()) bad.push(s.who + ' lost Redo to what a panel filled in');
+        if (JSON.stringify(at(s.other(), B)[s.key]) !== JSON.stringify(s.v)) bad.push('the others did not get what a panel filled in for ' + s.who);
+        L[s.key][s.sub] = s.by; commit();
+        if (s.S.canRedo()) throw new Error('CONTROL: ' + s.who + ' changed a value of the panel by hand and it made no step');
+        if (!s.S.undo() || at(s.doc(), B)[s.key][s.sub] !== s.v[s.sub]) bad.push(s.who + ' undid that change and has ' + JSON.stringify(at(s.doc(), B)[s.key]).replace(/["]/g, ''));
+        g.loop.settle();
+        const next = at(s.doc(), B), then = copy(next); next.repeater = { enabled: false, copies: 3 };      // filled in, and changed before anybody looked
+        if (s.S.drew) s.S.drew(then, copy(next));
+        next.repeater.copies = 5; commit();
+        if (s.S.canRedo()) bad.push(s.who + ' changed at once what a panel had just filled in, and it made no step');
+      }
+      if (bad.length) throw new Error(bad.join(' · '));
+    });
+  });
+
+  test('1199 · opening another clip’s Colouring or its Outline & Shadows leaves Redo where it is in a live session, and after Stop sharing (CONTROLS: they do fill the clip’s defaults in, and Redo brings the edit back)', { item: '1199', budgetMs: 90000 }, async function () {
+    const bad = [];
+    for (const when of ['in a live session', 'after Stop sharing']) for (const how of [['color', 'Colouring', function (l) { return !!l.fillMode; }], ['border', 'Outline & Shadows', function (l) { return !!l.shadow; }]]) {
+      await withCollab921([layer921('A 1199'), layer921('B 1199')], async function (c) {
+        const L = function (i) { return FM.layerById(FM.scene, c.ids[i]); }, H = FM.history, said = how[1] + ' ' + when;
+        ['fillMode', 'fillOpacity', 'shadow', 'stroke', 'colorGrade'].forEach(function (k) { delete L(1)[k]; }); H.commit();
+        if (when !== 'in a live session') c.C.end();
+        FM.selectLayer(c.ids[0]); L(0).transform.x += 20; H.commit(); const x = L(0).transform.x; H.undo(); await sleep(60);
+        if (L(0).transform.x !== x - 20 || !c.C.canRedo()) throw new Error('CONTROL: ' + said + ': straight after the Undo there is no Redo');
+        FM.selectLayer(c.ids[1]); FM.inspector.openCategory(how[0]); await sleep(150);
+        if (!how[2](L(1))) throw new Error('CONTROL: ' + how[1] + ' no longer fills anything in as it draws, so this cannot judge anything');
+        c.S.tick('hot'); H.commit();
+        if (!c.C.canRedo()) bad.push(said + ': Redo is gone'); else { H.redo(); await sleep(60); if (L(0).transform.x !== x) bad.push(said + ': Redo came back without the edit'); }
+        try { FM.inspector.openCategory('home'); FM.selectLayer(null); } catch (e) {}
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1199 · the text editor’s Aa sections leave Redo where it is too when they fill in an older text’s spacing and Animate (CONTROLS: they do fill them in, and Redo brings the edit back)', { item: '1199', budgetMs: 30000 }, async function () {
+    const A = FM.makeLayer('shape', { name: 'A 1199', shape: 'rect', x: 300, y: 540, shapeW: 200, shapeH: 200, start: 0, duration: 4 }), T = FM.makeLayer('text', { name: 'T 1199', text: 'old', x: 540, y: 540, start: 0, duration: 4 });
+    ['letterSpacing', 'lineHeight', 'textAnim'].forEach(function (k) { delete T[k]; });
+    const L = function (l) { return FM.layerById(FM.scene, l.id); }, H = FM.history;
+    await world1197([A, T], null, async function () {
+      L(A).transform.x = 320; H.commit(); H.undo(); await sleep(60);
+      if (L(A).transform.x !== 300 || !H.canRedo()) throw new Error('CONTROL: straight after the Undo there is no Redo');
+      if (L(T).textAnim) throw new Error('setup: the text has an Animate of its own already');
+      FM._textExtras(L(T), document.createElement('div'), function () {});     // what js/text-edit.js asks for, in its Aa sheet and in its Text page
+      if (!L(T).textAnim) throw new Error('CONTROL: the sections no longer fill anything in as they draw, so this cannot judge anything');
+      H.commit();
+      if (!H.canRedo()) throw new Error('opening the Aa sections of another text took Redo away');
+      H.redo(); await sleep(60);
+      if (L(A).transform.x !== 320) throw new Error('CONTROL: Redo came back without the edit (the box is at ' + L(A).transform.x + ')');
+    });
+  });
+
+  test('1206 · the chip of a caption that reaches past its clip is as long as what shows of it, a tap on it stays inside the clip, a small drag moves it by that little, and its ends are pulled from where they are seen (CONTROL: the chip of a caption inside its clip stands at its own times and is moved by as much as the mouse)', { item: '1206', budgetMs: 60000 }, async function () {
+    const bad = [], mk = function (name, cue) { const L = FM.makeLayer('text', { name: name, text: '', x: 540, y: 540, start: 0, duration: 4 }); L.captions = [cue]; return L; };
+    const L = mk('Trimmed 1206', { start: 0, end: 4, text: 'hello world' }), N = mk('Plain 1206', { start: 1, end: 3, text: 'plain' });
+    const mouse = function (type, x, y) { return new PointerEvent(type, { pointerType: 'mouse', pointerId: 77, clientX: x, clientY: y, bubbles: true, cancelable: true, button: 0, buttons: type === 'pointerup' ? 0 : 1 }); };
+    const show = async function (l) {
+      FM.selectLayer(l.id); FM.refreshAll(); await sleep(140);
+      const k = document.querySelector('.clip[data-id="' + l.id + '"]'), q = k && k.querySelector('.cap-cue');
+      if (!q) throw new Error('setup: ' + l.name + ' has no caption chip');
+      const a = k.getBoundingClientRect(), b = q.getBoundingClientRect();
+      return { q: q, pps: a.width / l.duration, from: (b.left - a.left) / (a.width / l.duration), to: (b.right - a.left) / (a.width / l.duration) };
+    };
+    const drag = async function (el, dx) {
+      const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      el.dispatchEvent(mouse('pointerdown', x, y));
+      if (dx) for (let i = 1; i <= 4; i++) { window.dispatchEvent(mouse('pointermove', x + dx * i / 4, y)); await new Promise(function (go) { requestAnimationFrame(go); }); }
+      window.dispatchEvent(mouse('pointerup', x + dx, y)); await sleep(100);
+    };
+    const near = function (a, b) { return Math.abs(a - b) < 0.08; };
+    await world1197([L, N], null, async function () {
+      let n = await show(N);
+      if (!near(n.from, 1) || !near(n.to, 3)) throw new Error('CONTROL: the chip of a caption from 1 to 3 s stands from ' + n.from.toFixed(2) + ' to ' + n.to.toFixed(2) + ' s');
+      await drag(n.q, 24);
+      if (!near(N.captions[0].start, 1 + 24 / n.pps) || !near(N.captions[0].end - N.captions[0].start, 2)) throw new Error('CONTROL: dragged by ' + (24 / n.pps).toFixed(2) + ' s it begins at ' + N.captions[0].start);
+      FM.trimLayerHead(L, 1); const had = FM.scene.layers.slice(); FM.selectLayer(L.id); FM.time = 2.5; await by1194(FM.splitLayer(L.id), 8000, 'the split');
+      const B = FM.scene.layers.filter(function (l) { return had.indexOf(l) < 0; })[0];
+      if (!B || !B.captions.length || !near(B.captions[0].start, -2.5) || !near(B.captions[0].end, 1.5)) throw new Error('setup: the second half’s caption does not run from 2.5 s before its clip to its end');
+      let b = await show(B);
+      if (!near(b.from, 0) || !near(b.to, 1.5)) bad.push('in a clip of 1.5 s the chip stands from ' + b.from.toFixed(2) + ' to ' + b.to.toFixed(2) + ' s');
+      FM.setTime(3); await drag(b.q, 0);
+      if (FM.time < 2.5 - 1e-6 || FM.time > 4) bad.push('a tap on it goes to ' + FM.time.toFixed(2) + ' s, and the clip is there from 2.5 to 4 s');
+      b = await show(B); await drag(b.q, 8);
+      if (Math.abs(B.captions[0].start + 2.5) > 0.4 || !near(B.captions[0].end - B.captions[0].start, 4)) bad.push('dragged by ' + (8 / b.pps).toFixed(2) + ' s it begins at ' + B.captions[0].start.toFixed(2) + ' s, not near -2.5');
+      B.captions[0].start = -2.5; B.captions[0].end = 1.5;
+      b = await show(B); const l0 = b.q.querySelector('.cap-cue-grip.l'); if (!l0) throw new Error('setup: the chip has no grips'); await drag(l0, 20);
+      if (!near(B.captions[0].start, 20 / b.pps)) bad.push('its left end pulled in by ' + (20 / b.pps).toFixed(2) + ' s stands at ' + B.captions[0].start.toFixed(2) + ' s of the clip');
+      B.captions[0].start = 0; B.captions[0].end = 3;                                          // …and one that runs past the tail
+      b = await show(B); if (!near(b.to, 1.5)) bad.push('a caption that ends 1.5 s after its clip has a chip that ends at ' + b.to.toFixed(2) + ' s, and the clip is 1.5 s long');
+      await drag(b.q.querySelector('.cap-cue-grip.r'), -20);
+      if (!near(B.captions[0].end, 1.5 - 20 / b.pps)) bad.push('its right end pulled in by ' + (20 / b.pps).toFixed(2) + ' s stands at ' + B.captions[0].end.toFixed(2) + ' s of 1.5');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1202 · an export of the part beside a crossfade makes the frames of the clip the crossfade still shows there, on either side of the cut, and they reach as far as it shows (CONTROL: a part the crossfade does not touch makes none of the other clip’s)', { item: '1202', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [];
+    try {
+      w.room(300);
+      FM.scene.project.sm = { adopted: true, v: FM.SM_V };
+      const a = w.clip(60, { trimStart: 10, duration: 3, reversed: true, sm: { main: true } });
+      const b = w.clip(60, { start: 3, trimStart: 20, duration: 3, reversed: true, sm: { main: true }, trIn: { type: 'crossfade', d: 1 } });
+      const tr = FM.transitionAt(FM.scene, 3.2);
+      if (!tr || tr.out !== a.L || tr.inc !== b.L) throw new Error('setup: no crossfade from the one clip to the other at 3.2 s');
+      /* since #1236 an export reads a reversed clip as it gets to it, so the file's own pictures are asked: each the one that all frames of both clips at once give */
+      const part = async function (from, to) {
+        const out = await export1236(w, 'runGif', { from: from, to: to }); if (out.err) throw out.err;
+        const inX = out.pics.filter(function (q) { return !!FM.transitionAt(FM.scene, q.t); }).length, off = await unlike1236(out, [a.rec, b.rec], 10);
+        [a, b].forEach(function (c) { if (c.rec.frameCache) FM.clearFrameCache(c.rec); });
+        return { n: out.pics.length, inX: inX, off: off, most: out.most };
+      };
+      const early = await part(0, 2);
+      if (early.n !== 20 || early.inX) throw new Error('CONTROL: from 0 to 2 s the file has ' + early.n + ' pictures, ' + early.inX + ' of them in the crossfade');
+      for (const s of [[3, 6, 'from the cut on'], [0, 3, 'up to the cut']]) {
+        const r = await part(s[0], s[1]);
+        if (r.inX < 4) throw new Error('setup: ' + s[2] + ' the file has ' + r.inX + ' pictures of the crossfade');
+        if (r.off.length) bad.push(s[2] + ', ' + r.off.length + ' of the file’s ' + r.n + ' pictures are not the clips’ own: ' + r.off.slice(0, 3).join(', '));
+        if (r.most > 24) bad.push(s[2] + ', the export holds ' + r.most + ' frames of the two clips at once');
+      }
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+
+  /* #1236. An export of W's scene (world1234) to its end: every picture it makes and the moment it makes it for, the most of the clips' frames it holds in memory
+   * at once, how many it still holds when its ready card opens, what it says on its way and what the card is told. */
+  async function export1236(w, how, opts) {
+    const rs0 = FM.renderScene, open = function () { return w.made.filter(function (b) { return !b.closed; }).length; }, out = { pics: [], most: 0, card: -1, said: [], thin: [], err: null };
+    FM.renderScene = function (ctx, scene, t) {
+      const r = rs0.apply(this, arguments);
+      if (scene === FM.scene && FM._exporting && !ctx.canvas.isConnected) {
+        out.pics.push({ t: t, px: ctx.getImageData(0, 0, 32, 18).data }); out.most = Math.max(out.most, open());
+        if (opts.each) opts.each(out.pics.length);
+      }
+      return r;
+    };
+    try {
+      await FM.exporter[how](Object.assign({ scale: 1, fps: 10, from: 0, name: 'a1236', onProgress: function (p, s) { out.said.push(String(s)); }, onReady: async function (o) { out.card = open(); out.thin = o.thinned || []; } }, opts));
+    } catch (e) { out.err = e; } finally { FM.renderScene = rs0; }
+    return out;
+  }
+  /* …and those same pictures made with every frame of every clip in memory at once, as a computer without a limit would make them: the number of them that differ */
+  async function unlike1236(out, recs, fps) {
+    const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), off = [];
+    cv.width = 32; cv.height = 18;
+    for (const r of recs) await FM.buildFrameCache(r, fps, null, {});
+    FM._exporting = true;
+    try {
+      for (const p of out.pics) {
+        await FM.exporter.seekAllVideos(FM.scene, p.t);
+        g.clearRect(0, 0, 32, 18); FM.renderScene(g, FM.scene, p.t);
+        const px = g.getImageData(0, 0, 32, 18).data;
+        let d = 0; for (let i = 0; i < px.length; i++) d = Math.max(d, Math.abs(px[i] - p.px[i]));
+        if (d > 2) off.push(p.t.toFixed(2) + ' s by ' + d);
+      }
+    } finally { FM._exporting = false; recs.forEach(function (r) { FM.clearFrameCache(r); }); }
+    return off;
+  }
+  const kf1236 = function (list) { return { kf: list.map(function (p) { return { t: p[0], v: p[1], e: 'linear' }; }) }; };
+
+  test('1236 · a reversed clip far too long for the memory an export may use comes out with every one of its pictures, the very ones it would have with all its frames in memory at once, and so do a slow one with frame blending, one whose speed changes, two layers of one clip, one in a crossfade and one under Motion Blur; no more than two frames of a clip are ever held, none is made before the first picture, and all are let go before the ready card opens', { item: '1236', budgetMs: 120000 }, async function () {
+    const w = world1234(), bad = [];
+    const cases = [
+      ['seven seconds reversed', 7.26, function () { return [w.clip(7.26, { reversed: true })]; }],
+      ['at half speed with frame blending', 6, function () { return [w.clip(60, { trimStart: 20, duration: 6, speed: 0.5, frameBlend: true })]; }],
+      ['reversed at a third of its speed with frame blending', 5, function () { return [w.clip(60, { trimStart: 20, duration: 5, speed: 0.35, frameBlend: true, reversed: true })]; }],
+      ['from half its speed up to double, with frame blending', 5, function () { return [w.clip(60, { trimStart: 20, duration: 5, frameBlend: true, speed: kf1236([[0, 0.5], [5, 2]]) })]; }],
+      ['two layers of one clip reversed side by side and a third that is not', 3, function () {
+        const c = w.clip(60, { trimStart: 20, duration: 3, reversed: true }); c.L.transform.x = 0;
+        [[32, 9, 30, true], [16, 18, 40, false]].forEach(function (a) {
+          const L = Object.assign(FM.makeLayer('video', { name: 'A clip again', x: a[0], y: a[1] }), { start: 0, duration: 3, trimStart: a[2], speed: 1, reversed: a[3] });
+          FM.media.set(L.id, c.rec); FM.scene.layers.push(L);
+        });
+        return [c];
+      }],
+      ['two reversed clips in a crossfade', 6, function () {
+        FM.scene.project.sm = { adopted: true, v: FM.SM_V };
+        const a = w.clip(60, { trimStart: 5, duration: 3, reversed: true, sm: { main: true } });
+        return [a, w.clip(60, { start: 3, trimStart: 20, duration: 3, reversed: true, sm: { main: true }, trIn: { type: 'crossfade', d: 1 } })];
+      }],
+      ['reversed and moving under Motion Blur', 3, function () {
+        const c = w.clip(60, { trimStart: 20, duration: 3, reversed: true, effects: [{ type: 'objectblur', enabled: true, params: { shutter: 1, samples: 6 } }] });
+        c.L.transform.x = kf1236([[0, 2], [3, 30]]); return [c];
+      }],
+    ];
+    try {
+      w.room(4);
+      for (const k of cases) {
+        FM.scene.layers.length = 0; delete FM.scene.project.sm; w.made.length = 0;
+        const clips = k[2](), recs = clips.map(function (c) { return c.rec; });
+        FM.autoFitDuration();   // the project is as long as its clips, as the app makes it: a test before can leave the editor live, and then the app fits it later, in the middle of an export
+        if (k === cases[0]) await FM.ensureReverseCache(clips[0].L);   // the preview has frames of its own, small ones
+        if (k === cases[1]) FM.ensureReverseCache(clips[0].L);   // …or is just making them
+        const out = await export1236(w, 'runGif', { to: k[1] }), n = Math.round(k[1] * 10), what = k[0] + ': ';
+        if (out.err) throw new Error('setup: ' + what + 'the export ended with ' + out.err.message);
+        if (out.pics.length !== n) throw new Error('setup: ' + what + out.pics.length + ' pictures, not ' + n);
+        const left = w.made.filter(function (b) { return b.closed !== 1; }).length, held = recs.filter(function (r) { return r._exportFrames || r.frameCache; }).length;
+        const off = await unlike1236(out, recs, 10);
+        if (off.length) bad.push(what + off.length + ' of its ' + n + ' pictures are not the ones all its frames at once would give (' + off.slice(0, 3).join(', ') + ')');
+        if (out.most > 2 * recs.length) bad.push(what + 'up to ' + out.most + ' frames held at once');
+        if (out.card) bad.push(what + out.card + ' frames are still held when the ready card opens');
+        if (left || held) bad.push(what + left + ' frames were not closed once by the end, and ' + held + ' clips still hold some');
+        if (out.thin.length) bad.push(what + 'the ready card is told ' + JSON.stringify(out.thin));
+        if (out.said.some(function (s) { return /Decoding/.test(s); })) bad.push(what + 'frames are made before the first picture');
+      }
+
+      /* the PNG frames go the same way, and Cancel lets go of them too */
+      FM.scene.layers.length = 0; delete FM.scene.project.sm; w.made.length = 0;
+      const c = w.clip(10, { reversed: true });
+      FM.autoFitDuration();   // ten seconds long, as the app makes it (see the cases above)
+      const png = await export1236(w, 'runFrames', { to: 10 }), off = await unlike1236(png, [c.rec], 10);
+      if (png.err || png.pics.length !== 100) throw new Error('setup: the PNG frames ended with ' + png.pics.length + ' pictures' + (png.err ? ', ' + png.err.message : ''));
+      if (off.length || png.thin.length) bad.push('as PNG frames ' + off.length + ' of 100 pictures are not its own (' + off.slice(0, 3).join(', ') + ')');
+      if (png.card) bad.push('as PNG frames ' + png.card + ' frames are still held when the ready card opens');
+      w.made.length = 0;
+      const no = await export1236(w, 'runGif', { to: 10, each: function (n) { if (n === 5) FM._exportCancel = true; } });
+      if (!no.err || no.err.message !== 'CANCELLED' || no.pics.length !== 5) throw new Error('setup: Cancel at the fifth picture ended the export after ' + no.pics.length + (no.err ? ' with ' + no.err.message : ''));
+      if (!w.made.length || w.made.some(function (b) { return b.closed !== 1; }) || c.rec._exportFrames) bad.push('after Cancel ' + w.made.filter(function (b) { return b.closed !== 1; }).length + ' of the ' + w.made.length + ' frames read were not closed once');
+    } finally { FM._exportCancel = false; w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1236 · a reversed clip that a Time Echo, a Trail with a Time offset or a held Match Grade shows at other moments too still has its frames made before the export, with all the room there is, and is named when they do not fit, while the one beside it takes none of that room; those frames are gone as well when the ready card opens', { item: '1236', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [], none = function () { const l = FM.scene.layers.slice(); FM.scene.layers.length = 0; return FM.exporter.prepareCaches(FM.scene, 30).then(function () { FM.scene.layers.push.apply(FM.scene.layers, l); }); };
+    try {
+      w.room(20);
+      const a = w.clip(10, { reversed: true }), b = w.clip(10, { reversed: true });
+      a.L.name = 'looked at'; b.L.name = 'plain';
+      const ways = [
+        ['a Time Echo', function () { a.L.effects = [{ type: 'timeecho', enabled: true, params: { count: 2, spacing: 0.1 } }]; b.L.effects = []; }],
+        ['a Trail with a Time offset', function () { a.L.effects = [{ type: 'linearrepeat', enabled: true, params: { delay: 0.1 } }]; b.L.effects = []; }],
+      ];
+      for (const y of ways) {
+        y[1]();
+        await FM.exporter.prepareCaches(FM.scene, 30);
+        const fc = a.rec.frameCache, names = (FM._exportThinned || []).map(function (t) { return t.name; });
+        if (!fc || fc.count !== 20 || a.rec._exportFrames) bad.push(y[0] + ': the clip under it has ' + (fc ? fc.count : 'no') + ' frames made ahead, with room for 20');
+        if (b.rec.frameCache || !b.rec._exportFrames) bad.push(y[0] + ': the clip beside it has ' + (b.rec.frameCache ? b.rec.frameCache.count : 'no') + ' frames made ahead' + (b.rec._exportFrames ? '' : ' and is not read as the export goes'));
+        if (names.join() !== 'looked at') bad.push(y[0] + ': the clips named as short of frames are [' + names.join(', ') + ']');
+        FM.clearFrameCache(a.rec); await none();
+        if (a.rec._exportFrames || b.rec._exportFrames) bad.push(y[0] + ': the next export begins with a clip the last one was reading');
+      }
+      /* a Match Grade on one clip that holds the moment it takes from the other: both are measured there */
+      a.L.effects = []; b.L.effects = [{ type: 'matchgrade', enabled: true, params: { source: a.L.id, sample: 1 } }];
+      await FM.exporter.prepareCaches(FM.scene, 30);
+      if (a.rec._exportFrames || b.rec._exportFrames || !a.rec.frameCache || !b.rec.frameCache) bad.push('a held Match Grade: the two clips it measures do not both have frames made ahead');
+      FM.clearFrameCache(a.rec); FM.clearFrameCache(b.rec); await none();
+
+      ways[0][1]();
+      for (const how of typeof VideoEncoder === 'undefined' || typeof window.Mp4Muxer === 'undefined' ? ['runGif', 'runFrames'] : ['runGif', 'runFrames', 'run']) {
+        w.made.length = 0;
+        const out = await export1236(w, how, { to: 2, scale: 8 });   // 256 x 144: a video encoder takes no smaller picture than it likes
+        if (out.err || out.pics.length !== 20) throw new Error('setup: ' + how + ' under a Time Echo ended after ' + out.pics.length + ' pictures' + (out.err ? ' with ' + out.err.message : ''));
+        if (out.most < 5) throw new Error('setup: only ' + out.most + ' frames were held while ' + how + ' ran');
+        if (out.card) bad.push('a Time Echo, ' + how + ': ' + out.card + ' frames are still held when the ready card opens');
+      }
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  /* #1237, #1239. world1234's clips along a timeline, `n` of their frames for all of them together. d.made: the clips whose frames were asked for, in order;
+   * d.most: how many were being made at once; a frame takes 50 ms to make here, whatever the machine. d.up: the words said meanwhile. */
+  function world1237(n) {
+    const w = world1234(), d = { w: w, made: [], most: 0, up: [], trace: null }, build0 = FM.buildFrameCache, ms0 = FM.frameMakeMs, toast0 = FM.toast, tr0 = FM._frameCacheTrace, play0 = FM.playing, loop0 = FM.loop, home0 = FM.home.isOpen;
+    let now = 0;
+    FM.home.isOpen = function () { return false; };   // the editor is in front: a page of its own opens on Home, and there nothing is made in the background
+    w.room(n); FM.frameMakeMs = function () { return 50; }; FM.loop = false;
+    FM.toast = function (s) { d.up.push(String(s)); };
+    FM.buildFrameCache = function (rec) {
+      const L = FM.scene.layers.find(function (l) { return FM.media.get(l.id) === rec; });
+      d.made.push(L ? L.name : '?'); d.most = Math.max(d.most, ++now);
+      const p = build0.apply(this, arguments), end = function () { now--; };
+      p.then(end, end); return p;
+    };
+    FM._frameCacheTrace = function (i, at, el) { if (d.trace) d.trace(i, at, el); };
+    // a clip called `name` on the timeline from `start`, reversed unless props say something else, each from its own place in the file
+    d.add = function (name, start, secs, props) { const c = w.clip(200, Object.assign({ start: start, duration: secs, trimStart: 10, reversed: true }, props)); c.L.name = name; return c; };
+    d.count = function (c) { return c.rec.frameCache ? c.rec.frameCache.count : 0; };
+    d.held = function () { return FM.scene.layers.reduce(function (s, l) { const m = FM.media.get(l.id); return s + (m && m.frameCache ? m.frameCache.count : 0); }, 0); };
+    d.put = function () {
+      FM.playing = play0; FM.loop = loop0; FM.frameMakeMs = ms0; FM.toast = toast0; FM.home.isOpen = home0;
+      if (tr0) FM._frameCacheTrace = tr0; else delete FM._frameCacheTrace;
+      w.put();
+    };
+    return d;
+  }
+  const eight1237 = function (d) { FM.scene.project.duration = 480; return [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return d.add('clip ' + i, i * 60, 10); }); };
+
+  test('1237 · a project with eight reversed clips a minute apart has the frames of the first three made when it opens, one clip after another and each with a third of a whole cache, where all eight were made at once with an eighth each; where the playhead stands decides which are first, and hidden clips get none', { item: '1237', budgetMs: 60000 }, async function () {
+    const d = world1237(145), bad = [], say = function () { return c.map(d.count).join(' '); };   // 145 frames for all: a phone's, at its size
+    let c;
+    try {
+      c = eight1237(d); FM.time = 0;
+      FM.storage.warmReverseCaches(); await FM.makeFrames();
+      if (d.made.join() !== 'clip 0,clip 1,clip 2') bad.push('opened at 0:00 the frames made are those of ' + (d.made.join(', ') || 'no clip'));
+      if (d.most !== 1) bad.push(d.most + ' clips were being made at once');
+      if ([0, 1, 2].some(function (i) { return d.count(c[i]) < 48; }) || d.held() > 145) bad.push('the clips have ' + say() + ' frames, with room for 145');
+      if (d.up.length) bad.push('opening a project says ' + d.up[0]);
+
+      /* paused in the middle of the fifth: the two after it are next, and the last of those out of their turn give back first. The one on screen waits for Play or an opening */
+      const gone = c[2].rec.frameCache.frames.concat(c[1].rec.frameCache.frames), kept = c[0].rec.frameCache.frames.slice();
+      d.made.length = 0; FM.time = 245; await FM.makeFrames();
+      if (d.made.join() !== 'clip 5,clip 6') bad.push('from the middle of clip 4 the frames made are those of ' + (d.made.join(', ') || 'no clip'));
+      if (d.count(c[1]) || d.count(c[2]) || d.count(c[0]) !== kept.length || d.held() > 145) bad.push('then the clips have ' + say() + ' frames');
+      if (gone.some(function (b) { return b.closed !== 1; }) || kept.some(function (b) { return b.closed; })) bad.push('of the frames given back some were not closed once, or one still in use was');
+      d.made.length = 0; FM.storage.warmReverseCaches(); await FM.makeFrames();
+      if (d.made.join() !== 'clip 4' || d.count(c[4]) < 48 || d.count(c[0]) || d.held() > 145) bad.push('opened there the frames made are those of ' + (d.made.join(', ') || 'no clip') + ', and the clips have ' + say());
+
+      /* three clips fit: each has a third of a whole cache for as long as they are there, and none is ever made twice */
+      FM.scene.layers.splice(3).forEach(function (l) { FM.clearFrameCache(FM.media.get(l.id)); });
+      FM.time = 0; d.made.length = 0; await FM.makeFrames(true);
+      for (const t of [65, 125, 5, 300, 0]) { FM.time = t; await FM.makeFrames(true); }
+      if (d.made.length !== 3 || [0, 1, 2].some(function (i) { return d.count(c[i]) < 48; })) bad.push('CONTROL: with three clips the playhead going about made frames ' + d.made.length + ' times (' + d.made.join(', ') + ')');
+
+      /* what cannot be seen needs none, and takes no share from what can */
+      FM.scene.layers.forEach(function (l) { FM.clearFrameCache(FM.media.get(l.id)); });
+      const g = FM.makeLayer('group', { name: 'G' }); g.visible = false; FM.scene.layers.push(g);
+      c[0].L.visible = false; c[1].L.parent = g.id; d.made.length = 0; FM.time = 0;
+      await FM.makeFrames(true);
+      if (d.made.join() !== 'clip 2' || d.count(c[2]) !== 145) bad.push('with one clip hidden and one in a hidden group the frames made are those of ' + (d.made.join(', ') || 'no clip') + ', ' + d.count(c[2]) + ' of them');
+      const other = FM.makeLayer('shape', { name: 'S' }); other.solo = true; FM.scene.layers.push(other);
+      FM.clearFrameCache(c[2].rec); d.made.length = 0; await FM.makeFrames(true);
+      if (d.made.length) bad.push('with another layer soloed frames are made for ' + d.made.join(', '));
+    } finally { d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1237 · Play waits for the frames of the clips it would reach before they can be made and of no others, says so only then, and starts at once when the first of them is far enough away', { item: '1237', budgetMs: 60000 }, async function () {
+    const bad = [];
+    /* ten seconds reversed is 240 frames: 12 s to make, 18 with the playing beside it. [the clips' starts, where the playhead is, whose frames Play waits for] */
+    const cases = [
+      ['one 100 s away', [100], 0, ''], ['one on screen', [0], 5, 'a'], ['one 2 s away', [2], 0, 'a'], ['2, 20, 60 and 75 s away', [2, 20, 60, 75], 0, 'a'],
+      ['2 and 10 s away', [2, 10], 0, 'a,b'], ['30, 35 and 40 s away, which is too soon for the second after the first', [30, 35, 40], 0, 'a'],
+      ['one 100 s away and the playhead at the very end, so Play starts over', [100], 480, ''], ['one on screen that cannot be decoded', [0], 5, '', true], ['one at the start and the playhead at the very end', [1], 480, 'a'], ['one it has passed', [10], 300, ''],
+    ];
+    for (const k of cases) {
+      const d = world1237(1000); let at = null;
+      try {
+        FM.scene.project.duration = 480;
+        k[1].forEach(function (s, i) { d.add('abcd'[i], s, 10).rec.undecodable = !!k[4]; });
+        FM.play = function () { at = d.made.join(); }; FM.time = k[2];
+        await FM.requestPlay();
+        if (at == null) bad.push(k[0] + ': it never plays');
+        else if (at !== k[3]) bad.push(k[0] + ': it waited for ' + (at || 'nothing') + ', not for ' + (k[3] || 'nothing'));
+        if (!!d.up.length !== !!k[3]) bad.push(k[0] + ': it ' + (d.up.length ? 'says ' + d.up[0] : 'says nothing while it waits'));
+      } finally { d.put(); }
+    }
+
+    /* pressed while the frames of the clip under the playhead are being made for the opening: it waits for those, and says how far they are */
+    const d = world1237(1000); let at = null, played = null;
+    try {
+      FM.scene.project.duration = 480; const a = d.add('a', 0, 10); d.add('b', 100, 10);
+      FM.play = function () { at = d.made.join() + ' ' + d.count(a); }; FM.time = 0;
+      d.trace = function (i) { if (i === 20 && !played) played = FM.requestPlay(); };
+      await FM.makeFrames(true); await played;
+      if (!/^a(,a)? /.test(at) || d.count(a) < 240) bad.push('pressed during the opening it plays with ' + at + ' frames');
+      if (!d.up.some(function (s) { return /^Preparing frames… \d+%$/.test(s); })) bad.push('pressed during the opening it says ' + JSON.stringify(d.up.slice(0, 2)));
+      if (d.most > 2 || d.made.filter(function (n) { return n === 'b'; }).length) bad.push('the other clip was made before it played');
+    } finally { d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1237 · while it plays the next clips get their frames in the order it comes to them, from the room of those it has passed; frames it reaches before they are ready are given up at once, the clip is then played from its own picture, and they are made after the stop', { item: '1237', budgetMs: 60000 }, async function () {
+    const d = world1237(145), bad = [];
+    try {
+      const c = eight1237(d); FM.time = 0; await FM.makeFrames(true);
+      const b1 = c[1].rec.frameCache, b2 = c[2].rec.frameCache, was = b1.frames.concat(b2.frames);
+      FM.playing = true; FM.time = 65; d.made.length = 0; await FM.makeFrames();
+      if (d.made.join() !== 'clip 3' || d.count(c[3]) < 48) bad.push('in the second clip the frames made are those of ' + (d.made.join(', ') || 'no clip') + ', ' + d.count(c[3]) + ' of them');
+      if (d.count(c[0]) || c[1].rec.frameCache !== b1 || c[2].rec.frameCache !== b2 || was.some(function (b) { return b.closed; }) || d.held() > 145) bad.push('the room for them came from the clip on screen or the next one: ' + c.map(d.count).join(' '));
+
+      /* two seconds before a clip with none it is too late for that one (48 frames are 2.4 s), and the next is made */
+      FM.clearFrameCache(c[3].rec); FM.clearFrameCache(c[2].rec); FM.time = 178; d.made.length = 0; await FM.makeFrames();
+      if (d.made.join() !== 'clip 4,clip 5') bad.push('two seconds before clip 3 the frames made are those of ' + (d.made.join(', ') || 'no clip'));
+
+      /* it gets to a clip while its frames are being made */
+      FM.clearFrameCache(c[5].rec); FM.clearFrameCache(c[4].rec); FM.time = 235; d.made.length = 0; w0(d);
+      d.trace = function (i) { if (i === 10) FM.time = 239.9; };
+      await FM.makeFrames(); d.trace = null;
+      const left = d.w.made.filter(function (b) { return !b.closed && !FM.scene.layers.some(function (l) { const fc = FM.media.get(l.id).frameCache; return fc && fc.frames.indexOf(b) >= 0; }); }).length;
+      if (d.made[0] !== 'clip 4' || d.count(c[4]) || FM.seekBusy(c[4].rec) || left) bad.push('reached while they are made: ' + d.count(c[4]) + ' frames, the clip ' + (FM.seekBusy(c[4].rec) ? 'still held' : 'free') + ', ' + left + ' frames neither used nor closed');
+      FM.time = 243; d.made.length = 0; await FM.makeFrames();
+      if (d.made.indexOf('clip 4') >= 0) bad.push('they are started again with the clip on screen');
+      c[4].rec.el.currentTime = FM.layerLocalTime(c[4].L, 243);
+      const k = d.w.shown(243), want = Math.floor(FM.layerLocalTime(c[4].L, 243) * 30 + 1e-6);
+      if (k == null || Math.abs(k - want) > 0.2) bad.push('without them the picture is frame ' + k + ', not ' + want);
+
+      /* paused, and he scrubs onto a clip while its frames are being made: it is his at once, sought to where the playhead is */
+      FM.playing = false; FM.pause(); FM.clearFrameCache(c[5].rec); FM.time = 290; d.made.length = 0; const n0 = c[5].seeks.length;
+      const seek0 = FM.seekVideosToTime; let put = 0; FM.seekVideosToTime = function () { put++; };
+      d.trace = function (i) { if (i === 10 && d.made[d.made.length - 1] === 'clip 5') FM.time = 305; };
+      try { await FM.makeFrames(); } finally { FM.seekVideosToTime = seek0; d.trace = null; }
+      if (d.made.indexOf('clip 5') < 0 || d.count(c[5]) || FM.seekBusy(c[5].rec) || c[5].seeks.length - n0 > 13 || put !== 1) bad.push('scrubbed onto while they are made: ' + d.count(c[5]) + ' frames after ' + (c[5].seeks.length - n0) + ' seeks, the clip put back ' + put + ' times');
+
+      /* …and an export needs the clip for itself */
+      FM.playing = false; FM.scene.layers.forEach(function (l) { FM.clearFrameCache(FM.media.get(l.id)); }); FM.pause(); FM.time = 0; d.made.length = 0;
+      d.trace = function (i) { if (i === 10) FM._exporting = true; };
+      await FM.makeFrames(true); d.trace = null;
+      if (d.made.join() !== 'clip 0' || d.held()) bad.push('an export beginning: frames of ' + d.made.join(', ') + ' were made, ' + d.held() + ' are held');
+      FM._exporting = false; FM.playing = true; FM.pause(); FM.time = 0;
+      d.made.length = 0; await sleep(1900);
+      if (d.made.join() !== 'clip 1,clip 2') bad.push('after a stop on clip 0 the frames made are those of ' + (d.made.join(', ') || 'no clip'));
+    } finally { FM._exporting = false; d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+    function w0(x) { x.w.made.length = 0; }
+  });
+
+  test('1237 · a long reversed clip among short ones gets the room they do not need, the short ones play at the full rate, and together they stay within the total, whichever comes first', { item: '1237', budgetMs: 60000 }, async function () {
+    const bad = [];
+    for (const order of [[0, 1, 2, 3], [3, 2, 1, 0]]) {
+      const d = world1237(145);
+      try {
+        FM.scene.project.duration = 100;
+        const c = [10, 1, 1, 1].map(function (secs, i) { return d.add('clip ' + i, 5 + 20 * i, secs); });
+        for (const i of order) await FM.ensureReverseCache(c[i].L);
+        if (d.held() > 145) bad.push(order.join('') + ': they hold ' + d.held() + ' frames, with room for 145');
+        if (d.count(c[0]) < 60) bad.push(order.join('') + ': the long one has ' + d.count(c[0]) + ' frames; a fourth of the room is 36, and what the others leave is 67');
+        [1, 2, 3].forEach(function (i) { d.w.only(c[i]); const r = d.w.wrong(c[i].L, 24); if (r.length) bad.push(order.join('') + ', short clip ' + i + ': ' + d.w.say(r)); });
+      } finally { d.put(); }
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1237 · Play waits for the sound of a reversed clip that comes within ten seconds; a later one’s is read while it plays and then joins in without touching the one that sounds', { item: '1237', budgetMs: 60000 }, async function () {
+    const AC = FM.audioCtx && FM.audioCtx();
+    if (!AC) throw new Error('setup: no AudioContext here');
+    const d = world1237(1000), bad = [], dec0 = FM.decodeAudio, src0 = AC.createBufferSource, read = [];
+    let at = null, nodes = [];
+    try {
+      FM.scene.project.duration = 480;
+      const c = [['near', 1], ['far', 100]].map(function (p) { const x = d.add(p[0], p[1], 2); x.rec.file = { of: p[0] }; delete x.rec.audioBuffer; return x; });
+      const mute = d.add('mute', 4, 2); mute.rec.file = { of: 'mute' }; delete mute.rec.audioBuffer;
+      const hid = d.add('hidden', 2, 2, { visible: false }); hid.rec.file = { of: 'hidden' }; delete hid.rec.audioBuffer;
+      FM.decodeAudio = async function (f) { read.push(f.of); return f.of === 'mute' ? null : AC.createBuffer(1, 48000 * 12, 48000); };
+      FM.play = function () { at = read.join(); }; FM.time = 0;
+      await FM.requestPlay();
+      if (at !== 'near,mute') bad.push('Play starts with the sound of ' + (at || 'no clip') + ' read');
+
+      AC.createBufferSource = function () { const n = src0.apply(AC, arguments), stop = n.stop; n.ended1237 = 0; n.stop = function () { n.ended1237++; return stop.apply(n, arguments); }; nodes.push(n); return n; };
+      FM.playing = true; FM.audioPlay.start();
+      if (nodes.length !== 1) throw new Error('setup: ' + nodes.length + ' voices for the one clip whose sound is read');
+      await FM.makeFrames();
+      if (read.join() !== 'near,mute,far') bad.push('while it plays the sounds read are ' + read.join(', '));
+      if (nodes.length !== 2) bad.push((nodes.length - 1) + ' voices were added for the later clip');
+      if (nodes[0].ended1237) bad.push('the clip that was sounding was cut off');
+      FM.audioPlay.join();
+      if (nodes.length !== 2) bad.push('asked again it starts another voice for a clip that has one');
+      if (c[1].rec.audioBuffer == null) bad.push('the later clip has no sound');
+    } finally {
+      AC.createBufferSource = src0; FM.decodeAudio = dec0; FM.playing = false; try { FM.audioPlay.stop(); } catch (e) {}
+      d.put();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1239 · a reversed clip that gave up half its frames to another has them all again a moment after the other is gone, un-reversed or deleted, plays from those it has until then, and gives or takes nothing while both are there', { item: '1239', budgetMs: 60000 }, async function () {
+    const bad = [], gone = [['un-reversed', function (b) { b.L.reversed = false; FM.maybeClearCache(b.L); }], ['deleted', function (b) { FM.teardownLayerPlayback(b.L.id); FM.scene.layers.splice(FM.scene.layers.indexOf(b.L), 1); }]];
+    for (const g of gone) {
+      const d = world1237(145), what = 'the other ' + g[0] + ': ';
+      try {
+        FM.scene.project.duration = 100; FM.time = 2;   // on screen: the clip he is looking at
+        const a = d.add('a', 0, 5); await FM.ensureReverseCache(a.L); const full = d.count(a);
+        const b = d.add('b', 50, 5); await FM.ensureReverseCache(b.L);
+        const thin = a.rec.frameCache, half = thin.count, had = thin.frames.slice();
+        if (full < 120 || half > 73) throw new Error('setup: alone it has ' + full + ' frames and beside the other ' + half);
+        d.made.length = 0; await FM.makeFrames();
+        if (d.made.length || thin.count !== half) bad.push(what + 'with both there frames are made again for ' + d.made.join(', '));
+
+        let mid = null, other = null, n = 0;
+        d.trace = function () {
+          if (++n !== 30) return;
+          mid = a.rec.frameCache === thin && !had.some(function (f) { return f.closed; }) && d.w.shown(2) != null;
+          other = FM.previewFrameShare({}, FM.frameCacheLimits(), 'look');   // what one more clip could have meanwhile
+        };
+        d.up.length = 0; g[1](b); await sleep(1900); d.trace = null;
+        if (d.made.join() !== 'a' || d.count(a) < 120) bad.push(what + 'it has ' + d.count(a) + ' of its ' + full + ' frames, made again: ' + (d.made.join(', ') || 'none'));
+        else if (!mid) bad.push(what + 'while they are made the ones it had are not in use any more');
+        else if (other > 2 * 2304) bad.push(what + 'while they are made another clip is offered ' + Math.round(other / 2304) + ' frames of the same room');
+        const now = a.rec.frameCache.frames;
+        if (a.rec.frameCache !== thin && had.some(function (f) { return f.closed !== (now.indexOf(f) < 0 ? 1 : 0); })) bad.push(what + 'a frame it had is neither in use nor closed once');
+        if (d.up.length) bad.push(what + 'it says ' + d.up[0]);
+        d.made.length = 0; await FM.makeFrames();
+        if (d.made.length) bad.push(what + 'and they are made once more');
+      } finally { d.put(); }
+    }
+    /* one has less than its part because the other was given more: it is not for the first to take them back */
+    const d = world1237(145);
+    try {
+      FM.scene.project.duration = 100; FM.time = 2;
+      const a = d.add('a', 0, 5), b = d.add('b', 50, 5);
+      await FM.ensureReverseCache(a.L, { finer: 48 * 2304 }); await FM.ensureReverseCache(b.L, { finer: 97 * 2304 });
+      if (d.count(a) !== 48 || d.count(b) !== 97) throw new Error('setup: the two have ' + d.count(a) + ' and ' + d.count(b) + ' frames');
+      d.made.length = 0; await FM.makeFrames();
+      if (d.made.length || d.held() > 145) bad.push('beside one that has more than its part it is made again, and the two hold ' + d.held() + ' frames with room for 145');
+    } finally { d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1237 · pressed for real, Play begins at once with a reversed clip half a minute away, leaves the first second to the playing, and then makes that clip’s frames while it plays', { item: '1237', budgetMs: 60000 }, async function () {
+    const d = world1237(1000);
+    try {
+      FM.scene.project.duration = 60; const a = d.add('a', 30, 4); FM.time = 0; FM.pause();
+      await FM.requestPlay();
+      if (!FM.playing) throw new Error('setup: it does not play');
+      if (d.made.length) throw new Error('it waited for the frames of a clip half a minute away');
+      const t0 = performance.now(); let first = 0;
+      while (!d.count(a) && performance.now() - t0 < 8000) { if (!first && d.made.length) first = performance.now() - t0; await sleep(20); }
+      const on = FM.playing, at = FM.time;
+      FM.pause();
+      if (!d.count(a)) throw new Error('eight seconds on it has no frames');
+      if (first && first < 600) throw new Error('its frames are begun ' + Math.round(first) + ' ms after the start');
+      if (!on || at > 29) throw new Error('setup: by then it had stopped, or was there: ' + at.toFixed(1) + ' s');
+      if (d.up.length) throw new Error('meanwhile it says ' + d.up[0]);
+    } finally { FM.pause(); d.put(); }
+  });
+  /* #1238: THE GIFS HE DELETED. A deleted layer's record stays for an undo, and its decoded frames stayed with it where the GIF total did not see them:
+     on a phone (64 MB for every GIF together) each big sticker tried and deleted held up to 64 MB more, until the browser closed the page. Now a new GIF
+     takes the room it lacks from those, the longest undrawn first, and an undo has the frames made again. The kit makes the machine a phone, so the
+     total is one GIF's budget. world1238: add a GIF of `count` frames as a layer on screen; gone(g) is what deleting its layer leaves. */
+  function world1238() {
+    var kit = gif860Kit().phone().spy(), P = FM.scene.project, d0 = P.duration, t0 = FM.time;
+    P.duration = Math.max(d0 || 0, 5); FM.time = 0.1;
+    var W = { kit: kit, n: kit.bigN, bad: [],
+      add: async function (tag, count, col) {
+        var file = kit.fileOf(count, tag, [[0, 0, 0], [col, 30, 30], [30, 60, 230], [30, 200, 40]]), a = await FM._decodeGifAnimation(file);
+        if (!a || a.frames.length !== count) throw new Error('setup: ' + tag + ' decoded ' + (a ? a.frames.length : 'no') + ' frames, not its ' + count);
+        var g = kit.show(tag, a, file); g.file = file; g.w = a.width; g.frames = a.frames.slice();
+        return g;
+      },
+      gone: function (g) { FM.scene.layers.splice(FM.scene.layers.indexOf(g.layer), 1); },
+      held: function () { return kit.ids.reduce(function (b, id) { var m = FM.media.get(id); return b + (m && m.anim ? kit.bytes(m.anim) : 0); }, 0); },
+      has: function (g) { return !!(g.rec.anim && g.rec.anim.frames.length); },
+      closed: function (g) { return g.frames.filter(function (f) { return f.closed; }).length; },
+      draw: function () { var c = document.createElement('canvas'); c.width = P.width; c.height = P.height; FM.renderScene(c.getContext('2d'), FM.scene, 0.1); },
+      until: async function (fn, ms) { for (var t = performance.now(); performance.now() - t < ms;) { if (fn()) return true; await sleep(20); } return !!fn(); },
+      put: function () { P.duration = d0; FM.time = t0; kit.put(); if (W.bad.length) throw new Error(W.bad.join(' · ')); } };
+    return W;
+  }
+  test('1238 · big GIFs tried and deleted one after another on a phone stay inside the GIF total, and each is as sharp as the first (CONTROL: a deleted one keeps its frames while there is room)', { item: '1238', budgetMs: 120000 }, async function () {
+    var W = world1238(), kit = W.kit, bad = W.bad, was = [], i, g;
+    try {
+      for (i = 0; i < 4; i++) {
+        g = await W.add('1238-big-' + i, W.n, 40 + 50 * i); was.push(g);
+        if (g.w !== was[0].w) bad.push('big GIF ' + (i + 1) + ' came out ' + g.w + ' px wide, the first ' + was[0].w);
+        if (W.held() > kit.TOT * 1.008) bad.push('with big GIF ' + (i + 1) + ' there the frames take ' + kit.mb(W.held()) + ', more than the ' + kit.mb(kit.TOT) + ' there is for them');
+        W.gone(g);
+      }
+      was.slice(0, 3).forEach(function (q, k) {
+        if (W.has(q)) bad.push('deleted GIF ' + (k + 1) + ' still holds its frames');
+        if (q.frames.some(function (f) { return f.closed > 1; })) bad.push('a frame of deleted GIF ' + (k + 1) + ' was closed twice');
+      });
+      if (!W.has(was[3]) || W.closed(was[3])) bad.push('CONTROL: the last one deleted gave its frames back with nothing asking for the room');
+      /* ONLY AS MANY AS ARE LACKING, the longest undrawn first: two of 0.4 of the total deleted, the first of them drawn last; a third of 0.4 lacks room for one */
+      var m = Math.floor(0.4 * kit.TOT / kit.F), one = await W.add('1238-one', m, 70), two = await W.add('1238-two', m, 130);
+      one.rec._gifDrawnAt = 2000; two.rec._gifDrawnAt = 1000;
+      W.gone(one); W.gone(two);
+      var three = await W.add('1238-three', m, 210);
+      if (three.w !== kit.W) bad.push('a GIF that fits in the room there is came out ' + three.w + ' px wide, not its ' + kit.W);
+      if (W.has(two)) bad.push('the deleted GIF that was drawn longest ago still holds its frames');
+      if (!W.has(one) || W.closed(one)) bad.push('CONTROL: a second deleted GIF gave its frames back where one was enough');
+      if (!W.has(three) || W.closed(three)) bad.push('the GIF on the screen lost its frames');
+    } finally { W.put(); }
+  });
+  test('1238 · a deleted GIF whose frames went to another moves again after an undo, and the one on the screen loses nothing to it (CONTROL: while it is deleted nothing decodes it)', { item: '1238', budgetMs: 120000 }, async function () {
+    var W = world1238(), bad = W.bad;
+    try {
+      var a = await W.add('1238-a', W.n, 60);
+      W.gone(a);
+      var b = await W.add('1238-b', W.n, 160);
+      if (W.has(a)) throw new Error('setup: the deleted GIF did not give its frames to the next one, so an undo has nothing to bring back');
+      W.draw();
+      if (FM.gifBack(a.rec)) bad.push('CONTROL: a GIF no layer holds was decoded again');
+      FM.scene.layers.push(a.layer);   // the undo: its layer is back, its record was there all along
+      W.draw();
+      if (!(await W.until(function () { return W.has(a); }, 20000))) bad.push('the GIF the undo brought back stands still on its first frame');
+      else if (a.rec.anim.frames.length !== W.n) bad.push('the GIF the undo brought back has ' + a.rec.anim.frames.length + ' of its ' + W.n + ' frames');
+      if (!W.has(b) || W.closed(b)) bad.push('the GIF on the screen lost ' + W.closed(b) + ' frames to the one that came back');
+      if (W.held() > W.kit.TOT * 1.26) bad.push('the two on the screen now take ' + W.kit.mb(W.held()) + ' of the ' + W.kit.mb(W.kit.TOT) + ' there is, past the quarter a GIF may take over it');
+    } finally { W.put(); }
+  });
+  test('1238 · an export started right after that undo waits for the frames, so the GIF moves in the file (CONTROL: with none to wait for it starts at once)', { item: '1238', budgetMs: 120000 }, async function () {
+    var W = world1238(), kit = W.kit, bad = W.bad;
+    try {
+      var a = await W.add('1238-xa', W.n, 60);
+      W.gone(a);
+      var b = await W.add('1238-xb', W.n, 160);
+      if (W.has(a)) throw new Error('setup: the deleted GIF did not give its frames to the next one');
+      b.layer.visible = false;
+      if (FM.exporter.mediaBack(FM.scene)) bad.push('CONTROL: an export waits although no GIF in the project lacks its frames');
+      FM.scene.layers.push(a.layer);
+      kit.drawn.length = 0;
+      if (!(await kit.run('runFrames'))) throw new Error('setup: the export did not reach its first frame');
+      if (!kit.drawn.length) bad.push('the export drew the GIF that came back as a still picture');
+      else if (kit.drawn.some(function (q) { return q.frames.length !== W.n; })) bad.push('the export drew the GIF from ' + kit.drawn[0].frames.length + ' of its ' + W.n + ' frames');
+    } finally { W.put(); }
+  });
+  /* #1238, the other half: A LAYER MOVED WHILE ITS FRAME IS DECODED. This frame (PNG) decodes the one frame a GIF shows, at full size; moved meanwhile, the GIF shows another, and that one came
+     from the preview's smaller copy with nothing said. Here the layer moves during the first decode, and in the second half during every one. */
+  test('1238 · a GIF moved while This frame (PNG) decodes it is saved at full size all the same, and moved again the note says it is smaller (CONTROL: left alone it is decoded once)', { item: '1238', budgetMs: 120000 }, async function () {
+    var W = world1238(), kit = W.kit, bad = W.bad, P = FM.scene.project, real = FM.decodeGifFullSize, render = FM.renderScene, spy = FM.animFrameAt;
+    var tb0 = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'toBlob'), toast0 = FM.toast, dl = hunt2dCatchDownloads(), said = [], calls = 0, moves = 0, drawn = null, inStill = 0;
+    try {
+      HTMLCanvasElement.prototype.toBlob = function (cb, type) { setTimeout(function () { cb(new Blob([new Uint8Array(8)], { type: type || 'image/png' })); }, 0); };
+      FM.toast = function (s) { said.push(String(s)); };
+      var g = await W.add('1238-mv', W.n, 90);
+      if (!(g.w < kit.W)) throw new Error('setup: the big GIF is held at its full size, so there is nothing to decode');
+      FM.renderScene = function (ctx, scn) {
+        var c = ctx && ctx.canvas, mine = !!(drawn && c && !c.isConnected && scn === FM.scene && c.width === P.width);
+        if (mine) inStill++;
+        try { return render.apply(this, arguments); } finally { if (mine) inStill--; }
+      };
+      FM.animFrameAt = function (a, local) { if (inStill && a && a.kept) drawn.push({ has: a.kept.indexOf(FM.animFrameIndexAt(a, local)) >= 0, rest: a.rest }); return spy.apply(this, arguments); };
+      FM.decodeGifFullSize = async function () {
+        calls++;
+        var r = await real.apply(this, arguments);
+        if (moves > 0) { moves--; g.layer.trimStart = (g.layer.trimStart || 0) + 1; g.rec.anim = Object.assign({}, g.rec.anim); }   // moved a second on; and its preview frames made anew, as after an undo
+        return r;
+      };
+      var save = async function (n) {
+        drawn = []; calls = 0; moves = n; said.length = 0;
+        var files = dl.files.length;
+        await FM.snapshotPNG();
+        if (!(await W.until(function () { return dl.files.length > files; }, 5000))) throw new Error('setup: no PNG was saved');
+        await sleep(30);
+        return { drawn: drawn, calls: calls, lost: said.filter(function (s) { return /to fit memory/.test(s); }) };
+      };
+      var still = await save(0), once = await save(1), twice = await save(9);
+      if (!still.drawn.length || still.calls !== 1 || !still.drawn[0].has || still.lost.length) throw new Error('CONTROL: a GIF left alone was decoded ' + still.calls + ' times, drawn ' + still.drawn.length + ' times, said ' + JSON.stringify(still.lost));
+      if (!once.drawn.length || !once.drawn[0].has) bad.push('moved once while its frame was decoded, the GIF went into the PNG from the smaller preview copy');
+      if (once.lost.length) bad.push('taken again at full size, it is still called smaller: ' + once.lost[0]);
+      if (twice.calls !== 2) bad.push('moved at every decode it was decoded ' + twice.calls + ' times, not twice');
+      if (!twice.lost.some(function (s) { return s.indexOf('1238-mv') >= 0; })) bad.push('moved again during the second decode, the smaller GIF went into the PNG with nothing said');
+      if (twice.drawn.length && twice.drawn[0].rest !== g.rec.anim) bad.push('the moment the copy does not hold comes from frames the GIF no longer has');
+    } finally {
+      FM.decodeGifFullSize = real; FM.renderScene = render; FM.animFrameAt = spy; FM.toast = toast0;
+      if (tb0) Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', tb0);
+      dl.stop();
+      W.put();
+    }
+  });
+  /* #1240: THE SAVED FRAME'S NOTE UNDER THE EXPORT'S SCREENS. An export waits for a still in flight, so the words about a GIF drawn smaller came up while the export's own screen lay over them. */
+  test('1240 · the note that a saved frame holds a smaller GIF waits for the export screens to go, and is then in sight (CONTROL: with none up it comes at once)', { item: '1240', budgetMs: 60000 }, async function () {
+    var W = world1238(), kit = W.kit, bad = W.bad, X = FM.exporter, real = X.stillGifCopies, dl = hunt2dCatchDownloads(), tb0 = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'toBlob');
+    var $ = function (id) { return document.getElementById(id); }, ids = ['export-dialog', 'export-overlay', 'export-ready'], had = ids.map(function (id) { return $(id).classList.contains('hidden'); });
+    var note = function () { var t = $('toast'); return !t.classList.contains('hidden') && /to fit memory/.test(t.textContent); };
+    try {
+      ids.forEach(function (id) { $(id).classList.add('hidden'); });
+      HTMLCanvasElement.prototype.toBlob = function (cb, type) { setTimeout(function () { cb(new Blob([new Uint8Array(8)], { type: type || 'image/png' })); }, 0); };
+      X.stillGifCopies = function () { return Promise.resolve({ copies: [], thinned: [{ gif: true, name: 'Sam', w: 10, h: 8 }] }); };
+      kit.show('1240-g', { frames: [{ width: 9, height: 9, close: function () {} }, { width: 9, height: 9, close: function () {} }], starts: [0, 0.1], total: 0.2, width: 9, height: 9 }, kit.fileOf(2, '1240-g'));
+      var save = async function () { var n = dl.files.length; FM.hideToast(); await FM.snapshotPNG(); if (!(await W.until(function () { return dl.files.length > n; }, 5000))) throw new Error('setup: no PNG was saved'); };
+      await save();
+      if (!(await W.until(note, 300))) bad.push('CONTROL: with no export screen up the note did not come at once');
+      for (var i = 0; i < ids.length; i++) {
+        $(ids[i]).classList.remove('hidden');
+        await save();
+        await sleep(700);
+        if (note()) bad.push('the note came up under #' + ids[i]);
+        $(ids[i]).classList.add('hidden');
+        if (!(await W.until(note, 3000))) bad.push('with #' + ids[i] + ' gone the note was never shown');
+      }
+    } finally {
+      X.stillGifCopies = real;
+      ids.forEach(function (id, i) { $(id).classList.toggle('hidden', had[i]); });
+      if (tb0) Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', tb0);
+      FM.hideToast(); dl.stop();
+      W.put();
+    }
+  });
+
+  /* THE REVIEW OF v18.87 (#1236, #1237, #1238, #1239, #1379). A clip need not be on the picture itself to be seen: a Luma Matte, a map, a cube's face or a card's back draws the layer
+     picked for it. through1379: a white layer over the whole of world1234's picture, on top of the others, with these effects. */
+  function through1379(props, effects) {
+    const L = FM.makeLayer('shape', Object.assign({ name: 'Shows it', shape: 'rect', x: 16, y: 9, shapeW: 40, shapeH: 24, fill: '#ffffff', start: 0, duration: 3 }, props));
+    L.effects = effects; FM.scene.layers.unshift(L);
+    return L;
+  }
+  const matte1379 = function (c) { return { type: 'lumamatte', enabled: true, params: { source: c.L.id, channel: 2, invert: 0, black: 0, white: 234, feather: 0 } }; };   // by its red: the colour that says the frame
+  const card1379 = function (c, more) { return { type: 'fliplayer', enabled: true, params: Object.assign({ mode: 0, angle: 180, back: 3, source: c.L.id }, more) }; };
+
+  test('1236 · a layer that a reversed clip cuts out, or that turns over to one, shows in each of its echoes the clip as it was at that echo’s own moment, in the file as with all the frames in memory at once (CONTROL: without the echo the clip is read as the export gets to it)', { item: '1236', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [], echo = { type: 'timeecho', enabled: true, params: { count: 2, spacing: 0.5, order: 1 } };
+    try {
+      w.room(400);
+      for (const way of [['a Luma Matte', matte1379], ['a Card Flip', card1379]]) {
+        FM.scene.layers.length = 0; w.made.length = 0;
+        const c = w.clip(60, { trimStart: 20, duration: 3, reversed: true }), S = through1379({}, [way[1](c)]);
+        await FM.exporter.prepareCaches(FM.scene, 10);
+        if (!c.rec._exportFrames || c.rec.frameCache) throw new Error('CONTROL: under ' + way[0] + ' without an echo the clip has its frames made ahead');
+        S.effects.push(echo);
+        const out = await export1236(w, 'runGif', { to: 3 });
+        if (out.err || out.pics.length !== 30) throw new Error('setup: under ' + way[0] + ' the export ended after ' + out.pics.length + ' pictures' + (out.err ? ' with ' + out.err.message : ''));
+        const off = await unlike1236(out, [c.rec], 10);
+        if (off.length) bad.push('under ' + way[0] + ' ' + off.length + ' of 30 pictures are not the ones all its frames at once would give (' + off.slice(0, 3).join(', ') + ')');
+        if (out.card || out.thin.length) bad.push('under ' + way[0] + ' ' + out.card + ' frames are still held when the ready card opens, and it is told ' + JSON.stringify(out.thin));
+      }
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1236 · a long reversed clip that only a layer with its eye off holds a Match Grade from goes into the file with every one of its pictures, and nothing is said of memory (CONTROL: with that eye on both have their frames made ahead)', { item: '1236', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [];
+    try {
+      w.room(20);
+      const a = w.clip(5, { reversed: true }), b = w.clip(5, { reversed: true });
+      b.L.effects = [{ type: 'matchgrade', enabled: true, params: { source: a.L.id, sample: 1 } }];
+      await FM.exporter.prepareCaches(FM.scene, 10);
+      if (a.rec._exportFrames || b.rec._exportFrames || !a.rec.frameCache || !b.rec.frameCache) throw new Error('CONTROL: the clip that is graded and the one it is graded from do not both have their frames made ahead');
+      FM.clearFrameCache(a.rec); FM.clearFrameCache(b.rec); b.L.visible = false;
+      const out = await export1236(w, 'runGif', { to: 5 });
+      if (out.err || out.pics.length !== 50) throw new Error('setup: the export ended after ' + out.pics.length + ' pictures' + (out.err ? ' with ' + out.err.message : ''));
+      const off = await unlike1236(out, [a.rec], 10);
+      if (off.length) bad.push(off.length + ' of 50 pictures are not the ones all its frames at once would give (' + off.slice(0, 3).join(', ') + ')');
+      if (out.thin.length) bad.push('the ready card is told ' + JSON.stringify(out.thin));
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1379 · a reversed or slow clip whose eye is off, or that Hide other layers leaves out, goes into the file and into a saved frame from its own frames where another layer shows it, on a card, on a cube or as its matte, and not from the small ones of the preview (CONTROL: where that effect is off it is not read at all)', { item: '1379', budgetMs: 90000 }, async function () {
+    const w = world1234(), bad = [], blob0 = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'toBlob'), dl = hunt2dCatchDownloads();
+    const blue = document.createElement('canvas'); blue.width = blue.height = 2; { const g = blue.getContext('2d'); g.fillStyle = 'rgb(0,0,255)'; g.fillRect(0, 0, 2, 2); }
+    const preview = function (c) { c.rec.frameCache = { fps: 24, effFps: 24, count: 1440, frames: new Array(1440).fill(blue), decoded: 1440, duration: 60, scaled: true, account: true, w: 2, h: 2 }; };   // the preview's frames, all blue
+    const cube = function (c) { const p = {}; ['faceback', 'faceright', 'faceleft', 'facetop', 'facebottom'].forEach(function (k) { p[k] = c.L.id; }); return { type: 'cube3d', enabled: true, params: p }; };
+    const ways = [
+      { what: 'with its eye off, on the back of a card', clip: { visible: false }, fx: card1379, still: {} },
+      { what: 'slow with frame blending and its eye off, on the back of a card', clip: { visible: false, reversed: false, frameBlend: true, speed: 0.5 }, fx: card1379, still: {} },
+      { what: 'with its eye off, on the faces of a cube', clip: { visible: false }, fx: cube },
+      { what: 'left out by Hide other layers, as the matte of the layer that stays', clip: {}, fx: matte1379, solo: true, still: {} },
+    ];
+    let px = null;
+    try {
+      HTMLCanvasElement.prototype.toBlob = function (cb, type) {
+        px = Array.from(this.getContext('2d').getImageData(this.width >> 1, this.height >> 1, 1, 1).data);
+        setTimeout(function () { cb(new Blob([new Uint8Array(8)], { type: type || 'image/png' })); }, 0);
+      };
+      w.room(400);
+      for (const y of ways) {
+        FM.scene.layers.length = 0; w.made.length = 0;
+        const c = w.clip(60, Object.assign({ trimStart: 20, duration: 3, reversed: true }, y.clip)), S = through1379({ extra: { solo: !!y.solo } }, [y.fx(c)]);
+        S.effects[0].enabled = false; await FM.exporter.prepareCaches(FM.scene, 10); S.effects[0].enabled = true;
+        if (c.rec._exportFrames || c.rec.frameCache) throw new Error('CONTROL: ' + y.what + ', with that effect off, the export reads it');
+        preview(c);
+        const out = await export1236(w, 'runGif', { to: 3 });
+        if (out.err || out.pics.length !== 30) throw new Error('setup: ' + y.what + ' the export ended after ' + out.pics.length + ' pictures' + (out.err ? ' with ' + out.err.message : ''));
+        const off = await unlike1236(out, [c.rec], 10);
+        if (off.length) bad.push(y.what + ': ' + off.length + ' of 30 pictures are not the ones its own frames would give (' + off.slice(0, 3).join(', ') + ')');
+        if (!y.still) continue;
+        S.solo = false; preview(c); px = null; FM.time = 17 / 30;
+        const r = FM.snapshotPNG({ scale: 1, soloId: y.solo ? S.id : undefined }); if (r && r.then) await by1194(r, 20000, 'the saved frame');
+        await sleep(30);
+        const el = c.rec.el; el.currentTime = Math.round(FM.layerLocalTime(c.L, FM.time) * 30) / 30;
+        const own = el.getContext('2d').getImageData(2, 2, 1, 1).data, red = y.solo ? own[0] * 255 / 234 : own[0];
+        if (!(own[0] > 60)) throw new Error('setup: at that moment the clip has too little red to tell it by, ' + own[0]);
+        if (!px || Math.abs(px[0] - red) > 8) bad.push(y.what + ': the saved frame shows ' + px + ', and the clip’s own frame would give it red ' + Math.round(red));
+        FM.clearFrameCache(c.rec);
+      }
+    } finally { Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', blob0); dl.stop(); w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1379 · a GIF whose eye is off goes into the file and into a saved frame at its full size where it is on the back of a card (CONTROL: with another Back it is decoded for neither)', { item: '1379', budgetMs: 120000 }, async function () {
+    var W = world1238(), kit = W.kit, bad = W.bad, full = FM.decodeGifFullSize, made = 0, dl = hunt2dCatchDownloads(), tb0 = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'toBlob');
+    try {
+      HTMLCanvasElement.prototype.toBlob = function (cb, type) { setTimeout(function () { cb(new Blob([new Uint8Array(8)], { type: type || 'image/png' })); }, 0); };
+      var g = await W.add('1379-g', W.n, 90), S = through1379({ duration: 5 }, [card1379({ L: g.layer }, { back: 1 })]);
+      if (!(g.w < kit.W)) throw new Error('setup: the big GIF is held at its full size, so there is nothing to decode');
+      g.layer.visible = false;
+      FM.decodeGifFullSize = function () { made++; return full.apply(this, arguments); };
+      var go = async function () {
+        made = 0; kit.drawn.length = 0;
+        if (!(await kit.run('runFrames'))) throw new Error('setup: the export did not reach its first frame');
+        var r = { file: made, drawn: kit.drawn.slice() };
+        made = 0; FM.time = 0.1; await FM.snapshotPNG(); await sleep(30); r.still = made;
+        return r;
+      };
+      var no = await go();
+      if (no.file || no.still || no.drawn.length) throw new Error('CONTROL: with a colour on the back of the card the GIF is decoded ' + no.file + ' times for the file and ' + no.still + ' times for a saved frame');
+      S.effects[0].params.back = 3;
+      var on = await go();
+      if (!on.drawn.length) throw new Error('setup: the export does not draw the GIF on the back of the card');
+      if (on.drawn[0].width !== kit.W) bad.push('in the file the GIF on the card is drawn from a copy ' + on.drawn[0].width + ' px wide, not its ' + kit.W);
+      if (!on.still) bad.push('a saved frame takes the GIF on the card from the preview’s smaller copy');
+    } finally {
+      FM.decodeGifFullSize = full; Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', tb0); dl.stop();
+      W.put();
+    }
+  });
+
+  test('1237 · a reversed clip whose eye is off has its frames made for the moment a card turns over to it, in its place among the others; Play waits for them, and its sound is not read (CONTROL: with the card off or hidden, or a colour on its back, none are made)', { item: '1237', budgetMs: 60000 }, async function () {
+    const d = world1237(1000), bad = [], dec0 = FM.decodeAudio, read = [];
+    let at = null;
+    try {
+      FM.scene.project.duration = 60;
+      const c = d.add('back', 15, 10, { visible: false }), p = d.add('plain', 17, 2), S = through1379({ start: 20, duration: 10 }, [card1379(c)]), fx = S.effects[0];
+      c.rec.file = { of: 'back' }; delete c.rec.audioBuffer; FM.decodeAudio = async function (f) { read.push(f.of); return null; };
+      FM.time = 16;   // the clip's own time has begun, the card comes four seconds later
+      for (const o of [['the card off', function () { fx.enabled = false; }], ['a colour on its back', function () { fx.params.back = 1; }], ['the card hidden', function () { S.visible = false; }]]) {
+        fx.enabled = S.visible = true; fx.params.back = 3; o[1]();
+        FM.clearFrameCache(p.rec); d.made.length = 0; await FM.makeFrames();
+        if (d.made.join() !== 'plain') throw new Error('CONTROL: with ' + o[0] + ' the frames made are those of ' + (d.made.join(', ') || 'no clip'));
+      }
+      fx.enabled = S.visible = true; fx.params.back = 3; FM.clearFrameCache(p.rec); d.made.length = 0; await FM.makeFrames();
+      if (d.made.join() !== 'plain,back' || d.count(c) < 240) bad.push('the frames made are those of ' + (d.made.join(', ') || 'no clip') + ', and the clip on the card has ' + d.count(c));
+      const k = d.w.shown(23), want = Math.floor((Math.round(FM.layerLocalTime(c.L, 23) * 24) / 24 + 0.0005) * 30 + 1e-6);
+      if (k == null || Math.abs(k - want) > 0.2) bad.push('the card shows frame ' + k + ' of the clip, not ' + want);
+      FM.clearFrameCache(c.rec); d.made.length = 0; FM.time = 19.5; FM.play = function () { at = d.made.join(); };
+      await FM.requestPlay();
+      if (at !== 'back') bad.push('half a second before the card Play waits for ' + (at || 'nothing'));
+      if (read.length) bad.push('the sound of a clip that is not heard is read');
+    } finally { FM.decodeAudio = dec0; d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1236 · a clip with frame blending whose speed changes moves in the file before the cut too when a crossfade brings it in, where it stood on its first frame until the cut (CONTROL: the crossfade is on there, and the clip is drawn as it is, not from two frames mixed)', { item: '1236', budgetMs: 60000 }, async function () {
+    const w = world1234(), bad = [];
+    try {
+      w.room(700);
+      FM.scene.project.sm = { adopted: true, v: FM.SM_V };
+      const a = w.clip(60, { trimStart: 5, duration: 3, sm: { main: true } });
+      const b = w.clip(60, { start: 3, trimStart: 20, duration: 3, frameBlend: true, speed: kf1236([[3, 1.5], [6, 1]]), sm: { main: true }, trIn: { type: 'crossfade', d: 1 } });
+      const tr = FM.transitionAt(FM.scene, 2.8);
+      if (!tr || tr.inc !== b.L || !(FM.speedAt(b.L, 2.8) >= 1)) throw new Error('CONTROL: at 2.8 s no crossfade brings that clip in at its full speed');
+      const out = await export1236(w, 'runGif', { to: 6 });
+      if (out.err || out.pics.length !== 60) throw new Error('setup: the export ended after ' + out.pics.length + ' pictures' + (out.err ? ' with ' + out.err.message : ''));
+      const off = await unlike1236(out, [a.rec, b.rec], 10);
+      if (off.length) bad.push(off.length + ' of 60 pictures are not the ones all the frames at once would give (' + off.slice(0, 4).join(', ') + ')');
+    } finally { w.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1239: what is held of a world1237 at each moment a frame is made, with what is being made counted too; d.trace is asked as well. Gives back { most } */
+  function held1239(d) {
+    const h = { most: 0, n: 0 };
+    FM._frameCacheTrace = function (i, at, el) { h.n++; h.most = Math.max(h.most, d.w.made.filter(function (b) { return !b.closed; }).length); if (d.trace) d.trace(h.n, at, el); };
+    return h;
+  }
+  /* the moments of a clip, 24 a second, at which the stage shows neither the file's own frame nor the one beside it: a frame taken over is up to half a step beside its place */
+  function off1239(d, L) {
+    const out = [];
+    for (let i = 0; i < L.duration * 24; i++) { const t = L.start + i / 24, own = Math.floor((FM.layerLocalTime(L, t) + 0.0005) * 30), k = d.w.shown(t); if (k == null || Math.abs(k - own) > 1.2) out.push('at ' + (i / 24).toFixed(2) + ' s frame ' + k + ', not ' + own); }
+    return out;
+  }
+  test('1239 · a clip reversed while another’s frames are made in the background gets its whole part, where it was left with two pictures a second, and gets it first; the other follows with its own, and no more frames are held at any moment than there is room for. Pressed then, Play waits for the near one alone, and when it is stopped while it waits the far one’s are made a moment later', { item: '1239', budgetMs: 60000 }, async function () {
+    const bad = [];
+    for (const how of ['reversed', 'Play', 'Play and a stop']) {
+      const d = world1237(145), h = held1239(d), what = how + ': ';
+      try {
+        FM.scene.project.duration = 400; FM.time = 0;
+        const far = d.add('far', 200, 10), near = d.add('near', 2, 10, { reversed: false }); let p = null, at = null;
+        FM.play = function () { at = d.made.join(); };
+        d.trace = function (n) {
+          if (n === 30) { near.L.reversed = true; p = how === 'reversed' ? FM.ensureReverseCache(near.L) : FM.requestPlay(); }
+          if (n === 60 && how === 'Play and a stop') FM.pause();
+        };
+        await FM.makeFrames(); await p; d.trace = null;
+        const then = d.made.join();
+        if (how === 'Play and a stop') { if (at != null) bad.push(what + 'stopped while it waited, it plays'); await sleep(1900); }
+        else if (how === 'Play') { if (at !== 'far,near') bad.push(what + 'it plays after ' + at + ' were made'); await FM.makeFrames(); }
+        if (then.indexOf('far,near') !== 0) bad.push(what + 'the frames are made in the order ' + then);
+        if (d.made.join() !== 'far,near,far') bad.push(what + 'in the end they were made in the order ' + d.made.join());
+        if (d.most !== 1) bad.push(what + d.most + ' clips were being made at once');
+        if (d.count(near) < 70 || d.count(far) < 70) bad.push(what + 'the clips have ' + d.count(near) + ' and ' + d.count(far) + ' frames, with 72 for each');
+        if (h.most > 145) bad.push(what + h.most + ' frames were held at once, with room for 145');
+      } finally { d.put(); }
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1239 · the frames a reversed clip gets back go between those it has: they stay in use, no frame is made twice, every moment then shows its own or the one beside it, and no more are held at any moment than there is room for, with the clip on the picture as with the playhead elsewhere', { item: '1239', budgetMs: 60000 }, async function () {
+    const bad = [];
+    for (const t of [2, 90]) {
+      const d = world1237(145), h = held1239(d), what = t === 2 ? 'on the picture: ' : 'elsewhere: ';
+      try {
+        FM.scene.project.duration = 100; FM.time = t;
+        const a = d.add('a', 0, 5), b = d.add('b', 50, 5);
+        await FM.ensureReverseCache(a.L); await FM.ensureReverseCache(b.L);
+        const had = a.rec.frameCache.frames.slice(), off = d.w.wrong(a.L, 24).length;
+        if (had.length > 73 || !off) throw new Error('setup: beside the other it has ' + had.length + ' frames, and ' + off + ' of its moments are not its own');
+        FM.teardownLayerPlayback(b.L.id); FM.scene.layers.splice(FM.scene.layers.indexOf(b.L), 1);
+        h.n = 0; h.most = 0; await FM.makeFrames();
+        const now = a.rec.frameCache.frames, wrong = off1239(d, a.L);
+        if (wrong.length) bad.push(what + d.w.say(wrong));
+        if (h.most > 145) bad.push(what + h.most + ' frames were held at once, with room for 145');
+        if (had.some(function (f) { return f.closed || now.indexOf(f) < 0; })) bad.push(what + 'of the ' + had.length + ' frames it had ' + had.filter(function (f) { return !f.closed && now.indexOf(f) >= 0; }).length + ' are in use');
+        if (h.n !== now.length - had.length) bad.push(what + h.n + ' frames were made for the ' + (now.length - had.length) + ' that were missing');
+      } finally { d.put(); }
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1239 · no reversed clip is left with a few frames where it could have many: not beside the frames of a clip whose Reverse was undone, with the playhead on that one, nor beside a clip that was given more than its part, nor when it is cut shorter; and Reverse switched off while its frames are made ends that at once', { item: '1239', budgetMs: 60000 }, async function () {
+    const bad = [];
+    const run = async function (what, fn, room) {
+      const d = world1237(room || 145), h = held1239(d);
+      try {
+        FM.scene.project.duration = 100; FM.time = 90;
+        await fn(d, h, d.add('a', 0, 5), function (s) { bad.push(what + ': ' + s); });
+        if (h.most > (room || 145)) bad.push(what + ': ' + h.most + ' frames were held at once, with room for ' + (room || 145));
+      } finally { d.put(); }
+    };
+    await run('an undone Reverse', async function (d, h, a, say) {
+      const b = d.add('b', 50, 5); await FM.ensureReverseCache(a.L); await FM.ensureReverseCache(b.L);
+      b.L.reversed = false; FM.time = 52; await FM.makeFrames();
+      if (d.count(b) < 70) say('its frames are gone a moment after they were made, ' + d.count(b) + ' are left');   // an undo of the undo would want them
+      b.rec._fcDrawnAt = performance.now() - 6000; await FM.makeFrames();
+      if (d.count(a) < 120 || d.count(b)) say('the clip still reversed has ' + d.count(a) + ' frames, and ' + d.count(b) + ' are held for the other');
+    });
+    await run('more than its part', async function (d, h, a, say) {
+      const b = d.add('b', 50, 5); await FM.ensureReverseCache(a.L, { finer: 29 * 2304 }); await FM.ensureReverseCache(b.L, { finer: 116 * 2304 });
+      if (d.count(a) !== 29 || d.count(b) !== 116) throw new Error('setup: the two have ' + d.count(a) + ' and ' + d.count(b) + ' frames');
+      await FM.makeFrames(); const n = [d.count(a), d.count(b)]; d.made.length = 0; await FM.makeFrames();
+      if (n[0] < 70 || n[1] < 70) say('the two have ' + n[0] + ' and ' + n[1] + ' frames, with 72 for each');
+      if (d.made.length) say('and then frames are made again for ' + d.made.join());
+    });
+    await run('cut shorter', async function (d, h, a, say) {
+      const b = d.add('b', 50, 5); await FM.ensureReverseCache(a.L); await FM.ensureReverseCache(b.L);
+      a.L.trimStart += 2; a.L.duration = 1; await FM.makeFrames();
+      if (d.count(a) < 20 || d.count(b) < 100) say('the two have ' + d.count(a) + ' and ' + d.count(b) + ' frames, with room for 26 and 119');
+    });
+    await run('cut shorter, where there is little room', async function (d, h, a, say) {
+      await FM.ensureReverseCache(a.L); a.L.trimStart += 2; a.L.duration = 1; await FM.makeFrames();
+      if (d.count(a) < 15) say('it has ' + d.count(a) + ' frames, with room for 20');
+    }, 20);
+    await run('switched off and on again', async function (d, h, a, say) {
+      await FM.ensureReverseCache(a.L, { finer: 60 * 2304 }); h.n = 0;
+      d.trace = function (n) { if (n === 10) { a.L.reversed = false; FM.maybeClearCache(a.L); a.L.reversed = true; } };
+      await FM.makeFrames(); d.trace = null;
+      const gone = (a.rec.frameCache ? a.rec.frameCache.frames : []).filter(function (f) { return f.closed; }).length;
+      if (d.count(a) < 120 || gone) say('it has ' + d.count(a) + ' frames, ' + gone + ' of them closed');
+    });
+    await run('switched off', async function (d, h, a, say) {
+      const b = d.add('b', 50, 5); await FM.ensureReverseCache(a.L); h.n = 0;
+      d.trace = function (n) { if (n === 10) { b.L.reversed = false; FM.maybeClearCache(b.L); } };
+      await FM.ensureReverseCache(b.L); const n = h.n; d.trace = null;
+      if (n > 11 || d.count(b)) say(n + ' frames were made of one switched off at the tenth, and ' + d.count(b) + ' are kept');
+      await sleep(1900);
+      if (d.count(a) < 120) say('a moment later the other has ' + d.count(a) + ' frames');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1379 · a reversed clip that is pulled out while its frames are made, and then played, never has two sets of them at once; Play waits for the new one, and every moment it brought in shows its own frame', { item: '1379', budgetMs: 60000 }, async function () {
+    const d = world1237(240), h = held1239(d), bad = [];
+    try {
+      FM.scene.project.duration = 30; FM.time = 0;
+      const a = d.add('a', 0, 5); let p = null, at = null;
+      FM.play = function () { at = FM.frameCacheServes(a.L); };
+      d.trace = function (n) { if (n === 30) { a.L.trimStart = 6; a.L.duration = 9; p = FM.requestPlay(); } };
+      await FM.makeFrames(true); await p; d.trace = null;
+      const wrong = d.w.wrong(a.L, 24);
+      if (h.n < 300) throw new Error('setup: ' + h.n + ' frames were made in all, too few for two sets');
+      if (h.most > 240) bad.push(h.most + ' frames were held at once, with room for 240');
+      if (!at) bad.push(at == null ? 'it does not play' : 'it plays before the frames of what was pulled out are there');
+      if (wrong.length) bad.push(d.w.say(wrong));
+    } finally { d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1379 · while a clip is tracked no more frames are held than there is room for, with those of the reversed clips and the ones it had itself counted too; the others have theirs again a moment after it; and a clip reversed meanwhile is drawn from itself, not from a single frame, until there is room', { item: '1379', budgetMs: 60000 }, async function () {
+    const bad = [];
+    const run = async function (what, fn) {
+      const d = world1237(145), h = held1239(d);
+      try {
+        FM.scene.project.duration = 100; FM.time = 52;
+        await fn(d, function (c, go) { let on = false; return FM.tracker.track(c.L, { x: 16, y: 9 }, 52, 16, function () { if (!on) { on = true; if (go) go(); } }); }, function (s) { bad.push(what + ': ' + s); });
+        if (h.most > 145) bad.push(what + ': ' + h.most + ' frames were held at once, with room for 145');
+      } finally { d.put(); }
+    };
+    await run('beside a reversed clip', async function (d, track, say) {
+      const a = d.add('a', 0, 5), b = d.add('b', 50, 5, { reversed: false }); let then = null;
+      await FM.ensureReverseCache(a.L); if (d.count(a) < 120) throw new Error('setup: alone it has ' + d.count(a) + ' frames');
+      const n = await track(b, function () { then = [d.count(a), d.count(b)]; });
+      if (!n) throw new Error('setup: nothing was tracked');
+      if (then[0] < 70 || then[1] < 70) say('the two have ' + then.join(' and ') + ' frames during the track, with 72 for each');
+      await sleep(1900);
+      if (d.count(a) < 120 || d.count(b)) say('a moment after it the reversed clip has ' + d.count(a) + ' frames, and ' + d.count(b) + ' are held for the tracked one');
+    });
+    await run('a reversed clip itself', async function (d, track, say) {
+      const b = d.add('b', 50, 5); await FM.ensureReverseCache(b.L);
+      if (!(await track(b))) say('it cannot be tracked');
+    });
+    await run('Reverse switched off meanwhile', async function (d, track, say) {
+      const b = d.add('b', 50, 5); let left = null;
+      await track(b, function () { b.L.reversed = false; FM.maybeClearCache(b.L); const f = b.rec.frameCache; left = f ? f.frames.filter(function (x) { return !x.closed; }).length : 0; });
+      if (!(left > 100)) say(left + ' of the frames the track reads are left');
+      if (d.count(b)) say('after the track ' + d.count(b) + ' frames are held for it');
+    });
+    await run('one reversed meanwhile', async function (d, track, say) {
+      const c = d.add('c', 0, 5, { reversed: false }), b = d.add('b', 50, 5, { reversed: false }); let p = null;
+      await track(b, function () { c.L.reversed = true; p = FM.ensureReverseCache(c.L).then(function () { return d.count(c); }); });
+      const n = await p; if (n == null || n === 1) say('it has ' + n + ' frame while the other is tracked');
+      await sleep(1900); if (d.count(c) < 120) say('a moment after the track it has ' + d.count(c) + ' frames');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1379 · what is only sound has no frames made, the sound taken out of a reversed clip nor a reversed song: not before Play, which reads their sound all the same, and not when Reverse is pressed; so the clip has all the room (CONTROL: the sound’s own copy of the clip has a picture again when its opacity is turned up)', { item: '1379', budgetMs: 60000 }, async function () {
+    const d = world1237(145), bad = [], read = [], dec0 = FM.decodeAudio, el = {};
+    try {
+      FM.scene.project.duration = 30; FM.time = 0; FM.play = function () {};
+      FM.decodeAudio = async function (f) { read.push(f.of); return null; };
+      const clip = d.add('clip', 0, 5), twin = d.add('twin', 0, 5, { audioOnly: true }), song = d.add('song', 5, 5), real = song.rec.el;
+      twin.L.transform.opacity = 0;
+      ['videoWidth', 'videoHeight'].forEach(function (k) { el[k] = { value: 0 }; });
+      ['addEventListener', 'removeEventListener'].forEach(function (k) { el[k] = { value: function (a, b) { real[k](a, b); } }; });
+      Object.assign(song.rec, { width: 0, height: 0, el: Object.create(real, el) });
+      [clip, twin, song].forEach(function (c) { c.rec.file = { of: c.L.name }; delete c.rec.audioBuffer; });
+      await FM.requestPlay();
+      if (d.made.join() !== 'clip') bad.push('before it plays frames are made for ' + (d.made.join(', ') || 'none'));
+      if (read.slice().sort().join() !== 'clip,song,twin') bad.push('and the sound read is that of ' + (read.join(', ') || 'none'));
+      if (d.count(clip) < 120) bad.push('the clip has ' + d.count(clip) + ' frames');
+      d.up.length = 0; await FM.ensureReverseCache(song.L); await FM.ensureReverseCache(twin.L);
+      if (d.made.length > 1 || d.up.length) bad.push('Reverse pressed on them makes frames for ' + (d.made.slice(1).join(', ') || 'none') + ', and says ' + (d.up[0] || 'nothing'));
+      twin.L.transform.opacity = 1; d.made.length = 0; await FM.requestPlay();
+      if (d.made.join() !== 'twin' || d.count(twin) < 70) bad.push('CONTROL: with its opacity turned up the copy has ' + d.count(twin) + ' frames');
+    } finally { FM.decodeAudio = dec0; d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1237 · a reversed clip whose picture the browser cannot decode is heard in the preview: Play reads its sound before it starts, and waits for no frames of it; one that comes later is read while it plays; and it takes no room from another', { item: '1237', budgetMs: 60000 }, async function () {
+    const d = world1237(1000), bad = [], read = [], dec0 = FM.decodeAudio; let at = null;
+    try {
+      FM.scene.project.duration = 480; FM.time = 0;
+      FM.decodeAudio = async function (f) { read.push(f.of); return null; };
+      [['near', 1], ['far', 100]].forEach(function (p) { const c = d.add(p[0], p[1], 2); c.rec.undecodable = true; c.rec.file = { of: p[0] }; delete c.rec.audioBuffer; });
+      FM.play = function () { at = read.join(); };
+      await FM.requestPlay();
+      if (at !== 'near') bad.push('Play starts with the sound of ' + (at || 'no clip') + ' read');
+      FM.playing = true; await FM.makeFrames();
+      if (read.join() !== 'near,far') bad.push('while it plays the sounds read are ' + (read.join(', ') || 'none'));
+      await FM.ensureReverseCache(FM.scene.layers[0]);   // …nor when Reverse is pressed
+      if (d.made.length || d.up.length) bad.push('frames are made for ' + (d.made.join(', ') || 'none') + ', and it says ' + (d.up[0] || 'nothing'));
+    } finally { FM.playing = false; FM.decodeAudio = dec0; d.put(); }
+    const e = world1237(145);
+    try {
+      FM.scene.project.duration = 100; FM.time = 0;
+      e.add('dark', 0, 5).rec.undecodable = true; const g = e.add('good', 10, 5);
+      await FM.ensureReverseCache(g.L);
+      if (e.count(g) < 120) bad.push('another reversed clip has ' + e.count(g) + ' frames beside it, and alone it has more than 120');
+    } finally { e.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1237 · Play pressed on a reversed clip whose frames are being made in the background waits for those: none is made twice, and it starts when they are there', { item: '1237', budgetMs: 60000 }, async function () {
+    const d = world1237(1000), h = held1239(d), bad = []; let p = null, at = null;
+    try {
+      FM.scene.project.duration = 60; FM.time = 0;
+      const a = d.add('a', 20, 5);
+      FM.play = function () { at = { serves: FM.frameCacheServes(a.L), up: d.up.length }; };
+      d.trace = function (n) { if (n === 30) { FM.time = 22; p = FM.requestPlay(); } };   // he goes to the clip and presses Play before its next frame is made
+      await FM.makeFrames(); await p; d.trace = null;
+      if (!at) bad.push('it does not play');
+      else if (!at.serves) bad.push('it plays without the clip’s frames');
+      if (h.n !== d.count(a)) bad.push(h.n + ' frames were made for a clip that has ' + d.count(a));
+      if (!d.up.some(function (s) { return /^Preparing frames… \d+%$/.test(s); })) bad.push('while he waits it says ' + (d.up.join(', ') || 'nothing'));
+    } finally { d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1379 · while Play waits for a clip’s frames its message counts those up and stays until it plays: what was being made in the background neither writes its own number into it nor takes it down', { item: '1379', budgetMs: 60000 }, async function () {
+    const d = world1237(1000), bad = [], hide0 = FM.hideToast; let p = null, up = null;
+    try {
+      held1239(d); FM.scene.project.duration = 400; FM.time = 0;
+      const near = d.add('near', 2, 5, { reversed: false }); d.add('far', 200, 10);
+      FM.hideToast = function () { d.up.push('down'); };
+      FM.play = function () { up = d.up.slice(); };
+      d.trace = function (n) { if (n === 30) { near.L.reversed = true; p = FM.requestPlay(); } };
+      await FM.makeFrames(); await p; d.trace = null;
+      if (!up) throw new Error('setup: it does not play');
+      const n = up.map(function (s) { const m = / (\d+)%$/.exec(s); return m ? Number(m[1]) : 0; });
+      if (up.indexOf('down') !== up.length - 1) bad.push('it is taken down after ' + (up.indexOf('down') < 0 ? 'nothing' : '“' + up[up.indexOf('down') - 1] + '”') + ', and then comes ' + up.slice(up.indexOf('down') + 1, up.indexOf('down') + 3).join(', '));
+      for (let i = 1; i < up.length - 1; i++) if (n[i] < n[i - 1]) { bad.push('it goes from ' + n[i - 1] + '% to ' + n[i] + '%'); break; }
+      if (!(Math.max.apply(null, n) === 100)) bad.push('it ends at ' + Math.max.apply(null, n) + '%');
+      if (d.up.length > up.length) bad.push('what is made after it speaks: ' + d.up.slice(up.length, up.length + 2).join(', '));
+    } finally { FM.hideToast = hide0; d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1379 · the app left while a pressed Play waits for frames: it does not start playing in the background, and back in the app it starts when Play is pressed again (CONTROL: with the app in front it starts)', { item: '1379', budgetMs: 60000 }, async function () {
+    const bad = [], flush0 = FM.storage.flushSync;
+    FM.storage.flushSync = function () {};   // the page’s own listeners would save the world below
+    try {
+      for (const how of ['nothing', 'visibilitychange', 'pagehide']) {
+        const d = world1237(1000), h = held1239(d); let plays = 0;
+        try {
+          FM.scene.project.duration = 60; FM.time = 2; d.add('a', 0, 5);
+          FM.play = function () { plays++; };
+          d.trace = function (n) {
+            if (n !== 20) return;
+            if (how === 'visibilitychange') { Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return true; } }); document.dispatchEvent(new Event(how)); }
+            if (how === 'pagehide') window.dispatchEvent(new Event(how));
+          };
+          await FM.requestPlay(); d.trace = null;
+          if (h.n < 20) throw new Error('setup: ' + h.n + ' frames were made');
+          if (how === 'nothing') { if (plays !== 1) bad.push('CONTROL: with the app in front it starts ' + plays + ' times'); continue; }
+          if (plays) bad.push(how + ': it starts in the background');
+          delete document.hidden; document.dispatchEvent(new Event('visibilitychange'));
+          plays = 0; await FM.requestPlay(); if (plays !== 1) bad.push(how + ': back in the app Play starts it ' + plays + ' times');
+        } finally { delete document.hidden; d.put(); }
+      }
+    } finally { FM.storage.flushSync = flush0; }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1238 · a group with two big GIFs duplicated on a phone: both copies move at once, the first does not give its frames to the second (CONTROL: a GIF he deleted gives its own to them)', { item: '1238', budgetMs: 120000 }, async function () {
+    var W = world1238(), kit = W.kit, bad = W.bad, load0 = FM.loadImageFile, read = [];
+    try {
+      FM.loadImageFile = async function (file) {   // as the real one, without a picture: these files are only bytes
+        var a = await FM._decodeGifAnimation(file), el = document.createElement('canvas'); el.width = el.height = 2;
+        read.push({ name: file.name, frames: a.frames.slice() });
+        return { kind: 'image', el: el, width: kit.W, height: kit.H, anim: a, file: file };
+      };
+      var a = await W.add('1238-ga', W.n, 60), b = await W.add('1238-gb', W.n, 160), out = await W.add('1238-out', W.n, 220);
+      out.rec._gifDrawnAt = 1000; W.gone(out);
+      var group = FM.makeLayer('group', { name: 'A group' }); FM.scene.layers.push(group);
+      a.layer.parent = b.layer.parent = group.id;
+      FM.history.mute();
+      try { if (!(await FM.duplicateLayer(group.id, true, { noSave: true }))) throw new Error('setup: the group was not duplicated'); } finally { FM.history.unmute(); }
+      if (read.length !== 2) throw new Error('setup: ' + read.length + ' files were read for the copies of two GIFs');
+      read.forEach(function (r, i) {
+        var n = r.frames.filter(function (f) { return f.closed; }).length;
+        if (n) bad.push('the copy of GIF ' + (i + 1) + ' (' + r.name + ') lost ' + n + ' of its ' + r.frames.length + ' frames before it was in the scene');
+      });
+      if (W.has(out)) bad.push('CONTROL: the deleted GIF kept its frames while the copies lacked the room');
+      if (FM._mediaBusy) bad.push('after it the app still counts as reading a file');
+    } finally {
+      FM.loadImageFile = load0;
+      FM.scene.layers.forEach(function (l) { if (kit.ids.indexOf(l.id) < 0 && FM.media.get(l.id)) kit.ids.push(l.id); });
+      W.put();
+    }
+  });
+
+  test('1379 · a clip trimmed and tracked again before its first track is over is tracked again after it: the first reads no frame that was closed, no more are held than there is room for, and both follow it', { item: '1379', budgetMs: 60000 }, async function () {
+    const d = world1237(145), h = held1239(d), bad = [];
+    try {
+      FM.scene.project.duration = 100; FM.time = 52;
+      const b = d.add('b', 50, 5, { reversed: false }), track = function (on) { return FM.tracker.track(b.L, { x: 16, y: 9 }, 52, 16, on); };
+      let again = null, reads = null, closed = 0;
+      const one = await track(function () {
+        if (!again) { reads = b.rec.frameCache.frames.slice(); b.L.trimStart += 20; again = track(function () {}); }
+        closed = Math.max(closed, reads.filter(function (f) { return f.closed; }).length);
+      });
+      const two = await again;
+      if (!reads || reads.length < 100) throw new Error('setup: the first track had ' + (reads ? reads.length : 'no') + ' frames');
+      if (!one) bad.push('the first track followed nothing');
+      if (!two) bad.push('the second track followed nothing');
+      if (closed) bad.push('the first went on with ' + closed + ' of its frames closed');
+      if (h.most > 145) bad.push(h.most + ' frames were held at once, with room for 145');
+      if (d.count(b)) bad.push('after both, ' + d.count(b) + ' frames are held for the clip');
+    } finally { d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
 })();

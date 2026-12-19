@@ -112,7 +112,7 @@ window.FM = window.FM || {};
     m.closed = closed;
     if (isAnim()) {
       const t = FM.time, p = m.path, v = clonePts(pts);
-      const hit = p.kf.find(k => Math.abs(k.t - t) < 1e-3);
+      const hit = p.kf.find(k => Math.abs(k.t - t) < FM._halfFrame());   // #1197: half a frame, the rule every other key is found by; at 1 ms an off-grid key got a twin
       if (hit) hit.v = v;
       else { p.kf.push({ t: t, v: v, e: 'linear' }); p.kf.sort((a, b) => a.t - b.t); if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild(); }
     } else {

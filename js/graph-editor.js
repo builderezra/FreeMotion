@@ -157,17 +157,18 @@ window.FM = window.FM || {};
   function pickKfs(getProp, propKeys) {
     const props = propKeys.filter(k => { const p = getProp(k); return FM.isAnimated(p) && p.kf.length >= 2; });
     const t = FM.time, picked = [];
+    const eps = FM._halfFrame ? FM._halfFrame() : 1e-3;   // #1197: the key a lit diamond stands on, so an ease picked there bends the move INTO it
     props.forEach(k => {
       const kf = getProp(k).kf;
-      let idx = kf.findIndex(x => x.t >= t - 1e-3);
+      let idx = kf.findIndex(x => x.t >= t - eps);
       const ended = idx < 0;                                          // playhead is past this channel's last key
       /* bughunt5 #10: the mirror case. A channel whose FIRST key is still ahead of the playhead has no segment under it
          either: its first segment is a move that has not started, and the canvas draws only kfs[0], so re-easing it is the
          same invisible edit as re-easing a finished one (x keyed 0 to 2 s, y keyed 3 to 4 s, playhead at 1 s: Bounce bent the
          drop at 3 s too). Strict, so a channel whose first key sits AT the playhead is still live. When NO channel is live
          nothing changes: in a gap the channels still ahead are eased (as before), and past everything all of them. */
-      const notStarted = !ended && t < kf[0].t - 1e-3;
-      if (idx < 1) idx = (t <= kf[0].t + 1e-3) ? 1 : kf.length - 1;   // epsilon on the fallback too — a playhead a hair past kf[0] used to select the LAST segment
+      const notStarted = !ended && t < kf[0].t - eps;
+      if (idx < 1) idx = (t <= kf[0].t + eps) ? 1 : kf.length - 1;   // epsilon on the fallback too — a playhead a hair past kf[0] used to select the LAST segment
       if (idx > kf.length - 1) idx = kf.length - 1;
       picked.push({ k: k, kf: kf[idx], ended: ended, notStarted: notStarted });
     });

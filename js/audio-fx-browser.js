@@ -772,7 +772,7 @@ window.FM = window.FM || {};
     const mkBtn = (label, target, ahead) => {
       const b = el('button', 'fxb-back afxb-catnav-btn', look ? null : (ahead ? label + ' ›' : '‹ ' + label));   // #1282: the arrow held to its word by a no break space (#1279's rule)
       if (look) {   // #1274: the boards' drawn chevrons, before the name going back and after it going on
-        const ch = lineIcon(ahead ? 'M9.5 6l6 6-6 6' : 'M14.5 6l-6 6 6 6');
+        const ch = FM.drawnIcon(ahead ? 'next' : 'back');   // #1300: the app's one pair of arrows (js/drawn-x.js), not two of its own nearly like them
         if (!ahead) b.appendChild(ch);
         b.appendChild(el('span', null, label));
         if (ahead) b.appendChild(ch);
@@ -928,6 +928,7 @@ window.FM = window.FM || {};
       if (key === 'audio') return;
       FM.audioFxBrowser.close();
       if (key === 'visual') { if (FM.fxBrowser) FM.fxBrowser.open(layer); return; }
+      if (key === 'filters' && FM.fxBrowser && FM.fxBrowser.hasFilters(layer)) { FM.fxBrowser.open(layer, { side: 'filters' }); return; }   // #1299: under the new look, the effects browser's own Filters side
       if (FM.inspector && FM.inspector.openFxTab) FM.inspector.openFxTab(key);
     });
   }

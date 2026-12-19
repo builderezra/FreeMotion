@@ -59,12 +59,16 @@ window.FM = window.FM || {};
      *  - a cue the Split button cut in two remembers where it REALLY began (`animFrom`, on the tail half) and ended
      *    (`animTo`, on the head half), so neither half enters or leaves at the cut and the cut stays invisible — the
      *    rule FM.splitLayer has always kept for text ("the title VANISHED for 1.2s across the cut"). Each mark only
-     *    counts while its edge is still where the cut put it: drag that edge and it is an ordinary cue again.
+     *    counts while the cue still reaches that edge of the clip, or runs past it as a trim leaves it (#1206, hlCueSpan's
+     *    rule): drag the cue's own edge inside the clip and it is an ordinary cue again. Asked on the edge exactly, a trimmed
+     *    half entered again at its new head, and a second Split of it wrote marks that put its words' light out of step.
+     *    And never inside the cue: the half of a TRIMMED clip carries the trim's edge in its mark, and pulled out again past
+     *    that its words came in half a second after the cue did, or left half a second before.
      * `dur` is passed rather than read, because the split asks about the ORIGINAL clip after it has shortened it. */
     animSpan(cue, dur) {
       const D = dur > 0 ? dur : Infinity, s = num(cue && cue.start, 0), e = num(cue && cue.end, D);
-      const from = (Number.isFinite(cue && cue.animFrom) && Math.abs(s) < 1e-3) ? cue.animFrom : Math.max(0, s);
-      const to = (Number.isFinite(cue && cue.animTo) && Math.abs(e - D) < 1e-3) ? cue.animTo : Math.min(D, e);
+      const from = (Number.isFinite(cue && cue.animFrom) && s <= 1e-3) ? Math.min(Math.max(0, s), cue.animFrom) : Math.max(0, s);
+      const to = (Number.isFinite(cue && cue.animTo) && e >= D - 1e-3) ? Math.max(Math.min(D, e), cue.animTo) : Math.min(D, e);
       return { from: from, to: to };
     },
 
@@ -327,11 +331,15 @@ window.FM = window.FM || {};
       const old = C.cues(capLayer).filter(c => (c.text || '').trim());
       // Detecting on a PLAIN text layer converts it. Its existing string is real user work, so it
       // rides along as a whole-clip pseudo-cue and lands on the first detected cue.
-      if (!old.length && (capLayer.text || '').trim()) old.push({ start: 0, end: isFinite(dur) ? dur : 1e9, text: capLayer.text });
+      if (!old.length && (capLayer.text || '').trim()) old.push({ first: true, text: capLayer.text });   // wherever that is: it was typed for no moment, so it has no time to be matched by (#1198)
       // Every finding in the caption layer's local time, before any decision about what to keep —
       // minus what the clip never plays, and the right way round on a reversed clip (queue 916).
       const raw = res.segments.map(s => C.segmentToLocal(capLayer, srcLayer, s.start, s.end)).filter(Boolean);
       const fit = C.fitCues(capLayer, raw, mode);
+      /* #1198: 'The whole project' moves the clip's start, and fitCues has put the NEW cues in the moved clip's time. The old ones are
+         still in the old one, so each typed caption was matched against speech `moved` seconds away: it landed on the stretch before
+         its own, or on none and was gone, under a toast that said it had worked. 0 in clip mode, where the start stays. */
+      const moved = (+capLayer.start || 0) - fit.start;
       const used = new Set();
       const cues = [];
       fit.cues.forEach(c => {
@@ -340,7 +348,7 @@ window.FM = window.FM || {};
         let bestI = -1, bestOv = 0;
         old.forEach((o, i) => {
           if (used.has(i)) return;
-          const ov = Math.min(b, o.end) - Math.max(a, o.start);
+          const ov = o.first ? b - a : Math.min(b, o.end + moved) - Math.max(a, o.start + moved);
           if (ov > bestOv) { bestOv = ov; bestI = i; }
         });
         let text = '';

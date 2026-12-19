@@ -90,7 +90,10 @@
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 > #fc3-done { display: none; }
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none):not(:has(> .export-card > .cv-mini .cv-mini-exp[aria-expanded="true"])) > #fc3-done { display: block; position: fixed; left: 16px; right: 16px; bottom: max(12px, env(safe-area-inset-bottom, 0px)); z-index: 4; width: auto; }
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body .cs-foot > .cs-done { display: none !important; }
-  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body { padding: 4px 0 0 !important; }
+  /* this box scrolls, so it cuts the focus ring round what stands at its edge (#1366): it is as wide as the page, with the page's 16 px inside it, and the way back of a page
+     inside the block stands 4 px down, the ring's room */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body { margin: 0 -16px; padding: 4px 16px 0 !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-head > .cs-backrow { margin-top: 0; }
   /* live, Stop sharing and the sharing settings (in a friend's copy: Leave) stand beside Done at the page's foot, as Share live's own
      sheet has them: at the end of the page they were 700 px down a 260 px window. The block's Done is the page's one Done there */
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: 10px; margin: 0 !important; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px)) !important; background: none !important; }

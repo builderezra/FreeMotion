@@ -1843,7 +1843,7 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
 /* #1255 IR3: the new look wraps each kind's save button and presets in a shelf (js/inspector.js). Where no layout is drawn for
    it, the wrapper is no box at all, so the rows sit in the column exactly as they do without it. */
 .preset-shelf { display: contents; }
-.insp-preset-row .fxp-name { background: none; border: 0; padding: 0; color: var(--text); text-align: left; cursor: pointer; }
+.insp-preset-row .fxp-name { background: none; border: 0; padding: 0; color: var(--text); text-align: left; cursor: pointer; min-width: 0; max-width: 100%; display: block; white-space: normal; overflow-wrap: anywhere; }   /* #1113: a long name with no space in it wraps in its row instead of running under its delete button */
 .insp-preset-row.builtin { border-color: rgba(106,160,255,.38); }
 .insp-preset-row.broken { border-color: rgba(255,170,60,.42); background: rgba(255,170,60,.09); }
 .insp-preset-row.broken .fxp-name { color: #9aa3b4; cursor: help; }

@@ -1649,6 +1649,8 @@ window.FM = window.FM || {};
     stage.appendChild(pic);
     return stage;
   }
+  /* #1029: a card's name stands on one line and ends in … when it is long, so the pointer resting on it says it in full */
+  function named(full) { const n = el('div', 'hm-name', full); n.title = full; return n; }
   function sideHead(side, status, name, sub) {
     const hd = el('div', 'hm-side-head');
     if (status) { const st = el('div', 'hm-side-st'); if (status.dot) { const d = el('span', 'hm-side-dot'); d.setAttribute('aria-hidden', 'true'); st.appendChild(d); } st.appendChild(document.createTextNode(status.words)); hd.appendChild(st); }
@@ -1784,7 +1786,7 @@ window.FM = window.FM || {};
     const cx = collabOf(p);
     if (cx) th.appendChild(liveBadge(cx));
     // The tick is selectify's now (v6.17) — appending one here as well would put TWO in the corner.
-    const name = el('div', 'hm-name', p.name || 'Untitled');
+    const name = named(p.name || 'Untitled');
     // duration lives on the thumb badge; the meta line carries the set: aspect · resolution · fps · layers
     const meta = el('div', 'hm-meta');
     const mi = txt => { if (txt) meta.appendChild(el('span', 'hm-mi', txt)); };
@@ -2535,7 +2537,7 @@ window.FM = window.FM || {};
     if (isPinned('templates', t.id)) { th.appendChild(look ? lookPinBadge() : pinBadge()); card.classList.add('is-pinned'); }
     card.appendChild(th);
     const body = el('div', 'hm-body');
-    body.appendChild(el('div', 'hm-name', t.name || 'Template'));
+    body.appendChild(named(t.name || 'Template'));
     body.appendChild(el('div', 'hm-meta', aspectLabel(t.width, t.height)));
     if (look) { card.classList.add('hm-poster'); lookShape(card, t.width, t.height); body.appendChild(libLine([aspectLabel(t.width, t.height), fmtDur(t.duration)])); }
     card.appendChild(body);
@@ -2642,7 +2644,7 @@ window.FM = window.FM || {};
     if (isPinned('elements', e.id)) { th.appendChild(look ? lookPinBadge() : pinBadge()); card.classList.add('is-pinned'); }
     card.appendChild(th);
     const body = el('div', 'hm-body');
-    body.appendChild(el('div', 'hm-name', e.name || 'Element'));
+    body.appendChild(named(e.name || 'Element'));
     const n = e.count || 0;
     body.appendChild(el('div', 'hm-meta', n + (n === 1 ? ' layer' : ' layers')));
     if (look) { card.classList.add('hm-tile'); body.appendChild(libLine([n + (n === 1 ? ' layer' : ' layers')])); }
@@ -2762,7 +2764,7 @@ window.FM = window.FM || {};
     }
     card.appendChild(dthumb);
     const body = el('div', 'hm-meta');
-    body.appendChild(el('div', 'hm-name', p.name || 'Untitled'));
+    body.appendChild(named(p.name || 'Untitled'));
     /* SAY WHICH KIND OF DRAFT THIS IS (queue 525). Two very different things wear this card:
        · `ofElement` set → a workspace that is EDITING an existing element (queue 505's one-workspace-
          per-element route). Closing it writes back into that element. Worth naming, because deleting it
@@ -4888,6 +4890,7 @@ window.FM = window.FM || {};
        one route that leaves home OPEN and then serializes FM.media — so the media release (queue 385)
        has to be driven through THIS, not through close(), to prove that path is safe. */
     _openProject: openProject,
+    _named: named,   // suite seam (#1029)
     _waits: WAIT,              // ditto: the suite shortens WAIT.stuck rather than sleeping 8s for it
     // The phone gate, as a swappable function rather than an inline matchMedia. The suite asserts the
     // REAL one is false in its own 900px frame (that IS the desktop case) and then swaps in a stub to

@@ -185,6 +185,10 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:
   /* the editor gives up the panel's width while it is docked and on through the export it starts (as the phone's grid above) */
   html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app,
   html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) > #app { width: calc(100% - var(--ipf-w, 0px) - var(--xd-w)); }
+  /* the playhead keeps the window's middle, and with the panel's width gone from the right that middle falls on the play row's far keys, which hang in a band under the row
+     then: the line begins under that band, as it does beside a panel on the left (styles.css, .tl-in-lanes), so its knob lies on none of them (#1366) */
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) #transport.t-band ~ #tl-centerline,
+  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) #transport.t-band ~ #tl-centerline { top: calc(var(--tl-top, 40px) + 40px); }
   /* and the picture stands beside the inspector's column, as it stands beside the full-height panel when a layer is chosen (S70,
      js/inspector.js): with nothing chosen the Add card rises over the stage's lower left (its row's align-self: end), and a stage
      narrowed by the panel would centre the picture under that card (the run phase's pictures, 1280 x 800 and 1440 x 900). The

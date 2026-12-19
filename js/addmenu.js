@@ -1420,7 +1420,7 @@ window.FM = window.FM || {};
             c.addEventListener('contextmenu', function (ev) { ev.preventDefault(); forget(); });
             var t = null, hx = 0, hy = 0;
             var cancel = function () { if (t) { clearTimeout(t); t = null; } };
-            c.addEventListener('pointerdown', function (ev) { cancel(); hx = ev.clientX; hy = ev.clientY; t = setTimeout(function () { c._longPressed = true; t = null; forget(); }, 550); });
+            c.addEventListener('pointerdown', function (ev) { cancel(); hx = ev.clientX; hy = ev.clientY; t = setTimeout(function () { c._longPressed = true; t = null; forget(); setTimeout(function () { c._longPressed = false; }, 400); }, 550); });   // #1126: the question can swallow the lift's own click, and the mark it left ate his next real tap
             ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { c.addEventListener(ev, cancel); });
             /* #1328: on the look's phone sheet a finger that has moved is pulling, not holding. The browser used to say so itself: it took
                a move down for its own scroll and cancelled the pointer. A pull at the top of the groups is the sheet's now (js/mobile.js

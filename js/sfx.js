@@ -2952,7 +2952,20 @@ window.FM = window.FM || {};
 
     scrim.appendChild(card);
     document.body.appendChild(scrim);
-    scrim.addEventListener('pointerdown', e => { if (e.target === scrim) close(); });
+    /* #1227 (4): THE TAP THAT PUTS THE SHEET AWAY ENDS ON THE SHEET. It closed on the press, so the rest of the tap landed on the picture behind and
+       deselected the layer. And Escape is the sheet's while it is up (its search first, when something is typed in it): it stepped the inspector
+       behind it back instead */
+    let pressed = false;
+    scrim.addEventListener('pointerdown', e => { pressed = e.target === scrim; });
+    scrim.addEventListener('click', e => { const mine = pressed && e.target === scrim; pressed = false; if (mine) close(); });
+    const onKey = e => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault(); e.stopPropagation();
+      const t = e.target;
+      if (t && t.tagName === 'INPUT' && t.type !== 'range' && scrim.contains(t) && t.value) { t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); return; }
+      close();
+    };
+    document.addEventListener('keydown', onKey, true);
     /* THE KEYBOARD covers the page without moving it (FM.screen, queue 814), so a sheet that stayed its full height would keep half its rows
        and Close behind it, out of reach of any swipe. While it is up the sheet is what is left above it, and sits at the top. */
     const fit = () => {
@@ -2961,7 +2974,8 @@ window.FM = window.FM || {};
       scrim.style.paddingTop = up ? (18 + m.fixedTop) + 'px' : '';
       card.style.height = up ? Math.max(180, m.bottom - m.top - 36) + 'px' : '';
     };
-    if (FM.screen && FM.screen.watch) { scrim._sfxUnwatch = FM.screen.watch(fit); fit(); }
+    const unwatch = FM.screen && FM.screen.watch ? FM.screen.watch(fit) : null; if (unwatch) fit();
+    scrim._sfxUnwatch = () => { document.removeEventListener('keydown', onKey, true); if (unwatch) unwatch(); };
   }
 
   /* ═══ #1255 MSX2: THE SOUND PADS (1255-PICKS row 175, the recommended by his default rule; boards menus2/MSX2-dark-phone and
@@ -3216,6 +3230,8 @@ window.FM = window.FM || {};
         if (FM._tickStrip) {
           strip = FM._tickStrip({ min: c.min, max: c.max, step: c.step, unit: c.unit || '', dflt: c.def, q: 0, read: read,
             apply: v => { v = snap(v); val.value = say(v); setPick(def, r.key, v, c, true); }, release: () => {} });
+          strip._says = v => say(snap(v));   // its words for a number, said by the hand too
+          if (FM._rulerHand) FM._rulerHand(strip, val, { label: r.label, unit: '', show: v => { val.value = say(snap(v)); } });   // #1306: the hand every other ruler has (nothing with the look off)
         } else {
           strip = el('input', 'sfx-range'); strip.type = 'range'; strip.min = c.min; strip.max = c.max; strip.step = c.step; strip.value = now;
           strip.setAttribute('aria-label', r.label);
@@ -3383,7 +3399,8 @@ window.FM = window.FM || {};
          click), and every other button and field keeps its keys */
       const pad = tag === 'BUTTON' && e.target.closest ? e.target.closest('.msx-pad') : null;
       if (/^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (tag === 'BUTTON' && !(pad && curDef && pad.dataset.sfxid === curDef.id))) return;
-      if (e.key === 'Enter' && curDef && !dAdd.disabled) { e.preventDefault(); e.stopPropagation(); dAdd.click(); }
+      const hand = !!(e.target && e.target.closest && e.target.closest('.fx-v2-hit'));   // #1306 (review): Enter on an option's ruler types its number
+      if (e.key === 'Enter' && !hand && curDef && !dAdd.disabled) { e.preventDefault(); e.stopPropagation(); dAdd.click(); }
       else if (e.key === '/' && desk) { e.preventDefault(); e.stopPropagation(); q.focus(); }
     };
     const onResize = () => { place(); segsAcross(); keepRoom(); };

@@ -173,6 +173,7 @@ window.FM = window.FM || {};
    * So the misses are COUNTED and named, on the same terms as the audio drops: it cannot make a seek
    * land, but it can stop the export quietly claiming footage it never rendered. */
   let _staleSeeks = [];
+  const onceShown = (el, t, go) => { if (FM.whenShown) FM.whenShown(el, t, go); else go(); };   // #1277, js/frames.js: 'seeked' comes before the picture does
 
   function seekVideo(m, time, label) {
     return new Promise(res => {
@@ -187,8 +188,8 @@ window.FM = window.FM || {};
          so an element still seeking, or with no frame decoded, read as "already there" and the frame
          was drawn from nothing: black in the file (queue 690 — the filmstrip's last write puts the
          element back where it was, and that write is still landing when the export takes over). */
-      if (Math.abs(el.currentTime - target) < 1e-4 && !el.seeking && el.readyState >= 2) { res(); return; }
-      let done = false, netTimer = 0;
+      if (Math.abs(el.currentTime - target) < 1e-4 && !el.seeking && el.readyState >= 2) { onceShown(el, target, res); return; }
+      let done = false, netTimer = 0, landed = false;
       /* THE NET IS CANCELLED WHEN THE SEEK LANDS, which it never used to be. Found by a mutation run,
          not by reading: a landed seek left its 1500ms timer alive, so on a long export every frame
          parked a live timer, and — the part that actually bites — a timer from one export could fire
@@ -199,7 +200,7 @@ window.FM = window.FM || {};
          whose event was already queued when this one was written (queue 690). Taking it resolved this
          frame mid-seek, and the compositor skips a video at readyState 1 in an export: a black frame.
          Ours has not landed until `seeking` is false. The 1500 ms net below still bounds the wait. */
-      const onSeeked = () => { if (el.seeking) return; finish(); };
+      const onSeeked = () => { if (el.seeking || landed) return; landed = true; onceShown(el, target, finish); };
       el.addEventListener('seeked', onSeeked);
       try { el.currentTime = target; } catch (e) { finish(); }
       // safety net only — export is offline, so give a slow/large seek time to land the right frame
@@ -264,19 +265,61 @@ window.FM = window.FM || {};
     return release;
   }
 
+  /* #1236: A REVERSED CLIP (OR A SLOW ONE WITH FRAME BLENDING) IS READ FROM ITS FILE AS THE EXPORT GETS TO IT. The compositor draws such a clip
+   * from decoded frames, and an export decoded them all before it made its first picture: no more than 1.5 GB of them, shared by every such clip,
+   * on a phone and on a big PC alike. So 10 s of 1080p came out at 19 pictures a second and 10 s of 4K at 5, and the phone was asked to hold the
+   * 1.5 GB. Now such a clip only says where its frames are (`_exportFrames`: the places a cache of the whole file has them, with no frame in it
+   * yet). seekAllVideos takes the one or two the next picture is drawn from, at the clip's own size, and lets go of the last picture's. Nothing is
+   * left out, nothing is decoded ahead, and each picture is the one that all the frames at once would have given.
+   * A clip that is drawn or measured at other moments as well still has its frames made first (prepareCaches, `ahead`). */
+  let readers = [];   // the clips this export reads so: their media records
+  const slowAt = (layer, t) => (FM.speedAt ? FM.speedAt(layer, t) : (layer.speed || 1)) < 1;
+  function frameGrid(rec, fps) {   // the places FM.frameCachePlan takes the frames of a whole file from
+    const dur = rec.duration || 0, count = Math.max(1, Math.round(dur * fps));
+    return { fps: fps, effFps: count / Math.max(1e-6, dur), count: count, frames: [], duration: dur, scaled: false };
+  }
+  function letGo(rec, keep) {   // every frame it holds but those numbered in `keep`
+    const held = rec._exportFrames.frames;
+    Object.keys(held).forEach(i => { if (keep && keep.has(+i)) return; try { held[i].close(); } catch (e) {} delete held[i]; });
+  }
+  function dropReaders() { readers.forEach(rec => { letGo(rec); rec._exportFrames = null; }); readers = []; }
+  async function takeFrames(rec, wants) {
+    const fc = rec._exportFrames, keep = new Set();
+    wants.forEach(w => { const p = FM.frameCachePick(fc, w.local, w.blend); keep.add(p.a); if (p.b >= 0) keep.add(p.b); });
+    letGo(rec, keep);
+    for (const i of keep) {
+      if (fc.frames[i]) continue;   // the last picture was drawn from it too
+      const at = i * fc.duration / fc.count;
+      await seekVideo(rec, at, wants[0].name);
+      try { fc.frames[i] = await createImageBitmap(rec.el); } catch (e) {}   // none: the clip itself is drawn, and it stands at that moment
+      if (typeof FM._frameCacheTrace === 'function') { try { FM._frameCacheTrace(i, FM.frameSeekTarget(at, fc.duration), rec.el); } catch (e) {} }   // #1277's suite seam (js/frames.js)
+    }
+  }
+
   async function seekAllVideos(scene, t) {
-    const ps = [];
+    const ps = [], reads = new Map(readers.map(rec => [rec, []])), after = [];
+    const ask = (layer, m, local, own) => {   // own: where the clip itself stands when it is drawn as it is, if that is another moment (a crossfade)
+      const name = layer.name || layer.type || layer.id, blend = !!(layer.frameBlend && slowAt(layer, t));
+      if (!reads.has(m)) ps.push(seekVideo(m, local, name));
+      else if (layer.reversed || blend) reads.get(m).push({ local: local, blend: blend, name: name });
+      else after.push([m, own == null ? local : own, name]);   // a speed that changes, at a moment when the clip itself is drawn
+    };
     scene.layers.forEach(layer => {
       if (layer.type !== 'video') return;
       const local = FM.layerLocalTime(layer, t);
       if (local == null) return;
       const m = FM.media.get(layer.id);
-      if (m) ps.push(seekVideo(m, local, layer.name || layer.type || layer.id));
+      if (m) ask(layer, m, local);
     });
     /* Simple 2.7 (#1122, DESIGN §12.1): a clip in a transition, outside its own window, is seeked for its picture (its handle; a held
        edge frame past the source). The paused preview reads the SAME list (FM.transitionSeeks), so the two cannot disagree. It is []
        on every project without a transition, and until Simple 2.7 ships it does not exist, so this adds nothing to any other export. */
-    if (FM.transitionSeeks) FM.transitionSeeks(scene, t).forEach(s => { const m = FM.media.get(s.layer.id); if (m) ps.push(seekVideo(m, s.local, s.layer.name || s.layer.type || s.layer.id)); });
+    if (FM.transitionSeeks) FM.transitionSeeks(scene, t).forEach(s => {
+      const m = FM.media.get(s.layer.id);
+      // #1236: a clip that is read is drawn at its stand-in's own moment, as it is from a cache
+      if (m) ask(s.layer, m, reads.has(m) ? FM.layerLocalTime(FM.transitionProxy(s.layer, FM.transitionAt(scene, t), t), t) : s.local, s.local);
+    });
+    reads.forEach((wants, m) => ps.push(takeFrames(m, wants).then(() => Promise.all(after.filter(a => a[0] === m).map(a => seekVideo(a[0], a[1], a[2]))))));
     await Promise.all(ps);
   }
 
@@ -548,9 +591,10 @@ window.FM = window.FM || {};
     if (!OAC) return null;
     /* bughunt3 #2: a clip still loading back from Home has no record yet, and the loop below would drop its sound from the whole
        file. Cancel counts only inside an export, as in the loop: the WAV / M4A path never resets the flag. `onStatus` is
-       optional (the WAV / M4A path passes a toast); run() has already waited in prepareCaches, so this is a no-op there. */
+       optional (the WAV / M4A path passes a toast); in run() this is the wait, as the sound comes before prepareCaches (#1235). */
     const back = mediaBack(scene, onStatus, () => FM._exporting && FM._exportCancel);
     if (back) await back;
+    if (FM._exporting && FM._exportCancel) return null;   // #1235: given up while it waited. The next line makes room for the whole project's sound, and a browser that could not warned of a silent file over a Cancel
     const oac = new OAC(channels, length, sampleRate);
     const soloActive = scene.layers.some(l => l.solo);   // mirror the compositor's solo gate so the exported soundtrack matches the soloed picture (#14)
     let any = false;
@@ -961,12 +1005,16 @@ window.FM = window.FM || {};
    * in buildAudioMix), so on a clip that starts with the export there is nothing to lose. */
   const AAC_FRAME = 1024;   // AAC-LC ('mp4a.40.2') codes 1024 samples a frame, by the standard
   const _primingByEncoder = new WeakMap();   // encoder constructor → { 'rate/channels': samples }; a stand-in encoder is measured afresh
+  /* #1011: an export that fails, or a probe that gives up, closes the encoder or decoder it opened: left open, a hardware one keeps its memory until
+     the tab goes. One that errored is closed already */
+  function shutCodec(c) { if (c && c.state !== 'closed') { try { c.close(); } catch (e) {} } }
   async function aacPriming(sampleRate, channels) {
     const Enc = window.AudioEncoder, Dec = window.AudioDecoder;
     if (typeof Enc !== 'function' || typeof Dec !== 'function' || typeof AudioData !== 'function') return 0;
     const key = sampleRate + '/' + channels;
     const known = _primingByEncoder.get(Enc);
     if (known && known[key] != null) return known[key];
+    let enc = null, dec = null;
     try {
       const F = AAC_FRAME, N = 12 * F, WIN = 4 * F;
       const AT = [1500, 1500 + 5 * F + 517];   // two clicks, neither on a frame boundary, further apart than WIN
@@ -975,18 +1023,18 @@ window.FM = window.FM || {};
       // (hunt HIGH, 24 Oct) both flushes below wait under the stall rule (encWait): a stall throws, and the catch at the end
       // answers 0, uncached, as any other probe that cannot measure does
       const pw = encWatch(), dw = encWatch();
-      const enc = new Enc({ output: (c, m) => { pw.out(); chunks.push(c); if (!cfg && m && m.decoderConfig) cfg = aacMeta(m, sampleRate, channels).decoderConfig; }, error: e => { err = e; pw.error = e; } });   // #215: the decoder is handed a bare ASC too (aacMeta)
+      enc = new Enc({ output: (c, m) => { pw.out(); chunks.push(c); if (!cfg && m && m.decoderConfig) cfg = aacMeta(m, sampleRate, channels).decoderConfig; }, error: e => { err = e; pw.error = e; } });   // #215: the decoder is handed a bare ASC too (aacMeta)
       enc.configure({ codec: 'mp4a.40.2', sampleRate, numberOfChannels: channels, bitrate: 160000 });
       for (let off = 0; off < N; off += F) {   // framed exactly as encodeAudio frames the mix
         const planar = new Float32Array(F * channels);
         for (let c = 0; c < channels; c++) planar.set(sig.subarray(off, off + F), c * F);
         const ad = new AudioData({ format: 'f32-planar', sampleRate, numberOfFrames: F, numberOfChannels: channels, timestamp: Math.round(off / sampleRate * 1e6), data: planar });
-        enc.encode(ad); ad.close();
+        try { enc.encode(ad); } finally { ad.close(); }
       }
       await encWait(enc, pw, { p: enc.flush(), what: 'audio probe' }); enc.close();
       if (err || !cfg || !chunks.length) return 0;
       const heard = []; let derr = null;
-      const dec = new Dec({ output: ad => { dw.out(); try { const d = new Float32Array(ad.numberOfFrames); ad.copyTo(d, { planeIndex: 0, format: 'f32-planar' }); heard.push(d); } finally { ad.close(); } }, error: e => { derr = e; dw.error = e; } });
+      dec = new Dec({ output: ad => { dw.out(); try { const d = new Float32Array(ad.numberOfFrames); ad.copyTo(d, { planeIndex: 0, format: 'f32-planar' }); heard.push(d); } finally { ad.close(); } }, error: e => { derr = e; dw.error = e; } });
       dec.configure(cfg);
       chunks.forEach(c => dec.decode(c));
       await encWait(dec, dw, { p: dec.flush(), what: 'audio probe' }); dec.close();
@@ -1002,6 +1050,7 @@ window.FM = window.FM || {};
       const k = known || {}; k[key] = lands[0]; _primingByEncoder.set(Enc, k);
       return lands[0];
     } catch (e) { if (e && e.message === 'CANCELLED') throw e; return 0; }   // #1185: a Cancel inside the probe's wait is a cancel
+    finally { shutCodec(enc); shutCodec(dec); }
   }
   /* Drops the `skip` warm-up frames, re-times what is left from 0, keeps only the frames the mix fills,
      and cuts the last one's duration to the mix's own end. The decoder description rides the first frame
@@ -1241,31 +1290,32 @@ window.FM = window.FM || {};
          rethrown after the flush, where the caller can see it. */
       error: e => { encErr = e; aw.error = e; console.error('audio encode', e); },
     });
-    enc.configure({ codec: 'mp4a.40.2', sampleRate, numberOfChannels: channels, bitrate: 160000 });
-    const chData = [];
-    for (let c = 0; c < channels; c++) {
-      chData.push(audioBuffer.numberOfChannels > c ? audioBuffer.getChannelData(c) : audioBuffer.getChannelData(0));
-    }
-    const frameSize = 1024, fed = lead + total;
+    const chData = [], frameSize = 1024, fed = lead + total;
     let ts = 0;
-    for (let off = 0; off < fed; off += frameSize) {
-      const n = Math.min(frameSize, fed - off);
-      const planar = new Float32Array(n * channels);   // starts as zeros — which is what the lead is
-      const a = Math.max(off, lead);                     // the part of this frame the mix itself fills
-      if (off + n > a) for (let c = 0; c < channels; c++) planar.set(chData[c].subarray(a - lead, off + n - lead), c * n + (a - off));
-      /* #860 (5b): BACK-PRESSURE, as the video loop has. This loop used to hand the encoder every frame of the
-         soundtrack in one synchronous pass, so an hour of sound queued 168,750 frames at once. Wait while
-         more than 32 are queued, and let a Cancel stop it here rather than after the whole encode. */
-      if (enc.encodeQueueSize > 32) await encWait(enc, aw, { done: () => enc.encodeQueueSize <= 32, what: 'audio' });   // Cancel is read in there too
-      if (encErr) throw encErr;
-      if (FM._exporting && FM._exportCancel) { try { enc.close(); } catch (e) {} throw new Error('CANCELLED'); }
-      const ad = new AudioData({ format: 'f32-planar', sampleRate, numberOfFrames: n, numberOfChannels: channels, timestamp: Math.round(ts), data: planar });
-      enc.encode(ad); ad.close();
-      ts += (n / sampleRate) * 1e6;
-    }
-    await encWait(enc, aw, { p: enc.flush(), what: 'audio' });
-    if (encErr) throw encErr;   // before close(): an encoder that errored is closed already, and close() would throw over the real error
-    enc.close();
+    try {
+      // inside the try, both of them: a refused setting or a sound without a channel throws here, and the encoder stayed open (#1011)
+      enc.configure({ codec: 'mp4a.40.2', sampleRate, numberOfChannels: channels, bitrate: 160000 });
+      for (let c = 0; c < channels; c++) {
+        chData.push(audioBuffer.numberOfChannels > c ? audioBuffer.getChannelData(c) : audioBuffer.getChannelData(0));
+      }
+      for (let off = 0; off < fed; off += frameSize) {
+        const n = Math.min(frameSize, fed - off);
+        const planar = new Float32Array(n * channels);   // starts as zeros — which is what the lead is
+        const a = Math.max(off, lead);                     // the part of this frame the mix itself fills
+        if (off + n > a) for (let c = 0; c < channels; c++) planar.set(chData[c].subarray(a - lead, off + n - lead), c * n + (a - off));
+        /* #860 (5b): BACK-PRESSURE, as the video loop has. This loop used to hand the encoder every frame of the
+           soundtrack in one synchronous pass, so an hour of sound queued 168,750 frames at once. Wait while
+           more than 32 are queued, and let a Cancel stop it here rather than after the whole encode. */
+        if (enc.encodeQueueSize > 32) await encWait(enc, aw, { done: () => enc.encodeQueueSize <= 32, what: 'audio' });   // Cancel is read in there too
+        if (encErr) throw encErr;
+        if (FM._exporting && FM._exportCancel) { try { enc.close(); } catch (e) {} throw new Error('CANCELLED'); }
+        const ad = new AudioData({ format: 'f32-planar', sampleRate, numberOfFrames: n, numberOfChannels: channels, timestamp: Math.round(ts), data: planar });
+        try { enc.encode(ad); } finally { ad.close(); }
+        ts += (n / sampleRate) * 1e6;
+      }
+      await encWait(enc, aw, { p: enc.flush(), what: 'audio' });
+      if (encErr) throw encErr;   // before close(): an encoder that errored is closed already, and close() would throw over the real error
+    } finally { shutCodec(enc); }   // #1011
     if (skip) {
       let kept = null;
       try { kept = dropPriming(got, skip, total, sampleRate); } catch (e) { console.warn('[export] could not cut the AAC warm-up out — the sound stays as the encoder made it', e); kept = null; }
@@ -1424,10 +1474,12 @@ window.FM = window.FM || {};
   const MEDIA_BACK_STALL_MS = 30000;
   let _mediaBackGaveUp = null;
   function mediaBack(scene, onStatus, cancelled) {
-    const run = (FM.storage && FM.storage.hydrateRun) ? FM.storage.hydrateRun() : null;
-    if (!run || run === _mediaBackGaveUp) return null;
+    let run = (FM.storage && FM.storage.hydrateRun) ? FM.storage.hydrateRun() : null;
+    if (run === _mediaBackGaveUp) run = null;
+    const gifs = FM.gifsBack ? FM.gifsBack(scene) : null;   // #1238: a GIF an undo has just brought back, whose frames are being made again
+    if (!run && !gifs) return null;
     return (async function () {
-      const settled = Promise.resolve(run).then(() => true, () => true);
+      const settled = Promise.all([Promise.resolve(run).then(() => true, () => true), gifs]).then(() => true);
       const seen = new Map();
       const moved = () => {
         let any = false;
@@ -1449,7 +1501,7 @@ window.FM = window.FM || {};
         if (!said && onStatus) { said = true; onStatus('Loading clips…'); }
         if (moved()) quietSince = Date.now();
         else if (Date.now() - quietSince >= MEDIA_BACK_STALL_MS) {
-          _mediaBackGaveUp = run;
+          if (run) _mediaBackGaveUp = run;
           console.warn('[export] no clip came back from the device in ' + (MEDIA_BACK_STALL_MS / 1000) + ' s — exporting with the clips that are here');
           return;
         }
@@ -1479,6 +1531,7 @@ window.FM = window.FM || {};
   function freeExportCaches(list) {
     (list || []).forEach(m => { try { FM.clearFrameCache(m); } catch (e) {} });
     releaseGifCopies();
+    dropReaders();   // #1236
   }
 
   /* #860 hunt #6 (review G5): THE GIF STEP, ONE FOR EVERY RENDER THAT GOES TO A FILE. prepareCaches (the MP4, the GIF and the PNG
@@ -1499,7 +1552,7 @@ window.FM = window.FM || {};
     const keep = new Set();
     for (const l of scene.layers) {
       if (!l || recs.indexOf(FM.media.get(l.id)) < 0) continue;
-      const local = FM.layerLocalTime(l, at);
+      const local = FM.layerLocalTime(FM.drawnLayer(scene, l, at), at);
       if (local == null) continue;   // not on screen at `at`, so the still does not draw it
       keep.add(FM.animFrameIndexAt(full, local));
     }
@@ -1511,9 +1564,9 @@ window.FM = window.FM || {};
      too, where the whole animation always fitted before F3. So a GIF any of those touch (on its layer, inside an effect container, or on a
      group above it) is decoded whole for the still, exactly as before F3, under the same total and the same ceiling. */
   const momentOn = v => v != null && (v && typeof v === 'object' ? Array.isArray(v.kf) && v.kf.some(q => q && Number(q.v) !== 0) : Number(v) !== 0);
-  function drawsOtherMoments(scene, L) {
+  function drawsOtherMoments(scene, L, notBlur) {   // notBlur (#1236): a video under a Motion Blur shows its frame of the moment in every slice
     for (let x = L, hops = 0; x && hops < 64; hops++) {
-      if (FM.layerHasMotionBlur && FM.layerHasMotionBlur(x)) return true;
+      if (!notBlur && FM.layerHasMotionBlur && FM.layerHasMotionBlur(x)) return true;
       let any = false;
       const walk = effs => (effs || []).forEach(e => {
         if (any || !e || e.enabled === false) return;
@@ -1530,20 +1583,28 @@ window.FM = window.FM || {};
     }
     return false;
   }
+  /* …or the layer that shows it through an effect (FM.seenLayers) is drawn so: every echo of a layer cut out by a clip is cut out by the clip as it was at that echo's moment. */
+  function shownOtherMoments(scene, L, notBlur, seen, been) {
+    been = been || new Set();
+    if (been.has(L)) return false;
+    been.add(L);
+    const s = seen.get(L);
+    return drawsOtherMoments(scene, L, notBlur) || !!(s && s.by.some(by => shownOtherMoments(scene, by, notBlur, seen, been)));
+  }
   const copyFrames = c => (c.kept ? c.kept.length : c.frames.length);   // the frames a copy really holds (a still's keeps only its instant's)
   async function gifCopyStep(scene, drawn, acct) {
     const thinned = acct.thinned, onStatus = acct.onStatus, cancelled = acct.cancelled || (() => false);
     const at = (typeof acct.at === 'number' && isFinite(acct.at) && FM.animFrameIndexAt && FM.layerLocalTime) ? acct.at : null;
     const gifGroups = [];
     for (const l of scene.layers) {
-      if (!l || l.visible === false || !drawn(l)) continue;
+      if (!l || !drawn(l)) continue;   // #1379: its eye may be off, and another layer's effect draw it all the same: whoever gives `drawn` has asked FM.seenLayers
       const g = FM.media.get(l.id);
       if (!g || g._released || !g.anim || !g.anim.frames || g.anim.frames.length < 2) continue;
       let grp = gifGroups.find(x => x.recs.indexOf(g) >= 0 || (g.file && FM.sameGifFile && FM.sameGifFile(x.file, g.file)));
       if (!grp) { grp = { file: g.file || null, recs: [], name: l.name || (g.file && g.file.name) || 'GIF', full: null }; gifGroups.push(grp); }
       if (grp.recs.indexOf(g) < 0) grp.recs.push(g);
     }
-    const gifTodo = [];
+    const gifTodo = [], seen = at != null ? FM.seenLayers(scene) : null;
     for (const grp of gifGroups) {
       if (cancelled()) break;
       let full = null;
@@ -1560,7 +1621,7 @@ window.FM = window.FM || {};
       grp.recs = grp.recs.filter(r => r.anim.width < full.width || r.anim.height < full.height);
       if (!grp.recs.length) continue;
       // (GIF F3) the still's frames, and what they need at full size; an export (no `at`) needs the whole animation, as before
-      const elsewhen = at != null && scene.layers.some(l => l && grp.recs.indexOf(FM.media.get(l.id)) >= 0 && drawsOtherMoments(scene, l));
+      const elsewhen = at != null && scene.layers.some(l => l && grp.recs.indexOf(FM.media.get(l.id)) >= 0 && shownOtherMoments(scene, l, false, seen));
       grp.keep = (at != null && full.starts && !elsewhen) ? stillFrames(scene, grp.recs, full, at) : null;
       grp.need = grp.keep ? full.width * full.height * 4 * grp.keep.length : full.need;
       gifTodo.push(grp);
@@ -1618,29 +1679,38 @@ window.FM = window.FM || {};
 
   async function prepareCaches(scene, fps, onStatus, span) {
     FM._exportThinned = [];   // #860 (1): never the last export's list, even when this one throws before its build loop
+    dropReaders();   // belt (#1236): every export's finally drops its own
     const back = mediaBack(scene, onStatus, () => FM._exportCancel);   // bughunt3 #2 — see mediaBack
     if (back) await back;
     const built = [];   // media whose full-res export cache we (re)built — freed after export so it doesn't sit in memory (#3)
     const mgFrames = FM.matchGradeFrameLayers ? FM.matchGradeFrameLayers(scene) : {};   // #482 15.6: clips a Match Grade measures at other moments
     /* #860 (1): ONE BYTE ACCOUNT FOR THE WHOLE EXPORT. The 1.5 GB ceiling used to be handed to every reversed / frame-blend
        clip in full, so three 1080p clips held about 4.8 GB at once. It is shared now across the DISTINCT media records still
-       to build (the two halves of a split share one record and one cache), each cache's real size is taken off what is left,
-       and a clip that gets fewer frames than its length needs is written down so the ready card can say so. */
+       to build (layers that share a record share one cache), each cache's real size is taken off what is left,
+       and a clip that gets fewer frames than what it shows needs is written down so the ready card can say so. */
     const EXPORT_BYTES = exportBytes();
     const fcBytes = fc => (fc && fc.w > 0 && fc.h > 0 && fc.count > 0) ? fc.w * fc.h * 4 * fc.count : 0;
     /* #860 (1): only a clip THIS export draws takes a share. One outside the range (a clip, the loop, the marks) or left out by
        a solo (the Export card's Hide other layers sets one) is skipped by the compositor, so it is not decoded either. A Match
-       Grade reference still is: it is read at other moments. */
+       Grade reference still is: it is read at other moments. #1379: one whose eye is off, or that is left out so, may still be drawn
+       by another layer's effect (FM.seenLayers); it went into the file from the preview's small frames. */
     const spanFrom = (span && span.from != null) ? span.from : -Infinity, spanTo = (span && span.to != null) ? span.to : Infinity;
-    const soloOn = scene.layers.some(l => l && l.solo);
-    const inExport = l => !(soloOn && !l.solo) && !(FM.groupHidden && FM.groupHidden(l)) && !(l.start >= spanTo || l.start + l.duration <= spanFrom);
+    const seen = FM.seenLayers(scene);   // #1202: with what a transition shows of them
+    const inExport = l => { const s = seen.get(l); return !!s && s.at.some(w => !(w.from >= spanTo || w.to <= spanFrom)); };
+    const playsFrames = l => (l.visible !== false || seen.has(l)) && (l.reversed || (l.frameBlend && (FM.isAnimated(l.speed) || (l.speed || 1) < 1)));   // animated speed is an object — else a ramped frame-blend clip bakes in the stutter on export
+    /* #1234: the part of a clip's file its frames are made for: what the layers of this export that read them show of it (js/frames.js). Every frame of a short
+       cut out of a long video then fits where the whole video came out at a few a second, and the cut is all that has to be decoded. */
+    const partOf = rec => FM.clipSpan(rec, scene.layers.filter(l => l.type === 'video' && FM.media.get(l.id) === rec && (mgFrames[l.id] || (playsFrames(l) && inExport(l)))));
+    /* #1236: the clips whose frames are all made before the first picture, inside this account: those drawn or measured at other moments than the one
+       being exported, by a Time Echo, a Trail with a Time offset or a Match Grade that holds or smooths, on the clip or on a layer that shows it through an
+       effect. Every other one is read as the export gets to it (readers, above seekAllVideos), takes nothing from the account and has every frame. */
+    const ahead = rec => scene.layers.some(l => FM.media.get(l.id) === rec && shownOtherMoments(scene, l, true, seen));   // not mgFrames: a grade on a layer that is not drawn measures nothing
     const pending = new Set();
     for (const l of scene.layers) {
-      if (l.type !== 'video' || l.visible === false) continue;
-      if (!(l.reversed || (l.frameBlend && (FM.isAnimated(l.speed) || (l.speed || 1) < 1)))) continue;
+      if (l.type !== 'video' || !playsFrames(l)) continue;
       if (!inExport(l) && !mgFrames[l.id]) continue;
       const r = FM.media.get(l.id);
-      if (r && r.el) pending.add(r);
+      if (r && r.el && ahead(r)) pending.add(r);
     }
     const accounted = new Set();
     let remaining = EXPORT_BYTES;
@@ -1666,7 +1736,7 @@ window.FM = window.FM || {};
     for (const layer of scene.layers) {
       if (FM._exportCancel) break;   // Cancel during the (potentially minutes-long) decode phase — was only checked in the encode loop, so Cancel did nothing here
       if (layer.type !== 'video') continue;
-      const needs = layer.visible !== false && (layer.reversed || (layer.frameBlend && (FM.isAnimated(layer.speed) || (layer.speed || 1) < 1)));   // animated speed is an object — else a ramped frame-blend clip bakes in the stutter on export
+      const needs = playsFrames(layer);
       if (needs && !inExport(layer) && !mgFrames[layer.id]) continue;   // #860 (1): never drawn here, so never decoded
       if (!needs) {
         /* #482 15.6: a Match Grade's Hold at time / Smoothing reads this clip at other moments, and the element only holds the
@@ -1682,15 +1752,15 @@ window.FM = window.FM || {};
         const mgLim = FM.frameCacheLimits ? FM.frameCacheLimits() : { maxDim: 640, maxBytes: 128 * 1024 * 1024 };
         /* (review G2) by what it HOLDS, not what it was asked for: a cache built under a share that still got every frame a full
            build would (a short clip) is kept, so a phone does not decode the reference twice for nothing. The full build's count is
-           FM.buildFrameCache's own: every frame of the clip, at most 900, at most what the per-clip budget holds at its size. */
-        const mfc = mm.frameCache;
-        const mfull = mfc ? Math.min(900, Math.max(1, Math.round((mfc.duration || 0) * (mfc.fps || fps))),
+           FM.buildFrameCache's own: every frame of what it is for (#1234), at most 900, at most what the per-clip budget holds at its size. */
+        const mfc = mm.frameCache, mpart = partOf(mm);
+        const mfull = mfc ? Math.min(900, mfc.full || Math.max(1, Math.round((mfc.duration || 0) * (mfc.fps || fps))),
           (mfc.w > 0 && mfc.h > 0) ? Math.max(1, Math.floor(mgLim.maxBytes / (mfc.w * mfc.h * 4))) : Infinity) : 0;
-        if (mfc && mfc.account && mfc.count < mfull) FM.clearFrameCache(mm);
+        if (mfc && ((mfc.account && mfc.count < mfull) || !FM.frameCacheCovers(mfc, mpart))) FM.clearFrameCache(mm);
         if (!mm.frameCache) {
           if (onStatus) onStatus('Decoding frames…');
           await FM.buildFrameCache(mm, fps, p => { if (onStatus) onStatus('Decoding frames… ' + Math.round(p * 100) + '%'); },
-            Object.assign({}, mgLim, { shouldAbort: () => FM._exportCancel }));
+            Object.assign({}, mgLim, { shouldAbort: () => FM._exportCancel }, mpart));
           if (FM._exportCancel) break;
           built.push(mm);
         }
@@ -1698,12 +1768,19 @@ window.FM = window.FM || {};
       }
       const m = FM.media.get(layer.id);
       if (!m || !m.el) continue;
-      // Export must be pixel-exact: discard a downscaled PREVIEW cache (scaled) and rebuild at full res.
-      if (m.frameCache && (m.frameCache.fps !== fps || m.frameCache.scaled)) FM.clearFrameCache(m);
+      if (!ahead(m)) {   // #1236
+        if (m._building) { try { await m._building; } catch (e) {} }   // the preview's, which has the clip until it is done
+        FM.clearFrameCache(m);   // the preview's frames are small, and their memory is the export's now
+        if (!m._exportFrames) { m._exportFrames = frameGrid(m, fps); readers.push(m); }
+        continue;
+      }
+      // Export must be pixel-exact: discard a downscaled PREVIEW cache (scaled) and rebuild at full res. #1234: …or one of another part of the file.
+      const part = partOf(m), unfit = () => m.frameCache && (m.frameCache.fps !== fps || m.frameCache.scaled || !FM.frameCacheCovers(m.frameCache, part));
+      if (unfit()) FM.clearFrameCache(m);
       // …and again AFTER any in-flight build settles. Belt and braces to the key-aware dedupe in
       // frames.js: this clear is a no-op while a preview build is still running, because frameCache
       // is only assigned when that build finishes. (See the note at buildFrameCache.)
-      if (m._building) { try { await m._building; } catch (e) {} if (m.frameCache && (m.frameCache.fps !== fps || m.frameCache.scaled)) FM.clearFrameCache(m); }
+      if (m._building) { try { await m._building; } catch (e) {} if (unfit()) FM.clearFrameCache(m); }
       // maxBytes ceiling: a monolithic full-res cache (up to 900 × ~8MB = several GB for a long 1080p/4K
       // reverse clip) OOM-killed mobile Safari. Cap total bytes → long clips lose temporal resolution
       // (frames spread across the clip via effFps) instead of crashing; resolution stays full. (#13)
@@ -1712,14 +1789,14 @@ window.FM = window.FM || {};
         let left = 0; pending.forEach(r => { if (!accounted.has(r)) left++; });
         const share = Math.max(1, Math.floor(Math.max(0, remaining) / Math.max(1, left)));   // never 0: frames.js reads 0 as no limit
         await FM.buildFrameCache(m, fps, p => { if (onStatus) onStatus('Decoding frames… ' + Math.round(p * 100) + '%'); },
-          { maxBytes: share, shouldAbort: () => FM._exportCancel });
+          Object.assign({ maxBytes: share, shouldAbort: () => FM._exportCancel }, part));
         // …and stop HERE. Without this the decode gives up but the export carries on into the audio
         // mix, the AAC probe, the muxer and the codec pick before the frame loop's first cancel check
         // finally throws — so Cancel still looked ignored for seconds after the decode had stopped.
         if (FM._exportCancel) break;
         const fc = m.frameCache;
         // a cache at or above the footage's own rate (a 60 fps export of 30 fps video) loses nothing he can see
-        if (fc && fc.count > 0 && fc.duration > 0 && fc.count < Math.round(fc.duration * fps) && (fc.effFps || fc.count / fc.duration) < Math.min(0.9 * fps, 29.5)) {
+        if (fc && fc.count > 0 && fc.duration > 0 && fc.count < (fc.full || Math.round(fc.duration * fps)) && (fc.effFps || fc.count / fc.duration) < Math.min(0.9 * fps, 29.5)) {
           thinned.push({ name: layer.name || m.name || 'clip', effFps: Math.round((fc.effFps || fc.count / fc.duration) * 10) / 10 });
         }
       }
@@ -1911,6 +1988,31 @@ window.FM = window.FM || {};
       return { copies: copies, thinned: thinned };
     },
     closeGifCopies,
+    // #1238: the copies that do not hold a frame the still at `at` shows as the scene is now: their layer was moved while they were decoded
+    stillGifMoved: (scene, copies, at) => copies.filter(c => c.anim.kept && (stillFrames(scene, c.recs, c.anim, at) || []).some(i => c.anim.kept.indexOf(i) < 0)),
+    /* #1202: THE STILL'S OWN FRAMES OF A REVERSED (or frame-blended slow) CLIP. The compositor draws such a clip from its frame cache, and
+       the one the preview holds is small (640 px on a phone) and can have fewer frames than the clip. An export decodes its own at full
+       size first (prepareCaches above); the still drew the preview's, stretched, beside layers that were sharp, and said nothing. Now it
+       asks here for the one or two frames its instant draws, at the clip's own size and at the places an export at the project's rate
+       takes them from. `layers`: the clips (js/app.js stillClipLayers). Handed back, like the GIF copies, not put on the records: the still
+       sets them for its one render and closes them on every path. A clip that could not be read is left out and drawn as before. */
+    async stillClipFrames(scene, layers, at) {
+      const fps = scene.project.fps || 30, got = new Map();   // by record: the halves of a split share one
+      const close = list => list.forEach(b => { if (b && b.close) { try { b.close(); } catch (e) {} } });
+      try {
+        for (const l of layers) {
+          const rec = FM.media.get(l.id), dur = (rec && rec.duration) || 0, q = FM.drawnLayer(scene, l, at), local = FM.layerLocalTime(q, at);
+          if (!(dur > 0) || local == null) continue;
+          const sc = got.get(rec) || frameGrid(rec, fps), p = FM.frameCachePick(sc, local, !!(l.frameBlend && slowAt(q, at)));
+          const want = [p.a, p.b].filter(i => i >= 0 && !sc.frames[i]);
+          const bmps = await FM.captureFramesAt(rec, want.map(i => i * dur / sc.count));
+          if (!bmps || bmps.some(b => !b)) { close(bmps || []); continue; }
+          want.forEach((i, z) => { sc.frames[i] = bmps[z]; });
+          got.set(rec, sc);
+        }
+      } catch (e) { got.forEach(sc => close(sc.frames)); throw e; }
+      return { recs: got, close: () => { got.forEach(sc => close(sc.frames)); got.clear(); } };
+    },
     /* suite seam (Simple 2.7): the frame path's own seek, so a test can run it without encoding */
     seekAllVideos,
     buildAudioMix,
@@ -2018,26 +2120,17 @@ window.FM = window.FM || {};
       outCanvas.width = outW; outCanvas.height = outH;
       const outCtx = outCanvas.getContext('2d');
 
-      // smooth slow-mo / reverse: build frame caches at the export fps so the output matches preview
       let exportCaches = [];
-      try { exportCaches = (await prepareCaches(scene, fps, s => opts.onProgress && opts.onProgress(0, s, true), { from: start, to: end })) || []; } catch (e) { console.warn('cache prep failed', e); }
-
       FM._exporting = true;   // tells the compositor to skip the preview-only hold-frame capture/substitution (#13,#22)
       // Hoisted out of the try so the finally can shut the recorder down before deciding what to keep.
-      let delivered = false, recorder = null, poster = null, releaseVideos = null;
+      let delivered = false, recorder = null, poster = null, releaseVideos = null, encoder = null;
       try {
-      /* CANCEL DURING "Decoding frames…" STOPS HERE (queue 916, clause 3). prepareCaches breaks out of its
-       * loop on the flag, and its own comment says that stops the export going on into "the audio mix,
-       * the AAC probe, the muxer and the codec pick" — but nothing here ever looked, so it went on into
-       * all four and only threw at the frame loop's first check. Measured: a 3-minute song, Cancel during
-       * the prepare phase, 5120 ms (desktop) of mixing and AAC-encoding a soundtrack that was about to
-       * be thrown away before the overlay came down, with Cancel looking ignored the whole time.
-       * Thrown INSIDE the try so the finally still frees the caches and bins the resume data. The same
-       * question is asked again after the two long awaits below (the mix and the AAC encode), which
-       * are the other places a Cancel tap can land and then wait. */
-      if (FM._exportCancel) throw new Error('CANCELLED');
-      // queue 690: no timeline filmstrip seeks these elements while this export is stepping them
-      releaseVideos = await holdVideoElements(scene, s => opts.onProgress && opts.onProgress(0, s, true));
+      /* ═══ #1235: THE SOUNDTRACK IS MADE FIRST, AND ITS SAMPLES ARE LET GO BEFORE A FRAME IS DECODED ═══════════════════════════
+       * The mix is 23 MB of samples a minute (230 MB for ten), and while it renders every clip's own copy stands beside it. It was
+       * made after prepareCaches, on top of up to 1.5 GB of decoded frames, and then held until the file was done: a long project
+       * with a reversed clip is where an iPhone's tab dies. So the order is sound, then frames: the mix is rendered, encoded (about
+       * 1.2 MB a minute) and dropped, and the two peaks never stand on each other. FM._exporting goes up before it, so that a
+       * Cancel, a refresh's warning and a friend's edits are answered from the first moment, through the decode as well. */
       // audio (best-effort: never let it sink the whole export)
       let mix = null;
       /* THE FIFTH SILENT LOSS, and the last one left in this file (queue 47, v11.67). The other four
@@ -2047,7 +2140,7 @@ window.FM = window.FM || {};
        * exactly this line, and a long project is precisely the export Ezra has not tried yet.
        * It cannot prevent the loss — it makes the loss say something, which is the difference between
        * an unreproducible report and a one-line answer. */
-      try { mix = await buildAudioMix(scene, start, end); }
+      try { mix = await buildAudioMix(scene, start, end, s => opts.onProgress && opts.onProgress(0, s, true)); }
       catch (e) {
         console.warn('[export] the soundtrack could not be built — exporting video only', e);
         FM._audioTrackDropped = 'mix-failed';
@@ -2092,22 +2185,7 @@ window.FM = window.FM || {};
            flag the suite and the caller key off said another. */
         } else if (FM._audioTrackDropped !== 'mix-silent') FM._audioTrackDropped = null;
       }
-
-      /* CRASH-RESUME (#47, the second half). The codec has to be picked BEFORE the muxer now, because
-       * it is part of the signature that decides whether a saved job belongs to THIS export. Nothing
-       * else about the move matters — pickVideoCodec only probes the encoder. */
-      // bughunt6 #3: `codec` was picked at the top of run(), before the decode and the mix: the same probe, made once
-      const frameDurUs = 1e6 / fps;
-      const XR = FM.exportResume;
-      let sig = null, saved = null;
-      if (XR) {
-        try {
-          sig = XR.signature({ project: P, layers: scene.layers, w: outW, h: outH, fps: fps,
-                               bitrate: bitrate, codec: codec, from: start, to: end,
-                               frames: totalFrames, audio: !!mix });
-          saved = await XR.load(sig);
-        } catch (e) { console.warn('resume lookup failed', e); sig = sig || null; saved = null; }
-      }
+      const mixed = !!mix;   // what the resume signature below says of the sound: that there was a mix, however its encode went
 
       /* ENCODE THE SOUNDTRACK BEFORE THE MUXER EXISTS — so the file can never promise a track it does
        * not have (queue 215).
@@ -2157,6 +2235,38 @@ window.FM = window.FM || {};
           audioStats = { frames: audioChunks.length, bytes: bytes, seconds: ((lastC.timestamp || 0) + (lastC.duration != null ? lastC.duration : AAC_FRAME / mix.sampleRate * 1e6)) / 1e6, peak: await decodedPeak(audioChunks) };
         }
         if (FM._exportCancel) throw new Error('CANCELLED');   // queue 916 — tapped while the soundtrack encoded
+        if (mix) mix = { sampleRate: mix.sampleRate, channels: mix.channels };   // #1235: the chunks are all that is needed of it now
+      }
+
+      // smooth slow-mo / reverse: build frame caches at the export fps so the output matches preview
+      try { exportCaches = (await prepareCaches(scene, fps, s => opts.onProgress && opts.onProgress(0, s, true), { from: start, to: end })) || []; } catch (e) { console.warn('cache prep failed', e); }
+      /* CANCEL DURING "Decoding frames…" STOPS HERE (queue 916, clause 3). prepareCaches breaks out of its
+       * loop on the flag, and its own comment says that stops the export going on into "the audio mix,
+       * the AAC probe, the muxer and the codec pick" — but nothing here ever looked, so it went on into
+       * all four and only threw at the frame loop's first check. Measured: a 3-minute song, Cancel during
+       * the prepare phase, 5120 ms (desktop) of mixing and AAC-encoding a soundtrack that was about to
+       * be thrown away before the overlay came down, with Cancel looking ignored the whole time. (The sound
+       * is made before the decode now, #1235; what follows here is the resume lookup, the muxer and the frames.)
+       * Thrown INSIDE the try so the finally still frees the caches and bins the resume data. The same
+       * question is asked after the two long awaits above (the mix and the AAC encode), which
+       * are the other places a Cancel tap can land and then wait. */
+      if (FM._exportCancel) throw new Error('CANCELLED');
+      // queue 690: no timeline filmstrip seeks these elements while this export is stepping them
+      releaseVideos = await holdVideoElements(scene, s => opts.onProgress && opts.onProgress(0, s, true));
+      /* CRASH-RESUME (#47, the second half). The codec has to be picked BEFORE the muxer now, because
+       * it is part of the signature that decides whether a saved job belongs to THIS export. Nothing
+       * else about the move matters — pickVideoCodec only probes the encoder. */
+      // bughunt6 #3: `codec` was picked at the top of run(), before the decode and the mix: the same probe, made once
+      const frameDurUs = 1e6 / fps;
+      const XR = FM.exportResume;
+      let sig = null, saved = null;
+      if (XR) {
+        try {
+          sig = XR.signature({ project: P, layers: scene.layers, w: outW, h: outH, fps: fps,
+                               bitrate: bitrate, codec: codec, from: start, to: end,
+                               frames: totalFrames, audio: mixed });
+          saved = await XR.load(sig);
+        } catch (e) { console.warn('resume lookup failed', e); sig = sig || null; saved = null; }
       }
 
       // Stream the file out to disk-backed blob storage instead of holding it whole on the JS heap.
@@ -2235,7 +2345,7 @@ window.FM = window.FM || {};
       // (hunt HIGH, 24 Oct) the encoder's watch (encWait, above): a stall names this size and the next one down
       const vw = encWatch();
       vw.size = async () => { const fits = await largestMp4Size(outW, outH, fps, bitrate); return { w: outW, h: outH, fitW: fits ? fits.w : 0, fitH: fits ? fits.h : 0, custom: custom, stalled: true }; };
-      const encoder = new VideoEncoder({
+      encoder = new VideoEncoder({
         output: (chunk, meta) => { vw.out(); muxer.addVideoChunk(chunk, meta); if (recorder) recorder.add(chunk, meta); },
         error: e => { vidErr = e; vw.error = e; console.error('video encode', e); },
       });
@@ -2290,8 +2400,7 @@ window.FM = window.FM || {};
         const frame = new VideoFrame(outCanvas, { timestamp: Math.round(f * frameDurUs), duration: Math.round(frameDurUs) });
         // `f === resumeFrom` forces the seam to be an IDR. A fresh encoder would almost certainly open
         // with one anyway, but "almost certainly" is not a thing to hang a file's decodability on.
-        encoder.encode(frame, { keyFrame: f % (fps * 2) === 0 || f === resumeFrom });
-        frame.close();
+        try { encoder.encode(frame, { keyFrame: f % (fps * 2) === 0 || f === resumeFrom }); } finally { frame.close(); }
         // back-pressure, under the stall rule: Cancel and the encoder's own error end the wait, and so does no output at all
         if (encoder.encodeQueueSize > 8) await encWait(encoder, vw, { done: () => encoder.encodeQueueSize <= 8, what: 'video' });
         if (vidErr) throw vidErr;
@@ -2307,7 +2416,7 @@ window.FM = window.FM || {};
         if (opts.onProgress) opts.onProgress((f + 1) / totalFrames, mix ? 'audio + video' : 'video');
       }
 
-      releaseGifCopies();   // (#860 hunt #6, review G2) every frame is drawn: the full-size GIF copies go now, not after the ready card has sat open
+      freeExportCaches(exportCaches); exportCaches = [];   // (#860 hunt #6, review G2) every frame is drawn: the full-size GIF copies go now, not after the ready card has sat open; and the clips' frames with them (#1236)
       await encWait(encoder, vw, { p: encoder.flush(), what: 'video' });   // a flush that never settles is a stall, not an endless Exporting…
       /* Rethrown here rather than inside the callback: a throw from the encoder's own error handler
          does not reach this async function, it becomes an unhandled rejection and the export keeps
@@ -2452,6 +2561,7 @@ window.FM = window.FM || {};
         // a heavy reversed/slow clip doesn't keep multiple GB resident and OOM mobile Safari. Preview
         // re-decodes a lightweight downscaled cache on the next scrub/play. (#3) …and the full-size GIF copies (#860 hunt #6 F3).
         freeExportCaches(exportCaches);
+        shutCodec(encoder);   // #1011: a render, a seek or an encode that threw left it open
         if (releaseVideos) releaseVideos();   // queue 690 — any strip that waited on the export is drawn now
         FM._exporting = false;
         if (FM.releaseTiltPools) FM.releaseTiltPools();   // bughunt8 #9: the export-sized tilt plates go back (compositor.js)
@@ -2520,13 +2630,12 @@ window.FM = window.FM || {};
 
       // smooth slow-mo / reverse: build frame caches at the export fps so the GIF matches preview
       let exportCaches = [];
-      try { exportCaches = (await prepareCaches(scene, fps, s => opts.onProgress && opts.onProgress(0, s, true), { from: start, to: end })) || []; } catch (e) { console.warn('cache prep failed', e); }
-
-      const memLoss = (FM._exportThinned || []).slice();   // (review G6) the clips and GIFs this export's memory kept back, read once prepareCaches is done
       const transparent = !!opts.transparent;
-      FM._exporting = true;   // skip the compositor's preview-only hold-frame capture (#13,#22)
+      FM._exporting = true;   // #1235: before the frames are decoded, as run() does: a refresh then warns, and a friend’s edits wait. Also: skip the compositor's preview-only hold-frame capture (#13,#22)
       let releaseVideos = null;
       try {
+        try { exportCaches = (await prepareCaches(scene, fps, s => opts.onProgress && opts.onProgress(0, s, true), { from: start, to: end })) || []; } catch (e) { console.warn('cache prep failed', e); }
+        const memLoss = (FM._exportThinned || []).slice();   // (review G6) the clips and GIFs this export's memory kept back, read once prepareCaches is done
         if (FM._exportCancel) throw new Error('CANCELLED');   // queue 916 — a Cancel during "Decoding frames…" stops here, not a frame later
         releaseVideos = await holdVideoElements(scene, s => opts.onProgress && opts.onProgress(0, s, true));   // queue 690
         if (transparent) FM._exportTransparent = true;   // a FLAG, not a write to the saved project (BUG-HUNT)
@@ -2564,7 +2673,7 @@ window.FM = window.FM || {};
         const blob = gif.finish();
         const name = (opts.name || 'freemotion-export') + '.gif';
         if (typeof opts.onReady === 'function') {
-          releaseGifCopies();
+          freeExportCaches(exportCaches); exportCaches = [];   // #1236: …and the clips' frames, as the video export does
           if (releaseVideos) { releaseVideos(); releaseVideos = null; }
           FM._exportTransparent = false;
           await opts.onReady({ blob, name, poster, width: outW, height: outH, fps, seconds: Math.max(0, end - start),
@@ -2622,13 +2731,12 @@ window.FM = window.FM || {};
       const outCtx = outCanvas.getContext('2d');
 
       let exportCaches = [];
-      try { exportCaches = (await prepareCaches(scene, fps, s => opts.onProgress && opts.onProgress(0, s, true), { from: start, to: end })) || []; } catch (e) { console.warn('cache prep failed', e); }
-
-      const memLoss = (FM._exportThinned || []).slice();   // (review G6) as runGif
       const transparent = !!opts.transparent;
-      FM._exporting = true;
+      FM._exporting = true;   // before the decode, as runGif
       let releaseVideos = null;
       try {
+        try { exportCaches = (await prepareCaches(scene, fps, s => opts.onProgress && opts.onProgress(0, s, true), { from: start, to: end })) || []; } catch (e) { console.warn('cache prep failed', e); }
+        const memLoss = (FM._exportThinned || []).slice();   // (review G6) as runGif
         if (FM._exportCancel) throw new Error('CANCELLED');   // queue 916 — a Cancel during "Decoding frames…" stops here, not a frame later
         releaseVideos = await holdVideoElements(scene, s => opts.onProgress && opts.onProgress(0, s, true));   // queue 690
         if (transparent) FM._exportTransparent = true;   // so exported PNGs carry alpha, without touching saved state
@@ -2661,7 +2769,7 @@ window.FM = window.FM || {};
         const zipBlob = zip.finish();
         const name = base + '_frames.zip';
         if (typeof opts.onReady === 'function') {
-          releaseGifCopies();
+          freeExportCaches(exportCaches); exportCaches = [];   // #1236: …and the clips' frames, as the video export does
           if (releaseVideos) { releaseVideos(); releaseVideos = null; }
           FM._exportTransparent = false;
           await opts.onReady({ blob: zipBlob, name, poster, width: outW, height: outH, fps, seconds: Math.max(0, end - start),

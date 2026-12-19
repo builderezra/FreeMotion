@@ -44,6 +44,9 @@ html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-body.shr-body {
 html:root[data-ui="LOOK"][data-theme] #shr-hl2.shr-low > .shr-host > .cs-body { flex: none; min-height: auto; overflow: visible; }
 /* a name is never cut: on a second line where one is not enough (the people sharing, as the block draws them once sharing starts) */
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .cs-pname { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+/* …and in the cog's Friends block (#1366): its role key wears the drawn arrow there too, and that arrow took the room a long name had. The "?" in the block's bar is there only
+   where the key has that arrow (js/collab-ui.js friendsHelpKey) */
+html:root[data-ui="LOOK"][data-theme] #cv-friends:has(> #cv-fr-bar > #cv-fr-q) .cs-pname { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 button:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
 
 /* the phone's sheet */
@@ -90,9 +93,11 @@ html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-start { display: flex; align
   background: var(--n-accent); box-shadow: none; color: var(--n-on-accent); font: 600 15px/1 var(--font-ui); letter-spacing: 0; text-transform: none; cursor: pointer;
   clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-start:disabled { opacity: .55; cursor: default; }
-html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slots { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slot { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 40px; padding: 4px; border: 1px dashed var(--n-line-strong);
-  border-radius: 9px; color: var(--n-t3); font: 600 12.5px/1.1 var(--font-ui); text-align: center; }
+/* #1382: 1fr keeps each box at least as wide as its one-line label, and nowrap keeps the label on one line, as the board draws it (at 1280 the
+   three equal minmax(0, 1fr) boxes were 97.7 px and broke Short code onto two lines); Short code's box takes its width, Link and QR share the rest */
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slots { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slot { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 4px; border: 1px dashed var(--n-line-strong);
+  border-radius: 9px; color: var(--n-t3); font: 600 12.5px/1.1 var(--font-ui); text-align: center; white-space: nowrap; }
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-ic { display: block; flex: none; width: 20px; height: 20px; }
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-slot > .shr-ic { width: 17px; height: 17px; }
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-you { display: flex; align-items: center; gap: 12px; min-height: 52px; }

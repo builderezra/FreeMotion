@@ -163,6 +163,7 @@ window.FM = window.FM || {};
     return new Promise(r => { _tickQ.push(r); _tickCh.port2.postMessage(0); });
   }
 
+  let tracking = null;   // #1379: what the next track waits for (track)
   FM.tracker = {
     isPicking() { return !!picking; },
     layerId() { return picking && picking.layer ? picking.layer.id : null; },   // queue 921 S0: for FM.cancelGesturesOn
@@ -228,9 +229,21 @@ window.FM = window.FM || {};
     /* #860 hunt #6 (review G4): the body takes a reused preview cache over (account off) while it reads it; this hands it back to the
        account when the track is over, however it ends, so a reversed clip's cache can be shared and thinned again afterwards. */
     async track(layer, seed, seedT, boxContentPx, onProgress) {
+      /* #1379: ONE AT A TIME. The editor is live while a clip is tracked, so another track can be asked for meanwhile, of the same clip too. It waits for the first: it would
+         hold a second set of frames beside that one's, or have those made anew while they are read. */
+      const before = tracking; let over = null;
+      const mine = tracking = new Promise(r => { over = r; });
+      if (before) await before;
       const m0 = layer ? FM.media.get(layer.id) : null;
       try { return await FM.tracker._trackBody(layer, seed, seedT, boxContentPx, onProgress); }
-      finally { const fc = m0 && m0.frameCache; if (fc && fc._trackTook) { fc.account = true; delete fc._trackTook; } }
+      /* #1234: …and one the track made itself, which stays with a reversed or frame-blended clip, is the preview's from here on as well: it is of the part the
+         clip showed, so FM.ensureReverseCache has to be able to put new frames in its place when the clip is pulled out past it. */
+      finally {
+        const fc = m0 && m0.frameCache; if (fc && (fc._trackTook || (fc.scaled && !fc.account))) { fc.account = true; delete fc._trackTook; }
+        if (tracking === mine) tracking = null;
+        over();
+        if (FM.makeFramesSoon) FM.makeFramesSoon();   // #1379: the other clips get back what they gave up for it
+      }
     },
     async _trackBody(layer, seed, seedT, boxContentPx, onProgress) {
       const m = FM.media.get(layer.id);
@@ -244,13 +257,30 @@ window.FM = window.FM || {};
          frame, doubling an already over-budget cache"). This floored at 96MB and ceilinged at 360MB on
          every device, ignoring `FM.frameCacheLimits()` — which exists because of the v4.70 OOM fix and
          caps a 2GB phone at 128MB. A 60s 1080x1920 clip budgeted 360MB of ImageBitmaps here. */
-      const budget = trkBudget(clipFrames);
-      await FM.buildFrameCache(m, trkFps, null, { maxDim: 440, maxBytes: budget });
-      const fc = m.frameCache; if (!fc || !fc.count) return false;
-      /* #860 hunt #6 (review F5): at 24 fps or less buildFrameCache hands back the PREVIEW's own cache, which the preview frame
-         account (FM.previewFrameShare, js/frames.js) may thin or give back while this reads it across awaits. A cache the tracker
-         is reading is the tracker's: with account off the account counts it and never touches it. */
-      if (fc.account) { fc.account = false; fc._trackTook = true; }   // track() hands it back when the track is over
+      const budget = trkBudget(clipFrames), part = FM.clipSpan(m, [layer]);   // #1234: …of the part it shows, or a cut from a long video was followed through a few frames of it
+      /* #1379: …AND OUT OF THE ONE TOTAL FOR EVERY PREVIEW FRAME (FM.previewFrameShare, js/frames.js), in its turn. They were made on top of all that the preview held: 230 MB where an
+         iPhone has room for 128, and it closes the page. What the clip has of its own goes first, unless this goes on with it. Only the making has a turn, not the matching, or a
+         Play pressed meanwhile would wait for all of it. */
+      const waits = {}, gone = () => m._released || FM.layerById(FM.scene, layer.id) !== layer;
+      FM.framesAsked.push(waits);   // he waits for it, so what is made in the background makes way (js/app.js)
+      const fc = await FM.frameTurn(async () => {
+        try {
+          if (gone()) return null;
+          const had = m.frameCache, opts = Object.assign({ maxDim: 440, shouldAbort: gone }, part);
+          if (!(had && had.fps === trkFps && had.scaled && FM.frameCacheCovers(had, part))) {
+            if (had && had.account) FM.clearFrameCache(m);
+            opts.maxBytes = FM.previewFrameShare(m, FM.frameCacheLimits(), budget);
+            if (FM.frameCachePlan(m, trkFps, opts).count < 2) return null;   // no room: another clip is being tracked. Nothing can be followed through one frame
+          }
+          await FM.buildFrameCache(m, trkFps, null, opts);
+          /* #860 hunt #6 (review F5): at 24 fps or less buildFrameCache hands back the PREVIEW's own cache, which the preview frame
+             account may thin or give back while this reads it across awaits. A cache the tracker is reading is the tracker's: with
+             account off the account counts it and never touches it. */
+          if (m.frameCache && m.frameCache.account) { m.frameCache.account = false; m.frameCache._trackTook = true; }   // track() hands it back when the track is over
+          return m.frameCache;
+        } finally { FM.framesAsked.splice(FM.framesAsked.indexOf(waits), 1); }
+      });
+      if (!fc || !fc.count) return false;
       // cache frames are stored at (fc.w × fc.h); content(media) px → cache px by this ratio
       const cw = fc.w || (m.width), ch = fc.h || (m.height);
       const rx = cw / m.width, ry = ch / m.height;
@@ -283,7 +313,7 @@ window.FM = window.FM || {};
       };
       const idxForTime = (t) => {
         const local = FM.layerLocalTime(layer, t); if (local == null) return -1;
-        let i = Math.round(local * (fc.effFps || fc.fps)); return i < 0 ? 0 : i >= fc.count ? fc.count - 1 : i;
+        const i = Math.round(FM.frameCacheAt(fc, local)); return i < 0 ? 0 : i >= fc.count ? fc.count - 1 : i;
       };
 
       // build the timeline-frame list across the clip

@@ -1020,7 +1020,7 @@ window.FM = window.FM || {};
   function paintPicks() {
     if (!root) return;
     root.querySelectorAll('[data-fxid]').forEach(paintPick);
-    const bar = root.querySelector('.fxb-commit');
+    const bar = root.querySelector(':scope > .fxb-commit');   // this browser's own: the Filters side's bar wears the same class inside the list (#1299)
     if (bar) {
       bar.classList.toggle('hidden', !_picked.length);
       const btn = bar.querySelector('.fxb-commit-go');
@@ -1221,7 +1221,7 @@ window.FM = window.FM || {};
   /* `last` (queue 690) is one more effect to land AFTER the picks, in the same commit: a preset row tapped while he has
      numbered picks — see addFromSheet. Only an object with a string id counts, because this is also bound straight to a
      click (the bar's Add), and a click event must never be read as an effect to add. */
-  function commitPicks(last) {
+  function commitPicks(last, stay) {   // STAY: added, with the browser left open (he is only going to its Filters side, #1299)
     const list = _picked.slice();
     const tail = (last && typeof last.id === 'string') ? last : null;
     /* Snapshot the previewed instances BEFORE stopPreview clears them — that is the whole point of the
@@ -1252,8 +1252,10 @@ window.FM = window.FM || {};
     // …and the preset he tapped last lands last, numbered after his picks the way it was chosen (queue 690).
     if (tail && addEffect(tail.id, tail.preset || null, true)) added++;
     } finally { if (FM.history && FM.history.unmute) FM.history.unmute(); }   // 1047: see the mute above the loop
+    if (!stay) {
     FM.fxBrowser.close();
     if (FM.inspector) { if (FM.inspector.openCategory) FM.inspector.openCategory('effects'); else FM.inspector.refresh(); }
+    }
     if (FM.refreshAll) FM.refreshAll();
     if (FM.history && FM.history.commit) FM.history.commit();
     if (FM.toast && added) FM.toast(added === 1 ? 'Added 1 effect' : 'Added ' + added + ' effects', 1500);
@@ -2555,6 +2557,75 @@ window.FM = window.FM || {};
   }
   FM._fxMes2Cat = function (key) { if (key !== undefined) { _mes2Cat = key || null; rebuild(); } return _mes2Cat; };   // suite seam
 
+  /* ═══ #1299: THE FILTERS SIDE, IN HERE (MFL2 as its boards draw it: this sheet on a phone, this panel on a computer, the switch at
+   * Filters; menus2/MFL2-dark-phone, MFL-REC-{light-phone,dark-desk,light-desk}) ═══
+   * Until now the switch's Filters shut this browser and opened the inspector's Effects card on its Filters tab: one press and the
+   * menu he was in was gone, the way back led to the layer's own stack, and the switch he had pressed had moved. Under the new look,
+   * in the Full editor, the browser stays: its list gives way to that same tab, built by the one builder (js/inspector.js
+   * filtersSection, FM.fxFilters), so a pick, the preview on his canvas, Strength, the hold to compare, the stars, the search and
+   * Add to all are the same code in both places. Visual brings the effects menu back where the switch is.
+   * - GOING TO ANOTHER SIDE ADDS WHAT IS NUMBERED (queue 389's rule: an exit never throws his picks away), as it did when it shut the
+   *   browser: the effects picked before Filters, the looks picked before Visual or Audio, the X and Esc.
+   * - The effects' preview loops the clip from its start and owns the clock (restartPreview); the looks preview on the frame he is on,
+   *   as they do in the card. So the clock goes back to where he parked it as Filters comes up, and is his while it is.
+   * - Adding into a filter's own list (opts.into) keeps the old way: a filter does not go inside a filter.
+   * With the look off, or in the Simple editor, none of this runs. The card's own Filters tab stays for its other doors (its Filters
+   * shortcut and its own switch): #1243 F9, "from the preview area… can still stay small". */
+  let _side = 'visual', _sideOnly = false;   // _sideOnly: he is going to another side, so what is added must not shut the browser
+  function fltHere() { return !!(mes2On() && sheetMode() && !_into && FM.fxFilters && FM.filters && FM.filters.all().length && liveLayer()); }
+  const fltHost = {
+    layer: liveLayer,
+    again: function () { if (_side === 'filters') rebuild(); },
+    /* something was added: out, onto the Effects card, where what was added is (commitPicks' way) */
+    done: function () { if (_sideOnly) return; FM.fxBrowser.close(); if (FM.inspector && FM.inspector.openCategory) FM.inspector.openCategory('effects'); },
+  };
+  /* the looks he has numbered, added by the bar's own Add; false with none, or with no layer left to add them to (a way out then only shuts it) */
+  function fltAdd() {
+    const go = FM.fxFilters && FM.fxFilters.picks() && liveLayer() ? scrollEl.querySelector('.flt-commit .fxb-commit-go') : null;
+    if (go) go.click();
+    return !!go;
+  }
+  /* ONE LIST OF FILTERS. The card's own tab and this side number the same filters, so as this one comes up the card goes back to its effects, beside it (M6r desk's
+     three columns; js/inspector.js keeps the other way) or under it: opened on this side by the audio menu, the browser left the card on its own list, and once the
+     browser shut that list stood there with a number and an Add that did nothing */
+  function oneList(side) { if (side === 'filters' && FM.inspector && FM.inspector.filtersOpen && FM.inspector.filtersOpen()) FM.inspector.openFxTab('visual'); }
+  function setSide(side) {
+    if (side === _side) return;
+    _sideOnly = true;
+    try { if (_side === 'filters') fltAdd(); else if (_picked.length) commitPicks(null, true); } finally { _sideOnly = false; }
+    m5Drop();
+    root.querySelectorAll('.fxb-catview').forEach(v => v.remove()); _catDepth = 0;
+    clearTimeout(_searchDebounce); searchInput.value = ''; searchInput.classList.add('hidden'); mes2Field('');
+    oneList(side);
+    if (side === 'filters') { stopAuto(); stopPreview(parkedTime()); _anchorTime = null; _anchorScene = null; }
+    else { FM.fxFilters.clear(); _anchorTime = (typeof FM.time === 'number') ? FM.time : null; _anchorScene = FM.scene; }
+    sideIs(side);
+    scrollEl.scrollTop = 0;
+    rebuild(); paintPicks();
+    if (side === 'visual') restartPreview();
+  }
+  /* open() while the menu is up already beside an open effect's settings (M6r desk's three columns): it goes to the side that was asked for as its own
+     switch does, so what he numbered on the other is added. True when there is nothing more to open */
+  function fltBeside(layer, opts) {
+    const to = layer || (FM.scene && FM.layerById(FM.scene, FM.scene.selectedId));
+    if (!_layer || !to || to.id !== _layer.id || !document.body.classList.contains('fxb-desk3') || root.classList.contains('hidden')) return false;
+    if (opts && opts.side === 'filters') { setSide('filters'); return true; }
+    if (_side === 'filters') setSide('visual');
+    return false;
+  }
+  function sideIs(side) {
+    _side = side; root.classList.toggle('fxb-flt', side === 'filters');
+    const b = root.querySelector('.fxb-top > .fxb-search-btn'); if (b) b.setAttribute('aria-label', side === 'filters' ? 'Search filters' : 'Search effects');
+  }
+  /* the list of that side; its place kept when it is drawn again (a star, a filter deleted) */
+  function fltSide(y) {
+    scrollEl.appendChild(FM.fxFilters.section(liveLayer(), fltHost));
+    scrollEl.scrollTop = y;
+  }
+  /* the time he parked the playhead at before the preview took the clock, while it belongs to this project (queue 690; close); while the preview
+     is held it is where he has the playhead now (S71f, rePark) */
+  function parkedTime() { rePark(); return (typeof _anchorTime === 'number' && _anchorScene && _anchorScene === FM.scene) ? _anchorTime : null; }
+
   /* The Visual/Audio switch that leads the browser (queue 45). Ezra: "put a toggle at the top that
    * switches from showing you either the normal effects or audio ones." The two browsers are separate
    * full-screen overlays with identical chrome, so switching = close this one, open the other at the
@@ -2569,9 +2640,11 @@ window.FM = window.FM || {};
        that the layer has no audio track. Written when there were only two sides, and never revisited
        when Filters became the third at queue 113. The inspector's own caller has always passed the key
        through, which is why this only ever misbehaved in the full-screen browser. */
-    const tg = FM.fxModeToggle(_layer, 'visual', (key) => {
+    const tg = FM.fxModeToggle(_layer, _side, (key) => {
       const layer = _layer;
-      if (key === 'visual') return;                 // already here
+      if (key === _side) return;                    // already here
+      if (key === 'visual' || (key === 'filters' && fltHere())) { setSide(key); return; }   // #1299: this browser's own other side
+      if (_side === 'filters' && FM.fxFilters.picks()) { _sideOnly = true; try { fltAdd(); } finally { _sideOnly = false; } }
       // …and switching side is an exit too: picks made here must not vanish on the way to Audio (queue 389)
       if (_picked.length) commitPicks(); else FM.fxBrowser.close();
       if (key === 'audio') { if (FM.audioFxBrowser) FM.audioFxBrowser.open(layer); return; }
@@ -2588,6 +2661,8 @@ window.FM = window.FM || {};
 
   let _featRow = null, _catDepth = 0;
   function rebuild() {
+    if (_side === 'filters' && !fltHere()) { if (FM.fxFilters) FM.fxFilters.clear(); sideIs('visual'); }   // the look went off under it, or the layer did
+    const fltY = _side === 'filters' ? scrollEl.scrollTop : 0;
     scrollEl.innerHTML = '';
     /* WHERE THE Visual/Filters/Audio TOGGLE LIVES (queue 481). Ezra, of the PC layout: "visual filter
        and audio buttons are at the top along side the search and X button to save space."
@@ -2618,6 +2693,7 @@ window.FM = window.FM || {};
         scrollEl.appendChild(tg);                 // no header to put it in — keep it above everything
       }
     }
+    if (_side === 'filters') { fltSide(fltY); return; }   // #1299
     const q = (searchInput.value || '').trim();
     mes2Field(q);   // #1255 MES2: the field's drawing and its clear button under the look (none with it off)
     if (q) { scrollEl.appendChild(buildSearchResults(q)); stopAuto(); return; }
@@ -2738,6 +2814,19 @@ window.FM = window.FM || {};
     // Suite seams: whether the sheet is up, and a way to open a category sub-view without hunting for
     // its tile in the grid.
     isOpen: function () { return !!(root && !root.classList.contains('hidden')); },
+    side: function () { return _side; },   // 'visual' or 'filters' (#1299)
+    /* #1299: the card's own Filters, or the Filters button in Colouring & Media, pressed while this menu shows the filters beside the card (M6r
+       desk's three columns, js/inspector.js fltBeside). They open no second list; the press is answered here: the list back at its top, and
+       with TYPING (a mouse's press or a key's) its search focused to type in. False when this menu is not showing them */
+    fltTop: function (typing) {
+      if (!root || root.classList.contains('hidden') || _side !== 'filters') return false;
+      scrollEl.scrollTop = 0;
+      const q = typing ? scrollEl.querySelector('.flt-q') : null;
+      if (q) q.focus({ preventScroll: true });
+      return true;
+    },
+    /* can the Filters side be shown in here for this layer? The audio browser's switch asks before it opens this one on it (#1299) */
+    hasFilters: function (layer) { return !!(layer && mes2On() && FM.fxFilters && FM.filters && FM.filters.all().length); },
     /* WHICH LAYER THIS BROWSER IS ADDING TO (queue 905). Needed by FM.deleteLayer, which already stops
        the text editor, the crop tool, the point editor, the fill drag and the tracker when the layer
        under them disappears — and did not know about this one, so the effects browser sat open over a
@@ -2779,7 +2868,7 @@ window.FM = window.FM || {};
          picture, and closing by the X is the likeliest way to have reached it.
          Discarding is still one tap away and now has exactly ONE affordance, which is the commit bar's
          **Clear** — an explicit control that says what it does, rather than three exits that quietly do it. */
-      const exitBrowser = () => { if (_picked.length) commitPicks(); else FM.fxBrowser.close(); };
+      const exitBrowser = () => { if (_side === 'filters') { if (!fltAdd()) FM.fxBrowser.close(); return; } if (_picked.length) commitPicks(); else FM.fxBrowser.close(); };   // #1299: the looks he numbered are added too
       FM._fxExitBrowser = exitBrowser;   // suite seam
       root._fxExit = exitBrowser;        // queue 809/810: how FM.fxSheetExit leaves THIS browser
       root.querySelector('.fxb-close').addEventListener('click', exitBrowser);
@@ -2809,6 +2898,12 @@ window.FM = window.FM || {};
         root.appendChild(bar);
       }
       const searchBtn = root.querySelector('.fxb-search-btn');
+      /* #1299: on the Filters side the magnifier goes to that side's own field, which is already on show; Esc in it, empty, leaves as here */
+      searchBtn.addEventListener('click', e => { if (_side !== 'filters') return; e.stopImmediatePropagation(); const f = scrollEl.querySelector('.flt-q'); if (f) f.focus(); });
+      scrollEl.addEventListener('keydown', e => {
+        if ((e.key !== 'Escape' && e.code !== 'Escape') || _side !== 'filters' || !e.target.classList || !e.target.classList.contains('flt-q') || e.target.value) return;
+        e.preventDefault(); e.stopPropagation(); exitBrowser();
+      });
       searchBtn.addEventListener('click', () => { searchInput.classList.toggle('hidden'); if (!searchInput.classList.contains('hidden')) searchInput.focus(); else { searchInput.value = ''; rebuild(); } });
       /* queue 809: Escape inside the search box was swallowed — the window handler returns early for
          an editable target, and the input itself only listened for 'input'. So it neither cleared the
@@ -2826,6 +2921,7 @@ window.FM = window.FM || {};
     open: function (layer, opts) {
       if (!root) FM.fxBrowser.init();
       if (!root) return;
+      if (fltBeside(layer, opts)) return;   // #1299
       /* S71f (#1289, the review): in the three columns the card's own + Add Effect can be pressed while this browser is up beside it. For the
          list it is adding to there is nothing to do; for another one (a filter's own) the picks stay with it, and in both the parked
          time, because the clock here is the preview's */
@@ -2846,10 +2942,15 @@ window.FM = window.FM || {};
         _anchorTime = (typeof FM.time === 'number') ? FM.time : null;   // queue 722: BEFORE restartPreview() moves the clock
         _anchorScene = FM.scene;                                          // queue 690: the parked time belongs to THIS project — see close()
       }
+      oneList(opts && opts.side);          // #1299: before the sheet, so an effect open in the card brings the three columns up in its one step
       const sheet = FM.fxSheet(root);      // the sheet (queue 277, and PC too since 303) — geometry defined once, up top
+      if (_side === 'filters' && FM.fxFilters) FM.fxFilters.clear();
+      sideIs(opts && opts.side === 'filters' && fltHere() ? 'filters' : 'visual');   // #1299: the audio browser's Filters opens it there
+      if (_side === 'filters') { _anchorTime = null; _anchorScene = null; scrollEl.scrollTop = 0; }
       root.classList.remove('hidden');
       rebuild();
       paintPicks();
+      if (_side === 'filters') return;
       if (sheet) restartPreview();     // isolate + loop the layer straight away, with an empty stack
       // one-time discoverability nudge for the hidden gesture (people who have met it elsewhere know it; new users don't)
       if (FM.toast && !localStorage.getItem('fm.fx.presetHint')) {
@@ -2873,7 +2974,8 @@ window.FM = window.FM || {};
          Beat Slam, the hit lands there"); the hit landed there and he was taken somewhere else to look at it.
          Only when the project is the one he parked it in: a scene swapped underneath the sheet keeps its own. */
       rePark();   // S71f: held, the playhead is already where he has it
-      const parked = (typeof _anchorTime === 'number' && _anchorScene && _anchorScene === FM.scene) ? _anchorTime : null;
+      const parked = parkedTime();
+      if (_side === 'filters') { sideIs('visual'); if (FM.fxFilters) FM.fxFilters.clear(); scrollEl.innerHTML = ''; }   // #1299: the next opening is on the effects, and no look is left mounted
       _picked = []; _anchorTime = null; _anchorScene = null; FM.fxSheet(root, false);
       stopPreview(parked); stopAuto();
       if (FM.fxThumbs) FM.fxThumbs.stopAll();

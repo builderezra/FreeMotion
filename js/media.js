@@ -657,7 +657,8 @@ window.FM = window.FM || {};
    * THE RULE.
    *   1. Counted: every GIF record the open scene holds (a layer whose record has decoded frames; split halves share one record and
    *      count once), every decode still running (its ask, held in gifAsks until that decode ends, so two at once cannot both take
-   *      the whole room), and the asker. fair = total / that count, never more than gifBudget().
+   *      the whole room), and the asker. fair = total / that count, never more than gifBudget(). A deleted GIF that still holds its
+   *      frames for an undo takes up room too, though no share of it (#1238).
    *   2. A new GIF may take all the room that is left (the total less what 1 holds), up to gifBudget(). The frames of a GIF already
    *      decoded are never given back or thinned (4), so holding a newcomer to fair while that room sits unused would only make it
    *      softer for nothing (the video half lends its room the same way, review F2). So one GIF alone decodes exactly as before,
@@ -668,11 +669,19 @@ window.FM = window.FM || {};
    *      1.6 GB before. That is the price of 4, and it is bounded.
    *   4. A GIF ALREADY DECODED IS NEVER RE-DECODED, THINNED OR GIVEN BACK. Nothing decodes a GIF again after its load, so frames
    *      given back would leave it frozen on its first frame for the rest of the session (the queue 690 bug this decoder fixed),
-   *      and dropping frames would change how it moves on screen. A GIF the scene no longer holds (a deleted layer whose record
-   *      lingers for undo) is neither counted nor touched: an undo brings it back moving, and the release path (FM.media.remove,
-   *      the media sweep, leaving the project: closeAnim below) frees its frames when the record itself goes.
-   * WHY IT CANNOT THRASH OR CLOSE A BITMAP IN USE. The account answers one question, once per decode, and frees nothing: it
-   * closes no bitmap, so the compositor can never draw a closed one, and it never causes a decode, so nothing can loop.
+   *      and dropping frames would change how it moves on screen. That is the rule for every GIF a layer of the scene holds.
+   *   5. #1238: ONE HE DELETED GIVES ITS FRAMES BACK WHEN ANOTHER NEEDS THE ROOM. Its record stays for an undo, and it used to keep its
+   *      frames there uncounted: on a phone every big sticker tried and deleted held up to 64 MB more, until the browser closed the
+   *      page. Now a new GIF takes the room it lacks from those first, the longest undrawn first (gifMakeRoom), so it is as sharp as
+   *      the first one was. The record and its file stay. When an undo puts the layer back, its frames are made again (FM.gifBack,
+   *      asked for by the draw and waited for by an export and a still), and until they are, its first frame stands. The release path
+   *      (FM.media.remove, the media sweep, leaving the project: closeAnim below) frees whatever the record still holds.
+   *      A record is also without a layer while the layers it is loaded for are on their way: the GIFs of a duplicated group, of a template,
+   *      of an imported project come in together after the last of them is read. So while such a load runs (FM._mediaBusy) one that was
+   *      never drawn is left alone: it is counted, and not taken for a deleted one.
+   * WHY IT CANNOT THRASH OR CLOSE A BITMAP IN USE. Only the frames of a record no layer of the scene holds are ever closed, so the
+   * compositor can never draw a closed one; and only a record a layer does hold is decoded again, so two can never take the room
+   * from each other in turn: each change of hands takes an undo or a redo of his.
    * WHY IT IS NOT THE VIDEO ACCOUNT'S TOTAL. One pool for both was weighed and left out: a preview frame cache can be thinned and
    * rebuilt (FM.requestPlay builds whatever is missing), a GIF's frames cannot (4), so in one pool the GIFs would be the part
    * that never gives back, and a reversed clip would be thinned to pay for a sticker it can never reclaim from, with the load
@@ -724,25 +733,54 @@ window.FM = window.FM || {};
     const layers = (FM.scene && FM.scene.layers) || [];
     for (const l of layers) {
       const m = (l && FM.media) ? FM.media.get(l.id) : null;
-      if (m && m !== skip && !m._released && m.anim && m.anim.width > 0 && sameGifFile(m.file, file)) return m;
+      if (m && m !== skip && !m._released && m.anim && !m.anim.gone && m.anim.width > 0 && sameGifFile(m.file, file)) return m;
     }
     return null;
   }
   FM._gifTwin = gifTwin;   // suite seam
+  // The records that hold a GIF's frames: `here`, a layer of the open scene has them; `gone`, the deleted ones an undo would need (#1238); and the bytes of every one and of every decode running
+  function gifsHeld(skip) {
+    const here = new Set(), rest = new Set(), store = FM.media ? FM.media.all() : {};
+    const ok = m => !!m && m !== skip && !m._released && !!m.anim && m.anim.frames.length > 0;
+    ((FM.scene && FM.scene.layers) || []).forEach(l => { const m = l && FM.media ? FM.media.get(l.id) : null; if (ok(m)) here.add(m); });
+    for (const id in store) { if (ok(store[id]) && !here.has(store[id]) && !FM.media.isPinned(id)) rest.add(store[id]); }
+    const gone = new Set(Array.from(rest).filter(m => !(FM._mediaBusy && !m._gifDrawnAt)));   // the others are on their way in (5)
+    let bytes = 0;
+    here.forEach(m => { bytes += animBytes(m.anim); }); rest.forEach(m => { bytes += animBytes(m.anim); });
+    gifAsks.forEach(a => { bytes += a.bytes; });
+    return { here: here, gone: gone, bytes: bytes };
+  }
   FM.gifFrameShare = function (skip) {
-    const per = gifBudget(), total = FM.gifFrameTotal();
-    const live = new Set(), layers = (FM.scene && FM.scene.layers) || [];
-    let held = 0;
-    for (const l of layers) {
-      const m = (l && FM.media) ? FM.media.get(l.id) : null;
-      if (!m || m === skip || m._released || !m.anim || live.has(m)) continue;
-      live.add(m);
-      held += animBytes(m.anim);
-    }
-    gifAsks.forEach(a => { held += a.bytes; });
-    const fair = Math.min(per, Math.floor(total / (live.size + gifAsks.size + 1)));
-    const room = total - held;
-    return Math.max(1, Math.floor(fair / 4), Math.min(per, room));
+    const per = gifBudget(), total = FM.gifFrameTotal(), g = gifsHeld(skip);
+    const fair = Math.min(per, Math.floor(total / (g.here.size + gifAsks.size + 1)));
+    return Math.max(1, Math.floor(fair / 4), Math.min(per, total - g.bytes));
+  };
+  function gifMakeRoom(bytes, skip) {   // #1238, rule 5
+    const g = gifsHeld(skip);
+    let over = g.bytes + bytes - FM.gifFrameTotal();
+    Array.from(g.gone).filter(m => m.file).sort((a, b) => (a._gifDrawnAt || 0) - (b._gifDrawnAt || 0)).forEach(m => {
+      if (over <= 0) return;
+      const a = m.anim;
+      over -= animBytes(a);
+      closeAnim(m);
+      m.anim = { frames: [], starts: a.starts, total: a.total, width: a.width, height: a.height, gone: true };   // still a picture that moves, to whoever asks
+    });
+  }
+  /* #1238: the frames of a GIF that gave them back, made again now that a layer of the scene holds it: a promise, or null when there is nothing to
+     do. One decode at a time for each record; where it fails the GIF stays its first frame, said as a load that fails says it. */
+  FM.gifBack = function (rec) {
+    if (!rec || !rec.anim || !rec.anim.gone || rec._released) return null;
+    if (rec._gifBack) return rec._gifBack;
+    if (!((FM.scene && FM.scene.layers) || []).some(l => l && FM.media.get(l.id) === rec)) return null;
+    return (rec._gifBack = decodeGifAnimation(rec.file).catch(e => { gifUnread(rec.file, e); return null; }).then(a => {
+      rec._gifBack = null; rec.anim = a;
+      if (rec._released) closeAnim(rec);
+      else if (FM.requestRender) FM.requestRender();
+    }));
+  };
+  FM.gifsBack = function (scene) {   // every one of them in `scene`, for a render that goes to a file (js/exporter.js mediaBack)
+    const asks = new Set(((scene && scene.layers) || []).map(l => FM.gifBack(l && FM.media.get(l.id))).filter(Boolean));
+    return asks.size ? Promise.all(Array.from(asks)) : null;
   };
   // By its type or its name — and, when a phone hands over neither (an empty type is common from Files), by its first bytes.
   async function looksLikeGif(file) {
@@ -833,9 +871,9 @@ window.FM = window.FM || {};
        rule): gifBudget() for a GIF alone, as before, never more, never 0. Held in gifAsks until the decode ends, so a decode that
        starts meanwhile counts this one. */
     const skip = (opts && opts.gifSkip) || null;
-    const twin = gifTwin(file, skip);
+    const twin = gifTwin(file, skip), need = W * H * 4 * n;
+    gifMakeRoom(twin ? animBytes(twin.anim) : Math.min(need, gifBudget()), skip);   // #1238
     if (twin) return await composeGifFrames(b, g, Math.min(1, twin.anim.width / W));   // (review F1) the copy matches the one it was made from
-    const need = W * H * 4 * n;
     const budget = Math.max(1, Math.floor(FM.gifFrameShare ? FM.gifFrameShare(skip) : gifBudget()));
     const ask = { bytes: Math.min(need, budget) };
     gifAsks.add(ask);
@@ -985,6 +1023,11 @@ window.FM = window.FM || {};
     (a.frames || []).forEach(f => { if (f && f.close) { try { f.close(); } catch (e) {} } });
   }
 
+  function gifUnread(file, e) {
+    console.warn('[media] the frames of ' + (file.name || 'a GIF') + ' could not be read — it will show as a still', e);
+    if (FM.toast) FM.toast('“' + (file.name || 'That GIF') + '” will play as a still. Its frames could not be read', 4200);
+  }
+
   /* Load an image file -> { kind:'image', el, width, height, url, anim? }
      `opts.still` — only the first frame is wanted (a thumbnail), so an animated GIF is not decoded. */
   FM.loadImageFile = function (file, opts) {
@@ -1001,10 +1044,7 @@ window.FM = window.FM || {};
       try {
         const anim = await decodeGifAnimation(file, opts);   // opts.gifSkip: the record a Replace is putting away (#860 #6, review F2)
         if (anim) rec.anim = anim;
-      } catch (e) {
-        console.warn('[media] the frames of ' + (file.name || 'a GIF') + ' could not be read — it will show as a still', e);
-        if (FM.toast) FM.toast('“' + (file.name || 'That GIF') + '” will play as a still. Its frames could not be read', 4200);
-      }
+      } catch (e) { gifUnread(file, e); }
       return rec;
     });
   };

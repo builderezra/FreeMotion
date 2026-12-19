@@ -60,7 +60,13 @@ const NAV_BUDGET_MS = (typeof self.FM_NAV_TIMEOUT_MS === 'number' && self.FM_NAV
  * branch caching it the first time the look asks for it; one already cached is not fetched again; and the install waits for
  * them at most NAV_BUDGET_MS (the app's own 8 s), so a network that never answers cannot hold a new worker back. A copy under
  * fonts/ that this list no longer names is a superseded one and is deleted, as pruneSuperseded does for the page's files: the
- * origin's storage is one budget, shared with his projects' media. */
+ * origin's storage is one budget, shared with his projects' media.
+ * KEPT ONLY WITH ITS KEY'S BYTES (#1340), as an effect picture is (#1253 clause 5, picAnswer below): Pages answers every ?v= with the
+ * newest bytes, and an edge of its network may answer a new address with the previous release's file for some minutes, so bytes fetched
+ * while a release goes up could be stored under a key they are not, and an asset the cache holds is answered from it for good. Bytes
+ * that are not their key's still reach the page that asked (the same typeface, another cut of it) and are not stored: the next ask
+ * fetches them again. A worker that cannot hash stores what it is given, as for the pictures. The copies already held need no pass over
+ * them: the four files have not changed since the release that added them, so no worker can have fetched others. */
 const FONTS = [
   'fonts/newsreader-italic-latin-ext.woff2?v=bb24f6648f',
   'fonts/newsreader-italic-latin.woff2?v=5dfcd10d24',
@@ -75,13 +81,21 @@ async function precacheFonts() {
     try {
       if (await c.match(u)) return;
       const res = await fetch(u);
-      if (res && res.ok) await c.put(u, res);
+      if (res && res.ok) await fontKeep(c, u, new URL(u).searchParams.get('v'), res);
     } catch (_) { /* skipped: the asset branch caches it the first time the look asks for it */ }
   }));
   let keys = [];
   try { keys = await c.keys(); } catch (_) { return; }
   const dir = new URL('fonts/', self.location.href).href;
   await Promise.all(keys.map((r) => (r.url.indexOf(dir) === 0 && !want.has(r.url) ? Promise.resolve(c.delete(r)).catch(() => {}) : null)));
+}
+
+/* Stores the font `res` at `at`, unless its bytes are not the ones its key `v` promises (#1340, above). */
+async function fontKeep(c, at, v, res) {
+  if (!/^[0-9a-f]{10}$/.test(v || '')) return;   // a key of another shape, or none, promises no bytes: the page has the font, the cache keeps nothing under it
+  const buf = await res.arrayBuffer();
+  if ((await picKeyHolds(v, buf)) === false) return;
+  await c.put(at, new Response(buf, { status: res.status, statusText: res.statusText, headers: res.headers }));
 }
 
 self.addEventListener('install', (e) => {
@@ -589,7 +603,8 @@ self.addEventListener('fetch', (e) => {
     if (hit) return hit;
     try {
       const fresh = await fetch(req);
-      if (fresh && fresh.ok) keepCacheWorkAlive(e, [c.put(req, fresh.clone())]);
+      const font = /\/fonts\//.test(url.pathname);       // kept only with its key's bytes (#1340, at FONTS)
+      if (fresh && fresh.ok) keepCacheWorkAlive(e, [font ? fontKeep(c, req, url.searchParams.get('v'), fresh.clone()) : c.put(req, fresh.clone())]);
       return fresh;
     } catch (err) {
       // Offline and never seen: nothing useful to give back, so fail honestly rather than

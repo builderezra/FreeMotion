@@ -26,10 +26,19 @@ window.FM = window.FM || {};
      next commit's own guard reports, rather than silently ending with the app's history disconnected. */
   let muteDepth = 0;
 
+  /* #1199: WHICH LAYER IS SELECTED IS NOT AN EDIT. A snapshot carries the selection, and a commit compared whole snapshots, so a
+   * different selection alone counted as a step. Undo to compare, tap another clip, touch a ruler without moving it (or press the
+   * text tick without typing): the commit that followed cut the whole redo tail, and the undone edit could never come back. With
+   * no undo before it, it left a step that the next ↶ undid with nothing to see. So a scene that differs from the step he is
+   * standing on by its selection alone IS that step: snap() hands back that step's own string, and commit() and wouldStep(), which
+   * both compare with it, agree. Nothing reads the selection back out of a snapshot (restore keeps the live one, queue 690).
+   * `selectedId` is written after the layers, and inside a name its quotes would be escaped, so the last one is always the key. */
+  const docPart = s => { const i = s.lastIndexOf(',"selectedId":'); return i < 0 ? s : s.slice(0, i); };
   function snap() {
     // jsonReplacer strips runtime '_' props — without it, transient flags (e.g. _cropEditing) rode
     // into snapshots and undo resurrected them (a restored _cropEditing:true silently hid the layer's crop)
-    return JSON.stringify({ project: FM.scene.project, layers: FM.scene.layers, selectedId: FM.scene.selectedId, selectedIds: FM.scene.selectedIds }, FM.jsonReplacer);
+    const s = JSON.stringify({ project: FM.scene.project, layers: FM.scene.layers, selectedId: FM.scene.selectedId, selectedIds: FM.scene.selectedIds }, FM.jsonReplacer);
+    return index >= 0 && docPart(stack[index]) === docPart(s) ? stack[index] : s;
   }
 
   /* ═══ UNDO KEEPS THE EFFECT HE HAS OPEN (queue 690, sixth hunt) ═══════════════════════════════════════════════
@@ -138,16 +147,14 @@ window.FM = window.FM || {};
     } finally {
       suppress = false;
     }
-    /* The stack entry we are now standing on still names the OLD selection. commit() treats a snapshot
-       identical to stack[index] as a no-op, and one that differs only by selection as a real step — so
-       without this, the first no-op commit after an undo (a panel that commits on close, a slider let go
-       where it was) would push a selection-only step and throw the whole redo tail away. Re-stamped in
-       snap()'s own key order, so it is byte-identical to what snap() would write for this state. Returned
-       rather than written here because restore() does not know the index. */
-    const sid = FM.scene.selectedId, sids = FM.scene.selectedIds;
-    if (sid === s.selectedId && JSON.stringify(sids) === JSON.stringify(s.selectedIds)) return null;
-    const o = JSON.parse(str);
-    return JSON.stringify({ project: o.project, layers: o.layers, selectedId: sid, selectedIds: sids }, FM.jsonReplacer);
+    /* THE STEP HE NOW STANDS ON IS THE SCENE AS THE REFRESH LEFT IT (#1199). The panels drawn above fill in defaults as they
+       render (Border & Shadow gives a layer its `shadow`), and the sanitisers may have put a value right. None of that is an edit of
+       his, but against the old string the first commit that changed nothing (a panel that commits on close, a slider let go where
+       it was) found it, pushed it as a step and threw the whole redo tail away. So the entry is written again from the live scene
+       whenever the two differ; a difference in the selection alone is none (snap()). Returned rather than written here because
+       restore() does not know the index. */
+    const now = snap();
+    return now === str ? null : now;
   }
 
   /* ═══ THE SCENE CHANGED UNDER THE UI — PUT THE UI BACK IN AGREEMENT WITH IT (queue 921 S0) ═════════
@@ -257,6 +264,18 @@ window.FM = window.FM || {};
        question is how many places undo can go back to. */
     _steps() { return { len: stack.length, index: index }; },
     canRedo() { return index < stack.length - 1; },
+    /* WHAT A PANEL FILLS IN WHILE IT DRAWS IS NO EDIT OF HIS (#1199, its review). Colouring gives a layer its fill mode and its grade, Outline & Shadows
+       its outline and its shadow, the first time each is drawn for it. restore() takes that into the step he stands on for the one panel that is open at
+       that moment; but after an Undo he taps another clip and opens ITS Colouring, and the next commit that changed nothing found the defaults, pushed
+       them as a step and threw the redo tail away. So the inspector says what it drew: `was` is the layer's text from before. It is changed only where
+       that very text stands in the step: a layer with an edit not committed yet stays different, and that is a step as it should be. */
+    drew(layer, was) {
+      const now = JSON.stringify(layer, FM.jsonReplacer);
+      if (now === was) return;
+      if (FM.collab && FM.collab.drew) { try { FM.collab.drew(JSON.parse(was), JSON.parse(now)); } catch (e) {} }   // a live session keeps steps of its own, and so does the undo after one
+      const at = index < 0 ? -1 : stack[index].indexOf(was);
+      if (at >= 0) stack[index] = stack[index].slice(0, at) + now + stack[index].slice(at + was.length);
+    },
     /* Simple mode (#980, Phase 1 review 6 Oct): READ-ONLY, for the editor switch's warning — how many steps ↷ holds, and
        whether a commit right now would push one (an identical snapshot pushes nothing, so it cannot cut the redo tail; a
        muted or suppressed commit returns early). Nothing in Full calls either. */

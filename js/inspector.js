@@ -1201,6 +1201,8 @@ window.FM = window.FM || {};
     return Array.isArray(holder.effects) ? holder.effects : [];
   }
   FM._sanitizeFxList = sanitizeFxList;   // read by the suite
+  // an effect this version can build, under the name it has now or one it had before (FM.fxAliases)
+  const knownFx = fx => !!fx && typeof fx === 'object' && typeof fx.type === 'string' && !!FM.fxRegistry.get((FM.fxRegistry.migrate ? FM.fxRegistry.migrate(fx) : fx).type);
 
   FM.fxClipboard = {
     _key: 'fm.fxclip',
@@ -1239,7 +1241,7 @@ window.FM = window.FM || {};
         // nothing and cannot be edited — drop those rather than land them.
         // Name-checked AND value-checked (queue 218): the registry test below only ever proved the
         // effect exists, never that its parameters were sane.
-        const usable = sanitizeFxList(list.filter(fx => fx && fx.type && FM.fxRegistry.get(fx.type)));
+        const usable = sanitizeFxList(list.filter(knownFx));
         /* A LAYER REFERENCE FROM ANOTHER PROJECT (bug hunt, 21 Aug). This clipboard lives in
          * localStorage, so it survives across projects — and the effects that point AT a layer (Luma
          * Matte, Compound Blur, Match Grade, Polar Displacement) carried that layer's id with them.
@@ -1370,6 +1372,10 @@ window.FM = window.FM || {};
       p.name = to;
       if (!this._write(arr)) return false;
       FM.presetTags.move('lp:' + oldName, 'lp:' + to);
+      /* #1113: a layer remembers the preset it came from by name, and its Update button shows only while that name exists */
+      const from = ((FM.scene && FM.scene.layers) || []).filter(l => l && l.fromPreset === oldName);
+      from.forEach(l => { l.fromPreset = to; });
+      if (from.length && FM.storage && FM.storage.markDirty) { FM.storage.markDirty(); FM.storage.save(); }
       presetsChanged();
       return true;
     },
@@ -1433,6 +1439,7 @@ window.FM = window.FM || {};
       if (FM.isAnimated(dt.opacity)) tr.opacity = shiftKf(dt.opacity, t0);
       if (dt.xDelta) tr.x = shiftKf(xyRebase(dt.xDelta, FM.evalProp(tr.x, FM.time)), t0);   // relative motion from HERE, timed from the clip's start
       if (dt.yDelta) tr.y = shiftKf(xyRebase(dt.yDelta, FM.evalProp(tr.y, FM.time)), t0);
+      if (FM.storage_sanitizeUnsafeValues) FM.storage_sanitizeUnsafeValues(layer);   // #1297: a saved look's fill, picture and gradient are asked what a file's are, before anything draws them
     },
     remove(name) { FM.presetTags.forget('lp:' + name); this._write(this.list().filter(p => p.name !== name)); },
   };
@@ -1569,14 +1576,18 @@ window.FM = window.FM || {};
   const GLIDE_STOP = 0.004;       // px/ms below which the tail is imperceptible
   FM.glideTuning = { friction: GLIDE_FRICTION, maxV: GLIDE_MAX_V, minFlick: GLIDE_MIN_FLICK, minFlickMouse: GLIDE_MIN_FLICK_MOUSE,
     window: GLIDE_WINDOW, rest: GLIDE_REST, stopAt: GLIDE_STOP };
+  FM.rulersWait = () => rulerWaits.size > 0;   // is a ruler still waiting to make its undo step? (rulerWaits, below; FM.hasPendingCommit asks)
   function attachGlide(node, applyDx, onSettle) {
     let drag = null, raf = 0;
     /* ⚠️ ONE FINGER DRIVES THE GLIDE (queue 690, real input). A second finger, a pinch or a resting thumb,
        replaced the velocity trail and the scrub jumped on release. While the first finger's capture is live
        (a real touch only: a synthetic pointer cannot be captured), every other finger is ignored. */
     const otherGlideFinger = e => !!(drag && drag.kind === 'touch' && e.pointerType === 'touch' && e.pointerId !== drag.pid && node.hasPointerCapture && node.hasPointerCapture(drag.pid));
-    const stop = () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } };
-    const settle = () => { if (onSettle) onSettle(); };
+    /* #1358: a glide in flight owes its undo step, so it stands among the rulers that wait (rulerWaits, below), as the new look's do: a switch of the
+       editor in the middle of one counts it and makes it first. It said nothing, and the step landed after the switch, on top of what ↷ had */
+    const owed = () => { if (raf) { stop(); settle(); } };
+    const stop = () => { rulerWaits.delete(owed); if (raf) { cancelAnimationFrame(raf); raf = 0; } };
+    const settle = () => { rulerWaits.delete(owed); if (onSettle) onSettle(); };
     node.addEventListener('pointerdown', e => {
       if (e._fmHand) return;   // #1290: a press the ruler's hand took (only under the look) is the hand's, and the hand glides on its own
       if (otherGlideFinger(e)) { e.preventDefault(); return; }
@@ -1621,7 +1632,7 @@ window.FM = window.FM || {};
         if (alive && Math.abs(v) > GLIDE_STOP) raf = requestAnimationFrame(step);
         else { raf = 0; settle(); }
       };
-      raf = requestAnimationFrame(step);
+      raf = requestAnimationFrame(step); rulerWaits.add(owed);
     };
     node.addEventListener('pointerup', release);
     node.addEventListener('pointercancel', e => { if (!drag || otherGlideFinger(e)) return; drag = null; settle(); });   // OS-cancelled → settle where it is, never glide
@@ -2016,7 +2027,7 @@ window.FM = window.FM || {};
       const v = (gap && /^\s*off\s*$/i.test(valBox.value)) ? 0 : parseFloat(valBox.value);
       /* #1346: an amount is typed in percent, with its sign or without it (50 and 50% are both 0.5), and a whole percent is kept as
          typed on a ruler of two-percent steps too: 25 is 25%, where the ruler's own step would make it 26% */
-      if (!isNaN(v)) { apply(v / U.k, true, p.percent ? Math.min(p.step, 1 / U.k) : 0); strip._sync(read()); } else valBox.value = shown(read());
+      if (!isNaN(v)) { apply(v / U.k, true, Math.min(p.step, p.percent ? 1 / U.k : Math.pow(10, -prec))); strip._sync(read()); } else valBox.value = shown(read());   // #1108: any other typed number is kept to the digits the box shows: Luma Key's Threshold starts at 0.25 on a ruler of 0.02, and typing that 0.25 back made it 0.26
     });
     valBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') valBox.blur(); });
     row.appendChild(strip); row.appendChild(valBox);
@@ -2133,6 +2144,7 @@ window.FM = window.FM || {};
     const gap = o.gap > 0 ? o.gap : 0, suffix = o.suffix != null ? o.suffix : (o.unit || '');
     const read = o.read;
     const shown = v => {
+      if (o.strip && o.strip._says) return o.strip._says(v);   // the row's own words for a value, where its box writes them (Off, +5 st, ×1.2)
       const r = +(v * k).toFixed(dec);
       if (gap && r === 0) return 'Off';
       const off = Math.abs(r / uStep - Math.round(r / uStep)) > 1e-6;   // a tenth between two steps shows its decimal (a whole unit, none)
@@ -2351,6 +2363,10 @@ window.FM = window.FM || {};
       } else apply(dx, 0.3, 1, 'pad');                          // a sideways trackpad swipe pushes it like a drag
       touchBurst();
     }, { passive: false });
+    /* #1306: a key stops a glide where it stands, as a press and the wheel do: the next frame took Home's value away again. No step is made for the
+       flick here, the key's own a moment later holds both: made now it would draw the panel of a value with keyframes again, and Enter's box and the
+       ruler that had the keys would be gone */
+    const halt = () => { if (gliding) { cancelAnimationFrame(raf); raf = 0; gliding = false; lit(); } };
     hit.addEventListener('keydown', e => {
       const s = e.shiftKey ? step * 10 : (e.altKey ? fine : step);
       if (!busy) { val = read(); cur = val; last = null; }
@@ -2366,7 +2382,7 @@ window.FM = window.FM || {};
         default: return;
       }
       e.preventDefault(); e.stopPropagation();   // a key the ruler used is the ruler's: the app's shortcuts (nudge, Home / End) never see it
-      write(snapTo(v, fine)); cur = val;
+      halt(); write(snapTo(v, fine)); cur = val;
       touchBurst();
     });
     o.host.appendChild(hit);
@@ -3463,7 +3479,15 @@ window.FM = window.FM || {};
    * is built around ONE effect type per tile (fx-thumbs' mountPreset takes preset.fx, a type STRING),
    * so filters need their own recipe branch there. That is its own release; a list that says what a
    * look contains is worth having in the meantime, and is more use than the picker menu it replaces. */
-  function filtersSection(layer) {
+  /* HOST (#1299): the tab drawn somewhere else than the card: the effects browser's own sheet or panel, the way MFL2's boards draw it
+     (js/fx-browser.js fltHost). { layer(): the layer as it is now; again(): draw the tab again; done(): something was added }. With
+     no host this is the card's tab, exactly as it was.
+     Its layer (a second reading): an undo puts new layers in under the browser, so there it is asked for each time, and one that has gone is
+     NONE, never the one the tab was drawn for: a filter added to that went nowhere and he was told it was added. What a look is shown on
+     is what Add adds it to. (In the card an undo draws the tab again.) */
+  function filtersSection(layer, host) {
+    const at = () => host ? host.layer() : layer;
+    const shownOn = () => host ? at() : (FM.selectedLayer ? FM.selectedLayer(FM.scene) : null);
     const s = section('Filters');
     const h4 = s.querySelector('h4'); if (h4) h4.remove();
     /* NO EXPLANATION PARAGRAPH, and no sub-line under the Empty filter row (queue 301). His words:
@@ -3484,13 +3508,15 @@ window.FM = window.FM || {};
     mkEmpty.addEventListener('click', () => {
       const box = FM.fxRegistry.makeInstance(FM.FX_CONTAINER);
       if (!box) { if (FM.toast) FM.toast('Filters aren’t available'); return; }
+      const L = at(); if (!L) return;
       box.effects = [];
-      if (!layer.effects) layer.effects = [];
-      layer.effects.forEach(e => { e._expanded = false; });
+      if (!L.effects) L.effects = [];
+      L.effects.forEach(e => { e._expanded = false; });
       box._expanded = true;
-      layer.effects.push(box);
+      L.effects.push(box);
       fxTab = 'visual';
       afterFx();
+      if (host) host.done();
     });
     /* SEARCH SHARES THE EMPTY FILTER ROW (#482 batch 4.3, layout A). Forty-odd looks in ten rows is a lot of sideways
        swiping when he already knows the word — "night", "film", "warm". It matches the name, the description and the
@@ -3612,8 +3638,8 @@ window.FM = window.FM || {};
     }
 
     const paintFilterPicks = () => {
-      const host = document.querySelector('.insp-body') || document;
-      host.querySelectorAll('.flt-tile[data-fltid]').forEach(t => {
+      const within = host ? s : (document.querySelector('.insp-body') || document);
+      within.querySelectorAll('.flt-tile[data-fltid]').forEach(t => {
         const n = _fltPicks.indexOf(t.dataset.fltid);
         let b = t.querySelector('.fxb-pick');
         if (n < 0) { if (b) b.remove(); t.classList.remove('is-picked'); return; }
@@ -3621,7 +3647,7 @@ window.FM = window.FM || {};
         b.textContent = String(n + 1);
         t.classList.add('is-picked');
       });
-      const bar = host.querySelector('.flt-commit');
+      const bar = within.querySelector('.flt-commit');
       if (bar) {
         bar.classList.toggle('hidden', !_fltPicks.length);
         fitFilterBar(bar);
@@ -3714,7 +3740,7 @@ window.FM = window.FM || {};
   }
   let _fltBarSync = null;   // the bar's own repaint (its box and its tick strip), set by the bar each time it is built
   function restartFilterPreview() {
-    const layer = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
+    const layer = shownOn();
     if (!layer) { FM._fxPreview = null; if (FM.requestRender) FM.requestRender(); return; }
     FM._fxPreview = _fltPicks.length ? { id: layer.id, list: filterPreviewStack(layer) } : null;
     if (!FM._fxPreview && FM._fxPicksBack) FM._fxPicksBack();   // S71l (#1289): beside the effects browser the stage goes back to what is picked there
@@ -3723,7 +3749,7 @@ window.FM = window.FM || {};
   FM._filterPreviewStack = filterPreviewStack;   // suite seam
 
     const applyFilter = (id, onto) => {
-      const L = onto || layer;
+      const mine = at(), L = onto || mine;
       const f = FM.filters.get(id);
       if (!f) return { ok: false, why: 'gone' };
       const box = FM.filters.makeInstance(id, L.start || 0);   // its keys start with the clip it lands on (#1210)
@@ -3732,8 +3758,8 @@ window.FM = window.FM || {};
       if (!fitted) return { ok: false, why: 'unsuited', name: f.name };
       atStrength(fitted);   // #482 4.1: it lands at the Strength it was previewed at
       if (!L.effects) L.effects = [];
-      if (L === layer) L.effects.forEach(e => { e._expanded = false; });
-      fitted._expanded = L === layer;   // open on the layer he is looking at; the others "Add to all" reaches are left as they were
+      if (L === mine) L.effects.forEach(e => { e._expanded = false; });
+      fitted._expanded = L === mine;   // open on the layer he is looking at; the others "Add to all" reaches are left as they were
       L.effects.push(fitted);
       return { ok: true, name: f.name, dropped: box.effects.length - fitted.effects.length };
     };
@@ -3803,7 +3829,7 @@ window.FM = window.FM || {};
         // Redraw the whole browser: the favourites row above has to gain or lose this filter, and the
         // twin tile in the category has to relight its star. Repainting only this one would leave the
         // other showing the opposite state.
-        afterFx();
+        if (host) host.again(); else afterFx();
       });
       row.appendChild(star);
       if (f.custom) holdToDelete(row, f);
@@ -3824,7 +3850,7 @@ window.FM = window.FM || {};
           if (FM.effectPresets && FM.effectPresets.remove) FM.effectPresets.remove(f.id);
           const i = _fltPicks.indexOf(f.id); if (i >= 0) { _fltPicks.splice(i, 1); restartFilterPreview(); }
           if (FM.toast) FM.toast('Deleted “' + f.name + '”', 1600);
-          FM.inspector.refresh();
+          if (host) host.again(); else FM.inspector.refresh();
         } }], { from: row.getBoundingClientRect(), opener: row });   // #1255 D1: under the new look it hangs from the held tile on a pointer
       };
       const stop = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
@@ -3907,7 +3933,7 @@ window.FM = window.FM || {};
     const go = el('button', 'fxb-commit-go', 'Add 1 filter');
     go.type = 'button';
     go.addEventListener('click', () => {
-      if (!_fltPicks.length) return;
+      if (!_fltPicks.length || !at()) return;
       const picks = _fltPicks.slice();
       _fltPicks = [];
       /* The previewed copies go BEFORE the real ones land, or the layer briefly carries both — the same
@@ -3925,6 +3951,7 @@ window.FM = window.FM || {};
       // Back to the stack once, at the end — not once per filter.
       fxTab = 'visual';
       afterFx();
+      if (host) host.done();
       if (FM.toast) {
         const what = added === 1 ? '1 filter' : added + ' filters';
         FM.toast(failed.length
@@ -3950,6 +3977,7 @@ window.FM = window.FM || {};
       _fltStrength = 1;
       fxTab = 'visual';
       afterFx();   // ONE commit for every clip — one undo takes the lot back off
+      if (host) host.done();
       if (FM.toast) {
         const what = picks.length === 1 ? 'the filter' : picks.length + ' filters';
         FM.toast('Added ' + what + ' to ' + landed + (landed === 1 ? ' clip' : ' clips') + (missed ? '. ' + missed + ' did not suit it' : ''), 2200);
@@ -3983,11 +4011,15 @@ window.FM = window.FM || {};
     l2.appendChild(clear); l2.appendChild(go); l2.appendChild(all);
     bar.appendChild(l1); bar.appendChild(l2);
     s.appendChild(bar);
-    if (shapeIA2rOn()) fltMfl2(s, top, browse, favs.length > 0, { strength: atStrength, restart: restartFilterPreview });   // #1255 MFL2: under the look, the Full editor's tab as its boards draw it (with this build's own Strength and preview, which the hover needs)
+    if (shapeIA2rOn()) fltMfl2(s, top, browse, favs.length > 0, { strength: atStrength, restart: restartFilterPreview, layer: shownOn });   // #1255 MFL2: under the look, the Full editor's tab as its boards draw it (with this build's own Strength and preview, which the hover needs)
     if (_fltQuery) paintSearch();   // a rebuild (a star tap) while he was searching keeps the results
     setTimeout(paintFilterPicks, 0);   // after the section is in the DOM
     return s;
   }
+
+  /* #1299: the tab for the effects browser (js/fx-browser.js setSide): the section above drawn for a HOST, how many looks are picked in
+     it, and what leaving it lets go of (the picks, their preview, the Strength and the search, as the card's own tab does) */
+  FM.fxFilters = { section: filtersSection, picks: () => _fltPicks.length, clear: () => { fltHoverEnd(); clearFilterPreview(true); } };   // a look still under a resting mouse stops being previewed at once, not at its next check
 
   /* #1255 MFL2, THE FILTERS TAB IN THE NEW LOOK (1255-PICKS.md row 165: "Section chips and one grid; Strength is a visible drag
      ruler"; his pick by his own rule for the rows he did not name; boards menus2/MFL2-dark-phone and MFL-REC-{light-phone,
@@ -4089,8 +4121,8 @@ window.FM = window.FM || {};
   /* the look a mouse is over, previewed alone (MFL2 on a computer). Only the preview moves (FM._fxPreview, the picks' own path, read
      by the compositor and never written to the project), so nothing is added and nothing is kept; the tag says what the canvas
      shows, as the hold to compare's does. Ended by leaving the tile, by a rebuild of the tab, or by the tab going away. */
-  /* LIVE is the tab's own { strength, restart } (atStrength and restartFilterPreview live inside filtersSection, which hands them
-     to fltMfl2): held only while the hover runs, so no closed tab is kept by it */
+  /* LIVE is the tab's own { strength, restart, layer } (atStrength, restartFilterPreview and shownOn live inside filtersSection, which hands
+     them to fltMfl2): held only while the hover runs, so no closed tab is kept by it */
   let _fltHover = null;   // { id, tag, iv, live } while a look is previewed by the pointer
   function fltHoverEnd() {
     const h = _fltHover;
@@ -4101,8 +4133,8 @@ window.FM = window.FM || {};
     if (h.live) h.live.restart();   // what the picks preview, or nothing
   }
   function fltHoverStart(sec, id, name, live) {
-    const layer = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
-    if (!layer || !live || !FM.filters || !FM.filters.makeInstance || !FM.fxRegistry.fitToLayer) return;
+    const layer = live ? live.layer() : null;
+    if (!layer || !FM.filters || !FM.filters.makeInstance || !FM.fxRegistry.fitToLayer) return;
     const box = FM.filters.makeInstance(id, layer.start || 0), fitted = box ? FM.fxRegistry.fitToLayer(box, layer) : null;
     if (!fitted) return;   // a look that suits nothing here previews as nothing, as Add refuses it
     if (_fltHover) { clearInterval(_fltHover.iv); if (_fltHover.tag) _fltHover.tag.remove(); }
@@ -4463,7 +4495,7 @@ window.FM = window.FM || {};
   }
 
   function audioFxRow(layer, fx, idx) {
-    const reg = FM.audioFxRegistry.get(fx.type) || { label: fx.type, params: [] };
+    const reg = (FM.audioFxRegistry && FM.audioFxRegistry.get(fx.type)) || { label: fx.type, params: [] };
     const expanded = !!fx._expanded, off = fx.enabled === false;
     const row = el('div', 'fx-row' + (off ? ' fx-off' : '') + (expanded ? ' fx-open' : ''));
     fxTapHint();
@@ -4674,7 +4706,25 @@ window.FM = window.FM || {};
      paint: the canvas kept showing a filter that was no longer picked, until something else happened to
      trigger a frame. Its sibling restartFilterPreview() has always ended with this line; this one did
      not, which is the whole difference. */
-  const clearFilterPreview = () => { _fltPicks = []; _fltStrength = 1; _fltQuery = ''; FM._fxPreview = null; FM._fxCompare = null; if (FM.requestRender) FM.requestRender(); };
+  /* #1299 (review): NOT WHILE THE ADD EFFECT MENU SHOWS ITS FILTERS. On a computer the menu stands beside this card (M6r desk's three columns) and the
+     picks numbered there are the menu's: going about the card (its way back, its Audio, another section) emptied them under it, so the numbers and
+     the Add bar stayed up over nothing, and every way out of the menu threw his filters away. The menu adds or drops them as it goes
+     (js/fx-browser.js setSide, close: FM.fxFilters.clear, which asks with `force`). */
+  const fltInMenu = () => !!(FM.fxBrowser && FM.fxBrowser.side && FM.fxBrowser.isOpen() && FM.fxBrowser.side() === 'filters');
+  const clearFilterPreview = force => { if (force !== true && fltInMenu()) return; _fltPicks = []; _fltStrength = 1; _fltQuery = ''; FM._fxPreview = null; FM._fxCompare = null; if (FM.requestRender) FM.requestRender(); };
+  /* …and no second list of the same filters beside the menu's, by whichever door: the card's own switch, or the Filters button in Colouring & Media.
+     #1299, the design check of 81b98eb79: the press is ANSWERED WHERE THE FILTERS ARE. It used to change nothing on the screen, and a press that
+     does nothing is a bug report of its own (#1385, his batch 4: 17 and 20). Now the menu's list goes back to its top, and for a mouse or a key
+     its search takes the typing (js/fx-browser.js fltTop); a finger's press only scrolls it, as the field would raise the keyboard over the list. */
+  let _pressBy = '';   // how the last press came: 'mouse', 'touch' or 'pen' from its pointer going down, 'key' from a key going down
+  window.addEventListener('pointerdown', e => { _pressBy = e.pointerType || ''; }, { capture: true, passive: true });
+  window.addEventListener('keydown', () => { _pressBy = 'key'; }, true);
+  const fltBeside = () => {
+    if (!fltInMenu()) return false;
+    if (FM.toast) FM.toast('Filters are open in the Add Effect menu, beside this', 1800);
+    if (FM.fxBrowser.fltTop) FM.fxBrowser.fltTop(_pressBy === 'mouse' || _pressBy === 'key');
+    return true;
+  };
   /* #482 batch 4 (layout A, decided 11 Oct): the Strength the picks preview at and land with (4.1), and what is typed in
      Search filters (4.3). Module state beside the picks, for the same reason: a star tap rebuilds the panel, and the
      strength he set or the word he typed must survive that. Both go back to their start with the picks. */
@@ -5141,7 +5191,7 @@ window.FM = window.FM || {};
       mask.path = { kf: [{ t: t, v: clonePts(pts), e: 'linear' }] };
       return;
     }
-    const hit = p.kf.find(k => Math.abs(k.t - t) < 1e-3);
+    const hit = p.kf.find(k => Math.abs(k.t - t) < FM._halfFrame());   // #1197: the tolerance its own diamond is drawn with, so a lit one removes its key and never adds a twin 2 ms away
     if (hit) { p.kf = p.kf.filter(k => k !== hit); if (!p.kf.length) mask.path = clonePts(hit.v); return; }
     const pts = FM.evalMaskPath ? FM.evalMaskPath(mask, t) : clonePts(p.kf[0] && p.kf[0].v);
     p.kf.push({ t: t, v: clonePts(pts), e: 'linear' }); p.kf.sort((a, b) => a.t - b.t);
@@ -5455,7 +5505,9 @@ window.FM = window.FM || {};
     }
     if (cats.effects) {
       const fx = clone(src.effects) || [];
-      target.effects = (FM.fxRegistry && FM.fxRegistry.supportsLayer) ? fx.filter(f => FM.fxRegistry.supportsLayer(f.type, target)) : fx;
+      /* #1108: fitted, not only asked about by type: a filter keeps the effects inside it that suit THIS layer, as the effect Paste button
+         does (a text-only effect inside a copied filter landed on a shape, where it can never run) */
+      target.effects = (FM.fxRegistry && FM.fxRegistry.fitToLayer) ? fx.map(f => FM.fxRegistry.fitToLayer(f, target)).filter(Boolean) : fx;
     }
   }
 
@@ -5512,7 +5564,7 @@ window.FM = window.FM || {};
       case 'effects': {
         const fx = (src.effects || []);
         if (!fx.length) return 'The copied layer has no effects, so pasting this would only delete the ones here';
-        if (FM.fxRegistry && FM.fxRegistry.supportsLayer && !fx.some(f => FM.fxRegistry.supportsLayer(f.type, target))) {
+        if (FM.fxRegistry && FM.fxRegistry.fitToLayer && !fx.some(f => FM.fxRegistry.fitToLayer(f, target))) {
           return 'None of the copied effects work on this kind of layer';
         }
         return null;
@@ -6430,8 +6482,28 @@ window.FM = window.FM || {};
   // A shape's solid colour lives on layer.fill; text's on layer.color — one accessor for both.
   // Keyframe-aware: get evaluates at the playhead; set upserts a keyframe when the prop is animated.
   function fillColorKey(layer) { return layer.type === 'text' ? 'color' : 'fill'; }
-  function fillColorGet(layer) { return FM.evalProp(layer[fillColorKey(layer)], FM.time) || (layer.type === 'text' ? '#ffffff' : '#3a7bd5'); }
+  function fillColorGet(layer) {
+    const v = FM.evalProp(layer[fillColorKey(layer)], FM.time);
+    /* #1297: every swatch writes this into its style, so only a plain colour leaves here, whatever way the layer came in */
+    if (v && (!FM.storage || !FM.storage._safePaint || FM.storage._safePaint(v))) return v;
+    return layer.type === 'text' ? '#ffffff' : '#3a7bd5';
+  }
   function fillColorSet(layer, v) { FM.setProp(layer, fillColorKey(layer), v, FM.time); }
+  /* #1297: A GRADIENT KEEPS ITS COLOURS IN THE PLAIN SPELLINGS ONLY (js/storage.js safeColor), a fill in any the browser knows. One spelled another
+     way (oklch, color-mix: a file may bring it) was copied into the gradient as it stood, and the next undo or reload put the app's blue in its
+     place. So a gradient starts with the colour he SEES, as the six digits its swatch and its box read: an rgb() or a name there showed as black. How
+     see-through it was is the fill's own opacity to say. */
+  function gradientStart(layer) {
+    const v = fillColorGet(layer);
+    if (typeof v !== 'string' || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v)) return v;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.fillStyle = layer.type === 'text' ? '#ffffff' : '#3a7bd5';
+    cx.fillStyle = v;   // one the browser cannot read leaves the line above
+    cx.fillRect(0, 0, 1, 1);
+    const d = cx.getImageData(0, 0, 1, 1).data;
+    return '#' + [d[0], d[1], d[2]].map(n => ('0' + n.toString(16)).slice(-2)).join('');
+  }
   // Exposed so the text-edit overlay (text-edit.js) can drive the text fill through the same
   // keyframe-aware accessors instead of clobbering an animated colour.
   FM._fillGet = fillColorGet; FM._fillSet = fillColorSet;
@@ -6528,7 +6600,7 @@ window.FM = window.FM || {};
       b.innerHTML = FILL_ICO[m[0]]; b.title = m[1];
       b.addEventListener('click', () => {
         layer.fillMode = m[0];
-        if (m[0] === 'gradient') { if (!layer.fillGradient) layer.fillGradient = { enabled: true, type: 'linear', angle: 90, c0: fillColorGet(layer), c1: '#0a0c10' }; layer.fillGradient.enabled = true; }
+        if (m[0] === 'gradient') { if (!layer.fillGradient) layer.fillGradient = { enabled: true, type: 'linear', angle: 90, c0: gradientStart(layer), c1: '#0a0c10' }; layer.fillGradient.enabled = true; }
         else if (layer.fillGradient) layer.fillGradient.enabled = false;   // keep legacy renderers in sync with the tab
         FM.requestRender(); FM.inspector.refresh(); commitH();
       });
@@ -6552,7 +6624,7 @@ window.FM = window.FM || {};
       const kfBtn = el('button', 'fill-kf');
       const paintKf = () => {
         const p = layer[ckey], anim = FM.isAnimated(p);
-        const at = anim && p.kf.some(k => Math.abs(k.t - FM.time) < 1e-3);
+        const at = anim && FM.hasKeyframeAt(p, FM.time);   // #1197: the rule the tap itself uses (half a frame). At 1 ms a key off the frame grid read ◇ add one here, and the tap deleted it
         kfBtn.textContent = at ? '◆' : '◇';
         keyframeName(kfBtn, 'Color', () => layer[ckey]);
         kfBtn.classList.toggle('on', !!anim);
@@ -6578,11 +6650,13 @@ window.FM = window.FM || {};
       return;
     }
     if (mode === 'gradient') {
-      if (!layer.fillGradient) layer.fillGradient = { enabled: true, type: 'linear', angle: 90, c0: fillColorGet(layer), c1: '#0a0c10' };
+      if (!layer.fillGradient) layer.fillGradient = { enabled: true, type: 'linear', angle: 90, c0: gradientStart(layer), c1: '#0a0c10' };
       const g = layer.fillGradient; g.enabled = true;
       const prev = el('div', 'grad-preview');
       const paintPrev = () => {
-        const c0 = g.c0 || '#ffffff', c1 = g.c1 || '#000000', a = g.angle || 0;
+        /* #1297: written into a style, so what is no plain colour, or no number, stays out of it: the rule the gradient was let in by, asked again here */
+        const plain = (v, d) => (typeof v === 'string' && (!FM.storage || !FM.storage._safeColor || FM.storage._safeColor(v)) ? v : d);
+        const c0 = plain(g.c0, '#ffffff'), c1 = plain(g.c1, '#000000'), a = isFinite(+g.angle) ? +g.angle : 0;
         prev.style.background = g.type === 'radial' ? ('radial-gradient(circle at 50% 50%, ' + c0 + ', ' + c1 + ')')
           : g.type === 'angular' ? ('conic-gradient(from ' + a + 'deg at 50% 50%, ' + c0 + ', ' + c1 + ', ' + c0 + ')')
             : ('linear-gradient(' + (a + 90) + 'deg, ' + c0 + ', ' + c1 + ')');
@@ -6620,7 +6694,9 @@ window.FM = window.FM || {};
       return;
     }
     if (mode === 'media') {
-      if (layer.fillImage) { const prev = el('div', 'fill-media-prev'); prev.style.backgroundImage = 'url(' + layer.fillImage + ')'; body.appendChild(prev); }
+      /* #1297, the second half (the first is storage.js safeFillImage, at every door a layer comes in by): the picture goes into the CSS
+         url() only as the app makes it, and quoted, so a value no door saw still cannot close the url() and open a remote one after it */
+      if (FM.storage._safeFillImage && FM.storage._safeFillImage(layer.fillImage)) { const prev = el('div', 'fill-media-prev'); prev.style.backgroundImage = 'url("' + layer.fillImage + '")'; body.appendChild(prev); }
       const pick = el('button', 'btn fill-media-pick', layer.fillImage ? 'Replace image' : 'Select image');
       pick.addEventListener('click', () => pickFillImage(layer));
       body.appendChild(pick);
@@ -6963,6 +7039,38 @@ window.FM = window.FM || {};
     box._refresh = refresh; return box;
   }
 
+  /* #1306, ONE FEEL (PICKS row 162's hand, as #1290 gave every tickStrip ruler here): under the new look the strip under a size box
+     (Move & Transform's Size and Skew, the Width and Height of a photo's or a video's Customise Shape) is the tape every other ruler
+     is: tickStrip with rulerV2Strip's hand. It is pushed LEFT to raise, it stands where its number is, and it holds, glides, turns with
+     the wheel, takes the keyboard and types in the box over it (a double-click, a second quick tap on a phone). mtScrub's band, below,
+     has no place of its own and is pushed RIGHT to raise; with the look off it is what these pages keep, to the element.
+     `t` is the tape's own side of it, in the unit one of its notches stands for (1 % of a size, 1° of a skew, a pixel of a crop):
+       per     how many of them the value mtScrub reads is worth (100 for a scale, where 1 is 100 %)
+       fine    the slow drag's grid: the smallest change the boxes over it show, so it never rests between two numbers they can tell apart
+       q       units to a 7 px notch, where tickQuantum would coarsen them (a size has no greatest, so its tape is long)
+       dflt    where a slow drag holds; label, unit: what a screen reader says; box(): the number box it types in
+     A setter with no greatest of its own gets a tape to MT_TAPE_TOP, or to the value it holds where that is more. */
+  const MT_TAPE_TOP = 100000;
+  function mtTape(getVal, setVal, onChange, lim, t) {
+    const per = t.per || 1, now = () => { const v = Math.round(getVal() * per * 1e6) / 1e6; return isFinite(v) ? v : 0; };
+    const strip = tickStrip({
+      min: lim.min * per, max: Math.max(lim.max != null ? lim.max * per : MT_TAPE_TOP, now()), step: 1, unit: t.unit, dflt: t.dflt, q: t.q || 0,
+      read: now, apply: v => { setVal(v / per); if (onChange) onChange(); }, release: () => { commitH(); if (onChange) onChange(); }
+    });
+    rulerV2Strip(strip, null, {
+      label: t.label, fine: t.fine,
+      type: () => { const b = t.box && t.box(), n = b && b.querySelector('.mt-vbox-val'); if (n) n.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); }
+    });
+    const host = el('div', 'mt-tape'); host.appendChild(strip);
+    /* the value changed elsewhere (typed, the canvas's handles, the playhead on a keyframed one): the tape goes to it, as its box does.
+       One that already says this number is left alone, as a box is (#768 H5): the page's refresh runs on every move of the playhead */
+    host._refresh = () => { const v = now(), V = strip._v2; if (V && V.hit.getAttribute('aria-valuenow') === String(v)) return; strip._sync(v); if (V) V.again(); };
+    return host;
+  }
+  /* a size's slow grid, in percent: a tenth of a pixel of the side SIDE px long, which is what its box shows, as one part of a whole
+     percent, so a whole percent (and 100 % itself) is always one of its places */
+  const mtTapeTenth = side => 1 / Math.max(1, Math.floor(side / 10));
+
   // A horizontal tick-strip you drag to scrub a value.
   // The ruler TRAVELS under the fixed centre line, and a flick keeps gliding and eases to a stop, the
   // same way the timeline does (Ezra: "stiff and don't actually show any movement… should glide
@@ -6971,7 +7079,8 @@ window.FM = window.FM || {};
   // and a big change meant many short drags because a fast one was worth no more than a slow one.
   // `lim` are the setter's OWN limits, restated so the gesture stops accumulating where the value
   // stops moving. Without them a drag far past an end banks travel that has to be un-dragged first.
-  function mtScrub(getVal, setVal, scrub, onChange, lim) {
+  function mtScrub(getVal, setVal, scrub, onChange, lim, tape) {
+    if (tape && frameLook()) return mtTape(getVal, setVal, onChange, lim, tape);   // #1306
     const strip = el('div', 'mt-scrub'); strip.appendChild(el('div', 'mt-scrub-ticks')); strip.appendChild(el('div', 'mt-scrub-mid'));
     let drag = null, offset = 0;
     // Both background layers (coarse + fine ruling) scroll together. Only the X longhand is set, so
@@ -7117,8 +7226,8 @@ window.FM = window.FM || {};
     // center — Width / Height crop boxes (source px)
     const cur = () => FM.cropOf(layer, FM.time);
     const getW = () => Math.round(cur().w), getH = () => Math.round(cur().h);
-    let boxW, boxH, keptSync = null;   // keptSync: #1286's kept area on the whole-clip preview, moved as Width and Height scrub
-    const syncAll = () => { if (boxW) boxW._refresh(); if (boxH) boxH._refresh(); if (keptSync) keptSync(); FM.requestRender(); if (FM.canvasEdit) FM.canvasEdit.update(); };
+    let boxW, boxH, keptSync = null, tapeSync = null;   // keptSync: #1286's kept area on the whole-clip preview, moved as Width and Height scrub; tapeSync: #1306's tapes
+    const syncAll = () => { if (boxW) boxW._refresh(); if (boxH) boxH._refresh(); if (tapeSync) tapeSync(); if (keptSync) keptSync(); FM.requestRender(); if (FM.canvasEdit) FM.canvasEdit.update(); };
     /* The locked ratio is captured ONCE and held for the whole drag. It used to be re-derived from the
      * CURRENT crop on every call — `c.h / c.w` — while the same call wrote back an integer-rounded
      * height, so each step's rounding became the next step's ratio and the error compounded across
@@ -7171,13 +7280,15 @@ window.FM = window.FM || {};
      * constant px-per-finger-px would crawl on a 4K frame and bolt on a small one. */
     const control = el('div', 'mt-control');
     const rateW = Math.max(0.25, MW / 1400), rateH = Math.max(0.25, MH / 1400);
+    const tapeW = { label: _szLock ? 'Width and height together' : 'Width', unit: 'px', fine: 1, box: () => boxW }, tapeH = { label: 'Height', unit: 'px', fine: 1, box: () => boxH };   // #1306
     if (_szLock) {
-      control.appendChild(mtScrub(getW, v => resizeCrop('w', v), rateW, syncAll, { min: 1, max: MW }));
+      control.appendChild(mtScrub(getW, v => resizeCrop('w', v), rateW, syncAll, { min: 1, max: MW }, tapeW));
     } else {
       control.classList.add('mt-control-dual');
-      control.appendChild(mtScrub(getW, v => resizeCrop('w', v), rateW, syncAll, { min: 1, max: MW }));
-      control.appendChild(mtScrub(getH, v => resizeCrop('h', v), rateH, syncAll, { min: 1, max: MH }));
+      control.appendChild(mtScrub(getW, v => resizeCrop('w', v), rateW, syncAll, { min: 1, max: MW }, tapeW));
+      control.appendChild(mtScrub(getH, v => resizeCrop('h', v), rateH, syncAll, { min: 1, max: MH }, tapeH));
     }
+    tapeSync = () => control.querySelectorAll(':scope > .mt-tape').forEach(t => t._refresh());
     center.appendChild(control);
 
     // Free crop (not in [the reference app]) — drag a box right on the playback area, iPhone-style.
@@ -7226,7 +7337,7 @@ window.FM = window.FM || {};
        page then keeps the crop the tool opened on, and Done or Cancel rebuilds it. updateReadout (js/app.js) calls the hook on every
        time change, by a step, a scrub or a played frame, for a video and a picture alike (a picture clip never has a 'seeked' to wait
        for), as Move & Transform and Volume have theirs called. No-op once this page is gone. */
-    const follow = () => { if (layer._cropEditing) return; boxW._refresh(); boxH._refresh(); if (keptSync) keptSync(); };
+    const follow = () => { if (layer._cropEditing) return; boxW._refresh(); boxH._refresh(); if (tapeSync) tapeSync(); if (keptSync) keptSync(); };
     FM.inspector.syncTransform = () => { if (document.contains(panel)) follow(); };
     /* #1286, IK2r DESK (board inspector3/IK2r-dark-desk .dsrc): on a computer under the new look the page opens with the WHOLE clip,
        its frame at the playhead uncropped, and the kept area on it: outlined in white, the rest dimmed, as the board draws it. Nothing
@@ -7300,7 +7411,7 @@ window.FM = window.FM || {};
       return;
     }
     if (!Array.isArray(p.kf)) return;
-    const hit = p.kf.find(k => Math.abs(k.t - t) < 1e-3);
+    const hit = p.kf.find(k => Math.abs(k.t - t) < FM._halfFrame());   // #1197, as the mask path's
     if (hit) { p.kf = p.kf.filter(k => k !== hit); if (!p.kf.length) layer.subs = cloneSubs(hit.v); return; }
     p.kf.push({ t: t, v: cur, e: 'linear' }); p.kf.sort((a, b) => a.t - b.t);
   }
@@ -7680,7 +7791,7 @@ window.FM = window.FM || {};
       // live in three unconnected places. One line here connects them at the moment Z is in hand.
       }
     } else if (mode === 'rotate') {
-      const brot = mtVBox('Rotation', () => mtEval(layer, 'rotation'), v => mtSet(layer, 'rotation', v), { dp: 0, unit: '°', scrub: 0.5, kfKey: 'rotation', layer: layer });
+      const brot = mtVBox('Rotation', () => mtEval(layer, 'rotation'), v => mtSet(layer, 'rotation', v), { dp: 0, unit: '°', scrub: 0.5, kfKey: 'rotation', layer: layer, onScrub: () => { if (frameLook()) place(); } });   // #1306: the dial turns with its number, as a tape goes with its own; the look off is today's
       // Snap near-zero tilt to EXACT 0 — a scrubbed-back residual (±1e-6°) is invisible but flips the
       // renderer onto the full plate+quad 3D path and breaks the touched-then-reverted diff-free case.
       const snap0 = v => (Math.abs(v) < 0.01 ? 0 : v);
@@ -7747,14 +7858,16 @@ window.FM = window.FM || {};
       // writes: linked, both Width and Height drive the uniform `scale`, so both diamonds key `scale`
       // (clicking either is the same keyframe — correct, there is only one channel). Unlinked, Width
       // owns scaleX and Height owns scaleY, so they become independent tracks like X and Y.
-      const bw = mtVBox('Width', () => sz.w * effX(), setW, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleX', layer: layer, onScrub: () => { if (FM.canvasEdit) FM.canvasEdit.update(); } });
-      const bh = mtVBox('Height', () => sz.h * effY(), setH, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleY', layer: layer, onScrub: () => { if (FM.canvasEdit) FM.canvasEdit.update(); } });
+      const along = () => { refreshAllBoxes(); if (FM.canvasEdit) FM.canvasEdit.update(); };   // #1306 (review): a number scrubbed, or stepped with the arrow keys, takes its tape along
+      const bw = mtVBox('Width', () => sz.w * effX(), setW, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleX', layer: layer, onScrub: along });
+      const bh = mtVBox('Height', () => sz.h * effY(), setH, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleY', layer: layer, onScrub: along });
       const linkBtn = el('button', 'mt-link' + (link ? ' on' : '')); linkBtn.innerHTML = frameLinkIcon(link, MT_ICONS.link); linkBtn.title = link ? 'Aspect ratio linked' : 'Aspect ratio unlinked';
       linkBtn.addEventListener('click', () => { FM._mtLink = !link; FM.inspector.refresh(); });
       refreshables.push(bw, bh); values.append(bw, linkBtn, bh);
       if (link) {
         // linked: ONE strip driving the uniform scale, as before (0.004/px — was 0.01, i.e. 2.5x finer)
-        control.appendChild(mtScrub(() => mtEval(layer, 'scale'), v => mtSet(layer, 'scale', Math.max(0.01, v)), 0.004, () => { refreshAllBoxes(); if (FM.canvasEdit) FM.canvasEdit.update(); }, { min: 0.01 }));
+        control.appendChild(mtScrub(() => mtEval(layer, 'scale'), v => mtSet(layer, 'scale', Math.max(0.01, v)), 0.004, () => { refreshAllBoxes(); if (FM.canvasEdit) FM.canvasEdit.update(); }, { min: 0.01 },
+          { label: 'Width and height together', per: 100, unit: '%', q: 1, dflt: 100, fine: mtTapeTenth(Math.max(sz.w, sz.h)), box: () => bw }));
       } else {
         // UNLINKED: a SECOND strip appears below the first, and the two drive width and height
         // separately (Ezra: "in [the reference app] it opens up a second slider below the first one and the
@@ -7765,9 +7878,9 @@ window.FM = window.FM || {};
         control.classList.add('mt-control-dual');
         const base = () => Math.max(1e-4, mtEval(layer, 'scale'));
         control.appendChild(mtScrub(effX, v => mtSet(layer, 'scaleX', Math.max(0.01, v) / base()), 0.004,
-          () => { bw._refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); }, { min: 0.01 }));
+          () => { bw._refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); }, { min: 0.01 }, { label: 'Width', per: 100, unit: '%', q: 1, dflt: 100, fine: mtTapeTenth(sz.w), box: () => bw }));
         control.appendChild(mtScrub(effY, v => mtSet(layer, 'scaleY', Math.max(0.01, v) / base()), 0.004,
-          () => { bh._refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); }, { min: 0.01 }));
+          () => { bh._refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); }, { min: 0.01 }, { label: 'Height', per: 100, unit: '%', q: 1, dflt: 100, fine: mtTapeTenth(sz.h), box: () => bh }));
       }
     } else if (mode === 'anchor') {
       // THE ANCHOR PLACER. The anchor is the point a layer scales and rotates AROUND, stored 0..1
@@ -7883,13 +7996,15 @@ window.FM = window.FM || {};
       control.appendChild(reset);
       control.appendChild(el('div', 'insp-hint', 'Scaling and rotation happen around this point. The layer stays where it is. Only its pivot moves.'));
     } else if (mode === 'skew') {
-      const bsx = mtVBox('X Skew', () => mtEval(layer, 'skewX'), v => mtSet(layer, 'skewX', v), { dp: 2, unit: '°', scrub: 0.2, min: -80, max: 80, kfKey: 'skewX', layer: layer });
-      const bsy = mtVBox('Y Skew', () => mtEval(layer, 'skewY'), v => mtSet(layer, 'skewY', v), { dp: 2, unit: '°', scrub: 0.2, min: -80, max: 80 , kfKey: 'skewY', layer: layer});
+      const bsx = mtVBox('X Skew', () => mtEval(layer, 'skewX'), v => mtSet(layer, 'skewX', v), { dp: 2, unit: '°', scrub: 0.2, min: -80, max: 80, kfKey: 'skewX', layer: layer, onScrub: refreshAllBoxes });
+      const bsy = mtVBox('Y Skew', () => mtEval(layer, 'skewY'), v => mtSet(layer, 'skewY', v), { dp: 2, unit: '°', scrub: 0.2, min: -80, max: 80, kfKey: 'skewY', layer: layer, onScrub: refreshAllBoxes });
       refreshables.push(bsx, bsy); values.append(bsx, bsy);
       control.classList.add('mt-control-dual');
-      control.appendChild(mtScrub(() => mtEval(layer, 'skewX'), v => mtSet(layer, 'skewX', Math.max(-80, Math.min(80, v))), 0.2, () => bsx._refresh(), { min: -80, max: 80 }));
-      control.appendChild(mtScrub(() => mtEval(layer, 'skewY'), v => mtSet(layer, 'skewY', Math.max(-80, Math.min(80, v))), 0.2, () => bsy._refresh(), { min: -80, max: 80 }));
+      control.appendChild(mtScrub(() => mtEval(layer, 'skewX'), v => mtSet(layer, 'skewX', Math.max(-80, Math.min(80, v))), 0.2, () => bsx._refresh(), { min: -80, max: 80 }, { label: 'X Skew', unit: '°', dflt: 0, fine: 0.01, box: () => bsx }));
+      control.appendChild(mtScrub(() => mtEval(layer, 'skewY'), v => mtSet(layer, 'skewY', Math.max(-80, Math.min(80, v))), 0.2, () => bsy._refresh(), { min: -80, max: 80 }, { label: 'Y Skew', unit: '°', dflt: 0, fine: 0.01, box: () => bsy }));
     }
+
+    control.querySelectorAll(':scope > .mt-tape').forEach(t => refreshables.push(t));   // #1306: a tape follows its value, as the boxes over it do
 
     // right rail: mode buttons
     const right = el('div', 'mt-rail mt-rail-right');
@@ -8459,7 +8574,13 @@ window.FM = window.FM || {};
       }
     }
   }
-  FM._textExtras = buildTextExtras;
+  /* #1199: the defaults a page fills in while it is drawn are no edit of his (FM.history.drew): this page's, and the text sections the text editor draws. */
+  function drawnFor(layer, draw) {
+    const was = FM.history && FM.history.drew ? JSON.stringify(layer, FM.jsonReplacer) : null;
+    draw();
+    if (was != null) FM.history.drew(layer, was);
+  }
+  FM._textExtras = (layer, body, rerender) => drawnFor(layer, () => buildTextExtras(layer, body, rerender));
   /* #1255 TX2 (js/text-edit.js): the text composer asks the same question as the shape page above (shapeIA2rOn): the new look on, in
      the Full editor. Called, never copied, so the two can never give different answers. */
   FM._fullLook = shapeIA2rOn;
@@ -8935,6 +9056,9 @@ window.FM = window.FM || {};
       });
       bar.appendChild(q);
       const tags = FM.presetTags.list();
+      /* #1113: A TAG NOTHING CARRIES ANY MORE FILTERS NOTHING. Its chip is drawn from the tags in use, so with the last one cleared (or the last preset
+         that had it deleted) the filter stayed on with no chip left to turn it off: an empty card on every layer until the app was loaded again */
+      if (presetTag && !tags.some(t => t.toLowerCase() === presetTag.toLowerCase())) presetTag = '';
       if (tags.length) {
         const chips = el('div', 'preset-chips');
         const chip = (label, val) => {
@@ -9146,8 +9270,8 @@ window.FM = window.FM || {};
       // confirmation and nothing but an unprompted Ctrl+Z between the user and the loss.
       // Now an unusable row is inert and says why. (Queue #37 replaces both preset systems with one
       // namespace + migration, which retires this class of bug; this is the stop-the-bleeding fix.)
-      const usableFx = p => (Array.isArray(p.effects) ? p.effects : [])
-        .filter(e => e && typeof e === 'object' && typeof e.type === 'string' && FM.fxRegistry.get(e.type));
+      // …and it goes through the same check as a layer preset and the clipboard (queue 218): this card alone put the stored values on the layer as they stood.
+      const usableFx = p => sanitizeFxList((Array.isArray(p.effects) ? JSON.parse(JSON.stringify(p.effects)) : []).filter(knownFx));
       byTag(FM.fxPresets.list().map(p => { p._k = 'fp:' + p.name; return p; }))
         .filter(p => passes(p.name, p._k))
         .forEach(p => {
@@ -9202,7 +9326,12 @@ window.FM = window.FM || {};
       // Audio Effects go" is the first thing on screen.
       const tab = fxTabFor(layer);
       const TABS = ['visual', 'filters', 'audio'];
-      body.appendChild(fxModeToggle(layer, tab, k => { clearFilterPreview(); fxTab = k; FM._fxEasing = null; kfNavSync(); FM.inspector.refresh(); }));   // queue 729; no reveal since #1243 F8. kfNavSync (queue 690): the audio side arms a different stack's keyframes
+      body.appendChild(fxModeToggle(layer, tab, k => {
+        /* #1299: ONE LIST OF FILTERS ON THE SCREEN. In M6r desk's three columns the Add Effect menu stands beside this card, and it may be showing them
+           already: the two lists share what is numbered, so the card leaves them there and says so */
+        if (k === 'filters' && fltBeside()) return;
+        clearFilterPreview(); fxTab = k; FM._fxEasing = null; kfNavSync(); FM.inspector.refresh();
+      }));   // queue 729; no reveal since #1243 F8. kfNavSync (queue 690): the audio side arms a different stack's keyframes
       // An unknown audio answer rendered as available; settle it and demote the toggle if it's a no.
       probeAudioSide(layer, id => { const cur = FM.selectedLayer(FM.scene); if (cur && cur.id === id && view === 'effects') FM.inspector.refresh(); });
       if (tab === 'filters') {
@@ -9248,7 +9377,7 @@ window.FM = window.FM || {};
       if (layer.type !== 'shape' && layer.type !== 'text' && FM.fillModeOf(layer) === 'none') {
         // Content is showing → offer the colour GRADE tools underneath (hidden while a fill
         // override paints the layer, where grading a replaced picture makes no sense).
-        body.appendChild(el('div', 'insp-sub-label', 'Color Tune'));
+        body.appendChild(el('div', 'insp-sub-label', 'Colour Tune'));
         const cwBox = el('div', 'cw-box'); body.appendChild(cwBox);
         if (FM.colorWheel) FM.colorWheel.mount(cwBox, layer);
         if (!layer.colorGrade) layer.colorGrade = { hue: 0, sat: 1 };
@@ -9810,7 +9939,7 @@ window.FM = window.FM || {};
     // 'audiofx' is no longer a view of its own (queue 45) — it is the Effects card's audio TAB. The
     // key is still accepted because it is what the Volume panel's "Audio effects…" button and the
     // audio browser ask for, and because a project/session could have persisted it.
-    openCategory(key) { clearFilterPreview();   // queue 729: leaving the filters view drops an uncommitted selection AND its preview, the same way the effects browser's close() clears its own (queue 464)
+    openCategory(key) { if (key === 'filters' && fltBeside()) return; clearFilterPreview();   // queue 729: leaving the filters view drops an uncommitted selection AND its preview, the same way the effects browser's close() clears its own (queue 464)
       if (key === 'audiofx') { fxTab = 'audio'; key = 'effects'; } else if (key === 'filters') { fxTab = 'filters'; key = 'effects'; } else if (key === 'effects') { fxTab = 'visual'; } const layer = FM.selectedLayer(FM.scene); view = viewAllowed(layer, key) ? key : 'home'; kfNavSync(); FM._mtAxis = 'xy'; FM._mtEasing = false; FM._volEasing = false; FM._spdEasing = false; FM._opaEasing = null; FM._fxEasing = null; FM._cropEasing = false; this.refresh();
       /* The canvas overlay has to be told (queue 205). Opening a section that owns the canvas changes
          whether the selection box should be showing, and nothing else was going to ask — the overlay
@@ -9965,6 +10094,7 @@ window.FM = window.FM || {};
         // Clearing lastLayerId means re-selecting a layer (even the SAME one) reopens at the category
         // GRID, not the sub-menu you last had open — deselecting is a clean reset (Ezra).
         lastLayerId = null;
+        if (_fltPicks.length && frameLook()) clearFilterPreview();   // #1299: the card's list is gone with its layer let go, and what was numbered on it (below)
         pendingReveal = null;   // #912: nothing left to reveal
         if (FM.pointEdit && FM.pointEdit.isActive() && FM.pointEdit.isEmbedded()) FM.pointEdit.stop();   // deselect ends Edit Points
         if (FM.fillDrag && FM.fillDrag.isActive()) FM.fillDrag.stop();                                   // …and hands the canvas back from the fill drag
@@ -10015,6 +10145,10 @@ window.FM = window.FM || {};
       // layer or clearing the picture all release the canvas here, one frame before the panel rebuilds.
       if (FM.fillDrag && FM.fillDrag.isActive() &&
         (view !== 'color' || FM.fillDrag.layerId() !== layer.id || FM.fillDrag.mode() !== fillDragMode(layer))) FM.fillDrag.stop();
+      /* #1299 (a second reading): and for the filters numbered on the card's own list: they last as long as that list is up, whatever road he leaves it by. + Empty
+         filter, a number key and a second layer chosen left them numbered and shown on his picture, with nothing on the screen to take them off. The menu's are the
+         menu's (clearFilterPreview asks); with the look off this is today's */
+      if (_fltPicks.length && frameLook() && !(view === 'effects' && fxTabFor(layer) === 'filters')) clearFilterPreview();
       // The old header row (thumbnail + name + duplicate + delete) is gone: the thumbnail lives on
       // the timeline, duplicate is on the transport row, delete moved to the top bar, and rename is
       // now the top-bar name field. So the inspector goes straight to the actions.
@@ -10132,7 +10266,7 @@ window.FM = window.FM || {};
           root.appendChild(back);
         }
         const bodyEl = el('div', 'cat-body');
-        buildCategory(view, layer, bodyEl);
+        drawnFor(layer, () => buildCategory(view, layer, bodyEl));
         root.appendChild(bodyEl);
       }
       frameTitle(root);   // #1255 S70: under the look the page's title is the drawn chevron and its name (nothing with the look off)

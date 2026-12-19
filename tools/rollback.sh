@@ -25,6 +25,7 @@
 # `tools/rollback.sh <version> --check` prints only the verdicts and touches nothing.
 # ⚠️ AND AN OLDER BUILD DROPS EVERY EFFECT IT DOES NOT HAVE (#1338): opening a project there removes it, and the project is
 # saved without it. Which effects those are is read from both releases' own js/ (tools/fx-ids.py), and said BEFORE it asks.
+# A build with #1357 in it keeps them instead (they wait in the project until a build that has them opens it), and then that is said.
 #
 # ⚠️ IT NEVER REWRITES HISTORY. It makes a NEW commit that restores the old files, so the record of what
 # happened stays intact and there is no force-push. Roll back the rollback the same way if need be.
@@ -96,6 +97,7 @@ fi
 # the project is then saved without it, so rolling forward again does not bring it back. Which effects those are is read from
 # the two commits' OWN files (tools/fx-ids.py reads FM.EFFECTS from each with git show), never from a list kept by hand, and
 # said BEFORE the question like the warnings around it (--check says it too). A list it cannot read is said, not guessed.
+# Since #1357 a build keeps what it does not know: a target whose js/storage.js has `fxLater` loses nothing, and the line says that.
 if [ -f tools/fx-ids.py ]; then
   _FX="$(python3 tools/fx-ids.py --missing "$HASH" HEAD 2>&1)"; _FXRC=$?
 else
@@ -105,9 +107,14 @@ if [ "$_FXRC" = 0 ] && [ -n "$_FX" ]; then
   _FXN="$(printf '%s\n' "$_FX" | wc -l | tr -d ' ')"
   _FXS="$(printf '%s\n' "$_FX" | awk -F'\t' '{ printf("%s%s", NR > 1 ? ", " : "", $2) }')"
   echo
-  echo "⚠️  $WHO DOES NOT HAVE $_FXN OF TODAY'S EFFECTS: projects using $_FXS lose them when opened in $WHO."
-  echo "   It drops an effect it does not know as it opens a project, and the project is saved without it, so rolling forward"
-  echo "   again does not bring it back."
+  if git grep -q fxLater "$HASH" -- js/storage.js 2>/dev/null; then   # never `git show | grep -q`: grep stops at the word, git show dies of it, and pipefail says no
+    echo "ℹ️  $WHO DOES NOT HAVE $_FXN OF TODAY'S EFFECTS: projects using $_FXS show without them there."
+    echo "   Nothing is lost: it keeps them in the project, and they are back when you roll forward."
+  else
+    echo "⚠️  $WHO DOES NOT HAVE $_FXN OF TODAY'S EFFECTS: projects using $_FXS lose them when opened in $WHO."
+    echo "   It drops an effect it does not know as it opens a project, and the project is saved without it, so rolling forward"
+    echo "   again does not bring it back."
+  fi
   echo
 elif [ "$_FXRC" != 0 ]; then
   echo "⚠️  could not compare the effects of $WHO with today's: $(printf '%s\n' "$_FX" | tail -1 | cut -c1-140)"
@@ -257,10 +264,12 @@ if [ -z "$_PORC" ]; then echo "✅ already identical to that release — nothing
 # The history matters, not only today's index.html: main's numbers have gone DOWN before (compositor.js 296 -> 8.97 at v8.97,
 # when the busters were release numbers for a while, and back up through the 200s since), so "one above today's" can
 # still be an address an older release used. Decimal numbers like that are read whole, and replaced by a whole number.
+# A stamp of a file's own bytes is no number (the look's two sheets: ten letters and digits, tools/look/build.py; the effect pictures' list: thirteen): the
+# target's stamp is right for the target's bytes whatever came later, so it is left as it is. Ten characters or more, or a letter in it, is such a stamp.
 _VTOK='[A-Za-z0-9_./-]+[?]v=[0-9]+([.][0-9]+)?'
 _VTOP="$( { cat index.html; git show HEAD:index.html; git log --format= -p HEAD -- index.html; } 2>/dev/null \
-  | grep -oE "$_VTOK" \
-  | awk '{ q = index($0, "?v="); p = substr($0, 1, q - 1); v = substr($0, q + 3) + 0; if (!(p in m) || v > m[p]) m[p] = v } END { for (p in m) print p " " m[p] }')"
+  | grep -oE '[A-Za-z0-9_./-]+[?]v=[0-9A-Za-z.]+' \
+  | awk '{ q = index($0, "?v="); p = substr($0, 1, q - 1); vs = substr($0, q + 3); if (vs !~ /^[0-9]+([.][0-9]+)?$/ || length(vs) >= 10) next; v = vs + 0; if (!(p in m) || v > m[p]) m[p] = v } END { for (p in m) print p " " m[p] }')"
 _REBUMPED=""
 if [ -f index.html ] && [ -n "$_VTOP" ]; then
   _REBUMPED="$(FM_VTOP="$_VTOP" FM_VTOK="$_VTOK" awk '
@@ -269,7 +278,8 @@ if [ -f index.html ] && [ -n "$_VTOP" ]; then
       line = $0; out = ""
       while (match(line, re)) {
         tok = substr(line, RSTART, RLENGTH); q = index(tok, "?v="); p = substr(tok, 1, q - 1); vs = substr(tok, q + 3); v = vs + 0
-        if ((p in top) && top[p] > v) {
+        nx = substr(line, RSTART + RLENGTH, 1)
+        if ((p in top) && top[p] > v && nx !~ /[0-9A-Za-z]/ && length(vs) < 10) {
           nv = int(top[p]) + 1; tok = p "?v=" nv
           if (!(p in said)) { said[p] = 1; printf("%s ?v=%s -> ?v=%d\n", p, vs, nv) > "/dev/stderr" }
         }

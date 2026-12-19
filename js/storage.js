@@ -17,6 +17,37 @@ window.FM = window.FM || {};
   function newId(prefix) { return prefix + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
   function readJSON(key, def) { try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : def; } catch (e) { return def; } }
   function writeJSON(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); return true; } catch (e) { warnQuota(e); return false; } }
+  /* ═══ #1049: A LIST THAT CANNOT BE READ IS NOT AN EMPTY LIST ═══
+     Templates, elements and fonts are a list here and their files in IndexedDB, and the start-up sweep deletes a file that no list names. A list whose
+     text is damaged read as [], so every file of that kind went, and the next save wrote over the damaged text. savedList answers null for one ([] is
+     nothing stored). listFor is what the app shows: [] too, after the damaged text is put aside once; and while that copy is there the sweep leaves
+     that kind alone (listedIds), because what it named is still not known. */
+  function savedList(key) {
+    try { const raw = localStorage.getItem(key), v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? v : null; } catch (e) { return null; }
+  }
+  function listFor(key) {
+    const v = savedList(key); if (v) return v;
+    try { if (localStorage.getItem('fm.unreadable.' + key) == null) localStorage.setItem('fm.unreadable.' + key, localStorage.getItem(key)); } catch (e) {}
+    return [];
+  }
+  function listedIds(key) {
+    try { if (localStorage.getItem('fm.unreadable.' + key) != null) return null; } catch (e) { return null; }
+    const v = savedList(key); return v ? new Set(v.map(e => e && e.id)) : null;
+  }
+  /* …AND A DAMAGED LIST IS WRITTEN OVER ONLY WHEN THAT STAYS KNOWN. On a full store there is no room for the copy, and the next save put a list of one
+     in the place of the damaged text: nothing said any more that names were lost, and the next start-up swept the files of all of them. The new
+     list goes over the damaged text first, which makes the room; then the text itself is put aside, or one character of it when even that does not
+     fit. When nothing fits, the damaged text goes back and the save is refused. Every write of these three lists comes through here. */
+  function saveList(key, val) {
+    const aside = 'fm.unreadable.' + key;
+    let raw = null;
+    try { if (!savedList(key) && localStorage.getItem(aside) == null) raw = localStorage.getItem(key); } catch (e) { return false; }
+    if (!writeJSON(key, val)) return false;
+    if (raw == null) return true;
+    for (const keep of [raw, raw.slice(0, 1)]) { try { localStorage.setItem(aside, keep); return true; } catch (e) {} }
+    try { localStorage.setItem(key, raw); } catch (e) {}
+    return false;
+  }
   /* #1004: a stored project doc that is THERE but cannot be used — not JSON, or no `project` (every writer stores one, so a
      doc without it is damage, not a format). Pure: each reader below decides what to do about it. */
   function unreadableRaw(raw) {
@@ -463,6 +494,8 @@ window.FM = window.FM || {};
        Cancel. No timeout: by the IndexedDB spec every transaction ends in exactly one complete or abort. */
     return new Promise((res) => { try { const tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).delete(key); tx.oncomplete = () => res(); tx.onerror = () => res(); tx.onabort = () => res(); } catch (e) { res(); } }); }
   function idbKeys(db) { return new Promise((res) => { try { const rq = db.transaction(STORE, 'readonly').objectStore(STORE).getAllKeys(); rq.onsuccess = () => res(rq.result || []); rq.onerror = () => res([]); } catch (e) { res([]); } }); }
+  // the same, and it throws when they could not be read: for whoever would take an empty answer for "nothing is there"
+  function idbKeysChecked(db) { return new Promise((res, rej) => { const tx = db.transaction(STORE, 'readonly'), rq = tx.objectStore(STORE).getAllKeys(); rq.onsuccess = () => res(rq.result || []); rq.onerror = tx.onabort = () => rej(rq.error || tx.error || new Error('keys')); }); }
 
   /* ═══ THE LAYER IDS A COLLAB CHECKPOINT CAN STILL BRING BACK (queue 921 S0, spec §12.4) ════════════
    * A checkpoint — `collab:ckpt:<pid>:<ts>` — is the project's document as it stood before a share
@@ -616,8 +649,9 @@ window.FM = window.FM || {};
   // show forward-direction frames when scrubbing before the first play. ONE writer, called by the
   // project load and by the return-from-home rehydrate: two copies would be two chances to disagree
   // about which clips need a cache, and the failure looks like "slow-mo died on reload".
+  // #1237: one clip at a time, the one the playhead comes to first (js/app.js FM.makeFrames); it used to be all of them at once.
   function warmReverseCaches() {
-    FM.scene.layers.forEach(l => { if (l && l.type === 'video' && (l.reversed || (l.frameBlend && (FM.isAnimated(l.speed) || (l.speed || 1) < 1))) && FM.ensureReverseCache) FM.ensureReverseCache(l); });   // ramped speed is an object → isAnimated, else (obj||1)<1 is false and slow-mo dies on reload
+    if (FM.makeFrames) FM.makeFrames(true);
   }
 
   function releaseBlocked() {
@@ -1221,7 +1255,9 @@ window.FM = window.FM || {};
          corrupted doc, a build that predates a clamp — opening it repairs it instead of dying on it. */
       clampProjectDims(scene.project);
       FM.scene.project = scene.project;
-      FM.scene.layers = Array.isArray(scene.layers) ? scene.layers : [];
+      /* #1106: only what is a layer. An undefined entry is stored as null, and one null in the list stopped the project from opening, and at a start
+         every other project behind it (the throw is inside the boot) */
+      FM.scene.layers = (Array.isArray(scene.layers) ? scene.layers : []).filter(l => l && typeof l === 'object' && !Array.isArray(l));
       // The AUTOSAVE path sanitises nothing — applyScene (the .fmproj import) is the only caller of
       // sanitizeImportedLayers, and this is the route every project takes on every open. So anything
       // an import once let through has been autosaved back into localStorage and comes in unchecked
@@ -1239,6 +1275,7 @@ window.FM = window.FM || {};
       // no layers panel, no Home, and every other project unreachable behind it. Measured on v5.72
       // before this line existed: RangeError out of collectGroupUnits, home never opened.
       repairAndAnnounce(FM.scene.layers, true);
+      { const said = laterSaid(FM.scene.layers); if (said) sayOnceSeen(said, 8000, true); }   // #1357
       FM.scene.selectedId = scene.selectedId;
       // Restore the full multi-selection (filtered to layers that still exist), not just one. (#20)
       const liveIds = new Set(FM.scene.layers.map(l => l.id));
@@ -1265,7 +1302,7 @@ window.FM = window.FM || {};
         const doc = readJSON(curKey(), null);
         const db = await openDB();
         const libKeys = new Set(FM.mediaLib && FM.mediaLib.keys ? FM.mediaLib.keys() : []);   // same keep-set as remove()/pruneOrphans
-        if (doc && Array.isArray(doc.layers)) for (const l of doc.layers) { if (!libKeys.has(l.id)) await idbDel(db, l.id); }
+        for (const l of realLayers(doc)) { if (l.id && !libKeys.has(l.id)) await idbDel(db, l.id); }   // #1106
         db.close();
         localStorage.removeItem(curKey());
         if (FM.projects) FM.projects.touchCurrent();
@@ -1364,6 +1401,15 @@ window.FM = window.FM || {};
   // width/height 16000 allocates ~1GB per canvas (main + ghost + ~10 compositor buffers) → OOM-crashes
   // mobile Safari on open, AND (being autosaved as current) crashes again on every relaunch = a brick.
   // ai-ops already clamps AI-set dims to [16,7680]; the human-import path must too.
+  /* #1110: ONE LENGTH FOR A PROJECT'S NAME. Opening one cuts its name to 200 characters, but its card kept what was typed, so a pasted paragraph stood
+     on Home whole until the project was next saved, and then changed under him. Rename and Duplicate cut it here. */
+  function cardName(n, dflt) {
+    const s = String(n == null ? '' : n).trim(), copy = s.length > 200 && / copy$/.test(s) ? ' copy' : '';   // a copy of a long name still says it is one
+    return (s.slice(0, 200 - copy.length).replace(/[\ud800-\udbff]$/, '').trim() + copy) || dflt;
+  }
+  // #1106: a stored project's layers, without an entry that is none (an undefined one is stored as null, and one null stopped whatever walked the list)
+  const realLayers = d => (d && Array.isArray(d.layers) ? d.layers : []).filter(l => l && typeof l === 'object' && !Array.isArray(l));
+  const DIM_MAX = 7680;   // the widest and the tallest a canvas can be, and the largest size a text can be drawn at (boundLayerSizes)
   function clampProjectDims(p) {
     if (!p) return;
     // A malformed file can carry objects or non-numeric strings here. Coercing them through
@@ -1372,7 +1418,7 @@ window.FM = window.FM || {};
     const numeric = n => (typeof n === 'number' || (typeof n === 'string' && n.trim())) ? Number(n) : NaN;
     const ev = (n, fallback) => {
       const v = numeric(n);
-      return isFinite(v) && v > 0 ? Math.max(16, Math.min(7680, Math.round(v / 2) * 2)) : fallback;
+      return isFinite(v) && v > 0 ? Math.max(16, Math.min(DIM_MAX, Math.round(v / 2) * 2)) : fallback;
     };
     if (p.width != null) p.width = ev(p.width, 1080);
     if (p.height != null) p.height = ev(p.height, 1920);
@@ -1429,7 +1475,7 @@ window.FM = window.FM || {};
     }
     if ('name' in p && typeof p.name !== 'string') delete p.name;
     else if (typeof p.name === 'string' && p.name.length > 200) p.name = p.name.slice(0, 200);
-    if ('background' in p && p.background !== null && !(typeof p.background === 'string' && p.background.length <= 64)) p.background = null;   // null IS a value: transparent
+    if ('background' in p && p.background !== null && !(safePaint(p.background) && p.background.length <= 64)) p.background = null;   // null IS a value: transparent
     ['loopIn', 'loopOut'].forEach(k => { if (k in p && p[k] !== null && !(typeof p[k] === 'number' && isFinite(p[k]))) p[k] = null; });
     if ('thumbPinned' in p && typeof p.thumbPinned !== 'boolean') p.thumbPinned = false;
     sanitizeSmProject(p);   // Simple mode P1 (§2.3): project.sm — v, adopted, home, muteClips, mrev, unknown plain keys kept
@@ -1444,7 +1490,49 @@ window.FM = window.FM || {};
            draw a face from it, so it goes; the note itself stays. A note with no `by` is untouched — so is a good one,
            extra keys and all (a newer build may add some). */
         for (const n of keep) if ('by' in n && !noteAuthorOk(n.by)) delete n.by;
+        for (const n of keep) if ('remind' in n && typeof n.remind !== 'boolean') delete n.remind;   // #1052: read by truthiness, and the text "false" lit the dot and stopped the export
       }
+    }
+    boundComments(p);
+  }
+  /* #1296, the rest of it: THE COMMENTS. The host cleans what a guest writes (js/collab-host.js sanitizeComment); what a HOST sends a guest, and what a file or
+     a template brings along, nothing looked at. The ruler draws a button for each open one at every change of the timeline, so a list of any length held the
+     page still. The counts are twice what the app lets anyone write (js/collab-core.js COMMENTS, REPLIES), so a list that went one over while two people
+     wrote at once keeps every comment; a text is cut where the app cuts it. A plain field that is not known stays (a newer version may write it), as a
+     marker's does, and what is right is not touched. */
+  const CMT_MAX = 1000, CMT_REPLIES = 400, CMT_TEXT = 2000, CMT_KEYS = 24;
+  const cmtId = v => typeof v === 'string' && /^[\w.-]{1,64}$/.test(v) && !(v in Object.prototype) && v !== 'prototype';   // a name an op can carry (js/collab-path.js KEYVAL_RE)
+  const cmtNum = v => typeof v === 'number' && isFinite(v);
+  const cmtObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const CMT_OK = {
+    text: v => typeof v === 'string', at: cmtNum, t: cmtNum, lid: cmtId, resolved: v => typeof v === 'boolean',
+    ls: v => cmtNum(v) && v >= 0 && v <= 86400, lo: v => cmtNum(v) && Math.abs(v) <= 86400,   // under zero: a still, a title or a sound pulled out to the left of its first frame
+    by: v => cmtObj(v) && cmtId(v.mid) && Object.keys(v).length <= 8 && Object.keys(v).every(k => typeof v[k] === 'string' ? v[k].length <= 200 : typeof v[k] === 'boolean' || cmtNum(v[k]))
+  };
+  function boundComment(c, isReply) {
+    let n = 0;
+    Object.keys(c).forEach(k => {
+      const v = c[k];
+      if (k === 'id' || (k === 'replies' && !isReply)) return;
+      if (v === null && k !== 'text') return;   // a null says nothing, and every reader takes it so
+      if (hasOwn(CMT_OK, k)) { if (!CMT_OK[k](v)) delete c[k]; return; }
+      if (++n > CMT_KEYS || !(typeof v === 'boolean' || cmtNum(v) || (typeof v === 'string' && v.length <= 200))) delete c[k];
+    });
+    if (typeof c.text !== 'string') c.text = ''; else if (c.text.length > CMT_TEXT) c.text = c.text.slice(0, CMT_TEXT);
+  }
+  function boundComments(p) {
+    if (!('comments' in p)) return;
+    if (!Array.isArray(p.comments)) { delete p.comments; return; }
+    const real = (list, max) => { const keep = list.filter(c => cmtObj(c) && cmtId(c.id)).slice(0, max); return keep.length === list.length ? list : keep; };
+    const all = real(p.comments, CMT_MAX);
+    if (all !== p.comments) p.comments = all;
+    for (const c of all) {
+      boundComment(c, false);
+      if (!('replies' in c)) continue;
+      if (!Array.isArray(c.replies)) { c.replies = []; continue; }
+      const said = real(c.replies, CMT_REPLIES);
+      if (said !== c.replies) c.replies = said;
+      said.forEach(r => boundComment(r, true));
     }
   }
   function noteAuthorOk(b) {
@@ -1460,8 +1548,8 @@ window.FM = window.FM || {};
   // Colour fields (labelColor, clipColor, gradient stops) are interpolated RAW into CSS strings on
   // render — `stripe.style.background = layer.labelColor` (timeline) and `'…-gradient(…,'+c0+','+c1+')'`
   // (inspector fill preview). A value like `url(http://evil/x)` there is the same zero-click beacon.
-  // Canvas colour props (fill/color/stroke — fillStyle/addColorStop) are NOT a fetch vector, so only
-  // the CSS-reaching fields are validated. Accept hex / rgb() / hsl() / a bare colour name; reject rest.
+  // Accept hex / rgb() / hsl() / a bare colour name; reject the rest. (A shape's fill, a text's colour and
+  // the project's background have a looser rule of their own: safePaint, below.)
   function safeColor(v) {
     if (typeof v !== 'string') return false;
     const s = v.trim();
@@ -1470,6 +1558,24 @@ window.FM = window.FM || {};
     if (/^(rgb|hsl)a?\(\s*[0-9.,%\s/deg]+\)$/i.test(s)) return true;     // rgb()/rgba()/hsl()/hsla() — numerics + separators only (no url(), no nested fn)
     if (/^[a-z]{3,20}$/i.test(s)) return true;                          // named colour (transparent, red, …)
     return false;
+  }
+  /* #1297: A SHAPE'S FILL, A TEXT'S COLOUR AND THE PROJECT'S BACKGROUND REACH CSS TOO. They were left alone because the canvas cannot fetch through
+     a colour; but a fill that changes over time is drawn along its bar on the timeline as a CSS gradient, and the text editor's swatch is
+     given the text's colour as it stands. A file or a live session's host could write `#fff 100%), url(…)` there and the page fetched
+     the address without a tap. Any colour a browser knows is kept as it is (these three take more spellings than safeColor's fields); what
+     goes is anything that could be more than a colour: another character, or a function that is not a colour's. Keyframed, each
+     key's value is asked, and a value that is neither a colour nor a list of keys goes whole. */
+  const PAINT_FN = /^(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)$/i;
+  function safePaint(v) {
+    return typeof v === 'string' && v.length <= 100 && /^[#\w.,%\s/()+-]*$/.test(v) && (v.match(/[\w-]*(?=\()/g) || []).every(f => !f || PAINT_FN.test(f));
+  }
+  function boundPaint(l, k) {
+    const v = l[k];
+    if (v == null) return;
+    if (!(FM.isAnimated && FM.isAnimated(v))) { if (!safePaint(v)) delete l[k]; return; }
+    const kept = v.kf.filter(f => f && typeof f === 'object' && isFinite(+f.t) && safePaint(f.v));   // a key without a time goes here too: sanitizeKeyframes takes it later, and a list left empty then stood as an object that is no colour
+    if (!kept.length) delete l[k];
+    else if (kept.length !== v.kf.length) v.kf = kept;
   }
   // An imported layer.audioFx entry drives two untrusted paths: .type reaches the DOM as a label and
   // FM.buildAudioFxChain as a builder key, and .params reach AudioParams. Nothing from the file is
@@ -1560,10 +1666,18 @@ window.FM = window.FM || {};
   }
   FM.storage._keepUid = keepUid;   // suite seam: the rule itself, not a copy of it
 
+  /* #1053: a number written as text ("0.5": a file edited by hand, or made by something else) is that number, as effect params already read it
+     (safeFxParam); in a sound effect, a behaviour, Trim Path, a dash and the Repeater it fell back to the default. null = not a number */
+  function plainNum(v) {
+    if (typeof v === 'number') return isFinite(v) ? v : null;
+    return typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : null;
+  }
   function sanitizeAudioFx(l) {
     if (l.audioFx == null) return;
-    // No registry (script failed to load) = no way to whitelist a type — drop rather than trust the file.
-    if (!Array.isArray(l.audioFx) || !FM.audioFxRegistry) { delete l.audioFx; return; }
+    if (!Array.isArray(l.audioFx)) { delete l.audioFx; return; }
+    /* No registry (its script did not arrive): touch nothing, as sanitizeEffects does. The list was dropped here, so one Undo took the sound effects off
+       every layer and the next save kept that; nothing plays them without that script, and the load that has it reads them. */
+    if (!FM.audioFxRegistry) return;
     l.audioFx = l.audioFx.slice(0, AFX_MAX).map(f => {
       if (!f || typeof f !== 'object') return null;
       const def = FM.audioFxRegistry.get(f.type);
@@ -1571,7 +1685,8 @@ window.FM = window.FM || {};
       const params = {};
       FM.audioFxRegistry.paramsOf(f.type).forEach(pd => {
         const v = f.params && typeof f.params === 'object' ? f.params[pd.key] : undefined;
-        if (typeof v === 'number' && isFinite(v)) params[pd.key] = Math.max(pd.min, Math.min(pd.max, v));
+        const n = plainNum(v);
+        if (n !== null) params[pd.key] = Math.max(pd.min, Math.min(pd.max, n));
         else {
           const kfp = pd.keyframable !== false ? safeKfProp(v, pd.min, pd.max) : null;
           /* A key the file does not carry (a project saved before the control existed) is filled with `legacy` where the
@@ -1588,7 +1703,8 @@ window.FM = window.FM || {};
   // A number in [min,max], OR a validated animated prop, OR the default. Same untrusted-file discipline
   // as sanitizeAudioFx: file values are only adopted after a range/keyframe check.
   function numOrKf(v, min, max, def, keyframable) {
-    if (typeof v === 'number' && isFinite(v)) return Math.max(min, Math.min(max, v));
+    const n = plainNum(v);
+    if (n !== null) return Math.max(min, Math.min(max, n));
     if (keyframable) { const kfp = safeKfProp(v, min, max); if (kfp) return kfp; }
     return def;
   }
@@ -1631,8 +1747,8 @@ window.FM = window.FM || {};
   const BEHAVIOR_BANDS = ['overall', 'bass', 'mid', 'treble'];
   function sanitizeBehaviors(l) {
     if (l.behaviors == null) return;
-    // No registry (script failed to load) = no way to whitelist a type — drop rather than trust the file.
-    if (!Array.isArray(l.behaviors) || !FM.behaviorRegistry || typeof FM.behaviorRegistry.get !== 'function') { delete l.behaviors; return; }
+    if (!Array.isArray(l.behaviors)) { delete l.behaviors; return; }
+    if (!FM.behaviorRegistry || typeof FM.behaviorRegistry.get !== 'function') return;   // its script did not arrive: touch nothing (see sanitizeAudioFx)
     l.behaviors = l.behaviors.slice(0, BEH_MAX).map(b => {
       if (!b || typeof b !== 'object') return null;
       if (typeof b.type !== 'string') return null;
@@ -1655,9 +1771,10 @@ window.FM = window.FM || {};
           if (opts) params[pd.key] = (typeof v === 'string' && opts.indexOf(v) >= 0) ? v : pd.def;
           else params[pd.key] = (typeof v === 'string' && v.length <= 64) ? v : pd.def;
         } else {
-          if (typeof v === 'number' && isFinite(v)) {
+          const n = plainNum(v);
+          if (n !== null) {
             const min = isFinite(pd.min) ? pd.min : -Infinity, max = isFinite(pd.max) ? pd.max : Infinity;
-            params[pd.key] = Math.max(min, Math.min(max, v));
+            params[pd.key] = Math.max(min, Math.min(max, n));
           } else params[pd.key] = pd.def;
         }
       });
@@ -1757,12 +1874,12 @@ window.FM = window.FM || {};
     if (l.fov != null) { const f = +l.fov; if (isFinite(f) && f > 0.5 && f < 179) l.fov = f; else delete l.fov; }
     if (l.focus) {
       const f = l.focus;
-      l.focus = { enabled: !!f.enabled, distance: num(f.distance, -100000, 100000, 0), dof: num(f.dof, 1, 100000, 200), blur: num(f.blur, 0, 2, 0.5) };
+      l.focus = { enabled: f.enabled === true, distance: num(f.distance, -100000, 100000, 0), dof: num(f.dof, 1, 100000, 200), blur: num(f.blur, 0, 2, 0.5) };
     }
     if (l.fog) {
       const g = l.fog;
       const near = num(g.near, -100000, 100000, 0), far = num(g.far, -100000, 200000, 2000);
-      l.fog = { enabled: !!g.enabled, color: safeColor(g.color) ? g.color : '#ffffff', near: near, far: (far === near ? near + 1 : far) };
+      l.fog = { enabled: g.enabled === true, color: safeColor(g.color) ? g.color : '#ffffff', near: near, far: (far === near ? near + 1 : far) };
     }
   }
   /* layer.effects — the last major layer sub-structure with no validation on the way in, and the one
@@ -1821,6 +1938,68 @@ window.FM = window.FM || {};
     if (pd.keyframable !== false) { const kfp = safeKfProp(v, min, max); if (kfp) return { keep: true, value: kfp }; }
     return { keep: false };
   }
+  /* WHAT THIS BUILD DOES NOT KNOW IS KEPT, NOT THROWN AWAY (#1357, the October audit's AU3-5). A build keeps only the effects and the settings its
+     own list names, and must: an effect's type is a key into the renderer's tables. But the autosave then wrote the loss back, so after a step back to
+     an older version (tools/rollback.sh), every project opened there lost what the newer one had put in, for good and without a word. Now an effect
+     nobody here can draw waits beside its stack, in `fxLater` with the place it had, and a setting beside its effect's own, in `later`. The first
+     build that knows them puts them back, through every check an effect that was never away goes through. Until then nothing reads them.
+     Plain data only (a round trip through JSON), a few of them and none large: an opened file may hold anything here. A second pass changes
+     nothing, which a live session needs. */
+  const LATER_FX = 24, LATER_KEYS = 40, LATER_BYTES = 65536;
+  const laterName = k => typeof k === 'string' && /^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(k);
+  const laterObj = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : null);
+  function laterCopy(v) { try { const s = JSON.stringify(v); return typeof s === 'string' && s.length <= LATER_BYTES ? JSON.parse(s) : undefined; } catch (e) { return undefined; } }
+  function laterType(f) {   // the name of an effect this build does not know, else ''
+    if (!laterObj(f) || !laterName(f.type) || f.type === 'penmask' || f.type === FM.FX_CONTAINER) return '';
+    const g = FM.fxRegistry.migrate ? FM.fxRegistry.migrate(f) : f, reg = FM.fxRegistry.get(g.type);
+    return reg && typeof reg === 'object' && reg.type === g.type ? '' : f.type;
+  }
+  // `box` is a layer, a cue or a filter: its effects without the unknown ones, the ones that waited put back; box.fxLater holds what waits now
+  function splitLater(box, max) {
+    const had = Array.isArray(box.fxLater) ? box.fxLater : [], out = [], wait = [];
+    box.effects.slice(0, max).forEach((f, i) => { if (laterType(f)) wait.push({ at: i, fx: f }); else out.push(f); });
+    const back = [];
+    had.slice(0, LATER_FX).forEach(w => {
+      if (!laterObj(w) || !laterObj(w.fx) || typeof w.fx.type !== 'string') return;
+      const at = Number.isInteger(w.at) && w.at >= 0 && w.at <= max ? w.at : max;
+      if (laterType(w.fx)) wait.push({ at: at, fx: w.fx }); else if (laterName(w.fx.type)) back.push({ at: at, fx: w.fx });
+    });
+    // its place among those still waiting before it, which are not in this list
+    back.sort((a, b) => a.at - b.at).forEach(w => { out.splice(Math.min(w.at - wait.filter(x => x.at < w.at).length, out.length), 0, w.fx); });
+    const keep = [];
+    wait.sort((a, b) => a.at - b.at).slice(0, LATER_FX).forEach(w => { const c = laterCopy(w.fx); if (c) keep.push({ at: w.at, fx: c }); });
+    if (keep.length) box.fxLater = keep; else delete box.fxLater;
+    return out;
+  }
+  // what a project that holds some says when it opens, or ''. Effects only: a setting that waits changes a look by little and is in no list to miss
+  function laterSaid(layers) {
+    let n = 0;
+    const count = b => {
+      if (!b) return;
+      if (Array.isArray(b.fxLater)) n += b.fxLater.length;
+      (Array.isArray(b.effects) ? b.effects : []).forEach(f => { if (f && Array.isArray(f.fxLater)) n += f.fxLater.length; });
+      (Array.isArray(b.captions) ? b.captions : []).forEach(count);
+    };
+    (layers || []).forEach(count);
+    return n ? (n === 1 ? 'An effect in this project needs' : n + ' effects in this project need') + ' a newer version of the app. ' + (n === 1 ? 'It is' : 'They are') + ' kept, and back when you update.' : '';
+  }
+  // a known effect's settings this build does not know; the ones that waited and are known now go into `params`, unless it has them already
+  function laterParams(f, reg, params) {
+    const defs = (reg && reg.params) || [], src = laterObj(f.params) || {}, out = {};
+    const had = laterObj(FM.fxRegistry.migrate ? FM.fxRegistry.migrate({ type: f.type, params: laterObj(f.later) || {} }).params : f.later) || {};   // one whose name has changed since it waited is known by its new one
+    const def = k => defs.filter(pd => pd && pd.key === k)[0];
+    let n = 0;
+    const keep = (k, v) => { if (hasOwn(out, k) || n >= LATER_KEYS || !laterName(k)) return; const c = laterCopy(v); if (c !== undefined) { out[k] = c; n++; } };
+    Object.keys(src).forEach(k => { if (!def(k)) keep(k, src[k]); });
+    Object.keys(had).forEach(k => {
+      const pd = def(k);
+      if (!pd) { keep(k, had[k]); return; }
+      if (hasOwn(params, k)) return;
+      const r = safeFxParam(pd, had[k]);
+      if (r.keep) params[k] = r.value;
+    });
+    return n ? out : null;
+  }
   function sanitizeEffects(l) {
     const seenMarkers = new Set();   // one marker per mask (queue 560)
     /* MOTION BLUR (OBJECT): FLAG → EFFECT (queue 335). It used to be `layer.motionBlur`, layer state
@@ -1869,22 +2048,28 @@ window.FM = window.FM || {};
          every stored word start and the cue fell back to the shared-out times; the undo autosaved that and redo could not
          bring it back. Still finite, never negative, still bounded: a list holding anything past the bound is dropped whole. */
       const WB = clipTimeBound();
+      /* #1106: a cue without times is no cue: the timeline writes each one's start on every redraw, and one without stopped the whole timeline */
+      const timed = c => c && typeof c === 'object' && isFinite(parseFloat(c.start)) && isFinite(parseFloat(c.end));
+      if (!l.captions.every(timed)) l.captions = l.captions.filter(timed);
       l.captions.forEach(c => {
-        if (!c || typeof c !== 'object') return;
+        ['start', 'end'].forEach(k => { if (typeof c[k] !== 'number') c[k] = parseFloat(c[k]); });
         /* #966 B9: a cue's stored word starts (Word Highlight, FM.captions.bakeWords) — plain numbers or nothing. A list of
            finite seconds is KEPT as it is (the renderer itself ignores one that does not fit the words); any other shape is
            dropped whole, never repaired, so the cue falls back to the shared-out times. */
         if (c.words != null && !(Array.isArray(c.words) && c.words.length <= 5000 && c.words.every(v => typeof v === 'number' && isFinite(v) && v >= 0 && v <= WB))) delete c.words;
-        if (c.effects == null) return;
-        if (!Array.isArray(c.effects)) { delete c.effects; return; }
+        if (c.effects == null && c.fxLater == null) return;
         sanitizeEffects(c);
       });
     }
+    if (l.effects != null && !Array.isArray(l.effects)) delete l.effects;
+    if (l.fxLater != null && l.effects == null) l.effects = [];   // #1357: what waits has a stack to come back to
     if (l.effects == null) return;
-    if (!Array.isArray(l.effects)) { delete l.effects; return; }
     if (!FM.fxRegistry || typeof FM.fxRegistry.get !== 'function') return;   // no whitelist → touch nothing
     const sane = (f, depth) => {
       if (!f || typeof f !== 'object' || typeof f.type !== 'string') return null;
+      /* A RENAMED EFFECT OR PARAMETER (PL1): an old save is read under today's names BEFORE the unknown-name checks below drop it
+         (FM.fxAliases in fx-registry.js; an empty table returns the same object). */
+      if (FM.fxRegistry.migrate) f = FM.fxRegistry.migrate(f);
       // A filter container (queue 113) is a normal effect that happens to carry children. Recognised
       // by SHAPE here rather than by registry lookup, because the type is not registered until step 5
       // and this has to hold the structure together before then.
@@ -1924,10 +2109,14 @@ window.FM = window.FM || {};
       // enabled: absence stays ON — matches makeInstance and the engine's own `e.enabled === false` test.
       // Transient UI state (fx._expanded) is dropped by the rebuild, which is what the leading
       // underscore means everywhere else in this file.
+      const later = laterParams(f, reg, params);   // #1357
       const out = keepUid(f, { type: f.type, enabled: f.enabled !== false, params: params });
+      if (later) out.later = later;
       if (f.sm === 1) out.sm = 1;   // Simple mode P1: "added in Simple" (§8.5c) — kept only as exactly 1, top level and children alike
       if (container) {
-        out.effects = f.effects.slice(0, FX_CHILD_MAX).map(c => sane(c, depth + 1)).filter(Boolean);
+        const box = { effects: f.effects, fxLater: f.fxLater };
+        out.effects = splitLater(box, FX_CHILD_MAX).slice(0, FX_CHILD_MAX).map(c => sane(c, depth + 1)).filter(Boolean);
+        if (box.fxLater) out.fxLater = box.fxLater;
         // A library filter's own name. String-only and length-capped — it reaches the inspector row as
         // textContent so it cannot carry markup, but an unbounded one would still wreck the row.
         if (typeof f.name === 'string' && f.name && f.name.length <= 64) out.name = f.name;
@@ -1941,8 +2130,18 @@ window.FM = window.FM || {};
       if (f.iq === 1 && f.type === 'unsharpmask') out.iq = 1;
       return out;
     };
-    l.effects = l.effects.slice(0, FX_MAX).map(f => sane(f, 0)).filter(Boolean);
+    l.effects = splitLater(l, FX_MAX).slice(0, FX_MAX).map(f => sane(f, 0)).filter(Boolean);
   }
+  /* #1297 (hunt LOW): A FILL PICTURE IS A BASE64 STILL AND NOTHING ELSE. The only one the app writes is canvas.toDataURL('image/jpeg')
+     (inspector.js pickFillImage), and the check was a prefix: any text after `data:image/` was kept, so
+     `data:image/png;base64,AAAA),url(` with the address of a picture on another server and `)` survived import, load, undo and the host's own sanitiser, and the Fill card
+     wrote it into an unquoted CSS url(), where its `)` closes the picture and opens a second, remote one the browser fetches. Four
+     still formats, base64 only, and nothing after the padding: no `)`, no quote, no space, no second scheme. */
+  const FILL_IMAGE_RE = /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/;
+  function safeFillImage(v) { return typeof v === 'string' && FILL_IMAGE_RE.test(v); }
+  FM.storage._safeFillImage = safeFillImage;   // the Fill card asks it too, before it writes the picture into a style (js/inspector.js), and the compositor, before it loads one
+  FM.storage._safePaint = safePaint;           // every swatch's colour is asked through it (js/inspector.js fillColorGet)
+  FM.storage._safeColor = safeColor;           // …and a gradient's two, as it starts and where the Fill card writes them into a style
   /* THE VALUE-LEVEL CHECKS THAT MUST RUN ON EVERY LOAD, NOT ONLY ON IMPORT (bug hunt, 21 Aug).
    *
    * These were inside sanitizeImportedLayers, and the ordinary project load runs only sanitizeEffects —
@@ -1968,9 +2167,10 @@ window.FM = window.FM || {};
         (Object.getPrototypeOf(tr) !== Object.prototype && Object.getPrototypeOf(tr) !== null)) {
       l.transform = FM.makeLayer(typeof l.type === 'string' && l.type ? l.type : 'shape').transform;
     }
-    if (l.fillImage != null && !/^data:image\//i.test(String(l.fillImage))) delete l.fillImage;
+    if (l.fillImage != null && !safeFillImage(l.fillImage)) delete l.fillImage;   // #1297: the strict test above, not a prefix
     if (l.labelColor != null && !safeColor(l.labelColor)) delete l.labelColor;   // → transparent stripe
     if (l.clipColor != null && !safeColor(l.clipColor)) delete l.clipColor;      // → default clip colour
+    boundPaint(l, 'fill'); boundPaint(l, 'color');                               // #1297: see safePaint
     if (l.clipColorSet != null) l.clipColorSet = !!l.clipColorSet;               // deliberate-choice flag: boolean only
     const gradient = l.fillGradient;
     if (!gradient || typeof gradient !== 'object' || Array.isArray(gradient) ||
@@ -1983,6 +2183,7 @@ window.FM = window.FM || {};
       l.fillGradient.angle = Math.max(0, Math.min(360, +l.fillGradient.angle || 0));
       if (['linear', 'radial', 'angular'].indexOf(l.fillGradient.type) < 0) l.fillGradient.type = 'linear';
     }
+    boundLayerSizes(l);   // #1298: its text and the size it is drawn at
     sanitizeSmLayer(l);   // Simple mode P1: runs wherever this does — load, import, undo restore, the collab clone, export
   }
   FM.storage_sanitizeUnsafeValues = sanitizeUnsafeValues;   // seam: the suite drives the real function
@@ -2200,6 +2401,43 @@ window.FM = window.FM || {};
   }
   FM.storage._sanitizeKeyframes = sanitizeKeyframes;   // seam: the suite drives the real function
 
+  /* #1298 (hunt LOW, hardening): A LAYER'S TEXT AND ITS DRAWN SIZE ARE BOUNDED ON THE WAY IN. A live session's host refuses a string
+     over 200 000 characters (C.LIMITS.STRING_LEAF), but nothing bounded a file, a template, an undo snapshot or a room copy: a text of
+     any length, a font size of 1e9 (the compositor builds a font string and measures it) or a shape box of 1e12 came in as it was.
+     Text is a string of at most TEXT_MAX characters, cut rather than dropped; fontSize 1 to the widest canvas (DIM_MAX: the text editor's
+     Size ends at the canvas's own short side, #1331, and a bound under that took an honest size away at the next Undo); shapeW and shapeH
+     1 to 32768. A number held as a numeric string is read as that number, as the timing checks above read theirs; anything else that is
+     not a number or a string goes, and the app draws its own default.
+     None of the four can change over time: every reader takes the value as it stands, so a list of keys drew no text at all, and carried any
+     amount of it. A list is read as its first usable value.
+     Runs wherever sanitizeUnsafeValues does (the load of a project and its export too, which had no bound of their own). */
+  const TEXT_MAX = 200000;
+  function fitText(v) {
+    if (typeof v === 'number' && isFinite(v)) return String(v);   // a text that is a number in the file is that number, as it is the other way round below
+    return typeof v === 'string' ? (v.length > TEXT_MAX ? v.slice(0, TEXT_MAX) : v) : undefined;
+  }
+  function fitNumber(v, lo, hi) {
+    const n = typeof v === 'number' ? v : (typeof v === 'string' && v.trim() ? Number(v) : NaN);
+    return isFinite(n) ? Math.max(lo, Math.min(hi, n)) : undefined;
+  }
+  function boundLeaf(l, k, fit) {
+    if (!hasOwn(l, k)) return;
+    const v = l[k];
+    const first = v && Array.isArray(v.kf) ? v.kf.find(f => f && typeof f === 'object' && fit(f.v) !== undefined) : null;
+    const w = fit(first ? first.v : v);
+    if (w === undefined) delete l[k];
+    else if (w !== v) l[k] = w;
+  }
+  function boundLayerSizes(l) {
+    if (!l || typeof l !== 'object') return;
+    boundLeaf(l, 'text', fitText);
+    boundLeaf(l, 'fontSize', v => fitNumber(v, 1, DIM_MAX));
+    boundLeaf(l, 'shapeW', v => fitNumber(v, 1, 32768));
+    boundLeaf(l, 'shapeH', v => fitNumber(v, 1, 32768));
+  }
+
+  FM.storage._boundLayerSizes = boundLayerSizes;   // #1298: seam, the suite drives the real function
+
   function sanitizeImportedLayers(layers) {
     (layers || []).forEach(l => {
       if (!l) return;
@@ -2409,6 +2647,8 @@ window.FM = window.FM || {};
       if (Array.isArray(importWarnings)) importWarnings.push(missingContentWarning);
       else if (FM.toast) FM.toast(missingContentWarning, 12000);
     }
+    const waits = laterSaid(FM.scene.layers);   // #1357: a file from a newer version says the same as a project of his own does
+    if (waits) { if (Array.isArray(importWarnings)) importWarnings.push(waits); else if (!missingContentWarning && FM.toast) FM.toast(waits, 8000); }
 
     if (FM.resizeCanvas) FM.resizeCanvas();
     if (FM.refreshAll) FM.refreshAll();
@@ -2463,7 +2703,7 @@ window.FM = window.FM || {};
     if (!doc || !doc.project) return false;
     const scene = JSON.parse(JSON.stringify(doc));
     clampProjectDims(scene.project);
-    scene.layers = (Array.isArray(scene.layers) ? scene.layers : []).filter(Boolean);
+    scene.layers = realLayers(scene);   // #1106
     scene.layers.forEach(l => { sanitizeMasks(l); sanitizeEffects(l); sanitizeUnsafeValues(l); });
     const live = new Set(scene.layers.map(l => l.id));
     scene.selectedIds = (Array.isArray(scene.selectedIds) ? scene.selectedIds : (scene.selectedId ? [scene.selectedId] : [])).filter(id => live.has(id));
@@ -2738,18 +2978,24 @@ window.FM = window.FM || {};
     FM._importing = (FM._importing || 0) + 1;
     try {
     const kind = opts && opts.draft;   // queue 915 clause 8: only restoreBackup passes this, and only these two values
+    const was = FM.storage.openProjectId ? FM.storage.openProjectId() : null; let made = null;   // #1126: where he was, and the project this call makes
     if (FM.projects) {
-      const pid = await FM.projects.create(Object.assign({ name: (obj.project && obj.project.name ? obj.project.name : 'Imported project'), width: obj.project && obj.project.width, height: obj.project && obj.project.height },
+      const pid = made = await FM.projects.create(Object.assign({ name: (obj.project && obj.project.name ? obj.project.name : 'Imported project'), width: obj.project && obj.project.width, height: obj.project && obj.project.height },
         kind === 'element' ? { elementDraft: true } : kind === 'template' ? { templateDraft: true } : {}, opts && opts.confirmed ? { confirmed: true } : {}));
       /* queue 690: false = his open project could not be saved and he chose to stay. applyScene below writes the
          file INTO whatever is open, so going on would put the import over the very work he just chose to keep. */
       if (!pid) return false;
     }
     const importWarnings = opts && opts.quiet ? null : [];
-    const ok = await FM.storage.applyScene(obj, importWarnings);
+    let ok = false;
+    try { ok = await FM.storage.applyScene(obj, importWarnings); }
+    catch (e) { if (FM.reportError) { try { FM.reportError('importing a project file', e); } catch (x) {} } }
     if (!ok) {
       /* Belt and braces: sceneFileProblem should have caught everything applyScene refuses, but if the
-         two ever disagree the user must still be told rather than left in an empty project. */
+         two ever disagree the user must still be told rather than left in an empty project.
+         #1126 (and #1001): and the project made for the file goes again. It stayed behind, empty and named after the file, and a throw inside
+         applyScene skipped even the words. He is put back where he was first, so taking it away opens nothing else. */
+      if (made) try { await FM.projects.open(was, { confirmed: true, landing: true }); await FM.projects.remove(made); } catch (e) {}
       if (FM.toast) FM.toast('That project file could not be opened.', 5000);
       return false;
     }
@@ -2848,7 +3094,7 @@ window.FM = window.FM || {};
    * paths validate" stops being academic the moment a container can arrive through one that does not. */
   function reIdLayers(layers) {
     const map = Object.create(null);   // null-proto: an imported layer.parent of 'constructor' would otherwise "remap" to a prototype function
-    const out = JSON.parse(JSON.stringify(layers, FM.jsonReplacer));
+    const out = realLayers({ layers: JSON.parse(JSON.stringify(layers, FM.jsonReplacer)) });   // #1106
     sanitizeImportedLayers(out);
     out.forEach(l => { map[l.id] = newId('l'); l.id = map[l.id]; });
     out.forEach(l => { if (l.parent) l.parent = map[l.parent] || null; });
@@ -2882,6 +3128,16 @@ window.FM = window.FM || {};
       });
       if (l.karaokeOf) l.karaokeOf = map[l.karaokeOf] || null;
     });
+    /* #1357: what waits for a newer version can name a layer as well, in a setting nobody here knows: a text in it that is one of the old ids is the
+       new one. It is bounded plain data by now (sanitizeImportedLayers, above); the depth is held all the same */
+    const renamed = (o, deep) => { if (o && typeof o === 'object' && deep < 12) Object.keys(o).forEach(k => { const v = o[k]; if (typeof v === 'string') { if (map[v]) o[k] = map[v]; } else renamed(v, deep + 1); }); };
+    const waiting = b => {
+      if (!b) return;
+      renamed(b.fxLater, 0);
+      (Array.isArray(b.effects) ? b.effects : []).forEach(f => { if (f) { renamed(f.later, 0); if (Array.isArray(f.effects)) waiting(f); } });
+      (Array.isArray(b.captions) ? b.captions : []).forEach(waiting);
+    };
+    out.forEach(waiting);
     return { layers: out, map };
   }
   // Exposed for the regression suite: the cross-layer-ref remap is pure and worth asserting directly,
@@ -3563,7 +3819,7 @@ window.FM = window.FM || {};
       doc = JSON.parse(JSON.stringify(doc));
       const src = (opts.srcIds || []).map(sid => this.list().find(p => p.id === sid)).filter(Boolean)[0] || {};
       const id = (opts.srcIds || [])[0] || null;   // the thumbnail's source, when there is one
-      const name = opts.name || ((src.name || (doc.project && doc.project.name) || 'Project') + ' copy');
+      const name = cardName(opts.name || ((src.name || (doc.project && doc.project.name) || 'Project') + ' copy'), 'Project copy');
       const re = reIdLayers(doc.layers || []);
       const nid = newId('p');
       /* ⚠️ THE NAME GOES IN THE DOCUMENT TOO, NOT ONLY ON THE CARD (queue 690, HUNT-c). The copy's doc used to keep the
@@ -3635,10 +3891,12 @@ window.FM = window.FM || {};
      *
      * Returns the new project id, or null if the write failed (a full device). */
     createLinked(meta, D) {
-      if (!D || !D.project || !Array.isArray(D.layers)) return null;
-      const m = meta || {};
+      if (!D || !cmtObj(D.project) || !Array.isArray(D.layers) || hasUnsafeSceneNesting(D.project, D.layers)) return null;
+      const m = meta || {}, ids = new Set();
       const project = JSON.parse(JSON.stringify(D.project));
-      const layers = JSON.parse(JSON.stringify(D.layers));
+      // #1106: an empty entry was saved with the copy, and its card counted it. Nor one with no name a later change could reach it by, or the second of two of one name.
+      // Every other one, however many there are (#1296, L85): a layer the copy lacks is one this device deleted, and the owner lost each layer past the first 2000 the moment a friend joined.
+      const layers = JSON.parse(JSON.stringify(realLayers(D).filter(l => cmtId(l.id) && !ids.has(l.id) && !!ids.add(l.id))));
       sanitizeImportedLayers(layers);
       if (FM.repairParentCycles) FM.repairParentCycles(layers);
       clampProjectDims(project);
@@ -3720,6 +3978,7 @@ window.FM = window.FM || {};
     },
     rename(id, name) {
       const idx = this.list(); const e = idx.find(p => p.id === id); if (!e) return;
+      name = cardName(name, e.name || 'Untitled');
       e.name = name; e.modified = Date.now(); this.saveIndex(idx);   // renaming is a real change → bumps list order
       const doc = readJSON('fm.proj.' + id, null);
       if (doc && doc.project) {
@@ -3759,7 +4018,7 @@ window.FM = window.FM || {};
       try {
         const db = await openDB();
         const libKeys = new Set(FM.mediaLib && FM.mediaLib.keys ? FM.mediaLib.keys() : []);
-        if (doc && Array.isArray(doc.layers)) for (const l of doc.layers) { if (!libKeys.has(l.id)) await idbDel(db, l.id); }
+        for (const l of realLayers(doc)) { if (l.id && !libKeys.has(l.id)) await idbDel(db, l.id); }   // #1106
         await delThumb(db, id);
         db.close();
       } catch (e) {}
@@ -3826,20 +4085,23 @@ window.FM = window.FM || {};
          * Checkpoints count too: `collab:ckpt:*` is the save point a session can be rolled back to, so a
          * record it names is still reachable — and the ones belonging to THIS project are going below. */
         const elsewhere = new Set();
+        let known = true;   // #1049: with another project or a save point that cannot be read, what still points at these files is not known: they stay, and the start-up sweep takes them once it is
         for (let i = 0; i < localStorage.length; i++) {
           const lk = localStorage.key(i);
           if (!lk || lk.indexOf('fm.proj.') !== 0 || lk.slice(8) === id) continue;
           const d = readJSON(lk, null);
           if (d && Array.isArray(d.layers)) d.layers.forEach(l => { if (l && l.id) elsewhere.add(l.id); });
+          if (unreadableDoc(lk.slice(8))) known = false;
         }
         if (id !== tabId()) ((FM.scene && FM.scene.layers) || []).forEach(l => { if (l && l.id) elsewhere.add(l.id); });   // bughunt8 #2b: the live scene is THIS tab's project
         const ckptPrefix = 'collab:ckpt:' + id + ':';
-        const allKeys = await idbKeys(db);
+        let allKeys = [];
+        try { allKeys = await idbKeysChecked(db); } catch (e) { known = false; }   // a listing that failed names no save point, and that is not "there are none"
         for (const k of allKeys) {
           if (typeof k !== 'string' || k.indexOf('collab:ckpt:') !== 0 || k.indexOf(ckptPrefix) === 0) continue;
-          ckptLayerIds(await idbGet(db, k)).forEach(lid => elsewhere.add(lid));
+          try { ckptLayerIds(await idbGetChecked(db, k)).forEach(lid => elsewhere.add(lid)); } catch (e) { known = false; }
         }
-        if (doc && Array.isArray(doc.layers)) for (const l of doc.layers) { if (!libKeys.has(l.id) && !elsewhere.has(l.id)) await idbDel(db, l.id); }
+        if (known && doc && Array.isArray(doc.layers)) for (const l of doc.layers) { if (l && l.id && !libKeys.has(l.id) && !elsewhere.has(l.id)) await idbDel(db, l.id); }   // #1106: past a stray entry too, or the throw left every file behind
         // this project's own collab records go with it (spec §12.4): the checkpoints…
         for (const k of allKeys) { if (typeof k === 'string' && k.indexOf(ckptPrefix) === 0) await idbDel(db, k); }
         /* …and a guest's persisted base, which §12.4's own table collects on "copy detached or
@@ -3853,6 +4115,7 @@ window.FM = window.FM || {};
         db.close();
       } catch (e) {}
       try { localStorage.removeItem('fm.collab.host.' + id); } catch (e) {}   // …and the room it was shared from
+      try { localStorage.removeItem('fm.collab.had.' + id); } catch (e) {}   // …and the layers its room had handed on (js/collab-bridge.js saveRoomIds)
       try { localStorage.removeItem('fm.proj.' + id); } catch (e) {}
       try { localStorage.removeItem('fm.unreadable.' + id); } catch (e) {}
       this.saveIndex(this.list().filter(p => p.id !== id));
@@ -3925,9 +4188,10 @@ window.FM = window.FM || {};
            pass re-collects and would otherwise have forgotten them again. */
         const ckptKeep = new Set();
         // the three index-backed prefixes, so an unreferenced pack can finally be collected
-        const tplIds = new Set((FM.templates.list() || []).map(t => t.id));
-        const elemIds = new Set((FM.elements.list() || []).map(e => e.id));
-        const fontIds = new Set((FM.fonts && FM.fonts.list ? FM.fonts.list() : []).map(f => f.id));
+        const packLists = () => [['tpl:', TPL_INDEX], ['elem:', ELEM_INDEX], ['font:', FONT_INDEX]].map(p => ({ head: p[0], ids: listedIds(p[1]) }));
+        const packOf = (lists, k) => lists.find(p => typeof k === 'string' && k.indexOf(p.head) === 0);
+        const packKept = (p, k) => !p.ids || p.ids.has(k.slice(p.head.length));   // #1049: a list that cannot be read keeps every file of its kind
+        const packs = packLists();
         const db = await openDB();
         const candidates = [];
         for (const k of await idbKeys(db)) {
@@ -3949,12 +4213,14 @@ window.FM = window.FM || {};
              and delete it at the next boot: the save point, the offline recovery point and a half-arrived
              file. They are collected by their own rules (FM.collab.gc), with the knowledge to do it. */
           if (typeof k === 'string' && k.indexOf('collab:') === 0) {
-            if (k.indexOf('collab:ckpt:') === 0) ckptLayerIds(await idbGet(db, k)).forEach(id => ckptKeep.add(id));
+            if (k.indexOf('collab:ckpt:') === 0) {
+              let point; try { point = await idbGetChecked(db, k); } catch (e) { db.close(); return; }   // #1049: what a save point names is not known, so nothing is deleted this time
+              ckptLayerIds(point).forEach(id => ckptKeep.add(id));
+            }
             continue;
           }
-          if (typeof k === 'string' && k.indexOf('tpl:') === 0) { if (tplIds.has(k.slice(4))) continue; candidates.push(k); continue; }
-          if (typeof k === 'string' && k.indexOf('elem:') === 0) { if (elemIds.has(k.slice(5))) continue; candidates.push(k); continue; }
-          if (typeof k === 'string' && k.indexOf('font:') === 0) { if (fontIds.has(k.slice(5))) continue; candidates.push(k); continue; }
+          const pack = packOf(packs, k);
+          if (pack) { if (!packKept(pack, k)) candidates.push(k); continue; }
           // project-card thumbnails are keyed 'thumb:<projectId>' — they were being treated as
           // orphans and wiped at EVERY boot; only a deleted project's thumb is really an orphan
           if (typeof k === 'string' && k.indexOf('thumb:') === 0) { if (projIds.has(k.slice(6))) continue; candidates.push(k); continue; }
@@ -3964,7 +4230,10 @@ window.FM = window.FM || {};
           if (FM._mediaBusy) { db.close(); return; }   // something started writing mid-scan
           const keep2 = collectKeep();                  // fresh snapshot at delete time
           if (!keep2) { db.close(); indexUnreadable(); return; }
+          const packs2 = packLists();                   // …and the three lists again, the same way (#1049)
           for (const k of candidates) {
+            const pack = packOf(packs2, k);
+            if (pack && packKept(pack, k)) continue;    // saved since the scan
             if (keep2.has(k) || ckptKeep.has(k) || FM.media.get(k)) continue;   // referenced since the scan / by a collab save point (queue 921 S0) / live in memory
             await idbDel(db, k);
           }
@@ -4003,7 +4272,7 @@ window.FM = window.FM || {};
        `elements.*` refuses it. A TEMPLATE with no layers is a legitimate blank starting point — a size,
        a duration, a background — and `templates.save` has always allowed it. Two tests caught it
        instantly. The refusal belongs to the caller that has an opinion, not to the shared step. */
-    const layers = doc.layers || [];
+    const layers = realLayers(doc);   // #1106
     const pack = { layers: JSON.parse(JSON.stringify(layers)), media: {} };
     if (wantProject) {
       pack.project = JSON.parse(JSON.stringify(doc.project));
@@ -4199,9 +4468,9 @@ window.FM = window.FM || {};
       let put = false;
       try { const db = await openDB(); put = await idbPut(db, key, pack); db.close(); } catch (e) { put = false; }
       if (!put) return false;
-      const idx = readJSON(indexKey, []);
+      const idx = listFor(indexKey);
       idx.unshift(card);
-      if (!writeJSON(indexKey, idx)) { try { const db2 = await openDB(); await idbDel(db2, key); db2.close(); } catch (e) {} return false; }
+      if (!saveList(indexKey, idx)) { try { const db2 = await openDB(); await idbDel(db2, key); db2.close(); } catch (e) {} return false; }
       return true;
     } finally { FM._mediaBusy = Math.max(0, (FM._mediaBusy || 1) - 1); }
   }
@@ -4217,7 +4486,7 @@ window.FM = window.FM || {};
   }
 
   FM.templates = {
-    list() { return readJSON(TPL_INDEX, []); },
+    list() { return listFor(TPL_INDEX); },
     /* #948: a blank one, from the + card — which saves itself on the way Home (fix 2) */
     startNew(name, size) { return startLibDraft('template', name, size); },
     commitNew() { return commitLibDraft('template'); },
@@ -4248,7 +4517,7 @@ window.FM = window.FM || {};
          the project's video and image files — sat in IndexedDB with nothing pointing at it, and the
          boot sweep was coded to skip that prefix outright, so the space was never coming back.
          Tell the truth, and take the pack with it. */
-      if (!writeJSON(TPL_INDEX, idx)) { try { const db2 = await openDB(); await idbDel(db2, 'tpl:' + tid); db2.close(); } catch (e) {} return false; }
+      if (!saveList(TPL_INDEX, idx)) { try { const db2 = await openDB(); await idbDel(db2, 'tpl:' + tid); db2.close(); } catch (e) {} return false; }
       return true;
     },
     /* bughunt8 #2: makeThumb draws THIS tab's scene, so only this tab's project may be pictured by it */
@@ -4300,7 +4569,7 @@ window.FM = window.FM || {};
       return (await libWrite('tpl:' + tid, pack, TPL_INDEX, card)) ? { id: tid, name: got.name, notes: got.notes } : { why: 'There is no room on this device for that template.' };
     },
     async remove(tid) {
-      writeJSON(TPL_INDEX, this.list().filter(t => t.id !== tid));
+      saveList(TPL_INDEX, this.list().filter(t => t.id !== tid));
       try { const db = await openDB(); await idbDel(db, 'tpl:' + tid); db.close(); } catch (e) {}
     },
     /* DUPLICATE A TEMPLATE (queue 374). Ezra: "There's no way to duplicate templates or elements".
@@ -4329,7 +4598,7 @@ window.FM = window.FM || {};
         if (!put) throw new Error('pack refused');   // queue 915: no copy landed, so no card for one
         const idx = this.list();
         idx.unshift(Object.assign({}, meta, { id: nid, name: (meta.name || 'Template') + ' copy' }));
-        ok = writeJSON(TPL_INDEX, idx);
+        ok = saveList(TPL_INDEX, idx);
         if (!ok) { try { const db2 = await openDB(); await idbDel(db2, 'tpl:' + nid); db2.close(); } catch (e) {} }
       } catch (e) { ok = false; }
       FM._mediaBusy = Math.max(0, (FM._mediaBusy || 1) - 1);
@@ -4502,7 +4771,7 @@ window.FM = window.FM || {};
       // MOST RECENTLY EDITED FIRST — the same rule the Elements list got in v12.27, and his words for it:
       // "the element is at the top of the element list because you just edited it".
       idx.unshift(idx.splice(at, 1)[0]);
-      writeJSON(TPL_INDEX, idx);
+      saveList(TPL_INDEX, idx);
       return true;
     },
     // Insert a template's layers INTO the current project at the playhead.
@@ -4580,7 +4849,7 @@ window.FM = window.FM || {};
   }
 
   FM.elements = {
-    list() { return readJSON(ELEM_INDEX, []); },
+    list() { return listFor(ELEM_INDEX); },
     /* #948: one from scratch, from the + card — which saves itself on the way Home (fix 2) */
     startNew(name, size) { return startLibDraft('element', name, size); },
     commitNew() { return commitLibDraft('element'); },
@@ -4599,7 +4868,7 @@ window.FM = window.FM || {};
       if (!put) return false;
       const idx = this.list();
       idx.unshift({ id: eid, name: name, count: layers.length, thumb: makeLayerThumb(layers) });
-      if (!writeJSON(ELEM_INDEX, idx)) { try { const db2 = await openDB(); await idbDel(db2, 'elem:' + eid); db2.close(); } catch (e) {} return false; }   // see templates.save
+      if (!saveList(ELEM_INDEX, idx)) { try { const db2 = await openDB(); await idbDel(db2, 'elem:' + eid); db2.close(); } catch (e) {} return false; }   // see templates.save
       return true;
     },
     async getPack(eid) { try { const db = await openDB(); const p = await idbGet(db, 'elem:' + eid); db.close(); return p; } catch (e) { return null; } },
@@ -4655,7 +4924,7 @@ window.FM = window.FM || {};
       if (!put) return false;
       const idx = this.list();
       idx.unshift({ id: eid, name: name, count: pack.layers.length, thumb: (await FM.projects.getThumb(id)) || (id === tabId() ? makeThumb() : null) });   // bughunt8 #2: makeThumb draws this tab's scene
-      if (!writeJSON(ELEM_INDEX, idx)) { try { const db2 = await openDB(); await idbDel(db2, 'elem:' + eid); db2.close(); } catch (e) {} return false; }   // see templates.save
+      if (!saveList(ELEM_INDEX, idx)) { try { const db2 = await openDB(); await idbDel(db2, 'elem:' + eid); db2.close(); } catch (e) {} return false; }   // see templates.save
       return true;
     },
     /* ═══ UPDATE AN ELEMENT IN PLACE (queue 505). Ezra, for the third time: "Elements and templates are
@@ -4796,11 +5065,11 @@ window.FM = window.FM || {};
          just edited it". The Projects tab has sorted this way for months; the Elements list kept its
          creation order, so the one you were working on a second ago could be anywhere. */
       idx.unshift(idx.splice(at, 1)[0]);
-      writeJSON(ELEM_INDEX, idx);
+      saveList(ELEM_INDEX, idx);
       return true;
     },
     async remove(eid) {
-      writeJSON(ELEM_INDEX, this.list().filter(t => t.id !== eid));
+      saveList(ELEM_INDEX, this.list().filter(t => t.id !== eid));
       try { const db = await openDB(); await idbDel(db, 'elem:' + eid); db.close(); } catch (e) {}
     },
     // Duplicate an element (queue 374) — same construction as templates.duplicate, and the note above
@@ -4816,7 +5085,7 @@ window.FM = window.FM || {};
         if (!put) throw new Error('pack refused');   // queue 915: no copy landed, so no card for one
         const idx = this.list();
         idx.unshift(Object.assign({}, meta, { id: nid, name: (meta.name || 'Element') + ' copy' }));
-        ok = writeJSON(ELEM_INDEX, idx);
+        ok = saveList(ELEM_INDEX, idx);
         if (!ok) { try { const db2 = await openDB(); await idbDel(db2, 'elem:' + nid); db2.close(); } catch (e) {} }
       } catch (e) { ok = false; }
       FM._mediaBusy = Math.max(0, (FM._mediaBusy || 1) - 1);
@@ -4854,6 +5123,8 @@ window.FM = window.FM || {};
   // A text layer references a font by its generated `css` token ('FMF<id>, sans-serif'); the token is
   // machine-generated (alnum only), so splicing it straight into ctx.font carries no injection risk.
   const FONT_INDEX = 'fm.fonts', FONT_EMBED_LIMIT = 4 * 1024 * 1024;
+  const FONT_FAMILY = /^FMF[A-Za-z0-9]{1,60}$/;   // the one form import() mints
+  const FILE_FONTS = 100, ALL_FONTS = 1000;       // the most one opened project may bring (applyEmbedded), and how long the list may be before a file adds none
   const _fontReg = new Set();   // ids already handed to document.fonts (keeps rehydrate idempotent)
   function fontFileOk(file) {
     if (!file) return false;
@@ -4884,7 +5155,7 @@ window.FM = window.FM || {};
       if (FM.requestRender) FM.requestRender();
       return FM.fontGen;
     },
-    list() { return readJSON(FONT_INDEX, []); },
+    list() { return listFor(FONT_INDEX); },
     // Register every imported font not already live. Idempotent — safe on each boot / project switch;
     // only unregistered ids touch IDB. Re-renders once the faces are ready so canvas text reflows.
     async rehydrateAll() {
@@ -4924,7 +5195,7 @@ window.FM = window.FM || {};
       }
       const name = ((file.name || 'Custom font').replace(/\.[^.]+$/, '').replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim()) || 'Custom font';
       const idx = this.list(); idx.push({ id: id, name: name, family: family, css: css });
-      if (!writeJSON(FONT_INDEX, idx)) {   // see templates.save — a font that cannot be indexed is not imported
+      if (!saveList(FONT_INDEX, idx)) {   // see templates.save — a font that cannot be indexed is not imported
         _fontReg.delete(id);
         try { const db2 = await openDB(); await idbDel(db2, 'font:' + id); db2.close(); } catch (e) {}
         if (FM.toast) FM.toast('Storage is full. That font could not be saved');
@@ -4935,7 +5206,7 @@ window.FM = window.FM || {};
       return { id: id, name: name, family: family, css: css };
     },
     async remove(id) {
-      writeJSON(FONT_INDEX, this.list().filter(f => f.id !== id));
+      saveList(FONT_INDEX, this.list().filter(f => f.id !== id));
       try { const db = await openDB(); await idbDel(db, 'font:' + id); db.close(); } catch (e) {}
     },
     // Open a file picker and import the chosen font; calls back with the new record on success.
@@ -4955,25 +5226,42 @@ window.FM = window.FM || {};
     async applyEmbedded(fontsObj) {
       if (!fontsObj) return 0;
       if (typeof fontsObj !== 'object' || Array.isArray(fontsObj)) return 1;
-      const idx = this.list();
-      const haveFam = new Set(idx.map(f => f.family));
-      let failed = 0, added = 0;
-      for (const key of Object.keys(fontsObj)) {
+      const haveFam = new Set(this.list().map(f => f.family));
+      /* #1102: the name in a file is a stranger's string, and it goes into the one list every project shares, in localStorage (about 5 MB on a phone): a
+         name of megabytes, or fonts without end, left no room for any project to be saved, long after the file's own was deleted. Cut where a friend's
+         is (js/collab-media.js NAME_MAX); and no project draws with a hundred fonts of its own. */
+      const keys = Object.keys(fontsObj);
+      let failed = Math.max(0, keys.length - FILE_FONTS);
+      for (const key of keys.slice(0, FILE_FONTS)) {
         const fd = fontsObj[key];
-        if (!fd || typeof fd.family !== 'string' || !fd.family) { failed++; continue; }
+        const name = (fd && typeof fd.name === 'string' && fd.name.replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, 200)) || 'Imported font';
+        /* #1102, the rest of it: …and only a family of the app's own making, which a friend's device is already held to (js/collab-media.js). A file naming
+           the app's own typeface had its letters drawn with the file's font, in every project and at every start from then on. */
+        if (!fd || typeof fd.family !== 'string' || !FONT_FAMILY.test(fd.family)) { failed++; continue; }
         if (haveFam.has(fd.family)) continue;
+        // …and not a hundred more with every project of a backup. (No limit on ONE font's size: his own backup may carry one of 96 MB, _backupEmbedLimit.)
+        if (this.list().length >= ALL_FONTS) { failed++; continue; }
         let file = null;
-        try { file = await dataURLToFile(fd.dataURL, fd.name || 'font'); } catch (e) {}
+        try { file = await dataURLToFile(fd.dataURL, name); } catch (e) {}
         if (!file || !await registerFace(fd.family, file)) { failed++; continue; }
         const nid = newId('f'); _fontReg.add(nid);
         let put = false;   // queue 915 clause 2: registered for this session either way, but only a stored font is listed
         try { const db = await openDB(); put = await idbPut(db, 'font:' + nid, { file: file }); db.close(); } catch (e) {}
         if (!put) { _fontReg.delete(nid); failed++; continue; }
-        idx.push({ id: nid, name: fd.name || 'Imported font', family: fd.family, css: fd.family + ', sans-serif' });   // #1102: the app's own form, never the opened file's string
+        /* #1042: INTO THE LIST AS IT STANDS NOW. Each font above waits three times, and the list that was read before the first wait was written back
+           whole at the end: a font he picked meanwhile (or one that came from a friend) was written out of it, and the next start-up deleted its file. */
+        const idx = this.list();
+        /* …and into it once. The same font can come in by two doors at the same time (a friend's, and a file he opens), and both had looked before
+           either was in: the list held it twice, with two files. And a list that cannot be written leaves no file behind, as import() has it */
+        const twice = idx.some(f => f && f.family === fd.family);
+        if (!twice) idx.push({ id: nid, name: name, family: fd.family, css: fd.family + ', sans-serif' });   // #1102: the app's own form, never the opened file's string
+        if (twice || !saveList(FONT_INDEX, idx)) {
+          _fontReg.delete(nid); if (!twice) failed++;
+          try { const db2 = await openDB(); await idbDel(db2, 'font:' + nid); db2.close(); } catch (e) {}
+          if (!twice) continue;
+        }
         haveFam.add(fd.family);
-        added++;
       }
-      if (added && !writeJSON(FONT_INDEX, idx)) failed += added;
       return failed;
     },
   };

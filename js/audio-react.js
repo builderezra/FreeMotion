@@ -836,17 +836,20 @@ window.FM = window.FM || {};
     document.addEventListener('keydown', menuKeys);
     root._arKeyHandler = e => {
       if (menuUp() && document.getElementById('ctx-menu').contains(e.target)) return;
-      if (e.key === 'Escape') { closeSheet(root); return; }
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeSheet(root); return; }   // #1306 (a second reading): the sheet's alone, as the sound pads'; it went on and stepped the card behind back too
       // the Threshold key's arrows, here: this listener keeps every key from the target below it (the editor's keys stay off)
       if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && e.target && e.target.classList && e.target.classList.contains('ar2-thh') && root.contains(e.target)) {
         e.preventDefault(); e.stopPropagation();
         setFloor(Math.round(Math.max(0, Math.min(0.8, st.floor + (e.key === 'ArrowUp' ? 0.01 : -0.01))) * 100) / 100);
         return;
       }
-      const editing = root.contains(e.target) && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '');
-      if (!editing) e.stopPropagation();   // the editor's keys stay off while it is up, as today's sheet keeps them
+      // #1306 (review): a ruler's hand has keys of its own (the arrows, Page Up and Down, Home and End, Enter to type), and they never reached it
+      const own = root.contains(e.target) && (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName || '') || arHand(e));
+      if (!own) e.stopPropagation();   // the editor's keys stay off while it is up, as today's sheet keeps them
     };
+    const arHand = e => !!(e.target && e.target.closest && e.target.closest('.fx-v2-hit'));
     window.addEventListener('keydown', root._arKeyHandler, true);
+    root.addEventListener('keydown', e => { if (arHand(e)) e.stopPropagation(); });   // …and a key it has no use for stops at the sheet
     /* a press inside the card goes on to the document (the root's own handler closes only for a press on the root itself): the app's
        menu (js/contextmenu.js) reads presses there to close a list's menu and to know its box's next tap opens it again */
     const card = ar2El('div', 'ar2-card');
@@ -1008,6 +1011,8 @@ window.FM = window.FM || {};
         strip.addEventListener('input', () => { const v = parseFloat(strip.value); o.set(v); val.value = o.say(v); });
       }
       strip.classList.add('ar2-strip');
+      strip._says = o.say;   // its words for a number, said by the hand too
+      if (FM._rulerHand) FM._rulerHand(strip, val, { label: label, unit: '', show: v => { val.value = o.say(v); } });   // #1306: the hand every other ruler has, the box in its own words, each on its own step
       val.addEventListener('change', () => {
         let v = parseFloat(String(val.value).replace(/[^0-9.+-]/g, ''));
         if (!isFinite(v)) v = /off/i.test(val.value) ? o.min : o.read();

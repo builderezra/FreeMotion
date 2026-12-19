@@ -438,7 +438,7 @@
     tech(f);
   }
   // runExport's file names (the project's name, cleaned the same way) and the fixed choices no control sets (mapping 33)
-  function fileBase(fallback) { return ((FM.scene.project.name || '').replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim()) || fallback; }
+  function fileBase(fallback) { return FM.storage._safeFileName(FM.scene.project.name, fallback); }   // #1221: the rule the files themselves are named by
   function tech(f) {
     const m4a = f.fmt === 'audiom4a';
     let what, file;

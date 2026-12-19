@@ -2855,6 +2855,22 @@ window.FM = window.FM || {};
     return oc;
   }
 
+  /* #1202: WHICH FRAMES OF A CACHE A MOMENT OF THE CLIP IS DRAWN FROM: one (`a`), or with frame blending two neighbours and how far
+     between them (`k`). The numbers of drawLayer's frame-cache block, for the still, which has to know them before it draws
+     (FM.exporter.stillClipFrames). */
+  FM.frameCachePick = function (fc, local, blend) {
+    const fpos = FM.frameCacheAt(fc, local), last = fc.count - 1, at = i => Math.max(0, Math.min(last, i));
+    if (!blend || fc.count < 2) return { a: at(Math.round(fpos)), b: -1, k: 0 };
+    const a = at(Math.floor(fpos)), b = Math.min(a + 1, last), k = Math.max(0, Math.min(1, fpos - Math.floor(fpos)));
+    return b !== a && k > 0.001 ? { a: a, b: b, k: k } : { a: a, b: -1, k: 0 };
+  };
+  function stillFrame(sc, layer, t, slow, w, h) {
+    const blend = !!(layer.frameBlend && slow), local = (layer.reversed || blend) ? FM.layerLocalTime(layer, t) : null;
+    if (local == null) return null;
+    const p = FM.frameCachePick(sc, local, blend), a = sc.frames[p.a], b = p.b < 0 ? null : sc.frames[p.b];
+    if (!a || (p.b >= 0 && !b)) return null;   // a moment the still did not take
+    return b ? blendFrames(a, b, p.k, w, h) : a;
+  }
   // Cross-dissolve two frames (smooth slow-mo / frame-blend). out = a*(1-frac) + b*frac.
   let _fbCanvas = null;
   function blendFrames(a, b, frac, w, h) {
@@ -2964,49 +2980,51 @@ window.FM = window.FM || {};
     for (let i = 0; i < n; i++) out.push(Math.max(0, ((i < m ? wl : wl + 2) - 1) / 2));
     return out;
   }
-  /* queue 1010: the scratch pair is kept between calls, up to CPU_BLUR_CAP floats each (8 MB). It was two new Float32Arrays
-     on EVERY call: per frame for a blurred or feathered Censor, and up to 67 MB a call on a device whose WebGL blur is lost.
-     What fits: Censor's default region on a 1080x1920 frame (about 1.04M floats with its pad), and a no-filter plate past
-     about r 37 (drawBlurredNoFilter works at 1/k size from r 17, but a full-frame plate stays over the cap until about
-     r 37: at r 17 it is 8.5M floats). What does NOT fit: a no-filter plate below about r 37 on a full-frame layer
-     (1080x1920 pads to about 1144x1984, 9.1M floats at r 16) still allocates two new arrays, about 34 to 36 MB each, per
-     call, as it always did. A plate past the cap allocates per call and keeps nothing, so each kept array stays at 8 MB at most.
-     Safe to share: the function is synchronous and never re-entered, `a` is fully written by the premultiply loop and `b` by
-     every pass before either is read, so a kept pair cannot carry an earlier picture into this one. */
-  let _cpuBlurA = null, _cpuBlurB = null;
-  const CPU_BLUR_CAP = 2097152;
+  /* queue 1010: TWO ARRAYS OF ONE NUMBER A PIXEL, kept between calls for a plate of up to CPU_BLUR_CAP pixels (9.6 MB each). They were two of FOUR
+     numbers a pixel, made anew on every call until v18.11 and, over 2M numbers, after it too: 34 to 38 MB each, every frame, for a full-frame layer
+     blurred by less than about r 37 on a device whose WebGL blur is lost. Each colour is blurred by itself now, the alpha first (a colour is divided
+     by the BLURRED alpha), and a pass reads each line from a copy of it, so it needs no second picture. The sums are the old ones in the old order:
+     every byte is the same. A full 1080x1920 frame fits with its widest pad (r 16, 1180x2020). A bigger plate (a 4K export) makes its own two for the
+     call and keeps none, a quarter of what it made before.
+     Safe to share: the function is synchronous and never re-entered, and each array is written in full before it is read, so a kept pair cannot carry
+     an earlier picture into this one. */
+  let _cpuBlurA = null, _cpuBlurC = null, _cpuBlurLine = null;
+  const CPU_BLUR_CAP = 2400000;
   function cpuBlurCanvas(cv, W, H, sigma) {        // premultiplied, transparent past the edge — what 'blur()' draws
     const g = cv.getContext('2d');
     let img; try { img = g.getImageData(0, 0, W, H); } catch (e) { return false; }
     const d = img.data, N = W * H;
-    let a, b;
-    if (N * 4 <= CPU_BLUR_CAP) {
-      if (!_cpuBlurA || _cpuBlurA.length < N * 4) { _cpuBlurA = new Float32Array(N * 4); _cpuBlurB = new Float32Array(N * 4); }
-      a = _cpuBlurA; b = _cpuBlurB;
-    } else { a = new Float32Array(N * 4); b = new Float32Array(N * 4); }
-    for (let i = 0; i < N; i++) { const j = i * 4, al = d[j + 3] / 255; a[j] = d[j] * al; a[j + 1] = d[j + 1] * al; a[j + 2] = d[j + 2] * al; a[j + 3] = d[j + 3]; }
-    const pass = (src, dst, r, horiz) => {
-      const len = horiz ? W : H, lines = horiz ? H : W, step = horiz ? 4 : W * 4, inv = 1 / (2 * r + 1);
+    let a, c;
+    if (N <= CPU_BLUR_CAP) {
+      if (!_cpuBlurA || _cpuBlurA.length < N) { _cpuBlurA = new Float32Array(N); _cpuBlurC = new Float32Array(N); }
+      a = _cpuBlurA; c = _cpuBlurC;
+    } else { a = new Float32Array(N); c = new Float32Array(N); }
+    if (!_cpuBlurLine || _cpuBlurLine.length < Math.max(W, H)) _cpuBlurLine = new Float32Array(Math.max(W, H));
+    const line = _cpuBlurLine, boxes = boxesForGauss(sigma).map(r => Math.round(r)).filter(r => r >= 1);
+    const pass = (p, r, horiz) => {
+      const len = horiz ? W : H, lines = horiz ? H : W, step = horiz ? 1 : W, inv = 1 / (2 * r + 1);
       for (let l = 0; l < lines; l++) {
-        const base = horiz ? l * W * 4 : l * 4;
-        for (let c = 0; c < 4; c++) {
-          let acc = 0;
-          for (let k = 0; k <= r && k < len; k++) acc += src[base + k * step + c];
-          for (let x = 0; x < len; x++) {
-            dst[base + x * step + c] = acc * inv;
-            const add = x + r + 1, sub = x - r;
-            if (add < len) acc += src[base + add * step + c];
-            if (sub >= 0) acc -= src[base + sub * step + c];
-          }
+        const base = horiz ? l * W : l;
+        for (let x = 0; x < len; x++) line[x] = p[base + x * step];
+        let acc = 0;
+        for (let k = 0; k <= r && k < len; k++) acc += line[k];
+        for (let x = 0; x < len; x++) {
+          p[base + x * step] = acc * inv;
+          const add = x + r + 1, sub = x - r;
+          if (add < len) acc += line[add];
+          if (sub >= 0) acc -= line[sub];
         }
       }
     };
-    boxesForGauss(sigma).forEach(r => { r = Math.round(r); if (r < 1) return; pass(a, b, r, true); pass(b, a, r, false); });
-    for (let i = 0; i < N; i++) {
-      const j = i * 4, al = a[j + 3];
-      if (al <= 0.001) { d[j] = d[j + 1] = d[j + 2] = d[j + 3] = 0; continue; }
-      const f = 255 / al; d[j] = a[j] * f; d[j + 1] = a[j + 1] * f; d[j + 2] = a[j + 2] * f; d[j + 3] = al;
+    const blur = p => boxes.forEach(r => { pass(p, r, true); pass(p, r, false); });
+    for (let i = 0; i < N; i++) a[i] = d[i * 4 + 3];
+    blur(a);
+    for (let k = 0; k < 3; k++) {
+      for (let i = 0; i < N; i++) { const j = i * 4; c[i] = d[j + k] * (d[j + 3] / 255); }   // the sharp alpha: written over last of all
+      blur(c);
+      for (let i = 0; i < N; i++) { const al = a[i]; d[i * 4 + k] = al <= 0.001 ? 0 : c[i] * (255 / al); }
     }
+    for (let i = 0; i < N; i++) { const al = a[i]; d[i * 4 + 3] = al <= 0.001 ? 0 : al; }
     g.putImageData(img, 0, 0);
     return true;
   }
@@ -3741,7 +3759,7 @@ window.FM = window.FM || {};
     if (byWord) {
       let inW = false;
       for (let i = 0; i < L; i++) { if (ws(s[i])) { of[i] = -1; inW = false; } else { if (!inW) { nu++; inW = true; } of[i] = nu - 1; } }
-    } else { for (let i = 0; i < L; i++) of[i] = i; nu = L; }
+    } else { const no = letterNos(s); for (let i = 0; i < L; i++) of[i] = no ? no.at[i] : i; nu = no ? no.n : L; }   // #1207: a letter's units settle together, and count as one
     const n = Math.floor(nu * pr);
     let rank = null;
     if (ord >= 1 && ord <= 3) {
@@ -3790,6 +3808,22 @@ window.FM = window.FM || {};
     let h = any ? hid : null;
     if (prev && prev.hide) { if (!h) h = new Uint8Array(out.length); for (let k = 0; k < out.length; k++) if (prev.hide[k]) h[k] = 1; }
     st.layout = { text: prev ? prev.text : src, hide: h };
+  }
+  /* #1207: ONE LETTER IS WHAT A PERSON CALLS ONE (graphemes, queue 690), in the text effects too. They walked the string by its 16-bit
+   * units, and an emoji is two of them, a flag four: Text Reverse turned G'day 🇦🇺 into boxes on every frame, and Type-On flickered a box
+   * and a lone A on the way past. Plain text (ASCII) has one unit a letter and goes through the very split it always did. */
+  const PLAINTEXT = /^[\x00-\x7f]*$/;
+  function fxLetters(s) { return PLAINTEXT.test(s) ? s.split('') : graphemes(s); }
+  /* …and for Scramble, which hands its string on unit for unit (its layout and its hidden letters are counted in them): which letter
+   * unit i belongs to, 0, 1, 2 …, so a letter settles, scrambles and hides whole, and `n`, how many there are. Progress and the order
+   * count THEM: counted in units, a family emoji (11 of them) was eleven steps of Progress in which nothing settled, and from the right
+   * the whole text stood hidden until it was passed. null for plain text: i itself, and as many as there are units. */
+  function letterNos(s) {
+    if (PLAINTEXT.test(s)) return null;
+    const at = new Array(s.length), gs = graphemes(s);
+    let i = 0;
+    gs.forEach(function (g, no) { for (let k = 0; k < g.length; k++) at[i++] = no; });
+    return { at: at, n: gs.length };
   }
   const TEXT_FX = {
     counter: function (st, p, t) {
@@ -3856,7 +3890,10 @@ window.FM = window.FM || {};
       var dir = p.dir == null ? 0 : (Math.round(FM.evalProp(p.dir, t)) | 0);
       var unit = p.unit == null ? 0 : (Math.round(FM.evalProp(p.unit, t)) | 0);
       var cur = p.cursor == null ? 0 : (Math.round(FM.evalProp(p.cursor, t)) | 0);
-      if (dir === 0 && unit === 0 && cur === 0) { st.text = st.text.slice(0, Math.round(st.text.length * pr)); return; }
+      if (dir === 0 && unit === 0 && cur === 0) {
+        if (PLAINTEXT.test(st.text)) { st.text = st.text.slice(0, Math.round(st.text.length * pr)); return; }
+        var gs = fxLetters(st.text); st.text = gs.slice(0, Math.round(gs.length * pr)).join(''); return;   // #1207: an emoji or a flag is one letter
+      }
       /* BLINK and CARET WHEN IDLE (#482 12.4). Blink counts on the clip's own clock, so the caret is lit on the clip's first
          frame: on for the first half of each beat, off for the second. Hide (the default, and what a saved Type-On draws)
          keeps the caret to the mid-way frames; Show leaves it standing before the first letter and after the last, as a real
@@ -3874,7 +3911,7 @@ window.FM = window.FM || {};
       var src = st.text, toks, keep;
       if (unit === 2) toks = src.split('\n');
       else if (unit === 1) toks = src.match(/\s+|\S+/g) || [];
-      else toks = src.split('');
+      else toks = fxLetters(src);   // #1207
       // For words the UNITS are the non-space tokens; the spaces between them ride along with whatever
       // range is revealed, so joining a full range reproduces the original string exactly.
       var idx = [];
@@ -3902,7 +3939,7 @@ window.FM = window.FM || {};
             return rate > 0 ? (rate < 30 ? rate : 30) : 0;
           })
         : Math.floor(t * spd);
-      var s = st.text, n = Math.floor(s.length * pr), out = '';
+      var s = st.text, nos = letterNos(s), L = nos ? nos.n : s.length, n = Math.floor(L * pr), out = '';   // #1207: L letters
       var mode = p.chars == null ? 0 : (Math.round(FM.evalProp(p.chars, t)) | 0);
       /* RESOLVES (#482 12.4): the order the letters settle in. Left to right is i < n, as it always was. The others rank
          every position — Right to left from the end, Centre out by distance from the middle (left first on a tie), Random by
@@ -3914,7 +3951,7 @@ window.FM = window.FM || {};
       var ahead = p.ahead == null ? 0 : Math.round(FM.evalProp(p.ahead, t) || 0); if (!(ahead > 0)) ahead = 0; if (ahead > 20) ahead = 20;
       if (unit === 1 || ahead > 0) { var hid = ahead > 0 ? new Uint8Array(s.length) : null; scrambleLayout(st, s, scramble966(s, pr, frame, mode, ord, unit === 1, ahead, hid), hid); return; }
       if (ord >= 1 && ord <= 3) {
-        var L = s.length, pos = [];
+        var pos = [];
         for (var q = 0; q < L; q++) pos.push(q);
         if (ord === 1) pos.reverse();
         else if (ord === 3) pos.sort(function (a, b) { var da = Math.abs(a - (L - 1) / 2), db = Math.abs(b - (L - 1) / 2); return da - db || a - b; });
@@ -3923,7 +3960,8 @@ window.FM = window.FM || {};
       }
       for (var i = 0; i < s.length; i++) {
         var c = s[i];
-        if ((rank ? rank[i] < n : i < n) || c === ' ' || c === '\n' || c === '\t') { out += c; }
+        var u = nos ? nos.at[i] : i;   // #1207: its letter
+        if ((rank ? rank[u] < n : u < n) || c === ' ' || c === '\n' || c === '\t') { out += c; }
         else { var h = (i * 2654435761 + frame * 40503) >>> 0; h = (h ^ (h >>> 13)) >>> 0;
           /* WHAT IT SCRAMBLES INTO (queue 904). 'Anything' is the old CAPS + digits + symbols set and is what a saved Scramble with no
              key draws, character for character. 'Match the text' keeps each character's kind — lowercase stays lowercase, a digit
@@ -3957,7 +3995,7 @@ window.FM = window.FM || {};
       var unit = p.unit == null ? 0 : (Math.round(FM.evalProp(p.unit, t)) | 0);
       if (unit === 1) st.text = st.text.split('\n').map(function (ln) { return ln.split(/(\s+)/).reverse().join(''); }).join('\n');
       else if (unit === 2) st.text = st.text.split('\n').reverse().join('\n');
-      else st.text = st.text.split('\n').map(function (ln) { return ln.split('').reverse().join(''); }).join('\n');
+      else st.text = st.text.split('\n').map(function (ln) { return fxLetters(ln).reverse().join(''); }).join('\n');   // #1207: by what is one letter to a person
     },
     /* REPEAT — echo the string, with a separator that can be a newline. Reaches for the same place a
        designer reaches when they want a word to become a texture. */
@@ -5179,8 +5217,11 @@ window.FM = window.FM || {};
     let s = +cue.start, e = +cue.end;
     if (!isFinite(s)) s = 0;
     if (!isFinite(e)) e = s;
-    if (Number.isFinite(cue.animFrom) && Math.abs(s) < 1e-3) s = cue.animFrom;
-    if (Number.isFinite(cue.animTo) && dur > 0 && Math.abs(e - dur) < 1e-3) e = cue.animTo;
+    /* #1206: while the cue still reaches the clip's edge, or runs past it as a trim leaves it. On the edge exactly, as this asked, only
+       an untrimmed half kept its words' real times: trim the first half by any amount and the highlight ran ahead of the voice,
+       trim the second and it lagged and lit words already said, in the export too. */
+    if (Number.isFinite(cue.animFrom) && s <= 1e-3) s = Math.min(s, cue.animFrom);   // the earlier of the two: trimmed first and cut after, the mark says where the animation began (the old head), the start where the words did
+    if (Number.isFinite(cue.animTo) && dur > 0 && e >= dur - 1e-3) e = Math.max(e, cue.animTo);
     return { s: s, e: Math.max(s, e) };
   }
   // A cue's stored word starts, only when they fit its n words: finite, not negative, never going backwards. Else ignored.
@@ -16734,8 +16775,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   function mgDrawable(L) {   // can this layer be drawn at another moment and show THAT moment?
     if (!L || L.type === '_flat') return false;   // a flattened group unit is one picture of now
     if (L.type !== 'video') return true;
-    const m = FM.media && FM.media.get && FM.media.get(L.id);
-    return !!(m && m.frameCache && m.frameCache.count);
+    return FM.frameCacheServes(L);   // #1234: its frames, and made for every moment it shows
   }
   function mgAsk(L) {   // once per clip, and again after 15 s if the frames are still not there (an export frees its own copy)
     if (!L || L.type !== 'video' || !FM.wantFrameCache) return;
@@ -23063,7 +23103,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       rec = _fillImg[layer.id] = { src: src, img: new Image(), ready: false, at: 0 };
       rec.img.onload = () => { rec.ready = true; FM.requestRender(); };
       rec.img.onerror = () => { rec.failed = true; };   // corrupt data URL → placeholder, no endless retry
-      rec.img.src = src;
+      /* #1297: asked here too, once for each picture: whatever way a layer came in, drawing it never fetches an address */
+      if (!FM.storage || !FM.storage._safeFillImage || FM.storage._safeFillImage(src)) rec.img.src = src; else rec.failed = true;
     }
     rec.at = performance.now();
     return rec.ready ? rec.img : null;
@@ -25719,7 +25760,9 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
         /* (review G5) …and so does the still (FM.snapshotPNG), whose own copy is on the record only for its one render, under
            FM._drawingStill (it renders without FM._exporting). */
         const gifAnim = ((FM._exporting || FM._drawingStill) && m._exportAnim) || m.anim;
+        if (gifAnim && gifAnim.gone && FM.gifBack) FM.gifBack(m);   // #1238: deleted, its frames given to another GIF, and now back by an undo
         if (gifAnim && gifAnim.frames && gifAnim.frames.length > 1 && FM.animFrameAt) {
+          m._gifDrawnAt = performance.now();   // #1238: the longest undrawn gives its frames back first
           const local = FM.layerLocalTime(layer, t);
           src = FM.animFrameAt(gifAnim, local == null ? 0 : local);
         }
@@ -25727,11 +25770,15 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
         // frame-blend slow-mo is on. With frame-blend + speed<1 we cross-dissolve the two
         // nearest source frames so slow motion looks smooth instead of stuttering on dupes.
         const slow = (FM.speedAt ? FM.speedAt(layer, t) : (layer.speed || 1)) < 1;   // ramped speed is an object — raw compare was always false, so frame-blend never engaged on ramps
-        if (m.frameCache && m.frameCache.count && (layer.reversed || (layer.frameBlend && slow) || _mgOff > 0)) {   // _mgOff: Match Grade measuring another moment (#482 15.6)
+        /* #1202: a still (FM.snapshotPNG) draws such a clip from the frames it took itself, at the clip's own size. A moment it did not
+           take, as an effect that looks at this clip earlier or later asks for, comes from the preview's frames below, as before. */
+        if (FM._drawingStill && m._stillCache && !src) src = stillFrame(m._stillCache, layer, t, slow, w, h);
+        const held = m._exportFrames || m.frameCache;   // #1236: …or what an export has just read of the clip (js/exporter.js takeFrames)
+        if (!src && held && held.count && (layer.reversed || (layer.frameBlend && slow) || _mgOff > 0)) {   // _mgOff: Match Grade measuring another moment (#482 15.6)
           m._fcDrawnAt = performance.now();   // #860 hunt #6: the preview frame account gives back the least recently DRAWN cache (js/frames.js)
           const local = FM.layerLocalTime(layer, t);
-          if (local != null) {
-            const fc = m.frameCache, fpos = local * (fc.effFps || fc.fps);   // effFps spans the whole clip even past the 900-frame cap
+          if (local != null && FM.frameCacheHas(held, local)) {   // #1234: a moment its frames were not made for is drawn from the clip itself, below
+            const fc = held, fpos = FM.frameCacheAt(fc, local);   // effFps spans all the cache is for, even past the 900-frame cap
             if (layer.frameBlend && slow && fc.count > 1) {
               let i0 = Math.floor(fpos); i0 = i0 < 0 ? 0 : i0 >= fc.count ? fc.count - 1 : i0;
               const i1 = Math.min(i0 + 1, fc.count - 1);

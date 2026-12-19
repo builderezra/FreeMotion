@@ -22,6 +22,8 @@ window.FM = window.FM || {};
    * it never stopped by itself. Opening a DIFFERENT project was worse: the continuation started that
    * one playing on its own, and FM.media.get() on the dropped recs can throw on the way. */
   let _playGen = 0;
+  let _framesAwaited = 0;   // #1237: Play is waiting for frames (FM.requestPlay)
+  const _framesAsked = FM.framesAsked = [];   // #1239: the clips whose frames he waits for (FM.ensureReverseCache; js/tracker.js has a place in it too); what is made in the background makes way for them
   let _lastDrawnFrame = -1;   // the project frame the canvas currently shows (see tick's frame-drop)
 
   /* ---------- rendering ---------- */
@@ -1490,9 +1492,9 @@ window.FM = window.FM || {};
          and stopPreview already carries a comment about it happening. */
       if (!m || !m.el) return;
       if (FM.seekBusy && FM.seekBusy(m)) return;   // a frame-cache build owns this element's seeks (see FM.seekBusy)
-      if (layer.reversed && m.frameCache) return; // the cache renders this synchronously
       const local = FM.layerLocalTime(layer, FM.time);
       if (local == null) return;
+      if (layer.reversed && FM.frameCacheHas(m.frameCache, local)) return; // the cache renders this synchronously (#1234: if it was made for this moment)
       /* INSIDE THE FRAME, NOT ONTO ITS EDGE (queue 690, fifth hunt). HUNT-d gave the export and the frame
        * cache FM.frameSeekTarget (js/frames.js) because a seek to exactly k/30 is held as one microsecond
        * BEFORE frame k starts, so the element shows frame k-1 at every k whose start rounds up — 2, 5, 8 …
@@ -2020,28 +2022,47 @@ window.FM = window.FM || {};
   };
 
   // Decode a clip's frames once so reverse / frame-blend slow-mo plays + scrubs smoothly.
-  FM.ensureReverseCache = async function (layer) {
-    if (!layer || layer.type !== 'video') return;
+  /* how (#1237, for FM.makeFrames below): quiet = in the background, no "Preparing frames…" unless he is waiting for it; stop = asked before each frame, yes
+     gives the build up; finer (#1239) = the bytes to make it anew with, more frames than it has. */
+  FM.ensureReverseCache = async function (layer, how) {
+    if (!layer || layer.type !== 'video' || FM.noPicture(layer)) return;
     const m = FM.media.get(layer.id);
-    if (!m || m.frameCache) return;
-    const fps = Math.min(FM.scene.project.fps || 30, 24);
-    FM.toast('Preparing frames…', 0);   // sticky progress toast — hidden by the finally below
+    if (!m || m.undecodable) return;   // …which would wait half a second for each frame, and the other clips for it
+    how = how || {};
+    /* #1234: the frames are made for the part of the file the clip shows (js/frames.js), so a clip pulled out past them since, slid along its file or made to run
+       through more of it gets new ones here: FM.requestPlay asks before the picture moves, and until then such a moment is drawn from the clip itself. Only frames
+       made here are ever let go of: an export's, or those a motion track is reading, are theirs. */
+    const has = () => !!m.frameCache && (!m.frameCache.account || (!how.finer && FM.frameCacheServes(layer)));
+    if (has()) return;
+    const fps = FM.previewFrameFps(), read = FM.framesRead(m), unread = () => read && !FM.framesRead(m);   // #1239: un-reversed or deleted since, so nobody would draw from them
+    // The sticky message is of the frames he waits for, hidden by the finally below. What is made in the background speaks only when that is this clip, and never takes it down (#1379).
+    const say = words => { if (!how.quiet || _framesAsked.indexOf(m) >= 0) FM.toast(words, 0); };
+    say('Preparing frames…');
+    if (!how.quiet) _framesAsked.push(m);
     // Preview: downscale + byte-cap so a long reversed/slow clip can't OOM-kill mobile Safari.
     /* #860 hunt #6: the byte cap is this clip's SHARE of one total for every preview frame cache (FM.previewFrameShare, js/frames.js,
-       which holds the rule). One clip alone still gets all of frameCacheLimits().maxBytes. _fcAsk tells a build that starts while
-       this one runs how much this one is about to spend. Inside the try, so a throw there cannot leave the sticky toast up. */
+       which holds the rule). One clip alone still gets all of frameCacheLimits().maxBytes. _fcAsk tells who looks while this one is made
+       how much it is about to spend. Inside the try, so a throw there cannot leave the sticky toast up. */
     try {
-      const lim = FM.frameCacheLimits();
-      const opts = { maxDim: lim.maxDim, maxBytes: FM.previewFrameShare ? FM.previewFrameShare(m, lim) : lim.maxBytes, account: true };
-      /* (review G3) …and reserves only what this clip can use: every frame of it at its cache size, the count FM.buildFrameCache
-         takes. A short clip handed a big share would otherwise hold the rest of it away from a long one asking at the same moment
-         (a project opening with both reversed), so the lend could never reach the long one. */
-      const sw = (m.el && m.el.videoWidth) || 0, sh = (m.el && m.el.videoHeight) || 0, k = (sw > 0 && sh > 0) ? Math.min(1, lim.maxDim / Math.max(sw, sh)) : 0;
-      const need = k > 0 ? Math.max(1, Math.round(sw * k)) * Math.max(1, Math.round(sh * k)) * 4 * Math.min(900, Math.max(1, Math.round((m.duration || 0) * fps))) : 0;
-      m._fcAsk = need > 0 ? Math.min(opts.maxBytes, need) : opts.maxBytes;
-      await FM.buildFrameCache(m, fps, p => FM.toast('Preparing frames… ' + Math.round(p * 100) + '%', 0), opts);
-    } finally { m._fcAsk = 0; FM.hideToast(); }
+      await FM.frameTurn(async () => {
+        try {
+          const stop = () => unread() || !!(how.stop && how.stop());
+          if (has() || m._released || FM.media.get(layer.id) !== m || stop()) return;   // …by now
+          const lim = FM.frameCacheLimits();
+          const opts = Object.assign({ maxDim: lim.maxDim, maxBytes: FM.previewFrameShare(m, lim, how.finer), account: true, spare: 1, fresh: !!how.finer, shouldAbort: stop }, FM.previewFramePart(m, layer));
+          /* (review G3) …and reserves only what this clip can use: every frame of it at its cache size, the count FM.buildFrameCache takes. */
+          const plan = FM.frameCachePlan(m, fps, opts), need = plan.per * Math.min(900, plan.full);
+          if (plan.count < 2 && plan.full > 1) return;   // #1379: no room while a clip is tracked: from one frame the clip would stand still, so it is drawn from itself until then
+          /* #1379: what it has goes now, and not when it was asked for: a set that was being made then has come in since, and the two would be held at once. Only a finer
+             set goes on with what there is, unless that is of another size (a motion track's). */
+          if (m.frameCache && !(how.finer && m.frameCache.w === plan.w)) FM.clearFrameCache(m);
+          m._fcAsk = need > 0 ? Math.min(opts.maxBytes, need) : opts.maxBytes;
+          await FM.buildFrameCache(m, fps, p => say('Preparing frames… ' + Math.round(p * 100) + '%'), opts);
+        } finally { m._fcAsk = 0; if (!how.quiet) _framesAsked.splice(_framesAsked.indexOf(m), 1); }
+      });
+    } finally { if (!how.quiet) FM.hideToast(); }
     if (m.frameCache) m._fcDrawnAt = performance.now();   // a cache just built counts as just drawn, so the next ask cannot give it back
+    if (unread()) FM.makeFramesSoon();   // #1239: the room it was to have is another's
     render();
   };
 
@@ -2058,7 +2079,14 @@ window.FM = window.FM || {};
   // Quantize to the project frame grid — EVERYTHING user-placed (playhead, keyframes, markers,
   // splits) lives on an exact frame. Playback itself stays smooth (tick bypasses setTime).
   FM.snapFrame = function (t) { const f = FM.scene.project.fps || 30; return Math.round(t * f) / f; };
+  /* #1110: a time that is not a number leaves the playhead where it is: Math.max(0, Math.min(duration, NaN)) is NaN, and every render after it read that.
+     Infinity is a number and goes to the end, as before */
+  function finiteTime(t) {
+    const n = typeof t === 'number' || (typeof t === 'string' && t.trim()) ? +t : NaN;   // an empty text, false and an empty list count as 0, and took it to the start
+    return isNaN(n) ? (isFinite(FM.time) ? FM.time : 0) : n;
+  }
   FM.setTime = function (t, noSnap) {
+    t = finiteTime(t);
     if (!FM.playing && !noSnap) t = FM.snapFrame(t);   // momentum glide passes noSnap for a smooth ride; it snaps on settle
     FM.time = Math.max(0, Math.min(FM.scene.project.duration, t));
     if (!FM.playing) FM.seekVideosToTime();
@@ -2092,6 +2120,7 @@ window.FM = window.FM || {};
   // stay synchronous (cheap DOM) so the line tracks the finger. Same pattern as the inspector sliders.
   let videoSeekQueued = false;
   FM.scrubTime = function (t, noSnap) {
+    t = finiteTime(t);
     if (!FM.playing && !noSnap) t = FM.snapFrame(t);
     FM.time = Math.max(0, Math.min(FM.scene.project.duration, t));
     /* #768 H7: the second step of a run (inside MOTION_GAP of the last) makes this a scrub, and onion skin holds its ghosts */
@@ -2699,10 +2728,8 @@ window.FM = window.FM || {};
          * until you paused and played again. Enforcing it where it is READ costs one check a tick
          * and cannot be forgotten by a future caller. */
         try { if (!m.el.paused) m.el.pause(); m.el.muted = true; } catch (e) {}
-        if (!m.frameCache) {
-          const local = FM.layerLocalTime(layer, FM.time);
-          if (local != null) { try { m.el.currentTime = local; } catch (e) {} }
-        }
+        const local = FM.layerLocalTime(layer, FM.time);
+        if (local != null && !FM.frameCacheHas(m.frameCache, local)) { try { m.el.currentTime = local; } catch (e) {} }
       } else {
         // Forward clips free-run their own <video> audio. Pause + mute the element the moment the
         // playhead leaves the clip window OR the layer is hidden, so a clip trimmed shorter than its
@@ -3064,6 +3091,7 @@ window.FM = window.FM || {};
     /* #202 G6 (his "the simple editor isn't lagging, but the complex editor is"): where a playing frame's time goes, by phase. The sink
        exists only while What's slow is measuring (js/perf-probe.js, the FRAME line), so outside a Measure this is one property read. */
     const pS = FM._framePhaseSink, s0 = pS ? performance.now() : 0;
+    if (performance.now() - _framesLook > 500) { _framesLook = performance.now(); FM.makeFrames(); }   // #1237: the clips it comes to next
     syncMediaToClock();                                   // sound first…
     if (FM.audioFxLive) FM.audioFxLive.applyAt(FM.time);   // keyframed audio-effect params follow the playhead
     if (pS) pS.syncMs += performance.now() - s0;
@@ -3115,6 +3143,7 @@ window.FM = window.FM || {};
     if (FM.time >= FM.scene.project.duration - 1e-3) FM.time = 0;
     FM.playing = true;
     _struggleHits = 0;      // a fresh run of frames — never inherit a count from the last one (queue 492)
+    _framesLook = performance.now() + 500;   // #1237: the first second has the decoder to itself, then the frames of the clips ahead are made beside it
     _syncPrevT = null;      // pressing play crosses no seam: a clip opened here opens from silence (queue 690)
     /* `rateWrites` and `errs` are what queue 148 turned on, and they are not the same as `trims`.
    * A trim is a DECISION; a write is what the element actually hears, and `preservesPitch` makes a
@@ -3258,21 +3287,97 @@ window.FM = window.FM || {};
     rafId = requestAnimationFrame(tick);
   };
 
-  // Ensure reversed + frame-blend clips are decoded before playback starts, then play.
+  /* ═══ #1237: FRAMES ARE MADE FOR THE CLIPS THE PLAYHEAD COMES TO FIRST ═════════════════════════════════════════════════════════════════════
+   * Opening a project used to start the frames of every reversed and slow frame-blended clip at once, and Play waited for the last of them wherever
+   * the playhead stood. Now they are made one clip at a time in the order of FM.framesInTurn (js/frames.js, which also says how many the memory
+   * holds at once): when the project opens, when Play is pressed for those it would reach before they could be made, and for the next ones while it
+   * plays. A clip the playhead reaches without its frames is played from the clip itself, sought frame by frame, as it always was when it had none;
+   * one whose frames were still being made then gives that up, because the build has the clip's element and holds its sound. */
+  const framesMissing = f => f.room && f.rec._fcMissed !== _playGen && !(f.rec.frameCache && !f.rec.frameCache.account) && !FM.frameCacheServes(f.layer);
+  const framesTake = f => (f.frames || 1) * FM.frameMakeMs() / 1000 * (FM.previewRate || 1);   // seconds of the timeline that pass while they are made
+  const soundMissing = f => f.own && f.layer.reversed && f.rec.audioBuffer === undefined && !!f.rec.file;   // own: one seen only through another layer is not heard
+  // from t, the first clip that has no frames yet, when it or one after it would be on screen before its own were made, one after another (half as much again for the playing beside it)
+  function framesToAwait(t) {
+    const missing = FM.framesInTurn(t).filter(framesMissing);
+    let work = 0;
+    return missing.some(f => { work += framesTake(f) * 1.5; return work > f.wait; }) ? missing[0] : null;
+  }
+  const SOUND_AHEAD = 10;   // seconds: Play waits for the sound of a reversed clip that comes sooner than this, a later one's is read while it plays
+  async function readSound(f) { f.rec.audioBuffer = await FM.decodeAudio(f.rec.file); }
+
+  // Make what is about to be on screen, then play.
   FM.requestPlay = async function () {
     const gen = ++_playGen;   // any pause (i.e. any navigation) invalidates this request — see _playGen
-    const needCache = FM.scene.layers.filter(l => l.type === 'video' && FM.media.get(l.id) &&
-      (l.reversed || (l.frameBlend && (FM.isAnimated(l.speed) || (l.speed || 1) < 1))));   // animated speed is an OBJECT — (obj||1)<1 is NaN<1=false, so a ramped frame-blend clip was never cached
-    for (const l of needCache) {
-      const m = FM.media.get(l.id);
-      if (!m) continue;                                             // a project switch dropped the recs mid-await
-      if (!m.frameCache) await FM.ensureReverseCache(l);            // frames for video
-      if (gen !== _playGen) return;                                 // …checked after EVERY await, not just the last
-      if (l.reversed && m.audioBuffer === undefined && m.file) m.audioBuffer = await FM.decodeAudio(m.file); // audio for reverse
-      if (gen !== _playGen) return;
-    }
+    if (FM.audioCtx && FM.framesInTurn(FM.time).some(soundMissing)) { try { FM.audioCtx(); } catch (e) {} }   // the sound of these starts later than this tap, and iOS opens a context only inside one
+    _framesAwaited++;
+    try {
+      for (let f; (f = framesToAwait(FM.time));) {
+        await FM.ensureReverseCache(f.layer);                       // frames for video (#1234: of every moment the clip shows)
+        if (gen !== _playGen) return;                               // …checked after EVERY await, not just the last
+        if (!FM.frameCacheServes(f.layer)) f.rec._fcMissed = gen;   // none could be made: it plays from the clip itself
+      }
+      for (const f of FM.framesInTurn(FM.time)) {
+        if (f.wait >= SOUND_AHEAD || !soundMissing(f)) continue;
+        await readSound(f);                                         // audio for reverse
+        if (gen !== _playGen) return;
+      }
+    } finally { _framesAwaited--; if (gen !== _playGen) FM.makeFramesSoon(); }   // given up: what was being made in the background made way for it (#1239)
     if (gen !== _playGen) return;
     FM.play();
+  };
+
+  let _makingFrames = null, _framesOpening = false, _framesLook = 0, _framesSoon = 0;
+  function frameJob(finerDone) {
+    if (_framesAwaited || FM._exporting || !FM.scene) return null;   // Play's own come first, and an export needs the memory
+    const turns = FM.framesInTurn(FM.time);
+    for (const f of turns) {
+      if (FM.playing && soundMissing(f)) return { f: f, sound: true };
+      if (!framesMissing(f) || f.rec._building) continue;
+      if (FM.playing ? f.wait > framesTake(f) : f.wait > 0 || _framesOpening) return { f: f };   // playing: not one it would reach first. Paused: its own element is the picture, and a build moves it
+    }
+    if (FM.playing) return null;
+    // #1239: one that has fewer frames than it could have by now, of what it shows, gets the others: the clip it gave them up to is gone, or it was cut shorter itself.
+    for (const f of turns) {
+      const fc = f.rec.frameCache;
+      if (!f.plan || !f.room || !fc || !fc.account || f.rec._building || finerDone.has(f.rec)) continue;
+      if (f.wait === 0 && !(f.layer.reversed && fc.w === f.plan.w)) continue;   // on the picture: only one that is drawn from nothing but its frames, and from these while the finer ones are made
+      const could = FM.previewFrameShare(f.rec, FM.frameCacheLimits(), 'look');
+      if (Math.min(could, f.need) >= f.has * 1.5) { finerDone.add(f.rec); return { f: f, finer: could }; }
+    }
+    return null;
+  }
+  // opening: the project has just come up, so the clip under the playhead is made too, first of all
+  FM.makeFrames = function (opening) {
+    if (opening) _framesOpening = true;
+    if (_makingFrames) return _makingFrames;
+    const finerDone = new Set();
+    let job = frameJob(finerDone);
+    if (!job) { _framesOpening = false; return Promise.resolve(); }
+    return _makingFrames = (async function () {
+      try {
+        for (; job; job = frameJob(finerDone)) {
+          const f = job.f, m = f.rec;
+          if (job.sound) { await readSound(f); if (FM.playing && !_startWait && FM.audioPlay && FM.audioPlay.join) FM.audioPlay.join(); continue; }
+          const was = m.frameCache, onScreen = () => { let on = false; FM.seenLayers(FM.scene).forEach((s, l) => { if (FM.media.get(l.id) === m && s.at.some(w => FM.time > w.from - 0.2 && FM.time < w.to)) on = true; }); return on; };
+          /* Given up when the playhead gets to it: while it plays, and while he is paused too unless it was on screen when it began (an opening) or is drawn from the
+             frames it has (finer): the picture is the clip's own, and the build is moving that. Not when he waits for this very clip, though: Play needs the frames he would
+             give up. And when he waits for another's it is made after that one. */
+          const still = f.wait === 0; let after = false;
+          const stop = () => (after = _framesAsked.some(x => x !== m)) || !!FM._exporting || ((FM.playing || !(still || m.frameCache)) && _framesAsked.indexOf(m) < 0 && onScreen());
+          try { await FM.ensureReverseCache(f.layer, { quiet: true, finer: job.finer, stop: stop }); } catch (e) {}
+          if (after) finerDone.delete(m);   // asked for again at once, behind that one
+          else if (job.finer ? m.frameCache !== was : FM.frameCacheServes(f.layer)) continue;
+          else m._fcMissed = _playGen;   // given up, or none could be made: not again before the next Play or pause
+          if (!FM.playing && !FM._exporting && FM.seekVideosToTime) FM.seekVideosToTime();   // and the clip back to where the playhead is
+        }
+      } finally { _makingFrames = null; _framesOpening = false; }
+    })();
+  };
+  // …and a moment after a stop, or after a clip that had frames has gone (what it held may be another's), if nothing has changed by then
+  FM.makeFramesSoon = function () {
+    const scene = FM.scene, clips = () => FM.scene.layers.filter(FM.playsFromFrames).map(l => l.id).join(), was = clips();
+    clearTimeout(_framesSoon);
+    if (was) _framesSoon = setTimeout(() => { if (FM.scene === scene && clips() === was && !FM.playing && !(FM.home && FM.home.isOpen && FM.home.isOpen())) FM.makeFrames(); }, 1500);
   };
 
   FM.pause = function () {
@@ -3286,6 +3391,7 @@ window.FM = window.FM || {};
     FM.time = FM.snapFrame ? FM.snapFrame(FM.time) : FM.time;   // land ON a frame, never between two
     if (FM.inspector && FM.inspector.syncKeyframeNames) FM.inspector.syncKeyframeNames();
     if (FM.audioPlay) FM.audioPlay.stop();
+    if (wasPlaying) FM.makeFramesSoon();   // #1237: what the next Play would wait for
     FM.scene.layers.forEach(layer => {
       const m = FM.media.get(layer.id);
       if (m && m.el && m.el.pause) { try { m.el.pause(); m.el.muted = true; } catch (e) {} }
@@ -3339,9 +3445,9 @@ window.FM = window.FM || {};
    * without the stop button ever being pressed" — and voice recording stops on the same two events
    * (js/voice-rec.js bgStop). A hidden visibilitychange and pagehide are the two iOS Safari actually
    * delivers on the way out. An ordinary stop, so review play returns to where it started, as it does for
-   * every other stop. */
-  document.addEventListener('visibilitychange', () => { if (document.hidden && FM.playing) FM.pause(); });
-  window.addEventListener('pagehide', () => { if (FM.playing) FM.pause(); });
+   * every other stop. #1379: and a Play that is still waiting for frames is given up, or it would start while he is away. */
+  document.addEventListener('visibilitychange', () => { if (document.hidden && (FM.playing || _framesAwaited)) FM.pause(); });
+  window.addEventListener('pagehide', () => { if (FM.playing || _framesAwaited) FM.pause(); });
 
   /* ⚠️ TAP THE CANVAS WHILE THE EFFECTS MENU IS OPEN → PAUSE (queue 538). Ezra: *"Make it so if you tap
      the canvas when in the effects menu it pauses the playback, make it have a nice pause animation and
@@ -4037,9 +4143,9 @@ window.FM = window.FM || {};
       let hit = null, best = Infinity;
       layer.subs.kf.forEach(k => { const d = Math.abs((+k.t || 0) - t); if (d < best) { best = d; hit = k; } });
       const okBox = !!(box && box.W > 0 && box.H > 0 && [box.oldW, box.oldH, box.minX, box.minY, box.w, box.h, box.W, box.H].every(n => typeof n === 'number' && isFinite(n)));
-      const own = (best <= 1e-3 && hit) ? hit : null;
+      const own = (hit && best < FM._halfFrame()) ? hit : null;   // #1197: the key the lit diamond is about, also when it stands a few milliseconds off the frame. With 1 ms the stroke made a twin beside it and was gone one frame later in playback
       if (okBox) layer.subs.kf.forEach(k => { if (k && k !== own && Array.isArray(k.v)) k.v = reboxKeySubs(k.v, box); });
-      if (best <= 1e-3 && hit) hit.v = flat;
+      if (own) own.v = flat;
       else { layer.subs.kf.push({ t: t, v: flat, e: 'linear' }); layer.subs.kf.sort((a, b) => (+a.t) - (+b.t)); }
     } else {
       layer.subs = flat;
@@ -4312,6 +4418,7 @@ window.FM = window.FM || {};
     const m = FM.media.get(id);
     if (!m) return false;
     if (m.el) { try { m.el.pause(); m.el.muted = true; } catch (e) {} }
+    if (m.frameCache) setTimeout(FM.makeFramesSoon, 0);   // #1239: the room it leaves, once the clip is out of the project
     FM.clearFrameCache(m);
     if (FM.clearClipStrip) FM.clearClipStrip(m);
     if (FM.audioFxLive) FM.audioFxLive.release(id);
@@ -4449,8 +4556,10 @@ window.FM = window.FM || {};
       if (target && target.type === 'group' && FM.groupDescendants) FM.groupDescendants(id).forEach(d => gone.add(d.id));
       rehomed = rehomeOrphans(gone);
     }
+    const seen = _nested || new Set();   // #1296: the groups this delete is inside of. Two that are each other's parent walked down one another until the app gave up
+    seen.add(id);
     if (target && target.type === 'group') {
-      FM.scene.layers.filter(l => l.parent === id).forEach(child => FM.deleteLayer(child.id, true));
+      FM.scene.layers.filter(l => l.parent === id && !seen.has(l.id)).forEach(child => FM.deleteLayer(child.id, seen));
     }
     FM.teardownLayerPlayback(id);   // stop a deleted forward clip's native audio (#6)
     FM.scene.layers = FM.scene.layers.filter(l => l.id !== id);
@@ -4483,6 +4592,9 @@ window.FM = window.FM || {};
     const g = FM.makeLayer('group', { name: 'Group', x: 0, y: 0, start: 0, duration: P.duration || 5 });
     // Same insert as everything else (queue 298) — it honours the Add-layer marker, and it does the
     // group-context parenting this line used to do by hand, so the two cannot disagree.
+    /* #1109: the text editor closes BEFORE the group exists. selectLayer below closes it too, and its step then held the group with the old layer still
+       chosen: two steps for one tap, and the first Undo did nothing he could see */
+    if (FM.textEdit && FM.textEdit.syncToSelection) FM.textEdit.syncToSelection(g.id);
     FM.insertLayer(g);
     FM.selectLayer(g.id);
     // …and the toast says the same words as the tile that made it (queue 412).
@@ -5014,19 +5126,43 @@ window.FM = window.FM || {};
   }
   function stillGo(o, pid, t) {
     if (stillProject() !== pid) return stillGone();   // (review F4) a queued still whose project was closed while it waited: nothing drawn, nothing saved
-    const gifIds = stillGifLayers(t, o.soloId);
-    if (!gifIds || !FM.exporter || typeof FM.exporter.stillGifCopies !== 'function') return drawStill(o, t, null);
+    const X = FM.exporter || {};
+    let gifIds = null, clips = [];
+    const what = () => {
+      gifIds = typeof X.stillGifCopies === 'function' ? stillGifLayers(t, o.soloId) : null;
+      clips = typeof X.stillClipFrames === 'function' ? stillClipLayers(t, o.soloId) : [];   // #1202
+    };
+    what();
+    if (!gifIds && !clips.length) return drawStill(o, t, null, null);
     return (async function () {
-      let prep = null;
+      let prep = null, taken = null;
+      const letGo = () => { if (prep) FM.exporter.closeGifCopies(prep.copies); if (taken) taken.close(); prep = taken = null; };
+      const asItIs = () => JSON.stringify(FM.scene.layers.filter(l => l && (l.type === 'image' || l.type === 'video')), FM.jsonReplacer);
       try {
-        // (#860 hunt #6 GIF F3) `t`: the copies keep only the frames shown at the still's instant, costed at their full size
-        prep = await FM.exporter.stillGifCopies(FM.scene, l => gifIds.has(l.id), s => { if (FM.toast) FM.toast(s, 2500); }, t);
-        if (stillProject() !== pid) return stillGone();   // (review F4) another project opened during the decode: nothing drawn or saved; the copies are freed below
-        drawStill(o, t, prep);
-      } finally {
-        if (prep) FM.exporter.closeGifCopies(prep.copies);
-      }
+        /* #1238: A LAYER MOVED WHILE ITS FRAMES ARE DECODED SHOWS OTHER ONES, and the saved frame drew those from the preview's smaller copy with
+           nothing said. When a picture or a clip is not as it was, they are taken once more; moved again by then, the note after the save names it. */
+        for (let more = true; ; more = false) {
+          const was = asItIs();
+          // (#860 hunt #6 GIF F3) `t`: the copies keep only the frames shown at the still's instant, costed at their full size
+          if (gifIds) prep = await FM.exporter.stillGifCopies(FM.scene, l => gifIds.has(l.id), s => { if (FM.toast) FM.toast(s, 2500); }, t);
+          if (clips.length) {
+            // #1202: a seek or two, no time to speak of; but a clip whose own frames are still being made is waited for, and that is said
+            const say = setTimeout(() => { if (FM.toast) FM.toast('Taking the frame at full size…', 2500); }, 600);
+            try { taken = await FM.exporter.stillClipFrames(FM.scene, clips, t); } finally { clearTimeout(say); }
+          }
+          if (stillProject() !== pid) return stillGone();   // (review F4) another project opened during the decode: nothing drawn or saved; the copies are freed below
+          if (!more || asItIs() === was) break;
+          letGo(); what();
+        }
+        if (prep) FM.exporter.stillGifMoved(FM.scene, prep.copies, t).forEach(c => c.recs.forEach(r => { if (r.anim) prep.thinned.push({ name: (r.file && r.file.name) || 'GIF', gif: true, w: r.anim.width, h: r.anim.height }); }));
+        drawStill(o, t, prep, taken);
+      } finally { letGo(); }
     })();
+  }
+  /* Does the still at t draw it? #1379: also one whose eye is off, or that the solo leaves out, where another layer's effect draws it (FM.seenLayers). */
+  function stillSees(t) {
+    const seen = FM.seenLayers(FM.scene);
+    return l => { const s = l && seen.get(l); return !!s && s.at.some(w => t >= w.from && t < w.to); };
   }
   /* The animated GIF layers the still at `t` draws (the export's own rules: visible, inside the solo the dialog asked for, not in a
      hidden group, on screen at t), or null when none of them is held smaller than its own size, so there is nothing to decode. */
@@ -5034,12 +5170,13 @@ window.FM = window.FM || {};
     const soloTarget = soloId ? FM.layerById(FM.scene, soloId) : null;
     const soloRestore = soloTarget ? exportSoloPrep(soloTarget) : null;
     try {
-      const soloOn = FM.scene.layers.some(l => l && l.solo);
+      const sees = stillSees(t);
       const ids = new Set();
       let small = false;
       FM.scene.layers.forEach(l => {
-        if (!l || l.visible === false || (soloOn && !l.solo) || (FM.groupHidden && FM.groupHidden(l))) return;
-        if (!(l.start <= t && t < l.start + l.duration)) return;
+        if (!sees(l)) return;
+        const q = FM.drawnLayer(FM.scene, l, t);   // #1202: in a transition also past its own end
+        if (!(q.start <= t && t < q.start + q.duration)) return;
         const m = FM.media.get(l.id);
         if (!m || m._released || !m.anim || !m.anim.frames || m.anim.frames.length < 2) return;
         ids.add(l.id);
@@ -5048,7 +5185,24 @@ window.FM = window.FM || {};
       return small ? ids : null;
     } finally { exportSoloRestore(soloRestore); }
   }
-  function drawStill(o, t, prep) {
+  /* #1202: the clips the still at `t` draws from frames decoded beforehand (reversed, or frame blended in slow motion), by the same rules,
+     save those whose frames are already what an export would decode. */
+  function stillClipLayers(t, soloId) {
+    const soloTarget = soloId ? FM.layerById(FM.scene, soloId) : null;
+    const soloRestore = soloTarget ? exportSoloPrep(soloTarget) : null;
+    try {
+      const sees = stillSees(t), fps = FM.scene.project.fps || 30;
+      return FM.scene.layers.filter(l => {
+        if (!l || l.type !== 'video' || !sees(l)) return false;
+        const q = FM.drawnLayer(FM.scene, l, t);
+        if (!(q.start <= t && t < q.start + q.duration)) return false;
+        if (!l.reversed && !(l.frameBlend && (FM.speedAt ? FM.speedAt(q, t) : (l.speed || 1)) < 1)) return false;
+        const m = FM.media.get(l.id), fc = m && m.frameCache;
+        return !!(m && m.kind === 'video' && m.el && !m._released) && !(fc && fc.count && !fc.scaled && fc.fps === fps && FM.frameCacheHas(fc, FM.layerLocalTime(q, t)));
+      });
+    } finally { exportSoloRestore(soloRestore); }
+  }
+  function drawStill(o, t, prep, taken) {
     const P = FM.scene.project;
     /* ⚠️ NOT CLAMPED TO 1. Every rung the dialog builds today is a DOWNSCALE, so a `Math.min(1, …)`
        would be invisible — and would silently ignore an upscale rung the moment one was added, which is
@@ -5082,16 +5236,20 @@ window.FM = window.FM || {};
     const stillCopies = (prep && prep.copies) || [];
     const animWas = [];   // (review F1) what each record held before the still's copy went on, put back after: an export's own copy is never taken off
     try {
+      // #1238: a moment a copy was not made for comes from the preview's frames as they are now, not as they were when it was decoded
+      stillCopies.forEach(c => { if (c.anim.kept) c.anim.rest = (c.recs.find(r => r && !r._released && r.anim && !r.anim.gone) || {}).anim || null; });
       stillCopies.forEach(c => c.recs.forEach(r => {
         if (!r || r._released || !r.anim) return;
         animWas.push({ r: r, had: Object.prototype.hasOwnProperty.call(r, '_exportAnim'), a: r._exportAnim });
         r._exportAnim = c.anim;
       }));
-      if (stillCopies.length) FM._drawingStill = true;
+      if (taken) taken.recs.forEach((sc, r) => { r._stillCache = sc; });   // #1202: the clips' own frames, for this one render too
+      if (stillCopies.length || taken) FM._drawingStill = true;
       FM.renderScene(full.getContext('2d'), FM.scene, t);
     }
     finally {
       FM._drawingStill = false;
+      if (taken) taken.recs.forEach((sc, r) => { delete r._stillCache; });
       for (let i = animWas.length - 1; i >= 0; i--) { const w = animWas[i]; if (w.had) w.r._exportAnim = w.a; else delete w.r._exportAnim; }
       FM.isolate = isoWas; cropHeld.forEach(l => { l._cropEditing = true; });
       FM._fxPreview = pvWas; FM._fxCompare = cmpWas;
@@ -5103,7 +5261,7 @@ window.FM = window.FM || {};
     const g = c.getContext('2d');
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.drawImage(full, 0, 0, c.width, c.height);
-    const base = (P.name || 'frame').replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim() || 'frame';
+    const base = FM.storage._safeFileName(P.name, 'frame');   // #1221: the project file's own rule, so a name in another alphabet keeps its letters
     c.toBlob(blob => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
@@ -5113,8 +5271,16 @@ window.FM = window.FM || {};
       setTimeout(() => URL.revokeObjectURL(url), 1000);
       // (review G5) a GIF the export total or the phone ceiling still could not hold at full size: said, in the ready card's words
       const lost = memoryLossWords(prep && prep.thinned);
-      if (lost && FM.toast) FM.toast('Frame saved' + lost, 8000);
+      if (lost) sayStillLoss(lost);
     }, 'image/png');
+  }
+  /* #1240: SAID WHERE IT CAN BE SEEN. An export waits for the still in flight and goes on the moment it is drawn, so these words came up under the
+     export's own screens, which lie over every toast, and their 8 seconds could be over before the screens went. While one is up, or another
+     toast is, they wait. */
+  function sayStillLoss(lost, waited) {
+    const up = id => { const e = document.getElementById(id); return !!e && !e.classList.contains('hidden'); };
+    if (['export-dialog', 'export-overlay', 'export-ready'].some(up) || (waited && up('toast'))) { setTimeout(() => sayStillLoss(lost, true), 400); return; }
+    if (FM.toast) FM.toast((waited ? 'The frame you saved' : 'Frame saved') + lost, 8000);
   }
 
   // Trim (or grow) the project duration to end exactly at the last clip.
@@ -5130,7 +5296,10 @@ window.FM = window.FM || {};
   // Release a clip's decoded frame cache when neither reverse nor frame-blend-slow needs it anymore.
   FM.maybeClearCache = function (layer) {
     const m = FM.media.get(layer.id);
-    if (m && !layer.reversed && !(layer.frameBlend && (FM.isAnimated(layer.speed) || (layer.speed || 1) < 1))) FM.clearFrameCache(m);   // keep the cache a ramped frame-blend clip still needs (animated speed is an object)
+    if (!m || FM.playsFromFrames(layer)) return;   // a ramped frame-blend clip still needs it (its speed is an object)
+    if (m.frameCache && m.frameCache.scaled && !m.frameCache.account) return;   // #1379: a motion track is reading them, and lets go of them itself
+    if (m.frameCache) FM.makeFramesSoon();         // #1239: the room it leaves
+    FM.clearFrameCache(m);
   };
 
   /* queue 915 phase B: A COPY OF A CLIP CARRIES WHERE ITS FILE IS STORED. `ref` makes a split, duplicate or
@@ -5155,9 +5324,11 @@ window.FM = window.FM || {};
        the copy goes in. A build landing meanwhile saved the cut clip and reloaded, so the tail half, every second after the cut, was
        gone; a Duplicate's copy never landed, and one of several clips stopped part way with its links still on the originals.
        Counted in FM._importing, which index.html's fmSwBusy reads, until the finally; the loaders settle on their own (a video gives
-       up after 20 s). */
-    FM._importing = (FM._importing || 0) + 1;
-    try { nrec = rec.kind === 'video' ? await FM.loadVideoFile(rec.file) : await FM.loadImageFile(rec.file); } catch (e) { nrec = null; } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
+       up after 20 s).
+       #1238: and in FM._mediaBusy. The copies of a group go in together, after the last of their files is read, and until then a GIF
+       among them is not one he deleted: its frames are not the next one's to take (js/media.js gifsHeld). */
+    FM._importing = (FM._importing || 0) + 1; FM._mediaBusy = (FM._mediaBusy || 0) + 1;
+    try { nrec = rec.kind === 'video' ? await FM.loadVideoFile(rec.file) : await FM.loadImageFile(rec.file); } catch (e) { nrec = null; } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); FM._mediaBusy = Math.max(0, (FM._mediaBusy || 1) - 1); }
     if (nrec && nrec !== rec) {
       carryStoredFile(rec, nrec);
       FM.media.set(dstId, nrec);
@@ -6049,9 +6220,9 @@ window.FM = window.FM || {};
         return o;
       };
       B.captions = orig.map((c, i) => ({ c: { ...own(c), start: c.start - into, end: c.end - into }, i: i })).filter(o => o.c.end > 0.01)
-        .map(o => mark({ ...o.c, start: Math.max(0, o.c.start) }, span[o.i], into, B.duration));
+        .map(o => mark({ ...o.c, start: orig[o.i].start < 0 ? o.c.start : Math.max(0, o.c.start) }, span[o.i], into, B.duration));   // #1206: one a trim had already left before the clip's head keeps where it began, or its words' light ran late
       layer.captions = orig.map((c, i) => ({ c: c, i: i })).filter(o => o.c.start < into - 0.01)
-        .map(o => mark({ ...own(o.c), end: Math.min(o.c.end, into) }, span[o.i], 0, into));
+        .map(o => mark({ ...own(o.c), end: o.c.end > origDur ? o.c.end : Math.min(o.c.end, into) }, span[o.i], 0, into));   // …and one that ran past its tail keeps where it ends
     }
     // DIVIDE keyframes at the split (times are absolute): A keeps t ≤ split, B keeps t ≥ split, each
     // getting a boundary keyframe holding the interpolated value so the ENDPOINT value is seamless.
@@ -6107,8 +6278,14 @@ window.FM = window.FM || {};
         /* queue 914.7: an animated POINT SET has its own evaluator, which morphs between two keys of the same
            shape — so its seam takes the shape AT the cut, not the key before it, or the tail half would snap
            back to that key and morph again. (Before 914.7 the halves kept the whole list, so nothing snapped.) */
+        /* #1205: …and so has an animated MASK PATH (FM.evalMaskPath). Seamed on the key before the cut, a mask that follows somebody
+           stood still for the stretch before the cut, jumped back at it, and then raced to catch up. Across a change in the number of
+           points that evaluator steps, so such a seam is the key before, as it was. */
+        const mk = (arrKf && FM.evalMaskPath && Array.isArray(lyr.masks)) ? lyr.masks.find(m => m && m.path === p) : null;
         const v = (p === lyr.subs && FM.evalShapeSubs)
           ? JSON.parse(JSON.stringify(FM.evalShapeSubs(lyr, t)))
+          : mk
+          ? JSON.parse(JSON.stringify(FM.evalMaskPath(mk, t)))
           : arrKf
           ? JSON.parse(JSON.stringify((before || p.kf[0]).v))
           : FM.evalProp(p, t);
@@ -6123,7 +6300,9 @@ window.FM = window.FM || {};
         // Anticipate before its start) stores a clamped seam colour the halves cannot rescale from — the old path then.
         if (cut && typeof a.v === 'string' && !(cut.my >= -1e-9 && cut.my <= 1 + 1e-9)) cut = null;
         p.kf = p.kf.filter(k => keepLeft ? k.t <= t + 1e-4 : k.t >= t - 1e-4);
-        if (!p.kf.some(k => Math.abs(k.t - t) < 1e-3)) {
+        /* #1222: a SPEED key is the seam only when the cut is on it, by the filter's own 0.1 ms. A hold key up to 1 ms after the cut stood
+           in for the seam, so the tail lost what the clip played up to it: at 100x half a millisecond is 50 ms of footage. */
+        if (!p.kf.some(k => Math.abs(k.t - t) < (p === lyr.speed ? 1.01e-4 : 1e-3))) {
           // `split: 1` marks this as a SEAM keyframe rather than one the user placed. A Bounce behavior
           // rings off the jump between consecutive keyframes, and an unmarked seam masks the real
           // transition that triggered the ring — see bounceDelta in js/behaviors.js (bug hunt, 21 Aug).
@@ -7167,7 +7346,13 @@ window.FM = window.FM || {};
     /* bughunt3 #2: the mixer waits for clips still loading back from Home, and this path has no overlay to say so, so it toasts. */
     const sayWait = s => { if (FM.toast) FM.toast(s, 2500); };
     try { mix = await FM.exporter.buildAudioMix(FM.scene, from, to, sayWait); }
-    catch (e) { console.warn('audio-only mix failed', e); mix = null; }
+    catch (e) {
+      /* #1235: a mixer that THREW is not a range with no sound in it. An hour of mix is 1.4 GB in one piece, and a browser that cannot
+         give it throws here; the line below then told him there was nothing to hear. */
+      console.warn('audio-only mix failed', e);
+      if (FM.toast) FM.toast('The soundtrack could not be built, so no sound file was made. Try a shorter range', 6000);
+      return;
+    }
     if (!mix) {
       // buildAudioMix already toasts WHY when it drops clips (v7.90); this covers "there was no audio
       // at all", which is otherwise an export that silently produces a file of silence.
@@ -7198,7 +7383,7 @@ window.FM = window.FM || {};
     }
     if (!blob) { if (FM.toast) FM.toast('Could not write the audio file'); return; }
     FM._lastAudioExport = { ext: ext, fellBack: fellBack, bytes: blob.size };   // read by the suite
-    const name = ((P.name || 'project').replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim()) || 'project';
+    const name = FM.storage._safeFileName(P.name, 'project');   // #1221, as the picture's
     const fileName = name + '.' + ext;
     /* #1088: THE SOUND FILE LEAVES THROUGH THE SAVE CARD, LIKE EVERY OTHER EXPORT. It was clicked onto an <a download> the moment the
        mix finished, with no fresh tap (a long mix outlives the one that started it, and an iPhone needs one to show the file), its
@@ -7299,6 +7484,7 @@ window.FM = window.FM || {};
     sx = (sx && sx.fmSimple === true) ? sx : null;
     if (!sx) expPrefsSave();   // whatever you just chose becomes the default everywhere, including a new project
     const opener = exportOpener || document.activeElement;
+    const readyCard = out => showExportReady(out, opener);   // #1022: whatever was made, its card gives the focus back to what opened Export
     hideExportDialog();
     /* An audio-effect audition is not the transport, so the FM.pause() below never reaches it — stop it
        here, for EVERY format (queue 916, clause 2). The exporter's own entry points do the same; this one
@@ -7343,7 +7529,7 @@ window.FM = window.FM || {};
       const _soloT = expSoloId ? FM.layerById(FM.scene, expSoloId) : null;
       const _soloR = _soloT ? exportSoloPrep(_soloT) : null;
       expWakeHold();   // the mix of a long project is minutes of work on a phone too (queue 690)
-      try { await runAudioOnlyExport(); }
+      try { await runAudioOnlyExport({ onReady: out => FM._showExportReady(out, opener) }); }
       finally { expWakeDrop(); if (_soloR) { exportSoloRestore(_soloR); FM.requestRender(); } }
       return;
     }
@@ -7415,7 +7601,7 @@ window.FM = window.FM || {};
     const transparent = !!(tCb && tCb.checked && (fmt === 'gif' || fmt === 'frames'));
     let tooBig = null;   // bughunt6 #3: an MP4 frame the encoder refused, answered once this export has been put away
     try {
-      const expName = (FM.scene.project.name || 'freemotion-export').replace(/[^\w\- ]+/g, ' ').replace(/\s+/g, ' ').trim() || 'freemotion-export';
+      const expName = FM.storage._safeFileName(FM.scene.project.name, 'freemotion-export');   // #1221: only what a file name cannot hold is taken out. A film called Привет came out as freemotion-export
       /* ⚠️ `verbatim` EXISTS BECAUSE THIS LINE HAS BEEN MANGLING WHOLE SENTENCES (queue 47, v14.34).
          `what` carries two different kinds of thing and this treated them as one. Some are NOUNS to
          slot in — 'video', 'audio + video', 'gif' — and some are complete sentences: prepareCaches
@@ -7446,12 +7632,12 @@ window.FM = window.FM || {};
       /* outW/outH go to ALL THREE (queue 690). They used to reach the MP4 only, so a Custom size typed
          for a GIF or PNG frames — boxes on screen, no warning — came out at the project size. */
       if (fmt === 'gif') {
-        await FM.exporter.runGif({ scale, fps, from, to, name: expName, transparent, dither: true, outW, outH, onProgress, onReady: showExportReady });
+        await FM.exporter.runGif({ scale, fps, from, to, name: expName, transparent, dither: true, outW, outH, onProgress, onReady: readyCard });
       } else if (fmt === 'frames') {
-        await FM.exporter.runFrames({ scale, fps, from, to, name: expName, transparent, format: 'png', outW, outH, onProgress, onReady: showExportReady });
+        await FM.exporter.runFrames({ scale, fps, from, to, name: expName, transparent, format: 'png', outW, outH, onProgress, onReady: readyCard });
       } else {
         await FM.exporter.run({ scale, fps, bitrate, name: expName, from, to, outW, outH, onProgress, onNote,
-                                onReady: out => showExportReady(out, opener) });
+                                onReady: readyCard });
       }
       // Every format ends on its ready card, which says what was made and where memory kept anything back.
       overlay.classList.add('hidden');
@@ -10790,6 +10976,13 @@ window.FM = window.FM || {};
         if (isEscape && !picking) { e.preventDefault(); if (FM.fxSheetExit) FM.fxSheetExit(); }
         if (!picking && !steps) return;
       }
+      /* #1306 (a second reading): AND SO DOES EVERY OTHER PANEL OF THE NEW LOOK (FM.fxB4r: Sound effects, Audio react and Elements at a computer's
+         left; the first two as a phone's sheets). None covers enough of the window for the geometry rule and none is an effects browser, so
+         on a ruler or a pad of Sound effects Delete took the chosen layer away behind it, Space played the project and S split the clip. The
+         keys a panel uses it has had by now, a box he types in keeps its own (`inEdit`), and Escape is how each of them shuts. Undo and redo
+         still go on, as they did: the project is in sight beside the panel. Not from one of its rulers: that number is no step of the project's. */
+      const undoes = mod && !(tgt && tgt.closest && tgt.closest('.fx-v2-hit')) && (/^[zy]$/i.test(String(e.key || '')) || /^[zy]$/.test(otherScriptLetter(e)));
+      if (!isEscape && !inEdit && !undoes && ((FM.fxB4r && FM.fxB4r.isOpen() && !FM.fxSheetOpen()) || document.querySelector('#ar-sheet, #msx-sheet'))) return;
       // The focused text editor is a MODE, and the rule above cannot see it. overlayOwnsScreen() asks
       // a GEOMETRY question — "is a fixed element covering the middle of the screen?" — and since
       // v6.17 the desktop editor is a 560x145 card docked at the bottom of the stage, which covers
@@ -10907,6 +11100,16 @@ window.FM = window.FM || {};
              the axis he did not press. A canvas drag already follows this rule (FM.shiftTransform, "never to add"). */
           nudgeable.forEach(layer => {
             const tr = layer.transform;
+            /* #1110: AN ARROW MOVES THE LAYER ON THE SCREEN. In a group that is turned, sized or flipped it moved along the group's own axes: Right moved
+               a member of a quarter-turned group DOWN. A drag on the canvas already carries its move into the group's space, with this same matrix */
+            const m = layer.parent && FM.parentChainMatrix ? FM.parentChainMatrix(layer, FM.time, FM.scene) : null, det = m ? m.a * m.d - m.b * m.c : 0;
+            if (Math.abs(det) > 1e-9 && Math.hypot(m.a - 1, m.b, m.c, m.d - 1) > 1e-6) {
+              if (FM.settleGroupPivotsAbove) FM.settleGroupPivotsAbove(layer.parent);   // a group with no middle of its own turns about its members', which this move would shift
+              const fine = v => Math.round(v * 1000) / 1000, lx = (m.d * dx - m.c * dy) / det, ly = (m.a * dy - m.b * dx) / det;
+              if (Math.abs(lx) > 1e-9) FM.setTransform(layer, 'x', fine(FM.evalProp(tr.x, FM.time) + lx), FM.time);
+              if (Math.abs(ly) > 1e-9) FM.setTransform(layer, 'y', fine(FM.evalProp(tr.y, FM.time) + ly), FM.time);
+              return;
+            }
             if (dx) FM.setTransform(layer, 'x', Math.round(FM.evalProp(tr.x, FM.time) + dx), FM.time);
             if (dy) FM.setTransform(layer, 'y', Math.round(FM.evalProp(tr.y, FM.time) + dy), FM.time);
           });

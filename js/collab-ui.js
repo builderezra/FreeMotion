@@ -99,7 +99,11 @@ window.FM = window.FM || {};
   function cleanName(s) {
     /* §14.9: at most 32 characters, control characters stripped. Applied on the way IN as well as on
        the way out, so the stored profile is already safe and nothing downstream has to remember. */
-    return String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f]/g, '').trim().slice(0, (C.LIMITS && C.LIMITS.NAME) || 32);
+    /* #1118: and never half a character (a cut inside an emoji leaves half of it, which a friend's screen draws as a broken box), and never a mark that
+       turns the writing round (U+202A to 202E, U+2066 to 2069: a name that reads backwards). The joiner and U+200E/F stay: emoji and right-to-left names need them. */
+    let t = String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, (C.LIMITS && C.LIMITS.NAME) || 32);
+    if (/[\ud800-\udbff]$/.test(t)) t = t.slice(0, -1).trim();
+    return t;
   }
   function cleanColor(c) {
     const s = String(c == null ? '' : c).toLowerCase();
@@ -317,6 +321,7 @@ window.FM = window.FM || {};
     saveRoom(hostRoomPid || currentPid(), hostRoom);
   }
   function saveRoom(pid, r) {
+    if (r && r === hostRoom && hostRoomPid) pid = hostRoomPid;   // #1118: the open room is written under its own project, whatever is on screen: a friend let in a moment after he opened another one put this room's link, keys and people under that one, which then looked shared
     try { localStorage.setItem(hostKey(pid), JSON.stringify(r)); } catch (e) {}
   }
   function dropRoom(pid) { try { localStorage.removeItem(hostKey(pid)); } catch (e) {} }
@@ -335,7 +340,7 @@ window.FM = window.FM || {};
   function useRoom(pid, create) {
     if (hostRoom && hostRoomPid === pid) return hostRoom;
     hostRoom = loadRoom(pid);
-    if (!hostRoom && create) { hostRoom = newRoom(); saveRoom(pid, hostRoom); }
+    if (!hostRoom && create) { hostRoom = newRoom(); hostRoomPid = pid; saveRoom(pid, hostRoom); }
     hostRoomPid = hostRoom ? pid : null;
     return hostRoom;
   }
@@ -1679,7 +1684,7 @@ window.FM = window.FM || {};
      an arm: only Start sharing starts anything), in a frame of its own instead of the cog. On a phone (up to 700 px) a sheet from the
      bottom over a dim (home2/HL2-dark-phone, HL-REC-light-phone); on a computer one wide panel hung from the cog on its pointer
      (HL-REC-dark-desk, HL-REC-light-desk). Not shared yet, the steps are the layout (drawFriendsHL2): Start sharing under 1, the link,
-     the codes under 2, you under 3, with who joins as what, the privacy line (Q22: kept), the way in for a friend, the switch
+     QR and short code under 2, you under 3, with who joins as what, the privacy line (Q22: kept), the way in for a friend, the switch
      and Done. Live, the steps stay (hl2Live: the block's live drawing, its pieces moved into them). Every other state (a friend's copy,
      the feature off, the "?" page, the swap and settings steps) is the block's own drawing in the same frame.
      Only while the look is on and the editor is the Full one (FM._fullLook): in the Simple editor, and with the look off, Home's Share
@@ -1688,6 +1693,7 @@ window.FM = window.FM || {};
   const SHR_NS = 'http://www.w3.org/2000/svg';
   const SHR_IC = {
     link: ['M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1', 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1'],
+    qr: [['rect', { x: 4, y: 4, width: 6, height: 6, rx: 1 }], ['rect', { x: 14, y: 4, width: 6, height: 6, rx: 1 }], ['rect', { x: 4, y: 14, width: 6, height: 6, rx: 1 }], 'M14 14h2.5v2.5M20 14v6h-3M14 18.5V20'],
     code: [['rect', { x: 3, y: 7, width: 18, height: 10, rx: 2 }], 'M7 12h.01M10.5 12h.01M14 12h.01M17.5 12h.01'],
     person: [['circle', { cx: 12, cy: 8.5, r: 3.6 }], 'M5 20a7 7 0 0 1 14 0'],
     paste: [['rect', { x: 5.5, y: 5, width: 13, height: 16, rx: 2 }], 'M9 5V3.5h6V5', 'M9 11h6M9 15h4'],
@@ -1901,7 +1907,7 @@ window.FM = window.FM || {};
     steps.appendChild(shrStep('1', 'Tap Start sharing', start, true));
     const slots = el('div', 'shr-slots');
     slots.setAttribute('aria-hidden', 'true');   // what step 2 will hold once sharing starts; nothing to press yet
-    [['Link', SHR_IC.link], ['Short code', SHR_IC.code]].forEach(function (x) {
+    [['Link', SHR_IC.link], ['QR', SHR_IC.qr], ['Short code', SHR_IC.code]].forEach(function (x) {
       const sl = el('span', 'shr-slot');
       sl.appendChild(shrSvg(x[1]));
       sl.appendChild(document.createTextNode(x[0]));
@@ -1938,7 +1944,7 @@ window.FM = window.FM || {};
     c.appendChild(foot);
     return c;
   }
-  /* LIVE, THE STEPS STAY THE LAYOUT (the board's slots for the link and the codes under 2): 1 done, the invite under 2, the people under 3
+  /* LIVE, THE STEPS STAY THE LAYOUT (the board's "the link, QR and code slots under 2"): 1 done, the invite under 2, the people under 3
      (2 is the current step until somebody is in, then 3), who gets asked and who joins as what beside them. The block's own live drawing
      (drawShare) is made first and its pieces are only moved, so every redraw, every update in place, every button and the swap door
      are the block's own; the invite's own label goes where the step says it (with Swap codes only on, the state it reports stays). */
@@ -4019,7 +4025,7 @@ window.FM = window.FM || {};
 
   /* ═══ #1255 HJ3 · JOIN A FRIEND'S PROJECT AS ONE SHEET, IN THE NEW LOOK ("go with HJ3.", 24 Nov about 12:30) ══════════════════════
      The Join sheet drawJoin draws, laid out as home2/HJ3-dark-phone and HJ-REC-{light-phone,dark-desk,light-desk}. The first time (no name
-     and colour yet) the "What should others see?" step folds INTO it, so joining is one sheet, not two: the field with Paste and the camera,
+     and colour yet) the "What should others see?" step folds INTO it, so joining is one sheet, not two: the field with Paste and Scan,
      then the name beside its picture and the eight colours, then Join. On a phone a sheet from the bottom sitting on the keyboard, Cancel
      and the title in its head and Join full width under it all; on a computer a 520 px panel hung from the profile button on its
      pointer, the name and the colours on one row, Cancel and Join at its foot. Join's own tap checks the name and colour (the profile
@@ -4254,7 +4260,7 @@ window.FM = window.FM || {};
             return;
           }
           const t = Date.now();
-          if (t - lastWrong > 2500) { lastWrong = t; line.textContent = 'That QR code isn’t a FreeMotion invite — keep looking.'; }
+          if (t - lastWrong > 2500) { lastWrong = t; line.textContent = 'That QR code isn’t a FreeMotion invite. Keep looking.'; }
         }
         timer = setTimeout(tick, 220);
       });
@@ -4282,8 +4288,8 @@ window.FM = window.FM || {};
       const why = e && (e.why || e.name);
       if (why === 'NotAllowedError' || why === 'SecurityError') fail('The camera is turned off for FreeMotion: allow it in your browser’s settings, or paste the link instead.');
       else if (why === 'no-camera' || why === 'NotFoundError' || why === 'OverconstrainedError') fail('This device has no camera FreeMotion can use. Paste the link instead.');
-      else if (e instanceof Error && /not pinned/.test(e.message)) fail('This browser can’t read QR codes here yet — open the link with your camera app, or paste it instead.');
-      else if (e instanceof Error && /jsQR/.test(e.message)) fail('The QR reader could not be downloaded — check the connection, or paste the link instead.');
+      else if (e instanceof Error && /not pinned/.test(e.message)) fail('This browser can’t read QR codes here yet. Open the link with your camera app, or paste it instead.');
+      else if (e instanceof Error && /jsQR/.test(e.message)) fail('The QR reader could not be downloaded. Check the connection, or paste the link instead.');
       else fail('The camera could not start. Paste the link instead.');
     });
     return api;

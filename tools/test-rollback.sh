@@ -44,7 +44,7 @@ git add tools/rollback.sh && git commit -q -m "fixture: the rollback.sh under te
 git remote remove ssh 2>/dev/null; git remote remove origin 2>/dev/null
 git remote add ssh "$TMP/fake.git"; git push -q ssh HEAD:main; git fetch -q ssh
 
-TARGET="$(git log --format='%s' -60 | grep -oE '^v[0-9]+\.[0-9]+' | sed -n '6p')"
+TARGET="$(git log --format='%s' -600 | grep -oE '^v[0-9]+\.[0-9]+' | sed -n '6p')"
 [ -n "$TARGET" ] || { echo "❌ could not find a release to roll back to"; exit 1; }
 BEFORE="$(grep -o '>v[0-9][0-9.]*<' index.html | head -1 | tr -d '><')"
 # today's index.html and the target's, kept for check 5b (the cache numbers)
@@ -93,7 +93,7 @@ REQ="$(grep -o 'at v[0-9][0-9.]*' REQUESTS.md | head -1 | sed 's/^at //')"
 #     and the output says nothing about cache numbers.
 #     CONTROLS, which hold before and after: with the numbers taken out, index.html is exactly $TARGET's (only numbers
 #     moved), and rolling back to $TARGET a second time is still "already identical", with no new commit.
-vmap() { grep -oE '[A-Za-z0-9_./-]+[?]v=[0-9]+([.][0-9]+)?' "$1" | awk '{ q = index($0, "?v="); p = substr($0, 1, q - 1); if (!(p in s)) { s[p] = 1; print p, substr($0, q + 3) + 0 } }'; }
+vmap() { grep -oE '[A-Za-z0-9_./-]+[?]v=[0-9A-Za-z.]+' "$1" | awk '{ q = index($0, "?v="); p = substr($0, 1, q - 1); vs = substr($0, q + 3); if (vs !~ /^[0-9]+([.][0-9]+)?$/ || length(vs) >= 10) next; if (!(p in s)) { s[p] = 1; print p, vs + 0 } }'; }   # a stamp of a file's bytes is no number: section 8
 vmap "$TMP/idx-before.html" > "$TMP/v-before"; vmap "$TMP/idx-target.html" > "$TMP/v-target"; vmap index.html > "$TMP/v-now"
 VCHK="$(awk -v tgt="$TARGET" 'FILENAME == ARGV[1] { b[$1] = $2; next } FILENAME == ARGV[2] { t[$1] = $2; next }
   ($1 in t) && ($1 in b) && t[$1] + 0 < b[$1] + 0 { went++; if ($2 + 0 <= b[$1] + 0) print "STILL " $1 " is ?v=" $2 " (today ?v=" b[$1] ", " tgt " ?v=" t[$1] ")" }
@@ -182,7 +182,18 @@ fi
 #     commit that registers nothing makes a target with the same effects: no warning, and no "could not compare".
 #     FAILS BEFORE THE FIX: rollback.sh said nothing about effects (CONTROL, 11 Dec: this section run on the rollback.sh of
 #     85d475671 printed no warning, and its two checks of the warning failed).
-H_FX0="$(git rev-parse HEAD)"; L_FX0="$(label_now)"
+#     Two targets miss them: one from before #1357 (its js/storage.js has no fxLater), which loses them, and one that keeps
+#     them. Each gets its own sentence, and the one that keeps them is never called a loss.
+L_FX0="$(label_now)"
+sed -i.bak 's/fxLater/fxGone/g' js/storage.js && rm -f js/storage.js.bak
+git commit -qam "fixture: a build that drops what it does not know" 2>/dev/null
+H_FX0="$(git rev-parse HEAD)"
+# on its FIRST line, in the app's real file: a reader that stops at the word (grep -q) ends git show in the middle, and under pipefail that read as 'not
+# there' for every release that has it (13 Dec: 20 of 20)
+{ printf '%s\n' "// fxLater"; cat js/storage.js; } > js/storage.js.new && mv js/storage.js.new js/storage.js
+[ "$(wc -c < js/storage.js)" -gt 65536 ] && ok "the fixture's storage.js is as long as the app's" || bad "the fixture's storage.js is too short to catch a reader that stops early"
+git commit -qam "fixture: a build that keeps it"
+H_FXK="$(git rev-parse HEAD)"
 printf '%s\n' "FM.EFFECTS.push({ type: 'rbfixone', label: 'Fixture One' });" "FM.EFFECTS.push({ type: 'rbfixtwo', label: 'Fixture Two' });" >> js/compositor.js
 git commit -qam "fixture: two effects the commit before does not have"
 H_FX1="$(git rev-parse HEAD)"
@@ -193,6 +204,10 @@ FX_LINE="$(./tools/rollback.sh "$H_FX0" --check 2>&1 | grep 'lose them when open
 if printf '%s' "$FX_LINE" | grep -qF 'Fixture One' && printf '%s' "$FX_LINE" | grep -qF 'Fixture Two' && printf '%s' "$FX_LINE" | grep -qF "opened in $L_FX0."; then
   ok "a target missing two effects: the warning names both (Fixture One, Fixture Two) and $L_FX0"
 else bad "a target missing two effects did not get a warning naming both (got: ${FX_LINE:-nothing})"; fi
+FX_KEPT="$(./tools/rollback.sh "$H_FXK" --check 2>&1)"
+if printf '%s' "$FX_KEPT" | grep -qF 'Fixture One' && printf '%s' "$FX_KEPT" | grep -qF 'Nothing is lost' && ! printf '%s' "$FX_KEPT" | grep -qF 'lose them'; then
+  ok "a target that keeps what it does not know: both are named, and nothing is called lost"
+else bad "a target that keeps what it does not know got the wrong sentence: $(printf '%s\n' "$FX_KEPT" | grep -E 'EFFECTS|lost' | head -2 | tr '\n' ' ')"; fi
 ./tools/rollback.sh "$H_FX0" < /dev/null > "$TMP/fx-noty.txt" 2>&1
 FX_AT="$(grep -n 'lose them when opened in' "$TMP/fx-noty.txt" | head -1 | cut -d: -f1)"; ASK_AT="$(grep -n 'nothing here can answer' "$TMP/fx-noty.txt" | head -1 | cut -d: -f1)"
 if [ -n "$FX_AT" ] && [ -n "$ASK_AT" ] && [ "$FX_AT" -lt "$ASK_AT" ] && [ "$(git rev-parse HEAD)" = "$H_FX1" ] && [ -z "$(git status --porcelain)" ]; then
@@ -204,6 +219,20 @@ FX_SAME="$(./tools/rollback.sh "$H_FX1" --check 2>&1)"
 if printf '%s' "$FX_SAME" | grep -qE 'lose them when opened in|could not compare the effects'; then
   bad "a target with the same effects got an effects warning: $(printf '%s\n' "$FX_SAME" | grep 'effects' | head -2 | tr '\n' ' ')"
 else ok "a target with the same effects: no effects warning"; fi
+
+# 8. THE LOOK'S OWN STAMPS STAY AS THEY WERE. theme-cutline.css?v=<ten letters and digits> is a stamp of the file's bytes, not a number: the step that moves
+#    cache numbers up read its leading digits as one and wrote ?v=1781416818b0775ba89, which tools/look/build.py then refused to check or repair (13 Dec).
+#    CONTROL: a plain number beside it does go up.
+sed -i.bak -E 's/theme-light[.]css[?]v=[0-9A-Za-z]+/theme-light.css?v=300/g' index.html && rm -f index.html.bak; git commit -qam "fixture: the light sheet had a plain number once"
+sed -i.bak -E 's/theme-(cutline|light)[.]css[?]v=[0-9A-Za-z]+/theme-\1.css?v=5e1aaaaaaa/g' index.html && rm -f index.html.bak
+git commit -qam "fixture: a look stamp that starts with a digit"; H_LK="$(git rev-parse HEAD)"
+sed -i.bak -E 's/theme-(cutline|light)[.]css[?]v=[0-9A-Za-z]+/theme-\1.css?v=9f2bbbbbbb/g; s/js\/storage[.]js[?]v=[0-9]+/js\/storage.js?v=99001/' index.html && rm -f index.html.bak
+printf '%s\n' "// fixture" >> theme-cutline.css; git commit -qam "fixture: a later look stamp, and a later number"
+git push -q ssh HEAD:main; git fetch -q ssh
+./tools/rollback.sh "$H_LK" -y > "$TMP/look.txt" 2>&1
+LK="$(grep -oE 'theme-(cutline|light)[.]css[?]v=[0-9A-Za-z]+' index.html | sort -u | tr '\n' ' ')"; LN="$(grep -oE 'js/storage[.]js[?]v=[0-9]+' index.html | head -1)"
+[ "$LN" = "js/storage.js?v=99002" ] && ok "CONTROL: a plain number is moved above the highest there was ($LN)" || bad "CONTROL: the plain number beside the look's stamp is $LN, not js/storage.js?v=99002: $(tail -2 "$TMP/look.txt" | tr '\n' ' ')"
+[ "$LK" = "theme-cutline.css?v=5e1aaaaaaa theme-light.css?v=5e1aaaaaaa " ] && ok "the look's own stamps are the target's (the light sheet had plain numbers once)" || bad "the look's stamps after the step back are $LK, not ?v=5e1aaaaaaa on both sheets"
 
 echo
 [ "$FAILED" = 0 ] && echo "✅ rollback.sh holds up." || echo "❌ rollback.sh is BROKEN — do not rely on it until this passes."

@@ -119,7 +119,7 @@ window.FM = window.FM || {};
         /* #1328: the sheet was following a touch the browser had taken (onCancel): a new finger ends that pull. And a first finger that lands
            while another still counts as down means that one's end never came (a phone can lose it while a question is up), or no pull would
            close the menu again until the app was loaded anew. */
-        if (led || (keepsPull && active && e.isPrimary)) settle(null, true);
+        if (led || (active && e.isPrimary)) settle(null, true);   // #1109: every sheet, not only the Add menu's: one lost end left the layer's sheet deaf to every later pull
         if (active) return;   // a swipe is already in progress — ignore a 2nd finger (it would steal pid/startY and stall/misfire the gesture)
         if (!isPhone() || !panel.classList.contains('open')) return;
         if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -184,8 +184,9 @@ window.FM = window.FM || {};
            inline translateY(dy) alone replaced that, so a pull down first jumped the sheet UP by the drop. No other sheet sets it (0). */
         panel.style.transform = 'translateY(calc(var(--insp-drop, 0px) + ' + Math.max(0, y - startY) + 'px))';
       }
-      function settle(e, aborted) {
+      function settle(e, aborted, at) {
         if (!active || (e && e.pointerId !== pid) || closedUnder()) return;
+        if ((e ? e.timeStamp : at) - lastT > 80) vy = 0;   // #1109: a flick is a fast LAST move: a quick pull that then rests under the finger kept its speed, and letting go closed the sheet
         var wasClaimed = claimed; active = false; claimed = false; led = false; clearTimeout(ledT);
         try { panel.releasePointerCapture(pid); } catch (_) {}
         panel.style.transition = '';
@@ -255,7 +256,7 @@ window.FM = window.FM || {};
       }
       panel.addEventListener('pointerdown', onDown);
       if (keepsPull) panel.addEventListener('touchmove', onTouchMove, { passive: false });
-      if (keepsPull) ['touchend', 'touchcancel'].forEach(function (t) { panel.addEventListener(t, function () { if (led) settle(null, t === 'touchcancel'); }, { passive: true }); });
+      if (keepsPull) ['touchend', 'touchcancel'].forEach(function (t) { panel.addEventListener(t, function (ev) { if (led) settle(null, t === 'touchcancel', ev.timeStamp); }, { passive: true }); });
       window.addEventListener('pointermove', onMove, { passive: false });
       window.addEventListener('pointerup', settle);
       window.addEventListener('pointercancel', onCancel);

@@ -1191,7 +1191,18 @@ window.FM = window.FM || {};
       const l = ls[i];
       if (l !== p && l.splitOf === p.splitOf && covers(l)) return l;
     }
-    return p;
+    /* #1204: NO HALF IS ON SCREEN AT t (a child that outlives its parent, or the space a trim left): the half that ended last by then,
+     * else the earliest, refLayerAt's own rule below and what an unsplit layer would hold there. The stored half came back instead,
+     * so the moment the last half ended the child jumped to where the parent had been at the CUT, and stayed there. */
+    const s = l => l.start || 0, e = l => (l.start || 0) + (l.duration || 0);
+    let ended = e(p) <= t + 1e-9 ? p : null, first = p;
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i];
+      if (!l || l === p || l.splitOf !== p.splitOf) continue;
+      if (e(l) <= t + 1e-9 && (!ended || e(l) > e(ended))) ended = l;
+      if (s(l) < s(first)) first = l;
+    }
+    return ended || first;
   };
 
   /* bughunt2 #8: THE HALF OF A SPLIT LAYER THAT A REFERENCE READS AT TIME t. One rule for every reader that names ANOTHER layer

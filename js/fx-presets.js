@@ -126,6 +126,8 @@ window.FM = window.FM || {};
   function sanePreset(raw) {
     _why = '';
     if (!raw || typeof raw !== 'object') { _why = 'it isn’t a preset'; return null; }
+    /* A RENAMED EFFECT OR PARAMETER (PL1): a preset saved under the old names still loads (FM.fxAliases, fx-registry.js). */
+    if (FM.fxRegistry && FM.fxRegistry.migrate && typeof raw.fx === 'string') { const m = FM.fxRegistry.migrate({ type: raw.fx, params: raw.params }); if (m && (m.type !== raw.fx || m.params !== raw.params)) raw = Object.assign({}, raw, { fx: m.type, params: m.params }); }
     const reg = FM.fxRegistry && FM.fxRegistry.get(String(raw.fx || ''));
     if (!reg) { _why = raw.fx ? ('this build has no “' + String(raw.fx).slice(0, 40) + '” effect') : 'it names no effect (an effect-stack preset can’t be saved here)'; return null; }
     const kinds = {};   // real storage key -> param type ('layer' excluded: source ids don't travel)
@@ -274,7 +276,14 @@ window.FM = window.FM || {};
       const clamped = _clamped || (p && _trimmedId === p.id);
       _trimmedId = '';
       if (!p) { if (FM.toast) FM.toast('Couldn’t save that preset: ' + (why || 'it didn’t validate'), 3600); return false; }
-      const arr = readRaw().filter(x => !(x && x.id === p.id)).slice(0, MAX_PRESETS - 1);   // queue 721: raw, so nothing else on disk is lost
+      const raw = readRaw();
+      /* #1112: A FULL LIST REFUSES, IT DOES NOT DROP THE OLDEST. The slice kept the newest 119, so the 121st preset he saved deleted his first one and
+         said nothing. Saving over one that is already there is fine at the limit. */
+      if (raw.length >= MAX_PRESETS && !raw.some(x => x && x.id === p.id)) {
+        if (FM.toast) FM.toast('You have ' + MAX_PRESETS + ' saved presets, the most FreeMotion keeps. Delete one first', 4200);
+        return false;
+      }
+      const arr = raw.filter(x => !(x && x.id === p.id));   // queue 721: raw, so nothing else on disk is lost
       arr.unshift(p);
       if (!writeCustom(arr)) return false;   // writeCustom has already said why
       if (clamped) {

@@ -974,25 +974,30 @@ window.FM = window.FM || {};
       const cap = maxBytes || 65536;
       return function (chunk) {
         const c = chunk instanceof Uint8Array ? chunk : new Uint8Array(chunk);
-        if (buf.length + c.length > cap) return null;
+        /* #1119: the cap is on what is left WAITING for more bytes, not on what arrives. It was asked before a packet was taken out, so one frame
+           of many small whole packets (700 of them, 76 KB) was called "not MQTT", the socket dropped, and the rendezvous came back into the same
+           burst. A frame far past anything a broker sends is still refused unread. */
+        if (c.length > cap * 8) return null;
         const nb = new Uint8Array(buf.length + c.length);
         nb.set(buf, 0); nb.set(c, buf.length);
-        buf = nb;
         const out = [];
+        let at = 0;   // where the next packet starts. What is left is cut off ONCE, at the end: a copy of the rest for every packet froze on a frame of tiny ones
         for (;;) {
-          if (buf.length < 2) break;
+          if (nb.length - at < 2) break;
           let len = 0, mul = 1, i = 1, complete = false;
-          while (i < buf.length && i <= 4) {
-            const b = buf[i++];
+          while (at + i < nb.length && i <= 4) {
+            const b = nb[at + i++];
             len += (b & 127) * mul;
             mul *= 128;
             if (!(b & 128)) { complete = true; break; }
           }
           if (!complete) { if (i > 4) return null; break; }
-          if (buf.length < i + len) break;
-          out.push({ type: buf[0] >> 4, flags: buf[0] & 15, body: buf.slice(i, i + len) });
-          buf = buf.slice(i + len);
+          if (nb.length - at < i + len) break;
+          out.push({ type: nb[at] >> 4, flags: nb[at] & 15, body: nb.slice(at + i, at + i + len) });
+          at += i + len;
         }
+        buf = nb.slice(at);
+        if (buf.length > cap) return null;   // an unfinished packet longer than this client could want
         return out;
       };
     }

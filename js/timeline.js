@@ -637,7 +637,7 @@ window.FM = window.FM || {};
          way the colour was heading at that edge. */
       const pct = Math.max(0, Math.min(100, ((k.t - start) / dur) * 100));
       const col = FM.evalProp(p, k.t);
-      if (typeof col !== 'string' || col[0] !== '#') return null;   // not a colour track after all
+      if (typeof col !== 'string' || !/^#[0-9a-f]{3,8}$/i.test(col)) return null;   // not a colour track after all (#1297: the whole value, not its first character: it is written into the bar's CSS)
       seen.push({ pct: pct, col: col });
     }
     // Every stop the same colour is a flat fill wearing a gradient's clothes — say so and let the
@@ -707,7 +707,13 @@ window.FM = window.FM || {};
       trimDrag = null; hideTrimHud();
     }
     if (kfDrag) {
-      if (kfDrag.orig) kfDrag.kfs.forEach((k, i) => { k.t = kfDrag.orig[i]; });
+      if (kfDrag.orig) {
+        kfDrag.kfs.forEach((k, i) => { k.t = kfDrag.orig[i]; });
+        /* #1203: …AND THE ORDER. The drag sorts the list on every move that carries a key past its neighbour, so with the times put
+           back alone a second finger or a lost touch left the list out of order: the diamonds looked untouched and the layer stood
+           still from that key to the end, in the preview and the export, saved like that. */
+        if (FM.sortKeyframes && kfDrag.layer) FM.sortKeyframes(kfDrag.layer);
+      }
       if (kfDrag.holdTimer) clearTimeout(kfDrag.holdTimer);
       if (kfDrag.armTimer) clearTimeout(kfDrag.armTimer);   // a stale arm timer would colour a dead diamond
       kfDots(kfDrag).forEach(d => d.classList.remove('kf-dragging'));
@@ -1455,6 +1461,12 @@ window.FM = window.FM || {};
    * `buttons === 0` ends a mouse sweep whose release we never heard, the same guard queues 511/541
    * needed for the resizers — scoped to a mouse for the reason recorded there. */
   var eyePaint = null;
+  /* #1017's click ear, mended before it shipped (19 Dec: v18.87's finger pass, test 926 on a 360 phone): a finger's or a mouse's own
+     press paints the eye at once and its release rebuilds the rows, so the click that press makes next lands on the NEW eye the
+     rebuild drew in the old one's place (a finger's click goes where it lands). A mark on the old eye could not stop it, and one tap
+     hid the layer and showed it again. The release's time, taken once the rows are rebuilt, is kept here instead: a click on an eye
+     within a second of it is that press's own click, with nothing left to do */
+  var eyeUpAt = -1e9;
   function paintEyeEl(el, visible) {
     if (!el) return;
     el.classList.toggle('off', !visible);
@@ -1477,15 +1489,17 @@ window.FM = window.FM || {};
   }
   function endEyePaint() {
     if (!eyePaint) return;
-    var changed = eyePaint.changed;
+    var changed = eyePaint.changed, byPointer = eyePaint.byPointer;
     eyePaint = null;
     window.removeEventListener('pointermove', onEyeMove, true);
     window.removeEventListener('pointerup', endEyePaint, true);
     window.removeEventListener('pointercancel', endEyePaint, true);
-    if (!changed) return;
-    FM.timeline.rebuild();
-    if (FM.reconcileAudio) FM.reconcileAudio();
-    if (FM.history) FM.history.commit();          // ONE entry for the whole sweep
+    if (changed) {
+      FM.timeline.rebuild();
+      if (FM.reconcileAudio) FM.reconcileAudio();
+      if (FM.history) FM.history.commit();          // ONE entry for the whole sweep
+    }
+    if (byPointer) eyeUpAt = performance.now();     // after the rebuild: the click this press makes comes after it (eyeUpAt)
   }
   function onEyeMove(e) {
     if (!eyePaint) return;
@@ -1497,7 +1511,7 @@ window.FM = window.FM || {};
     var id = el.dataset && el.dataset.lid;
     var L = id ? FM.layerById(FM.scene, id) : null;
     if (!L) return;
-    eyePaint = { want: !L.visible, seen: {}, changed: 0 };
+    eyePaint = { want: !L.visible, seen: {}, changed: 0, byPointer: !!(e && e.type === 'pointerdown') };
     applyEyeTo(el);
     window.addEventListener('pointermove', onEyeMove, true);
     window.addEventListener('pointerup', endEyePaint, true);
@@ -1505,10 +1519,19 @@ window.FM = window.FM || {};
   }
   FM._eyePaintActive = function () { return !!eyePaint; };   // suite seam
 
+  /* #1017: what a row says to a screen reader: which layer it is, that it is hidden or locked, and whether it is a chosen one. A group and not a button,
+     because the eye inside it is one. It takes no focus: Tab on the picture goes from layer to layer already, and a row that kept the focus after a
+     click would take the arrow keys that move the layer */
+  function sayHead(head, layer, chosen) {
+    head.setAttribute('role', 'group');
+    head.setAttribute('aria-label', layer.name + (layer.visible ? '' : ', hidden') + (layer.locked ? ', locked' : ''));
+    if (chosen) head.setAttribute('aria-current', 'true'); else head.removeAttribute('aria-current');
+  }
   function buildHead(layer, index) {
     const head = document.createElement('div');
     head.className = 'track-head' + (isSelected(layer.id) ? ' sel' : '') + (layer.id === FM.scene.selectedId ? ' primary' : '');
     head.dataset.idx = index;   // reorder moved to the right-edge ≡ handle (pointer-based)
+    sayHead(head, layer, isSelected(layer.id));
 
     const eye = document.createElement('span');
     eye.className = 'th-eye' + (layer.visible ? '' : ' off');
@@ -1516,8 +1539,13 @@ window.FM = window.FM || {};
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M6.6 6.6A18 18 0 0 0 1 12s4 8 11 8a9 9 0 0 0 5.4-1.6"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
     eye.title = layer.visible ? 'Hide layer' : 'Show layer';
+    eye.setAttribute('role', 'button'); eye.setAttribute('aria-label', (layer.visible ? 'Hide ' : 'Show ') + layer.name);
     eye.dataset.lid = layer.id;                       // so a paint-drag can find which layer an eye belongs to
     eye.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); beginEyePaint(eye, e); });
+    /* #1017: a screen reader presses a button with a click and no pointer before it. The eye had no ear for one, so the click went on to the row and chose
+       the layer. After a finger's or a mouse's own press there is nothing left for the click to do: it comes just after that press's release, on the eye
+       the release's rebuild drew, so the mark is the rows' own (eyeUpAt), not this eye's */
+    eye.addEventListener('click', (e) => { e.stopPropagation(); if (performance.now() - eyeUpAt < 1000) { eyeUpAt = -1e9; return; } beginEyePaint(eye, e); endEyePaint(); });
 
     // #117 — a locked layer wears a red padlock on its preview. Ezra: "When you lock a layer put a
     // red lock icon on the layer's preview image." The badge is a DOM overlay inside a wrapper, NOT
@@ -1763,6 +1791,7 @@ window.FM = window.FM || {};
     tracksEl.querySelectorAll('.track-head').forEach(h => {
       const L = FM.scene.layers[parseInt(h.dataset.idx, 10)];
       h.classList.toggle('sel', !!(L && sel.has(L.id)));
+      if (L) sayHead(h, L, sel.has(L.id));
     });
     if (FM.syncSelectionChrome) FM.syncSelectionChrome();   // one owner for sel-multi/sel-mode (see app.js)
   }
@@ -2298,7 +2327,7 @@ window.FM = window.FM || {};
              lands in the undo history — and it is the only value in scope that actually tracks WHICH
              FILE this is. Being part of the layer's saved state, it also means undo puts the old
              strip back rather than leaving the new one behind. */
-          const sKey = stripW + '|' + (layer.trimStart || 0) + '|' + layer.duration + '|' + (m.stripFrames ? m.stripFrames.length : -1) + '|' + (layer.mediaRev || 0);
+          const sKey = stripW + '|' + (layer.trimStart || 0) + '|' + layer.duration + '|' + (m.stripFrames ? m.stripFrames.length : -1) + '|' + ((m.rev != null ? m.rev : layer.mediaRev) || 0);   // #1112: the revision of the record the frames came from. After an Undo of a replace the layer is back at the old one while the new file is still in its place for a moment, and that moment's strip was kept under the old file's key
           const hit = stripCache.get(layer.id);
           let strip = (hit && (hit.key === sKey || pinch)) ? hit.canvas : null;
           if (!strip) {
@@ -2657,7 +2686,7 @@ window.FM = window.FM || {};
     // you can see it against the waveform, instead of in a pair of number fields.
     if (FM.captions && FM.captions.isTrack(layer) && !layer.locked) {
       FM.captions.cues(layer).forEach((cue, ci) => {
-        const w = Math.max(4, (cue.end - cue.start) * pps);
+        const seen = cueSeen(layer, cue), w = Math.max(4, (seen.e - seen.s) * pps);
         const chip = document.createElement('div');
         /* WIDE ENOUGH TO HAVE ENDS (queue 441). Two grips are 20px of the chip, so on a short cue they
            cover the whole thing: you can neither trim it (the marks have nowhere to draw) nor move it
@@ -2666,7 +2695,7 @@ window.FM = window.FM || {};
            always present. */
         const wide = w >= 46;
         chip.className = 'cap-cue' + (FM.captions.indexAt(layer, FM.time) === ci ? ' live' : '') + (wide ? ' cap-cue--wide' : '');
-        chip.style.left = (cue.start * pps) + 'px';
+        chip.style.left = (seen.s * pps) + 'px';
         chip.style.width = w + 'px';
         chip.dataset.ci = ci;
         // textContent, never innerHTML: cue text is user data and lands in the DOM here.
@@ -2710,7 +2739,7 @@ window.FM = window.FM || {};
           if (FM.playing) FM.pause();
         };
         const seekToCue = () => {
-          if (FM.scrubTime) FM.scrubTime((layer.start || 0) + cue.start + Math.min(0.05, (cue.end - cue.start) / 2));
+          seekCue(layer, cue);
         };
         const startCue = (e, mode) => {
           if (e.pointerType === 'mouse' && e.button !== 0) return;
@@ -2764,7 +2793,7 @@ window.FM = window.FM || {};
         chip.addEventListener('dblclick', (e) => {
           e.stopPropagation(); e.preventDefault();
           FM.selectLayer(layer.id);
-          if (FM.scrubTime) FM.scrubTime((layer.start || 0) + cue.start + Math.min(0.05, (cue.end - cue.start) / 2));
+          seekCue(layer, cue);
           if (FM.textEdit) FM.textEdit.start(layer.id, { selectAll: true });
         });
         if (wide) ['l', 'r'].forEach(side => {
@@ -4661,8 +4690,26 @@ window.FM = window.FM || {};
    * mutation to it now fails the test.
    * Both callers pass the list AS IT WAS AT THE GRAB, never the live one: shifting the live list per
    * pointermove would compound the delta on every frame of the drag. */
+  /* #1206: WHAT OF A CUE SHOWS. One can begin before its clip's head or end after its tail: a trim leaves it so, and so does a Split of a trimmed clip.
+     Its chip is as long as the part inside, a tap goes to that part, and an edge is pulled from where it is seen. One wholly outside is left there. */
+  function cueSeen(layer, cue) {
+    const D = layer.duration > 0 ? layer.duration : Infinity;
+    return cue.end > 0 && cue.start < D ? { s: Math.max(0, cue.start), e: Math.min(D, cue.end) } : { s: cue.start, e: cue.end };
+  }
+  function seekCue(layer, cue) {
+    const seen = cueSeen(layer, cue);
+    if (FM.scrubTime) FM.scrubTime((layer.start || 0) + seen.s + Math.min(0.05, (seen.e - seen.s) / 2));
+  }
   function shiftCues(caps, delta) {
-    return Array.isArray(caps) ? caps.map(c => ({ ...c, start: c.start - delta, end: c.end - delta })) : null;
+    if (!Array.isArray(caps)) return null;
+    return caps.map(c => {
+      const o = { ...c, start: c.start - delta, end: c.end - delta };
+      /* #1206: …AND THE MARKS A SPLIT LEAVES ON THE CUE IT CUT IN TWO. animFrom and animTo are clip-local times like the two above:
+         left behind, they said the words began or ended somewhere else by the length of the trim. */
+      if (Number.isFinite(c.animFrom)) o.animFrom = c.animFrom - delta;
+      if (Number.isFinite(c.animTo)) o.animTo = c.animTo - delta;
+      return o;
+    });
   }
 
   /* THE CUE RULE, exported, because a THIRD caller turned up and had lost it (bug hunt, 21 Aug).
@@ -5464,17 +5511,18 @@ window.FM = window.FM || {};
           if (cueDrag.mode === 'move') {
             const len = cueDrag.e0 - cueDrag.s0;
             let s = cueDrag.s0 + dt;
-            s = Math.max(0, s);
-            if (isFinite(dur)) s = Math.min(s, Math.max(0, dur - len));
+            if (isFinite(dur)) s = Math.min(s, Math.max(0, dur - len, cueDrag.s0));   // …or where it was: one that reaches past its clip's end moves from there, it does not jump inside
+            s = Math.max(Math.min(0, cueDrag.s0), s);
             cue.start = s; cue.end = s + len;
           } else if (cueDrag.mode === 'trimL') {
-            let s = Math.max(0, cueDrag.s0 + dt);
-            s = Math.min(s, cueDrag.e0 - MIN);
+            const from = cueSeen(L, { start: cueDrag.s0, end: cueDrag.e0 });
+            let s = cueDrag.s0 < 0 && dt <= 0 ? cueDrag.s0 : Math.max(0, from.s + dt);
+            s = Math.min(s, from.e - MIN);
             cue.start = s;
           } else {
-            let en = cueDrag.e0 + dt;
-            if (isFinite(dur)) en = Math.min(en, dur);
-            en = Math.max(en, cueDrag.s0 + MIN);
+            const from = cueSeen(L, { start: cueDrag.s0, end: cueDrag.e0 });
+            let en = cueDrag.e0 > dur && dt >= 0 ? cueDrag.e0 : Math.min(from.e + dt, dur);
+            en = Math.max(en, from.s + MIN);
             cue.end = en;
           }
           /* Re-acquire the chip if a rebuild took it (#149). Styling a DETACHED node is silent — it
@@ -5487,8 +5535,9 @@ window.FM = window.FM || {};
             cueDrag.chip = liveClip ? liveClip.querySelector('.cap-cue[data-ci="' + cueDrag.ci + '"]') : null;
           }
           if (cueDrag.chip) {
-            cueDrag.chip.style.left = (cue.start * pps) + 'px';
-            cueDrag.chip.style.width = Math.max(4, (cue.end - cue.start) * pps) + 'px';
+            const seen = cueSeen(L, cue);
+            cueDrag.chip.style.left = (seen.s * pps) + 'px';
+            cueDrag.chip.style.width = Math.max(4, (seen.e - seen.s) * pps) + 'px';
           }
           FM.requestRender();
           return;
@@ -5711,7 +5760,7 @@ window.FM = window.FM || {};
             if (FM.history) FM.history.commit();
           } else {
             // a plain tap on a cue puts the playhead on it (so you can see what you're about to edit)
-            if (FM.scrubTime) FM.scrubTime((cd.layer.start || 0) + cd.cue.start + Math.min(0.05, (cd.cue.end - cd.cue.start) / 2));
+            seekCue(cd.layer, cd.cue);
           }
           FM.requestRender();
           return;

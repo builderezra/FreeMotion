@@ -816,6 +816,8 @@ window.FM = window.FM || {};
     if (FM.settleRulers) FM.settleRulers();   // S71f: a ruler of the inspector that still waits to make its step (under the new look only: no other ruler waits)
     if (wheelCommit) { clearTimeout(wheelCommit); wheelCommit = null; if (FM.history) FM.history.commit(); }
   };
+  /* Is there one to flush? The switch between the two editors asks (js/editor-mode.js COMMITS): it counts the step in its warning and makes it first */
+  FM.hasPendingCommit = function () { return !!wheelCommit || !!(FM.rulersWait && FM.rulersWait()); };
   function onWheel(e) {
     const sel = FM.selectedLayer(FM.scene);
     /* ⚠️ queue 690 (sixth hunt): BY HOW FAR THE WHEEL MOVED, AND NOT AT ALL SIDEWAYS. Both zooms below used a fixed

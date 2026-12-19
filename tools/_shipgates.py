@@ -61,7 +61,24 @@ FEATURES = [
      # and the two QR tests cannot run off the Mac, so v18.53 was refused before its suites with nothing it could do. One
      # exact line, not a rule: every other line about QR still counts, and so does this one beside a real QR change, or with
      # a word of it changed (tools/test-port.sh proves all three).
-     "not_code": {"js/collab-ui.js": ["body.appendChild(el('div', 'cs-fr-hint', 'You’ll get a link, a QR and a short code to send. Nothing’s shared until you tap Start sharing.'));"]}},
+     # AND ELEVEN MORE, WITH HIS YES (15 Dec, #1382: "I don't see why not have QR's"). Share live's sheet as his board draws it
+     # (#1255 SHR2) holds a dashed QR box in step 2, between Link and Short code, until sharing starts; v18.83 held it back (14 Dec)
+     # because its lines name QR: the box's drawing and its label, three comments (two about the box, one about the Join sheet's
+     # Scan), and the QR reader's three sentences, each listed with its dash as it was and without it as it is (#1304). None of
+     # them makes or reads a QR code. Each is one exact line, as above: every other line about QR still counts.
+     "not_code": {"js/collab-ui.js": [
+         "QR and short code under 2, you under 3, with who joins as what, the privacy line (Q22: kept), the way in for a friend, the switch",
+         "qr: [['rect', { x: 4, y: 4, width: 6, height: 6, rx: 1 }], ['rect', { x: 14, y: 4, width: 6, height: 6, rx: 1 }], ['rect', { x: 4, y: 14, width: 6, height: 6, rx: 1 }], 'M14 14h2.5v2.5M20 14v6h-3M14 18.5V20'],",
+         "[['Link', SHR_IC.link], ['QR', SHR_IC.qr], ['Short code', SHR_IC.code]].forEach(function (x) {",
+         "/* LIVE, THE STEPS STAY THE LAYOUT (the board's \"the link, QR and code slots under 2\"): 1 done, the invite under 2, the people under 3",
+         "and colour yet) the \"What should others see?\" step folds INTO it, so joining is one sheet, not two: the field with Paste and Scan,",
+         "if (t - lastWrong > 2500) { lastWrong = t; line.textContent = 'That QR code isn’t a FreeMotion invite — keep looking.'; }",
+         "if (t - lastWrong > 2500) { lastWrong = t; line.textContent = 'That QR code isn’t a FreeMotion invite. Keep looking.'; }",
+         "else if (e instanceof Error && /not pinned/.test(e.message)) fail('This browser can’t read QR codes here yet — open the link with your camera app, or paste it instead.');",
+         "else if (e instanceof Error && /jsQR/.test(e.message)) fail('The QR reader could not be downloaded — check the connection, or paste the link instead.');",
+         "else if (e instanceof Error && /not pinned/.test(e.message)) fail('This browser can’t read QR codes here yet. Open the link with your camera app, or paste it instead.');",
+         "else if (e instanceof Error && /jsQR/.test(e.message)) fail('The QR reader could not be downloaded. Check the connection, or paste the link instead.');",
+         "body.appendChild(el('div', 'cs-fr-hint', 'You’ll get a link, a QR and a short code to send. Nothing’s shared until you tap Start sharing.'));"]}},
     {"name": "the app under a real finger (touch emulation)", "reason": r"needs real touch emulation",
      "globs": SHIPPED, "lines": {}},
     {"name": "the pictures and sounds pinned to the Mac (a per-OS baseline)", "reason": r"no baseline recorded for |the \S+ baseline for ",

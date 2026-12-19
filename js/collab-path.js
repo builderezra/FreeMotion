@@ -345,6 +345,10 @@ window.FM = window.FM || {};
     }
   }
 
+  /* What a value WEIGHS, for a limit: as it was sent, the `_` keys canon() passes over included. Measured by canon(), a value padded out in those keys
+     counted as a few characters, however long it was. Nesting too deep to write out again is over every limit. */
+  function rawSize(v) { try { const s = JSON.stringify(v); return s === undefined ? 0 : s.length; } catch (e) { return Infinity; } }
+
   C.path = {
     KEY_RE: KEY_RE, KEYVAL_RE: KEYVAL_RE, KEYED: KEYED, ATOMIC: ATOMIC, UID_RE: UID_RE,
     MAX_SEGS: MAX_SEGS,
@@ -353,7 +357,7 @@ window.FM = window.FM || {};
     namesKeyField: namesKeyField, isElementPath: isElementPath,
     keyedField: keyedField, keyedValue: keyedValue, keyedSeg: keyedSeg,
     valid: validPath, toWire: toWire, fromWire: fromWire, key: pathKey, overlaps: overlaps,
-    canon: canon, eq: eq, cyrb53: cyrb53, clone: clone, syncable: syncable,
+    canon: canon, rawSize: rawSize, eq: eq, cyrb53: cyrb53, clone: clone, syncable: syncable,
     arrayMode: arrayMode, indexOfKey: indexOfKey,
     mintUid: mintUid, stampIds: stampIds
   };

@@ -114,6 +114,273 @@ window.FM = window.FM || {};
     return out;
   }
 
+  /* ═══ #1296 (hunt MEDIUM): A GUEST CHECKS WHAT THE HOST SENDS BEFORE IT TOUCHES BASE OR LIVE ═══════════════════════════════════
+   * The host checks every op a guest sends (validOp, §7.1 step 1) and runs the sanitiser over every layer it touches (§7.1 step 8),
+   * but a guest applied the host's batches, tails, acks and later snapshots with collab-diff's apply alone, which looks at the path
+   * and the key and never at the value. A host that is not this app (or a modified copy of it) could set a fill picture or a label
+   * colour to a remote address, a request out of the guest's device every time the layer is drawn, or a size the compositor would
+   * try to allocate, and the guest's autosave kept it.
+   * So an incoming op is asked first: the host's own shape check (Host.validOp: a known kind, a path the grammar can name, finite
+   * numbers, strings of at most STRING_LEAF but for a fill picture, a value under OP_VALUE_BYTES); whether it writes inside a list no
+   * honest host writes inside (atomicReach), or names an entry by another key than its list is kept by (otherKey); and, at any depth
+   * and for every kind that writes, whether the sanitiser the host runs over the layer (or the project) keeps what the op wrote,
+   * judged on a scratch copy (judgeIn, layerIn). A refused op touches NEITHER tree. Refusing it on
+   * screen alone is the trap: base would hold the value, and the next diff would send the screen's old value back as this guest's own
+   * edit.
+   * An honest host never trips it: what it sequences passed validOp at its door, and its batch carries the sanitiser's repair of any
+   * value it took (the `fix` after the ops), which passes, so base and live end where the host's base is. Nothing new travels.
+   * A WHOLE value is not refused but taken as the sanitiser keeps it (a new layer, a layer set whole, a gradient or a keyframed size
+   * set whole): the host's repair of one is written a level down (a gradient's angle, a layer's fill picture), and refused whole on a
+   * guest it would land on nothing ('gone'), leaving that layer or gradient missing there until a resync. Taken as kept, the repair
+   * is a no op, and the value the host invented still never lands. */
+  const plain1296 = function (v) { return !!v && typeof v === 'object' && !Array.isArray(v); };
+  const listOf = function (v) { return Array.isArray(v) ? v : []; };
+  /* a copy of an op with another value (own keys only: a `__proto__` key in a peer's message is never copied through a setter) */
+  function withValue(op, v) {
+    const out = {};
+    Object.keys(op).forEach(function (k) { if (k !== '__proto__') out[k] = op[k]; });
+    out.v = v;
+    return out;
+  }
+  /* → the op to take (the op itself, or a copy holding what the sanitiser keeps of a whole value), or null to refuse it. `seen`: the
+     layer (or the project) as the ops already taken from the same message leave it, which base does not hold yet. */
+  function checkIn(op, base, seen, echo, also, bare) {
+    const st = FM.storage, H = C.Host;
+    if (H && typeof H.validOp === 'function' && H.validOp(op)) return null;
+    if (atomicReach(op) || otherKey(op)) return null;
+    if (!st || typeof st._sanitizeLayers !== 'function' || typeof st._clampProjectDims !== 'function') return op;
+    const p = op.p;
+    if (op.o === 'li' || (op.o === 's' && Array.isArray(p) && p.length === 2 && p[0] === 'L')) return layerIn(op, base, seen);
+    if (!Array.isArray(p)) return op;
+    if (op.o === 'ar' || op.o === 'am') { moveSeen(op, base, seen); return op; }      // a removal or a move brings no value in
+    if (op.o !== 's' && op.o !== 'd' && op.o !== 'ai') return op;
+    if (p[0] === 'L' && p.length >= 3) return judgeIn(op, base, seen, false, echo, also, bare);
+    if (p[0] === 'P' && p.length >= 2) return judgeIn(op, base, seen, true, echo, also, bare);
+    return op;
+  }
+  /* …but it changes the list the next op of the same message is judged in. Somebody takes one mask away and adds another, in a list that is full: judged in
+     the list as it was BEFORE the removal, the new one was one too many, and this guest alone went without it until the two copies were next compared. */
+  function moveSeen(op, base, seen) {
+    const p = op.p, inProject = p[0] === 'P';
+    if (p.length < 3 || !(inProject || p[0] === 'L')) return;
+    const at = inProject ? 'P' : P.key(p.slice(0, 2));
+    const holder = (at in seen) ? seen[at] : (inProject ? (base && base.project) : D.valueAt(base, p.slice(0, 2)));
+    if (!plain1296(holder)) return;
+    const h = clone(holder);
+    if (D.apply(inProject ? { project: h } : { layers: [h] }, op) === 'ok') seen[at] = h;
+  }
+  /* Is OP one of the ops this guest sent (SENT: the entry its ack answers), come back? The same kind at the same place with the same
+     value; the host may have moved its anchor, so that is not asked. An ack's ops were taken for the echo by their count alone, so a host
+     could put any value there, for a place base does not hold, and have it written to the screen unjudged. */
+  function sentThis(op, sent) {
+    return !!op && (sent || []).some(function (e) {
+      return !!e && e.o === op.o && e.id === op.id && e.k === op.k && eq(e.p, op.p) && eq(e.v, op.v);
+    });
+  }
+  /* The entries a full list loses when one more goes in. The sanitiser keeps the first N, so a host that puts each new one at the FRONT had
+     every one kept, and the last one fell only in the scratch copy: the list here grew without end. An honest host's own repair takes the
+     last one out too, right after the op; here it then lands on nothing. Only a name an op can carry counts as one (KEYVAL_RE): a note called
+     'bad 0' was asked to go by an op that lands on nothing, so a list of such grew past its end, and five hundred removals went with every entry put in. */
+  function shedBy(full, fit, field) {
+    if (!Array.isArray(full) || !Array.isArray(fit) || fit.length >= full.length) return [];
+    const left = Object.create(null), named = function (e) { return !!e && typeof e[field] === 'string' && P.KEYVAL_RE.test(e[field]); };
+    fit.forEach(function (e) { if (named(e)) left[e[field]] = 1; });
+    return full.filter(function (e) { return named(e) && !left[e[field]]; }).map(function (e) { return P.keyedSeg(field, e[field]); });
+  }
+  /* An element op into an array the diff only ever sets whole (collab-path.js ATOMIC: a key list, a mask path, the caption cues, the
+     markers…), or a path that reaches inside one by an id. No honest host sends either: those arrays are never keyed (arrayMode), so
+     their changes travel as one `s` of the whole list. A host that sends one is reaching past the checks below: an entry of 1e12 put
+     into an animated font size, then its value set by its id. */
+  function atomicReach(op) {
+    const p = op.p, A = P.ATOMIC;
+    if (!Array.isArray(p) || !A) return false;
+    const atomic = function (k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(A, k); };
+    if (op.o === 'ai' && atomic(p[p.length - 1])) return true;
+    for (let i = 1; i < p.length; i++) if (P.isKeyedSeg(p[i]) && atomic(p[i - 1])) return true;
+    return false;
+  }
+  /* A list's entries are told apart by the ONE field the list is kept by: `uid` for effects, sound effects and behaviours, `id` for every other
+     (collab-path.js KEYED, arrayMode), so an honest op never names one by the other. A host that put a note in under a `uid` slipped past the
+     count above: the one a full list lost for it had none, so nothing was taken out here, and its next op took that `uid` away again. */
+  function otherKey(op) {
+    const p = op.p, K = P.KEYED;
+    if (!Array.isArray(p) || !K) return false;
+    const other = function (list, seg) {
+      return P.isKeyedSeg(seg) && P.keyedField(seg) !== (typeof list === 'string' && Object.prototype.hasOwnProperty.call(K, list) ? K[list] : 'id');
+    };
+    if (op.o === 'ai' && other(p[p.length - 1], op.k)) return true;
+    for (let i = 1; i < p.length; i++) if (other(p[i - 1], p[i])) return true;
+    return false;
+  }
+  /* An order statement puts one keyed list in another order: the layer list (no path), or a list whose entries are told apart by an `id` or a
+     `uid` (collab-diff.js orderStatementsFor). It was handed on unread, so a host could name a key list by its times and an animation then
+     ran in another order, and an entry that is no statement at all threw half way through the batch. */
+  function orderFits(st) {
+    if (!plain1296(st) || !Array.isArray(st.k)) return false;
+    if (!st.k.every(function (k) { return k == null || typeof k === 'string' || typeof k === 'number'; })) return false;   // an object is asked for its word, and can throw half way
+    if (st.p == null) return st.f == null || st.f === 'id';
+    return P.valid(st.p) && st.p.length > 1 && (st.f === 'id' || st.f === 'uid') && !atomicReach({ o: 'ai', p: st.p });
+  }
+  /* EVERY op under a layer key or a project key, at any depth and of any kind that writes (`s`, `d`, `ai`): it is applied to a scratch
+     copy of its layer (or of the project), the sanitiser runs over that copy as the host's own invariant runs over a layer it touched
+     (collab-host.js applyAndFix; clampProjectDims for the project), and the op is taken only when the sanitiser keeps what it wrote, at
+     the place it wrote it: a key list's entry, an effect's parameter, a transform taken away. Asked at the op's own place, a part of
+     the layer the op did not touch cannot refuse it. A whole value (an `s` of a layer or project key, an element put into a keyed
+     list) that the sanitiser changes is taken as it keeps it, because the honest host's repair of one is written a level down and
+     would land on nothing here; one it drops is refused. */
+  /* `echo()`: is the op this guest's own, coming back at the head of its ack (sentThis)? Base can lack its place by then (renamed, then
+     deleted before the ack), and it lands on nothing; it is taken as before, so §8.5's echo count is not cut. Any OTHER op whose place base
+     lacks ('gone', or a layer base does not hold) or that apply calls 'bad' is refused: in base it lands on nothing anyway, and live
+     may hold that place on its own (an edit not sent yet), where an unjudged value would land. 'noop' is taken.
+     `also`: the removals that go with the op (shedBy), put after it by admitIncoming. `bare`: the parents a delete left empty, for its last look. */
+  function judgeIn(op, base, seen, inProject, echo, also, bare) {
+    const st = FM.storage, p = op.p;
+    const at = inProject ? 'P' : P.key(p.slice(0, 2));
+    const holder = (at in seen) ? seen[at] : (inProject ? (base && base.project) : D.valueAt(base, p.slice(0, 2)));
+    if (!plain1296(holder)) return (echo && echo()) ? op : null;
+    const box = function (h) { return inProject ? { project: h } : { layers: [h] }; };
+    const scratch = clone(holder);
+    const tried = D.apply(box(scratch), op);
+    if (tried !== 'ok') return (tried === 'noop' || (echo && echo())) ? op : null;
+    const judged = clone(scratch);
+    try { if (inProject) st._clampProjectDims(judged); else st._sanitizeLayers([judged]); } catch (e) { return null; }
+    const where = (op.o === 'ai') ? p.concat(op.k) : p;
+    const wrote = D.valueAt(box(scratch), where), kept = D.valueAt(box(judged), where);
+    let out = [];
+    if (op.o === 'ai' && kept !== undefined) {
+      const full = D.valueAt(box(scratch), p), fit = listOf(D.valueAt(box(judged), p));
+      out = shedBy(full, fit, P.keyedField(op.k));
+      if (full.length - fit.length > out.length) return null;   // one with no name of its own fell out: it cannot be taken out here, so the new one stays out
+    }
+    const shed = function (h) { out.forEach(function (k) { const ar = { o: 'ar', p: p.concat(k) }; D.apply(box(h), ar); if (also) also.push(ar); }); return h; };
+    /* a delete leaves nothing at its place, and nothing is also what is left there when the sanitiser drops the whole container (an
+       effect whose type was deleted is dropped by sanitizeEffects): so the place's parent has to survive the sanitiser as well,
+       wherever it was there before. A delete whose parent the sanitiser drops is refused. One that took the LAST thing out of its parent is not such a
+       delete (#1296, L85): an overlay that stayed put becomes a main clip, its one mark goes and the other comes right after it, and refused here
+       the clip was a main clip for everyone but the friends. What is still empty when the whole message is in goes too (admitIncoming). */
+    const up = where.slice(0, -1), left = (op.o === 'd') ? D.valueAt(box(scratch), up) : undefined;
+    const parentLost = left !== undefined && D.valueAt(box(judged), up) === undefined, emptied = parentLost && plain1296(left) && !Object.keys(left).length;
+    if (emptied && bare) bare.push(up);
+    if ((!parentLost || emptied) && (eq(wrote, kept) || holdsAlready(base, op))) { seen[at] = shed(scratch); return op; }
+    /* an object or a list, at any depth (a keyframed effect parameter carrying the clip's loopMode on its first key: the host's repair
+       deletes the loopMode under it, which lands on nothing here if the object itself was refused) */
+    const whole = (op.o === 'ai') || (op.o === 's' && op.v !== null && typeof op.v === 'object');
+    if (!whole || kept === undefined) return null;
+    const fixed = withValue(op, clone(kept));
+    const again = clone(holder);
+    D.apply(box(again), fixed);
+    seen[at] = shed(again);
+    return fixed;
+  }
+  /* a whole layer (an `li`, or an `s` on the layer itself): taken as the sanitiser keeps the whole layer, which is what the host's own
+     invariant leaves in its base (collab-host.js applyAndFix), so an honest one comes through unchanged. Every part of it, not only the
+     probed keys: a layer set whole as {name} would otherwise lose its transform and timing to patchObject, and the timeline throws on a
+     layer with no transform. This guest's own layer coming back in its ack is taken as it is (holdsAlready). */
+  function layerIn(op, base, seen) {
+    const v = op.v;
+    if (!plain1296(v)) return op;                      // validOp and apply refuse a layer that is not an object
+    const id = (op.o === 'li') ? op.id : op.p[1];
+    /* the layer as the op it hands back leaves it (an upsert and a whole set both leave exactly v, with its id), for judgeIn's look at
+       a later op of the same message: an animated size set whole, then an entry of 1e12 set inside it, in one batch */
+    const note = function (taken) {
+      const want = {};
+      Object.keys(taken.v).forEach(function (k) { if (k !== '__proto__') want[k] = taken.v[k]; });
+      want.id = id;
+      seen[P.key(['L', id])] = clone(want);
+      return taken;
+    };
+    if (holdsAlready(base, op)) return note(op);
+    const st = FM.storage;
+    if (!st || typeof st._sanitizeLayers !== 'function') return null;
+    const c = clone(v);
+    try { st._sanitizeLayers([c]); } catch (e) { return null; }
+    return note(eq(c, v) ? op : withValue(op, c));
+  }
+  /* A value the sanitiser would change, written where base ALREADY holds that value, brings nothing new in: it is this guest's own
+     edit coming back in its ack (a size dragged past a bound, sent before the host's repair arrived), and §8.5 needs that echo to
+     match the repair after it (ownCorrections), or the hunt/fz-clamp loop returns. Base holds only what was cleaned or checked on the
+     way in, or what this device wrote itself, so nothing a host invents can pass this way. Never for a failed shape check. */
+  function holdsAlready(base, op) {
+    if (op.o === 's') return eq(D.valueAt(base, op.p), op.v);
+    if (op.o === 'li') {
+      const cur = D.valueAt(base, ['L', op.id]);
+      if (cur === undefined || !plain1296(op.v)) return false;
+      const want = {};
+      Object.keys(op.v).forEach(function (k) { if (k !== '__proto__') want[k] = op.v[k]; });
+      want.id = op.id;
+      return eq(cur, want);
+    }
+    return false;
+  }
+  /* The ops a guest takes, and §8.5's echo count (ownCorrections' split) counted again over what is left.
+     ⚠️ A REFUSED ONE IS ASKED ONCE MORE (#1296, L85). Each op is judged in the layer as the ops before it leave it, and one edit can write two things of which
+     the first is nothing without the second (a Mask effect names its mask, and the effects come before the masks): the host judges the whole edit at its end,
+     so the friends went without half of it until the copies were next compared. Asked again once the rest of the edit is in, and before the host's repair of it
+     (`opsN`), which has the last word. That opens no door: a host could always send the same op last. Once and no more, or a message made for it would be
+     judged again for every op in it. Never an op of this guest's own echo: its place in the count is what §8.5 goes by. */
+  function admitIncoming(ops, opts, stats, base) {
+    if (!Array.isArray(ops)) return { ops: [], opts: opts };
+    const echoN = (opts && typeof opts.echoN === 'number' && opts.echoN >= 0) ? opts.echoN : -1;
+    const opsN = echoN >= 0 ? echoN : (opts && typeof opts.opsN === 'number') ? opts.opsN : ops.length;
+    const out = [], seen = Object.create(null), sent = opts && opts.sent, bare = [];
+    let echoKept = 0, changed = false, later = [];
+    const take = function (op, echo) {
+      const also = [], took = checkIn(op, base, seen, echo, also, bare);
+      if (!took) { changed = true; return 0; }
+      if (took !== op) { stats.keptIn = (stats.keptIn || 0) + 1; changed = true; }
+      if (also.length) { stats.shedIn = (stats.shedIn || 0) + also.length; changed = true; }
+      out.push(took); also.forEach(function (ar) { out.push(ar); });
+      return 1 + also.length;
+    };
+    const refuse = function () { stats.refusedIn = (stats.refusedIn || 0) + 1; };
+    const askAgain = function () { later.forEach(function (op) { if (!take(op, null)) refuse(); }); later = []; };
+    for (let i = 0; i < ops.length; i++) {
+      if (i === opsN) askAgain();
+      const n = take(ops[i], i < echoN ? function () { return sentThis(ops[i], sent); } : null);
+      if (i < echoN) { echoKept += n; if (!n) refuse(); }
+      else if (!n) later.push(ops[i]);
+    }
+    askAgain();
+    /* a parent a delete left empty, and nothing after it filled: the sanitiser would not keep it, and the host's own repair takes it away. `bare` grows here: its parent can be next */
+    for (let i = 0; i < bare.length; i++) {
+      const p = bare[i], inP = p[0] === 'P', h = seen[inP ? 'P' : P.key(p.slice(0, 2))], v = D.valueAt(inP ? { project: h } : { layers: [h] }, p);
+      if (plain1296(v) && !Object.keys(v).length && take({ o: 'd', p: p }, null)) changed = true;
+    }
+    if (!changed) return { ops: ops, opts: opts };
+    return { ops: out, opts: echoN >= 0 ? Object.assign({}, opts, { echoN: echoKept }) : opts };
+  }
+  /* Can OP close a loop of parents? A loop is a hang, not a picture (js/scene.js repairParentCycles). The host never lets one into its own document
+     (js/collab-host.js), and a copy of the room is repaired on its way in (cleanRoomDoc); a batch was taken as it came. */
+  function setsParent(op) {
+    return !!op && (op.o === 'li' || (op.o === 's' && Array.isArray(op.p) && op.p[0] === 'L' && (op.p.length === 2 || op.p[2] === 'parent')));
+  }
+  /* A copy of the room goes through what the join's copy goes through (storage.js createLinked: the layer sanitiser, the parent
+     repair, the project clamp), on a clone, before it is diffed into base and live. An honest host's document is already a fixed point
+     of all three (tidyOnArm), so this changes nothing there. An entry of the layer list that is not an object, or whose id no op could
+     name (a layer's id is also written into the timeline's own lookups), is left out. null when the copy is not a document at all (a word, no
+     list of layers: diffed, it took every layer off the screen) or a sanitiser threw: that copy is not taken. */
+  function cleanRoomDoc(D0) {
+    const st = FM.storage;
+    if (!plain1296(D0) || !plain1296(D0.project) || !Array.isArray(D0.layers)) return null;
+    if (!st || typeof st._sanitizeLayers !== 'function' || typeof st._clampProjectDims !== 'function') return D0;
+    try {
+      const named = function (l) { return plain1296(l) && typeof l.id === 'string' && P.KEYVAL_RE.test(l.id); };
+      const out = { project: clone(viewOfProject(D0.project)), layers: clone(D0.layers).filter(named) };   // without §5.1's pointers: validOp (js/collab-host.js) takes none from an op either
+      st._clampProjectDims(out.project);
+      st._sanitizeLayers(out.layers);
+      if (FM.repairParentCycles) FM.repairParentCycles(out.layers);
+      return out;
+    } catch (e) { return null; }
+  }
+  /* A guest's starting base after a reload (the stored one): cleaned the way createLinked cleaned the open copy, so base
+     and the screen start equal. If the cleaning threw, the screen itself (the adapter's view, cleaned on its way in), never the raw copy:
+     a Viewer's refused change is reverted TO base, so a raw base is a way back onto the screen. */
+  function guestBaseOf(D0, A) {
+    const c = cleanRoomDoc(D0);
+    const from = (c !== null) ? c : ((A && typeof A.view === 'function') ? A.view() : { project: {}, layers: [] });
+    return clone({ project: from.project, layers: from.layers });
+  }
+
   function Session(opts) {
     const o = opts || {};
     const A = o.adapter;
@@ -154,6 +421,35 @@ window.FM = window.FM || {};
     // New work in that interval was written against a stale base and must use the same CAS as the outbox.
     let catchingUp = false;
     let catchupCopySeen = false;
+    let roomHeard = false;                        // #1109: has the host said where the room is (a tail or a copy) since this link came up? A guess waits for it (flushOutstanding)
+    /* #1109, the other way it came back: THE LAYERS THE ROOM HAS HAD, by id, from the moment the host hands one on until the stored copy holds it (that write
+       waits two quiet seconds, and a full device refuses it). A reload takes them for this person's own unsent work. A room that answers with its batches
+       names the one its owner deleted (dropGuessed); one that answers with a whole copy (the owner reloaded too, or a long time went by) names nobody. So the
+       ids are kept at once, small and by themselves (the adapter's saveRoomIds), and asked when such a copy lands without one of them (onSnap). One whose
+       deletion came here stays on it (`roomGone`) until the stored project has lost the layer too: that save comes later, or never on a full device, and a
+       reload before it found the layer there and no word about it. A layer this person puts back under such an id (an Undo) is theirs, and off the list. */
+    let roomHad = [], roomGone = [];
+    function keepRoomHad() { if (A.saveRoomIds) { try { A.saveRoomIds(roomHad.concat(roomGone), S.gpid); } catch (e) {} } }
+    function ownAgain(ops) {
+      const off = function (id) { return ops.some(function (op) { return op.o === 'li' && op.id === id; }); };
+      if (!roomHad.concat(roomGone).some(off)) return;
+      roomHad = roomHad.filter(function (id) { return !off(id); }); roomGone = roomGone.filter(function (id) { return !off(id); });
+      keepRoomHad();
+    }
+    function noteRoomHad(ops) {
+      if (isOwner) return;
+      let changed = false;
+      ops.forEach(function (op) {
+        if (op.o !== 'li' && op.o !== 'lr') return;
+        const to = op.o === 'li' ? roomHad : roomGone, from = op.o === 'li' ? roomGone : roomHad, at = from.indexOf(op.id);
+        if (at >= 0) { from.splice(at, 1); changed = true; }
+        if (to.indexOf(op.id) < 0) { to.push(op.id); changed = true; }
+      });
+      if (!changed) return;
+      if (roomHad.length > LIM.LAYERS) roomHad = roomHad.slice(-LIM.LAYERS);
+      if (roomGone.length > LIM.LAYERS) roomGone = roomGone.slice(-LIM.LAYERS);
+      keepRoomHad();
+    }
     const catchupEcho = Object.create(null);         // latest local leaf value per path until the host settles it
     function rememberCatchup(ops, cid) {
       if (!catchingUp) return;
@@ -215,6 +511,15 @@ window.FM = window.FM || {};
     function documentMessage(entry) {
       return ['b', 'tail', 'snap', 'hash'].indexOf(entry.msg.t) !== -1;
     }
+    /* #1020: what a guest reads while it waits, beside the document's own four words: of each of these only the newest says anything, and an ack
+       answers one edit of his. Nothing here reads any other word (guestMessage), so none is held: past the cap they had no ceiling, and a host
+       could go on sending them for as long as an export ran */
+    const HELD_NEWEST = ['role', 'settings', 'bye', 'deny', 'ask-no'], HELD_WORD_BYTES = 65536;   // …and none is long: an honest one is a few hundred characters
+    function ackOwed(entry) {
+      const cid = entry.msg.cid;
+      return outstanding.some(function (e) { return e.cid === cid; }) &&
+        !msgQueue.some(function (q) { return q !== entry && q.msg.t === 'ack' && q.msg.cid === cid; });
+    }
     function holdMessage(entry) {
       if (isOwner) {
         if (firstHeldSeq === null) firstHeldSeq = entry.seq;
@@ -222,24 +527,30 @@ window.FM = window.FM || {};
         return;
       }
       if (msgQueueGap && documentMessage(entry)) return;
-      if (entry.msg.t === 'role' || entry.msg.t === 'settings') {
+      const newest = HELD_NEWEST.indexOf(entry.msg.t) !== -1, ack = entry.msg.t === 'ack';
+      if (!newest && !ack && !documentMessage(entry)) return;
+      const bytes = P.rawSize(entry);
+      if (newest && bytes > HELD_WORD_BYTES) return;   // five padded to the line's own end would hold 80 MB and leave no room for an ack
+      if (newest) {
         for (let i = msgQueue.length - 1; i >= 0; i--) {
           if (msgQueue[i].msg.t === entry.msg.t) {
-            msgQueueBytes -= canon(msgQueue[i]).length;
+            msgQueueBytes -= P.rawSize(msgQueue[i]);
             msgQueue.splice(i, 1);
           }
         }
       }
-      const bytes = canon(entry).length;
       if (!msgQueueGap && (msgQueue.length + 1 > LIM.HELD_MESSAGES || msgQueueBytes + bytes > LIM.HELD_BYTES)) {
         for (let i = msgQueue.length - 1; i >= 0; i--) {
-          if (documentMessage(msgQueue[i])) msgQueue.splice(i, 1);
+          if (documentMessage(msgQueue[i]) || (msgQueue[i].msg.t === 'ack' && !ackOwed(msgQueue[i]))) msgQueue.splice(i, 1);
         }
-        msgQueueBytes = msgQueue.reduce(function (n, e) { return n + canon(e).length; }, 0);
+        msgQueueBytes = msgQueue.reduce(function (n, e) { return n + P.rawSize(e); }, 0);
         msgQueueGap = true;
         if (queueGapSeq === null) queueGapSeq = S.bs;   // the first gap's seq: a second overflow must not skip it
         if (documentMessage(entry)) return;
       }
+      /* past the cap a copy is on its way that holds whatever an ack says: one for each edit still waiting, while there is room. An edit whose ack is
+         not kept stays outstanding, and the drain sends it again */
+      if (msgQueueGap && ack && (!ackOwed(entry) || msgQueueBytes + bytes > LIM.HELD_BYTES)) return;
       msgQueue.push(entry);
       msgQueueBytes += bytes;
       S.stats.queued++;
@@ -380,6 +691,7 @@ window.FM = window.FM || {};
         res.ops = keepOps; res.recs = keepRecs;
       }
       if (!res.ops.length) return 0;
+      if (!isOwner) ownAgain(res.ops);               // #1109
       if (over) {                                    // the session has stopped — see the note above this function
         if (recording) record(res);
         for (let i = 0; i < res.ops.length; i++) D.apply(S.base, res.ops[i]);
@@ -416,7 +728,7 @@ window.FM = window.FM || {};
         if (lid) hotLast[lid] = 1;
       }
 
-      if (recording) record(res);
+      const took = recording ? record(res) : 1;
       if (interacting()) markHeld(res);
       keepIds = null;
 
@@ -455,6 +767,7 @@ window.FM = window.FM || {};
            content op underneath it, in base as well as live, with nothing to bring them back. */
         if (op.o === 's' || op.o === 'd') pending[P.key(op.p)] = S.cid;
       }
+      if (!took) step.cids.pop();   // #1199: …but not one that only says what a panel filled in: refused, it would take a step of this person's with it
       enqueue(entry);
       if (S.online) flushOutstanding();
       S.stats.tx++;
@@ -517,6 +830,7 @@ window.FM = window.FM || {};
       for (let i = 0; i < outstanding.length; i++) {
         const e = outstanding[i];
         if (e.sent) continue;
+        if (e.guessed && !roomHeard) return;   // #1109: see dropGuessed. Sent before the answer, it brought back a layer the owner had deleted; what comes after it waits too, the host reads them in order
         const t = now();
         txTokens = Math.min(LIM.TX_BURST / 2, txTokens + (t - txTokenAt) / 1000 * (LIM.TX_PER_SEC / 2));
         txTokenAt = t;
@@ -591,7 +905,7 @@ window.FM = window.FM || {};
          held/deferred/forced are left exactly as they are, and the very next tick after the barrier
          lifts finds the same settle condition and runs. */
       if (frozen() || busy()) return false;
-      let did = false;
+      let did = false, parents = false;
       /* ⚠️ WALK `deferred`, NOT `held`. The two maps are keyed from DIFFERENT paths — `held` by the
          local op's (`pathOf`, so `['L',id]` for an `li`/`lr`/`mv` and the ARRAY path for an `ai`) and
          a deferral by the incoming op's — while the test that created the deferral matches a prefix in
@@ -616,11 +930,16 @@ window.FM = window.FM || {};
         /* Rolled back — or never held at this path at all: either way the value they were protected
            from is the value they should now see. Nothing is sent. */
         D.apply(doc(), d, liveOpts());
+        parents = parents || setsParent(d);
         S.stats.adopted++; did = true;
       });
-      for (let i = 0; i < forced.length; i++) { D.apply(doc(), forced[i], liveOpts()); did = true; }
+      for (let i = 0; i < forced.length; i++) { D.apply(doc(), forced[i], liveOpts()); parents = parents || setsParent(forced[i]); did = true; }
       if (forced.length) S.stats.forcedN += forced.length;
       if (deferredOrd) { if (!offProject()) D.applyOrder(doc(), deferredOrd); deferredOrd = null; did = true; }
+      /* #1296: a parent that waited while a finger held its layer lands here, long after its message was asked for a loop (applyIncoming), and only in what
+         is on screen: two layers were then each other's parent there, and the next walk up the groups never ended. On the owner's screen as on a guest's:
+         the host keeps its base free of loops, but the half of one that waits under the owner's finger is in no base */
+      if (parents && !offProject() && FM.repairParentCycles) FM.repairParentCycles(doc().layers);
       held = Object.create(null);
       deferred = Object.create(null);
       forced = [];
@@ -665,6 +984,7 @@ window.FM = window.FM || {};
 
     /* opts: {own:true, cid} for our own ack echo; {by:mid} otherwise. Returns the summary §8.6 needs. */
     function applyIncoming(ops, opts) {
+      if (!isOwner) { const kept = admitIncoming(ops, opts, S.stats, S.base); ops = kept.ops; opts = kept.opts; }   // #1296: see refusedIn
       const oo = opts || {};
       if (!oo.own && oo.by !== S.mid) S.othersSeq += ops.length;   // 2.6 (§5.3): what anyone ELSE has written, counted, so adoption is not undone under their work
       const sum = {
@@ -718,6 +1038,11 @@ window.FM = window.FM || {};
           if (lid && A.cancelGesturesOn) { try { A.cancelGesturesOn(lid); } catch (e) {} }
         }
       }
+      if (FM.repairParentCycles && ops.some(setsParent)) {   // asked once the whole message is in: an honest one may pass through a loop on its way
+        if (!isOwner) FM.repairParentCycles(S.base.layers);   // the owner's is the host's, which asks for itself (invariantFix)
+        if (!offProject()) FM.repairParentCycles(doc().layers);
+      }
+      noteRoomHad(ops);
       keepIds = null;
       if (A.afterApply) A.afterApply(sum);
       if (A.autosave && !offProject()) { try { A.autosave(); } catch (e) {} }        // §8.6 step 6 / §7.1 step 12
@@ -744,9 +1069,10 @@ window.FM = window.FM || {};
     /* §8.3a: a batch that reordered something states the resulting order. Adopting it while the layer
        list is HELD would make the stack jump under a finger mid-drag, so it waits for the release. */
     function adoptOrder(ord, remote) {
-      if (!ord || !ord.length) return;
+      if (!Array.isArray(ord)) return;
       for (let i = 0; i < ord.length; i++) {
         const st = ord[i];
+        if (!orderFits(st)) { S.stats.refusedIn = (S.stats.refusedIn || 0) + 1; continue; }
         D.applyOrder(S.base, st);
         /* ⚠️ ONLY THE LAYER LIST WAITS, AND ONLY IT EVER COULD (queue 921). `heldStructural` means a
            finger is on the LAYER STACK, so that is the one array an adoption could yank out from under
@@ -1043,9 +1369,9 @@ window.FM = window.FM || {};
           return;
         case 'snap': return onSnap(msg);
         case 'tail': {
-          for (let i = 0; i < msg.batches.length; i++) onBatch(msg.batches[i]);
+          listOf(msg.batches).forEach(function (b) { if (plain1296(b)) onBatch(b); });
           queueGapSeq = null;
-          catchupCopySeen = true;
+          catchupCopySeen = roomHeard = true;
           replayOutstanding();
           return;
         }
@@ -1119,13 +1445,39 @@ window.FM = window.FM || {};
         S.stats.gaps = (S.stats.gaps || 0) + 1;
         sendToHost({ t: 'resync', seq: S.bs, h: S.baseHash() });
       }
-      applyIncoming(b.ops.concat(b.fix || []), { by: b.by });
+      const all = listOf(b.ops).concat(listOf(b.fix));
+      applyIncoming(all, { by: b.by, opsN: listOf(b.ops).length });
       adoptOrder(b.ord, true);
+      dropGuessed(all);
       S.bs = b.seq;
       persistSoon();
     }
 
+    /* #1109: A LAYER SOMEBODY ELSE DELETED IS NOT BROUGHT BACK BY A GUESS. After a reload, recoverOutbox takes whatever this device shows and its stored copy
+       does not hold for this person's own unsent work. That copy is written two seconds after a batch (and not at all on a full device), so a layer
+       that only ARRIVED in between looked like their own. The host's answer says the owner deleted it, and the guess still went out as a new
+       layer: the deletion was undone for everybody by a phone that had only watched. Only what recoverOutbox made is touched. */
+    function dropGuessed(ops) {
+      const gone = ops.filter(function (op) { return op && op.o === 'lr'; }).map(function (op) { return op.id; });
+      for (let i = outstanding.length - 1; gone.length && i >= 0; i--) {
+        const e = outstanding[i], keep = e.guessed ? e.ops.filter(function (op) { return !(op.o === 'li' && gone.indexOf(op.id) >= 0); }) : e.ops;
+        if (keep.length === e.ops.length) continue;
+        outboxOps -= e.ops.length; outboxBytes -= e.bytes;
+        e.ops = keep; e.bytes = keep.length ? canon(keep).length : 0;
+        outboxOps += keep.length; outboxBytes += e.bytes;
+        if (!keep.length) outstanding.splice(i, 1);
+        roomAgain();
+      }
+    }
+    function roomAgain() {
+      if (!S.outboxFull || outboxOps > LIM.OUTBOX_OPS || outboxBytes > LIM.OUTBOX_BYTES) return;
+      S.outboxFull = false;
+      if (A.onOutboxFull) { try { A.onOutboxFull(false); } catch (e) {} }
+    }
+
     function onAck(ack) {
+      const pairs = function (v) { return listOf(v).filter(Array.isArray); };
+      ack = Object.assign({}, ack, { ops: listOf(ack.ops), fix: listOf(ack.fix), rej: pairs(ack.rej), lost: pairs(ack.lost) });   // #1296: a word where a list belongs threw half way through, with base already changed
       const i = outstanding.findIndex(function (e) { return e.cid === ack.cid; });
       const entry = i >= 0 ? outstanding[i] : null;
       if (entry) rememberCatchup(entry.ops, entry.cid);
@@ -1133,15 +1485,12 @@ window.FM = window.FM || {};
         outboxOps -= entry.ops.length;
         outboxBytes -= entry.bytes;
         outstanding.splice(i, 1);
-        if (S.outboxFull && outboxOps <= LIM.OUTBOX_OPS && outboxBytes <= LIM.OUTBOX_BYTES) {
-          S.outboxFull = false;
-          if (A.onOutboxFull) { try { A.onOutboxFull(false); } catch (e) {} }
-        }
+        roomAgain();
       }
       Object.keys(pending).forEach(function (k) { if (pending[k] <= ack.cid) delete pending[k]; });
       flushBefore();
       /* `echoN` splits the echo of our tx from the host's corrections, for §8.5's correction rule (hunt/fz-clamp). */
-      applyIncoming((ack.ops || []).concat(ack.fix || []), { own: true, cid: ack.cid, echoN: Array.isArray(ack.ops) ? ack.ops.length : 0 });
+      applyIncoming(ack.ops.concat(ack.fix), { own: true, cid: ack.cid, echoN: ack.ops.length, sent: entry ? entry.ops : [] });
       adoptOrder(ack.ord);
       if (ack.seq != null) S.bs = Math.max(S.bs, ack.seq);
       if ((ack.lost && ack.lost.length) || (ack.rej && ack.rej.length)) { forceRefused(ack, entry); onClash(ack, entry); }
@@ -1239,6 +1588,13 @@ window.FM = window.FM || {};
     }
 
     function onSnap(snap) {
+      /* #1296: a guest's later copy of the room is cleaned as the join's copy was (cleanRoomDoc), BEFORE anything below reads it. One
+         that cannot be cleaned is not taken: base, live, the epoch and the seq stay as they are. */
+      if (!isOwner) {
+        const cleanD = cleanRoomDoc(snap && snap.D);
+        if (cleanD === null) { S.stats.refusedIn = (S.stats.refusedIn || 0) + 1; return; }
+        snap = Object.assign({}, snap, { D: cleanD });
+      }
       queueGapSeq = null;
       const mine = Object.create(null);
       Object.keys(pending).forEach(function (k) { mine[k] = 1; });
@@ -1251,11 +1607,27 @@ window.FM = window.FM || {};
          kfDrag alias in one go — the exact thing §6.4 exists to prevent. */
       const toBase = D.diffDoc(S.base, snapD);
       for (let i = 0; i < toBase.ops.length; i++) D.apply(S.base, toBase.ops[i]);
-      for (let i = 0; i < toBase.orders.length; i++) D.applyOrder(S.base, toBase.orders[i]);
+      /* #1296 (L85): the copy's own order. What a diff carries in `orders` is the order from BEFORE it (an Undo goes back to that one), and put here it undid
+         every move the owner had made meanwhile, in base and on the screen alike, so nothing was left to show the difference but the hash. */
+      D.orderStatementsFor(snapD, toBase.ops).forEach(function (st) { D.applyOrder(S.base, st); });
+      /* #1109: a guess about a layer the room has had, when the room no longer has it, is no edit of this person's */
+      const inRoom = Object.create(null);
+      listOf(snapD.layers).forEach(function (l) { if (l) inRoom[l.id] = 1; });
+      const left = roomHad.filter(function (id) { return !inRoom[id]; }).map(function (id) { return { o: 'lr', id: id }; });
+      dropGuessed(left);
+      /* #1296 (L85): what is leaving base here can also be a layer this person made and the room has not had yet. It is no layer the room deleted: put
+         on the list as one, it was thrown away the next time the app was opened, and a link that died right after the copy was enough for that. */
+      const unsent = Object.create(null);
+      outstanding.forEach(function (e) { e.ops.forEach(function (op) { if (op.o === 'li') unsent[op.id] = 1; }); });
+      noteRoomHad(left.concat(toBase.ops.filter(function (op) { return op.o !== 'lr' || !unsent[op.id]; })));
       /* …then re-apply what is still ours, so an offline edit is not silently discarded by the catch-up. */
       for (let i = 0; i < outstanding.length; i++) {
         for (let j = 0; j < outstanding[i].ops.length; j++) D.apply(S.base, stripBefore(outstanding[i].ops[j]));
       }
+      /* #1296: the copy has no loop of parents (cleanRoomDoc), but one this person set while away, put back over it, can close one with a parent somebody
+         else set meanwhile: an honest room. Asked of both trees, as after a batch; the room's own answer to that parent comes with its ack. */
+      const loops = !isOwner && FM.repairParentCycles;
+      if (loops) FM.repairParentCycles(S.base.layers);
       const toLive = D.diffDoc(view(), S.base);
       const sum = { wasSelected: A.selected ? A.selected() : null, paths: [], layerIds: Object.create(null), removed: [], inserted: [], structural: true, projectKeys: Object.create(null) };
       for (let i = 0; i < toLive.ops.length; i++) {
@@ -1263,11 +1635,12 @@ window.FM = window.FM || {};
         if (mine[P.key(pathOf(op))]) continue;
         applyLive(op, sum);
       }
-      for (let i = 0; i < toLive.orders.length; i++) if (!offProject()) D.applyOrder(doc(), toLive.orders[i]);
+      adoptOrder(D.orderStatementsFor(S.base, toLive.ops), true);
+      if (loops && !offProject()) FM.repairParentCycles(doc().layers);
       keepIds = null;
       if (A.afterApply) A.afterApply(sum);
       if (A.autosave && !offProject()) { try { A.autosave(); } catch (e) {} }
-      catchupCopySeen = true;
+      catchupCopySeen = roomHeard = true;
       replayOutstanding();
       persistSoon();
       S.stats.snaps = (S.stats.snaps || 0) + 1;
@@ -1327,10 +1700,26 @@ window.FM = window.FM || {};
 
     /* ═══ §10 — UNDO AND REDO (per person) ══════════════════════════════════════════════════════ */
 
+    /* #1199: WHAT A PANEL FILLS IN WHILE IT DRAWS (js/history.js drew) IS NO STEP OF THIS PERSON'S. It goes out with the next look like any change,
+       because base has to say what the room has; but recorded, the next commit that changed nothing made a step of it and took Redo away. Kept by
+       path, with the value the panel put there: one changed since then is an edit. */
+    let drawn = Object.create(null);
+    S.drew = function (was, now) {
+      const of = function (l) { return { project: {}, layers: [l] }; };
+      D.diffDoc(of(was), of(now)).ops.forEach(function (op) { if (op.o === 's') drawn[P.key(op.p)] = canon(op.v); });
+    };
+    /* → how many of them are this person's */
     function record(res) {
+      let took = 0;
       for (let i = 0; i < res.ops.length; i++) {
         const op = res.ops[i], rec = res.recs[i] || {};
         const k = P.key(pathOf(op));
+        if (k in drawn) {
+          const filled = op.o === 's' && drawn[k] === canon(op.v) && step.byKey[k] === undefined;
+          delete drawn[k];
+          if (filled) continue;
+        }
+        took++;
         if (op.o === 's' || op.o === 'd') {
           const had = step.byKey[k];
           if (had !== undefined) {
@@ -1350,6 +1739,7 @@ window.FM = window.FM || {};
         step.recs.push(rec);
       }
       for (let i = 0; i < res.orders.length; i++) step.orders.push(res.orders[i]);
+      return took;
     }
 
     function closeStep(meta) {
@@ -1548,6 +1938,7 @@ window.FM = window.FM || {};
           if (r.b) { broadcast(r.b, null); lastBatchAt = now(); if (r.b.fix && r.b.fix.length) applyIncoming(r.b.fix, { by: S.mid, own: true }); adoptOrder(r.b.ord); }
         } else {
           const ops = res.ops.map(function (op, i) { return withBefore(op, res.recs[i]); });
+          ownAgain(res.ops);                             // #1109: the Undo that puts a layer back comes through here, never through pushLocal
           for (let i = 0; i < res.ops.length; i++) D.apply(S.base, res.ops[i]);
           S.cid += 1;
           for (let i = 0; i < ops.length; i++) if (ops[i].o === 's' || ops[i].o === 'd') pending[P.key(ops[i].p)] = S.cid;
@@ -1707,24 +2098,35 @@ window.FM = window.FM || {};
          one thing that could have said the recovery point does not exist said it worked — and the
          failure only shows up much later as the guest's offline edits being quietly overwritten by a
          snapshot. The `catch` below could never see it either: an async rejection is not a throw. */
+      const had = roomHad.slice(), gpid = S.gpid;   // #1109: the copy holds these from now on; the project's id as it is now, because another can be open when the write ends
+      const kept = function () {
+        persistFails = 0;
+        if (!S.active || !(had.length || roomGone.length)) return true;   // over: its project may be gone by now, and a list too long says nothing wrong
+        roomHad = roomHad.filter(function (id) { return had.indexOf(id) < 0; });
+        if (roomGone.length) { try { roomGone = A.stillStored ? listOf(A.stillStored(roomGone, gpid)) : []; } catch (e) {} }
+        keepRoomHad();
+        return true;
+      };
       let r;
-      try { r = A.persistBase({ epoch: S.epoch, seq: queueGapSeq !== null ? queueGapSeq : S.bs, cid: S.cid, D: clone({ project: S.base.project, layers: S.base.layers }) }); }
+      try { r = A.persistBase({ epoch: S.epoch, seq: queueGapSeq !== null ? queueGapSeq : S.bs, cid: S.cid, D: clone({ project: S.base.project, layers: S.base.layers }) }, gpid); }
       catch (e) { return persistFailed(); }
       if (r && typeof r.then === 'function') {
-        return r.then(function (ok) { if (!ok) return persistFailed(); persistFails = 0; return true; },
+        return r.then(function (ok) { return ok ? kept() : persistFailed(); },
           function () { return persistFailed(); });
       }
       if (r === false) return persistFailed();
-      persistFails = 0;
-      return true;
+      return kept();
     };
 
     /* §12.4 guest reload recovery: whatever the live document holds that the persisted base does not
        becomes the outbox. A stale base is safe, because the host's CAS is idempotent (§13.3). */
     S.recoverOutbox = function (persisted) {
       if (!persisted || !persisted.D) return 0;
+      if (!isOwner && A.readRoomIds) { try { roomHad = listOf(A.readRoomIds(S.gpid)).filter(function (id) { return typeof id === 'string'; }); } catch (e) {} }   // #1109
       const pb = persisted.D;
-      S.base = { project: clone(pb.project), layers: clone(pb.layers) };
+      /* #1296: cleaned as a join's copy is. A base stored before the guest checked what the host sent can hold a remote fill picture
+         the load took off the screen, and a Viewer's refused recovery diff is reverted TO base (backstop, revertToBase). */
+      S.base = guestBaseOf(pb, A);
       S.epoch = persisted.epoch;
       S.bs = persisted.seq || 0;
       let res = D.diffDoc(S.base, view());
@@ -1734,7 +2136,7 @@ window.FM = window.FM || {};
       for (let i = 0; i < res.ops.length; i++) D.apply(S.base, res.ops[i]);
       S.cid += 1;
       for (let i = 0; i < ops.length; i++) if (ops[i].o === 's' || ops[i].o === 'd') pending[P.key(ops[i].p)] = S.cid;
-      enqueue({ cid: S.cid, ops: ops, sent: false, queued: true });
+      enqueue({ cid: S.cid, ops: ops, sent: false, queued: true, guessed: true });   // guessed: see dropGuessed (#1109)
       keepMyVersion();                          // §13.2 step 5: a reload's recovered work is offline work too
       return ops.length;
     };
@@ -1745,7 +2147,7 @@ window.FM = window.FM || {};
       if (!S.online) return;
       S.online = false;
       catchingUp = true;
-      catchupCopySeen = false;
+      catchupCopySeen = roomHeard = false;
       for (let i = 0; i < outstanding.length; i++) { outstanding[i].sent = false; outstanding[i].queued = true; }
       for (let i = 0; i < outstanding.length; i++) rememberCatchup(outstanding[i].ops, outstanding[i].cid);
       if (A.onOffline) try { A.onOffline(); } catch (e) {}
@@ -2321,6 +2723,10 @@ window.FM = window.FM || {};
         if (settled) return;
         settled = true; clearTimeout(timer);
         Promise.resolve().then(function () {
+          /* #1296: the copy is cleaned here too, before anything is made of it: an empty entry among its layers was saved with the copy, which
+             then never opened, and a card that cannot be opened was all the join left behind. */
+          snap = Object.assign({}, snap, { D: cleanRoomDoc(snap.D) });
+          if (!snap.D) return Promise.reject({ why: 'failed' });
           const clash = C.sameDeviceCopy(snap.D, null);
           if (!clash) return null;
           if (o.onConflict === 'replace') return FM.projects.remove(clash.pid).then(function () { return null; });
@@ -2366,7 +2772,7 @@ window.FM = window.FM || {};
             const S = Session({
               adapter: A, role: (welcome && welcome.role) || o.role || 'editor',
               mid: (welcome && welcome.mid) || 'g',
-              base: clone({ project: snap.D.project, layers: snap.D.layers }),
+              base: clone({ project: snap.D.project, layers: snap.D.layers }),   // #1296: the cleaned copy (finish, above), as the open one is: base holds no value the screen refused
               epoch: snap.epoch, now: o.now, rand: o.rand
             });
             S.bs = snap.seq;

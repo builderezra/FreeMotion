@@ -204,7 +204,16 @@ window.FM = window.FM || {};
      Bokeh Lights (`bokeh`, #966 B10) and ASCII Art (`asciiart`) join the registry, two new effect types with their own keys. An older
      build knows neither type, so it would drop both effects from a project the newer one keeps them in. (The Music cues sound pack
      is sound-effect data in js/sfx.js, not a registry param, so it moves nothing here.) No stored field changes. */
-  C.SCHEMA_REV = 47;   // #1175: Bokeh Lights and ASCII Art, two new effect types (the #966 batch from hunt/966-new). Before: 46, #1243 S12: a layer's Look flag kept only when true, fp_15, on top of rev 45. Before: 45, #1246 / #1250: new effect params (Blinds Solid, Dispersion Sweep, Starfield Streak, Number Roll Style, Lens Flare ghost shape and colour, CRT power, Card Flip and Cube faces, Clouds look, Rock Noise Stone, Datamosh detail / bloom / cuts; and #1248 carry: Snow & Rain Area legacy 0). Before: 44, #1243 S34 A: the project's Unlinked flag kept only when true. Before: 43, #1248 (v18.38): Snow & Rain's Area control (weather 'area', a button row) moved the effect definitions
+  /* Rev 48 (#1296, #1297, #1298): the sanitiser reads a few things more strictly, and a guest now puts every op its host sends
+     to it, so both devices must hold the same answer. A fill picture is a base64 still in one of four formats and nothing after it;
+     a shape's fill, a text's colour and the project's background are a colour and nothing more, key by key; a layer's text is at most
+     200 000 characters; fontSize is 1 to 7680 (the widest canvas) and a shape's box 1 to 32 768; none of these four changes over time, so
+     one held as a list of keys is its first usable value. An older build keeps what this one cuts. Nothing the app itself writes is
+     outside them, so no saved project changes. fp_16 to fp_18 in the fixture pin them, and three backgrounds asked in schemaFingerprint.
+     Of the same release: the word false is not yes for a camera's focus, its fog and a note's reminder, and a number written as text is
+     that number in a sound effect, a behaviour, Trim Path, a dash and the Repeater (#1052, #1053: fp_19 to fp_21, and one project with notes);
+     and an effect or a setting this build does not know waits in `fxLater` and `later` instead of being dropped (#1357: fp_17 and fp_18). */
+  C.SCHEMA_REV = 48;   // #1296 to #1298: a strict fill picture, and bounds on a layer's text, font size and shape box. Before: 47, #1175: Bokeh Lights and ASCII Art, two new effect types (the #966 batch from hunt/966-new). Before: 46, #1243 S12: a layer's Look flag kept only when true, fp_15, on top of rev 45. Before: 45, #1246 / #1250: new effect params (Blinds Solid, Dispersion Sweep, Starfield Streak, Number Roll Style, Lens Flare ghost shape and colour, CRT power, Card Flip and Cube faces, Clouds look, Rock Noise Stone, Datamosh detail / bloom / cuts; and #1248 carry: Snow & Rain Area legacy 0). Before: 44, #1243 S34 A: the project's Unlinked flag kept only when true. Before: 43, #1248 (v18.38): Snow & Rain's Area control (weather 'area', a button row) moved the effect definitions
 
   C.active = false;      // no session is running
   C.role = 'owner';
@@ -334,6 +343,27 @@ window.FM = window.FM || {};
       // Simple mode (SCHEMA_REV 8): junk, a plain unknown sub-key and a newer build's object sub-key, side by side
       sm: { main: 'yes', stay: true, row: 2, future: { a: 1 } }, srcW: 1920, srcH: -4, srcRev: 0, pick: { b: 'pk1', i: 2, x: 1 }
     }, {
+      /* Rev 48 (#1296 to #1298; here, ahead of rev 28's, because the lines at the end are Simple's): a fill picture is a base64 still and nothing
+         after it; a fill and a text's colour are a colour and nothing more, asked key by key; the sizes a layer is drawn at have an end, and one held
+         as a list of keys is its first value; a text that is a number is its figures. A rev 47 build keeps every one of these as it came. fp_18's
+         colour is an honest one in a late spelling: kept by both. */
+      id: 'fp_16', type: 'shape', name: 'S16', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, effects: [], fillMode: 'media',
+      fillImage: 'data:image/png;base64,AAAA),url(a)', fill: { kf: [{ t: 0, v: '#ffffff', e: 'linear' }, { t: 1, v: '#fff,url(a)', e: 'linear' }] }, shapeW: 1e12, shapeH: -5
+    }, {
+      id: 'fp_17', type: 'text', name: 'S17', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, text: 42, color: 'url(a)', fontSize: 1e9,
+      effects: [{ type: 'notyet', enabled: true, params: { a: 1 } }, { type: 'blur', enabled: true, params: { radius: 4, notyet: 2 } }, { type: 'not yet' }]
+    }, {
+      id: 'fp_18', type: 'text', name: 'S18', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, text: 'd', color: 'oklch(0.7 0.1 200)',
+      fontSize: { kf: [{ t: 0, v: 40, e: 'linear' }, { t: 1, v: 50, e: 'linear' }] },
+      effects: [{ type: 'blur', enabled: true, params: { radius: 5 }, later: { radius: 9, notyet: 3 } }], fxLater: [{ at: 0, fx: { type: 'blur', enabled: true, params: { radius: 6 } } }, { at: 1, fx: { type: 'notyet2' } }, 7]
+    }, {
+      id: 'fp_19', type: 'camera', name: 'S19', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, focus: { enabled: 'false', distance: 0 }, fog: { enabled: 'yes' }
+    }, {
+      id: 'fp_20', type: 'shape', name: 'S20', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, effects: [], behaviors: [{ type: 'wiggle', prop: 'x', params: { amp: '35.5', freq: 'fast' } }],
+      trimPath: { enabled: true, start: '0.25', end: '0.5' }, stroke: { width: 4, color: '#ffffff', dash: { enabled: true, length: '20', gap: '1e9' } }, repeater: { enabled: true, copies: '4', opacity: 'half' }
+    }, {
+      id: 'fp_21', type: 'audio', name: 'S21', start: 0, duration: 4, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, audioFx: [{ type: 'reverb', enabled: true, params: { mix: '0.25', decay: 'long' } }]
+    }, {
       /* Rev 28: the time bounds. Each value is either kept by rev 28 and cut by rev 27, or past the new bound, so the
          clamp result pins the bound itself (the v17.85 storage review). */
       id: 'fp_2', type: 'text', name: 'Long', start: -1e9, duration: 4, trimStart: 1e12,
@@ -446,6 +476,16 @@ window.FM = window.FM || {};
         return [p.key, p.type, p.default, p.legacy, p.min, p.max, p.keyframable !== false ? 1 : 0, (p.options || []).map(function (o) { return o[0]; })];
       })];
     }).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; });
+    /* …and what is left of a project's background (rev 48): a colour, none, or more than a colour, which goes. Asked here, the project fixture's own
+       lines being Simple's. */
+    defs.push(['project background', ['#102030', null, 'url(a)'].map(function (v) {
+      const p = { width: 320, height: 240, fps: 30, duration: 4, background: v };
+      if (FM.storage._clampProjectDims) FM.storage._clampProjectDims(p);
+      return p.background;
+    })]);
+    const notes = { width: 320, height: 240, fps: 30, duration: 4, notes: [{ id: 'a', text: 'x', remind: 'false' }, { id: 'b', text: 'y', remind: true }] };
+    if (FM.storage._clampProjectDims) FM.storage._clampProjectDims(notes);
+    defs.push(['project notes', notes.notes]);
     /* …AND THE AUDIO EFFECTS' (#482 batch 3 review). Only FM.fxRegistry was hashed, and the fixture's one audio effect is
        a Reverb, so a build that gave Pitch Shift a Fine tune, moved Semitones to ±24 and gave both EQs their corners
        hashed the same as the build before it — and the two would have joined one session while their sanitisers
@@ -462,7 +502,7 @@ window.FM = window.FM || {};
 
   /* Measured by `921 S1 SCHEMA_FP gate…`. When that test fails it prints the new number and the reason
      the rules moved; bump SCHEMA_REV and paste the number here — never the other way round. */
-  C.SCHEMA_FP =7923647771195348;   // SCHEMA_REV 47 (#1175: Bokeh Lights and ASCII Art, two new effect types). Measured 11 Dec by `921 S1 the schema fingerprint gate` at rev 47, 1280, on land/fx1175 (8b218fda4, on v18.77); the whole 921 S1 stage and S7 LOCK green on it. Before: 1165714573301265 — SCHEMA_REV 46 (#1243 S12 on top of rev 45): a layer's Look flag kept only when true, fp_15. Measured 17 Nov by `921 S1 the schema fingerprint gate` at rev 46, 1280, on v18.41 + Simple release 7; before: 2473754717662702 at rev 45 (v18.41), and 2246342054236627 at rev 46 on land/r9 without rev 45's params (never shipped). SCHEMA_REV 45 (#1248 carry): weather 'area' gained legacy 0. Measured 17 Nov by `921 S1 the schema fingerprint gate` at rev 45; before: 4655892608289749 (rev 45, the #1246 / #1250 params). Before that: SCHEMA_REV 44 (#1243 S34 A, review L1-2): the project's Unlinked flag kept only when true, `unlinked: 'yes'` in the schema's project fixture. Measured 11 Nov by `921 S1 the schema fingerprint gate` at rev 44, 1280; before: 4747328505700994 at rev 43 (#1248, v18.38): weather gained Area (Inside the layer / Whole frame). Measured 11 Nov by `921 S1 the schema fingerprint gate` at rev 43; before:  // SCHEMA_REV 42 (#1243 S10): the Whole flag kept only when true, fp_11 / fp_12; the S10 review's whole-only-with-stay and wholeStart / wholeEnd, fp_13 / fp_14. Measured 9 Nov by `921 S1 the schema fingerprint gate` at rev 42 (5720067090430967 before the review's rules, never shipped); before: 7533255701768435 at rev 41 (v18.15, #482 4.6: the Filter's Apply as), 6290761865100751 at rev 40.
+  C.SCHEMA_FP =5950856299723484;   // SCHEMA_REV 47 (#1175: Bokeh Lights and ASCII Art, two new effect types). Measured 11 Dec by `921 S1 the schema fingerprint gate` at rev 47, 1280, on land/fx1175 (8b218fda4, on v18.77); the whole 921 S1 stage and S7 LOCK green on it. Before: 1165714573301265 — SCHEMA_REV 46 (#1243 S12 on top of rev 45): a layer's Look flag kept only when true, fp_15. Measured 17 Nov by `921 S1 the schema fingerprint gate` at rev 46, 1280, on v18.41 + Simple release 7; before: 2473754717662702 at rev 45 (v18.41), and 2246342054236627 at rev 46 on land/r9 without rev 45's params (never shipped). SCHEMA_REV 45 (#1248 carry): weather 'area' gained legacy 0. Measured 17 Nov by `921 S1 the schema fingerprint gate` at rev 45; before: 4655892608289749 (rev 45, the #1246 / #1250 params). Before that: SCHEMA_REV 44 (#1243 S34 A, review L1-2): the project's Unlinked flag kept only when true, `unlinked: 'yes'` in the schema's project fixture. Measured 11 Nov by `921 S1 the schema fingerprint gate` at rev 44, 1280; before: 4747328505700994 at rev 43 (#1248, v18.38): weather gained Area (Inside the layer / Whole frame). Measured 11 Nov by `921 S1 the schema fingerprint gate` at rev 43; before:  // SCHEMA_REV 42 (#1243 S10): the Whole flag kept only when true, fp_11 / fp_12; the S10 review's whole-only-with-stay and wholeStart / wholeEnd, fp_13 / fp_14. Measured 9 Nov by `921 S1 the schema fingerprint gate` at rev 42 (5720067090430967 before the review's rules, never shipped); before: 7533255701768435 at rev 41 (v18.15, #482 4.6: the Filter's Apply as), 6290761865100751 at rev 40.
                                     // measured 13 Oct in node on this tree (the app's collab-core, storage and registries in a vm; the same harness gives fb2's 6375563268202997 and fx-all's 4775724801447341 exactly); before: fb2 (SCHEMA_REV 9) 6375563268202997. `921 S1 the schema fingerprint gate` has not run on it in a browser yet
 
   /* ═══ S2: THE HOOKS THE APP CALLS ═════════════════════════════════════════════════════════════
@@ -565,6 +605,7 @@ window.FM = window.FM || {};
      the session. history.commit calls these while `undoActive()` for the same reason; the session records locally and
      sends nothing once it has stopped (collab-session.js pushLocal). */
   C.beforeSnap = function () { const s = US(); if (s) s.beforeSnap(); };
+  C.drew = function (was, now) { const s = US(); if (s && s.drew) s.drew(was, now); };   // #1199 (js/history.js drew)
   C.afterCommit = function (meta) { const s = US(); if (s) s.afterCommit(meta); };   // Simple mode P2: the step's {label, ed, arr}
   C.beforeFlush = function () { const s = S(); if (s) s.beforeFlush(); };
 

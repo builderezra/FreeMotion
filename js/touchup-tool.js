@@ -259,12 +259,11 @@ window.FM = window.FM || {};
   }
   function tuPut(k, v) {   // one of the four values dragged on the card: the box moves or sizes as a drag on the picture does
     if (!active || !box) return;
-    if (k === 'x') box.x = clamp(v, 0, 100 - box.w);
-    else if (k === 'y') box.y = clamp(v, 0, 100 - box.h);
-    else if (k === 'w') box.w = clamp(v, MIN, 100 - box.x);
-    else box.h = clamp(v, MIN, 100 - box.y);
+    box[k] = clamp(v, k === 'x' || k === 'y' ? 0 : MIN, tuTop(k));
     writeBox();
   }
+  /* where one of the four ends for now: the place and the size of each side share the picture's 100 % */
+  function tuTop(k) { return box ? 100 - box[{ x: 'w', y: 'h', w: 'x', h: 'y' }[k]] : 100; }
   function tuPress(sel) { return () => { const b = bar && bar.querySelector(sel); if (b) b.click(); }; }
   function tuSeg() {
     const seg = document.createElement('div');
@@ -276,6 +275,14 @@ window.FM = window.FM || {};
     });
     return seg;
   }
+  /* #1306: the card's rulers take the hand every other ruler has (js/inspector.js rulerV2Strip; this card is the new look's own, so it
+     always comes), each on its own step: half a percent, a whole degree. The hand is then the slider a screen reader meets; a strip
+     without one says it itself, as before. */
+  function tuHand(strip, box, label, top) {
+    if (FM._rulerHand) FM._rulerHand(strip, box, { label: label, unit: '', top: top });
+    if (!strip._v2) { strip.setAttribute('role', 'slider'); strip.setAttribute('aria-label', label); }
+  }
+  function tuSay(strip, words) { if (strip._v2) strip._v2.again(); else strip.setAttribute('aria-valuetext', words); }
   function tuRow(l) {
     TU.seg = null; TU.vals = null; TU.ang = null;
     if (!(FM.toolRow && FM.toolRow.on()) || !active) return;
@@ -301,7 +308,7 @@ window.FM = window.FM || {};
             const c = document.createElement('div'), cl = document.createElement('span'), num = document.createElement('span');
             c.className = 'n-xyc'; cl.className = 'n-lb'; cl.textContent = d[1]; num.className = 'n-num';
             const strip = FM._tickStrip({ min: d[2], max: 100, step: 0.5, unit: '%', dflt: null, read: () => box[d[0]], apply: v => tuPut(d[0], v), release: () => {} });
-            strip.setAttribute('role', 'slider'); strip.setAttribute('aria-label', d[1]);
+            tuHand(strip, null, d[1], () => tuTop(d[0]));
             strip.appendChild(num);
             c.append(cl, strip); four.appendChild(c);
             return { k: d[0], strip: strip, num: num, shown: '' };
@@ -311,7 +318,7 @@ window.FM = window.FM || {};
           vr.className = 'n-vrow'; hd.className = 'n-vhd'; al.className = 'n-lb'; al.textContent = 'Angle';
           vv.className = 'n-vv'; vv.type = 'text'; vv.inputMode = 'decimal'; vv.setAttribute('aria-label', 'Angle'); vv.spellcheck = false;
           const strip = FM._tickStrip({ min: -180, max: 180, step: 1, unit: '°', dflt: 0, read: tuAngle, apply: v => tuSetParam('angle', Math.round(v)), release: () => {} });
-          strip.setAttribute('role', 'slider'); strip.setAttribute('aria-label', 'Angle');
+          tuHand(strip, vv, 'Angle');
           vv.addEventListener('focus', () => { try { vv.select(); } catch (e) {} });
           vv.addEventListener('change', () => {
             const n = parseFloat(String(vv.value).replace(',', '.'));
@@ -333,15 +340,15 @@ window.FM = window.FM || {};
     const sh = tuShape();
     if (TU.seg) [].forEach.call(TU.seg.children, b => { const on = +b.dataset.v === sh; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     if (TU.vals && box) TU.vals.forEach(v => {
-      const s = (Math.round(box[v.k] * 10) / 10) + '%';
-      if (s === v.shown) return;
-      v.shown = s; v.num.textContent = s; v.strip.setAttribute('aria-valuetext', s);
+      const s = (Math.round(box[v.k] * 10) / 10) + '%', at = s + ' of ' + tuTop(v.k);   // …and where it ends, which its other half moves: a wider box leaves X less
+      if (at === v.shown) return;
+      v.shown = at; v.num.textContent = s; tuSay(v.strip, s);
       if (v.strip._sync) v.strip._sync(box[v.k]);
     });
     if (TU.ang) {
       const a = Math.round(tuAngle()), s = a + '°';
       if (s !== TU.ang.shown && document.activeElement !== TU.ang.input) {
-        TU.ang.shown = s; TU.ang.input.value = s; TU.ang.strip.setAttribute('aria-valuetext', s);
+        TU.ang.shown = s; TU.ang.input.value = s; tuSay(TU.ang.strip, s);
         if (TU.ang.strip._sync) TU.ang.strip._sync(a);
       }
     }

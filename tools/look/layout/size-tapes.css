@@ -1,0 +1,5 @@
+/* #1306, THE TAPE UNDER A SIZE BOX (js/inspector.js mtTape): Move & Transform's Size and Skew, and the Width and Height of a clip's
+   Customise Shape. One ruler for the whole app: 40 px in the hairline with 9 px corners, as a shape's own Size has, in place of the
+   92 px band (two of 66 px) these pages keep with the look off. Two (Width and Height apart, X and Y) stand 8 px apart. */
+html:root[data-ui="LOOK"][data-theme] #inspector .mt-control:has(> .mt-tape) { flex: none; min-height: 0; gap: 8px; }
+html:root[data-ui="LOOK"][data-theme] #inspector .mt-control > .mt-tape > .fx-scrub { height: 40px; border-radius: 9px; }

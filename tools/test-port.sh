@@ -519,6 +519,20 @@ printf 'diff --git a/js/collab-ui.js b/js/collab-ui.js\n--- a/js/collab-ui.js\n+
 v="$(fg js/collab-ui.js "$TMP/hint2.diff" "$BD")"; rc=$?; [ "$rc" = 1 ] && ok "…beside a real QR line it is still refused" || bad "the listed line hid a real QR change: rc=$rc $v"
 printf 'diff --git a/js/collab-ui.js b/js/collab-ui.js\n--- a/js/collab-ui.js\n+++ b/js/collab-ui.js\n@@ -1 +0,0 @@\n-%s\n' "${HINT/a QR and/a QR code and}" > "$TMP/hint3.diff"
 v="$(fg js/collab-ui.js "$TMP/hint3.diff" "$BD")"; rc=$?; [ "$rc" = 1 ] && ok "…and with one word changed it is not the listed line → refused" || bad "a line that only resembles the listed one passed: rc=$rc $v"
+# …AND EVERY OTHER LINE LISTED SO (16 Dec, #1382, with his yes of 15 Dec): Share live's QR box, which v18.83 held back, comes back
+# with its drawing and its label, three comments, and three sentences about QR, old and new. Each line listed passes by its whole
+# text, and is refused beside a real QR line or with more in it.
+_fgmiss=""; _fgn=0
+while IFS= read -r line; do
+  [ -n "$line" ] || continue; _fgn=$((_fgn + 1)); H='diff --git a/js/collab-ui.js b/js/collab-ui.js\n--- a/js/collab-ui.js\n+++ b/js/collab-ui.js\n@@ -1 +1 @@\n'
+  { printf "$H"; printf -- '-var a = 1;\n+  %s\n' "$line"; } > "$TMP/nc1.diff"
+  { printf "$H"; printf -- '-  %s\n+showQR(link);\n' "$line"; } > "$TMP/nc2.diff"
+  { printf "$H"; printf -- '-var a = 1;\n+  %s and more\n' "$line"; } > "$TMP/nc3.diff"
+  fg js/collab-ui.js "$TMP/nc1.diff" "$BD" > /dev/null; [ $? = 0 ] || _fgmiss="$_fgmiss [counted as QR code: ${line:0:60}]"
+  fg js/collab-ui.js "$TMP/nc2.diff" "$BD" > /dev/null; [ $? = 1 ] || _fgmiss="$_fgmiss [hid a real QR change: ${line:0:60}]"
+  fg js/collab-ui.js "$TMP/nc3.diff" "$BD" > /dev/null; [ $? = 1 ] || _fgmiss="$_fgmiss [passed with more in it: ${line:0:60}]"
+done < <(python3 -c 'import sys; sys.dont_write_bytecode = True; sys.path.insert(0, "tools"); import _shipgates as g; [print(l) for f in g.FEATURES for l in f.get("not_code", {}).get("js/collab-ui.js", [])]')
+[ "$_fgn" -ge 12 ] && [ -z "$_fgmiss" ] && ok "all $_fgn whole lines listed as not QR code pass by themselves, and none passes beside a real QR line or with more in it" || bad "the lines listed as not QR code ($_fgn):$_fgmiss"
 v="$(fg js/exporter.js "$TMP/empty.diff" '?\tthe driver result carries no NOT RUN list\n')"; rc=$?; [ "$rc" = 1 ] && ok "an unknown NOT RUN list ('?') counts against the release — unknown is not 'ran'" || bad "unknown list: rc=$rc $v"
 # THE TWO REASONS THE GATE DID NOT KNOW (6 Oct, the port audit, MAJOR). Off the Mac ~80 real-finger tests say NOT RUN for want
 # of touch emulation and 22 pinned tests for want of a baseline — and what they prove is the whole app, not one file. They
@@ -1258,6 +1272,85 @@ else
 fi
 grep -q 'NOTRUN: ' tests/tests.js && grep -q '__fmInputErr' tests/tests.js && ok "…and tests.js still reads a NOTRUN: input reply as NOT RUN HERE" || bad "tests/tests.js no longer reads __fmInputErr's NOTRUN: form — the wrapper's input reply would turn into a red"
 echo
+echo "── BOTH WIDTHS AT ONCE: the two passes side by side, and nothing let through that was refused one after the other (14 Dec) ──"
+# ship.sh's own lines, from the suite's time cap to the end of its phone section, in a fixture with a stub driver that writes down when
+# each pass starts and ends. That log is the proof: two passes that overlap, and fingers and red tests alone only after both are over.
+BW="$TMP/bothw"; mkdir -p "$BW/tests" "$BW/tools" "$BW/js" "$BW/bin" "$BW/.claude/ship"
+awk '/^SUITE_TIMEOUT=2700$/{f=1} /^# ─── THE NAMES GATE AGAIN/{exit} f{print}' tools/ship.sh > "$BW/body"
+BWKILL="$(awk '/^_verdict\(\) \{/{f=1} f && /^}/{exit} f && /kill "\$_PHONE_PID"/{print}' tools/ship.sh)"   # the EXIT handler's own line
+[ -s "$BW/body" ] && [ -n "$BWKILL" ] || bad "ship.sh's passes or its EXIT handler's line could not be read: the checks below prove nothing"
+cp tools/_platform.sh tools/_testfloor.sh tools/_redtitles.py tools/_spotjudge.py "$BW/tools/"; : > "$BW/tools"/perf_report.py
+{ cat <<'PRE'
+set -uo pipefail
+. tools/_platform.sh; . tools/_testfloor.sh
+ship_phase() { echo "phase $1" >> log; }
+fm_ncpu() { echo "${CORES:-16}"; }
+suite_seconds_for() { echo 60; }; suite_timeout() { echo 60; }; suite_seconds_record() { :; }
+_fails() { grep -o 'FAIL[^"]*'; }
+test_floor_check() { :; }; notrun_report() { :; }; font_report() { :; }; leaks_report() { :; }
+PRE
+  printf 'bye() {\n%s\n}\ntrap bye EXIT; trap "exit 143" TERM\n' "$BWKILL"
+  cat "$BW/body"; echo 'echo REACHED THE COMMIT'; } > "$BW/passes.sh"
+cat > "$BW/tests/_cdp.py" <<'STUB'
+# STUB driver: writes down when it starts and ends, and ends the way the case asks ("green,1.5" = green after 1.5 s)
+import json, os, sys, time
+a = sys.argv[1:]; w = a[a.index('--width') + 1] if '--width' in a else '1280'
+say = lambda s: open('log', 'a').write(s + '\n')
+if '--url' in a: say('alone ' + w); print(json.dumps({"ok": True, "summary": "Regression 1/1", "failures": [], "notRun": []})); sys.exit(0)
+how, secs = os.environ['DESK' if w == '1280' else 'PHONE'].split(',')
+open('pid-' + w, 'w').write(str(os.getpid())); say('start ' + w); time.sleep(float(secs)); say('end ' + w)
+if how == 'none': print(json.dumps({"ok": False, "error": "no browser answered"})); sys.exit(2)
+print(json.dumps({"ok": how == 'green', "summary": "Regression %s at %s" % (how, w), "failures": [] if how == 'green' else ["FAILa red test — it broke at " + w],
+                  "notRun": [{"name": "a finger test", "reason": "needs real touch emulation (a finger)"}]}, ensure_ascii=False))
+STUB
+printf "  test('a red test', () => {});\n" > "$BW/tests/tests.js"   # tools/_redtitles.py looks a red row's title up here
+cat > "$BW/tests/_touch_pass.py" <<'STUB'
+import json, sys
+g = lambda k: sys.argv[sys.argv.index(k) + 1]
+open('log', 'a').write('fingers ' + g('--width') + '\n'); open(g('--remaining'), 'w').close()
+json.dump({"pass": ["a finger test"], "total": 1, "notRun": []}, open(g('--out'), 'w'))
+STUB
+printf '#!/bin/sh\nexec /bin/sleep 0.3\n' > "$BW/bin/sleep"; chmod +x "$BW/bin/sleep"   # ship.sh's own pauses, short
+printf 'MemAvailable: 8000000 kB\n' > "$BW/much"; printf 'MemAvailable: 2000000 kB\n' > "$BW/little"
+( cd "$BW" && echo a > js/app.js && echo a > tools/x.txt && git init -q . && git add js tools && git -c user.email=t@t -c user.name=t commit -q -m a && echo b > js/app.js )
+bwrun() {   # $1 = the desktop pass, $2 = the phone pass, then VAR=value …; prints the exit status. What the release itself was launched with stays out of it.
+  local d="$1" p="$2"; shift 2; rm -f "$BW/log" "$BW"/.claude/ship/*
+  ( cd "$BW" && env -u FM_SHIP_ONE_BY_ONE -u CORES PATH="$BW/bin:$(shim_os Linux):$PATH" DESK="$d" PHONE="$p" _FM_MEMINFO="$BW/much" "$@" bash passes.sh > out 2>&1 ); echo $?
+}
+bwlog() { tr '\n' '|' < "$BW/log"; }
+said() { grep -qF -- "$1" "$BW/out"; }
+SIDE='phase desktop|start 1280|start 380|end 1280|end 380|'
+TURNS='phase desktop|start 1280|end 1280|phase touch-desktop|fingers 1280|phase phone|start 380|end 380|phase touch-phone|fingers 380|'
+rc="$(bwrun green,1.5 green,1.5)"; l="$(bwlog)"
+[ "$rc" = 0 ] && said 'REACHED THE COMMIT' && [ "$l" = "${SIDE}phase touch-desktop|fingers 1280|phase phone|phase touch-phone|fingers 380|" ] \
+  && ok "both green: the phone pass runs beside the desktop pass, once, and both finger rounds run after the two are over" || bad "both green: rc=$rc log=$l — $(tail -3 "$BW/out")"
+rc="$(bwrun red,0.8 green,1.5)"; l="$(bwlog)"
+[ "$rc" = 1 ] && said 'SUITE IS RED —' && said 'it broke at 1280' && said 'green at 380px' && said 'ran before it, or on the load of the pass that ran beside it (FM_SHIP_ONE_BY_ONE=1' && [ "$l" = "phase desktop|start 1280|start 380|end 1280|end 380|alone 1280|" ] \
+  && ok "a red desktop pass refuses; its red is run alone after the phone pass is over, the phone's green is said, and so is the other pass's load" || bad "red desktop: rc=$rc log=$l — $(tail -3 "$BW/out")"
+rc="$(bwrun green,1 red,1)"; l="$(bwlog)"
+[ "$rc" = 1 ] && said 'SUITE IS RED AT PHONE WIDTH' && said 'It is GREEN at 1280px' && ! said 'REACHED' && [ "$l" = "${SIDE}alone 380|" ] \
+  && ok "a red phone pass beside a green desktop pass refuses, before any finger round" || bad "red phone: rc=$rc log=$l — $(tail -3 "$BW/out")"
+rc="$(bwrun red,1 red,1)"
+[ "$rc" = 1 ] && said 'it broke at 1280' && said 'it broke at 380' && ! said 'It is GREEN at 1280px' && ok "both red: both lists are printed, and neither width is called green" || bad "both red: rc=$rc — $(tail -5 "$BW/out")"
+rc="$(bwrun green,1 none,0.2)"; [ "$rc" = 1 ] && said 'THE PHONE PASS DID NOT RUN' && ! grep -q fingers "$BW/log" && ok "a phone pass that never ran is not a green one" || bad "dead phone pass: rc=$rc log=$(bwlog)"
+t0=$SECONDS; rc="$(bwrun none,0.6 green,20)"; l="$(bwlog)"
+[ "$rc" = 1 ] && said 'THE SUITE DID NOT RUN' && [ $(( SECONDS - t0 )) -lt 10 ] && [ "$l" = 'phase desktop|start 1280|start 380|end 1280|' ] \
+  && ok "a desktop pass with no verdict refuses at once and ends the phone pass" || bad "dead desktop pass: rc=$rc after $(( SECONDS - t0 ))s log=$l — $(tail -3 "$BW/out")"
+for w in "FM_SHIP_ONE_BY_ONE=1 FM_SHIP_ONE_BY_ONE=1" "_FM_MEMINFO=$BW/little 1953 MB of memory free" "CORES=6 6 cores"; do
+  rc="$(bwrun green,0.4 green,0.4 "${w%% *}")"; l="$(bwlog)"
+  [ "$rc" = 0 ] && said 'REACHED THE COMMIT' && said "not beside it: ${w#* }" && [ "$l" = "$TURNS" ] && ok "one after the other, as before: ${w#* }" || bad "one by one (${w#* }): rc=$rc log=$l — $(grep 'beside' "$BW/out")"
+done
+rc="$(export FM_SHIP_ONE_BY_ONE=1 CORES=6; bwrun green,0.4 green,0.4)"; l="$(bwlog)"   # 15 Dec: a release launched with the switch set was refused here, by these very cases
+[ "$rc" = 0 ] && [ "${l#"$SIDE"}" != "$l" ] && ok "a switch the release itself was launched with does not reach these cases" || bad "the launch's own FM_SHIP_ONE_BY_ONE reached a case: rc=$rc log=$l"
+rc="$(bwrun green,0.4 red,0.4 FM_SHIP_ONE_BY_ONE=1)"; [ "$rc" = 1 ] && said 'SUITE IS RED AT PHONE WIDTH' && said 'PASSES ALONE' && ! said 'the pass that ran beside it' && ! said REACHED && ok "…and there a red phone pass refuses as it always did, with no talk of a pass beside it" || bad "one by one, red phone: rc=$rc"
+rm -f "$BW/log" "$BW"/pid-*   # here, not in the background: the loop below must not read the last case's log
+( cd "$BW" && exec env -u FM_SHIP_ONE_BY_ONE -u CORES PATH="$BW/bin:$(shim_os Linux):$PATH" DESK=green,2 PHONE=green,30 _FM_MEMINFO="$BW/much" bash passes.sh > out 2>&1 ) & BWP=$!
+for _ in $(seq 1 60); do grep -q '^start 380' "$BW/log" 2>/dev/null && break; sleep 0.1; done
+kill -TERM "$BWP" 2>/dev/null; wait "$BWP" 2>/dev/null; rc=$?; sleep 0.5; PP="$(cat "$BW/pid-380" 2>/dev/null)"
+[ "$rc" = 143 ] && [ -n "$PP" ] && ! kill -0 "$PP" 2>/dev/null && ok "a ship that is ended takes the phone pass with it" || { bad "the ship ended (rc $rc) and left the phone pass running (pid ${PP:-none})"; [ -n "$PP" ] && kill "$PP" 2>/dev/null; }
+( cd "$BW" && git checkout -q -- js/app.js && echo b > tools/x.txt ); rc="$(bwrun green,0.3 green,0.3)"; l="$(bwlog)"
+[ "$rc" = 0 ] && [ "$l" = 'phase desktop|start 1280|end 1280|' ] && ok "control: no shipped source changed, so there is no phone pass either way" || bad "a tools-only release: rc=$rc log=$l"
+
 echo "── ship.sh runs THIS test whenever a file it proves changes (6 Oct, the port audit, minor) ──"
 # A release that edited only tools/_shipgates.py (the feature gate, and the sh() that makes a failed git a refusal) shipped
 # with no self-test at all: ship.sh runs this file only when a file in its trigger list changes, and the list was written by
