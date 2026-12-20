@@ -2981,6 +2981,7 @@ window.FM = window.FM || {};
       if (FM.fxThumbs) FM.fxThumbs.stopAll();
       root.querySelectorAll('.fxb-catview').forEach(v => v.remove());
       _catDepth = 0;   // belt-and-braces: a leaked depth must never survive close/reopen
+      if (FM.releaseScratchSoon) FM.releaseScratchSoon();   // #1095: every pick deepened the previewed stack, and its plates were kept for the life of the page (compositor.js)
     },
   };
 })(window.FM);

@@ -6701,7 +6701,7 @@ window.FM = window.FM || {};
      number. Over it, refuse honestly and say why instead of trying and dying. */
   const AUDIO_IMPORT_MAX = (FM.media && FM.media.WAVE_MAX_BYTES) || 300 * 1024 * 1024;
   async function audioFromVideo(file) {
-    if (file && file.size > AUDIO_IMPORT_MAX) {
+    if (file && file.size > AUDIO_IMPORT_MAX && (!FM.soundTooBig || await FM.soundTooBig(file))) {   // #1087: a big video whose sound can be read by itself is fine
       if (FM.toast) FM.toast('That video is too big to pull the sound out of on this device. Add it as a clip and mute the picture instead', 3200);
       return null;
     }

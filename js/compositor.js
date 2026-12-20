@@ -19511,6 +19511,54 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     _frStone = null;   // Rock Noise Stone's kept field (three W·H float planes, 24 MB at 1080 x 1920): made again on the next Stone frame
     return true;
   };
+  /* ═══ #1095 / #1089: EVERY SCRATCH CANVAS AND PLANE GOES BACK WHEN NOTHING NEEDS IT ═══════════════════════════════════════════════
+   * An effect draws through scratch canvases the size of the plate: a pool of them by nesting depth (one pair per effect in the stack)
+   * and some fifty kept by name, one or two per effect; and a few effects keep planes of numbers of the same size (Area Smooth's alone
+   * are 78 bytes a pixel). Each was made the first time its effect was drawn and kept for the life of the page. So picking through the
+   * effects sheet left about 800 MB held, an export left its export-sized ones behind (a 4K plate is 33 MB), and a phone, which
+   * caps what a page may hold, closes the page or draws nothing. releaseTiltPools above gave four of the pools back; this gives
+   * them all, at the moments a picture is not waiting: an export's end and a project switch (js/exporter.js, js/storage.js), soon after
+   * the effects sheet closes (js/fx-browser.js), and when the app is put away, where the system counts what each page holds.
+   * NOTHING DRAWN CHANGES: every one of them is sized and wiped (or wholly written) by its effect before it is read, which is why the
+   * plate's size may change between two frames at all; _grCanvas, kept with the picture it was made from, goes with that memory.
+   * What an effect remembers ON PURPOSE is not here: the previous frames of _mflow, the film of Grain, the sprites, a text's measure.
+   * Never mid-render: with any depth counter up nothing is touched, and it answers false. */
+  let _gA = null, _gB = null;   // Liquid Glass's two plates: its kernel is a closure of its own, and kept in there nothing else could reach them
+  const _scratchPools = () => [_pmPool, _mbPool, _pfPool, _fcPool, _wpPool, _sqPool, _dspPool, _cfPool, _expPool, _dfPool, _miPool, _pxPool, _fbPool, _olPool, _adjFcPool, _mgPool];
+  const _scratchOnes = () => [_adjBlendCv, _adjCssOut, _adjCv, _adjEdge, _adjTmp, _bbScan, _blendMaskCv, _camAcc, _camCv, _cbA, _cbNorm, _cbZ, _cfTex, _cfTexB, _cropA, _cropB, _dnA, _dnB, _dnC, _dnM,
+    _duA, _duB, _e1Cm, _e1Cs, _echoT, _fbCanvas, _fogA, _gA, _gB, _grCanvas, _halC, _lwA, _lwB, _manualCv, _maskCv, _mbcA, _mbcB, _meshBlk, _mfMask, _mfMov, _mfW1, _nbA, _nbS, _psA, _psB, _reC,
+    _rgbA, _rgbB, _slC, _thA, _thB, _tiA, _tiB, _tileC, _trTint966, _wxMask];
+  const _isCv = c => !!c && typeof c.getContext === 'function';
+  const _eachScratch = fn => {
+    _scratchPools().concat(_tiltPools()).forEach(pool => pool.forEach(s => {
+      if (_isCv(s)) fn(s); else if (s) Object.keys(s).forEach(k => { if (_isCv(s[k])) fn(s[k]); });
+    }));
+    _scratchOnes().forEach(c => { if (_isCv(c)) fn(c); });
+  };
+  const _drawing = () => !!(_pmDepth || _mbDepth || _pfDepth || _fcDepth || _wpDepth || _sqDepth || _cfDepth || _expDepth || _t3Depth || _dfDepth || _miDepth || _pxDepth || _fbDepth || _olDepth);
+  FM.releaseScratch = function () {
+    if (_drawing()) return false;
+    _eachScratch(c => { if (c.width || c.height) { c.width = 0; c.height = 0; } });
+    _scratchPools().forEach(pool => { pool.length = 0; });
+    _grLast = null;   // gradeCanvas answers with _grCanvas as it stands while this says it still holds that picture
+    _cpuBlurA = _cpuBlurC = _cpuBlurLine = _fxScratch = _lnRaw = _sfCov = _sfAcc = _hsA = _hsB = _hsLn = _ccY = _ccB = _ccR = null;
+    _w966M = _w966L = _hx966S = _ctP = _ctLn = _ctA = _ctB = _ctY = _ctE = _ctF = _dmbTmp = _dmbOut = _dmbPrev = _fnGrid = _asS = _asG = _asTC = _asTA = null;
+    return FM.releaseTiltPools();
+  };
+  /* After the effects sheet: a second and a half later, so its closing glide and the frame under it are drawn first, and never while
+     the project plays, exports or is being moved by a finger (asked again until it rests). One wait at a time. */
+  let _relSoon = 0;
+  FM.releaseScratchSoon = function () {
+    clearTimeout(_relSoon);
+    _relSoon = setTimeout(function again() {
+      _relSoon = 0;
+      const busy = FM.playing || FM._exporting || _drawing() || (typeof FM._perfState === 'function' && FM._perfState().inMotion);
+      if (busy) _relSoon = setTimeout(again, 1500); else FM.releaseScratch();
+    }, 1500);
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !FM._exporting) FM.releaseScratch(); });
+  // a suite seam: how many pixels all of them hold together
+  FM._scratchPixels = function () { let n = 0; _eachScratch(c => { n += (c.width || 0) * (c.height || 0); }); return n; };
   // a suite seam: how many pixels Directional Blur's pooled canvases hold (the dense smear's two plates, the edge pad, the hand-over plate)
   FM._dirBlurPoolPixels = function () { let n = 0; [_dbP, _dbQ, _edgePad, _dbT].forEach(c => { if (c) n += (c.width || 0) * (c.height || 0); }); return n; };
   FM._tiltPoolPixels = function () {
@@ -21117,7 +21165,6 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     // through, a diagonal specular sheen, and a two-sided bevel (light rim top-left, dark rim
     // bottom-right) built by subtracting an offset copy of the layer's own alpha from itself.
     liquidglass: (function () {
-      let _gA = null, _gB = null;
       /* `ps` (queue 913). Frost and Edge are catalogued `unit: 'px'`, but a canvas kernel scales for itself — the
          canvas path never runs pxToPlate — and this one never took the plate scale, so both ran in PLATE pixels: on
          the phone's 28% playback plate the Edge rim drew ~4.8x as thick as in the file and Frost 8 washed a pattern
@@ -25965,11 +26012,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'mix', label: 'Mix', min: 0, max: 100, step: 1, def: 100, unit: '%' },
     ] },
-    { type: 'softskin', label: 'Soften Skin', desc: 'Smooths small blemishes and noise and keeps the edges sharp. It cannot find faces: on Everything it softens the whole picture, on Skin tones it follows skin-coloured pixels (and will also soften a wooden table). Brighten lifts what it smooths; Show selection shows what that is.', params: [
+    { type: 'softskin', label: 'Soften Skin', desc: 'Smooths blotches, spots and uneven tone and keeps eyes, lips and hair sharp. It cannot find faces: on Everything it softens the whole picture, on Skin tones it follows skin-coloured pixels (and will also soften a wooden table). Brighten lifts what it smooths; Show selection shows what that is.', params: [
       /* #1116, his answer (11 Oct): "Soften Skin stronger by default" with the helper's proposal — Amount 0.85, 10 px, Keep detail
-         50, Soften: Everything (at E1's 0.6 / 6 / 60 it changed 8 levels at most on a face, nearly invisible) */
+         50, Soften: Everything (at E1's 0.6 / 6 / 60 it changed 8 levels at most on a face, nearly invisible).
+         #1246 U8, his words (10 Nov): "soften skin u cant even tell what it does". LOOK Smooth (new instances) is softSkinSmooth: what is
+         tens of pixels wide goes and every real edge stays, so Smoothing size starts at 22 px and reaches 60. Subtle is the old picture,
+         byte for byte, and what a saved Soften Skin draws. */
       { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 0.85, percent: true },
-      { key: 'radius', label: 'Smoothing size', min: 1, max: 20, step: 1, def: 10, unit: 'px' },
+      { key: 'radius', label: 'Smoothing size', min: 1, max: 60, step: 1, def: 22, legacy: 10, unit: 'px' },
       { key: 'keep', label: 'Keep detail', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'only', label: 'Soften', def: 0, options: [[0, 'Everything'], [1, 'Skin tones']] },
       /* #966 opts10 (hunt/966-opts10, his "more choices always better"): the smoothing could only smooth, and nothing showed what it was
@@ -25979,11 +26029,17 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
          selection; it shows in the export too). Brighten greys out under it. 0 and Off run the old lines untouched (softSkin10). */
       { key: 'brighten', label: 'Brighten', min: 0, max: 100, step: 1, def: 0, unit: '%', overriddenBy: 'view', liveWhen: 0, note: 'Lifts what it smooths: skin brightens, eyes and hair stay' },
       { key: 'view', label: 'Show selection', def: 0, options: [[0, 'Off'], [1, 'On']], note: 'White is softened, black is left as it is. It shows in the export too' },
+      { key: 'look', label: 'Look', def: 1, legacy: 0, options: [[0, 'Subtle'], [1, 'Smooth']], note: 'Smooth: blotches and spots go, eyes and hair stay sharp · Subtle: takes out only the faintest noise' },
     ] },
-    { type: 'oilpaint', label: 'Oil Paint', desc: 'Turns the picture into a painting: flat daubs of colour with the edges kept hard.', params: [
-      { key: 'radius', label: 'Brush size', min: 1, max: 8, step: 1, def: 3, unit: 'px' },
+    { type: 'oilpaint', label: 'Oil Paint', desc: 'Turns the picture into a painting: brush strokes that follow its shapes, with the edges kept.', params: [
+      /* #1246 U7, his words (10 Nov): "the oil paint effect u cant even tell the difference". A 3 px daub is too small to see on a phone.
+         LOOK Strokes (new instances) draws the daubs out along the picture's own edges and leaves the marks of the brush in the paint
+         (BRISTLES); Brush size starts at 8 px and reaches 40. Daubs is the old picture, byte for byte, and what a saved Oil Paint draws. */
+      { key: 'radius', label: 'Brush size', min: 1, max: 40, step: 1, def: 8, legacy: 3, unit: 'px' },
       { key: 'detail', label: 'Detail', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'punch', label: 'Richer colour', min: 0, max: 1, step: 0.02, def: 0.3, percent: true },
+      { key: 'look', label: 'Look', def: 1, legacy: 0, options: [[0, 'Daubs'], [1, 'Strokes']], note: 'Strokes: the brush follows the picture’s shapes · Daubs: small flat dabs of colour' },
+      { key: 'bristle', label: 'Bristles', min: 0, max: 1, step: 0.02, def: 0.4, percent: true, overriddenBy: 'look', liveWhen: 1, note: 'How much the marks of the brush show in the paint' },
     ] },
     /* #966 opts9 (hunt/966-opts9, his "more choices always better"): every star twinkled all the way out and back, in the one chosen
        colour, on the one lattice every Glitter shares. TWINKLE is how much each star fades — 0 keeps every star lit, a still glitter
@@ -26373,14 +26429,102 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       }
     }
   }
+  /* how much a colour is skin, 0..1: the window the old look's two kernels hold inline (hue -12 to 52 degrees, some colour but not a lot, not dark) */
+  function skinShare(r, g, b) {
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (!(mx > 0 && mx > mn)) return 0;
+    const sat = (mx - mn) / mx; let h;
+    if (mx === r) h = 60 * ((g - b) / (mx - mn)); else if (mx === g) h = 60 * (2 + (b - r) / (mx - mn)); else h = 60 * (4 + (r - g) / (mx - mn));
+    if (h > 180) h -= 360;
+    return e1Smooth(-12, 2, h) * (1 - e1Smooth(38, 52, h)) * e1Smooth(0.1, 0.18, sat) * (1 - e1Smooth(0.6, 0.75, sat)) * e1Smooth(0.15, 0.3, mx / 255);
+  }
+  /* THE SMOOTH LOOK (#1246, his "soften skin u cant even tell what it does"). The Subtle look blurs once and lets the blur through only where
+     a pixel is already close to it, so the one change it can make is the one it has just measured as small. Smoothing that SHOWS takes out
+     what is tens of pixels wide (blotches, redness, pores) and stops at a real edge. THE PICTURE IS SPREAD ALONG LINES, NOT THROUGH A
+     WINDOW: each row, then each column, hands its colour on from pixel to pixel, forwards and back, three rounds with a shorter reach each
+     (Smoothing size is the reach), and every step between two pixels lets through less the more they differ. So skin is smoothed right up to
+     an eye, a lip or a hair and nothing crosses it: a window that merely refused to work near an edge left a ring of untouched skin round
+     every eye. THREE BANDS: the grain (finer than about a pixel) goes by Keep detail, all of it stays at 100; what is wider is replaced by
+     the spread picture, by Amount. Keep detail also sets how big a difference still counts as skin. Alpha is never touched; the rim of a
+     cut-out is an edge like any other, and a clear pixel is never read into its neighbours. Skin tones, Brighten and Show selection work as
+     they do on the Subtle look: Brighten lifts a pixel as far as it is smoothed, Show selection paints that share. */
+  function softSkinSmooth(d, W, H, p, t, brighten, view) {
+    const amount = clamp01(fparam(p, 'amount', 0.85, t)), N = W * H;
+    const B = view ? 0 : (isFinite(brighten) ? (brighten < 0 ? 0 : (brighten > 100 ? 100 : brighten)) / 100 : 0);
+    if (!(amount > 0)) { if (view) for (let i = 0; i < d.length; i += 4) if (d[i + 3] !== 0) { d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; } return; }
+    const reach = Math.max(0.5, Math.min(80, fparam(p, 'radius', 10, t))), keep = Math.max(0, Math.min(100, fparam(p, 'keep', 50, t))), skinOnly = Math.round(fparam(p, 'only', 0, t)) === 1;
+    /* the fine picture F: two passes of a 3-tap blur, finer with a smaller Smoothing size, so a preview's smaller plate parts the bands where the export does */
+    const sf = 1.2 * Math.min(1, reach / 22), q = sf * sf / 4, q1 = 1 - 2 * q;
+    const R3 = W * 3, F = new Float32Array(N * 3), J = new Float32Array(N * 3), row = new Float32Array(R3);
+    let clear = false;
+    for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) { clear = true; break; }
+    for (let j = 0, i = 0; j < F.length; j += 3, i += 4) { F[j] = d[i]; F[j + 1] = d[i + 1]; F[j + 2] = d[i + 2]; }
+    if (!clear) for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < H; y++) {
+        const o = y * W * 3, e = o + W * 3 - 3;
+        let a0 = F[o], a1 = F[o + 1], a2 = F[o + 2];
+        for (let j = o; j <= e; j += 3) {
+          const n = j < e ? j + 3 : j, c0 = F[j], c1 = F[j + 1], c2 = F[j + 2], n0 = F[n], n1 = F[n + 1], n2 = F[n + 2];
+          F[j] = c0 * q1 + (a0 + n0) * q; F[j + 1] = c1 * q1 + (a1 + n1) * q; F[j + 2] = c2 * q1 + (a2 + n2) * q;
+          a0 = c0; a1 = c1; a2 = c2;
+        }
+      }
+      row.set(F.subarray(0, R3));
+      for (let y = 0; y < H; y++) {
+        const o = y * R3, n = y < H - 1 ? o + R3 : o;
+        for (let x = 0; x < R3; x++) { const c = F[o + x], nx = y < H - 1 ? F[n + x] : c; F[o + x] = c * q1 + (row[x] + nx) * q; row[x] = c; }
+      }
+    }
+    /* how far apart each pixel and the one before it are, across the row and down the column: the three channels' differences added up */
+    const across = new Uint16Array(N), down = new Uint16Array(N), FAR = 1023;
+    for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) {
+      const f = j * 3;
+      if (x > 0) { let s = Math.abs(F[f] - F[f - 3]) + Math.abs(F[f + 1] - F[f - 2]) + Math.abs(F[f + 2] - F[f - 1]); if (clear) { const a = d[j * 4 + 3], b = d[j * 4 - 1]; s = a < 8 || b < 8 ? FAR : s + Math.abs(a - b) * 3; } across[j] = s > FAR ? FAR : s + 0.5; }
+      if (y > 0) { let s = Math.abs(F[f] - F[f - R3]) + Math.abs(F[f + 1] - F[f + 1 - R3]) + Math.abs(F[f + 2] - F[f + 2 - R3]); if (clear) { const a = d[j * 4 + 3], b = d[(j - W) * 4 + 3]; s = a < 8 || b < 8 ? FAR : s + Math.abs(a - b) * 3; } down[j] = s > FAR ? FAR : s + 0.5; }
+    }
+    J.set(F);
+    /* range: the colour distance that counts as much as one whole reach. steep: a big difference within ONE step counts far more than the same
+       one spread over many, so an eyelash, a pupil or the line of a mouth keeps its full contrast while a spot or a blotch (a few levels a pixel) goes */
+    const range = 30 + (100 - keep) * 2.2, steep = Math.pow(30 + (100 - keep) * 0.3, 2), ROUNDS = 3, G = new Float32Array(FAR + 1);
+    for (let k = 1; k <= ROUNDS; k++) {
+      const sh = reach * Math.sqrt(3) * Math.pow(2, ROUNDS - k) / Math.sqrt(Math.pow(4, ROUNDS) - 1), la = -Math.SQRT2 / sh;
+      for (let s = 0; s < FAR; s++) G[s] = Math.exp(la * (1 + reach * (s / range + s * s / steep)));
+      G[FAR] = 0;
+      for (let y = 0; y < H; y++) {
+        const o = y * W, e = o + W - 1;
+        let a0 = J[o * 3], a1 = J[o * 3 + 1], a2 = J[o * 3 + 2];
+        for (let j = o + 1, f = j * 3; j <= e; j++, f += 3) { const g = G[across[j]]; a0 = J[f] + (a0 - J[f]) * g; a1 = J[f + 1] + (a1 - J[f + 1]) * g; a2 = J[f + 2] + (a2 - J[f + 2]) * g; J[f] = a0; J[f + 1] = a1; J[f + 2] = a2; }
+        for (let j = e - 1, f = j * 3; j >= o; j--, f -= 3) { const g = G[across[j + 1]]; a0 = J[f] + (a0 - J[f]) * g; a1 = J[f + 1] + (a1 - J[f + 1]) * g; a2 = J[f + 2] + (a2 - J[f + 2]) * g; J[f] = a0; J[f + 1] = a1; J[f + 2] = a2; }
+      }
+      for (let y = 1; y < H; y++) for (let x = 0, j = y * W, f = j * 3, b = f - R3; x < W; x++, j++, f += 3, b += 3) { const g = G[down[j]]; J[f] += (J[b] - J[f]) * g; J[f + 1] += (J[b + 1] - J[f + 1]) * g; J[f + 2] += (J[b + 2] - J[f + 2]) * g; }
+      for (let y = H - 2; y >= 0; y--) for (let x = 0, j = y * W, f = j * 3, b = f + R3; x < W; x++, j++, f += 3, b += 3) { const g = G[down[j + W]]; J[f] += (J[b] - J[f]) * g; J[f + 1] += (J[b + 1] - J[f + 1]) * g; J[f + 2] += (J[b + 2] - J[f + 2]) * g; }
+    }
+    const grain = 1 - keep / 100, soft = range / 3;
+    for (let j = 0, i = 0, f = 0; j < N; j++, i += 4, f += 3) {
+      if (d[i + 3] === 0) continue;
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      let w = amount;
+      if (skinOnly) w *= skinShare(J[f], J[f + 1], J[f + 2]);   // read from the spread picture: a red spot in a cheek is part of the cheek
+      let free = 1;
+      if (view || B > 0) { const x = j % W, s = Math.max(across[j], down[j], x < W - 1 ? across[j + 1] : 0, j + W < N ? down[j + W] : 0); free = soft / (soft + s * s / soft); }   // how freely this pixel is smoothed: 1 on skin, 0 on an edge
+      if (view) { const v = w * free * 255; d[i] = v; d[i + 1] = v; d[i + 2] = v; continue; }
+      if (w <= 0) continue;
+      /* the grain goes only where it is grain: a lash or a hair is as fine, but tens of levels strong, and stays whole */
+      const fr = r - F[f], fg = g - F[f + 1], fb = b - F[f + 2], fl = 0.299 * fr + 0.587 * fg + 0.114 * fb, gk = grain / (1 + fl * fl / 144);
+      let nr = r - (F[f] - J[f] + fr * gk) * w, ng = g - (F[f + 1] - J[f + 1] + fg * gk) * w, nb = b - (F[f + 2] - J[f + 2] + fb * gk) * w;
+      if (B > 0) { const lk = 0.5 * B * w * free; nr += (255 - nr) * lk; ng += (255 - ng) * lk; nb += (255 - nb) * lk; }
+      d[i] = nr; d[i + 1] = ng; d[i + 2] = nb;
+    }
+  }
   /* ---- Soften Skin: blur, then let the blur through only where the picture is nearly the same as its blur ---- */
   PIXEL_FX.softskin = function (d, W, H, p, t) {
     /* #966 opts10: BRIGHTEN and SHOW SELECTION — either one on runs softSkin10, this kernel's own steps with the two laid in; 0 and Off
        run the lines below untouched. */
     const br10 = fparam(p, 'brighten', 0, t), vw10 = Math.round(fparam(p, 'view', 0, t)) === 1;
+    if (Math.round(fparam(p, 'look', 0, t)) === 1) { softSkinSmooth(d, W, H, p, t, br10, vw10); return; }   // #1246 U8; without the key: the lines below, as ever
     if (vw10 || br10 > 0) { softSkin10(d, W, H, p, t, br10, vw10); return; }
     const amount = clamp01(fparam(p, 'amount', 0.85, t)); if (amount <= 0) return;   // #1116: the registry's defaults, here too
-    const radius = Math.max(0.5, Math.min(40, fparam(p, 'radius', 10, t)));
+    const radius = Math.max(0.5, Math.min(60, fparam(p, 'radius', 10, t)));
     const keep = Math.max(0, Math.min(100, fparam(p, 'keep', 50, t))), skinOnly = Math.round(fparam(p, 'only', 0, t)) === 1;
     const thr = 4 + (100 - keep) * 0.9, N = W * H;   // E2: Keep detail 100 means the LEAST smoothing (it ran the other way in E1, so the stronger the 'keep', the more it blurred)
     const pm = new Uint8ClampedArray(d.length);   // premultiplied copy: a transparent pixel adds nothing to its neighbours
@@ -26421,7 +26565,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       if (view) for (let i = 0; i < d.length; i += 4) { if (d[i + 3] !== 0) { d[i] = 0; d[i + 1] = 0; d[i + 2] = 0; } }
       return;
     }
-    const radius = Math.max(0.5, Math.min(40, fparam(p, 'radius', 10, t)));
+    const radius = Math.max(0.5, Math.min(60, fparam(p, 'radius', 10, t)));
     const keep = Math.max(0, Math.min(100, fparam(p, 'keep', 50, t))), skinOnly = Math.round(fparam(p, 'only', 0, t)) === 1;
     const thr = 4 + (100 - keep) * 0.9;
     const pm = new Uint8ClampedArray(d.length);
@@ -26454,11 +26598,107 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   }
   FM._softSkin10 = softSkin10;   // suite seam (#966 opts10)
 
+  /* THE STROKES (#1246, his "the oil paint effect u cant even tell the difference"). The daubs, then drawn out along the way the picture's own
+     edges run, so the paint follows the hill, the branch, the face. THE DIRECTION: the structure tensor of the painted picture's luma, smoothed
+     over about a brush; an edge runs at 90 degrees to its strongest gradient. Where the picture is flat the tensor says nothing, and a weak slow
+     swirl (OIL_FLAT) stands in, so a clear sky is brushed too. THE STROKE: each pixel is the mean of 8 points of the painting on a line of 1.5
+     brushes each way. BRISTLES: 15 points of that line read a fixed noise whose grains are a fifth of a brush, and their mean lightens or darkens
+     the paint: along a stroke it hardly changes, across it it does, which is what a brush leaves. The noise is SMOOTH (each grain is 4 cells of
+     the table): read from bare cells, a 20 px brush had a mesh of one-pixel lines in it. Everything is placed in brushes, so a preview's smaller
+     plate draws the export's strokes; a grain finer than a pixel counts for less, as it does when the export is shown small. Alpha is never
+     changed, a clear pixel is left as it was and is never read into its neighbours. */
+  const OIL_FLAT = 1.2;
+  let _oilNoise = null;
+  function oilNoise() {   // 1024 x 1024, wraps; about -127..127
+    if (_oilNoise) return _oilNoise;
+    const G = 256, g = new Float32Array(G * G), T = new Int8Array(1048576), w = [0, 0.15625, 0.5, 0.84375]; let s = 1246;   // w: a smooth step over a grain's 4 cells
+    for (let i = 0; i < g.length; i++) { s = (Math.imul(s, 1103515245) + 12345) | 0; g[i] = (((s >>> 16) & 1023) / 1023 - 0.5) * 254; }
+    for (let y = 0, o = 0; y < 1024; y++) {
+      const a = (y >> 2) * G, b = (((y >> 2) + 1) & 255) * G, v = w[y & 3];
+      for (let x = 0; x < 1024; x++, o++) { const c = x >> 2, e = (c + 1) & 255, u = w[x & 3], top = g[a + c] + (g[a + e] - g[a + c]) * u, bot = g[b + c] + (g[b + e] - g[b + c]) * u; T[o] = top + (bot - top) * v; }
+    }
+    return (_oilNoise = T);
+  }
+  function oilBox(a, W, H, r, tmp) {   // three box passes in place, the edge repeated: about a Gaussian of r. The columns are run a row at a time (memory order)
+    const q = 1 / (2 * r + 1), acc = new Float64Array(W);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < H; y++) {
+        const o = y * W; let s = a[o] * (r + 1);
+        for (let x = 1; x <= r; x++) s += a[o + (x < W ? x : W - 1)];
+        for (let x = 0; x < W; x++) { tmp[o + x] = s * q; s += a[o + (x + r + 1 < W ? x + r + 1 : W - 1)] - a[o + (x > r ? x - r : 0)]; }
+      }
+      for (let x = 0; x < W; x++) acc[x] = tmp[x] * (r + 1);
+      for (let y = 1; y <= r; y++) { const o = (y < H ? y : H - 1) * W; for (let x = 0; x < W; x++) acc[x] += tmp[o + x]; }
+      for (let y = 0; y < H; y++) {
+        const o = y * W, add = (y + r + 1 < H ? y + r + 1 : H - 1) * W, sub = (y > r ? y - r : 0) * W;
+        for (let x = 0; x < W; x++) { a[o + x] = acc[x] * q; acc[x] += tmp[add + x] - tmp[sub + x]; }
+      }
+    }
+  }
+  function oilStrokes(pt, src, W, H, rr, bristle, detail) {
+    const k = rr < 5 ? 1 : 2, gw = Math.ceil(W / k), gh = Math.ceil(H / k), gn = gw * gh, kk = 1 / (k * k);   // the direction is found once per 2 x 2 block (5 x 5 ones could be seen under a big brush)
+    const jxx = new Float32Array(gn), jyy = new Float32Array(gn), jxy = new Float32Array(gn), tmp = new Float32Array(gn);
+    const N = W * H, L = new Float32Array(N); let clear = false;
+    for (let j = 0, i = 0; j < N; j++, i += 4) { L[j] = 0.299 * pt[i] + 0.587 * pt[i + 1] + 0.114 * pt[i + 2]; if (pt[i + 3] !== 255) clear = true; }
+    for (let y = 0; y < H; y++) {
+      const o = y * W, up = y > 0 ? o - W : o, dn = y < H - 1 ? o + W : o, g = ((y / k) | 0) * gw;
+      for (let x = 0, b = g, c = 0; x < W; x++) {
+        const gx = (L[o + (x < W - 1 ? x + 1 : x)] - L[o + (x > 0 ? x - 1 : x)]) * 0.5, gy = (L[dn + x] - L[up + x]) * 0.5;
+        jxx[b] += gx * gx * kk; jyy[b] += gy * gy * kk; jxy[b] += gx * gy * kk;
+        if (++c === k) { c = 0; b++; }
+      }
+    }
+    const sm = Math.max(1, Math.round(rr / 2 / k));
+    oilBox(jxx, gw, gh, sm, tmp); oilBox(jyy, gw, gh, sm, tmp); oilBox(jxy, gw, gh, sm, tmp);
+    /* each block's line, as a step of one tap in pixels, in 1/65536ths: (DX, DY); and the same step in the noise's cells (NX, NY) */
+    const S = 7, DX = new Int32Array(gn), DY = new Int32Array(gn), NX = new Int32Array(gn), NY = new Int32Array(gn), step = rr * 1.5 / S, cell = 20 / rr, F = 65536;
+    let far = 0;
+    for (let gy = 0, b = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++, b++) {
+      const u = gx * k / rr, v = gy * k / rr, f = 0.9 + 1.1 * Math.sin(u * 0.11 + 1.3 * Math.sin(v * 0.07)) * Math.cos(v * 0.09), cf = Math.cos(f), sf = Math.sin(f);
+      const a = jxx[b] + OIL_FLAT * cf * cf, d = jyy[b] + OIL_FLAT * sf * sf, e = jxy[b] + OIL_FLAT * cf * sf, dif = Math.sqrt((a - d) * (a - d) + 4 * e * e), sure = dif / (a + d + 1e-9);
+      if (!(dif > 1e-9)) continue;
+      const c2 = (a - d) / dif, len = step * Math.min(1, 0.25 + sure * 1.2);
+      const dx = -(e < 0 ? -1 : 1) * Math.sqrt(Math.max(0, (1 - c2) / 2)) * len, dy = Math.sqrt(Math.max(0, (1 + c2) / 2)) * len;
+      DX[b] = dx * F; DY[b] = dy * F; NX[b] = dx * cell * F; NY[b] = dy * cell * F; if (len > far) far = len;
+    }
+    const out = new Uint8ClampedArray(pt), P = new Int32Array(pt.buffer, pt.byteOffset, N), T = oilNoise(), rel = bristle * 1.6 / (2 * S + 1) * Math.sqrt(Math.min(1, rr / 5));
+    const M = Math.ceil(far * S) + 1, W1 = W - 1, H1 = H - 1, cf = Math.round(cell * F), WRAP = 1024 * F, taps = 2 * S + 1, u00 = Math.round(0.5 * cf) % WRAP, one = 1 / (S + 1);
+    for (let y = 0; y < H; y++) {
+      const g = ((y / k) | 0) * gw, rowIn = y >= M && y < H - M, v0 = Math.round((y + 0.5) * cf) % WRAP;
+      for (let x = 0, b = g, c = 0, u0 = u00; x < W; x++, c++, u0 += cf) {
+        if (c === k) { c = 0; b++; }
+        if (u0 >= WRAP) u0 %= WRAP;
+        const j = y * W + x, i = j * 4; if (src[i + 3] === 0) continue;
+        const dx = DX[b], dy = DY[b], nx = NX[b], ny = NY[b];
+        let R = 0, G = 0, B = 0, n = 0, fx = x * F + 32768 - dx * S | 0, fy = y * F + 32768 - dy * S | 0, u = u0 - nx * S | 0, v = v0 - ny * S | 0;
+        for (let s = 0; s < taps; s++) { n += T[((v >> 6) & 0xffc00) | ((u >> 16) & 1023)]; u += nx; v += ny; }
+        const dx2 = dx * 2, dy2 = dy * 2;
+        if (!clear && rowIn && x >= M && x < W - M) {
+          for (let s = 0; s <= S; s++) { const c4 = P[(fy >> 16) * W + (fx >> 16)]; R += c4 & 255; G += (c4 >> 8) & 255; B += (c4 >> 16) & 255; fx += dx2; fy += dy2; }
+          R *= one; G *= one; B *= one;
+        } else {
+          let A = 0;
+          for (let s = 0; s <= S; s++) {
+            let xi = fx >> 16, yi = fy >> 16; if (xi < 0) xi = 0; else if (xi > W1) xi = W1; if (yi < 0) yi = 0; else if (yi > H1) yi = H1;
+            const c4 = P[yi * W + xi], w = c4 >>> 24; R += (c4 & 255) * w; G += ((c4 >> 8) & 255) * w; B += ((c4 >> 16) & 255) * w; A += w; fx += dx2; fy += dy2;
+          }
+          if (!(A > 0)) continue;
+          R /= A; G /= A; B /= A;
+        }
+        const Y = 0.299 * R + 0.587 * G + 0.114 * B;
+        n *= rel * (0.45 + 0.55 * (Y < 160 ? Y / 160 : 1));   // dark paint shows its bristles less
+        R += n; G += n; B += n;
+        if (detail > 0) { R += (src[i] - R) * detail; G += (src[i + 1] - G) * detail; B += (src[i + 2] - B) * detail; }
+        out[i] = R; out[i + 1] = G; out[i + 2] = B;
+      }
+    }
+    return out;
+  }
   /* ---- Oil Paint: Kuwahara. Each pixel takes the mean colour of whichever of its four (r+1)x(r+1) quadrants is flattest. ----
      Separable running sums over 64-row strips with the image edge repeated: small exact numbers, never a whole-frame table. */
   PIXEL_FX.oilpaint = function (d, W, H, p, t) {
-    const r = Math.max(1, Math.min(12, Math.round(fparam(p, 'radius', 3, t))));
-    const detail = clamp01(fparam(p, 'detail', 0, t)), punch = clamp01(fparam(p, 'punch', 0.3, t));
+    const size = Math.max(0.5, Math.min(40, fparam(p, 'radius', 3, t))), r = Math.max(1, Math.round(size)), strokes = Math.round(fparam(p, 'look', 0, t)) === 1;   // #1246 U7; without the key: daubs, as ever
+    const detail = clamp01(fparam(p, 'detail', 0, t)), punch = clamp01(fparam(p, 'punch', 0.3, t)), mix = strokes ? 0 : detail;   // the strokes lay Detail in themselves, last, or it would be brushed too
     if (detail >= 1) return;
     const out = new Uint8ClampedArray(d), STRIP = 64, PW = W + 2 * r, n = (r + 1) * (r + 1);   // a copy, so a transparent pixel keeps its own bytes
     const src = d;
@@ -26499,12 +26739,12 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
           const sa = sums[3][bo]; if (sa < 0.5) { out[i] = src[i]; out[i + 1] = src[i + 1]; out[i + 2] = src[i + 2]; out[i + 3] = a0; continue; }
           let R = sums[0][bo] / sa, G = sums[1][bo] / sa, B = sums[2][bo] / sa;
           if (punch > 0) { const L = 0.299 * R + 0.587 * G + 0.114 * B, s = 1 + punch * 0.8; R = L + (R - L) * s; G = L + (G - L) * s; B = L + (B - L) * s; }
-          if (detail > 0) { R += (src[i] - R) * detail; G += (src[i + 1] - G) * detail; B += (src[i + 2] - B) * detail; }
+          if (mix > 0) { R += (src[i] - R) * mix; G += (src[i + 1] - G) * mix; B += (src[i + 2] - B) * mix; }
           out[i] = R; out[i + 1] = G; out[i + 2] = B; out[i + 3] = a0;
         }
       }
     }
-    d.set(out);
+    d.set(strokes ? oilStrokes(out, d, W, H, size, clamp01(fparam(p, 'bristle', 0.4, t)), detail) : out);
   };
 
   /* ---- Glitter: a fixed grid of candidate points, each twinkling on its own phase, drawn only where the picture is bright ---- */

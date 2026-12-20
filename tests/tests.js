@@ -69486,10 +69486,11 @@
   })();
   /* #1116, his answer (11 Oct): Soften Skin starts stronger — the helper's proposal, Amount 0.85, 10 px, Keep detail 50, Soften:
      Everything. Both places a default lives: the registry a new instance is made from, and the kernel's fallback for a param a
-     saved effect does not carry. */
-  test('1116 Soften Skin starts stronger — Amount 0.85, 10 px, Keep detail 50, Soften: Everything — in a new instance and in the kernel’s own fallback', { item: '1116', budgetMs: 30000 }, function () {
+     saved effect does not carry. (#1246 U8, 15 Dec: a new one starts on the Smooth look, whose size starts at 22 px; the fallback stays the
+     10 px Subtle look, so a saved one draws what it drew.) */
+  test('1116 Soften Skin starts stronger — Amount 0.85, Keep detail 50, Soften: Everything, on the Smooth look at 22 px — and one saved without params still draws the 10 px Subtle look', { item: '1116', budgetMs: 30000 }, function () {
     const i = E1.inst('softskin');
-    const want = { amount: 0.85, radius: 10, keep: 50, only: 0 };
+    const want = { amount: 0.85, radius: 22, keep: 50, only: 0, look: 1 };
     const bad = Object.keys(want).filter(function (k) { return Number(i[k]) !== want[k]; }).map(function (k) { return k + ' starts at ' + i[k] + ', not ' + want[k]; });
     if (bad.length) throw new Error('a new Soften Skin ' + bad.join(', '));
     /* the fallback: a saved effect with NO params paints exactly what one with his defaults spelled out paints */
@@ -69565,43 +69566,137 @@
     if (N.count(o, N.px('huecycle', N.inst('huecycle'), W, H, src(), 0), 8) < W * H / 2) throw new Error('at its own defaults and t = 0 it changes almost nothing: a beginner would judge it broken');
   });
   test('E1 Soften Skin: Amount 0 is the input, noise is smoothed and a hard edge is not, Skin tones leaves blue alone, a transparent pixel is never touched', { item: '1114', budgetMs: 30000 }, function () {
+    // look: 0 is Subtle, what every saved one draws; a new one's look has its own tests (1246 U8)
     const W = 80, H = 60, N = E1;
     const mk = function (seed, base) { const r = N.noise(seed); return N.frame(W, H, function (x, y) { const k = (r() - 0.5) * 24; return [base[0] + k, base[1] + k, base[2] + k, y > 50 ? 0 : 255]; }); };
-    const skin = mk(3, [205, 150, 120]), same = N.px('softskin', N.inst('softskin', { amount: 0 }), W, H, mk(3, [205, 150, 120]), 0.5);
+    const skin = mk(3, [205, 150, 120]), same = N.px('softskin', N.inst('softskin', { look: 0, amount: 0 }), W, H, mk(3, [205, 150, 120]), 0.5);
     if (N.maxDiff(skin, same) > 0) throw new Error('Amount 0 changed the picture');
-    const out = N.px('softskin', N.inst('softskin', { amount: 1, radius: 5 }), W, H, mk(3, [205, 150, 120]), 0.5);
+    const out = N.px('softskin', N.inst('softskin', { look: 0, amount: 1, radius: 5 }), W, H, mk(3, [205, 150, 120]), 0.5);
     const v0 = N.variance(skin, W, 10, 10, 70, 45), v1 = N.variance(out, W, 10, 10, 70, 45);
     if (!(v1 < v0 * 0.5)) throw new Error('a noisy patch kept ' + Math.round(v1 / v0 * 100) + '% of its variance; it should lose more than half');
     // a hard edge keeps most of its step
     const edge = function () { return N.frame(W, H, function (x) { return x < 40 ? [40, 40, 40] : [210, 210, 210]; }); };
-    const e1 = N.px('softskin', N.inst('softskin', { amount: 1, radius: 5, keep: 60 }), W, H, edge(), 0.5), row = 30 * W * 4;
+    const e1 = N.px('softskin', N.inst('softskin', { look: 0, amount: 1, radius: 5, keep: 60 }), W, H, edge(), 0.5), row = 30 * W * 4;
     const step = e1[row + 41 * 4] - e1[row + 38 * 4];
     if (step < 170 * 0.8) throw new Error('a hard 170-level edge kept only ' + Math.round(step) + ' of its step (it should keep over 80%)');
     // Skin tones: a blue noisy patch is not softened, a skin one is
-    const blue = mk(5, [40, 80, 200]), bo = N.px('softskin', N.inst('softskin', { amount: 1, radius: 5, only: 1 }), W, H, mk(5, [40, 80, 200]), 0.5);
+    const blue = mk(5, [40, 80, 200]), bo = N.px('softskin', N.inst('softskin', { look: 0, amount: 1, radius: 5, only: 1 }), W, H, mk(5, [40, 80, 200]), 0.5);
     if (N.maxDiff(blue, bo) > 2) throw new Error('Skin tones softened a blue patch (' + N.maxDiff(blue, bo) + ')');
-    const so = N.px('softskin', N.inst('softskin', { amount: 1, radius: 5, only: 1 }), W, H, mk(3, [205, 150, 120]), 0.5);
+    const so = N.px('softskin', N.inst('softskin', { look: 0, amount: 1, radius: 5, only: 1 }), W, H, mk(3, [205, 150, 120]), 0.5);
     if (!(N.variance(so, W, 10, 10, 70, 45) < v0 * 0.7)) throw new Error('Skin tones did not soften a skin-coloured patch');
     // Keep detail does what it says: a mid-contrast texture keeps more of its contrast at Keep detail 100 than at 0 (E2 found the slider running the wrong way)
     const tex = function () { return N.frame(W, H, function (x, y) { const hi = ((x >> 3) + (y >> 3)) % 2; return [150 + (hi ? 20 : -20), 120 + (hi ? 20 : -20), 100 + (hi ? 20 : -20)]; }); };
-    const k0 = N.px('softskin', N.inst('softskin', { amount: 1, radius: 6, keep: 0 }), W, H, tex(), 0.5), k100 = N.px('softskin', N.inst('softskin', { amount: 1, radius: 6, keep: 100 }), W, H, tex(), 0.5);
+    const k0 = N.px('softskin', N.inst('softskin', { look: 0, amount: 1, radius: 6, keep: 0 }), W, H, tex(), 0.5), k100 = N.px('softskin', N.inst('softskin', { look: 0, amount: 1, radius: 6, keep: 100 }), W, H, tex(), 0.5);
     const vt = N.variance(tex(), W, 10, 10, 70, 45), v0k = N.variance(k0, W, 10, 10, 70, 45), v100k = N.variance(k100, W, 10, 10, 70, 45);
     if (!(v100k > v0k * 1.5) || !(v100k > vt * 0.8)) throw new Error('Keep detail runs the wrong way or does nothing: texture variance ' + Math.round(vt) + ' in, ' + Math.round(v0k) + ' at Keep 0, ' + Math.round(v100k) + ' at Keep 100 (want Keep 100 to keep most of it and Keep 0 to lose most)');
     // a transparent pixel is bit-for-bit what it was
     for (let i = 3; i < skin.length; i += 4) if (skin[i] === 0) for (let k = -3; k < 0; k++) if (skin[i + k] !== out[i + k]) throw new Error('a transparent pixel’s colour was rewritten at ' + (i - 3) / 4);
   });
   test('E1 Oil Paint: flat colour stays, a hard edge stays hard, detail 1 is the input, a noisy patch becomes daubs, a transparent pixel is never touched', { item: '1114', budgetMs: 30000 }, function () {
+    // look: 0 is Daubs, what every saved one draws; a new one's look has its own tests (1246 U7)
     const W = 72, H = 56, N = E1;
     const flat = N.frame(W, H, function () { return [90, 140, 200]; });
-    if (N.maxDiff(flat, N.px('oilpaint', N.inst('oilpaint', { punch: 0 }), W, H, N.frame(W, H, function () { return [90, 140, 200]; }), 0.5)) > 1) throw new Error('flat colour moved');
+    if (N.maxDiff(flat, N.px('oilpaint', N.inst('oilpaint', { look: 0, punch: 0 }), W, H, N.frame(W, H, function () { return [90, 140, 200]; }), 0.5)) > 1) throw new Error('flat colour moved');
     const edge = function () { return N.frame(W, H, function (x) { return x < 36 ? [30, 30, 30] : [220, 220, 220]; }); };
-    const eo = N.px('oilpaint', N.inst('oilpaint', { radius: 4, punch: 0 }), W, H, edge(), 0.5), row = 28 * W * 4;
+    const eo = N.px('oilpaint', N.inst('oilpaint', { look: 0, radius: 4, punch: 0 }), W, H, edge(), 0.5), row = 28 * W * 4;
     if (eo[row + 38 * 4] - eo[row + 33 * 4] < 190 * 0.9) throw new Error('the edge went soft: Kuwahara must keep it (step ' + (eo[row + 38 * 4] - eo[row + 33 * 4]) + ' of 190)');
     const src = function () { const r = N.noise(9); return N.frame(W, H, function (x, y) { return [r() * 255, r() * 255, r() * 255, y > 48 ? 0 : 255]; }); };
-    if (N.maxDiff(src(), N.px('oilpaint', N.inst('oilpaint', { detail: 1 }), W, H, src(), 0.5)) > 0) throw new Error('Detail 1 is not the input');
-    const s0 = src(), o = N.px('oilpaint', N.inst('oilpaint', { radius: 3, punch: 0 }), W, H, src(), 0.5);
+    if (N.maxDiff(src(), N.px('oilpaint', N.inst('oilpaint', { look: 0, detail: 1 }), W, H, src(), 0.5)) > 0) throw new Error('Detail 1 is not the input');
+    const s0 = src(), o = N.px('oilpaint', N.inst('oilpaint', { look: 0, radius: 3, punch: 0 }), W, H, src(), 0.5);
     if (!(N.variance(o, W, 8, 8, 64, 44) < N.variance(s0, W, 8, 8, 64, 44) * 0.35)) throw new Error('a noisy patch kept most of its variance: it is not painting');
     for (let i = 3; i < s0.length; i += 4) { if (s0[i] === 0 && (s0[i - 1] !== o[i - 1] || s0[i - 2] !== o[i - 2] || s0[i - 3] !== o[i - 3])) throw new Error('a transparent pixel was recoloured at ' + (i - 3) / 4); if (s0[i] !== o[i]) throw new Error('alpha changed'); }
+  });
+  /* #1246 U7, his words (10 Nov): "the oil paint effect u cant even tell the difference". A photo-like frame (soft gradients, grain, a hill)
+     through the kernel at a NEW instance's own values against the old 3 px daubs; then noisy diagonal stripes, which the Strokes look must
+     follow: smooth ALONG them, keep the contrast ACROSS them; then plain grey, where Bristles alone leaves marks and moves no colour. A saved
+     Oil Paint carries no Look: its picture is pinned by its checksum, taken from the kernel as it stood on v18.82. CONTROL: Detail 1 is the
+     input. Red before this: the brush stops at 8, there is no Look, and a new one is the old 3 px daubs. */
+  test('1246 U7 Oil Paint can be seen: a new one changes a photo-like frame at least twice as much as the old 3 px daubs, its strokes smooth along noisy diagonal stripes and keep their contrast across them, Bristles marks flat paint and moves no colour, and one saved without a Look draws its old picture byte for byte (CONTROL: Detail 1 is the input)', { item: '1246', budgetMs: 30000 }, function () {
+    const W = 240, H = 180, N = E1, bad = [];
+    const sum = d => { let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
+    const photo = () => { const r = N.noise(21); return N.frame(W, H, (x, y) => { const g = (r() - 0.5) * 12, b = y < 70 ? [120 + y, 160 + y * 0.5, 220] : (y - 70) > 20 * ((x % 80) / 40 - 1) ? [60 + (x % 40), 110, 50] : [150, 130, 90]; return [b[0] + g, b[1] + g, b[2] + g]; }); };
+    if (N.maxDiff(photo(), N.px('oilpaint', N.inst('oilpaint', { detail: 1 }), W, H, photo(), 0.5)) > 0) throw new Error('CONTROL: Detail 1 is not the input');
+    const change = (a, b) => { let s = 0; for (let i = 0; i < a.length; i += 4) s += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]); return s / (a.length / 4 * 3); };
+    const p0 = photo(), old = N.px('oilpaint', { radius: 3, detail: 0, punch: 0.3 }, W, H, photo(), 0.5);
+    const mOld = change(p0, N.px('oilpaint', { radius: 3, detail: 0, punch: 0 }, W, H, photo(), 0.5)), mNow = change(p0, N.px('oilpaint', N.inst('oilpaint', { punch: 0 }), W, H, photo(), 0.5));   // the paint alone: Richer colour is the same in both
+    if (!(mNow >= mOld * 2)) bad.push('a new one changes the frame by ' + mNow.toFixed(1) + ' levels on average, the old 3 px daubs by ' + mOld.toFixed(1) + ': want at least twice as much');
+    if (sum(old) !== 2123865481) bad.push('one saved without a Look no longer draws its old picture (checksum ' + sum(old) + ')');
+    // stripes at 45 degrees, 16 px apart, under grain: a step along a stripe is (x + 1, y - 1)
+    const stripes = () => { const r = N.noise(33); return N.frame(W, H, (x, y) => { const v = (((x + y) >> 3) % 2 ? 200 : 60) + (r() - 0.5) * 50; return [v, v, v]; }); };
+    const along = d => { let s = 0, n = 0; for (let y = 20; y < H - 20; y++) for (let x = 20; x < W - 20; x++) { s += Math.abs(d[(y * W + x) * 4] - d[((y - 1) * W + x + 1) * 4]); n++; } return s / n; };
+    const across = d => { let hi = 0, lo = 0, nh = 0, nl = 0; for (let y = 20; y < H - 20; y++) for (let x = 20; x < W - 20; x++) { const m = (x + y) % 16, v = d[(y * W + x) * 4]; if (m === 4) { lo += v; nl++; } if (m === 12) { hi += v; nh++; } } return Math.abs(hi / nh - lo / nl); };
+    const s0 = stripes(), sk = N.px('oilpaint', N.inst('oilpaint', { radius: 6, punch: 0, bristle: 0 }), W, H, stripes(), 0.5), dk = N.px('oilpaint', N.inst('oilpaint', { radius: 6, punch: 0, look: 0 }), W, H, stripes(), 0.5);
+    if (!(along(sk) < along(s0) * 0.2)) bad.push('Strokes left ' + Math.round(along(sk) / along(s0) * 100) + '% of the grain along the stripes, want under 20% (it does not follow them)');
+    if (!(along(sk) < along(dk) * 0.8)) bad.push('Strokes smoothed along the stripes no more than Daubs did (' + along(sk).toFixed(1) + ' against ' + along(dk).toFixed(1) + ')');
+    if (!(across(sk) >= across(dk) * 0.95 && across(sk) >= across(s0) * 0.5)) bad.push('Strokes kept ' + Math.round(across(sk) / across(s0) * 100) + '% of the stripes’ contrast across them, Daubs ' + Math.round(across(dk) / across(s0) * 100) + '%: want no less (it smeared across, not along)');
+    // flat grey: bristles and nothing else
+    const grey = () => N.frame(W, H, () => [128, 128, 128]), mean = d => { let s = 0; for (let i = 0; i < d.length; i += 4) s += d[i]; return s / (d.length / 4); };
+    const b0 = N.px('oilpaint', N.inst('oilpaint', { bristle: 0 }), W, H, grey(), 0.5), b4 = N.px('oilpaint', N.inst('oilpaint'), W, H, grey(), 0.5);
+    if (N.maxDiff(grey(), b0) > 1) bad.push('at Bristles 0 % flat grey moves by ' + N.maxDiff(grey(), b0) + ' levels');
+    const v4 = N.variance(b4, W, 0, 0, W, H);
+    if (!(v4 > 20 && v4 < 300)) bad.push('a new one leaves marks of variance ' + v4.toFixed(1) + ' in flat grey, want 20 to 300 (nothing to see, or no paint left)');
+    if (Math.abs(mean(b4) - 128) > 1.5) bad.push('Bristles moves flat grey 128 to ' + mean(b4).toFixed(1) + ' on average: it must mark the paint, not change its colour');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  test('1246 U7 Oil Paint Strokes is drawn the same on a half-size plate as the full picture shown small, takes nothing from a clear pixel and never moves alpha', { item: '1246', budgetMs: 30000 }, function () {
+    const W = 240, H = 180, N = E1, bad = [];
+    const pic = (w, h) => N.frame(w, h, (x, y) => { const u = x / w, v = y / h, hill = v > 0.55 - 0.2 * u; return hill ? [60 + 60 * u, 110, 50] : [120 + 80 * v, 160, 220 - 60 * u]; });
+    const P = N.inst('oilpaint'); if (P.look !== 1) throw new Error('a new Oil Paint does not start on Strokes (its Look is ' + P.look + ')');
+    const full = N.px('oilpaint', P, W, H, pic(W, H), 0.5), half = N.px('oilpaint', Object.assign({}, P, { radius: P.radius / 2 }), W / 2, H / 2, pic(W / 2, H / 2), 0.5);
+    let s = 0, n = 0; for (let y = 0; y < H / 2; y++) for (let x = 0; x < W / 2; x++) for (let c = 0; c < 3; c++) { const i = (y * 2 * W + x * 2) * 4 + c; s += Math.abs((full[i] + full[i + 4] + full[i + W * 4] + full[i + W * 4 + 4]) / 4 - half[(y * W / 2 + x) * 4 + c]); n++; }
+    if (!(s / n < 5)) bad.push('the half-size plate is ' + (s / n).toFixed(1) + ' levels away from the full picture shown small, want under 5');
+    const cut = () => N.frame(W, H, (x, y) => x < 90 ? [255, 0, 255, 0] : [90, 140, 70, x < 98 ? (x - 89) * 28 : 255]), c0 = cut(), c1 = N.px('oilpaint', N.inst('oilpaint', { bristle: 0, punch: 0 }), W, H, cut(), 0.5);
+    let moved = 0, took = 0; for (let i = 0; i < c0.length; i += 4) { if (c0[i + 3] !== c1[i + 3] || (c0[i + 3] === 0 && (c0[i] !== c1[i] || c0[i + 1] !== c1[i + 1] || c0[i + 2] !== c1[i + 2]))) moved++; else if (c0[i + 3] > 0 && Math.max(Math.abs(c1[i] - 90), Math.abs(c1[i + 1] - 140), Math.abs(c1[i + 2] - 70)) > 2) took++; }
+    if (moved) bad.push(moved + ' clear pixels or alphas were moved'); if (took) bad.push(took + ' pixels of a green cut-out took colour from the clear magenta beside it');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  /* #1246 U8, his words (10 Nov): "soften skin u cant even tell what it does". A drawn patch of skin: blotches about 45 px wide (9 levels
+     each way), pore grain, an "eye" (a dark disc 16 px in radius) and a "lash" (a dark line 2 px wide). At a NEW instance's own values the
+     blotches must go and the eye and the lash stay; and the skin right beside the eye must be as smooth as the skin far from it: a first
+     rebuild (10 Nov, never shipped) left a ring of untouched skin round every eye. A saved Soften Skin carries no Look and is pinned by its
+     checksum, taken from the kernel as it stood on v18.82. CONTROL: Amount 0 is the input. */
+  const skin1246 = (W, H, k) => { const r = E1.noise(5); return E1.frame(W, H, (x, y) => { const X = x * k, Y = y * k, w = 9 * Math.sin(X / 7) * Math.sin(Y / 7.5), g = (r() - 0.5) * 12; if (Math.hypot(X - 60, Y - 75) < 16) return [44, 34, 32]; if (X >= 120 && X < 122 && Y > 35 && Y < 115) return [60, 42, 36]; return [205 + w + g, 150 + w + g, 120 + w + g]; }); };
+  const skinRead1246 = d => {
+    const W = 240, H = 150, at = (x, y) => d[(y * W + x) * 4 + 1], out = {};
+    let s = 0, q = 0; for (let y = 5; y < 145; y++) for (let x = 140; x < 235; x++) { const w = Math.sin(x / 7) * Math.sin(y / 7.5); s += at(x, y) * w; q += w * w; } out.blotch = s / q;   // how much of the 9-level pattern is left, in levels
+    const ring = (a, b) => { let v = 0, n = 0; for (let y = 1; y < H; y++) for (let x = 1; x < W; x++) { const h = Math.hypot(x - 60, y - 75); if (h >= a && h < b && Math.hypot(x - 61, y - 75) >= a) { v += Math.abs(at(x, y) - at(x - 1, y)); n++; } } return n ? v / n : 0; };
+    out.near = ring(20, 26); let f = 0, n = 0; for (let y = 5; y < 145; y++) for (let x = 180; x < 235; x++) { f += Math.abs(at(x, y) - at(x - 1, y)); n++; } out.far = f / n;   // the grain left right beside the eye, and far from it
+    const mean = (x0, x1, y0, y1) => { let m = 0, k = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { m += at(x, y); k++; } return m / k; };
+    out.eye = mean(34, 40, 70, 80) - mean(54, 66, 69, 81); out.lash = mean(108, 114, 50, 100) - mean(120, 122, 50, 100);
+    return out;
+  };
+  test('1246 U8 Soften Skin can be seen: a new one takes out over half of the blotches in skin where the old one left most of them, keeps an eye and a lash at full contrast, leaves no ring of rough skin round the eye, and one saved without a Look draws its old picture byte for byte (CONTROL: Amount 0 is the input)', { item: '1246', budgetMs: 30000 }, function () {
+    const W = 240, H = 150, N = E1, bad = [], pic = () => skin1246(W, H, 1), pc = (a, b) => Math.round(a / b * 100) + '%';
+    const sum = d => { let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
+    if (N.maxDiff(pic(), N.px('softskin', N.inst('softskin', { amount: 0 }), W, H, pic(), 0.5)) > 0) throw new Error('CONTROL: Amount 0 is not the input');
+    const saved = N.px('softskin', { amount: 0.85, radius: 10, keep: 50, only: 0 }, W, H, pic(), 0.5), now = N.px('softskin', N.inst('softskin'), W, H, pic(), 0.5), a = skinRead1246(pic()), o = skinRead1246(saved), b = skinRead1246(now);
+    if (!(a.blotch > 8 && a.eye > 100 && a.lash > 90 && a.far > 2)) throw new Error('CONTROL: the drawn skin does not hold what is measured: ' + JSON.stringify(a));
+    if (!(b.blotch < a.blotch * 0.5)) bad.push('a new one leaves ' + pc(b.blotch, a.blotch) + ' of the blotches (the old one ' + pc(o.blotch, a.blotch) + '), want under half');
+    if (!(b.eye > a.eye * 0.9)) bad.push('the eye keeps ' + pc(b.eye, a.eye) + ' of its contrast, want 90%'); if (!(b.lash > a.lash * 0.9)) bad.push('the lash keeps ' + pc(b.lash, a.lash) + ' of its contrast, want 90%');
+    if (!(b.far < a.far * 0.7)) bad.push('the pore grain keeps ' + pc(b.far, a.far) + ', want under 70%'); if (!(b.near < b.far * 1.5)) bad.push('the skin right beside the eye is ' + (b.near / b.far).toFixed(1) + ' times as rough as the skin far from it, want under 1.5: a ring round the eye');
+    if (sum(saved) !== 2250062972) bad.push('one saved without a Look no longer draws its old picture (checksum ' + sum(saved) + ')');
+    const h0 = N.px('softskin', N.inst('softskin', { keep: 100 }), W, H, pic(), 0.5), h1 = skinRead1246(h0); if (!(h1.blotch > b.blotch * 1.3 && h1.far > b.far * 1.3)) bad.push('Keep detail 100 % keeps no more than 50 % does (blotches ' + h1.blotch.toFixed(1) + ' against ' + b.blotch.toFixed(1) + ', grain ' + h1.far.toFixed(1) + ' against ' + b.far.toFixed(1) + ')');
+    const q = pic(), P = N.inst('softskin'), half = N.px('softskin', Object.assign({}, P, { radius: P.radius / 2 }), W / 2, H / 2, E1.frame(W / 2, H / 2, (x, y) => { const i = (y * 2 * W + x * 2) * 4; return [0, 1, 2].map(c => (q[i + c] + q[i + 4 + c] + q[i + W * 4 + c] + q[i + W * 4 + 4 + c]) / 4); }), 0.5);
+    let s = 0, n = 0; for (let y = 0; y < H / 2; y++) for (let x = 0; x < W / 2; x++) for (let c = 0; c < 3; c++) { const i = (y * 2 * W + x * 2) * 4 + c; s += Math.abs((now[i] + now[i + 4] + now[i + W * 4] + now[i + W * 4 + 4]) / 4 - half[(y * W / 2 + x) * 4 + c]); n++; }
+    if (!(s / n < 2)) bad.push('the half-size plate is ' + (s / n).toFixed(2) + ' levels away from the full picture shown small, want under 2');
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  test('1246 U8 Soften Skin’s other controls work on its Smooth look: Skin tones leaves a blue patch exactly as it was, Show selection is white on skin and dark on the rim of an eye, Brighten lifts the skin by that share and hardly the rim, and a cut-out takes nothing from the clear pixels round it', { item: '1246', budgetMs: 30000 }, function () {
+    const W = 240, H = 150, N = E1, bad = [], run = o => N.px('softskin', N.inst('softskin', o), W, H, skin1246(W, H, 1), 0.5), at = (d, x, y, c) => d[(y * W + x) * 4 + (c || 0)];
+    if (N.inst('softskin').look !== 1) throw new Error('a new Soften Skin does not start on Smooth (its Look is ' + N.inst('softskin').look + ')');
+    const mean = (d, x0, x1, y0, y1, c) => { let s = 0, n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { s += at(d, x, y, c); n++; } return s / n; };
+    const rim = d => { let s = 0, n = 0; for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const h = Math.hypot(x - 60, y - 75); if (h >= 15.2 && h < 16.8) { s += at(d, x, y, 1); n++; } } return s / n; };
+    const view = run({ view: 1 }), plain = run({}), lit = run({ brighten: 100 }), vs = mean(view, 180, 230, 10, 140), vr = rim(view);
+    if (!(vs > 190 && vs <= 217.5)) bad.push('Show selection reads ' + vs.toFixed(0) + ' on skin, want 190 to 217 (Amount 85 %)'); if (!(vr < vs * 0.45)) bad.push('Show selection reads ' + vr.toFixed(0) + ' on the rim of the eye against ' + vs.toFixed(0) + ' on skin: the rim is not left out');
+    const up = mean(lit, 180, 230, 10, 140, 1) - mean(plain, 180, 230, 10, 140, 1), want = (255 - mean(plain, 180, 230, 10, 140, 1)) * 0.5 * vs / 255, ur = rim(lit) - rim(plain), wr = (255 - rim(plain)) * 0.5 * 0.85;
+    if (Math.abs(up - want) > 3) bad.push('Brighten 100 % lifts the skin by ' + up.toFixed(1) + ' levels, want ' + want.toFixed(1) + ' (half the way to white, by the share that is softened)'); if (!(ur < wr * 0.5)) bad.push('Brighten lifts the rim of the eye by ' + ur.toFixed(1) + ' levels, want under half of ' + wr.toFixed(1));
+    const two = () => { const r = N.noise(9); return N.frame(W, H, x => { const g = (r() - 0.5) * 14; return x < 120 ? [205 + g, 150 + g, 120 + g] : [40 + g, 80 + g, 200 + g]; }); }, t0 = two(), t1 = N.px('softskin', N.inst('softskin', { only: 1 }), W, H, two(), 0.5);
+    let blue = 0; for (let y = 0; y < H; y++) for (let x = 126; x < W; x++) for (let c = 0; c < 3; c++) if (at(t0, x, y, c) !== at(t1, x, y, c)) blue++;
+    if (blue) bad.push('under Skin tones ' + blue + ' values of the blue patch moved'); if (!(N.variance(t1, W, 10, 10, 110, 140) < N.variance(t0, W, 10, 10, 110, 140) * 0.6)) bad.push('under Skin tones the skin patch was not softened');
+    const cut = () => N.frame(W, H, (x, y) => x < 90 ? [255, 0, 255, 0] : [205, 150, 120, x < 98 ? (x - 89) * 28 : 255]), c0 = cut(), c1 = N.px('softskin', N.inst('softskin', { amount: 1 }), W, H, cut(), 0.5);
+    let moved = 0, took = 0; for (let i = 0; i < c0.length; i += 4) { const m = Math.max(Math.abs(c0[i] - c1[i]), Math.abs(c0[i + 1] - c1[i + 1]), Math.abs(c0[i + 2] - c1[i + 2])); if (c0[i + 3] !== c1[i + 3] || (c0[i + 3] === 0 && m)) moved++; else if (m > 1) took++; }
+    if (moved) bad.push(moved + ' clear pixels or alphas were moved'); if (took) bad.push(took + ' pixels of a cut-out took colour from the clear magenta beside it');
+    if (bad.length) throw new Error(bad.join(' · '));
   });
   /* #1246 U1, his words (9 Nov): "the blinds is just like a bunch of black lines. Either fix the blinds effect and make it better so it
      actually can look like that". Look Solid slats: the closed part of each slat is painted (the slat colour, shaded), the layer shows
@@ -178507,7 +178602,8 @@
   const _O10_OFF = {
     thermal: [{ blend: 4 }, { cycle: 1 }], pagecurl: [{ back: 1, color: '#3080c0' }, { back: 2 }], bleachbypass: [{ skin: 100 }, { color: '#4080c0' }],
     colorize: [{ sat: 30 }, { light: 40 }], softskin: [{ brighten: 100 }, { view: 1 }], splittone: [{ blending: 20 }], tiles: [{ axis: 1 }, { fade: 60 }] };
-  const _o10P = (type, over) => Object.assign({}, FM.fxRegistry.makeInstance(type).params, over || {});
+  // Soften Skin here is the Subtle look at 10 px, which is what these tests work out by hand and what a saved one draws (#1246 U8 gave a new one another look)
+  const _o10P = (type, over) => Object.assign({}, FM.fxRegistry.makeInstance(type).params, type === 'softskin' ? { look: 0, radius: 10 } : {}, over || {});
   const _o10Del = (p, keys) => { const q = Object.assign({}, p); keys.forEach(k => { delete q[k]; }); return q; };
   // the pixel kernel straight, with exactly these params (ps 1 unless given; no layer, so the project clock)
   const _o10PX = (type, params, W, H, d, t, ps) => {
@@ -190117,6 +190213,260 @@
       if (ownClick) Object.defineProperty(HTMLAnchorElement.prototype, 'click', ownClick);
       else delete HTMLAnchorElement.prototype.click;
       await q915aCleanup(made, orig, wasHome, [], [], []);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1095: THE EFFECTS' SCRATCH CANVASES WERE KEPT FOR THE LIFE OF THE PAGE ══════════════════════════════════════════════════════
+     What was wrong. An effect draws through a pair of canvases the size of the plate, one pair for each effect of the stack, and nothing
+     ever gave them back: picking through the effects sheet, which previews its picks on top of each other, left 97 of them at 1080 × 1920
+     (792 MB) after the sheet was closed, and an export left its own export-sized ones. Now they go back soon after the sheet closes,
+     when the app is put away (a hidden page), and as an export ends.
+     HOW IT IS SEEN. An effect compares its plate's size first and sets it only when it differs, so a plate that was kept gets no size the
+     next time the same frame is drawn and one that was given back does. sized1095 counts the sizes set while a frame is drawn. The frame
+     is a 322 × 486 scene of this test's own (a size nothing else here draws at) with twelve Wiggles on one shape: twelve pairs. The scene
+     is never FM.scene, so the app's own preview cannot fill or resize them in between.
+     AND THEIR PIXELS GO (19 Dec, v18.88's mutation pass: a pool that is only emptied also makes the stack size its plates again, while
+     the canvases it dropped keep every pixel). The canvases each new frame sizes are kept in a set, and after the next giving back they
+     must hold next to nothing: two frames' worth at most, room for a cache that is not a scratch plate. A graded picture stands beside
+     the stack: Lift / Gamma / Gain draws through the compositor's one grade plate, which remembers the picture it holds, so that memory
+     has to go with the plate, or the next frame draws an empty plate and the picture changes.
+     FAILS BEFORE THE FIX: after the sheet, after the app was put away and after the export the twelve pairs are all still there.
+     CONTROLS, which hold on the fixed tree: the same frame drawn twice running sets next to no size (so the count is of plates given back,
+     not of canvases an effect makes every frame); putting the app away while an export runs takes nothing; and the picture is the same,
+     byte for byte, each time its plates were made again. */
+  function sized1095(fn, seen) {
+    const P = HTMLCanvasElement.prototype, d = Object.getOwnPropertyDescriptor(P, 'width');
+    let n = 0;
+    Object.defineProperty(P, 'width', { configurable: true, enumerable: d.enumerable, get: d.get, set: function (v) { n++; if (seen) seen.add(this); d.set.call(this, v); } });
+    try { fn(); } finally { Object.defineProperty(P, 'width', d); }
+    return n;
+  }
+  test('1095 The effects give their scratch canvases back: soon after the effects sheet closes, when the app is put away and when an export ends, a stack of twelve effects has to make its plates again, and it draws the same picture (CONTROLS: the frame drawn twice running keeps them; nothing is taken while an export runs)', { item: '1095' }, async function () {
+    if (!FM.exporter || typeof FM.exporter.runFrames !== 'function' || !FM.fxBrowser || typeof FM.fxBrowser.open !== 'function') throw new Error('setup: the PNG-frames exporter or the effects sheet is missing');
+    const bad = [], made = [], W = 322, H = 486; let G = null;
+    const wasHome = FM.home.isOpen(), orig = FM.projects.currentId(), realRender = FM.renderScene, wasExp = FM._exporting;
+    const ownURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL'), ownClick = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'click');
+    const away = function () {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: function () { return true; } });
+      try { document.dispatchEvent(new Event('visibilitychange')); } finally { delete document.hidden; }
+    };
+    try {
+      if (wasHome) FM.home.close();
+      const X = await FM.projects.create({ name: '1095 plates', width: W, height: H });
+      if (!X) throw new Error('setup: could not make the test’s project');
+      made.push(X);
+      FM.scene.project.duration = 2;
+      const plain = FM.makeLayer('shape', { name: '1095 plain', shape: 'rect', x: 160, y: 240, shapeW: 120, shapeH: 120, fill: '#33aa66', start: 0, duration: 2 });
+      FM.scene.layers.push(plain);
+      const L = FM.makeLayer('shape', { name: '1095 stack', shape: 'rect', x: 160, y: 240, shapeW: 150, shapeH: 90, fill: '#cc5533', start: 0, duration: 2 });
+      L.start = 0; L.duration = 2;
+      /* Round Corners, not Wiggle (17 Dec): each canvas effect draws the layer through plates of its own depth, and a dozen MOVING
+         effects in one stack use those plates at two sizes in every frame (the padded one and the frame's), so they are made again in
+         every frame: measured on a second identical draw, 54 widths set for twelve Wiggles, 0 for one to three, 0 for twelve Round
+         Corners (#1390). A plate given back could not be told from that churn, and the CONTROL below said so. Round Corners goes
+         through the same canvas-effect plates, at one size. */
+      L.effects = []; for (let i = 0; i < 12; i++) L.effects.push({ type: 'roundcorners', enabled: true, params: _o4P('roundcorners') });
+      const tex = offscreen(64, 48), tg = tex.getContext('2d');
+      tg.fillStyle = '#7a5c3e'; tg.fillRect(0, 0, 64, 48); tg.fillStyle = '#e0c090'; tg.fillRect(16, 12, 32, 24);
+      G = FM.makeLayer('image', { name: '1095 graded', x: 60, y: 60, start: 0, duration: 2 });
+      G.start = 0; G.duration = 2; G.colorGrade = { lift: 0.08, gamma: 1.2, gain: 0.9 };
+      FM.media.set(G.id, { kind: 'image', el: tex, width: 64, height: 48, duration: 0 });
+      const sc = { project: { width: W, height: H, fps: 30, duration: 2, background: '#102030' }, layers: [G, L], selectedId: null, selectedIds: [] };
+      const cv = offscreen(W, H), ctx = cv.getContext('2d', { willReadFrequently: true });
+      let shot = null;
+      const draw = function () { realRender.call(FM, ctx, sc, 0.5); };
+      const look = function () { const d = ctx.getImageData(0, 0, W, H).data; let h = 2166136261; for (let i = 0; i < d.length; i++) h = Math.imul(h ^ d[i], 16777619); return h >>> 0; };
+      let plates = new Set();
+      sized1095(draw, plates); shot = look();
+      const again = sized1095(draw);
+      if (again > 4) throw new Error('CONTROL: the same frame drawn twice running set ' + again + ' canvas sizes, so a plate given back cannot be told from one an effect makes every frame');
+      const want = function (n, when) {
+        if (n - again < 20) bad.push('after ' + when + ' the stack of twelve had to size only ' + (n - again) + ' canvases again of its 24: the rest were still held');
+        const s = look(); if (s !== shot) bad.push('after ' + when + ' the stack drew another picture (' + s + ', not ' + shot + ')');
+      };
+      const gone = function (when) {
+        let px = 0; plates.forEach(function (c) { px += (c.width || 0) * (c.height || 0); });
+        if (!plates.size) bad.push('CONTROL: the frame before ' + when + ' sized no canvas, so nothing could be seen given back');
+        if (px > 2 * W * H) bad.push('after ' + when + ' the ' + plates.size + ' canvases the frame before had sized still hold ' + px + ' px: let go of, not given back');
+      };
+      const redraw = function () { const seen = new Set(), n = sized1095(draw, seen); plates = seen; return n; };
+
+      /* (1) the effects sheet opens on the plain shape and closes */
+      draw();
+      FM.fxBrowser.open(plain); await sleep(400); FM.fxBrowser.close();
+      for (let i = 0; i < 60; i++) { await sleep(100); if (typeof FM._scratchPixels === 'function' ? FM._scratchPixels() < W * H : i > 34) break; }
+      gone('the effects sheet closed'); want(redraw(), 'the effects sheet closed');
+
+      /* (2) the app is put away: first while an export runs, which must keep its plates, then at rest */
+      draw();
+      FM._exporting = true; try { away(); } finally { FM._exporting = wasExp; }
+      const kept = sized1095(draw);
+      if (kept - again > 4) bad.push('CONTROL: putting the app away while an export ran took ' + (kept - again) + ' of its plates');
+      away();
+      gone('the app was put away'); want(redraw(), 'the app was put away');
+
+      /* (3) an export of one frame, which draws the same stack at the same size */
+      Object.defineProperty(URL, 'createObjectURL', { configurable: true, writable: true, value: function () { return 'blob:1095'; } });
+      Object.defineProperty(HTMLAnchorElement.prototype, 'click', { configurable: true, writable: true, value: function () {} });
+      let drew = 0;
+      FM.renderScene = function (c, s, t) { if (!FM._exporting) return realRender.apply(this, arguments); drew++; return realRender.call(this, c, sc, 0.5); };
+      try { await FM.exporter.runFrames({ scale: 1, fps: 10, from: 0, to: 0.1, name: '1095', format: 'png', onProgress: function () {} }); } finally { FM.renderScene = realRender; }
+      if (!drew) throw new Error('CONTROL: the PNG-frames export drew nothing');
+      gone('an export ended'); want(redraw(), 'an export ended');
+    } finally {
+      FM.renderScene = realRender; FM._exporting = wasExp;
+      try { FM.fxBrowser.close(); } catch (e) {}
+      if (G) FM.media.remove(G.id);
+      Object.defineProperty(URL, 'createObjectURL', ownURL);
+      if (ownClick) Object.defineProperty(HTMLAnchorElement.prototype, 'click', ownClick); else delete HTMLAnchorElement.prototype.click;
+      await q915aCleanup(made, orig, wasHome, [], [], []);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1089: THE SOUND AN EXPORT DECODED STAYED FOR THE REST OF THE SESSION ════════════════════════════════════════════════════════
+     What was wrong. Every file is decoded whole for the mix (384 KB a second), and the decoded copy stayed on its record: 92 MB for a song
+     of four minutes, through the whole drawing of the video and after it. Now what the mix decoded for itself goes back once the mix is
+     made, all but about a minute of it.
+     Three sounds in a mix of one second: a song of 70 s (27 MB) and a clip of 1 s, which the mix decodes, and a second song of 70 s the
+     app had decoded before. FM.decodeAudio is stood in for; everything else is the app's own.
+     FAILS BEFORE THE FIX: the first song still holds its 27 MB.
+     CONTROLS, which hold on the fixed tree: the mix is not silent; the short clip keeps its sound; the song decoded before keeps the very
+     buffer it had; the song let go says undefined and not null (null is a file with no sound track, which no later mix would try again);
+     and a second mix decodes it once more and comes out the same.
+     ON A DEVICE AT 48 kHz (19 Dec, v18.88's mutation pass): where the device runs at the mix's own rate, the export decodes into the
+     record's own slot, m.audioBuffer, as it always did, and not into the mix's copy; the mix is made a third time with the device's rate
+     said to be 48 kHz, and the song must let that copy go too, while the clip of 1 s keeps its own. */
+  test('1089 A long sound an export decoded for itself is let go once the mix is made, on a device at 48 kHz too, and the next export decodes it again and mixes the same (CONTROLS: a short clip’s and one the app had decoded before are kept; the mix is not silent)', { item: '1089' }, async function () {
+    if (!FM.exporter || !FM.exporter.buildAudioMix) throw new Error('setup: FM.exporter.buildAudioMix is not reachable');
+    const _isoK = isoKeep(), layers0 = FM.scene.layers.slice(), realDecode = FM.decodeAudio, realRate = FM.deviceAudioRate, ids = [], bad = [];
+    const pcm = function (secs, rate) {
+      const b = new AudioBuffer({ length: Math.round(secs * rate), numberOfChannels: 2, sampleRate: rate });
+      for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch), n = Math.min(d.length, rate); for (let i = 0; i < n; i++) d[i] = 0.2 * Math.sin(i * 2 * Math.PI * (secs > 10 ? 220 : 330) / rate); }
+      return b;
+    };
+    const holds = function (m) { return [m.audioBuffer, m._mixAudio && m._mixAudio.buf].reduce(function (n, b) { return n + (b ? b.length * b.numberOfChannels * 4 : 0); }, 0); };
+    try {
+      const calls = {};
+      FM.decodeAudio = async function (file, o) { calls[file.name] = (calls[file.name] || 0) + 1; return pcm(file.name === '1089-short.wav' ? 1 : 70, (o && o.rate) || 48000); };
+      FM.scene.layers.length = 0;
+      const add = function (name, buf) {
+        const L = FM.makeLayer('video', { name: name, start: 0, duration: 1 });
+        L.start = 0; L.duration = 1;
+        FM.scene.layers.push(L); ids.push(L.id);
+        const m = { file: new File([new Uint8Array(64)], name, { type: 'audio/wav' }), el: null, duration: 1, kind: 'video' };
+        if (buf) m.audioBuffer = buf;
+        FM.media.set(L.id, m);
+        return FM.media.get(L.id);
+      };
+      const before = pcm(70, 48000);
+      const song = add('1089-song.wav'), clip = add('1089-short.wav'), had = add('1089-had.wav', before);
+      const sum = function (mix) { const b = (mix && mix.audioBuffer) || mix, d = b.getChannelData(0); let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i]; return s; };
+      const one = await FM.exporter.buildAudioMix(FM.scene, 0, 1);
+      if (!one || !(sum(one) > 1)) throw new Error('CONTROL: the mix is silent, so nothing was decoded for it');
+      if (calls['1089-song.wav'] !== 1) throw new Error('CONTROL: the song was decoded ' + calls['1089-song.wav'] + ' times for one mix');
+      if (holds(song)) bad.push('after the mix the 70 s song the export decoded still holds ' + (holds(song) / 1e6).toFixed(1) + ' MB of sound');
+      if (song.audioBuffer === null) bad.push('the song let go says it has no sound track (null), so no later export would try it');
+      if (!(holds(clip) > 0)) bad.push('CONTROL: the clip of 1 s lost its sound too, so every export decodes everything again');
+      if (had.audioBuffer !== before) bad.push('CONTROL: the song the app had decoded before the export lost the buffer it plays from');
+      const two = await FM.exporter.buildAudioMix(FM.scene, 0, 1);
+      if (!two || Math.abs(sum(two) - sum(one)) > 1e-3 * sum(one)) bad.push('the second mix is not the first one (' + (two ? sum(two).toFixed(3) : 'none') + ', not ' + sum(one).toFixed(3) + ')');
+      FM.deviceAudioRate = function () { return 48000; };
+      [song, clip].forEach(function (m) { m.audioBuffer = undefined; m._mixAudio = null; });
+      const three = await FM.exporter.buildAudioMix(FM.scene, 0, 1);
+      FM.deviceAudioRate = realRate;
+      if (!three || Math.abs(sum(three) - sum(one)) > 1e-3 * sum(one)) bad.push('on a device at 48 kHz the mix is not the same (' + (three ? sum(three).toFixed(3) : 'none') + ', not ' + sum(one).toFixed(3) + ')');
+      if (holds(song)) bad.push('on a device at 48 kHz the 70 s song still holds ' + (holds(song) / 1e6).toFixed(1) + ' MB of sound after the mix');
+      if (!(holds(clip) > 0)) bad.push('CONTROL: on a device at 48 kHz the clip of 1 s lost its sound too');
+      if (had.audioBuffer !== before) bad.push('CONTROL: on a device at 48 kHz the song decoded before lost its buffer');
+    } finally {
+      FM.decodeAudio = realDecode; FM.deviceAudioRate = realRate;
+      ids.forEach(function (id) { const m = FM.media.get(id); if (m) { m.audioBuffer = undefined; m._mixAudio = null; } });
+      FM.scene.layers.length = 0; layers0.forEach(function (l) { FM.scene.layers.push(l); });
+      isoKeepPut(_isoK);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* ═══ #1087: A BIG CLIP WENT INTO MEMORY WHOLE FOR THE SAKE OF ITS SOUND ══════════════════════════════════════════════════════════
+     What was wrong. FM.decodeAudio read the whole file into one buffer. A phone's 4K clip is 170 to 400 MB a minute, so an export of a
+     clip of a few minutes asked the phone for half a gigabyte before its first frame, and the tab was gone. Now the sound's own pieces
+     are read, by the places the file lists, and wrapped as a file of their own (FM.soundAlone).
+     The clip is a real one, made here: two seconds of pictures with a 440 Hz tone, then 17 MB of an empty box, so it is over the 16 MB
+     from which the sound is read by itself. Blob.arrayBuffer is watched for the most bytes read at once.
+     FAILS BEFORE THE FIX: all 17 MB are read in one go.
+     CONTROLS, which hold on the fixed tree: the sound that comes back is the whole file's own decode, sample for sample, and it is the
+     tone and not silence; a clip with no sound track is told apart without reading it all; and a file that is no MP4 answers null. */
+  function free1087(n) { const h = new Uint8Array(n); h[0] = n >>> 24; h[1] = n >>> 16; h[2] = n >>> 8; h[3] = n; h.set([102, 114, 101, 101], 4); return h; }   // an empty 'free' box of n bytes
+  test('1087 The sound of a big clip is read without its picture: of a 17 MB clip less than 1 MB is read at once, and what comes back is the whole file’s own sound, sample for sample (CONTROLS: the tone is there; a clip with no sound and a file that is no MP4 are told apart)', { item: '1087' }, async function () {
+    const clip = await hunt5aIndexedClipWithSound(60, 30);
+    const big = new File([clip, free1087(17e6)], '1087-big.mp4', { type: 'video/mp4' });
+    const whole = await new OfflineAudioContext(1, 48000, 48000).decodeAudioData(await clip.arrayBuffer());
+    const real = Blob.prototype.arrayBuffer, read = [];
+    let got = null, none = null, words = null;
+    Blob.prototype.arrayBuffer = function () { read.push(this.size); return real.call(this); };
+    try { got = await FM.decodeAudio(big, { rate: 48000 }); } finally { Blob.prototype.arrayBuffer = real; }
+    const most = Math.max.apply(null, read.concat(0)), bad = [];
+    if (most > 1e6) bad.push('for the sound of a 17 MB clip ' + (most / 1e6).toFixed(1) + ' MB were read into memory at once');
+    if (!got) bad.push('the big clip’s sound did not decode at all');
+    else {
+      const a = got.getChannelData(0), b = whole.getChannelData(0);
+      let off = 0, sum = 0;
+      for (let i = 0; i < Math.min(a.length, b.length); i++) { off = Math.max(off, Math.abs(a[i] - b[i])); sum += a[i] * a[i]; }
+      if (a.length !== b.length || off > 0) bad.push('the sound read by itself is not the whole file’s own: ' + a.length + ' samples for ' + b.length + ', up to ' + off.toFixed(5) + ' apart');
+      if (!(Math.sqrt(sum / a.length) > 0.05)) bad.push('CONTROL: the sound that came back is silent, so the two are alike for nothing');
+    }
+    if (FM.soundAlone) {
+      const mute = new File([await hunt2dIndexedClip(30, 30), free1087(17e6)], '1087-mute.mp4', { type: 'video/mp4' });
+      read.length = 0; Blob.prototype.arrayBuffer = function () { read.push(this.size); return real.call(this); };
+      try { none = await FM.decodeAudio(mute, { rate: 48000 }); words = await FM.soundAlone(new Blob(['no film at all, only words'])); } finally { Blob.prototype.arrayBuffer = real; }
+      if (none !== null) bad.push('CONTROL: a clip with no sound track came back with a sound');
+      if (Math.max.apply(null, read) > 1e6) bad.push('a clip with no sound track was read whole (' + (Math.max.apply(null, read) / 1e6).toFixed(1) + ' MB) to find that out');
+      if (words !== null) bad.push('CONTROL: a file that is no MP4 was taken for one');
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1087, the ceiling of 300 MB. Over it a clip had no waveform, the probe said nothing, and an export tried all the same. Now a clip whose
+     sound can be read by itself has all three whatever its size, and one whose cannot (here: a file of words) is named by an export on a
+     phone instead of read into it; a computer tries as it always did. The size is the file’s own word (File.size stood in for, 400 MB), so
+     nothing that large is made. FAILS BEFORE THE FIX: the clip of 400 MB has no waveform, and on a phone the file of words is read. */
+  test('1087 A clip over 300 MB has its waveform, its length and its sound in an export, and on a phone an export names the one whose sound it cannot read instead of trying (CONTROLS: a computer tries it as before; the mix holds the tone)', { item: '1087' }, async function () {
+    const _isoK = isoKeep(), layers0 = FM.scene.layers.slice(), realDecode = FM.decodeAudio, realMM = window.matchMedia, ids = [], bad = [];
+    const huge = function (f) { Object.defineProperty(f, 'size', { configurable: true, value: 400 * 1024 * 1024 }); return f; };
+    try {
+      const clip = huge(await hunt5aIndexedClipWithSound(60, 30)), words = huge(new File(['no film at all, only words'], '1087-words.mkv', { type: 'video/x-matroska' }));
+      const peaks = await FM.getWaveform({ file: clip });
+      if (!peaks || !peaks.length || !(Math.max.apply(null, peaks) > 0)) bad.push('a clip of 400 MB with a tone in it has no waveform');
+      const secs = await FM._audioDurationFromDecode(clip);   // the length a clip is given when the browser has none for it (19 Dec, v18.88's mutation pass)
+      if (!(secs > 1.5)) bad.push('a clip of 400 MB gets no length from its sound (' + secs + ')');
+      const tried = [];
+      FM.decodeAudio = function (f, o) { tried.push(f.name); return f === words ? Promise.resolve(null) : realDecode.call(FM, f, o); };
+      FM.scene.layers.length = 0;
+      [['1087 clip', clip], ['1087 words', words]].forEach(function (p) {
+        const L = FM.makeLayer('video', { name: p[0], start: 0, duration: 2 }); L.start = 0; L.duration = 2;
+        FM.scene.layers.push(L); ids.push(L.id);
+        FM.media.set(L.id, { file: p[1], el: null, duration: 2, kind: 'video' });
+      });
+      const mixOn = async function (fine) {
+        window.matchMedia = function (q) { return /pointer: fine/.test(q) ? { matches: fine, media: q, addEventListener: function () {}, removeEventListener: function () {}, addListener: function () {}, removeListener: function () {} } : realMM.call(window, q); };
+        ids.forEach(function (id) { const m = FM.media.get(id); m.audioBuffer = undefined; m._mixAudio = null; });
+        tried.length = 0; FM._lastAudioDrops = null;
+        try { const mix = await FM.exporter.buildAudioMix(FM.scene, 0, 2); return { mix: mix, tried: tried.slice(), drops: (FM._lastAudioDrops || []).join(' | ') }; } finally { window.matchMedia = realMM; }
+      };
+      const phone = await mixOn(false), pc = await mixOn(true);
+      const loud = function (r) { const b = r.mix && (r.mix.audioBuffer || r.mix); if (!b) return 0; const d = b.getChannelData(0); let s = 0; for (let i = 0; i < d.length; i++) s += d[i] * d[i]; return Math.sqrt(s / d.length); };
+      if (phone.tried.indexOf('1087-words.mkv') >= 0) bad.push('on a phone the export read a 400 MB file whole for a sound it cannot read by itself');
+      if (!/1087 words/.test(phone.drops) || !/too big/.test(phone.drops)) bad.push('on a phone the export does not say which clip’s sound was too big: ' + JSON.stringify(phone.drops));
+      if (/1087 clip/.test(phone.drops) || !(loud(phone) > 0.02)) bad.push('on a phone the clip of 400 MB lost its sound in the export (' + loud(phone).toFixed(3) + ', ' + JSON.stringify(phone.drops) + ')');
+      if (pc.tried.indexOf('1087-words.mkv') < 0) bad.push('CONTROL: a computer no longer tries the big file');
+      if (!(loud(pc) > 0.02)) bad.push('CONTROL: on a computer the mix is silent');
+    } finally {
+      FM.decodeAudio = realDecode; window.matchMedia = realMM;
+      ids.forEach(function (id) { const m = FM.media.get(id); if (m) { m.audioBuffer = undefined; m._mixAudio = null; } });
+      FM.scene.layers.length = 0; layers0.forEach(function (l) { FM.scene.layers.push(l); });
+      isoKeepPut(_isoK);
     }
     if (bad.length) throw new Error(bad.join(' · '));
   });

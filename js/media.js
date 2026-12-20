@@ -258,7 +258,7 @@ window.FM = window.FM || {};
   };
 
   FM._audioDurationFromDecode = async function (file) {
-    if (!file || file.size > WAVE_MAX_BYTES) return 0;
+    if (!file || await FM.soundTooBig(file, WAVE_RATE)) return 0;
     try {
       const ab = await FM.decodeAudio(file, { rate: WAVE_RATE });
       if (ab && isFinite(ab.duration) && ab.duration > 0) return ab.duration;
@@ -1062,13 +1062,18 @@ window.FM = window.FM || {};
     opts = opts || {};
     let ctx = null;
     try {
-      const buf = await file.arrayBuffer();
+      // #1087: out of a big video its sound alone is read, a few MB where the file is hundreds (FM.soundAlone, below)
+      const alone = file.size >= SOUND_ALONE_FROM ? await FM.soundAlone(file) : null;
+      if (!alone && file.size >= SOUND_ALONE_FROM && await FM.soundTrackInFile(file) === false) return null;   // a silent recording: nothing to read it all for
+      const buf = await (alone || file).arrayBuffer();
       const AC = window.AudioContext || window.webkitAudioContext;
       const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
       ctx = (opts.rate && OAC) ? new OAC(1, Math.ceil(opts.rate), opts.rate) : new AC();
       // No .slice() — that copy doubled the transient cost (the whole file a second time) to guard a
       // buffer nothing reads afterwards. decodeAudioData may detach `buf`; that is fine, it is local.
-      return await ctx.decodeAudioData(buf);
+      if (!alone) return await ctx.decodeAudioData(buf);
+      try { return await ctx.decodeAudioData(buf); }
+      catch (e) { if (file.size > WAVE_MAX_BYTES && !opts.whole) throw e; return await ctx.decodeAudioData(await file.arrayBuffer()); }   // the whole of it, as before, where that cannot take the tab down (opts.whole: an export on a computer, js/exporter.js)
     } catch (e) {
       return null;   // no decodable audio track (screen recordings etc.)
     } finally {
@@ -1108,53 +1113,138 @@ window.FM = window.FM || {};
    * definite false is ever used to stay quiet; anything else is left to report exactly as before.
    * Reads the box HEADERS with Blob.slice and then only the `moov` box itself — never the media data,
    * which is the whole size of the file — so a 500 MB time-lapse costs a few kilobytes to ask. */
+  const u32 = (b, o) => ((b[o] << 24) >>> 0) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3];
+  const tag = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
+  /* The `moov` of an MP4-family file: { b: its bytes, kids(from, to): the boxes directly inside, or null where they do not add up,
+     ftyp: where the file's first box says what it is }. null: not such a file, or not one this can read. */
+  async function moovOf(file) {
+    if (!file || typeof file.slice !== 'function' || !(file.size >= 16)) return null;
+    const isTag = s => /^[\x20-\x7e]{4}$/.test(s);                   // printable, as every top-level box type is
+    // the top-level boxes, header by header, until `moov`
+    let pos = 0, moov = null, ftyp = null, n = 0;
+    while (pos + 8 <= file.size && n++ < 64) {
+      const h = new Uint8Array(await file.slice(pos, pos + 16).arrayBuffer());
+      let size = u32(h, 0), head = 8;
+      const type = tag(h, 4);
+      if (!isTag(type)) return null;                                     // not an ISO box — not a file this reads
+      if (size === 1) { if (h.length < 16) return null; size = u32(h, 8) * 4294967296 + u32(h, 12); head = 16; }
+      else if (size === 0) size = file.size - pos;                       // "runs to the end of the file"
+      if (size < head || pos + size > file.size) return null;            // a torn or foreign header
+      if (type === 'ftyp') ftyp = { at: pos, end: pos + size };
+      if (type === 'moov') { moov = { at: pos + head, len: size - head }; break; }
+      pos += size;
+    }
+    if (!moov || moov.len > (64 << 20)) return null;                     // no track list, or an absurd one
+    const b = new Uint8Array(await file.slice(moov.at, moov.at + moov.len).arrayBuffer());
+    const kids = (s, e) => {                                             // the boxes directly inside [s, e)
+      const out = [];
+      for (let p = s; p + 8 <= e;) {
+        const sz = u32(b, p), ty = tag(b, p + 4);
+        if (sz < 8 || p + sz > e) return null;
+        out.push({ type: ty, at: p + 8, end: p + sz });
+        p += sz;
+      }
+      return out;
+    };
+    return { b: b, kids: kids, ftyp: ftyp };
+  }
+  const handlerOf = (M, trak) => {                                       // 'soun', 'vide', …; null: a track this cannot name
+    const mdia = (M.kids(trak.at, trak.end) || []).find(k => k.type === 'mdia');
+    const hdlr = mdia && (M.kids(mdia.at, mdia.end) || []).find(k => k.type === 'hdlr');
+    return hdlr && hdlr.end - hdlr.at >= 12 ? tag(M.b, hdlr.at + 8) : null;   // version/flags (4), pre_defined (4), handler_type
+  };
   FM.soundTrackInFile = async function (file) {
     try {
-      if (!file || typeof file.slice !== 'function' || !(file.size >= 16)) return null;
-      const u32 = (b, o) => ((b[o] << 24) >>> 0) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3];
-      const tag = (b, o) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3]);
-      const isTag = s => /^[\x20-\x7e]{4}$/.test(s);                 // printable, as every top-level box type is
-      // 1. the top-level boxes, header by header, until `moov`
-      let pos = 0, moov = null, n = 0;
-      while (pos + 8 <= file.size && n++ < 64) {
-        const h = new Uint8Array(await file.slice(pos, pos + 16).arrayBuffer());
-        let size = u32(h, 0), head = 8;
-        const type = tag(h, 4);
-        if (!isTag(type)) return null;                                   // not an ISO box — not a file this reads
-        if (size === 1) { if (h.length < 16) return null; size = u32(h, 8) * 4294967296 + u32(h, 12); head = 16; }
-        else if (size === 0) size = file.size - pos;                     // "runs to the end of the file"
-        if (size < head || pos + size > file.size) return null;          // a torn or foreign header
-        if (type === 'moov') { moov = { at: pos + head, len: size - head }; break; }
-        pos += size;
-      }
-      if (!moov || moov.len > (64 << 20)) return null;                   // no track list, or an absurd one
-      const b = new Uint8Array(await file.slice(moov.at, moov.at + moov.len).arrayBuffer());
-      // 2. each `trak` inside it, and the handler of its media
-      const kids = (s, e) => {                                           // the boxes directly inside [s, e)
-        const out = [];
-        for (let p = s; p + 8 <= e;) {
-          const sz = u32(b, p), ty = tag(b, p + 4);
-          if (sz < 8 || p + sz > e) return null;
-          out.push({ type: ty, at: p + 8, end: p + sz });
-          p += sz;
-        }
-        return out;
-      };
-      const top = kids(0, b.length);
+      const M = await moovOf(file), top = M && M.kids(0, M.b.length);
       if (!top) return null;
       const traks = top.filter(k => k.type === 'trak');
       if (!traks.length) return null;                                    // a compressed or empty moov — cannot say
-      let sound = false;
-      for (const t of traks) {
-        const mdia = (kids(t.at, t.end) || []).find(k => k.type === 'mdia');
-        const hdlr = mdia && (kids(mdia.at, mdia.end) || []).find(k => k.type === 'hdlr');
-        if (!hdlr || hdlr.end - hdlr.at < 12) return null;              // a track this cannot name — do not guess
-        if (tag(b, hdlr.at + 8) === 'soun') sound = true;               // version/flags (4), pre_defined (4), handler_type
-      }
-      return sound;
+      const what = traks.map(t => handlerOf(M, t));
+      if (what.includes(null)) return null;                              // do not guess
+      return what.includes('soun');
     } catch (e) {
       return null;
     }
+  };
+
+  /* ---- THE SOUND OF A BIG VIDEO, WITHOUT THE VIDEO ------------------------------------ (#1087) ----
+   * decodeAudioData takes the whole file in one buffer. A phone's 4K clip is 170 to 400 MB a minute, so a clip of two or three
+   * minutes asked a phone for half a gigabyte or more at once, at the very start of an export, and the tab was gone; over 300 MB it
+   * had no waveform either. Its sound is 2 MB a minute, and the file says where every piece of it lies.
+   * So the sound is put in a file of its own: the same boxes, with the sound's track alone in the `moov` and its table of places
+   * pointing at the pieces, which follow one after the other. Nothing is decoded or rewritten, and the track's own times, its edit
+   * list and the codec's lead-in come along, so it decodes to the very samples the whole file does.
+   * Answers a Blob, or null where the whole file must be read as before: not an MP4 or MOV, one written in fragments (the pieces are
+   * listed elsewhere), no sound, a track switched off, a table that does not add up, or a file that is mostly sound anyway. The Blob is
+   * made of slices of the file, so nothing is read until it is; .secs is how long the sound runs.
+   * Packed sound (AAC, ALAC, Opus, MP3…) lists the bytes of every packet; plain samples (a ProRes clip's) are counted one by one, and
+   * their size stands in the sound's description. */
+  const SOUND_ALONE_FROM = 16e6;   // bytes: a smaller file is read whole, as ever
+  const PLAIN_SOUND = ['lpcm', 'sowt', 'twos', 'in24', 'in32', 'fl32', 'raw '];
+  const _alone = new WeakMap();    // file → its answer, so asking twice reads the table once
+  FM.soundAlone = function (file) {
+    if (!file || typeof file !== 'object') return Promise.resolve(null);
+    if (!_alone.has(file)) _alone.set(file, soundAloneOf(file).catch(() => null));
+    return _alone.get(file);
+  };
+  async function soundAloneOf(file) {
+    const M = await moovOf(file), top = M && M.kids(0, M.b.length);
+    if (!top || top.some(k => k.type === 'mvex')) return null;
+    const b = M.b, one = (list, type) => (list || []).find(k => k.type === type), kidsOf = k => k ? M.kids(k.at, k.end) : null;
+    const on = t => { const h = one(kidsOf(t), 'tkhd'); return !!h && !!(b[h.at + 3] & 1); };   // a second sound an iPhone adds for headphones is switched off
+    const trak = top.filter(k => k.type === 'trak').find(t => handlerOf(M, t) === 'soun' && on(t));
+    const inTrak = kidsOf(trak), mdia = one(inTrak, 'mdia'), inMdia = kidsOf(mdia), minf = one(inMdia, 'minf');
+    const inMinf = kidsOf(minf), stbl = one(inMinf, 'stbl'), T = kidsOf(stbl);
+    const stsd = one(T, 'stsd'), stsc = one(T, 'stsc'), stsz = one(T, 'stsz'), stco = one(T, 'stco') || one(T, 'co64'), mdhd = one(inMdia, 'mdhd');
+    if (!stsd || !stsc || !stsz || !stco || !mdhd || one(T, 'saio')) return null;   // saio: protected, with more places of its own
+    // the size of a plain sample, from its description (versions 0, 1 and 2 of it)
+    const d = stsd.at + 8, codec = tag(b, d + 4), ver = (b[d + 16] << 8) | b[d + 17];
+    let each = u32(b, stsz.at + 4);
+    if (PLAIN_SOUND.includes(codec)) each = ver === 2 ? u32(b, d + 64) : ver === 1 ? u32(b, d + 44) : ((b[d + 24] << 8) | b[d + 25]) * ((b[d + 26] << 8) | b[d + 27]) / 8;
+    const packets = u32(b, stsz.at + 8), runs = u32(b, stsc.at + 4), chunks = u32(b, stco.at + 4), wide = stco.type === 'co64';
+    if (!packets || !runs || !chunks || (PLAIN_SOUND.includes(codec) && !(each >= 1))) return null;
+    if (stsc.at + 8 + runs * 12 > stsc.end || stco.at + 8 + chunks * (wide ? 8 : 4) > stco.end || (!each && stsz.at + 12 + packets * 4 > stsz.end)) return null;
+    // where each piece lies, and how long it is
+    const pieces = [], starts = [];
+    let packet = 0, run = 0, total = 0;
+    for (let c = 0; c < chunks; c++) {
+      while (run + 1 < runs && u32(b, stsc.at + 8 + (run + 1) * 12) <= c + 1) run++;
+      const n = u32(b, stsc.at + 8 + run * 12 + 4), o = stco.at + 8 + c * (wide ? 8 : 4), at = wide ? u32(b, o) * 4294967296 + u32(b, o + 4) : u32(b, o);
+      let len = 0;
+      if (packet + n > packets) return null;
+      if (each) len = n * each; else for (let i = 0; i < n; i++) len += u32(b, stsz.at + 12 + (packet + i) * 4);
+      packet += n;
+      if (!(len >= 0) || at + len > file.size) return null;
+      const last = pieces[pieces.length - 1];
+      if (last && last.end === at) last.end = at + len; else pieces.push({ at: at, end: at + len });
+      starts.push(total); total += len;
+    }
+    if (packet !== packets || total * 2 > file.size || total > 0xf0000000) return null;
+    // the boxes again, the sound's track alone among them
+    const be = n => [n >>> 24 & 255, n >>> 16 & 255, n >>> 8 & 255, n & 255], code = s => [0, 1, 2, 3].map(i => s.charCodeAt(i));
+    const join = parts => { const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0)); let o = 0; parts.forEach(p => { out.set(p, o); o += p.length; }); return out; };
+    const box = (type, parts) => { const body = join(parts); return join([be(body.length + 8), code(type), body]); };
+    const asIs = k => b.subarray(k.at - 8, k.end), swap = (list, type, made) => list.map(k => k.type === type ? made : asIs(k));
+    const ftyp = M.ftyp ? new Uint8Array(await file.slice(M.ftyp.at, M.ftyp.end).arrayBuffer()) : box('ftyp', [code('qt  '), be(0), code('qt  ')]);
+    const moovAt = from => {   // the places count from the file's start
+      const places = new Uint8Array(chunks * 4);
+      starts.forEach((s, c) => places.set(be(s + from), c * 4));
+      const table = box('stco', [be(0), be(chunks), places]);
+      const track = box('trak', swap(inTrak.filter(k => k.type !== 'tref'), 'mdia', box('mdia', swap(inMdia, 'minf', box('minf', swap(inMinf, 'stbl', box('stbl', swap(T, stco.type, table))))))));
+      return box('moov', top.filter(k => k.type !== 'trak' || k === trak).map(k => k === trak ? track : asIs(k)));
+    };
+    const moov = moovAt(ftyp.length + moovAt(0).length + 8);   // the same length whatever the numbers in it
+    const out = new Blob([ftyp, moov, new Uint8Array(be(total + 8).concat(code('mdat')))].concat(pieces.map(p => file.slice(p.at, p.end))), { type: 'audio/mp4' });
+    const v1 = b[mdhd.at] === 1, scale = u32(b, mdhd.at + (v1 ? 20 : 12)), span = v1 ? u32(b, mdhd.at + 24) * 4294967296 + u32(b, mdhd.at + 28) : u32(b, mdhd.at + 16);
+    out.secs = scale ? span / scale : 0;
+    return out;
+  }
+  /* Is this file's sound too much for this device to read? A file up to 300 MB never was, and still is not. Over that, only one whose sound
+     can be read by itself, and not for so long that the decoded sound alone fills the tab (500 MB: 21 minutes at 48 kHz, 2 hours at 8). */
+  FM.soundTooBig = async function (file, rate) {
+    if (!file || !(file.size > WAVE_MAX_BYTES)) return false;
+    const alone = await FM.soundAlone(file);
+    return !alone || alone.size > WAVE_MAX_BYTES || alone.secs * (rate || 48000) * 8 > 500e6;
   };
 
   /* Above this, decoding the audio track to draw a waveform is not worth the risk of losing the tab:
@@ -1199,7 +1289,6 @@ window.FM = window.FM || {};
       return known;
     }
     if (!rec || !rec.file) return null;                                    // nothing to look at — stays unknown
-    if (rec.file.size > WAVE_MAX_BYTES) return null;                       // same tab-safety ceiling as the waveform
     if (rec._audioProbe) return rec._audioProbe;                           // one decode per record, however many callers ask
     rec._audioProbe = (async () => {
       /* THE TRACK LIST FIRST (#202 H7). Opening Effects asks this (js/inspector.js probeAudioSide), and the decode below reads the
@@ -1209,6 +1298,7 @@ window.FM = window.FM || {};
          read (WebM, WAV, a torn header) is decoded, exactly as before. */
       const listed = FM.soundTrackInFile ? await FM.soundTrackInFile(rec.file) : null;
       if (listed === true || listed === false) { rec.hasAudioTrack = listed; return listed; }
+      if (await FM.soundTooBig(rec.file, PROBE_RATE)) return null;         // same tab-safety ceiling as the waveform
       const ab = await FM.decodeAudio(rec.file, { rate: PROBE_RATE });
       // Deliberately NOT cached as rec.audioBuffer: that slot means full-fidelity PCM to the exporter
       // and the audio-reactive tools, and an 8 kHz stand-in would silently degrade both.
@@ -1253,7 +1343,7 @@ window.FM = window.FM || {};
     if (rec._wfPending) return null;
     rec._wfPending = true;
     try {
-      if (rec.file && rec.file.size > WAVE_MAX_BYTES) { rec.waveform = []; rec._wfPending = false; return rec.waveform; }
+      if (rec.file && await FM.soundTooBig(rec.file, WAVE_RATE)) { rec.waveform = []; rec._wfPending = false; return rec.waveform; }
       // Deliberately NOT cached on rec.audioBuffer. That slot is full-fidelity PCM the exporter and the
       // audio-reactive effects want, and parking a half-gigabyte of it there for the whole session — to
       // draw 600 peaks, on import, for every clip — is what made long videos impossible to add on a

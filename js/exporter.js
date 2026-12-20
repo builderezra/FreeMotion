@@ -558,30 +558,56 @@ window.FM = window.FM || {};
    * resumed export, which mixes afresh (js/export-resume.js persists no audio).
    * THE PREVIEW IS LEFT ALONE. m.audioBuffer stays the device-rate decode that reversed playback, the visualiser and Audio ->
    * keyframes use in the live context, so the 48 kHz copy has its own slot, m._mixAudio, holding the rate and the file it
-   * was made from (a record's file can be relinked); media.js's release() drops it with the rest, and a second export reuses it.
+   * was made from (a record's file can be relinked); media.js's release() drops it with the rest, and a second export reuses it
+   * (unless it is long: letPcmGo, below).
    * MEMORY: off 48 kHz the export no longer decodes at the device rate at all (FM.deviceAudioRate says so up front), so a
    * clip only the export has decoded holds ONE full copy, as before (48/44.1 of the old size). Only a clip the preview has
    * decoded for itself holds two. AT 48 kHz NOTHING CHANGES: today's decode, into today's slot, and no second copy. */
-  async function mixAudioOf(m, rate, deviceRate) {
+  const FINE_POINTER = () => !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches;   // a computer (FM.previewFrameTotal's rule)
+  async function mixAudioOf(m, rate, deviceRate, ours) {
     const have = m.audioBuffer;
     if (have === null) return null;                                   // decoded before, and there is no sound track
     if (have && have.sampleRate === rate) return have;                // the device runs at the mix's rate: today's buffer
     const c = m._mixAudio;
     if (c && c.rate === rate && c.file === m.file) return c.buf || have || null;
+    const all = m.file.size > FM.media.WAVE_MAX_BYTES && FINE_POINTER() ? { whole: true } : null;   // #1087: a computer reads even a big file whole where its sound alone does not decode, as before
     if (have === undefined && deviceRate() === rate) {
-      m.audioBuffer = await FM.decodeAudio(m.file);                   // today's decode, exactly; a throw reaches the caller as before
+      m.audioBuffer = await (all ? FM.decodeAudio(m.file, all) : FM.decodeAudio(m.file));                   // today's decode, exactly; a throw reaches the caller as before
+      if (m.audioBuffer) ours.push({ m: m, buf: m.audioBuffer });
       if (!m.audioBuffer || m.audioBuffer.sampleRate === rate) return m.audioBuffer;
     }
     let buf = null;
-    try { buf = (await FM.decodeAudio(m.file, { rate: rate })) || null; }
+    try { buf = (await FM.decodeAudio(m.file, Object.assign({ rate: rate }, all))) || null; }
     catch (e) { if (!m.audioBuffer) throw e; buf = null; }            // with a device-rate decode in hand, fall back to it
     m._mixAudio = { rate: rate, file: m.file, buf: buf };
-    if (buf) return buf;
+    if (buf) { ours.push({ m: m, buf: buf }); return buf; }
     if (m.audioBuffer === undefined) m.audioBuffer = null;            // no sound track: remembered in the slot it always was
     return m.audioBuffer || null;
   }
 
-  async function buildAudioMix(scene, from, to, onStatus) {
+  /* #1089: THE SOUND AN EXPORT DECODED FOR ITSELF GOES BACK ONCE THE MIX IS MADE. The mix holds every sound by then, and the frames are
+   * still to come: the part of an export that needs the room most. Full-rate sound is 384 KB a second (stereo at 48 kHz), so a song of
+   * four minutes is 92 MB, and it stayed on its record for the rest of the session. Only what THIS mix decoded goes, so a clip the preview
+   * had decoded (a reversed clip it plays, a visualiser's song) keeps its sound, and the record is as it was before the export: undefined,
+   * not null, which means a file with no sound track. About a minute of sound in all is kept, the shortest first, so a second export of a
+   * few clips is as quick as before; a long song is decoded again. */
+  const PCM_KEPT = 24e6;   // bytes
+  function letPcmGo(ours) {
+    const size = r => r.buf.length * r.buf.numberOfChannels * 4;
+    let held = 0;
+    ours.slice().sort((a, b) => size(a) - size(b)).forEach(r => {
+      held += size(r);
+      if (held <= PCM_KEPT) return;
+      if (r.m.audioBuffer === r.buf) r.m.audioBuffer = undefined;
+      if (r.m._mixAudio && r.m._mixAudio.buf === r.buf) r.m._mixAudio = null;
+    });
+  }
+  /* THE MIXER STAYS ONE FUNCTION. Three tests read buildAudioMix's own source for the export's sound warnings (#215, #1293, #1294), and
+     splitting the body into a second function hid every warning from them (v18.88's first full run went red on all three). So the outer
+     call wraps itself: it starts the list of the sound this mix decodes for itself (`ours`, filled by mixAudioOf), runs the mix with it,
+     and lets that sound go however the mix ends. Callers never pass `ours`. */
+  async function buildAudioMix(scene, from, to, onStatus, ours) {
+    if (!Array.isArray(ours)) { ours = []; try { return await buildAudioMix(scene, from, to, onStatus, ours); } finally { letPcmGo(ours); } }
     const P = scene.project;
     const sampleRate = 48000, channels = 2;
     from = from || 0; to = (to == null) ? P.duration : to;
@@ -692,7 +718,11 @@ window.FM = window.FM || {};
        * through the same `dropped` list as every other reason a layer contributes nothing.
        * The decode is mixAudioOf's (queue 1172): today's on a 48 kHz device, one at the mix's own rate on any other. */
       let ab;
-      try { ab = await mixAudioOf(m, sampleRate, deviceRate); }
+      /* #1087: ON A PHONE A SOUND TOO BIG TO READ IS SAID, NOT TRIED. A file over 300 MB whose sound cannot be read by itself went into memory
+         whole, and the tab with it, at the very start of the export. A computer has the room, and tries as before. */
+      const tooBig = m.audioBuffer === undefined && !m._mixAudio && !!m.file && !FINE_POINTER() && await FM.soundTooBig(m.file, sampleRate);
+      if (tooBig && await FM.soundTrackInFile(m.file) !== false) { dropped.push(nameOf(layer) + ' (its file is too big to read its sound on this device)'); continue; }
+      try { ab = tooBig ? null : await mixAudioOf(m, sampleRate, deviceRate, ours); }
       catch (e) { if (m.audioBuffer === undefined) m.audioBuffer = null; dropped.push(nameOf(layer) + ' (its audio would not decode: ' + (e && e.message ? e.message : e) + ')'); continue; }
       if (!ab) {
         /* ⚠️ NO SOUND TRACK IS NOT A LOST SOUND TRACK (queue 690). decodeAudio answers null both for a
@@ -2564,7 +2594,7 @@ window.FM = window.FM || {};
         shutCodec(encoder);   // #1011: a render, a seek or an encode that threw left it open
         if (releaseVideos) releaseVideos();   // queue 690 — any strip that waited on the export is drawn now
         FM._exporting = false;
-        if (FM.releaseTiltPools) FM.releaseTiltPools();   // bughunt8 #9: the export-sized tilt plates go back (compositor.js)
+        if (FM.releaseScratch) FM.releaseScratch();   // bughunt8 #9, #1095: the export-sized plates and planes go back (compositor.js)
         /* Throw the saved chunks away on a finished file and on Cancel — the first has nothing left to
          * resume, and the second is someone saying they no longer want it. Any OTHER exit keeps them:
          * an exception on the way out is precisely the case this whole file exists for, and deleting
@@ -2686,7 +2716,7 @@ window.FM = window.FM || {};
         FM._exportTransparent = false;
         freeExportCaches(exportCaches);   // the clips' caches and the GIF copies (#860 hunt #6 F3), as the video export's finally
         FM._exporting = false;
-        if (FM.releaseTiltPools) FM.releaseTiltPools();   // bughunt8 #9: as the video export's finally
+        if (FM.releaseScratch) FM.releaseScratch();   // bughunt8 #9, #1095: as the video export's finally
       }
     },
 
@@ -2782,7 +2812,7 @@ window.FM = window.FM || {};
         FM._exportTransparent = false;
         freeExportCaches(exportCaches);   // the clips' caches and the GIF copies (#860 hunt #6 F3), as the video export's finally
         FM._exporting = false;
-        if (FM.releaseTiltPools) FM.releaseTiltPools();   // bughunt8 #9: as the video export's finally
+        if (FM.releaseScratch) FM.releaseScratch();   // bughunt8 #9, #1095: as the video export's finally
       }
     },
   };
