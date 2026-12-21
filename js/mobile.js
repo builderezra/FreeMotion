@@ -274,7 +274,25 @@ window.FM = window.FM || {};
     // they all end in an inspector refresh, whether or not they know the sheet exists.
     if (FM.inspector && typeof FM.inspector.refresh === 'function') {
       var origInspRefresh = FM.inspector.refresh;
-      FM.inspector.refresh = function () { var r = origInspRefresh.apply(this, arguments); syncSheet(); return r; };
+      /* THE SAME PAGE KEEPS ITS PLACE (#1381 clause 3). His words: "in any effect's settings, tapping a choice button … jumps the settings sheet
+         back to the top. Monitor keeps its place." A choice draws the page again, and the sheet is then docked, which measures the page by letting
+         the sheet go to its whole height: nothing is left to scroll there, so the browser forgot how far down he was. The place is held through the
+         rebuild here and through every dock (dockSheet) while the page is the one that was up (FM.inspector.page); another effect or another page
+         is docked as it was, at the top. */
+      FM.inspector.refresh = function () {
+        var at = isPhone() && insp.classList.contains('open') ? insp.scrollTop : 0, was = at ? FM.inspector.page() : '';
+        var r = origInspRefresh.apply(this, arguments);
+        pageNew = at > 0 && FM.inspector.page() !== was;
+        var keep = at > 0 && !pageNew;
+        if (keep && insp.scrollTop !== at) insp.scrollTop = at;
+        syncSheet();
+        pageNew = false;
+        /* near the foot the page can be too short for that place until its choice rows have their lines, right after the build (FM.evenSeg):
+           asked once more then, unless something has moved the sheet since */
+        var got = insp.scrollTop;
+        if (keep && got < at) Promise.resolve().then(function () { if (insp.scrollTop === got) insp.scrollTop = at; });
+        return r;
+      };
     }
 
     // Selecting a layer (canvas tap or layer list) slides the inspector up so its controls are
@@ -673,7 +691,13 @@ window.FM = window.FM || {};
        computer, Simple, or no open sheet: nothing. */
     FM._hugSeam.redock = function () { if (hugLook() && insp.classList.contains('open')) { try { dockSheet(); } catch (e) {} } };
     FM._hugSeam.markScale = hugMarkScale;   // Departure 6: the move's scale this frame, which a painted mark divides its size by
-    function dockSheet() {
+    var pageNew = false;   // #1381 (3): the page just drawn is another one, so its first dock leaves the sheet at the top
+    function dockSheet() {   // a dock lays the sheet out again and never moves what he is reading (see FM.inspector.refresh, above)
+      var at = pageNew ? 0 : insp.scrollTop;
+      dockNow();
+      if (at && insp.scrollTop !== at) insp.scrollTop = at;
+    }
+    function dockNow() {
       /* SIMPLE MODE (#1243 rule 3, his words 8 Nov: "when you open up any of these sub menus, I want the first menu to go away"): in Simple
          the sheet docks at the sheet line, the stage's bottom edge, and covers the play row, the timeline and the bar, whose job is done
          while a panel is up; the stage keeps its size (styles.css). Full docks under its one solo row, which Simple never shows. */

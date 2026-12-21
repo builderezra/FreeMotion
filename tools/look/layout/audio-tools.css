@@ -275,6 +275,8 @@ html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-ddw { position: relativ
 html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-k { display: block; font-size: 12px; font-weight: 500; line-height: 1.1; color: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-v { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.15; color: var(--n-t1); overflow-wrap: anywhere; }
 html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-sw { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--n-t3); }
+/* #1381 (4): one plain line under the target, only when the layer is there for a part of the sound (js/audio-react.js whenLine) */
+html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-when { margin: 0; font-size: 12.5px; font-weight: 500; line-height: 1.35; color: var(--n-t2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 /* the box is the button that opens the list as the app's own menu (D1); the list itself is the store, out of sight */
 html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-sel { display: none !important; }
 html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-dd { width: 100%; margin: 0; text-align: left; -webkit-appearance: none; appearance: none; }
@@ -284,6 +286,9 @@ html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-dd > .ar2-ic { position
 html:root[data-ui="LOOK"][data-theme] #ctx-menu .ar2-mhead { padding: 10px 12px 4px; font-size: 11px; font-weight: 600; line-height: 1; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon > .ctx-ic.ar2-mtick { flex: none; display: grid; place-items: center; width: 18px; height: 18px; color: var(--n-t1); }
 html:root[data-ui="LOOK"][data-theme] #ctx-menu .ar2-mtick > svg { display: block; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* #1381 (5): the colour tag of a layer that shares its name, and the room over and under a row that takes three lines */
+html:root[data-ui="LOOK"][data-theme] #ctx-menu .ar2-mdot { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--n-sw-line); }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon:has(> .ar2-mtick) { padding-top: 5px; padding-bottom: 5px; }
 html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon:has(> .ar2-mtick) > .ctx-icon-label { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 /* Cancel and Apply */
 html:root[data-ui="LOOK"][data-theme] #ar-sheet.ar2 .ar2-foot { display: flex; gap: 10px; flex: none; border-top: 1px solid var(--n-line); }

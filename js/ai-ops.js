@@ -112,9 +112,10 @@ window.FM = window.FM || {};
          read here at the call. It was a literal [0, 10] of its own, which bughunt5 #1 left behind when it gathered the others. */
       case 'volume': { var v = clampNum(value, 0, 1); if (v == null) return false; if (FM.isAnimated && FM.isAnimated(layer.volume)) setAnimatedLevel(layer.volume, v, FM.LIMITS.volume, at); else layer.volume = v; return true; }   // queue 690 (hunt d): a keyed fade survives
       /* bughunt3 #3: a fade set here starts at this clip's own edge, as one set in the volume panel does, so it clears the span a
-         split half's fade was measured over (fadeInLead / fadeOutTail, js/scene.js). */
-      case 'fadeIn': { var fi = clampNum(value, 0, 60); if (fi == null) return false; layer.fadeIn = fi; delete layer.fadeInLead; return true; }
-      case 'fadeOut': { var fo = clampNum(value, 0, 60); if (fo == null) return false; layer.fadeOut = fo; delete layer.fadeOutTail; return true; }
+         split half's fade was measured over (fadeInLead / fadeOutTail, js/scene.js). #1381 (2): and it stops where the other fade begins, the
+         volume panel's own rule (FM.fadeRoom). */
+      case 'fadeIn': { var fi = clampNum(value, 0, 60); if (fi == null) return false; layer.fadeIn = Math.min(fi, FM.fadeRoom(layer, 'in')); delete layer.fadeInLead; return true; }
+      case 'fadeOut': { var fo = clampNum(value, 0, 60); if (fo == null) return false; layer.fadeOut = Math.min(fo, FM.fadeRoom(layer, 'out')); delete layer.fadeOutTail; return true; }
       case 'speed': { var sp = clampNum(value, 0.0625, 16); if (sp == null) return false; layer.speed = sp; return true; }
       case 'trimStart': { var ts = clampNum(value, 0, 600); if (ts == null) return false; layer.trimStart = ts; return true; }
       case 'start': { var st = clampNum(value, 0, 600); if (st == null) return false; layer.start = st; growProject(layer); return true; }

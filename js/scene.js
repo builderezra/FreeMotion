@@ -1621,6 +1621,17 @@ window.FM = window.FM || {};
     if (clipDur > 0 && fi + fo > clipDur + lead + tail) { const k = (clipDur + lead + tail) / (fi + fo); fi *= k; fo *= k; }
     return { fi: fi, fo: fo, lead: lead, tail: tail };
   };
+  /* #1381 (2): THE LONGEST A FADE MAY BE SET: IT STOPS WHERE THE OTHER ONE BEGINS. His words: "audio Fade in and Fade out can be set so they fully overlap."
+     Each was held to the clip's length alone, so a 4 s clip took Fade in 3 and Fade out 3, and neither number was what was heard (the squeeze above makes them
+     meet at 2). One rule for every place that sets one: the Volume page's two rows, on a computer and on a phone (js/inspector.js), and Ask & edit (js/ai-ops.js).
+     `which` is the fade being set, 'in' or 'out'. It starts at this clip's own edge (setting it clears its side's span, above), and the other one counts for the
+     part of it that is heard in this clip: a split half's goes on outside it. A pair that overlaps already (a saved project, a trimmed clip) is heard as it was
+     until one of the two is set again. */
+  FM.fadeRoom = function (layer, which) {
+    const num = v => { const n = (typeof v === 'number') ? v : parseFloat(v); return (isFinite(n) && n > 0) ? n : 0; };
+    const d = num(layer.duration), other = which === 'in' ? num(layer.fadeOut) - num(layer.fadeOutTail) : num(layer.fadeIn) - num(layer.fadeInLead);
+    return Math.max(0, d - Math.max(0, other));
+  };
 
   // Audio fade multiplier (0..1): given seconds INTO the clip (timeline-local) and the clip's
   // timeline duration, ramps up over fadeIn at the head and down over fadeOut at the tail.

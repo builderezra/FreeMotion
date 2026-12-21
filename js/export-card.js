@@ -108,6 +108,40 @@
     return [w, h];
   }
   function dims(f) { return dimsFor(f, f.kind, f.scale, f.outW, f.outH); }
+  const GIF_FPS = 50;   // runGif plays no faster
+  function rateOf(f) { return f.kind === 'gif' ? Math.min(GIF_FPS, f.fps) : f.fps; }
+  /* #1380 (4), his words: "GIF tab: 1080x1920 chip shows picked while header says 360x640; 60 fps ticked but header says 50". WHAT EACH CHOICE
+     MAKES, worked out once for both places that offer it: the phone's lists (sizeItems, fpsItems) and the computer's chips (choices, in the second
+     part of this file). Several of a project's sizes, and every rate over 50, come out as the very same GIF, so there they are one choice, named by
+     what it makes and picked whichever of them is set. Every other kind has one for each option, as it had. `value` is what a tap on it writes;
+     `keep`: the one set is another that makes the same GIF, so a tap writes nothing and Video still has the size or the rate he gave it. */
+  function sizeSteps(f) {
+    const sel = $('exp-res'), out = [];
+    if (!sel) return out;
+    [].forEach.call(sel.options, function (o) {
+      if (o.value === 'custom') return;
+      const s = parseFloat(o.value) || 1, d = dimsFor(f, f.kind, s, 0, 0), p = /^(\d+)p\b/.exec(o.textContent || '');
+      const on = f.res === o.value || (f.kind === 'picture' && f.custom && s === 1);
+      const same = f.kind === 'gif' ? out.filter(function (t) { return t.w === d[0] && t.h === d[1]; })[0] : null;
+      if (same) { if (on) same.on = same.keep = true; return; }
+      const less = f.kind === 'gif' && (d[0] < Math.round(f.P.width * s) || d[1] < Math.round(f.P.height * s));   // the GIF's 640 px took some of it
+      out.push({ value: o.value, scale: s, own: s === 1, p: p ? p[1] : '', label: less ? d[0] + '×' + d[1] : p ? p[1] + 'p' : o.textContent,
+        w: d[0], h: d[1], less: less, on: on });
+    });
+    return out;
+  }
+  function fpsSteps(f) {
+    const sel = $('exp-fps'), pf = f.P.fps || 30, gif = f.kind === 'gif', out = [];
+    if (!sel) return out;
+    [].forEach.call(sel.options, function (o) {
+      if (o.value === 'custom') return;
+      const own = o.value === 'project', n = own ? pf : (parseFloat(o.value) || 30), makes = gif ? Math.min(GIF_FPS, n) : n, on = f.fpsSel === o.value;
+      const same = gif && !own ? out.filter(function (t) { return !t.own && t.n === makes; })[0] : null;
+      if (same) { if (on) same.on = same.keep = true; return; }
+      out.push({ value: o.value, own: own, n: makes, less: makes < n, on: on });
+    });
+    return out;
+  }
   // runExport: bitrate = min(80e6, round(bpW × bpH × fps × quality)), bpW being the typed width or the project's × scale
   function mp4Bytes(f, scale, outW, outH, fps, q, len) {
     const P = f.P;
@@ -178,7 +212,42 @@
     ui.list = null;
     e.value = v;
     e.dispatchEvent(new Event('change', { bubbles: true }));   // their own listeners: syncExportFormat, the Custom rows
+    settle();   // #1380 (3): the exact boxes say what this kind makes, before one of them is given the keyboard
     sync();
+  }
+  /* ---------- #1380 (3): THE EXACT BOXES SAY WHAT WILL BE MADE ----------
+     His words: "Export number boxes don't snap: Exact size 0x99999 stays while header says 1080x7680; fps -5 stays while real is 1". A box is his
+     while he types in it (the lines above it already say what will come out). When he leaves it, or presses Enter, it takes the number the file will
+     have: the export's own clamp, a video's even sides, a GIF's 640 px and 50 fps. What he asked for is kept beside it, so a size or a rate that a GIF
+     had to lower is his again the moment he picks Video.
+       - The two size boxes are one answer. Going from one to the other settles each side by itself, and the GIF's limit, which is on the longest side of
+         the two, only when he has left both: 1000 and then 1000 is a 640 square, not 410×640.
+       - Nothing is drawn again here. The press that takes him out of a box is on its way to the Export button or to a choice, and one that is drawn again
+         under a press never gets its click. */
+  let asked = { size: null, fps: null }, inSize = false;
+  function putBox(e, n) { const s = String(n); if (e.value !== s) e.value = s; }
+  function settleSize(whole) {
+    const f = facts(), w = $('exp-cw'), h = $('exp-ch'), a = asked.size;
+    if (!w || !h || !f.custom || !ROWS[f.kind].size || f.kind === 'picture') return;
+    const still = !!a && w.value === a.sw && h.value === a.sh;   // the boxes hold what was last put there: what he asked for stands
+    const aw = still ? a.w : f.outW, ah = still ? a.h : f.outH, kind = f.kind === 'gif' && !whole ? 'frames' : f.kind;
+    let d = dimsFor(f, kind, 1, aw, ah);
+    // a side the GIF's limit takes under 16 px: the export reads a number that small as the project's own, so the boxes keep what he asked for
+    const back = dimsFor(f, kind, 1, clampDim(d[0], f.P.width), clampDim(d[1], f.P.height));
+    if (back[0] !== d[0] || back[1] !== d[1]) d = [aw, ah];
+    putBox(w, d[0]); putBox(h, d[1]);
+    asked.size = { w: aw, h: ah, sw: w.value, sh: h.value };
+  }
+  function settleFps() {
+    const f = facts(), e = $('exp-fps-num'), a = asked.fps;
+    if (!e || f.fpsSel !== 'custom' || !ROWS[f.kind].fps) return;
+    const n = a && e.value === a.s ? a.n : f.fps;
+    putBox(e, fpsTxt(f.kind === 'gif' ? Math.min(GIF_FPS, n) : n));
+    asked.fps = { n: n, s: e.value };
+  }
+  function settle() {
+    if (!FM.scene || !FM.scene.project || !$('exp-format')) return;
+    settleSize(true); settleFps();
   }
   // straight into a box, inside the same tap, so a phone keyboard comes up with it
   function focusBox(id) {
@@ -214,23 +283,19 @@
   }
 
   /* ---------- the lists, built only while one is open ---------- */
+  function pickStep(id, st) { if (st.keep) { ui.list = null; sync(); } else setModel(id, st.value); }
   function sizeItems(f) {
-    const out = [], sel = $('exp-res');
-    if (!sel) return out;
-    [].forEach.call(sel.options, function (o) {
-      if (o.value === 'custom') return;
-      const s = parseFloat(o.value) || 1;
-      const d = dimsFor(f, f.kind, s, 0, 0);
-      const p = /^(\d+)p\b/.exec(o.textContent || '');
-      out.push({
-        value: o.value,
-        title: s === 1 ? 'Same as project' : (p ? p[1] + 'p' : o.textContent),
-        hint: d[0] + '×' + d[1] + ' · ' + (s === 1 ? 'full detail' : (RUNG_HINT[p && p[1]] || 'smaller')),
-        rec: s === 1,
-        on: f.res === o.value || (f.kind === 'picture' && f.custom && s === 1),
-        right: f.kind === 'video' ? 'about ' + mb(mp4Bytes(f, s, 0, 0, f.fps, f.q, f.len)) : '',
-        pick: function () { setModel('exp-res', o.value); }
-      });
+    if (!$('exp-res')) return [];
+    const out = sizeSteps(f).map(function (st) {
+      return {
+        value: st.value,
+        title: st.own ? (st.less ? 'Biggest a GIF allows' : 'Same as project') : st.label,
+        hint: st.w + '×' + st.h + (st.less ? '' : ' · ' + (st.own ? 'full detail' : (RUNG_HINT[st.p] || 'smaller'))),
+        rec: st.own,
+        on: st.on,
+        right: f.kind === 'video' ? 'about ' + mb(mp4Bytes(f, st.scale, 0, 0, f.fps, f.q, f.len)) : '',
+        pick: function () { pickStep('exp-res', st); }
+      };
     });
     if (f.kind !== 'picture') {
       out.push({ value: 'custom', title: 'Exact size…', hint: 'any width × height, fitted in, never cropped', on: f.custom,
@@ -240,23 +305,20 @@
   }
   function fpsHint(n) { return n <= 15 ? 'choppy, a small file' : n < 30 ? 'film-like' : n < 50 ? 'standard' : n <= 60 ? 'smooth' : 'very smooth, a big file'; }
   function fpsItems(f) {
-    const out = [], sel = $('exp-fps'), pf = f.P.fps || 30;
-    if (!sel) return out;
-    [].forEach.call(sel.options, function (o) {
-      if (o.value === 'custom') return;
-      const n = o.value === 'project' ? pf : (parseFloat(o.value) || 30);
-      out.push({
-        value: o.value,
-        title: o.value === 'project' ? 'Same as project' : fpsTxt(n) + ' fps',
-        hint: (o.value === 'project' ? fpsTxt(pf) + ' fps' : fpsHint(n)) + (f.kind === 'gif' && n > 50 ? ' · a GIF plays it at 50' : ''),
-        rec: o.value === 'project',
-        on: f.fpsSel === o.value,
-        right: f.kind === 'video' ? 'about ' + mb(mp4Bytes(f, f.scale, f.outW, f.outH, n, f.q, f.len)) : '',
-        pick: function () { setModel('exp-fps', o.value); }
-      });
+    if (!$('exp-fps')) return [];
+    const out = fpsSteps(f).map(function (st) {
+      return {
+        value: st.value,
+        title: st.own ? (st.less ? 'The most a GIF plays' : 'Same as project') : fpsTxt(st.n) + ' fps',
+        hint: st.own ? fpsTxt(st.n) + ' fps' : fpsHint(st.n),
+        rec: st.own,
+        on: st.on,
+        right: f.kind === 'video' ? 'about ' + mb(mp4Bytes(f, f.scale, f.outW, f.outH, st.n, f.q, f.len)) : '',
+        pick: function () { pickStep('exp-fps', st); }
+      };
     });
-    out.push({ value: 'custom', title: 'Exact fps…', hint: 'any rate from 1 to 120', on: f.fpsSel === 'custom',
-      right: f.fpsSel === 'custom' ? fpsTxt(f.fps) + ' fps' : '', pick: pickExactFps });
+    out.push({ value: 'custom', title: 'Exact fps…', hint: 'any rate from 1 to ' + (f.kind === 'gif' ? GIF_FPS : 120), on: f.fpsSel === 'custom',
+      right: f.fpsSel === 'custom' ? fpsTxt(rateOf(f)) + ' fps' : '', pick: pickExactFps });
     return out;
   }
   function qualityItems(f) {
@@ -346,8 +408,7 @@
     return [p ? p[1] : 'Smaller', wh];
   }
   function fpsWords(f) {
-    let n = f.fps, tail = f.fpsSel === 'project' ? 'same as project' : f.fpsSel === 'custom' ? 'exact' : '';
-    if (f.kind === 'gif' && n > 50) { n = 50; tail = 'the most a GIF plays'; }
+    const n = rateOf(f), tail = n < f.fps ? 'the most a GIF plays' : f.fpsSel === 'project' ? 'same as project' : f.fpsSel === 'custom' ? 'exact' : '';
     return [fpsTxt(n) + ' fps', tail];
   }
   function summary(f) {
@@ -355,7 +416,7 @@
     $('xa-big').textContent = NAME[f.kind] + ' · ' + (f.kind === 'picture' ? 'at ' + clock(FM.time || 0) : clock(f.len));
     const small = $('xa-small');
     if (f.kind === 'video') txt(small, [nwb(wh), ' · ', nw(fpsTxt(f.fps) + ' fps'), ' · ', nw(['about ', [mb(mp4Bytes(f, f.scale, f.outW, f.outH, f.fps, f.q, f.len))]])]);
-    else if (f.kind === 'gif') txt(small, [nwb(wh), ' · ', nw(fpsTxt(Math.min(50, f.fps)) + ' fps'), ' · loops · ', nw('size shown when done')]);
+    else if (f.kind === 'gif') txt(small, [nwb(wh), ' · ', nw(fpsTxt(rateOf(f)) + ' fps'), ' · loops · ', nw('size shown when done')]);
     else if (f.kind === 'picture') txt(small, [nwb(wh), ' · PNG · ', nw('the frame under the playhead')]);
     else if (f.kind === 'sound') txt(small, [nwb(m4a ? 'M4A' : 'WAV'), ' · ', nw(m4a ? 'AAC 160 kb/s' : '48 kHz stereo'), ' · ', nw(['about ', [mb(soundBytes(m4a, f.len))]])]);
     else txt(small, [nwb(wh), ' · ', nw(fpsTxt(f.fps) + ' fps'), ' · ', framesOver(f) ? nw(frameCount(f) + ' frames, over the ' + framesMax() + '-frame limit') : nw(frameCount(f) + ' PNGs in a ZIP')]);
@@ -418,7 +479,9 @@
     const sizeOk = !!show.size && f.kind !== 'picture', fpsOk = !!show.fps;
     const alphaOk = f.fmt === 'gif' || f.fmt === 'frames';
     const t = $('exp-transparent'), alphaOn = !!(t && t.checked && alphaOk);
-    $('xa-m-alpha').classList.toggle('hidden', f.kind === 'sound');
+    /* #1380 (4), his words: "\"See-through background\" appears twice". A GIF and PNG frames have it as a row of the card itself, so it is not here as well
+       (the line under More options never named it for them); Video and Picture have it here alone, greyed, with why */
+    $('xa-m-alpha').classList.toggle('hidden', f.kind === 'sound' || !!show.alpha);
     const sw = $('xa-alpha-sw');
     sw.disabled = !alphaOk;
     sw.setAttribute('aria-checked', alphaOn ? 'true' : 'false');
@@ -429,9 +492,11 @@
     const sb = $('xa-m-size-b'), fb = $('xa-m-fps-b');
     sb.textContent = f.custom && sizeOk ? dims(f).join(' × ') : 'Set…';
     sb.classList.toggle('on', f.custom && sizeOk);
-    fb.textContent = f.fpsSel === 'custom' && fpsOk ? fpsTxt(f.fps) + ' fps' : 'Set…';
+    fb.textContent = f.fpsSel === 'custom' && fpsOk ? fpsTxt(rateOf(f)) + ' fps' : 'Set…';
     fb.classList.toggle('on', f.fpsSel === 'custom' && fpsOk);
-    const n = (soloLayer() ? 1 : 0) + (alphaOn ? 1 : 0) + (f.custom && sizeOk ? 1 : 0) + (f.fpsSel === 'custom' && fpsOk ? 1 : 0);
+    const fs = $('xa-m-fps').querySelector('.s');
+    if (fs) fs.textContent = 'Any rate from 1 to ' + (f.kind === 'gif' ? GIF_FPS : 120);
+    const n = (soloLayer() ? 1 : 0) + (f.custom && sizeOk ? 1 : 0) + (f.fpsSel === 'custom' && fpsOk ? 1 : 0);   // what is set IN here (See-through is the card's own row wherever it can be on)
     const on1 = $('xa-on1');
     on1.textContent = n ? n + ' on' : '';
     on1.classList.toggle('hidden', !n);
@@ -481,11 +546,12 @@
     summary(f); note(f); rows(f); more(f); goLabel(f);
   }
   // a control changed underneath the card (a test, a typed box, a listener) — redraw once, after every listener has run
-  let queued = false;
-  function later() {
+  let queued = false, queuedPick = false;
+  function later(pick) {   // pick: one of the lists was changed, not a number typed, so the exact boxes settle too (#1380)
+    queuedPick = queuedPick || pick === true;
     if (queued) return;
     queued = true;
-    Promise.resolve().then(function () { queued = false; sync(); });
+    Promise.resolve().then(function () { const s = queuedPick; queued = queuedPick = false; if (s) settle(); sync(); });
   }
 
   /* The picture: the frame he is looking at, as the FILE will hold it. Drawn once per open — the card is modal, so the
@@ -531,6 +597,7 @@
 
   function opened() {
     ui.list = null; ui.more = false;
+    asked = { size: null, fps: null };   // the boxes start from this project on every open (js/app.js)
     drawThumb();
     sync();
     const c = card();
@@ -556,8 +623,24 @@
     $('xa-more').addEventListener('click', function () { ui.more = !ui.more; sync(); });
     $('xa-m-size-b').addEventListener('click', pickExactSize);
     $('xa-m-fps-b').addEventListener('click', pickExactFps);
-    ['exp-format', 'exp-res', 'exp-fps', 'exp-quality', 'exp-range', 'exp-transparent'].forEach(function (id) { const e = $(id); if (e) e.addEventListener('change', later); });
-    ['exp-cw', 'exp-ch', 'exp-fps-num'].forEach(function (id) { const e = $(id); if (e) e.addEventListener('input', later); });
+    ['exp-format', 'exp-res', 'exp-fps', 'exp-quality', 'exp-range', 'exp-transparent'].forEach(function (id) { const e = $(id); if (e) e.addEventListener('change', function () { later(true); }); });
+    ['exp-cw', 'exp-ch', 'exp-fps-num'].forEach(function (id) { const e = $(id); if (e) e.addEventListener('input', function () { later(); }); });
+    /* #1380 (3): a box settles when he leaves it or presses Enter (the two size boxes together, see settleSize). A change says he is done with one number
+       and comes before the blur that says where he went, so while the pair has the keyboard it settles that side alone. */
+    [['exp-cw', 'exp-ch'], ['exp-ch', 'exp-cw']].forEach(function (ids) {
+      const e = $(ids[0]), other = $(ids[1]);
+      if (!e || !other) return;
+      e.addEventListener('focus', function () { inSize = true; });
+      e.addEventListener('change', function () { settleSize(!inSize); });
+      e.addEventListener('blur', function (ev) { inSize = ev.relatedTarget === other; settleSize(!inSize); });
+      e.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') settleSize(true); });
+    });
+    const rate = $('exp-fps-num');
+    if (rate) {
+      rate.addEventListener('change', settleFps);
+      rate.addEventListener('blur', settleFps);
+      rate.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') settleFps(); });
+    }
     /* A tap on the dim around the card closes it, as ✕, Escape and the Export button already do (mapping 22). Only a tap
        that STARTED on the dim: a drag that begins in a box and ends outside the card is not a request to leave.
        …and only the TOPMOST thing (review, 16 Oct). With the layer list open over the card, or the phone keyboard up for
@@ -583,7 +666,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
   else wire();
 
-  FM.exportCard = { sync: sync, opened: opened, closed: closed };
+  FM.exportCard = { sync: sync, opened: opened, closed: closed,
+    sizes: function () { return sizeSteps(facts()); }, rates: function () { return fpsSteps(facts()); } };   // what each choice makes, for the computer's chips (below)
 })();
 
 /* ===== #1255 MXD2, MXP2 AND THE FINISHED CARD, IN THE FULL EDITOR UNDER THE NEW LOOK (1255-PICKS.md rows 281 to 283; #1284) =====
@@ -741,11 +825,11 @@
     ns.textContent = len;
     v.appendChild(ns);
   }
-  /* Exact fps: no line under it; the box clamps 1 to 120 and says so as its placeholder (only a placeholder this code put on is taken off) */
+  /* Exact fps: no line under it; the box clamps 1 to 120 (a GIF's, 1 to 50) and says so as its placeholder (only a placeholder this code put on is taken off) */
   function placeholder(on) {
     const b = $('exp-fps-num');
     if (!b) return;
-    if (on) { if (!b.hasAttribute('placeholder')) { b.setAttribute('placeholder', '1 to 120'); b.dataset.xaPh = '1'; } }
+    if (on) { if (!b.hasAttribute('placeholder') || b.dataset.xaPh) { b.setAttribute('placeholder', kindNow() === 'gif' ? '1 to 50' : '1 to 120'); b.dataset.xaPh = '1'; } }
     else if (b.dataset.xaPh) { b.removeAttribute('placeholder'); delete b.dataset.xaPh; }
   }
   /* The finished card says, as a result, a sound that came out WAV when M4A was asked for (what the export already reported, read off
@@ -799,23 +883,22 @@
     const P = FM.scene && FM.scene.project, kind = kindNow(), out = [];
     if (!P) return out;
     if (k === 'size') {
+      // #1380 (4): what each makes, from the card's own list (sizeSteps): the project's own size by its pixels, so a GIF's says 360×640
       const cur = valueOf('exp-res');
-      options('exp-res').forEach(function (o) {
-        if (o.value === 'custom') return;
-        const s = parseFloat(o.value) || 1, p = /^(\d+p)\b/.exec(o.textContent || '');
-        out.push({ t: s === 1 ? P.width + '×' + P.height : (p ? p[1] : o.textContent), on: cur === o.value || (kind === 'picture' && cur === 'custom' && s === 1),
-          go: function () { write('exp-res', o.value); } });
+      FM.exportCard.sizes().forEach(function (s) {
+        out.push({ t: s.own ? s.w + '×' + s.h : s.label, on: s.on, go: function () { if (!s.keep) write('exp-res', s.value); } });
       });
       if (kind !== 'picture') out.push({ t: 'Exact size…', on: cur === 'custom', go: function () { write('exp-res', 'custom'); focusSoon('exp-cw'); } });
     } else if (k === 'fps') {
-      const cur = valueOf('exp-fps'), pf = P.fps || 30, rungs = [];
-      options('exp-fps').forEach(function (o) { if (o.value !== 'project' && o.value !== 'custom') rungs.push({ n: parseFloat(o.value) || 30, v: o.value }); });
-      const own = rungs.filter(function (r) { return Math.abs(r.n - pf) < 0.005; })[0];
-      if (!own) rungs.push({ n: pf, v: 'project' });
+      // …and the project's own rate is one of the numbers, as the rate it plays at (a GIF's 60 is the 50), and writes Same as project
+      const cur = valueOf('exp-fps'), steps = FM.exportCard.rates();
+      const proj = steps.filter(function (s) { return s.own; })[0], rungs = steps.filter(function (s) { return !s.own; });
+      const own = proj && rungs.filter(function (s) { return Math.abs(s.n - proj.n) < 0.005; })[0];
+      if (proj && !own) rungs.push(proj);
       rungs.sort(function (a, b) { return a.n - b.n; });
-      rungs.forEach(function (r) {
-        const mine = r.v === 'project' || r === own;
-        out.push({ t: rate(r.n), on: cur === r.v || (mine && cur === 'project'), go: function () { write('exp-fps', mine ? 'project' : r.v); } });
+      rungs.forEach(function (s) {
+        const mine = s === proj || s === own;
+        out.push({ t: rate(s.n), on: s.on || (mine && proj.on), go: function () { if (!s.keep) write('exp-fps', mine ? 'project' : s.value); } });
       });
       out.push({ t: 'Exact…', on: cur === 'custom', go: function () { write('exp-fps', 'custom'); focusSoon('exp-fps-num'); } });
     } else if (k === 'quality') {

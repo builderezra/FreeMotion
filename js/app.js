@@ -1618,6 +1618,17 @@ window.FM = window.FM || {};
       .catch(() => null);
   };
 
+  /* #1380 (3), his words: "Export number boxes don't snap … Canvas Custom 1x50000 shows but applies 16x7680". A NUMBER BOX SAYS WHAT WILL BE MADE:
+     his own while he types in it, and when he leaves it or presses Enter, the number that will be used. `says` reads it exactly as the button that uses
+     it does. For Canvas settings and New project; the Export card does its own (js/export-card.js settleSize), where a GIF ties its two sides together. */
+  FM.boxSays = function (box, says) {
+    if (!box) return;
+    const put = () => { const s = String(says()); if (box.value !== s) box.value = s; };
+    box.addEventListener('change', put);
+    box.addEventListener('blur', put);
+    box.addEventListener('keydown', e => { if (e.key === 'Enter') put(); });
+  };
+
   // One modal session owns focus and restores the exact inert attributes it found on the way in.
   let modalSession = null;
   FM.modalFocus = function (dialog, opener) {
@@ -6481,10 +6492,14 @@ window.FM = window.FM || {};
        are still called from their real homes and from the keyboard — only this duplicate listing goes.
        `selCount` is no longer read here; it stays declared because the grouping entries below use it,
        and the comment above it records why its POSITION is load-bearing. */
+    /* #1384 (7): EVERY ENTRY OF THIS MENU IN TITLE CASE. His words: "layer ⋯ menu mixed case". Most of it already was (Flip
+       Horizontally, Create Clipping Mask, Media Info); the entries that read as a sentence (Reset transform, Save selection as
+       element…, Ask & edit…, Layer colour tag and the rest) now read the same way: each word a capital, and a short joining word
+       (to, as, at) small after the first. The suite reads every entry for it. */
     const items = [];
     // cross-layer keyframe paste: the keyframe menu needs an existing diamond to long-press, so a
     // layer with NO keyframes had no touch path — this gives every platform the same entry
-    if (FM.kfClipboard && FM.kfClipboard.length && FM.pasteKfAtPlayhead) items.push({ label: 'Paste keyframes at playhead', action: () => FM.pasteKfAtPlayhead() });
+    if (FM.kfClipboard && FM.kfClipboard.length && FM.pasteKfAtPlayhead) items.push({ label: 'Paste Keyframes at Playhead', action: () => FM.pasteKfAtPlayhead() });
     /* #1249, HIS WORDS (10 Nov): "in the three dot menu, you have a button for replace media, get rid of that. And then also
        there's a button sharpen for upscale. Which we don't need that as well, because sharpen is an effect… the onion skin
        thing in the three dot menu is not necessary as well, because we have that in the three dot the view options menu…
@@ -6497,8 +6512,8 @@ window.FM = window.FM || {};
        What stays is about the layer itself: Lock, Reset transform, Reverse and Reset speed, then grouping and saves. */
     items.push(...[
       { label: layer.locked ? 'Unlock' : 'Lock', action: () => { layer.locked = !layer.locked; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); } },   // one rebuild — layersPanel.refresh() IS rebuild() (see FM.layersPanel)
-      { label: 'Reset transform', action: () => { const P = FM.scene.project, tr = layer.transform; tr.x = Math.round(P.width / 2); tr.y = Math.round(P.height / 2); tr.scale = 1; tr.rotation = 0; tr.opacity = 1; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); if (FM.history) FM.history.commit(); } },
-    ]);
+      { label: 'Reset Transform', pic: true, action: () => { const P = FM.scene.project, tr = layer.transform; tr.x = Math.round(P.width / 2); tr.y = Math.round(P.height / 2); tr.scale = 1; tr.rotation = 0; tr.opacity = 1; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); if (FM.history) FM.history.commit(); } },
+    ].filter(it => !it.pic || !(FM.soundOnly && FM.soundOnly(layer))));   // #1380 (1): a sound has no place or size to put back, and the opacity of 1 it wrote brought back the hidden picture of one made by Extract Audio
     if (layer.type === 'video') {
       items.push({ label: layer.reversed ? 'Un-reverse' : 'Reverse', action: async () => {
         layer.reversed = !layer.reversed;
@@ -6513,7 +6528,7 @@ window.FM = window.FM || {};
         if (FM.reconcileAudio) FM.reconcileAudio();   // same reason as the Speed panel's checkbox — see there
       } });
       if (FM.isAnimated(layer.speed) || Math.abs((layer.speed || 1) - 1) > 1e-3) {   // ramped speed is an object — offer reset for it too
-        items.push({ label: 'Reset speed (1×)', action: () => {
+        items.push({ label: 'Reset Speed (1×)', action: () => {
           /* THE ONE-TAP WAY BACK MUST DO WHAT THE SLIDER DOES (queue 690, fourth hunt). This set speed 1 and the new
              length and nothing else — older than queue 68 and missed when #68 taught the Speed slider and the two
              speed-to-playhead buttons to carry the animation with the clip ("changing all the key frames
@@ -6534,13 +6549,13 @@ window.FM = window.FM || {};
     // grouping + reusable saves (selCount is declared at the top of this function)
     items.push({ sep: true });
     if (layer.type === 'group') {
-      items.push({ label: 'Edit group', action: () => FM.enterGroup(layer.id) });
-      items.push({ label: layer.maskGroup ? 'Masking: ON. Make normal group' : 'Use as masking group', action: () => { layer.maskGroup = !layer.maskGroup; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit(); } });
+      items.push({ label: 'Edit Group', action: () => FM.enterGroup(layer.id) });
+      items.push({ label: layer.maskGroup ? 'Masking: ON. Make Normal Group' : 'Use as Masking Group', action: () => { layer.maskGroup = !layer.maskGroup; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit(); } });
       items.push({ label: 'Ungroup', action: () => FM.ungroup(layer.id) });
     }
     if (selCount >= 2) {
-      items.push({ label: 'Group selection', action: () => FM.groupSelection() });
-      items.push({ label: 'Masking group', action: () => FM.groupSelection({ mask: true }) });
+      items.push({ label: 'Group Selection', action: () => FM.groupSelection() });
+      items.push({ label: 'Masking Group', action: () => FM.groupSelection({ mask: true }) });
     }
     /* NO PRESET SAVE IN THIS MENU (queue 994, closing #406 clause 1). This menu used to carry "Save whole
        look as preset…" — the fill, outline, shadow, blend, colour grade, corner radius AND the transform's
@@ -6566,9 +6581,9 @@ window.FM = window.FM || {};
      * The panel keeps it — this is a second door, not a move. Open paths only, same condition as the
      * panel's, because trimming or extending a CLOSED path is not what "draw more" means. */
     if (layer.type === 'shape' && layer.shape === 'path' && !layer.closed && FM.startDraw) {
-      items.push({ label: '✎  Draw more', action: () => FM.startDraw('freehand', { layerId: layer.id }) });
+      items.push({ label: '✎  Draw More', action: () => FM.startDraw('freehand', { layerId: layer.id }) });
     }
-    items.push({ label: 'Save selection as element…', action: () => FM.saveElementPrompt && FM.saveElementPrompt() });
+    items.push({ label: 'Save Selection as Element…', action: () => FM.saveElementPrompt && FM.saveElementPrompt() });
     // the layer extras (Flip/Fit/Clipping Mask/Outline/Extract Audio/Media Info/colour tag) used to
     // live ONLY in the desktop top-bar ⋯ — merged here so every surface shows one identical menu
     if (FM.layerMoreItems) { items.push({ sep: true }); FM.layerMoreItems(layer).forEach(it => items.push(it)); }
@@ -8597,16 +8612,24 @@ window.FM = window.FM || {};
          sentence you say WITH a layer selected, so without an entry here the feature is unreachable in
          the exact situation it was built for. Opening from a layer also means "this" already has a
          referent, which is what stops the first thing he types being answered with "which one?". */
-      items.push({ label: 'Ask & edit…', action: () => FM.aiChat && FM.aiChat.askAbout(sel.id) });   // #1243 F2: its new name
+      items.push({ label: 'Ask & Edit…', action: () => FM.aiChat && FM.aiChat.askAbout(sel.id) });   // #1243 F2: its new name; #1384 (7): in this menu's Title Case
       items.push({ sep: true });
-      items.push({ label: 'Flip Horizontally', checked: !!sel.flipH, action: () => FM.flipLayer(sel, 'h') });   // #1255 EM2: checked draws the tick
-      items.push({ label: 'Flip Vertically', checked: !!sel.flipV, action: () => FM.flipLayer(sel, 'v') });
-      if (sel.type !== 'group' && sel.type !== 'null') {
-        items.push({ label: 'Fit Composition Area', action: () => FM.fitLayer(sel, 'fit') });
-        items.push({ label: 'Fill Composition Area', action: () => FM.fitLayer(sel, 'fill') });
-        items.push({ label: 'Stretch to Composition Area', action: () => FM.fitLayer(sel, 'stretch') });
+      /* #1380 (1): A SOUND IS OFFERED NOTHING THAT IS A PICTURE'S. His words: "on a sound layer, Layer options > Extract Audio makes an "(audio)" copy and
+         mutes the original. The menu also offers Flip, Fit/Fill/Stretch, Reset transform and Clipping Mask, which don't apply to sound." A song rides the
+         video path with no picture, and what Extract Audio makes is a copy of the clip with its picture hidden, so both passed for a clip here. The app's
+         own question is asked (FM.soundOnly, js/canvas-edit.js, which says whether a layer gets a box on the picture): a clip with a picture keeps them all. */
+      const snd = !!(FM.soundOnly && FM.soundOnly(sel));
+      if (!snd) {
+        items.push({ label: 'Flip Horizontally', checked: !!sel.flipH, action: () => FM.flipLayer(sel, 'h') });   // #1255 EM2: checked draws the tick
+        items.push({ label: 'Flip Vertically', checked: !!sel.flipV, action: () => FM.flipLayer(sel, 'v') });
+        if (sel.type !== 'group' && sel.type !== 'null') {
+          items.push({ label: 'Fit Composition Area', action: () => FM.fitLayer(sel, 'fit') });
+          items.push({ label: 'Fill Composition Area', action: () => FM.fitLayer(sel, 'fill') });
+          items.push({ label: 'Stretch to Composition Area', action: () => FM.fitLayer(sel, 'stretch') });
+        }
       }
-      items.push({ label: 'Create Clipping Mask', checked: sel.blendMode === 'mask-include', action: () => FM.toggleClippingMask(sel) });
+      // …on a sound only while one made a mask before this is still one, so it can be taken off
+      if (!snd || sel.blendMode === 'mask-include') items.push({ label: 'Create Clipping Mask', checked: sel.blendMode === 'mask-include', action: () => FM.toggleClippingMask(sel) });
       /* ⚠️ "COMING SOON", AND REWORDED, ON HIS INSTRUCTION (queue 534). Ezra explained what [the reference app]
          's own button actually does, and it is not what ours does: *"in [the reference app] every shape has
          very thought out edit points you can grab and change before even pressing the edit points
@@ -8622,7 +8645,7 @@ window.FM = window.FM || {};
          that disappears is a feature nobody can find when it arrives. Renamed because the old label
          described something we are not doing. */
       if (sel.type === 'shape' && sel.shape !== 'path') {
-        items.push({ label: 'Flatten to One Outline: coming soon', action: () => {
+        items.push({ label: 'Flatten to One Outline: Coming Soon', action: () => {
           /* Names the effect EXACTLY as the menu lists it. The first draft of this line said "the
              Outline effect" — there is no effect by that name; the one that draws an outline is called
              **Stroke Colour**, which is precisely why he could not find it and asked for the behaviour
@@ -8631,9 +8654,11 @@ window.FM = window.FM || {};
           if (FM.toast) FM.toast('Coming soon. It will flatten a shape’s edit points into one outline. For the LOOK now, add the “Stroke Colour” effect.', 4600);
         } });
       }
-      if (sel.type === 'video') items.push({ label: 'Extract Audio', action: () => FM.extractAudio(sel) });
-      items.push({ label: 'Media Info', action: () => FM.mediaInfoToast(sel) });
-      items.push({ swatchLabel: 'Layer colour tag', swatches: ['#ff2d1e', '#e0245e', '#ff8b3d', '#ffd93d', '#2bd9c7', '#3d7bff', '#9b5cff'], current: sel.labelColor || null, onPick: (hex) => FM.setLayerLabel(sel, hex) });   // current: #1255 S3's loupe starts on it
+      if (sel.type === 'video' && !snd) items.push({ label: 'Extract Audio', action: () => FM.extractAudio(sel) });   // #1380 (1): a sound is its own already
+      /* #1384 (7): MEDIA INFO ONLY FOR A LAYER THAT HAS MEDIA. His words: ""Media Info" on text is near-empty." A text (and a shape) has no
+         file, so all it could say was the clip's length; a video, a picture, a GIF and a sound have a record with their size, length and file */
+      if (FM.media && FM.media.get && FM.media.get(sel.id)) items.push({ label: 'Media Info', action: () => FM.mediaInfoToast(sel) });
+      items.push({ swatchLabel: 'Layer Colour Tag', swatches: ['#ff2d1e', '#e0245e', '#ff8b3d', '#ffd93d', '#2bd9c7', '#3d7bff', '#9b5cff'], current: sel.labelColor || null, onPick: (hex) => FM.setLayerLabel(sel, hex) });   // current: #1255 S3's loupe starts on it
       return items;
     };
     // FM.projectMoreItems lived here — the list behind the phone's project ⋯. Both the button and
@@ -9383,7 +9408,7 @@ window.FM = window.FM || {};
        1. `.t-snug` closes the gaps (skip → undo keeps its 12px, #420/#763);
        2. `.t-small` takes the row's boxes to 28px — the #405 floor, the glyphs keep their 21px;
        3. `.t-fold` takes Group and Masking group off the row. Only these two, because they are the only ones that are
-          ALSO in ⋯: FM.layerMenuItems lists "Group selection" and "Masking group" whenever two or more are selected,
+          ALSO in ⋯: FM.layerMenuItems lists "Group Selection" and "Masking Group" whenever two or more are selected,
           which is exactly when these buttons show. Parent is in no menu and delete was taken out of ⋯ on his word
           (#221), so both stay. Measured: with 1 and 2 in place ⋯ still ended at ~754 in a 701px window with two
           selected — 53px past the edge — and the two buttons are 56px.
@@ -9523,6 +9548,12 @@ window.FM = window.FM || {};
   const pcRowCross = () => {
     pcTransportLayout();
     if (FM.tlBandResized) { try { FM.tlBandResized(); } catch (e) {} }
+    /* …AND WHAT HE HAS CHOSEN GOES ACROSS WITH IT (#1380 clause 5). His words: "Select a clip at computer width, shrink to phone width:
+       bottom inspector stays blank until reload." A layer's settings stand in the card beside the picture on a computer and in the sheet at
+       the foot on a phone, and the sheet is raised, docked and filled by a refresh (js/mobile.js syncSheet); the window's resize only put
+       the card away. So the crossing refreshes once, both ways: the card comes back with the computer's page, not the phone's. Only with
+       something chosen, and only while the timeline it is chosen on is the one on the screen (FM.timeline.seen). */
+    try { if (FM.selectionIds && FM.selectionIds().length && FM.timeline && FM.timeline.seen && FM.timeline.seen()) FM.refreshAll(); } catch (e) {}
   };
   if (pcRowMq) { if (pcRowMq.addEventListener) pcRowMq.addEventListener('change', pcRowCross); else if (pcRowMq.addListener) pcRowMq.addListener(pcRowCross); }
 
@@ -9939,6 +9970,7 @@ window.FM = window.FM || {};
     let cvAspect = '9:16';
     const cvDialog = document.getElementById('canvas-dialog');
     const cvClampDim = v => Math.max(16, Math.min(7680, Math.round((parseInt(v, 10) || 16) / 2) * 2));   // even, sane bounds (matches import clamp)
+    const cvClampFps = v => Math.max(1, Math.min(120, parseInt(v, 10) || 30));   // the frame rate Apply writes, the bar names and the box shows
     function cvCompute() {
       if (cvAspect === 'custom') return { w: cvClampDim(document.getElementById('cv-cw').value), h: cvClampDim(document.getElementById('cv-ch').value) };
       const base = parseInt(document.getElementById('cv-res').value, 10) || 1080;
@@ -10229,8 +10261,7 @@ window.FM = window.FM || {};
       const cvSummary = () => {
         const sz = cvCompute();
         const raw = (fpsSel && fpsSel.value === 'custom') ? (fpsNum ? fpsNum.value : 30) : (fpsSel ? fpsSel.value : 30);
-        const fps = Math.max(1, Math.min(120, parseInt(raw, 10) || 30));
-        return (cvAspect === 'custom' ? 'Custom' : cvAspect) + ' · ' + sz.w + ' × ' + sz.h + ' · ' + fps + ' fps';
+        return (cvAspect === 'custom' ? 'Custom' : cvAspect) + ' · ' + sz.w + ' × ' + sz.h + ' · ' + cvClampFps(raw) + ' fps';
       };
       /* Every value Apply would write, in one string (DESIGN §21 F3) — cvSummary() leaves the background out, so it cannot be the
          judge. It marks the closed Canvas bar's pending dot (#1132); the third block's switch read it too until #1243 ST3, when a
@@ -10625,7 +10656,8 @@ window.FM = window.FM || {};
       { const bgInp = document.getElementById('cv-bg'); if (bgInp) bgInp.addEventListener('input', () => { cvBg = bgInp.value; cvBgSync(); }); }
       document.querySelectorAll('.aspect-chip').forEach(chip => chip.addEventListener('click', () => { cvAspect = chip.dataset.aspect; cvUpdate(); }));
       document.getElementById('cv-res').addEventListener('change', cvUpdate);
-      ['cv-cw', 'cv-ch'].forEach(id => { const inp = document.getElementById(id); if (inp) inp.addEventListener('input', cvUpdate); });
+      ['cv-cw', 'cv-ch'].forEach(id => { const inp = document.getElementById(id); if (inp) { inp.addEventListener('input', cvUpdate); FM.boxSays(inp, () => cvClampDim(inp.value)); } });
+      FM.boxSays(fpsNum, () => cvClampFps(fpsNum.value));   // #1380 (3)
       if (fpsSel) fpsSel.addEventListener('change', () => { if (fpsCustomRow) fpsCustomRow.classList.toggle('hidden', fpsSel.value !== 'custom'); });
       /* #1132 (the review of 4 Nov): the Canvas bar is the open block's header now, right above the Size row, so it reads each pick as he
          makes it. On the card, so it runs after each control's own handler. */
@@ -10682,7 +10714,7 @@ window.FM = window.FM || {};
       document.getElementById('cv-go').addEventListener('click', () => {
         const s = cvCompute();
         const rawFps = (fpsSel && fpsSel.value === 'custom') ? (fpsNum ? fpsNum.value : 30) : (fpsSel ? fpsSel.value : 30);
-        s.fps = Math.max(1, Math.min(120, parseInt(rawFps, 10) || 30));
+        s.fps = cvClampFps(rawFps);
         const CL = FM.collab;
         if (CL && CL.active && CL.readOnly && CL.readOnly()) { cvRoleNote(); return; }
         const P0 = FM.scene.project;
@@ -10787,8 +10819,23 @@ window.FM = window.FM || {};
         }
         fc3Was = now;
       };
+      /* #1380 (11): SCALE THE LAYERS TO FIT IS A SWITCH in the Full editor under the look, at every width: the one the Settings page draws (.set-switch),
+         standing for the tick box, which still takes the press and the keyboard and is what Apply reads (tools/look/layout/cog.css lays it over the switch,
+         unseen). With the look off the row is today's. */
+      const fitRow = document.getElementById('cv-scale-row'), fitBox = document.getElementById('cv-scale'), fitSw = document.createElement('span');
+      fitSw.className = 'set-switch'; fitSw.setAttribute('aria-hidden', 'true'); fitSw.appendChild(document.createElement('span')).className = 'set-knob';
+      const fitSync = () => {
+        if (!fitRow || !fitBox) return;
+        const sw = !!(FM._fullLook && FM._fullLook());
+        fitSw.classList.toggle('on', fitBox.checked);
+        if (sw === fitRow.classList.contains('cv-sw')) return;
+        fitRow.classList.toggle('cv-sw', sw);
+        if (sw) { fitBox.setAttribute('role', 'switch'); fitRow.appendChild(fitSw); } else { fitBox.removeAttribute('role'); fitSw.remove(); }
+      };
+      if (fitBox) fitBox.addEventListener('change', fitSync);
       const fc3Sync = () => {
         const open = !cvDialog.classList.contains('hidden'), on = fc3On();
+        fitSync();
         cvDialog.classList.toggle('fc3', on);
         document.body.classList.toggle('fc3-up', on && open);
         fc3ChipsOn(on && open);

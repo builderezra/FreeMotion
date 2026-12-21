@@ -152,9 +152,26 @@ window.FM = window.FM || {};
     if (batch && !moved()) hist.commit();
     return true;
   }
-  function clipNudge(one, many) {
+  /* ═══ ON A CLIP'S EDGE (#1380 clause 6). His words: "Text clip at 0, playhead at 0: A does nothing; S says "No more source to extend into"".
+     There the clip has no part to cut and nowhere to go (its edge is where the key would bring it), and a text has no source at all. So A, S and D
+     say the one thing that is true, and the source line is left to the one case it is about: a video or a sound whose file has no more to give.
+     "On the edge" is FM.clipPlayheadSide's own width. A move looks at the near edge of the whole block, a stretch at each clip's own. The line
+     names the playhead and the clip he can see here, so it is said only while this timeline is the one on the screen (tlSeen). */
+  const EDGE = 1e-4;
+  function onOwnEdge(l) { return Math.abs(FM.time - l.start) <= EDGE || Math.abs(FM.time - (l.start + l.duration)) <= EDGE; }
+  function allOnEdge(ls) { return !!ls.length && ls.every(onOwnEdge); }
+  function blockOnEdge(ls) {
+    if (!ls.length) return false;
+    const first = Math.min.apply(null, ls.map(l => l.start)), last = Math.max.apply(null, ls.map(l => l.start + l.duration));
+    return Math.abs(FM.time - first) <= EDGE || Math.abs(FM.time - last) <= EDGE;
+  }
+  function edgeLine(ls) { return ls.length > 1 ? 'The playhead is on the clips’ edge. Move it into a clip to cut or split.' : 'The playhead is on the clip’s edge. Move it into the clip to cut or split.'; }
+  function tlSeen() { return !!timelineEl && timelineEl.clientWidth > 0 && getComputedStyle(timelineEl).visibility !== 'hidden'; }
+  function sayOnEdge(ls) { if (FM.toast) FM.toast(edgeLine(ls), 2600); return false; }
+  function clipNudge(one, many, still) {
     const targets = clipToolTargets();
     if (!targets.length) return false;
+    if (still(targets) && tlSeen()) return sayOnEdge(targets);
     if (targets.length === 1 ? one(targets[0], FM.time) : many(targets, FM.time)) {
       FM.requestRender(); FM.timeline.rebuild();
       if (FM.inspector) FM.inspector.refresh();
@@ -183,12 +200,12 @@ window.FM = window.FM || {};
         ls.forEach(l => { if (l.type === 'group' && FM.groupDescendants) FM.groupDescendants(l.id).forEach(m => { if (m && !m.locked) movers.add(m); }); });
         movers.forEach(l => { l.start += d; if (FM.shiftLayerKeyframes) FM.shiftLayerKeyframes(l, d); });
         return true;
-      });
+      }, blockOnEdge);
   }
   function clipExtendToPlayhead() {
     return clipNudge(
       (l, t) => FM.extendClipTo(l, t),
-      (ls, t) => ls.reduce((moved, l) => (FM.extendClipTo(l, t) ? true : moved), false));
+      (ls, t) => ls.reduce((moved, l) => (FM.extendClipTo(l, t) ? true : moved), false), allOnEdge);
   }
   /* queue 816: a key pressed on a locked clip has to SAY so. Silence would read as the key being
      broken — and on the phone the rail is hidden in this state, so the keyboard is the only way in. */
@@ -231,6 +248,7 @@ window.FM = window.FM || {};
     }
     if (k === 's') return clipExtendToPlayhead();
     if ((k === 'a' && side < 0) || (k === 'd' && side > 0)) return clipMoveToPlayhead();
+    if ((k === 'a' || k === 'd') && blockOnEdge(targets) && tlSeen()) return sayOnEdge(targets);   // #1380 (6): the far side's key, on the edge
     return false;
   }
   function fps() { return FM.scene.project.fps || 30; }
@@ -2279,13 +2297,22 @@ window.FM = window.FM || {};
     clip.appendChild(clabel);
     const rampSpeed = FM.isAnimated(layer.speed);   // animated speed is an OBJECT — never do arithmetic on it raw
     if (rampSpeed || (layer.speed && Math.abs(layer.speed - 1) > 1e-3)) {
+      /* #1380 (7 and 8): THE SPEED SITS AFTER THE NAME. It was pinned to the clip's top right corner, so on a short piece it lay over the name,
+         and on a clip whose end is out of view it lay under the ≡. It is in the name's own row now, which updatePlayhead already ends before
+         the ≡. In a row too short for both the name wins and the badge is not seen (styles.css, .clip-label.has-speed). */
+      const words = document.createElement('span');
+      words.className = 'clip-words';
+      words.textContent = layer.name;
+      clabel.textContent = '';
+      clabel.classList.add('has-speed');
+      clabel.appendChild(words);
       const sb = document.createElement('span');
       sb.className = 'clip-speed';
       /* #1255 (no emoji as an icon): a speed ramp's badge wore the lightning emoji; it is the drawn ramp now (a curve between two
          speeds, the logger's board) and the word. A fixed string; a flat speed stays plain text. */
       if (rampSpeed) sb.innerHTML = '<svg class="clip-speed-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 18H7c4.5 0 5.5-12 10-12h3.5"/><circle cx="7" cy="18" r="1.7" fill="currentColor" stroke="none"/><circle cx="17" cy="6" r="1.7" fill="currentColor" stroke="none"/></svg>ramp';
       else sb.textContent = (Number.isInteger(layer.speed) ? layer.speed : +layer.speed.toFixed(2)) + '×';
-      clip.appendChild(sb);
+      clabel.appendChild(sb);
     }
     if (layer.type === 'video') {
       const m = FM.media.get(layer.id);
@@ -2825,9 +2852,13 @@ window.FM = window.FM || {};
       const focus = FM.kfFocusProps ? FM.kfFocusProps(layer) : null;
       const inFocus = (prop) => !!focus && focus.indexOf(prop) >= 0;
       const entries = [];
+      /* #1380 (8): AN OUTLINE IS DRAWN ONLY INSIDE ITS OWN PIECE. A split leaves a looping move whole in both pieces (splitAnimated, js/app.js)
+         and a trim leaves the keys it went past, so hollow diamonds stood in the empty lane beside the clip. The keys themselves do not change:
+         the move needs them. A key whose editor is open is drawn wherever it is, since it may be the one he has just made or is dragging. */
+      const inPiece = (kt) => kt >= layer.start - 1e-3 && kt <= layer.start + layer.duration + 1e-3;
       FM.animatedProps(layer).forEach(prop => {
         const live = inFocus(prop);
-        prop.kf.forEach(kf => entries.push({ prop: prop, kf: kf, t: Math.round(kf.t * 1000) / 1000, live: live }));
+        prop.kf.forEach(kf => { if (live || inPiece(kf.t)) entries.push({ prop: prop, kf: kf, t: Math.round(kf.t * 1000) / 1000, live: live }); });
       });
       // outlines first so the live ones paint over them where they share a time
       entries.sort((a, b) => (a.live === b.live) ? 0 : (a.live ? 1 : -1));
@@ -2970,7 +3001,9 @@ window.FM = window.FM || {};
         };
         dot.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); openKfMenu(e.clientX, e.clientY); });
         dot.title = 'Drag to retime · hold or right-click for easing/delete · double-click to delete';
-        lane.appendChild(dot);
+        /* #1380 (8): an outline goes in BEFORE the clip, so the clip's name is drawn over it and not the other way round (styles.css gives the
+           two one level); a live diamond goes in after the clip and stays in front of the name. */
+        if (entry.live) lane.appendChild(dot); else lane.insertBefore(dot, clip);
       });
     }
     return lane;
@@ -6086,6 +6119,7 @@ window.FM = window.FM || {};
 
     clipKey(k) { return clipKeyAction(k); },   // queue 765: A / S / D from the keyboard (js/app.js) — see clipKeyAction
     clipOp(name) { return clipOpAction(name); },   // queue 914.1: the phone's quick row and multi-select row — see clipOpAction
+    seen() { return tlSeen(); },   // #1380: is this timeline the one on the screen? (js/app.js pcRowCross)
     /* THE CLIP KEYS (queue 765 + 772). One rail on the seam, three keycaps, the keyboard's own mapping: clipKeyAction decides what
        A / S / D do from where the playhead is, so the letters never change — only the tooltips and which far-side key is dimmed.
        Replaces syncNudge (the move/extend pair) and syncTrim (the trim/split trio), which floated on the playhead. */
@@ -6119,6 +6153,14 @@ window.FM = window.FM || {};
         panel.classList.toggle('keys-on', shown);
         panel.style.setProperty('--insp-extra', shown ? '7px' : '0px');
       }
+      /* #1380 (9): the keys take their room from the layer's name beside them, which ends in … before them (styles.css .keys-on; under the look
+         tools/look/layout/inspector.css), so while they are up the whole name is in the field's title, and js/app.js's own words for the field
+         once they have gone. This runs on every move of the playhead, so it writes only a title that changed. */
+      const nameBox = document.getElementById('proj-name-s');
+      if (nameBox && (shown || nameBox.title.indexOf('Layer name: ') === 0)) {
+        const says = shown ? 'Layer name: ' + nameBox.value : (selK ? 'Layer name' : 'Project name');
+        if (nameBox.title !== says) nameBox.title = says;
+      }
       if (!shown) return;
       const side = clipToolSide(targets);
       const A = document.getElementById('key-a'), S = document.getElementById('key-s'), D = document.getElementById('key-d');
@@ -6135,6 +6177,10 @@ window.FM = window.FM || {};
         D.title = right ? 'D: move ' + many + ' right to the playhead' : 'D: nothing to do, the playhead is to the left, so A moves ' + many;
         S.title = n > 1 ? 'S: extend all ' + n + ' clips to the playhead' : (right ? 'S: extend the end of the clip to the playhead' : 'S: extend the start of the clip to the playhead');
         A.disabled = right; D.disabled = !right;
+        /* #1380 (6): ON AN EDGE a key has nothing to bring over (the block is there already) or to stretch, so its title says the line a press
+           says, and it stays a live button: a dimmed one would say nothing at all */
+        if (blockOnEdge(targets)) { A.title = 'A: ' + edgeLine(targets); D.title = 'D: ' + edgeLine(targets); A.disabled = D.disabled = false; }
+        if (allOnEdge(targets)) S.title = 'S: ' + edgeLine(targets);
       }
       const state = side === 0 ? 'inside' : (side > 0 ? 'right' : 'left');
       [A, S, D].forEach(b => { b.setAttribute('aria-label', b.title); b.dataset.state = state; });

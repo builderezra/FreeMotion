@@ -4150,8 +4150,9 @@ window.FM = window.FM || {};
   function npFps() {
     const sel = npEl('hm-new-fps');
     const raw = (sel && sel.value === 'custom') ? (npEl('hm-new-fps-num') || {}).value : (sel ? sel.value : NP_FPS);
-    return Math.max(1, Math.min(120, parseInt(raw, 10) || NP_FPS));   /* queue 1258: an empty Custom box means the default, 60 */
+    return npClampFps(raw);
   }
+  const npClampFps = v => Math.max(1, Math.min(120, parseInt(v, 10) || NP_FPS));   /* queue 1258: an empty Custom box means the default, 60 */
   /* queue 1258 clause 1 — THE ONE-TIME MOVE OF A REMEMBERED 30 TO 60. Every version before this one opened the dialog on 30
      and remembered it at Create, so his phone's 'fm.newproj' almost certainly says fps 30 although he never chose it; with
      only the fallback changed he would see nothing. So the first time the dialog opens after this release: the flag is
@@ -4700,6 +4701,11 @@ window.FM = window.FM || {};
       npEl('hm-new-res').addEventListener('change', npUpdate);
       npEl('hm-new-fps').addEventListener('change', npUpdate);
       ['hm-new-w', 'hm-new-h', 'hm-new-fps-num'].forEach(id => { const inp = npEl(id); if (inp) inp.addEventListener('input', npUpdate); });
+      // #1380 (3): when he leaves a box it says what the project will be made with (js/app.js boxSays), as Canvas settings' boxes do
+      if (FM.boxSays) {
+        ['hm-new-w', 'hm-new-h'].forEach(id => FM.boxSays(npEl(id), () => npClampDim(npEl(id).value)));
+        FM.boxSays(npEl('hm-new-fps-num'), () => npClampFps(npEl('hm-new-fps-num').value));
+      }
       npEl('hm-new-name').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); createFromDialog(); } });
       // queue 991: the untouched suggestion empties when he goes to name the project, and comes back if he leaves it empty
       npEl('hm-new-name').addEventListener('focus', () => { const f = npEl('hm-new-name'); if (!npAutoFocus && npDefaultName && f.value === npDefaultName) f.value = ''; });

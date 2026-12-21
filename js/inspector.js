@@ -922,8 +922,11 @@ window.FM = window.FM || {};
    * properties are read by the compositor as RAW numbers (layer.shapeW is read at four places in
    * compositor.js and never through evalProp). A diamond here would create keyframes the renderer
    * ignores — a control that appears to work and does nothing, which is worse than not offering it. */
-  function rangeRow(label, get, set, min, max, step, onCommit, qForce) {
+  /* `top` (#1381 clause 2), for a row that ends where another one begins: where its value stops now, asked at every move and every typed number. The
+     ruler keeps its whole length (it belongs to `max`) and the value stands at that end, as at a wall. */
+  function rangeRow(label, get, set, min, max, step, onCommit, qForce, top) {
     step = step || 1;
+    const end = () => top ? Math.max(min, Math.min(max, top())) : max;
     const prec = step >= 1 ? 0 : (step >= 0.1 ? 1 : 2);
     const wrap = el('div', 'prop-wrap');
     const row = el('div', 'prop-row prop-row--scrub');
@@ -931,11 +934,14 @@ window.FM = window.FM || {};
     const val = el('input', 'fx-scrub-val'); val.type = 'text'; val.setAttribute('aria-label', label); val.value = (+get()).toFixed(prec); typeInBox(val, min);
     const strip = tickStrip({
       min: min, max: max, step: step, unit: '', dflt: null, q: qForce || 0, read: () => +get(),
+      snap: top ? v => Math.min(v, end()) : null,
       apply: (v) => { set(v); val.value = v.toFixed(prec); FM.requestRender(); },
       // onCommit fires on RELEASE — it is safe to rebuild the inspector there, and doing it per-frame
       // would tear the control out from under the finger still dragging it.
       release: () => { commitH(); if (onCommit) onCommit(); },
     });
+    // a row with a `top` gets its hand here, with that end in it; the next line finds it there and leaves it
+    if (top) rulerV2Strip(strip, val, { label: label, unit: rulerUnit(label), fine: (step > 1 && rulerUnit(label)) ? 1 : 0, suffix: '', top: end });
     /* #1290: under the look, prototype v2's hand (nothing with the look off). A slow drag lands on tenths where the label names a unit,
        and on whole units where the row's notch is coarser than one (Speed's 5 %: its box and its read keep whole percents) */
     rulerV2Strip(strip, val, { label: label, unit: rulerUnit(label), fine: (step > 1 && rulerUnit(label)) ? 1 : 0, suffix: '' });
@@ -943,7 +949,7 @@ window.FM = window.FM || {};
     val.addEventListener('change', () => {
       const v = parseFloat(val.value);
       if (isNaN(v)) { val.value = rulerWords(strip, +get(), prec, ''); return; }
-      const c = Math.max(min, Math.min(max, v));
+      const c = Math.max(min, Math.min(end(), v));
       set(c); val.value = c.toFixed(prec); strip._sync(c);
       if (strip._v2) { strip._sync(+get()); strip._v2.again(); }   // #1306: the tape, the hand and the box go to the number that was kept: 5.7 typed on Sides keeps 6, on Reduction 5.7
       FM.requestRender(); commitH(); if (onCommit) onCommit();
@@ -5732,6 +5738,7 @@ window.FM = window.FM || {};
   // way their arrows point) has to be in this signature, or the row goes stale mid-scrub.
   let quickSideSig = null;
   let lastNavSig = null;   // layer+view the panel is currently scrolled for (see refresh)
+  let pageDrawn = '';      // #1381 (3): the page on show, by name (pageSig, below); '' with none
   let bandKept = null;     // queue 980: Full's scroll where Simple's band took its place, for that clip and view (see refresh)
   /* #912 clause 4 — "Any static menu that's doesnt have any animation when u open it up give it one."
      refresh() rebuilds the whole panel on EVERY edit (a slider drag is dozens a second), so an entrance
@@ -5755,6 +5762,14 @@ window.FM = window.FM || {};
       const head = [].slice.call(root.querySelectorAll('.bs-sub')).filter(h => h.textContent === rv.sub)[0];
       for (let n = head; n && (n === head || !n.classList.contains('bs-sub')); n = n.nextElementSibling) n.classList.add('insp-drop-in');
     }
+  }
+  /* #1381 (3): WHICH PAGE IS UP, in one string, so the phone's sheet can tell the same page drawn again (a choice, an undo: it keeps its place) from
+     another one (js/mobile.js, FM.inspector.refresh there): the layer, its category, a curve open over it, the pages a category has inside it
+     (Effects' tab and the effect that is open, the camera's, Outline & Shadows'). */
+  function pageSig(layer) {
+    const open = view === 'effects' ? [].map.call(root.querySelectorAll('.fx-row'), (r, i) => r.classList.contains('fx-open') ? i : -1).filter(i => i >= 0) : [];
+    const part = view === 'effects' ? fxTabFor(layer) + ':' + open.join() : view === 'cameraopts' ? (FM._camTab || '') + (FM._camHelp ? '?' : '') : view === 'border' ? (FM._bsPage || '') : '';
+    return [layer.id, view, part, root.querySelector('.es-inline') ? 'curve' : ''].join('/');
   }
   function homeRowSig() {
     const ids = FM.selectionIds ? FM.selectionIds() : [];
@@ -7862,6 +7877,7 @@ window.FM = window.FM || {};
       const bw = mtVBox('Width', () => sz.w * effX(), setW, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleX', layer: layer, onScrub: along });
       const bh = mtVBox('Height', () => sz.h * effY(), setH, { dp: 1, scrub: 0.35, min: 0, kfKey: link ? 'scale' : 'scaleY', layer: layer, onScrub: along });
       const linkBtn = el('button', 'mt-link' + (link ? ' on' : '')); linkBtn.innerHTML = frameLinkIcon(link, MT_ICONS.link); linkBtn.title = link ? 'Aspect ratio linked' : 'Aspect ratio unlinked';
+      if (shapeIA2rOn()) linkBtn.classList.add('mt-link-n');   // #1380 (10): drawn as a clip's own size link is (tools/look/layout/inspector.css); it was the browser's grey button
       linkBtn.addEventListener('click', () => { FM._mtLink = !link; FM.inspector.refresh(); });
       refreshables.push(bw, bh); values.append(bw, linkBtn, bh);
       if (link) {
@@ -8133,6 +8149,7 @@ window.FM = window.FM || {};
     const def = (reg.get && reg.get(beh.type)) || { type: beh.type, label: beh.type, params: [], props: ['*'] };
     const off = beh.enabled === false;
     const row = el('div', 'fx-row be-row' + (off ? ' fx-off' : ''));
+    row._beh = beh;   // #1384 (15): which behaviour this card is, so a new one can be found after the rebuild (revealBehavior)
     const head = el('div', 'fx-head be-head');
     const eye = eyeButton(off, 'Behavior'); eye.classList.add('be-eye');   // queue 754
     eye.addEventListener('click', () => { beh.enabled = !(beh.enabled !== false); afterBehavior(); });
@@ -8182,6 +8199,38 @@ window.FM = window.FM || {};
     return row;
   }
 
+  /* #1384 (15): A NEW BEHAVIOUR IS SHOWN WHERE IT LANDS. His words, on a phone: "+ Add behavior" scrolls to top, new card off screen.
+     A pick rebuilds the panel. Since #1381 (3) the phone's sheet keeps its place through a rebuild of the same page (js/mobile.js), and
+     the new card lands where the button was, low on the sheet, so most of it was under the foot. So it is brought into view by the least
+     distance: only the box that scrolls the panel moves, never the page; nothing moves when the card is in view already, and a card
+     taller than the view shows its top. Asked again once the rebuild's choice rows have their lines and the sheet has put its place back
+     (FM.evenSeg and js/mobile.js, a microtask each), and once more in the next frame. */
+  function revealInPanel(node) {
+    if (!node || !node.isConnected) return;
+    let sc = node.parentElement;
+    while (sc && sc !== document.body && sc !== document.documentElement) {
+      const oy = getComputedStyle(sc).overflowY;
+      if ((oy === 'auto' || oy === 'scroll') && sc.scrollHeight > sc.clientHeight + 1) break;
+      sc = sc.parentElement;
+    }
+    if (!sc || sc === document.body || sc === document.documentElement) return;
+    const v = sc.getBoundingClientRect(), r = node.getBoundingClientRect(), cs = getComputedStyle(sc);
+    const inner = v.top + sc.clientTop;   // a bar pinned over the box's edge is kept clear of by its scroll-padding, as the browser's own scrolling is
+    const top = inner + (parseFloat(cs.scrollPaddingTop) || 0), bottom = Math.min(inner + sc.clientHeight - (parseFloat(cs.scrollPaddingBottom) || 0), window.innerHeight);
+    if (!(bottom > top)) return;
+    let d = r.bottom > bottom ? r.bottom - bottom : 0;
+    if (r.top - d < top) d = r.top - top;
+    if (Math.abs(d) >= 1) sc.scrollTop = Math.max(0, sc.scrollTop + d);
+  }
+  function revealBehavior(beh) {
+    const show = () => {
+      if (!root) return;
+      const row = Array.prototype.find.call(root.querySelectorAll('.be-row'), r => r._beh === beh);
+      if (row) revealInPanel(row);
+    };
+    show(); Promise.resolve().then(show); requestAnimationFrame(show);
+  }
+
   function behaviorsBlock(layer) {
     const reg = FM.behaviorRegistry;
     if (!reg || !reg.all) return null;   // behaviors.js not loaded — render nothing (diff-free)
@@ -8200,6 +8249,7 @@ window.FM = window.FM || {};
         const inst = reg.makeInstance ? reg.makeInstance(def.type, beDefaultProp(def, layer)) : { type: def.type, prop: beDefaultProp(def, layer), enabled: true, params: {} };
         if (inst) layer.behaviors.push(inst);
         afterBehavior();
+        if (inst) revealBehavior(inst);   // #1384 (15): the new card in view, the sheet's place kept up to there
       });
       picker.appendChild(b);
     });
@@ -8302,8 +8352,10 @@ window.FM = window.FM || {};
     // reversed clip's audio each time — a buzz while dragging (queue 894). See FM.reconcileFades in js/app.js.
     /* bughunt3 #3: a half of a split carries the span its fades were measured over (fadeInLead / fadeOutTail, js/scene.js). A fade
        set here is his own, from this clip's edge, so setting one clears that side's span: Fade in 2 s starts from silence. */
-    control.appendChild(rangeRow('Fade in (s)', () => round(layer.fadeIn, 1), v => { layer.fadeIn = Math.max(0, v); delete layer.fadeInLead; if (FM.reconcileFades) FM.reconcileFades(); }, 0, fmax, 0.1));
-    control.appendChild(rangeRow('Fade out (s)', () => round(layer.fadeOut, 1), v => { layer.fadeOut = Math.max(0, v); delete layer.fadeOutTail; if (FM.reconcileFades) FM.reconcileFades(); }, 0, fmax, 0.1));
+    /* #1381 (2): …AND EACH STOPS WHERE THE OTHER ONE BEGINS (FM.fadeRoom), in the tenths the rows are set in, so a 4 s clip with Fade in at 3 takes Fade out up to 1 */
+    const fadeTop = which => () => Math.floor(FM.fadeRoom(layer, which) * 10 + 1e-6) / 10;
+    control.appendChild(rangeRow('Fade in (s)', () => round(layer.fadeIn, 1), v => { layer.fadeIn = Math.max(0, v); delete layer.fadeInLead; if (FM.reconcileFades) FM.reconcileFades(); }, 0, fmax, 0.1, null, 0, fadeTop('in')));
+    control.appendChild(rangeRow('Fade out (s)', () => round(layer.fadeOut, 1), v => { layer.fadeOut = Math.max(0, v); delete layer.fadeOutTail; if (FM.reconcileFades) FM.reconcileFades(); }, 0, fmax, 0.1, null, 0, fadeTop('out')));
 
     // Audio tools live WITH the Volume section (the ⋯ menu path was easy to miss on PC).
     const tools = el('div', 'vol-tools');
@@ -9878,6 +9930,7 @@ window.FM = window.FM || {};
   FM.inspector = {
     syncKeyframeNames() { if (!root || FM.playing) return; root.querySelectorAll('.kf-btn,.fx-kf,.mt-kf,.mt-vbox-kf,.fill-kf').forEach(b => { if (b._fmKeyframeName) b._fmKeyframeName(); }); },
     currentView() { return view; },   // read by the scrub probe (queue 768): which panel was open while he scrubbed
+    page() { return pageDrawn; },   // #1381 (3): the page the last refresh drew (pageSig), read by the phone's sheet
     /* suite seams for #1255 S70: the PC full-height panel's state (B), its slide run to its end, and the toggle-list pass */
     _full: { on: function () { return _fullOn; }, held: function () { return _fullPress && _fullWant != null; }, holds: function (layer) { return fullHolds(layer); }, settle: function () { _fullAnims.slice().forEach(a => { try { a.finish(); } catch (e) {} }); fullGhostLiveDrop(); fullGhostDrop(); }, ghost: function () { return _fullGhostLive || _fullGhost; } },
     _frameToggles: function (box) { frameToggles(box); },
@@ -10031,6 +10084,7 @@ window.FM = window.FM || {};
       // dragging, the playhead crossing a clip edge) deliberately leave the scroll alone.
       const navSig = (layer ? layer.id : '-') + '/' + view;
       const navChanged = navSig !== lastNavSig; lastNavSig = navSig;
+      pageDrawn = '';   // until a layer's page is drawn again, at the foot of this
       const band = !!(FM.simpleTools && FM.simpleTools.bandIdle && FM.simpleTools.bandIdle(layer));
       /* …AND A TRIP TO SIMPLE IS NOT A NAVIGATION (queue 980). The switch into Simple draws the band's one line in place of the
          editor Full had open, which drops the scroll to the top, and the way back is the same clip and view, so nothing above
@@ -10282,6 +10336,7 @@ window.FM = window.FM || {};
         if (panelEl) panelEl.scrollTop = kept.sheet;
       }
       animateNav(root, layer);
+      pageDrawn = pageSig(layer);
       if (view !== 'border') FM._bsPage = null;   // #1243 F7: leaving Outline & Shadows, it opens on its tiles next time
       if (FM._fltSync) FM._fltSync();   // #1243 F9: the Filters tab came or went, so the phone's sheet re-docks (js/mobile.js)
     },

@@ -128,3 +128,10 @@
 @keyframes fc3-mn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes fc3-row { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @keyframes fc3-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* #1380 (11): CANVAS'S ONE TICK BOX IS A SWITCH, every width (his words: "Scale the layers to fit" is still a tick box, not a switch): the Settings
+   page's own (styles.css .set-switch), which js/app.js (fitSync) puts in the row, marked .cv-sw, in the Full editor under the look. The tick box lies
+   over it, unseen, and takes the press and the keyboard, so its words, its starting tick and what Apply reads are as they were. */
+html:root[data-ui="LOOK"][data-theme] #cv-scale-row.cv-sw { position: relative; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #cv-scale-row.cv-sw > #cv-scale { position: absolute; right: 0; top: 50%; z-index: 1; width: 50px; height: 30px; margin: -15px 0 0; opacity: 0; cursor: pointer; }
+html:root[data-ui="LOOK"][data-theme] #cv-scale-row.cv-sw > #cv-scale:focus-visible + .set-switch { box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }

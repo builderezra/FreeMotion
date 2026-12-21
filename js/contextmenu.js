@@ -59,7 +59,7 @@ window.FM = window.FM || {};
     function place(i, buzz) {
       const was = at; at = i;
       row.setAttribute('aria-valuenow', String(i)); row.setAttribute('aria-valuetext', cells[i] || 'No colour');
-      loupe.style.left = 'calc(6px + (100% - 12px) * ' + ((i + 0.5) / cells.length).toFixed(5) + ')';
+      loupe.style.left = 'calc(10px + (100% - 20px) * ' + ((i + 0.5) / cells.length).toFixed(5) + ')';   // #1380 (12): 10, the cells' own inset (menus.css .ctx-scrub-dots), so over the end cells the loupe stands inside the groove
       big.className = 'ctx-scrub-big' + (cells[i] ? '' : ' none');
       big.style.background = cells[i] || '';
       loupe.classList.add('on');
@@ -289,7 +289,10 @@ window.FM = window.FM || {};
       const alignR = !!opts && typeof opts.right === 'number' && isFinite(opts.right);
       if (alignR) { menu.style.left = Math.max(6, opts.right - natW) + 'px'; r = menu.getBoundingClientRect(); }
       /* Its OWN width decides (natW, above) — at x it may already have been squeezed to end exactly at the edge. */
-      const overR = r.left + natW > window.innerWidth;
+      /* …and it is moved in when it would END inside the 6 px the clamp keeps, not only past the window (17 Dec, the logger's pictures
+         of bugs1380: Title Case made the shape menu's longest line 6.5 px wider, and from the phone's ⋯ it ended 0.6 px from the edge
+         at 390 and 440, where before it stood 7.1 px in). */
+      const overR = r.left + natW > window.innerWidth - 6;
       if (overR) menu.style.left = Math.max(6, window.innerWidth - natW - 6) + 'px';   // see the hinge note below: measured BEFORE any transform
       r = menu.getBoundingClientRect();                                                 // …and its height once it has its width
       // Math.max(6,…): a menu TALLER than the viewport pushed top NEGATIVE, clipping its first items

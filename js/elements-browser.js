@@ -91,7 +91,7 @@ window.FM = window.FM || {};
 
     const ways = el('div', 'elb-ways');
     const way = (n, text) => { const r = el('div', 'elb-way'); r.appendChild(el('span', 'elb-way-n', n)); r.appendChild(el('span', 'elb-way-t', text)); return r; };
-    ways.appendChild(way('1', 'In a project: select the layers, then ⋯ → Save selection as element.'));
+    ways.appendChild(way('1', 'In a project: select the layers, then ⋯ → Save Selection as Element.'));   // #1384 (7): the entry's own words, Title Case as the menu reads
     ways.appendChild(way('2', 'On the home screen: Elements → + → a shape under Blank. Build it, then go back Home. It saves itself as an element.'));   // #948 fix 2; #1243 H3 made the shapes the buttons
     wrap.appendChild(ways);
 

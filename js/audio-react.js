@@ -333,6 +333,25 @@ window.FM = window.FM || {};
 
   // ---- bake -------------------------------------------------------------------------------------
 
+  /* #1381 (4): THE STRETCH WHERE THE SOUND AND THE LAYER ARE BOTH THERE. His words: "Audio to keyframes can target a layer that starts later than
+     the sound, so most keyframes land before that layer is on screen". `late` and `early` say that the layer, and not the sound, is what begins
+     or ends it. null when the two are never there at once. One answer for the bake, the sheets' line and the Target layer list. */
+  function together(layer, target) {
+    const s0 = layer.start || 0, s1 = s0 + Math.max(0, layer.duration || 0);
+    const t0 = target.start || 0, t1 = t0 + Math.max(0, target.duration || 0);
+    const late = t0 > s0 + 1e-3, early = t1 < s1 - 1e-3, from = late ? t0 : s0, to = early ? t1 : s1;
+    return to - from > 1e-3 ? { from: from, to: to, late: late, early: early } : null;
+  }
+  const NOT_THERE = 'not on screen during this sound';
+  function secs(v) { return Math.round(v * 100) / 100 + ' s'; }
+  // what the sheets say of a target that is there for a part of the sound only: "Star starts at 1.05 s, so its keys run from 1.05 s to 2 s."
+  function whenLine(layer, target) {
+    const w = together(layer, target);
+    if (!w || !(w.late || w.early)) return '';
+    const why = [w.late ? 'starts at ' + secs(w.from) : '', w.early ? 'ends at ' + secs(w.to) : ''].filter(Boolean).join(' and ');
+    return (target.name || target.type || 'Layer') + ' ' + why + ', so its keys run from ' + secs(w.from) + ' to ' + secs(w.to) + '.';
+  }
+
   FM.closeAudioReactSheet = function (root) { closeSheet(root || document.getElementById('ar-sheet') || document.querySelector('.ar-sheet')); };
   FM.audioReact = {
     // Envelope -> mapped keyframes on target.transform[prop]. Returns keyframes written (0 on failure).
@@ -356,7 +375,19 @@ window.FM = window.FM || {};
       const outMin = (opts.outMin != null) ? opts.outMin : 0;
       const outMax = (opts.outMax != null) ? opts.outMax : 1;
       const range = outMax - outMin;
-      const times = env.times, vals = env.values, N = vals.length;
+      /* #1381 (4): ONLY WHILE THE LAYER IS THERE. The loudness is sampled over the whole sound, and every sample became a key whether the layer was on
+         screen or not. What is outside the layer's own time is left out, and a layer that comes in while the sound plays gets a key at its first
+         moment with what the sound gives there, so it starts right. */
+      const both = together(layer, target);
+      if (!both) { if (FM.toast) FM.toast((target.name || 'That layer') + ' is ' + NOT_THERE); return 0; }
+      let times = env.times, vals = env.values;
+      if (both.late || both.early) {
+        const inT = [], inV = [];
+        if (both.late) { inT.push(both.from); inV.push(FM.audioEnvelopeSampleAt(env, both.from)); }
+        times.forEach((t, i) => { if (!(both.late && t <= both.from + 1e-6) && !(both.early && t > both.to + 1e-6)) { inT.push(t); inV.push(vals[i]); } });
+        times = inT; vals = inV;
+      }
+      const N = vals.length;
 
       const mapped = new Array(N), lim = propLimits(prop, fxSchema);          // stay inside the control's own domain
       for (let i = 0; i < N; i++) mapped[i] = Math.max(lim[0], Math.min(lim[1], outMin + vals[i] * range));
@@ -432,10 +463,12 @@ window.FM = window.FM || {};
    * the song clip filled with diamonds, and nothing on the canvas pulsed at all.
    * So, in order: the selection if it has a picture (a video clip driving itself, as before); else the
    * picture layer he selected most recently before this one — "make the Logo pulse to the song" is
-   * select the Logo, then open the song; else the topmost layer with a picture of its own, preferring
-   * one on screen while the song plays. The song itself only when the project has nothing else. */
+   * select the Logo, then open the song; else the topmost layer with a picture of its own. The song
+   * itself only when the project has nothing else.
+   * #1381 (4): and in every one of them a layer that is on screen while the song plays, since a layer
+   * that never is has no moment for a key (together, above) and the list does not offer it. */
   function defaultTarget(scene, layer, sel) {
-    const drawn = l => !!l && l.visible !== false && !isAudioOnly(l);
+    const drawn = l => !!l && l.visible !== false && !isAudioOnly(l) && !!together(layer, l);
     if (sel && drawn(sel)) return sel.id;
     const recent = FM._recentSel || [];
     for (let i = 0; i < recent.length; i++) {
@@ -444,10 +477,37 @@ window.FM = window.FM || {};
     }
     // A camera, null or adjustment layer has no picture of its own to pulse, so it is never the guess.
     const own = l => drawn(l) && l !== layer && l.type !== 'camera' && l.type !== 'null' && l.type !== 'adjustment';
-    const a = layer.start || 0, b = a + (layer.duration || 0);
-    const overlaps = l => (l.start || 0) < b && (l.start || 0) + (l.duration || 0) > a;
-    const pick = scene.layers.find(l => own(l) && overlaps(l)) || scene.layers.find(own);   // layers[0] is the top of the stack
+    const pick = scene.layers.find(own);   // layers[0] is the top of the stack
     return pick ? pick.id : layer.id;
+  }
+
+  /* The Target layer list's rows, for both sheets: every layer by its name, the sounds marked, and one that is never there while this sound plays
+     says so and cannot be picked (#1381 clause 4). */
+  function targetRows(scene, layer) {
+    const rows = scene.layers.map(l => {
+      const nm = l.name || l.type || 'Layer';
+      // an Extract Audio twin is already NAMED "… (audio)"
+      return { layer: l, text: nm + (isAudioOnly(l) && !/\(audio\)\s*$/.test(nm) ? ' (audio)' : ''), off: !together(layer, l), twin: false };
+    });
+    /* #1381 (5): TWO LAYERS OF ONE NAME ARE TOLD APART. His words: "the Target layer list in Audio to keyframes shows two rows both called "Star",
+       with no way to tell them apart." Each of them adds the time it is on the timeline (and its colour tag, ar2Menu), and where that is the same
+       too, which of them it is, counted from the top as the timeline has them. */
+    const alike = () => { const by = new Map(); rows.forEach(r => by.set(r.text, (by.get(r.text) || []).concat(r))); return Array.from(by.values()).filter(g => g.length > 1); };
+    const at = v => (Math.round(v * 100) / 100).toFixed(2);
+    alike().forEach(g => g.forEach(r => { const s = r.layer.start || 0; r.twin = true; r.text += ' · ' + at(s) + ' to ' + at(s + (r.layer.duration || 0)) + ' s'; }));
+    alike().forEach(g => g.forEach((r, i) => { r.text += ' · ' + (i + 1) + ' of ' + g.length; }));
+    return rows;
+  }
+  function fillTargets(sel, rows, targetId) {
+    rows.forEach(r => {
+      const o = document.createElement('option');
+      o.value = r.layer.id;
+      o.textContent = r.text + (r.off ? ' · ' + NOT_THERE : '');
+      if (r.twin && r.layer.labelColor) o.dataset.tag = r.layer.labelColor;
+      o.disabled = r.off;
+      if (r.layer.id === targetId) o.selected = true;
+      sel.appendChild(o);
+    });
   }
 
   /* Exposed because closing this sheet is not just removing the node: it also takes back a
@@ -605,16 +665,15 @@ window.FM = window.FM || {};
     sheet.appendChild(fieldLabel('Target layer'));
     const targetSel = document.createElement('select');
     styleSelect(targetSel);
-    scene.layers.forEach(l => {
-      const o = document.createElement('option');
-      o.value = l.id;
-      const nm = l.name || l.type || 'Layer';
-      o.textContent = nm + (isAudioOnly(l) && !/\(audio\)\s*$/.test(nm) ? ' (audio)' : '');   // an Extract Audio twin is already NAMED "… (audio)"
-      if (l.id === st.targetId) o.selected = true;
-      targetSel.appendChild(o);
-    });
-    targetSel.addEventListener('change', () => { st.targetId = targetSel.value; buildPropOptions(); resetRange(); });
+    fillTargets(targetSel, targetRows(scene, layer), st.targetId);
+    targetSel.addEventListener('change', () => { st.targetId = targetSel.value; buildPropOptions(); resetRange(); sayWhen(); });
     sheet.appendChild(targetSel);
+    const when = document.createElement('div');   // #1381 (4): which part of the sound the keys cover, when the layer is there for a part of it only
+    when.className = 'ar-when'; when.setAttribute('role', 'status');
+    when.style.cssText = 'font-size:12px;line-height:1.35;color:var(--text-dim);margin:-4px 0 12px;overflow-wrap:anywhere;';
+    function sayWhen() { when.textContent = whenLine(layer, targetLayer()); when.style.display = when.textContent ? '' : 'none'; }
+    sayWhen();
+    sheet.appendChild(when);
 
     sheet.appendChild(fieldLabel('Property'));
     const propSel = document.createElement('select');
@@ -790,10 +849,12 @@ window.FM = window.FM || {};
   function ar2Menu(box, sel) {
     const items = [], kids = Array.from(sel.children), groups = kids.filter(g => g.tagName === 'OPTGROUP').length;
     const tick = on => { const s = document.createElement('span'); s.className = 'ctx-ic ar2-mtick'; if (on) s.innerHTML = ar2Svg('tick'); return s; };
+    // #1381 (5): after the tick, the colour tag of a layer another one shares its name with (fillTargets)
+    const lead = o => { const f = document.createDocumentFragment(); f.append(tick(o.value === sel.value)); if (o.dataset.tag) { const d = ar2El('i', 'ar2-mdot'); d.style.backgroundColor = o.dataset.tag; f.append(d); } return f; };
     kids.forEach(g => {
       const opts = g.tagName === 'OPTGROUP' ? Array.from(g.children) : [g];
       if (g.tagName === 'OPTGROUP' && groups > 1) { const h = document.createElement('div'); h.className = 'ar2-mhead'; h.textContent = g.label; items.push({ headEl: h }); }
-      opts.forEach(o => items.push({ label: o.textContent, iconEl: tick(o.value === sel.value), action: () => {
+      opts.forEach(o => items.push({ label: o.textContent, disabled: o.disabled, iconEl: lead(o), action: () => {
         if (sel.value === o.value) return;
         sel.value = o.value; sel.dispatchEvent(new Event('change'));
       } }));
@@ -1051,15 +1112,10 @@ window.FM = window.FM || {};
       box.addEventListener('click', () => { if (FM.contextMenu) ar2Menu(box, sel); });
       return { w: w, v: v, sel: sel, box: box };
     }
-    const tgt = ddBox('Target layer'), prop = ddBox('Property');
-    scene.layers.forEach(l => {
-      const o = document.createElement('option');
-      o.value = l.id;
-      const nm = l.name || l.type || 'Layer';
-      o.textContent = nm + (isAudioOnly(l) && !/\(audio\)\s*$/.test(nm) ? ' (audio)' : '');
-      if (l.id === st.targetId) o.selected = true;
-      tgt.sel.appendChild(o);
-    });
+    const tgt = ddBox('Target layer'), prop = ddBox('Property'), rows = targetRows(scene, layer);
+    fillTargets(tgt.sel, rows, st.targetId);
+    const when = ar2El('p', 'ar2-when');   // #1381 (4): which part of the sound the keys cover, when the layer is there for a part of it only
+    when.setAttribute('role', 'status');
     function propOptions() {
       const sel = prop.sel;
       sel.textContent = '';
@@ -1081,14 +1137,17 @@ window.FM = window.FM || {};
       if (parseFxProp(st.prop) && !Array.from(sel.options).some(o => o.value === st.prop)) { st.prop = 'scale'; sel.value = 'scale'; }
     }
     function paintDD() {
-      const t = targetLayer();
+      const t = targetLayer(), row = rows.find(r => r.twin && r.layer === t);   // #1381 (5): a name two layers share, said and marked as its row in the list is
+      const says = row ? row.text : (t.name || t.type || 'Layer');
       tgt.v.textContent = '';
       const dot = ar2El('i', 'ar2-sw');
       try { const c = FM._clipColorOf ? FM._clipColorOf(t) : ''; if (c) dot.style.background = c; } catch (e) {}
-      tgt.v.append(dot, document.createTextNode(t.name || t.type || 'Layer'));
+      if (row && t.labelColor) dot.style.backgroundColor = t.labelColor;
+      tgt.v.append(dot, document.createTextNode(says));
       prop.v.textContent = metaOf(st.prop).label;
-      tgt.box.setAttribute('aria-label', 'Target layer: ' + (t.name || t.type || 'Layer'));
+      tgt.box.setAttribute('aria-label', 'Target layer: ' + says);
       prop.box.setAttribute('aria-label', 'Property: ' + metaOf(st.prop).label);
+      when.textContent = whenLine(layer, t); when.hidden = !when.textContent;
     }
     // (a setting his own keyframes carry past an end at the clip's start opens at that end)
     function resetRange() { const r = defRange(st.prop); st.min = inRange(r[0]); st.max = inRange(r[1]); paintRange(); paintDD(); drawGraph(); }
@@ -1122,13 +1181,13 @@ window.FM = window.FM || {};
     if (desk) {
       const cols = ar2El('div', 'ar2-cols'), c1 = ar2El('div', 'ar2-col'), c2 = ar2El('div', 'ar2-col ar2-col2');
       c1.append(bandRow, soundBlk, graphBlk);
-      c2.append(rulers, ar2El('i', 'ar2-rule'), tgt.w, prop.w);
+      c2.append(rulers, ar2El('i', 'ar2-rule'), tgt.w, when, prop.w);
       cols.append(c1, c2);
       card.append(cols, foot);
     } else {
       const body = ar2El('div', 'ar2-body'), targets = ar2El('div', 'ar2-targets');
       targets.append(tgt.w, prop.w);
-      body.append(bandRow, graphBlk, rulers, targets);
+      body.append(bandRow, graphBlk, rulers, targets, when);
       card.append(body, foot);
     }
     paintRange(); paintDD();

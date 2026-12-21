@@ -3368,7 +3368,16 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
   text-shadow: 0 1px 2px rgba(0,0,0,.9), 0 0 3px rgba(0,0,0,.65);   /* legible over any fill / filmstrip / light bar */
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.clip-speed { position: absolute; top: 3px; right: 4px; z-index: 2; font-size: 9.5px; font-weight: 700; line-height: 1; padding: 2px 4px; border-radius: 4px; background: rgba(0,0,0,.55); color: #fff; letter-spacing: .3px; pointer-events: none; }
+/* #1380 (8): the name of the chosen clip is drawn OVER its hollow diamonds. An outline only says where a key is and takes no touch, so where the two
+   cross the name is the one to read; a live diamond, the one being worked on, stays in front of the name (js/timeline.js, the order they go in).
+   Not on a captions track, whose cues lie over its name. */
+.clip.sel > .clip-label:not(:has(~ .cap-cue)) { z-index: 6; }
+/* #1380 (7 and 8): the name, then the speed, on one line. When the two do not fit, the speed goes to a second line and this box shows only the first:
+   the name wins, with its three dots if it needs them, and the speed is still in the clip's settings. */
+.clip-label.has-speed { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: 6px; height: 16px; line-height: 16px; }
+.clip-label.has-speed > .clip-words { flex: 0 1 auto; min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.clip-label.has-speed > .clip-speed { flex: none; }
+.clip-speed { font-size: 9.5px; font-weight: 700; font-style: normal; line-height: 1; padding: 2px 4px; border-radius: 4px; background: rgba(0,0,0,.55); color: #fff; letter-spacing: .3px; text-shadow: 0 1px 2px rgba(0,0,0,.55); pointer-events: none; }
 .clip-speed .clip-speed-ic { width: 10px; height: 10px; margin-right: 2px; vertical-align: -1.5px; stroke-width: 2.4; }   /* #1255: the drawn ramp, where the lightning emoji was */
 .quick-row { display: flex; gap: 8px; padding: 6px 2px 10px; }
 .qr-btn { flex: 1; height: 36px; display: flex; align-items: center; justify-content: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; color: var(--text-dim); cursor: pointer; }

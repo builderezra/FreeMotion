@@ -149,7 +149,10 @@ window.FM = window.FM || {};
     ['stamp', 'Stamp'], ['bolt', 'Bolt'], ['puzzle', 'Puzzle'], ['pushpin', 'Pushpin'],
     ['flag', 'Flag'], ['thumbsup', 'Thumbs up'], ['paperplane', 'Paper plane'], ['house', 'House'], ['laurel', 'Laurel'],
     ['bookmark', 'Bookmark'], ['pointhand', 'Pointing hand'], ['flame', 'Flame'], ['banner', 'Banner'], ['ribbon', 'Silk ribbon'], ['wreath', 'Wreath'],
-    ['diamond', 'Diamond'], ['plane', 'Plane'], ['umbrella', 'Umbrella'], ['bomb', 'Bomb'],
+    /* #1381 (1): ONE DIAMOND. His words: "two shapes are both named "Diamond"." The other stands among the first shapes (a polygon of four sides, whose sides can be
+       changed), and this one drew the same four corners a little slimmer, so it has no tile of its own now. The shape itself stays: a project that holds one is drawn
+       as it was, and a shape's own page still offers it. */
+    ['plane', 'Plane'], ['umbrella', 'Umbrella'], ['bomb', 'Bomb'],
     ['boat', 'Boat'], ['magnifier', 'Magnifier'], ['key', 'Key'], ['sun', 'Sun'], ['person', 'Person'],
     ['rocket', 'Rocket'], ['envelope', 'Envelope'], ['woman', 'Woman'], ['car', 'Car'], ['carfront', 'Car (front)'],   // queue 973: the front view beside the original, not instead of it
     ['cross', 'Cross'], ['pin', 'Map pin'], ['lock', 'Lock'],   // (squircle is promoted to the top pair, next to Square)

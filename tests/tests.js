@@ -17503,6 +17503,9 @@
       FM.scene.layers.length = 0;
       const A = FM.makeLayer('shape', { name: 'Box', shape: 'rect', x: 60, y: 60, shapeW: 40, shapeH: 40, fill: '#f00', start: 0, duration: 3 });
       FM.scene.layers.push(A);
+      /* a longer layer keeps the project going past 8 s: with the box alone the project ends at 3 s and the playhead set to 8 stops there,
+         ON the box’s edge, where A, S and D say the edge line (#1380 (6)), so it would not be off the clip at all */
+      FM.scene.layers.push(FM.makeLayer('shape', { name: 'Floor', shape: 'rect', x: 0, y: 0, shapeW: 10, shapeH: 10, fill: '#00f', start: 0, duration: 10 }));
       FM.selectLayer(A.id);
       FM.time = 8;                       // OFF the clip, to its right
       FM.timeline.rebuild(); FM.timeline.updatePlayhead(); await sleep(60);
@@ -26758,6 +26761,11 @@
       };
       var labels = pick.map(function (r) { return r.label; });
 
+      // isolation (17 Dec): the Favourites view goes into the browser's root, which FM.fxBrowser.init() finds the first time the
+      // browser opens. Run alone (?only=), nothing had opened it yet and openFavourites threw on its last line. Start it once, the
+      // way FM.fxBrowser.open() does (init leaves its exit on the element, so an inited browser is never inited twice).
+      var fxb = document.getElementById('fx-browser');
+      if (fxb && !fxb._fxExit) FM.fxBrowser.init();
       view = FM._fxOpenFavourites();
       if (!view) throw new Error('openFavourites returned nothing');
       var btns = [].slice.call(view.querySelectorAll('.fxb-sortbtn'));
@@ -111868,7 +111876,7 @@
           const tap = (x, y) => [{ t: 'touchStart', x: x, y: y, ms: 70 }, { t: 'touchEnd', x: x, y: y, ms: 0 }];
           await realInput924(tap(mr.left + mr.width / 2, mr.top + mr.height / 2), 'a tap on the ⋯ button');
           await sleep(500);
-          const item = [].filter.call(document.querySelectorAll('#ctx-menu .ctx-item'), el => /Reset speed/.test(el.textContent))[0];
+          const item = [].filter.call(document.querySelectorAll('#ctx-menu .ctx-item'), el => /Reset speed/i.test(el.textContent))[0];   // i: Reset Speed since #1384 (7)
           if (!item) throw new Error('setup: the ⋯ menu has no Reset speed item for a 2x clip (menu: ' + ((document.getElementById('ctx-menu') || {}).textContent || 'none') + ')');
           item.scrollIntoView({ block: 'nearest' }); await sleep(150);
           const ir = item.getBoundingClientRect();
@@ -119250,6 +119258,9 @@
 
   test('945 on a phone the cog opens Canvas settings with a Friends bar above the card — both on screen, Apply reachable, the cog spot still backdrop — and a PC hangs the same pair off its cog', { item: '945', budgetMs: 60000 }, async function () {
     await editorWithShape(async function () {
+      /* nothing chosen: a layer chosen at a computer’s width keeps its settings open at a phone’s (#1380 (5)), and with them open the
+         phone’s top bar has no cog, as on a phone while editing — the cog is reached with nothing chosen */
+      FM.selectLayer(null); FM.refreshAll(); await sleep(80);
       await with945(async function () {
         const dlg = document.getElementById('canvas-dialog');
         await atSize921(390, 760, async function () {
@@ -129013,7 +129024,7 @@
               // taken off the row ONLY where the row cannot hold them, and only because ⋯ holds the same two actions
               if (w >= 800) fails.push(where + fold.join(' and ') + ' taken off the row at a width that has room for them');
               const labels = FM.layerMenuItems(FM.selectedLayer(FM.scene)).map(it => it && it.label).filter(Boolean);
-              if (labels.indexOf('Group selection') < 0 || labels.indexOf('Masking group') < 0) fails.push(where + 'Group / Masking group left the row but the ⋯ menu does not offer them');
+              if (labels.indexOf('Group Selection') < 0 || labels.indexOf('Masking Group') < 0) fails.push(where + 'Group / Masking group left the row but the ⋯ menu does not offer them');   // Title Case since #1384 (7)
             }
           }
           // his spacing survives the squeeze: skip → undo stays 12px (#420 / #763)
@@ -189486,7 +189497,7 @@
         it.click();
       }],
       ['the layer menu’s Save selection as element…', async function () {
-        const it = (FM.layerMenuItems(FM.selectedLayer(FM.scene)) || []).filter(function (i) { return i && /Save selection as element/.test(i.label || ''); })[0];
+        const it = (FM.layerMenuItems(FM.selectedLayer(FM.scene)) || []).filter(function (i) { return i && /Save selection as element/i.test(i.label || ''); })[0];   // i: Title Case since #1384 (7)
         if (!it) throw new Error('setup: the layer menu has no Save selection as element… row');
         it.action();
       }],
@@ -202477,6 +202488,9 @@
   test('1132 the real cog opens all closed at 380, 320×568, 375×553 and 1280 — four bars in one column, each on screen and its own hit-test, nothing inside a block drawn; the phone reads Editor, Friends, Canvas, App settings and a PC hangs Canvas nearest the cog', { item: '1132', budgetMs: 120000 }, async function () {
     await race1132('1132 the real cog opens all closed at 380, 320×568, 375×553 and 1280', 115000, async function () {
     await editorWithShape(async function () {
+      /* nothing chosen: a layer chosen at a computer’s width keeps its settings open at a phone’s (#1380 (5)), and with them open the
+         phone’s top bar has no cog, as on a phone while editing — the cog is reached with nothing chosen */
+      FM.selectLayer(null); FM.refreshAll(); await sleep(80);
       await with945(async function () {
         const dlg = document.getElementById('canvas-dialog');
         const BARS = [['the Editor bar', 'cv-ed-bar'], ['the Friends bar', 'cv-fr-bar'], ['the Canvas bar', 'cv-mini'], ['the App settings bar', 'cv-app-bar']];
@@ -203456,7 +203470,9 @@
      position: fixed inside this grid is placed in its own area unless it gives the area up (v17.36's lesson). */
   test('1132 a small phone sideways — 667×375, 640×360, 568×320 — keeps every bar on screen and tappable, an open block tall enough to use beside them, and a swap that flies on screen', { item: '1132', budgetMs: 150000 }, async function () {
     await race1132('1132 a small phone sideways', 145000, async function () {
-    await editorWithShape(async function () { await with945(async function () {
+    /* nothing chosen: a layer chosen at a computer’s width keeps its settings open at a phone’s (#1380 (5)), and with them open the
+       phone’s top bar has no cog, as on a phone while editing — the cog is reached with nothing chosen */
+    await editorWithShape(async function () { FM.selectLayer(null); FM.refreshAll(); await sleep(80); await with945(async function () {
       const dlg = document.getElementById('canvas-dialog');
       const run = async function (w, h) {
         const label = w + '×' + h;
@@ -217306,7 +217322,7 @@
     await editorWithShape(async function (L) {
       const labels = FM.layerMoreItems(L).map(function (it) { return it && it.label; }).filter(Boolean);
       if (labels.indexOf('Flip Horizontally') < 0) throw new Error('CONTROL: the layer menu read has no Flip Horizontally, so it is not the layer menu (' + labels.join(' | ') + ')');
-      if (labels.indexOf('Ask & edit…') < 0) throw new Error('the layer menu’s door to the AI does not say Ask & edit… (' + labels.join(' | ') + ')');
+      if (labels.indexOf('Ask & Edit…') < 0) throw new Error('the layer menu’s door to the AI does not say Ask & Edit… (' + labels.join(' | ') + ')');   // in the menu’s Title Case since #1384 (7)
       if (labels.some(function (l) { return /Assistant/.test(l); })) throw new Error('the layer menu still says Assistant: ' + labels.join(' | '));
     });
   });
@@ -254932,7 +254948,7 @@
         const r = clip.getBoundingClientRect(), right = { bubbles: true, cancelable: true, button: 2, buttons: 2, clientX: r.left + 20, clientY: r.top + r.height / 2 };
         clip.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ pointerId: 72, pointerType: 'mouse', isPrimary: true }, right))); clip.dispatchEvent(new MouseEvent('contextmenu', right)); await sleep(250);
         if (Math.abs(FM.time - 2) > 0.001) bad.push('with the clip’s own menu open the playhead is at ' + FM.time.toFixed(2) + ' s, wherever the preview is, not at 2 s where he parked it: its Paste keyframes would land there');
-        await pressed(Array.from(document.querySelectorAll('#ctx-menu .ctx-item')).filter(function (x) { return x.textContent.indexOf('Draw more') >= 0; })[0], 'Draw more');
+        await pressed(Array.from(document.querySelectorAll('#ctx-menu .ctx-item')).filter(function (x) { return /Draw more/i.test(x.textContent); })[0], 'Draw more');   // i: Draw More since #1384 (7)
         judge('Draw more', FM.drawTool.active && FM.drawTools.layerId() === o.layer.id); FM.drawTool._stop(); await M.shutBrowser(); await sleep(250);
         /* a gradient whose place has two keys already, dragged while the preview runs */
         const plate = hb2Layer('Plate S71l', 0, 4), keyed = function (a, b) { return { kf: [{ t: 0, v: a, e: 'linear' }, { t: 3, v: b, e: 'linear' }] }; };
@@ -261887,6 +261903,1174 @@
       if (h.most > 145) bad.push(h.most + ' frames were held at once, with room for 145');
       if (d.count(b)) bad.push('after both, ' + d.count(b) + ' frames are held for the clip');
     } finally { d.put(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  // ── 1380 / 1381: his 17 bugs from testing the live app (14 Dec 2026) ──
+  /* What these tests share. left1380: V typed into the box #ID and the box left, as a hand does it: the keyboard goes to the box, the number goes in
+   * with the event typing sends, and the keyboard goes on to #TO, or nowhere. It answers what the box says while he is still in it. boxes1380: what
+   * several boxes say. offers1380: what the Export card offers for Size or Smoothness, as it stands on the screen: the chips a computer draws under the
+   * look, else the list behind the row, opened for it and folded away again; `on` is the picked one. head1380: the card's own line that names the result. */
+  async function left1380(id, v, to) {
+    const e = attached(document.getElementById(id), 'the box #' + id), next = to ? attached(document.getElementById(to), 'the box #' + to) : null;
+    e.focus();
+    if (document.activeElement !== e) throw new Error('setup: the box #' + id + ' does not take the keyboard');
+    e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); await sleep(40);
+    const typed = e.value;
+    /* the leave as a browser makes it: change, then a blur that names where the keyboard went (the size pair reads its relatedTarget).
+       A value set by a script never gets a change of its own, so it is sent here first, as his typing gets it; and Chrome fires the
+       blur only while its window has the OS focus, which a headless run or another suite's Chrome beside this one takes away (see
+       keysTo972): a blur that did not come is sent the same way, so the box settles as it does under his hand */
+    e.dispatchEvent(new Event('change', { bubbles: true }));
+    let blurred = false;
+    const bl = function () { blurred = true; };
+    e.addEventListener('blur', bl);
+    if (next) next.focus(); else e.blur();
+    if (!blurred) e.dispatchEvent(new FocusEvent('blur', { relatedTarget: next }));
+    e.removeEventListener('blur', bl);
+    await sleep(40);
+    return typed;
+  }
+  /* Cancel under the look in the Full editor starts the card's fall: the dialog closes when the move is over (export-card.js fall(), 240 ms
+     on a computer and 280 on a phone), so a card opened inside that time is shut by the fall's own close a moment later. A test that
+     shuts the card and opens it again waits for the shut. */
+  async function shut1380() {
+    const d = document.getElementById('export-dialog');
+    document.getElementById('exp-cancel').click();
+    for (let i = 0; i < 50 && d && !d.classList.contains('hidden'); i++) await sleep(20);
+    if (d && !d.classList.contains('hidden')) throw new Error('setup: the Export card did not shut within a second of Cancel');
+  }
+  function boxes1380() { return Array.prototype.map.call(arguments, function (id) { return document.getElementById(id).value; }).join(' '); }
+  async function offers1380(k, word) {
+    const g = t985El('xa-g-' + k), inl = g && g.querySelector(':scope > .xa-inl');
+    if (inl && t985Shown(inl)) return Array.from(inl.querySelectorAll('.xa-ch')).map(function (b) { return { t: b.textContent, on: b.classList.contains('on'), el: b }; });
+    const out = Array.from((await t985OpenList(k, word)).querySelectorAll('.xa-opt')).map(function (b) {
+      const h = b.querySelector('.t2 > .h'); return { t: b.querySelector('.nm').textContent + (h ? ' · ' + h.textContent : ''), on: b.classList.contains('on'), v: b.dataset.value };
+    });
+    t985Row(k, word).click(); await sleep(40);
+    return out;
+  }
+  function head1380() { const r = document.querySelector('#export-dialog .xa-res'); return (t985Shown(r) ? r : t985El('xa-small')).textContent.replace(/\s+/g, ' ').trim(); }
+
+  test('1380 · Export’s exact boxes say what the file will have once he leaves them: 0 wide and 99999 high on a 1080 × 1920 project say 1080 and 7680, and a rate of -5 says 1, the size and the rate the encoder is then given; a box holds what he typed while he is in it, and a size and a rate that can be made stay as typed; with the look off, in Dark and in Light', { item: '1380', budgetMs: 90000 }, async function () {
+    const E = editor1255, was = await E.enter(), W = t985World({}), $ = t985El, ex = FM.exporter, run0 = ex.run, bad = [];
+    let given = null;
+    try {
+      ex.run = async function (o) { given = o; };
+      for (const lk of ['', 'cutline', 'light']) {
+        await home1255.setLook(lk); await t985Open();
+        const who = E.who(lk) + ': ';
+        t985Set('exp-format', 'mp4'); t985Set('exp-res', 'custom'); t985Set('exp-fps', 'custom'); await sleep(60);
+        await left1380('exp-cw', '640', 'exp-ch'); await left1380('exp-ch', '360'); await left1380('exp-fps-num', '24');
+        if (boxes1380('exp-cw', 'exp-ch', 'exp-fps-num') !== '640 360 24') throw new Error('CONTROL: ' + who + '640 × 360 at 24, which can be made, reads ' + boxes1380('exp-cw', 'exp-ch', 'exp-fps-num') + ' once he leaves the boxes');
+        const typed = [await left1380('exp-cw', '0', 'exp-ch'), await left1380('exp-ch', '99999'), await left1380('exp-fps-num', '-5')].join(' ');
+        if (typed !== '0 99999 -5') bad.push(who + 'while he types 0, 99999 and -5 the boxes say ' + typed);
+        const says = boxes1380('exp-cw', 'exp-ch', 'exp-fps-num');
+        given = null; t985Reach($('exp-go'), 'the Export button').click();
+        for (let i = 0; i < 60 && !given; i++) await sleep(20);
+        if (!given) throw new Error('setup: ' + who + 'Export never reached the encoder');
+        const file = given.outW + ' ' + given.outH + ' ' + given.fps;
+        if (file !== '1080 7680 1') throw new Error('setup: ' + who + 'the encoder is given ' + file + ', not 1080 7680 1');
+        if (says !== file) bad.push(who + 'the boxes say ' + says + ' and the file is made ' + file);
+      }
+    } finally { ex.run = run0; await t985Restore(W); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1380 · a GIF’s exact boxes say what a GIF can be: 1000 wide stays until he has left the height too, and then both say 640, and 60 frames a second say 50, as the line above them says; with Video picked they are his 1000 × 1000 at 60 again, and with GIF 640 × 640 at 50 again; numbers a GIF can have stay as typed', { item: '1380', budgetMs: 60000 }, async function () {
+    const E = editor1255, was = await E.enter(), W = t985World({}), bad = [], B = ['exp-cw', 'exp-ch', 'exp-fps-num'];
+    const want = function (w, what) { const s = boxes1380.apply(null, B); if (s !== w) bad.push(what + ' the boxes say ' + s + ', not ' + w); };
+    try {
+      for (const lk of ['', 'cutline']) {
+        await home1255.setLook(lk); await t985Open();
+        const who = E.who(lk) + ': ';
+        t985Set('exp-format', 'gif'); t985Set('exp-res', 'custom'); t985Set('exp-fps', 'custom'); await sleep(60);
+        await left1380('exp-cw', '320', 'exp-ch'); await left1380('exp-ch', '200'); await left1380('exp-fps-num', '12');
+        if (boxes1380.apply(null, B) !== '320 200 12') throw new Error('CONTROL: ' + who + 'a 320 × 200 GIF at 12 reads ' + boxes1380.apply(null, B));
+        await left1380('exp-cw', '1000', 'exp-ch');
+        if (boxes1380('exp-cw') !== '1000') bad.push(who + 'on his way from the width to the height 1000 already became ' + boxes1380('exp-cw'));
+        await left1380('exp-ch', '1000'); await left1380('exp-fps-num', '60');
+        want('640 640 50', who + 'for 1000 × 1000 at 60 as a GIF');
+        if (!/640×640/.test(head1380()) || !/\b50 fps/.test(head1380())) throw new Error('setup: ' + who + 'the card’s line says ' + head1380());
+        t985Set('exp-format', 'mp4'); await sleep(60);
+        want('1000 1000 60', who + 'with Video picked');
+        t985Set('exp-format', 'gif'); await sleep(60);
+        want('640 640 50', who + 'with GIF picked again');
+        await shut1380();
+      }
+    } finally { await t985Restore(W); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1380 · the Custom boxes of Canvas and of New project say what will be made once he leaves them: 1 × 50000 says 16 × 7680, and 500 frames a second say 120, which is what Apply gives the project; while he types a box is his, and numbers in range stay as typed', { item: '1380', budgetMs: 90000 }, async function () {
+    const E = editor1255, was = await E.enter(), iso = isoKeep(), bad = [], open0 = FM.home.isOpen(), keep = [ls1258(K1258), ls1258(F1258)], $ = t985El;
+    const tell = async function (who, w, h, f) {
+      await left1380(w, '720', h); await left1380(h, '1280'); await left1380(f, '24');
+      if (boxes1380(w, h, f) !== '720 1280 24') throw new Error('CONTROL: ' + who + '720 × 1280 at 24 reads ' + boxes1380(w, h, f));
+      const typed = [await left1380(w, '1', h), await left1380(h, '50000'), await left1380(f, '500')].join(' ');
+      if (typed !== '1 50000 500') bad.push(who + 'while he types 1, 50000 and 500 the boxes say ' + typed);
+      if (boxes1380(w, h, f) !== '16 7680 120') bad.push(who + 'for 1 × 50000 at 500 the boxes say ' + boxes1380(w, h, f) + ', and 16 × 7680 at 120 is made');
+    };
+    try {
+      for (const lk of ['', 'cutline']) {
+        await home1255.setLook(lk);
+        await hb4Scene([hb2Layer('Canvas boxes probe 1380', 0, 4)]);
+        FM.openCanvasDialog(); await sleep(300);
+        attached(document.querySelector('#canvas-dialog .aspect-chip[data-aspect="custom"]'), 'Custom in Canvas').click();
+        t985Set('cv-fps', 'custom'); await sleep(60);
+        await tell(E.who(lk) + ', Canvas: ', 'cv-cw', 'cv-ch', 'cv-fps-num');
+        $('cv-go').click(); await sleep(200);
+        const P = FM.scene.project;
+        if (P.width !== 16 || P.height !== 7680 || P.fps !== 120) throw new Error('setup: Apply made the project ' + P.width + ' × ' + P.height + ' at ' + P.fps);
+        await open1258('boxes 1380');
+        attached(document.querySelector('#hm-dialog .hm-aspect[data-aspect="custom"]'), 'Custom in New project').click();
+        t985Set('hm-new-fps', 'custom'); await sleep(60);
+        const more = document.querySelector('#hm-dialog .np3-sum[aria-expanded="false"]');   // the look folds the numbers away behind one line
+        if (more) { more.click(); await sleep(300); }
+        await tell(E.who(lk) + ', New project: ', 'hm-new-w', 'hm-new-h', 'hm-new-fps-num');
+        shut1258(); await sleep(150); FM.home.close(); await sleep(300);
+      }
+    } finally {
+      shut1258(); try { FM.closeCanvasDialog(); } catch (e) {}
+      put1258(K1258, keep[0]); put1258(F1258, keep[1]);
+      try { if (open0 !== FM.home.isOpen()) { if (open0) FM.home.open(); else FM.home.close(); await sleep(300); } } catch (e) {}
+      iso.put(); await E.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1380 · a press that takes him out of one of Export’s exact boxes does what it was for: with 99999 typed by a real keyboard as the height at 1280 × 800, a real mouse on 720p picks 720p, and one on Export exports 1080 × 7680 (real keys, real mouse)', { item: '1380', budgetMs: 90000 }, async function () {
+    const E = editor1255, was = await E.enter(), W = t985World({}), $ = t985El, ex = FM.exporter, run0 = ex.run, bad = [];
+    let given = null;
+    const press = async function (el, what) {
+      await inReach924(attached(el, what)); const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      await realInput924([{ t: 'mouseMove', x: x, y: y, ms: 40 }, { t: 'mouseDown', x: x, y: y, ms: 60 }, { t: 'mouseUp', x: x, y: y, ms: 60 }], 'a press on ' + what);
+    };
+    const type = async function () {
+      t985Set('exp-res', 'custom'); await sleep(80);
+      await press($('exp-ch'), 'the exact height box');
+      if (document.activeElement !== $('exp-ch')) throw new Error('setup: a real press on the height box does not give it the keyboard');
+      await realInput924([{ t: 'key', key: 'a', code: 'KeyA', vk: 65, mods: 2, ms: 30 }].concat('99999'.split('').map(function (c) { return { t: 'key', key: c, code: 'Digit' + c, vk: 57, text: c, ms: 20 }; })), 'typing 99999');
+      if ($('exp-ch').value !== '99999') throw new Error('setup: typing 99999 left ' + $('exp-ch').value + ' in the height box');
+    };
+    try {
+      ex.run = async function (o) { given = o; };
+      await home1255.setLook('cutline');
+      await atSize921(1280, 800, async function () {
+        await onScreen924(async function () {
+          await t985Open(); t985Set('exp-format', 'mp4'); await type();
+          const chip = Array.from(document.querySelectorAll('#xa-g-size > .xa-inl > .xa-ch')).filter(function (b) { return b.textContent === '720p'; })[0];
+          await press(chip, 'the 720p chip'); await sleep(80);
+          const now = (await offers1380('size', 'Size')).filter(function (o) { return o.on; }).map(function (o) { return o.t; }).join();
+          if (now !== '720p') bad.push('a press on 720p from the height box leaves ' + (now || 'nothing') + ' picked');
+          await type(); await press($('exp-go'), 'Export');
+          for (let i = 0; i < 60 && !given; i++) await sleep(20);
+          if (!given) bad.push('a press on Export from the height box does nothing');
+          else if (given.outW !== 1080 || given.outH !== 7680) bad.push('a press on Export from the height box makes ' + given.outW + ' × ' + given.outH);
+          if ($('exp-ch').value !== '7680') bad.push('the height box says ' + $('exp-ch').value + ' after it');
+        });
+      });
+    } finally { ex.run = run0; await t985Restore(W); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1380 · the GIF tab says one thing: for a 1080 × 1920 project at 60 fps the size picked is the 360×640 the card’s line names and the rate picked is its 50; no choice names a size or a rate a GIF cannot have and none is there twice; See-through background is on the card once for a GIF, for Frames, for a video and for a picture; with the look off, in Dark and in Light, as a phone’s lists and as a computer’s chips (CONTROL: a 1080 × 1080 project’s GIF is offered at 480 and 360 too, and a video at every size and rate)', { item: '1380', budgetMs: 120000 }, async function () {
+    const E = editor1255, was = await E.enter(), W = t985World({}), $ = t985El, bad = [], keep = { w: FM.scene.project.width, h: FM.scene.project.height };
+    const see = function () { return Array.from(document.querySelectorAll('#export-dialog .k')).filter(function (k) { return t985Shown(k) && /^See-through/.test(k.textContent); }).length; };
+    const said = function (a) { return a.map(function (o) { return (o.on ? '[' : '') + o.t + (o.on ? ']' : ''); }).join(', '); };
+    try {
+      for (const lk of ['', 'cutline', 'light']) {
+        const P = FM.scene.project, who = E.who(lk) + ': ';
+        await home1255.setLook(lk); P.width = 1080; P.height = 1920; P.fps = 60; await t985Open();
+        t985Set('exp-format', 'mp4'); await sleep(60);
+        const off = async function (k, word, step) {
+          try { return await offers1380(k, word); } catch (e) {
+            const g = t985El('xa-g-' + k), inl = g && g.querySelector(':scope > .xa-inl'), row = g && g.querySelector('.xa-row'), cs = function (n) { return n ? getComputedStyle(n).display + '/' + getComputedStyle(n).visibility + ' ' + n.getClientRects().length + ' boxes' : 'none'; };
+            throw new Error('setup: ' + who + step + ': ' + e.message + ' (the card ' + (t985Shown(t985Card()) ? 'shown' : 'not shown') + ', its group ' + cs(g) + ', chips ' + cs(inl) + ', row ' + cs(row) + ')');
+          }
+        };
+        const vs = await off('size', 'Size', 'with MP4 picked'), vf = await off('fps', 'Smoothness', 'with MP4 picked');
+        if (vs.length < 4 || !/1080×1920/.test(said(vs)) || !/\b120\b/.test(said(vf))) throw new Error('CONTROL: ' + who + 'a video is offered at ' + said(vs) + ' and at ' + said(vf));
+        t985Set('exp-format', 'gif'); await sleep(60);
+        const head = head1380(), m = /(\d+×\d+) · ([\d.]+) fps/.exec(head), s = await off('size', 'Size', 'with GIF picked'), f = await off('fps', 'Smoothness', 'with GIF picked');
+        if (!m || m[1] !== '360×640' || m[2] !== '50') throw new Error('setup: ' + who + 'the card’s line for the GIF says ' + head);
+        const so = s.filter(function (o) { return o.on; }), fo = f.filter(function (o) { return o.on; });
+        if (so.length !== 1 || so[0].t.indexOf(m[1]) < 0) bad.push(who + 'the line says ' + m[1] + ' and the size picked is ' + said(so));
+        if (fo.length !== 1 || !/\b50\b/.test(fo[0].t)) bad.push(who + 'the line says ' + m[2] + ' fps and the rate picked is ' + said(fo));
+        if (s.length !== 2 || /1080|1920|720p/.test(said(s))) bad.push(who + 'the sizes offered for it are ' + said(s));
+        if (/\b(60|120)\b/.test(f.filter(function (o) { return !/Exact/.test(o.t); }).map(function (o) { return o.t; }).join()) || f.filter(function (o) { return /\b50\b/.test(o.t) && !/Exact/.test(o.t); }).length > (f[0].v ? 2 : 1)) bad.push(who + 'the rates offered for it are ' + said(f));
+        $('xa-more').click(); await sleep(120);
+        for (const k of [['gif', 1], ['frames', 1], ['mp4', 1], ['frame', 1], ['audio', 0]]) {
+          t985Set('exp-format', k[0]); await sleep(60);
+          if (see() !== k[1]) bad.push(who + 'with ' + k[0] + ' picked See-through background is on the card ' + see() + ' times');
+        }
+        await shut1380();
+        P.height = 1080; await t985Open(); t985Set('exp-format', 'gif'); await sleep(60);
+        const sq = said(await off('size', 'Size', 'for a 1080 × 1080 project’s GIF'));
+        if (!/640×640/.test(sq) || !/480p/.test(sq) || !/360p/.test(sq)) throw new Error('CONTROL: ' + who + 'a 1080 × 1080 project’s GIF is offered at ' + sq);
+        await shut1380();
+      }
+    } finally { FM.scene.project.width = keep.w; FM.scene.project.height = keep.h; FM.scene.project.fps = 30; await t985Restore(W); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1380 · a size and a rate he picked for a video are still his after a look at the GIF tab: 720p at 120 fps, where the GIF’s one size is picked and a press on it changes nothing, is 720p at 120 fps when Video is picked again', { item: '1380', budgetMs: 60000 }, async function () {
+    const E = editor1255, was = await E.enter(), W = t985World({}), $ = t985El, bad = [];
+    const on = function (a) { return a.filter(function (o) { return o.on; }).map(function (o) { return o.t; }).join(); };
+    const again = async function (k, word) {   // a press on the choice that is picked
+      const g = t985El('xa-g-' + k), inl = g.querySelector(':scope > .xa-inl');
+      const b = inl && t985Shown(inl) ? inl.querySelector('.xa-ch.on') : (await t985OpenList(k, word)).querySelector('.xa-opt.on');
+      attached(b, 'the picked ' + word).click(); await sleep(60);
+    };
+    try {
+      for (const lk of ['', 'cutline']) {
+        await home1255.setLook(lk); await t985Open();
+        const who = E.who(lk) + ': ', res = Array.from($('exp-res').options).filter(function (o) { return /^720p/.test(o.textContent); })[0];
+        if (!res) throw new Error('setup: a 1080 × 1920 project has no 720p');
+        t985Set('exp-format', 'mp4'); t985Set('exp-res', res.value); t985Set('exp-fps', '120'); await sleep(60);
+        t985Set('exp-format', 'gif'); await sleep(60);
+        const gs = await offers1380('size', 'Size'), gf = await offers1380('fps', 'Smoothness');
+        if (gs.length !== 2 || !/360×640/.test(on(gs)) || !/\b50\b/.test(on(gf)) || /120/.test(on(gf))) bad.push(who + 'for the GIF ' + (on(gs) || 'nothing') + ' is picked of ' + (gs.length - 1) + ' sizes, and ' + (on(gf) || 'no rate'));
+        await again('size', 'Size'); await again('fps', 'Smoothness');
+        t985Set('exp-format', 'mp4'); await sleep(60);
+        if ($('exp-res').value !== res.value || $('exp-fps').value !== '120') bad.push(who + 'with Video picked again it is ' + on(await offers1380('size', 'Size')) + ' at ' + on(await offers1380('fps', 'Smoothness')));
+        await shut1380();
+      }
+    } finally { await t985Restore(W); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 6. His words: "Text clip at 0, playhead at 0: A does nothing; S says "No more source to extend into"". On its edge a clip has no part to cut
+   * and nowhere to go, and a text has no source at all, so A, S and D say the one thing that is true. */
+  test('1380 · on the edge of the chosen clip, its first moment or its last, A, S and D say that the playhead is on the clip’s edge and to move it into the clip to cut or split: by the keyboard, by the three keys beside the layer’s name, whose titles say it too, and by a phone’s two buttons; nothing moves, and two clips chosen are the clips’ edge; with the look off and in Dark (CONTROL: inside the clip A trims it, away from it S stretches it, and a sound with no more to give still speaks of its source)', { item: '1380', budgetMs: 90000 }, async function () {
+    const B = await found1286(), A = aud1255, say0 = FM.toast, bad = [], said = [];
+    const ONE = 'The playhead is on the clip’s edge. Move it into the clip to cut or split.', TWO = 'The playhead is on the clips’ edge. Move it into a clip to cut or split.';
+    const at = function (t) { FM.time = t; FM.timeline.rebuild(); FM.inspector.refresh(); FM.timeline.updatePlayhead(); };
+    const key = function (k) { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, code: 'Key' + k.toUpperCase(), bubbles: true, cancelable: true })); };
+    const spans = function () { return FM.scene.layers.map(function (l) { return l.name + ' ' + l.start.toFixed(2) + ' to ' + (l.start + l.duration).toFixed(2); }).join(', '); };
+    const heard = function (f) { said.length = 0; f(); return said.join(' | ') || 'nothing'; };
+    const pick = function (l) { FM.selectLayer(l.id); FM.syncSelectionChrome(); FM.refreshAll(); FM.inspector.openCategory('home'); };
+    const fresh = async function () {
+      /* the timeline is only as long as its clips (app.js, autoFitDuration): a long box keeps it 8 s long, so the CONTROL's 6 s is away from
+         the words, the box and the song and still on it (without it the playhead stood on their 4 s end, and S rightly said so) */
+      const o = { T: FM.makeLayer('text', { name: 'Edge words 1380', x: 540, y: 960, start: 0, duration: 4 }), X: hb2Layer('Edge box 1380', 0, 4), S: A.beatLayer('Edge song 1380'), L: hb2Layer('Edge long box 1380', 0, 8) };
+      await hb4Scene([o.T, o.X, o.S, o.L]);
+      if (Math.abs(FM.scene.project.duration - 8) > 0.01) throw new Error('setup: the timeline is ' + FM.scene.project.duration + ' s long, not 8');
+      return o;
+    };
+    try {
+      FM.toast = function (m) { said.push(String(m)); };
+      for (const lk of ['', 'cutline']) {
+        await home1255.setLook(lk);
+        await atSize921(1280, 800, async function () {
+          const who = editor1255.who(lk) + ' at 1280 × 800: ', o = await fresh();
+          pick(o.T);
+          for (const t of [0, 4]) {
+            at(t); const was = spans();
+            ['a', 's', 'd'].forEach(function (k) {
+              const b = document.getElementById('key-' + k), K = k.toUpperCase() + ' with the playhead at ' + t + ' s';
+              if (!A.seen(b)) throw new Error('setup: ' + who + 'with a clip chosen its key ' + k.toUpperCase() + ' is not on the screen');
+              const h = heard(function () { key(k); }), c = heard(function () { b.click(); });
+              if (h !== ONE) bad.push(who + K + ' says ' + h);
+              if (c !== ONE) bad.push(who + 'a press on the key ' + K + ' says ' + c);
+              if (b.disabled || b.title.indexOf(ONE) < 0) bad.push(who + 'the key ' + K + ' is ' + (b.disabled ? 'dimmed' : 'live') + ' and its title is ' + b.title);
+            });
+            if (spans() !== was) bad.push(who + 'on the edge at ' + t + ' s something moved: ' + spans());
+          }
+          FM.toggleSelect(o.X.id); at(0);
+          if (FM.selectionIds().length !== 2) throw new Error('setup: ' + who + FM.selectionIds().length + ' clips are chosen, not two');
+          ['a', 's', 'd'].forEach(function (k) { const h = heard(function () { key(k); }); if (h !== TWO) bad.push(who + 'with two clips chosen ' + k.toUpperCase() + ' on their edge says ' + h); });
+          /* CONTROL: off the edge the keys do what they always did */
+          pick(o.T); at(1); let h = heard(function () { key('a'); });
+          if (Math.abs(o.T.start - 1) > 1e-6 || h === ONE) throw new Error('CONTROL: ' + who + 'A a second into the clip leaves it at ' + spans() + ' and says ' + h);
+          at(6); h = heard(function () { key('s'); });
+          if (Math.abs(o.T.start + o.T.duration - 6) > 0.02 || h === ONE) throw new Error('CONTROL: ' + who + 'S at 6 s leaves the words at ' + spans() + ' and says ' + h);
+          pick(o.S); at(6); h = heard(function () { key('s'); });
+          if (h !== 'No more source to extend into') throw new Error('CONTROL: ' + who + 'S past the end of a sound with no more to give says ' + h);
+        });
+        await atSize921(390, 844, async function () {
+          const who = editor1255.who(lk) + ' at 390 × 844: ', o = await fresh();
+          pick(o.T);
+          for (const t of [0, 4]) {
+            at(t); const was = spans(), two = Array.from(document.querySelectorAll('#inspector > .quick-row > .qr-nudge'));
+            if (two.length !== 2 || !two.every(A.seen)) throw new Error('setup: ' + who + 'with the playhead at ' + t + ' s the row under the clip shows ' + two.filter(A.seen).length + ' buttons that bring it to the playhead, not two');
+            two.forEach(function (b, i) { const h = heard(function () { b.click(); }); if (h !== ONE) bad.push(who + 'the button that ' + (i ? 'stretches' : 'moves') + ' the clip, with the playhead at ' + t + ' s, says ' + h); });
+            if (spans() !== was) bad.push(who + 'on the edge at ' + t + ' s something moved: ' + spans());
+          }
+        });
+      }
+    } finally { FM.toast = say0; await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 1. His words: "on a sound layer, Layer options > Extract Audio makes an "(audio)" copy and mutes the original. The menu also offers Flip,
+   * Fit/Fill/Stretch, Reset transform and Clipping Mask, which don't apply to sound." A song has a record with no picture; what Extract Audio makes has
+   * the clip's picture, hidden. Both are sounds. */
+  test('1380 · Layer options of a sound offers nothing that is a picture’s: for a song and for the copy that Extract Audio makes, at 1280 × 800 and at 390 × 844, there is no Extract Audio, Flip, Fit, Fill, Stretch, Reset transform or Create Clipping Mask, and Lock, Reverse and Media Info are there; a sound that is a clipping mask already is still offered that one, so it can be taken off (CONTROL: the clip the sound came from is offered them all)', { item: '1380', budgetMs: 60000 }, async function () {
+    const B = await found1286(), A = aud1255, say0 = FM.toast, bad = [];
+    const PIC = ['Extract Audio', 'Flip Horizontally', 'Flip Vertically', 'Fit Composition Area', 'Fill Composition Area', 'Stretch to Composition Area', 'Reset Transform', 'Create Clipping Mask'], ANY = ['Lock', 'Reverse', 'Media Info'];   // Reset Transform: Title Case since #1384 (7)
+    /* the words of Layer options as a press on its button opens it, with L chosen */
+    const menu = async function (who, l, id) {
+      FM.selectLayer(l.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(80);
+      const b = document.getElementById(id);
+      if (!A.seen(b)) throw new Error('setup: ' + who + 'with ' + l.name + ' chosen the button of Layer options is not on the screen');
+      b.click(); await sleep(60);
+      const m = document.getElementById('ctx-menu'), out = m && !m.classList.contains('hidden') ? Array.from(m.querySelectorAll('.ctx-item')).map(function (i) { return i.textContent.trim(); }) : [];
+      FM.contextMenu.hide();
+      if (!ANY.every(function (w) { return out.indexOf(w) >= 0; })) throw new Error('setup: ' + who + 'Layer options of ' + l.name + ' offers ' + (out.join(', ') || 'nothing'));
+      return PIC.filter(function (w) { return out.some(function (t) { return t.indexOf(w) >= 0; }); });
+    };
+    try {
+      FM.toast = function () {};
+      const V = FM.makeLayer('video', { name: 'Clip 1380', start: 0, duration: 3 }), cv = document.createElement('canvas'); cv.width = 64; cv.height = 36;
+      FM.media.set(V.id, { kind: 'video', el: cv, file: new Blob(['x']), width: 64, height: 36, duration: 3, waveform: null });
+      const song = A.beatLayer('Song 1380');
+      await hb4Scene([song, V]);
+      await FM.extractAudio(V);
+      const twin = FM.scene.layers.filter(function (l) { return l !== V && l !== song; })[0];
+      if (!twin || !twin.audioOnly || !V.muted) throw new Error('setup: Extract Audio made no sound of its own beside the clip');
+      /* the copy's own record, as a real file gives it: Duplicate reads the clip's file again for the copy (js/app.js reloadMediaTo), and this
+         stand-in file cannot be read. Since #1384 (7) Media Info is offered only to a layer that has a record */
+      if (!FM.media.get(twin.id)) FM.media.set(twin.id, Object.assign({}, FM.media.get(V.id)));
+      for (const s of [[1280, 800, 'btn-more-layer'], [390, 844, 'm-more']]) {
+        await atSize921(s[0], s[1], async function () {
+          const who = 'at ' + s[0] + ' × ' + s[1] + ': ';
+          const all = await menu(who, V, s[2]);
+          if (all.length !== PIC.length) throw new Error('CONTROL: ' + who + 'the clip with the picture is offered only ' + all.join(', '));
+          for (const l of [song, twin]) {
+            const got = await menu(who, l, s[2]);
+            if (got.length) bad.push(who + l.name + ' is offered ' + got.join(', '));
+            l.blendMode = 'mask-include';
+            const now = await menu(who, l, s[2]);
+            if (now.join() !== 'Create Clipping Mask') bad.push(who + l.name + ', a clipping mask already, is offered ' + (now.join(', ') || 'no way to take that off'));
+            l.blendMode = 'normal';
+          }
+        });
+      }
+    } finally { try { FM.contextMenu.hide(); } catch (e) {} FM.toast = say0; await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 5. His words: "Select a clip at computer width, shrink to phone width: bottom inspector stays blank until reload." Between the two widths
+   * nothing here is pressed or refreshed: only the window changes. The sheet is then compared with the one a refresh gives. */
+  test('1380 · a clip chosen at 1280 × 800 keeps its settings when the window is narrowed to 390 × 844: the sheet at the foot rises by itself with the clip’s pages in it, each under the finger at its own middle, standing where a refresh puts it; widened back to 1280 the card beside the picture has them again; with the look off, in Dark and in Light (CONTROL: with nothing chosen the narrowed window raises no sheet)', { item: '1380', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, S = strip1346, P = card1286(), bad = [];
+    /* how many of the clip's pages are on the screen, each the thing that lies at its own middle */
+    const pages = function () {
+      return Array.from(P.querySelectorAll('.cat-card')).filter(function (c) {
+        const r = c.getBoundingClientRect(), at = r.width > 20 && r.height > 20 ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+        return !!at && c.contains(at);
+      }).length;
+    };
+    const up = function () { return P.classList.contains('open'); }, rest = async function () { await still1286(P); if (FM._hugSeam) FM._hugSeam.settle(); if (FM.inspector._full) FM.inspector._full.settle(); await still1286(P); };
+    try {
+      const L = hb2Layer('Crossing probe 1380', 0, 4);
+      await hb4Scene([L]);
+      for (const lk of ['', 'cutline', 'light']) {
+        const who = E.who(lk) + ': ';
+        await home1255.setLook(lk);
+        await atSize921(390, 844, async function () { FM.selectLayer(null); FM.syncSelectionChrome(); FM.refreshAll(); await rest(); });
+        if (up()) throw new Error('setup: ' + who + 'with nothing chosen the phone’s sheet is up');
+        await atSize921(1280, 800, async function () {
+          await atSize921(390, 844, async function () { await sleep(400); if (up() || pages()) throw new Error('CONTROL: ' + who + 'with nothing chosen the narrowed window raises a sheet with ' + pages() + ' pages'); });
+          FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); FM.inspector.openCategory('home'); await rest();
+          if (!await S.until(function () { return pages() >= 4; }, 2000)) throw new Error('setup: ' + who + 'at 1280 the card shows ' + pages() + ' of the clip’s pages');
+          await atSize921(390, 844, async function () {
+            const came = await S.until(function () { return up() && pages() >= 4; }, 2000);
+            await rest();
+            if (!came) { bad.push(who + 'narrowed to 390 the sheet is ' + (up() ? 'up with ' + pages() + ' of the clip’s pages' : 'not there')); return; }
+            const got = P.getBoundingClientRect(), n = pages();
+            if (got.left > 1 || got.right < 389 || got.top < 100 || got.bottom > 845) bad.push(who + 'narrowed to 390 the sheet stands at ' + home1255.px(got));
+            FM.refreshAll(); await rest();
+            const want = P.getBoundingClientRect();
+            if (Math.abs(got.top - want.top) > 1 || Math.abs(got.height - want.height) > 1 || n !== pages()) bad.push(who + 'narrowed to 390 the sheet stands at ' + home1255.px(got) + ' with ' + n + ' pages, and after a refresh at ' + home1255.px(want) + ' with ' + pages());
+          });
+          if (!await S.until(function () { return pages() >= 4; }, 2000)) bad.push(who + 'widened back to 1280 the card shows ' + pages() + ' of the clip’s pages');
+        });
+      }
+    } finally { await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 9. His words: "Long layer names run under the A/S/D keys with no ellipsis." The name is a field, whose scrollWidth does not say how wide its
+   * words are, so they are measured in the field's own type. */
+  test('1380 · a long layer name stops before the A, S and D keys and ends in three dots: with more than sixty letters in it, at 1280 × 800 and at 900 × 800, with the look off, in Dark and in Light, the field ends left of the keys, cuts the name on one line and has nothing lying over its end, and its title gives the whole name; on a page of the layer, where the keys are gone, the field takes their room again and its title is the field’s own', { item: '1380', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, P = card1286(), bad = [], LONG = 'A layer whose name is far longer than the room beside the three keys 1380';
+    const read = async function (cat) {
+      FM.inspector.openCategory(cat); FM.refreshAll(); FM.timeline.updatePlayhead();
+      if (FM.inspector._full) FM.inspector._full.settle();
+      await rest1286(150);
+      const n = attached(document.getElementById('proj-name-s'), 'the layer’s name field'), k = document.getElementById('key-rail'), c = getComputedStyle(n), s = document.createElement('span');
+      s.style.cssText = 'position:absolute;left:0;top:0;visibility:hidden;white-space:pre'; ['fontFamily', 'fontSize', 'fontWeight', 'letterSpacing'].forEach(function (p) { s.style[p] = c[p]; });
+      s.textContent = n.value; document.body.appendChild(s); const w = s.getBoundingClientRect().width; s.remove();
+      const r = n.getBoundingClientRect(), x = r.right - 5, at = document.elementFromPoint(x, r.top + r.height / 2);
+      return { n: n, r: r, words: w, room: n.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight), dots: c.textOverflow === 'ellipsis', keys: aud1255.seen(k) ? k.getBoundingClientRect() : null, over: at === n ? '' : (at ? at.id || at.closest('[id]') && at.closest('[id]').id || at.tagName : 'nothing') };
+    };
+    try {
+      const L = hb2Layer(LONG, 0, 4);
+      await hb4Scene([L]);
+      for (const s of [[1280, 800], [900, 800]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            FM.selectLayer(L.id); FM.syncSelectionChrome();
+            const v = await read('home');
+            if (!v.keys) throw new Error('setup: ' + who + 'with a layer chosen its A, S and D keys are not on the screen');
+            if (v.n.value !== LONG || !aud1255.seen(v.n)) throw new Error('setup: ' + who + 'the field says ' + v.n.value);
+            if (v.r.right > v.keys.left + 0.5) bad.push(who + 'the name runs to ' + v.r.right.toFixed(1) + ' and the keys begin at ' + v.keys.left.toFixed(1));
+            if (v.over) bad.push(who + 'the end of the name is under ' + v.over);
+            if (!(v.words > v.room) || !v.dots || v.r.height > 40) bad.push(who + 'the name, ' + v.words.toFixed(0) + ' px of words in ' + v.room.toFixed(0) + ', is not cut on one line with three dots');
+            if (v.room < 30) bad.push(who + 'only ' + v.room.toFixed(0) + ' px are left for the name');
+            if (v.n.title !== 'Layer name: ' + LONG) bad.push(who + 'pointing at the cut name says ' + v.n.title);
+            const p = await read('transform');
+            if (p.keys) throw new Error('setup: ' + who + 'the keys are still there on a page of the layer');
+            if (!(p.r.right > v.r.right + 80)) bad.push(who + 'with the keys gone the name still ends at ' + p.r.right.toFixed(1));
+            if (p.n.title !== 'Layer name') bad.push(who + 'with the keys gone the field’s title is ' + p.n.title);
+          }
+        });
+      }
+    } finally { await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 10. His words: "Scale link button is unstyled (flat grey, hard red border)." The app has drawn that button once already, between Width and
+   * Height on a clip's Customise Shape, so the two are read side by side: a shape's Scale page and a picture's Customise Shape, linked and apart. */
+  test('1380 · the link between Width and Height on the Scale page is drawn as the one on a clip’s Customise Shape: the same size, corners, edge, fill, ring and ink, linked and apart, standing between the two numbers with its middle on theirs, at 1280 × 800 and at 390 × 844, in Dark and in Light; a press still sets them apart with a ruler each and a second links them again (CONTROL: with the look off it is today’s 32 px button)', { item: '1380', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, bad = [], mode = Object.getOwnPropertyDescriptor(FM, '_mtMode'), link = Object.getOwnPropertyDescriptor(FM, '_mtLink');
+    const SCALE = '#inspector .mt-values > .mt-link', CLIP = '#inspector .es-boxes > .es-link';
+    const open = async function (l, cat) { FM.selectLayer(l.id); FM.syncSelectionChrome(); FM._mtMode = 'scale'; FM.inspector.openCategory(cat); FM.refreshAll(); if (FM.inspector._full) FM.inspector._full.settle(); await rest1286(120); };
+    const look = function (sel) {
+      const b = attached(document.querySelector(sel), 'the link ' + sel), c = getComputedStyle(b), r = b.getBoundingClientRect(), g = b.querySelector('svg');
+      return [Math.round(r.width) + ' × ' + Math.round(r.height), 'corners ' + c.borderTopLeftRadius, 'edge ' + c.borderTopWidth + ' ' + c.borderTopStyle, 'fill ' + c.backgroundColor + (c.backgroundImage === 'none' ? '' : ' with a picture'), 'ring ' + c.boxShadow, 'ink ' + c.color, 'drawing ' + (g ? Math.round(g.getBoundingClientRect().width) : 'none'), 'arms ' + getComputedStyle(b, '::before').content.replace(/"/g, '') + ' ' + getComputedStyle(b, '::after').width].join(', ');
+    };
+    const rulers = function () { return document.querySelectorAll('#inspector .mt-control > *').length; };
+    const press = async function (sel) { attached(document.querySelector(sel), 'the link ' + sel).click(); await rest1286(120); };
+    const on = function (sel) { return attached(document.querySelector(sel), 'the link ' + sel).classList.contains('on'); };
+    try {
+      const L = hb2Layer('Scale link 1380', 0, 4), C = FM.makeLayer('image', { name: 'Clip link 1380', x: 540, y: 960, start: 0, duration: 4 }), cv = document.createElement('canvas'); cv.width = 400; cv.height = 300;
+      FM.media.set(C.id, { kind: 'image', el: cv, width: 400, height: 300, duration: 0 });
+      await hb4Scene([L, C]);
+      FM._mtLink = true;
+      for (const s of [[1280, 800], [390, 844]]) {
+        await atSize921(s[0], s[1], async function () {
+          await home1255.setLook(''); await open(L, 'transform');
+          const b0 = attached(document.querySelector(SCALE), 'the Scale page’s link');
+          if (Math.round(b0.getBoundingClientRect().width) !== 32 || b0.classList.contains('mt-link-n')) throw new Error('CONTROL: with the look off at ' + s[0] + ' the link is ' + look(SCALE));
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            await open(C, 'element');
+            if (!on(CLIP)) await press(CLIP);
+            const want = { linked: look(CLIP) }; await press(CLIP); want.apart = look(CLIP); await press(CLIP);
+            if (want.linked === want.apart) throw new Error('setup: ' + who + 'a clip’s own link looks the same linked and apart: ' + want.apart);
+            await open(L, 'transform');
+            if (!on(SCALE)) throw new Error('setup: ' + who + 'the Scale page does not open linked');
+            const got = look(SCALE), one = rulers();
+            if (got !== want.linked) bad.push(who + 'linked it is ' + got + ', and a clip’s is ' + want.linked);
+            const v = Array.from(document.querySelectorAll('#inspector .mt-values > .mt-vbox > .mt-vbox-val')).map(function (e) { return e.getBoundingClientRect(); }), r = document.querySelector(SCALE).getBoundingClientRect();
+            if (v.length !== 2) throw new Error('setup: ' + who + 'the Scale page shows ' + v.length + ' numbers');
+            if (r.left < v[0].right - 0.5 || r.right > v[1].left + 0.5 || Math.abs(r.top + r.height / 2 - v[0].top - v[0].height / 2) > 1) bad.push(who + 'it stands at ' + home1255.px(r) + ', and the numbers at ' + home1255.px(v[0]) + ' and ' + home1255.px(v[1]));
+            await press(SCALE);
+            if (on(SCALE) || rulers() !== one + 1) bad.push(who + 'a press leaves it ' + (on(SCALE) ? 'linked' : 'apart') + ' with ' + rulers() + ' rulers');
+            else if (look(SCALE) !== want.apart) bad.push(who + 'apart it is ' + look(SCALE) + ', and a clip’s is ' + want.apart);
+            await press(SCALE);
+            if (!on(SCALE) || rulers() !== one) bad.push(who + 'a second press leaves it ' + (on(SCALE) ? 'linked' : 'apart') + ' with ' + rulers() + ' rulers');
+          }
+        });
+      }
+    } finally {
+      if (mode) Object.defineProperty(FM, '_mtMode', mode); else delete FM._mtMode;
+      if (link) Object.defineProperty(FM, '_mtLink', link); else delete FM._mtLink;
+      await B.back();
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 11. His words: "Canvas "Scale the layers to fit" is still a tick box, not a switch." The switch is the Settings page's, so it is read beside
+   * one made as js/settings.js makes them. */
+  test('1380 · Scale the layers to fit, in Canvas, is the switch of the Settings page: the same size, corners, edge, fill and knob, on and off, at 1280 × 800 and at 390 × 844, in Dark and in Light; a press on it or on its words turns it and a screen reader is told it is a switch; on, it still scales the layers with the canvas, and off it leaves them as they are (CONTROL: with the look off it is today’s tick box)', { item: '1380', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, bad = [], $ = function (id) { return attached(document.getElementById(id), '#' + id); }, box = $('cv-scale'), was = box.checked;
+    const one = function (n) { return String(Math.round(n * 10) / 10); };
+    const paint = function (b) {
+      const c = getComputedStyle(b), r = b.getBoundingClientRect(), k = b.firstElementChild, q = k.getBoundingClientRect(), d = getComputedStyle(k);
+      return [one(r.width) + ' × ' + one(r.height), 'corners ' + c.borderTopLeftRadius, 'edge ' + c.borderTopWidth + ' ' + c.borderTopColor, 'fill ' + c.backgroundColor + (c.backgroundImage === 'none' ? '' : ' with a picture'), 'knob ' + one(q.width) + ' at ' + one(q.left - r.left) + ', ' + one(q.top - r.top) + ' ' + d.backgroundColor + ' ' + d.boxShadow].join(', ');
+    };
+    const model = function (on) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'set-switch' + (on ? ' on' : ''); b.style.position = 'fixed';
+      b.appendChild(document.createElement('span')).className = 'set-knob'; document.body.appendChild(b);
+      const p = paint(b); b.remove(); return p;
+    };
+    const open = async function (who) {
+      await hb4Scene([hb2Layer('Switch probe 1380', 0, 4)]);
+      FM.openCanvasDialog(); await rest1286(250);
+      const row = $('cv-scale-row');
+      if (!aud1255.seen(row)) throw new Error('setup: ' + who + 'Canvas shows no Scale the layers to fit');
+      row.scrollIntoView({ block: 'center' }); await sleep(40);
+      return row;
+    };
+    /* the canvas made half as wide and half as high, and where that leaves the layer that stood at 540 */
+    const halved = async function () {
+      attached(document.querySelector('#canvas-dialog .aspect-chip[data-aspect="custom"]'), 'Custom in Canvas').click();
+      await left1380('cv-cw', '540', 'cv-ch'); await left1380('cv-ch', '960');
+      $('cv-go').click(); await sleep(120);
+      const P = FM.scene.project;
+      if (P.width !== 540 || P.height !== 960) throw new Error('setup: Apply made the project ' + P.width + ' × ' + P.height);
+      return Math.round(FM.evalProp(FM.scene.layers[0].transform.x, 0));
+    };
+    try {
+      for (const s of [[1280, 800], [390, 844]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            const row = await open(who), sw = row.querySelector('.set-switch');
+            if (!box.checked) box.click();
+            if (!lk) {
+              const r = box.getBoundingClientRect();
+              if (sw || box.getAttribute('role') || getComputedStyle(box).opacity !== '1' || !(r.width > 8 && r.width < 26)) throw new Error('CONTROL: ' + who + 'it is not today’s tick box (' + one(r.width) + ' px wide)');
+              FM.closeCanvasDialog(); await rest1286(60); continue;
+            }
+            if (!sw || !aud1255.seen(sw)) { bad.push(who + 'it is a tick box'); FM.closeCanvasDialog(); await rest1286(60); continue; }
+            if (box.getAttribute('role') !== 'switch') bad.push(who + 'a screen reader is told it is a tick box');
+            const mid = function () { const r = sw.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); };
+            const is = async function (on, how) {
+              await rest1286(60);
+              if (box.checked !== on) bad.push(who + how + ' leaves it ' + (box.checked ? 'on' : 'off'));
+              else if (paint(sw) !== model(on)) bad.push(who + (on ? 'on' : 'off') + ' it is ' + paint(sw) + ', and the Settings page’s is ' + model(on));
+            };
+            await is(true, 'opening Canvas');
+            attached(row.querySelector('span'), 'the words of the row').click(); await is(false, 'a press on its words');
+            const at = mid();
+            if (at !== box) bad.push(who + 'what lies at its middle is ' + (at ? at.id || at.className || at.tagName : 'nothing')); else at.click();
+            await is(true, 'a press on it');
+            if (!box.checked) box.click();
+            const on = await halved(); if (on !== 270) bad.push(who + 'on, a canvas half the size puts the layer from 540 at ' + on);
+            await open(who); box.click();
+            const off = await halved(); if (off !== 540) bad.push(who + 'off, a canvas half the size puts the layer from 540 at ' + off);
+            box.click();
+          }
+        });
+      }
+    } finally { try { FM.closeCanvasDialog(); } catch (e) {} if (box.checked !== was) box.click(); await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 12. His words: "Phone: in Layer colour tag, the selected "none" swatch pokes past the menu's left edge." The chosen colour stands in a box of its
+   * own over its cell of the groove, 40 px wide with a ring of 1 px round it: over an end cell that box was wider than what is left of the groove there. */
+  test('1380 · in Layer colour tag on a phone the chosen swatch stays inside: at 390 × 844 and at 440 × 956, in Dark and in Light, the box that holds it, with the ring round it, lies inside the groove and inside the menu over No colour, over the last colour and over each one between, with its middle on the middle of the one it holds', { item: '1380', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, bad = [], L = hb2Layer('Tag probe 1380', 0, 4), RING = 1;
+    try {
+      await hb4Scene([L]);
+      for (const s of [[390, 844], [440, 956]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(80);
+            const b = document.getElementById('m-more');
+            if (!aud1255.seen(b)) throw new Error('setup: ' + who + 'the button of Layer options is not on the screen');
+            b.click(); await rest1286(60);
+            const m = document.getElementById('ctx-menu'), row = m && !m.classList.contains('hidden') ? m.querySelector('.ctx-scrub') : null;
+            if (!row) throw new Error('setup: ' + who + 'Layer options has no row of colour tags');
+            const cells = Array.from(row.querySelectorAll('.ctx-scrub-cell')), held = row.querySelector('.ctx-scrub-loupe');
+            if (cells.length !== 8 || row.getAttribute('aria-valuenow') !== '0' || !aud1255.seen(held)) throw new Error('setup: ' + who + 'the row has ' + cells.length + ' cells and stands on ' + row.getAttribute('aria-valuenow'));
+            for (let i = 0; i < cells.length; i++) {
+              if (i) row.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+              await still1286(held);
+              const r = held.getBoundingClientRect(), g = row.querySelector('.ctx-scrub-groove').getBoundingClientRect(), box = m.getBoundingClientRect(), c = cells[i].getBoundingClientRect();
+              const from = r.left - RING, to = r.right + RING, over = who + 'over ' + (i ? 'colour ' + i : 'No colour') + ' it runs from ' + from.toFixed(1) + ' to ' + to.toFixed(1);
+              if (from < g.left - 0.25 || to > g.right + 0.25) bad.push(over + ', and the groove from ' + g.left.toFixed(1) + ' to ' + g.right.toFixed(1));
+              if (from < box.left || to > box.right) bad.push(over + ', and the menu from ' + box.left.toFixed(1) + ' to ' + box.right.toFixed(1));
+              if (Math.abs(r.left + r.width / 2 - c.left - c.width / 2) > 1.5) bad.push(over + ', and its colour’s middle is at ' + (c.left + c.width / 2).toFixed(1));
+            }
+            FM.contextMenu.hide(); await sleep(60);
+          }
+        });
+      }
+    } finally { try { FM.contextMenu.hide(); } catch (e) {} await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1381, clause 1. His words: "two shapes are both named "Diamond"." One is the polygon of four sides, the other was the same four corners, a little
+   * slimmer, out of the shape library. */
+  test('1381 · no two shapes in the Add menu share a name: the Shape tab has one Diamond, the polygon of four sides, and no name twice, in its list and in the tiles a 390 × 844 phone draws, with the look off, in Dark and in Light; a project that holds the library’s diamond keeps it and draws its four corners, and a shape’s page still offers it as Diamond, once, in a list with no name twice', { item: '1381', budgetMs: 60000 }, async function () {
+    const B = await found1286(), E = editor1255, A = a2r1255, mem0 = A.mem(), bad = [];
+    const twice = function (a) { return a.filter(function (n, i) { return a.indexOf(n) !== i; }).join(', '); };
+    try {
+      const tab = FM.addMenu._tabs().filter(function (t) { return t.key === 'shape'; })[0], names = tab ? tab.options.map(function (o) { return o.label; }) : [];
+      if (names.length < 30) throw new Error('setup: the Add menu’s Shape tab lists ' + names.length + ' shapes');
+      if (twice(names)) bad.push('the Shape tab lists ' + twice(names) + ' twice');
+      const four = tab.options.filter(function (o) { return o.label === 'Diamond' && o.add.shape === 'polygon' && o.add.shapeOpts.extra.sides === 4; }).length;
+      if (four !== 1) bad.push(four + ' of the shapes named Diamond are the polygon of four sides');
+      const L = FM.makeLayer('shape', { name: 'Kept diamond 1381', shape: 'diamond', x: 540, y: 960, shapeW: 300, shapeH: 300, fill: '#c05030', start: 0, duration: 4 });
+      const K = FM.makeLayer('shape', { name: 'Box 1381', shape: 'rect', x: 540, y: 420, shapeW: 300, shapeH: 200, fill: '#3050c0', start: 0, duration: 4 });
+      await hb4Scene([L, K]);
+      /* the library's diamond is a picture shape: its own page is Edit Points, which turns it into a path as it opens, as every picture
+         shape's page has always done, so that page is not asked here. #1381 (1) kept the shape: a project that holds one keeps it and
+         draws the four corners it had, and a shape's page (the box's) still offers it */
+      if (L.shape !== 'diamond') bad.push('a project that holds the library’s diamond now holds ' + L.shape);
+      const corners = JSON.stringify(FM.SHAPE_POLYS && FM.SHAPE_POLYS.diamond);
+      if (corners !== '[[[0.5,0.02],[0.92,0.5],[0.5,0.98],[0.08,0.5]]]') bad.push('the library’s diamond is drawn from ' + corners + ', not the four corners it had');
+      await atSize921(390, 844, async function () {
+        for (const lk of ['', 'cutline', 'light']) {
+          const who = E.who(lk) + ' at 390 × 844: ';
+          await home1255.setLook(lk);
+          await A.open('shape');
+          const t = Array.from(A.menu().querySelectorAll('.addmenu-body .addmenu-card')).map(function (c) { return c.title; });
+          if (t.length < 30) throw new Error('setup: ' + who + 'the Shape tab draws ' + t.length + ' tiles');
+          if (twice(t)) bad.push(who + 'the sheet draws ' + twice(t) + ' twice');
+          await A.shut();
+          FM.selectLayer(K.id); FM.syncSelectionChrome(); FM.refreshAll(); FM.inspector.openCategory('element'); await rest1286(120);
+          const kind = Array.from(document.querySelectorAll('#inspector select')).filter(function (s) { return Array.from(s.options).some(function (o) { return o.value === 'diamond'; }); })[0];
+          const dia = kind ? Array.from(kind.options).filter(function (o) { return o.value === 'diamond'; }).map(function (o) { return o.textContent; }) : [];
+          if (dia.length !== 1 || dia[0] !== 'Diamond') bad.push(who + 'a box’s page ' + (kind ? 'offers the library’s diamond as ' + (dia.join(', ') || 'nothing') : 'offers no diamond'));
+          const named = kind ? Array.from(kind.options).map(function (o) { return o.textContent; }) : [];
+          if (twice(named)) bad.push(who + 'a box’s page lists ' + twice(named) + ' twice');
+          if (K.shape !== 'rect') throw new Error('setup: ' + who + 'the box became ' + K.shape + ' on its own page');
+        }
+      });
+    } finally { await A.shut(); A.unmem(mem0); await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1381, clause 2. His words: "audio Fade in and Fade out can be set so they fully overlap." Two fades that meet are heard as their numbers say; two that
+   * overlap are squeezed until they meet, and then neither number is what is heard. */
+  test('1381 · Fade in and Fade out meet and never overlap: on a 4 s clip with Fade in at 3, Fade out typed as 3 becomes 1 and its ruler pushed to the end stops at 1, the box saying the same, and so the other way round; a pair that just meets stays as typed and a fade alone may be as long as the clip; on the Volume page at 1280 × 800 and at 390 × 844, with the look off and in Dark, and for a change asked for in Ask & edit', { item: '1381', budgetMs: 60000 }, async function () {
+    const B = await found1286(), E = editor1255, A = aud1255, bad = [], LAB = { fadeIn: 'Fade in (s)', fadeOut: 'Fade out (s)' };
+    const row = function (who, k) { const R = r1290.rangeRow(LAB[k])(); if (!R || !R.strip || !R.box || !A.seen(R.row)) throw new Error('setup: ' + who + 'the Volume page shows no ' + LAB[k]); return R; };
+    const type = async function (who, k, v) {
+      const b = row(who, k).box; b.focus(); b.value = v;
+      ['input', 'change'].forEach(function (t) { b.dispatchEvent(new Event(t, { bubbles: true })); }); b.blur(); await sleep(40);
+    };
+    const push = async function (who, k, px) { const s = row(who, k).strip; if (s._v2) { s._v2.stroke(px, 2); s._v2.settle(); } else s._drag([-px]); await sleep(40); };
+    let S = null;
+    try {
+      S = A.beatLayer('Fades probe 1381');
+      await hb4Scene([S]);
+      if (S.duration !== 4) throw new Error('setup: the sound is ' + S.duration + ' s long, not 4');
+      for (const s of [[1280, 800], [390, 844]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            for (const k of ['fadeIn', 'fadeOut']) {
+              const other = k === 'fadeIn' ? 'fadeOut' : 'fadeIn', name = k === 'fadeIn' ? 'Fade in' : 'Fade out', last = k === 'fadeIn' ? 'Fade out' : 'Fade in';
+              const set = async function (mine, his) {
+                S[k] = mine; S[other] = his; delete S.fadeInLead; delete S.fadeOutTail;
+                FM.selectLayer(S.id); FM.syncSelectionChrome(); FM.refreshAll(); FM.inspector.openCategory('volume'); await sleep(120);
+              };
+              const is = function (mine, his, how) {
+                const got = [S[k], S[other]], says = [row(who, k).box.value, row(who, other).box.value];
+                if (Math.abs(got[0] - mine) > 1e-6 || Math.abs(got[1] - his) > 1e-6) bad.push(who + name + ' ' + how + ' with ' + last + ' at ' + his + ' is ' + got[0] + ', not ' + mine + (got[1] === his ? '' : ', and ' + last + ' is now ' + got[1]));
+                else if (Math.abs(parseFloat(says[0]) - mine) > 1e-6 || Math.abs(parseFloat(says[1]) - his) > 1e-6) bad.push(who + name + ' ' + how + ' is ' + mine + ' and the boxes say ' + says.join(' and '));
+              };
+              await set(0, 3); await type(who, k, '3'); is(1, 3, 'typed as 3');
+              await set(0, 3); await push(who, k, 4000); is(1, 3, 'pushed to its end');
+              await type(who, k, '0.5'); is(0.5, 3, 'typed as 0.5');
+              await set(0, 2); await type(who, k, '2'); is(2, 2, 'typed as 2');
+              await set(0, 0); await type(who, k, '4'); is(4, 0, 'typed as 4');
+            }
+          }
+        });
+      }
+      /* Ask & edit */
+      const ask = function (path, value) { const r = FM.aiOps.applyOps([{ op: 'setProp', ref: S.id, path: path, value: value }]); if (r.appliedCount !== 1) throw new Error('setup: Ask & edit did not set ' + path); };
+      S.fadeIn = 3; S.fadeOut = 0; ask('fadeOut', 3); if (S.fadeOut !== 1 || S.fadeIn !== 3) bad.push('Ask & edit, Fade out 3 on a 4 s clip with Fade in at 3, leaves ' + S.fadeIn + ' and ' + S.fadeOut);
+      S.fadeIn = 0; S.fadeOut = 2.5; ask('fadeIn', 9); if (S.fadeIn !== 1.5 || S.fadeOut !== 2.5) bad.push('Ask & edit, Fade in 9 on a 4 s clip with Fade out at 2.5, leaves ' + S.fadeIn + ' and ' + S.fadeOut);
+      S.fadeIn = 0; S.fadeOut = 0; ask('fadeIn', 2); if (S.fadeIn !== 2) throw new Error('CONTROL: Ask & edit, Fade in 2 on a 4 s clip with no Fade out, leaves ' + S.fadeIn);
+    } finally { if (S) { try { FM.media.remove(S.id); } catch (e) {} } await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1381, clause 3. His words: "in any effect's settings, tapping a choice button (e.g. ASCII Art Characters, Invert or Colour, Bokeh Shape) jumps the
+   * settings sheet back to the top. Monitor keeps its place." A choice draws the page again; the sheet is then docked, twice more in the next frames. */
+  test('1381 · a choice pressed in an effect’s settings on a phone leaves the sheet where it was: ASCII Art’s Characters, Invert and Colour and Bokeh Lights’ Shape, each scrolled to and pressed at 390 × 844, keep the sheet’s place within 1 px, at once and after it has docked again, and so does a choice pressed with the sheet at its very end and the sheet docked once more with nothing drawn again; with the look off, in Dark and in Light (CONTROL: under the look another effect, opened from far down the sheet, starts at the top)', { item: '1381', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, P = card1286(), bad = [];
+    const rest = async function () { await sleep(80); if (FM._hugSeam) FM._hugSeam.settle(); await still1286(P); await sleep(40); };
+    const rowOf = function (who, word) {
+      const r = Array.from(document.querySelectorAll('#inspector .fx-row.fx-open .fx-seg-row')).filter(function (x) { const l = x.querySelector('.fx-scrub-label'); return !!l && l.textContent.trim() === word; })[0];
+      if (!r) throw new Error('setup: ' + who + 'the open effect has no choice called ' + word);
+      return r;
+    };
+    /* the sheet scrolled until WORD's row stands 120 px under its top, or to its very end, and the first choice there that is not picked pressed */
+    const press = async function (who, word, end) {
+      P.scrollTop = end ? 1e6 : P.scrollTop + rowOf(who, word).getBoundingClientRect().top - P.getBoundingClientRect().top - 120;
+      await rest();
+      const at = P.scrollTop, b = Array.from(rowOf(who, word).querySelectorAll('.fx-seg-btn')).filter(function (x) { return !x.classList.contains('on'); })[0], t = b.textContent;
+      if (!(at > 40)) throw new Error('setup: ' + who + 'scrolled to ' + word + ' the sheet stands at ' + at);
+      b.click();
+      const far = function () { return Math.min(at, P.scrollHeight - P.clientHeight); };   // a page a choice made shorter ends sooner
+      await Promise.resolve(); const now = P.scrollTop, then = far(); await rest();
+      if (!Array.from(rowOf(who, word).querySelectorAll('.fx-seg-btn.on')).some(function (x) { return x.textContent === t; })) throw new Error('setup: ' + who + t + ' was pressed and is not picked');
+      if (Math.abs(now - then) > 1 || Math.abs(P.scrollTop - far()) > 1) bad.push(who + t + ' in ' + word + ', pressed with the sheet ' + (end ? 'at its end, ' : 'at ') + at.toFixed(0) + ', leaves it at ' + now.toFixed(0) + ' and then at ' + P.scrollTop.toFixed(0));
+      /* …and the sheet docked again with nothing drawn again (the phone's keyboard, a turn or the chat going dock it on their own: js/mobile.js
+         dockSheet, through its seam) keeps its place too, at once and once it has settled */
+      if (FM._dockSheet) {
+        const d = P.scrollTop; FM._dockSheet(); const d0 = P.scrollTop; await rest();
+        if (Math.abs(d0 - d) > 1 || Math.abs(P.scrollTop - d) > 1) bad.push(who + 'docked again with the sheet at ' + d.toFixed(0) + ' after ' + t + ', it stands at ' + d0.toFixed(0) + ' and then at ' + P.scrollTop.toFixed(0));
+      } else bad.push(who + 'js/mobile.js lends no dock (FM._dockSheet)');
+    };
+    try {
+      const L = hb2Layer('Choice probe 1381', 0, 4);
+      await hb4Scene([L]);
+      await atSize921(390, 844, async function () {
+        for (const lk of ['', 'cutline', 'light']) {
+          const who = E.who(lk) + ' at 390 × 844: ';
+          await home1255.setLook(lk);
+          L.effects = ['asciiart', 'bokeh'].map(function (t) { return FM.fxRegistry.makeInstance(t); }); L.effects[0]._expanded = true;
+          FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); FM.inspector.openCategory('effects'); await rest();
+          if (!P.classList.contains('open') || P.scrollHeight - P.clientHeight < 80) throw new Error('setup: ' + who + 'the sheet is ' + (P.classList.contains('open') ? 'up and has ' + (P.scrollHeight - P.clientHeight) + ' px to scroll' : 'down'));
+          for (const w of ['Characters', 'Invert', 'Colour']) await press(who, w);
+          const next = Array.from(document.querySelectorAll('#inspector .fx-row:not(.fx-open)')).filter(function (r) { return r._fx === L.effects[1]; })[0];
+          if (!next) throw new Error('setup: ' + who + 'Bokeh Lights is not in the list under ASCII Art');
+          P.scrollTop = 1e6; await rest(); const from = P.scrollTop;
+          next.querySelector('.fx-head').click(); await rest();
+          if (lk && P.scrollTop > 1) throw new Error('CONTROL: ' + who + 'Bokeh Lights opened with the sheet at ' + from.toFixed(0) + ' starts at ' + P.scrollTop.toFixed(0));
+          await press(who, 'Shape'); await press(who, 'Draw', true);
+        }
+      });
+    } finally { await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clauses 7 and 8, the badge. His words: "After splitting near the end, the short piece's ramp chip covers its name." and "ramp chip under the menu button". */
+  test('1380 · the speed badge stands after the clip’s name, never over it and never under the ≡: a clip with a speed ramp, whole and split so that its last piece is 60, 110, 150 and 220 px wide and ends right under the ≡, shows the piece’s name in all the room the piece has, with the badge after it where both fit and without it where they do not, chosen and not; at 1280 × 800 and at 390 × 844, with the look off, in Dark and in Light', { item: '1380', budgetMs: 150000 }, async function () {
+    const B = await found1286(), E = editor1255, bad = [], zoom = FM.timeline.getZoom(), NAME = 'Ramped clip 1380';
+    const cut = function (r, box) { return { left: Math.max(r.left, box.left), right: Math.min(r.right, box.right), top: Math.max(r.top, box.top), bottom: Math.min(r.bottom, box.bottom) }; };
+    const seen = function (r) { return r.right - r.left > 0.5 && r.bottom - r.top > 3; };
+    const over = function (a, b) { const c = cut(a, b); return seen(a) && seen(b) && c.right - c.left > 0.5 && c.bottom - c.top > 0.5 ? c.right - c.left : 0; };
+    const clipOf = function (who, id) { const c = document.querySelector('#tl-tracks .clip[data-id="' + id + '"]'); if (!c || !c.getBoundingClientRect().width) throw new Error('setup: ' + who + 'the clip is not on the timeline'); return c; };
+    /* what can be seen of the name, the badge and the ≡ of one clip, and whether they keep to their places */
+    const look = function (who, id) {
+      const clip = clipOf(who, id), label = clip.querySelector('.clip-label'), badge = clip.querySelector('.clip-speed'), grip = clip.closest('.track-row').querySelector('.row-drag');
+      if (!label || !badge) throw new Error('setup: ' + who + 'the clip has no ' + (label ? 'badge' : 'name'));
+      const words = document.createTreeWalker(label, NodeFilter.SHOW_TEXT).nextNode(), rg = document.createRange();
+      if (!words || words.nodeValue !== NAME) throw new Error('setup: ' + who + 'the clip is not called ' + NAME);
+      rg.selectNodeContents(words);
+      const box = label.getBoundingClientRect(), full = rg.getBoundingClientRect(), br = badge.getBoundingClientRect(), g = grip ? grip.getBoundingClientRect() : { left: 0, right: 0, top: 0, bottom: 0 };
+      const name = cut(cut(full, words.parentElement.getBoundingClientRect()), box), chip = label.contains(badge) ? cut(br, box) : br;
+      const o1 = over(chip, name), o2 = over(chip, g), o3 = over(name, g), wide = name.right - name.left, want = Math.min(full.width, box.width);
+      if (o1) bad.push(who + 'the badge lies over ' + o1.toFixed(0) + ' px of the name');
+      if (o2) bad.push(who + 'the ≡ lies over ' + o2.toFixed(0) + ' px of the badge');
+      if (o3) bad.push(who + 'the ≡ lies over ' + o3.toFixed(0) + ' px of the name');
+      if (want > 8 && Math.abs(wide - want) > 1.5) bad.push(who + wide.toFixed(0) + ' px of the name can be read and there is room for ' + want.toFixed(0));
+      if (seen(chip) && !seen(name)) bad.push(who + 'the badge is there and the name is not');
+      if (seen(chip) && seen(name) && !(chip.left >= name.right - 0.5 && chip.left - name.right <= 12)) bad.push(who + 'the badge stands ' + (chip.left - name.right).toFixed(0) + ' px after the name');
+      if (box.width >= full.width + br.width + 8 && !(seen(chip) && chip.right - chip.left > br.width - 1)) bad.push(who + 'there is room for the name and the badge and the badge is not all there');
+    };
+    try {
+      for (const s of [[1280, 800], [390, 844]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            const at = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ', ';
+            await home1255.setLook(lk);
+            await hb4Scene([hb2Layer('Placeholder 1380', 0, 30)], { duration: 30 });
+            FM.timeline.setZoom(1, 0);
+            const fresh = async function () {
+              const R = hb2Layer(NAME, 0, 30);
+              FM.scene.layers = [R]; FM.selectLayer(R.id); FM.toggleProp(R, 'speed', 0, 1); FM.setProp(R, 'speed', 2, 1);
+              if (!FM.isAnimated(R.speed)) throw new Error('setup: ' + at + 'the clip’s speed is not a ramp');
+              FM.inspector.openCategory('home'); FM.setTime(10); FM.syncSelectionChrome(); FM.refreshAll(); FM.timeline.rebuild(); await sleep(200);
+              return R;
+            };
+            let R = await fresh(); FM.setTime(0); await sleep(200); look(at + 'the whole clip: ', R.id);
+            for (const w of [60, 110, 150, 220, 0]) {
+              R = await fresh();
+              const c = clipOf(at, R.id), pps = FM._tlPxPerSec(), g0 = c.closest('.track-row').querySelector('.row-drag');
+              let grip = g0 ? g0.getBoundingClientRect() : null, line = c.getBoundingClientRect().left + 10 * pps;
+              /* a phone draws a chosen clip's row alone and without the ≡ (timeline.js, phone-edit: nothing to reorder against): for the
+                 piece that ends under it, the ≡ and the clip are measured with nothing chosen, where it is drawn, and the clip is chosen again */
+              if (!w && !grip) {
+                FM.selectLayer(null); FM.refreshAll(); FM.timeline.rebuild(); await sleep(200);
+                const c2 = clipOf(at, R.id), g2 = c2.closest('.track-row').querySelector('.row-drag');
+                if (!g2) throw new Error('setup: ' + at + 'the clip’s row has no ≡ with nothing chosen either');
+                grip = g2.getBoundingClientRect(); line = c2.getBoundingClientRect().left + 10 * pps;
+                FM.selectLayer(R.id); FM.syncSelectionChrome(); FM.refreshAll(); FM.timeline.rebuild(); await sleep(200);
+              }
+              const px = w || (grip.left + grip.right) / 2 + 10 - line, who = at + 'the last piece, ' + px.toFixed(0) + ' px wide' + (w ? '' : ' and ending under the ≡') + ', ';
+              FM.setTime(30 - px / pps); await sleep(200);   // a timeline moved by hand a moment ago does not follow the playhead for 150 ms
+              await FM.splitLayer(R.id); await sleep(120);
+              const T = FM.selectedLayer(FM.scene);
+              if (!T || T.id === R.id || FM.scene.layers.length !== 2 || Math.abs(clipOf(who, T.id).getBoundingClientRect().width - px) > 3) throw new Error('setup: ' + who + 'the split did not leave that piece chosen');
+              look(who + 'chosen: ', T.id);
+              FM.selectLayer(null); FM.refreshAll(); FM.timeline.rebuild(); await sleep(120);
+              look(who + 'not chosen: ', T.id); look(at + 'the first piece beside one of ' + px.toFixed(0) + ' px: ', R.id);
+            }
+          }
+        });
+      }
+    } finally { FM.timeline.setZoom(zoom, 0); await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Clause 8, the diamonds. His words: "Second split piece draws old keyframes as hollow diamonds over its name". A split divides the keys already; what it
+   * leaves whole on purpose is a move that loops, and a trim leaves every key. Where a key is inside the piece and under its name, the name is the one to read. */
+  test('1380 · a piece shows the hollow diamonds of the keys inside it and no others, and its name is drawn over them: after a split near the middle and near the end, after the split of a clip whose move loops, and after a trim past some of its keys, at 1280 × 800 and at 390 × 844, with the look off, in Dark and in Light (CONTROL: with the move’s own page open its diamond is live and stays in front of the name)', { item: '1380', budgetMs: 120000 }, async function () {
+    const B = await found1286(), E = editor1255, bad = [], zoom = FM.timeline.getZoom();
+    const clipOf = function (who, id) { const c = document.querySelector('#tl-tracks .clip[data-id="' + id + '"]'); if (!c || !c.getBoundingClientRect().width) throw new Error('setup: ' + who + 'the clip is not on the timeline'); return c; };
+    const mid = function (n) { const r = n.getBoundingClientRect(); return { x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 }; };
+    const dotsOf = function (who, id, kind) { return Array.from(clipOf(who, id).parentElement.querySelectorAll('.kf-dot.' + kind)); };
+    const keyed = function (times, loop) {
+      const L = hb2Layer('Keyed clip 1380', 0, 8);
+      L.transform.x = { kf: times.map(function (t, i) { return { t: t, v: 400 + i * 40, e: 'linear' }; }) };
+      if (loop) { L.loopMode = 'cycle'; L.transform.x.loopMode = 'cycle'; }
+      return L;
+    };
+    const put = async function (L, t) { FM.scene.layers = [L]; FM.selectLayer(L.id); FM.inspector.openCategory('home'); FM.setTime(t); FM.syncSelectionChrome(); FM.refreshAll(); FM.timeline.rebuild(); await sleep(200); };
+    const tail = async function (who, L) {
+      await FM.splitLayer(L.id); await sleep(120); const T = FM.selectedLayer(FM.scene);
+      if (!T || T.id === L.id || FM.scene.layers.length !== 2) throw new Error('setup: ' + who + 'the clip did not split'); return T;
+    };
+    const inside = function (who, id, want) {
+      const r = clipOf(who, id).getBoundingClientRect(), all = dotsOf(who, id, 'kf-idle'), out = all.filter(function (d) { const x = mid(d).x; return x < r.left - 1.5 || x > r.right + 1.5; });
+      if (dotsOf(who, id, 'kf-live').length) throw new Error('setup: ' + who + 'a diamond is live with no page open');
+      if (out.length) bad.push(who + out.length + ' of its ' + all.length + ' hollow diamonds stand outside the piece, at ' + out.map(function (d) { return d.dataset.t + ' s'; }).join(' and '));
+      if (all.length - out.length !== want) bad.push(who + (all.length - out.length) + ' hollow diamonds stand inside the piece, not ' + want);
+    };
+    /* which of the two is in front where a diamond stands on the name; neither takes a touch, so both are made to for the question */
+    const front = function (who, id, kind, t) {
+      const name = clipOf(who, id).querySelector('.clip-label'), nr = name.getBoundingClientRect(), dot = dotsOf(who, id, kind).filter(function (d) { return Math.abs(parseFloat(d.dataset.t) - t) < 2e-3; })[0];
+      if (!dot) throw new Error('setup: ' + who + 'no ' + (kind === 'kf-live' ? 'live' : 'hollow') + ' diamond at ' + t.toFixed(2) + ' s');
+      const p = mid(dot);
+      if (!(p.x > nr.left + 4 && p.x < nr.right - 4)) throw new Error('setup: ' + who + 'the diamond at ' + t.toFixed(2) + ' s does not stand on the name');
+      name.style.pointerEvents = dot.style.pointerEvents = 'auto';
+      let hit = null; try { hit = document.elementFromPoint(p.x, p.y); } finally { name.style.pointerEvents = dot.style.pointerEvents = ''; }
+      if (hit !== dot && !name.contains(hit)) throw new Error('setup: ' + who + 'something else lies over the clip’s name: ' + (hit ? hit.tagName + '.' + hit.className : 'nothing'));
+      return hit === dot ? 'dot' : 'name';
+    };
+    try {
+      for (const s of [[1280, 800], [390, 844]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            const at = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ', ';
+            await home1255.setLook(lk);
+            await hb4Scene([hb2Layer('Placeholder 1380', 0, 8)], { duration: 8 });
+            FM.timeline.setZoom(1, 0);
+            /* near the middle, with a key on the second piece's name */
+            const on = 4 + 40 / FM._tlPxPerSec();
+            let L = keyed([0, 1, on, 7]), who = at + 'split near the middle, ', T;
+            await put(L, 4); T = await tail(who, L);
+            inside(who + 'the second piece: ', T.id, 3);   // the cut's own, the one on the name, and the last
+            if (front(who, T.id, 'kf-idle', on) === 'dot') bad.push(who + 'a hollow diamond is drawn over the second piece’s name');
+            FM.inspector.openCategory('transform'); FM.timeline.rebuild(); if (FM._hugSeam) { await sleep(80); FM._hugSeam.settle(); } await still1286(clipOf(who, T.id));
+            if (front(who, T.id, 'kf-live', on) !== 'dot') throw new Error('CONTROL: ' + who + 'with the move’s page open its live diamond is drawn under the name');
+            FM.inspector.openCategory('home'); FM.selectLayer(L.id); FM.refreshAll(); FM.timeline.rebuild(); await sleep(120);
+            inside(who + 'the first piece: ', L.id, 3);
+            /* near the end */
+            L = keyed([0, 1, 5]); who = at + 'split near the end, ';
+            await put(L, 7.4); T = await tail(who, L); inside(who + 'the second piece: ', T.id, 1);
+            /* a move that loops stays whole in both pieces, so the second plays on as it did */
+            L = keyed([0, 1], true); who = at + 'a looping move split at 4 s, ';
+            await put(L, 4); T = await tail(who, L);
+            if (T.transform.x.kf.length !== 2) throw new Error('setup: ' + who + 'the second piece no longer has the whole loop');
+            inside(who + 'the second piece: ', T.id, 0);
+            /* trimmed past two of its three keys */
+            L = keyed([0, 2.5, 6]); L.start = 2; L.duration = 1; who = at + 'a clip trimmed to 2 to 3 s, ';
+            await put(L, 2.2); inside(who, L.id, 1);
+          }
+        });
+      }
+    } finally { FM.timeline.setZoom(zoom, 0); await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1381, clauses 4 and 5: the Target layer list of Audio to keyframes, in the look's sheet and in today's, through one reader. */
+  const react1381 = {
+    /* the sheet opened on SONG and at rest: its two lists, its line under the target, its Apply, and the look's box over the target list (null in today's) */
+    open: async function (who, song) {
+      FM.audioReact.openSheet(song); await sleep(60);
+      if (FM.fxB4r && FM.fxB4r.settle) FM.fxB4r.settle();
+      const S = document.getElementById('ar-sheet'); await still1286(S);
+      const own = S && S.querySelector('.ar2-card'), lists = S ? S.querySelectorAll(own ? '.ar2-sel' : 'select') : [];
+      const U = { S: S, own: !!own, list: lists[0], line: S && S.querySelector(own ? '.ar2-when' : '.ar-when'), apply: S && S.querySelector(own ? '.ar2-pri' : '.btn-accent'), box: own ? S.querySelector('.ar2-dd') : null };
+      if (lists.length !== 2 || !U.apply) throw new Error('setup: ' + who + 'Audio to keyframes shows ' + lists.length + ' lists and ' + (U.apply ? 'an' : 'no') + ' Apply');
+      return U;
+    },
+    pick: function (U, L) { U.list.value = L.id; U.list.dispatchEvent(new Event('change')); },
+    row: function (U, L) { return Array.from(U.list.options).filter(function (o) { return o.value === L.id; })[0]; },
+    /* the line as it can be read: its words, or '' when it takes no room */
+    says: function (U) { return aud1255.seen(U.line) ? U.line.textContent : ''; },
+    press: async function (who, U) { U.apply.click(); if (!await strip1346.until(function () { return !document.getElementById('ar-sheet'); }, 6000)) throw new Error('setup: ' + who + 'Apply never ended'); await sleep(40); }
+  };
+
+  /* 1381, clause 4. His words: "Audio to keyframes can target a layer that starts later than the sound, so most keyframes land before that layer is on
+   * screen (Whoosh 0 to 2s baked onto a Star starting at 1.05s; most of 18 keyframes fell before 1.05s)." */
+  test('1381 · Audio to keyframes writes keys only while the layer is there: a sound from 0 to 2 s on a layer that starts at 1.05 s gives no key before 1.05 s, one at 1.05 s with what the sound gives there, and none after 2 s; a layer gone at 0.8 s gets none after that; the sheet says so in one line, and a layer that is never there while the sound plays is greyed in Target layer, says why and is not the one the sheet opens on; at 1280 × 800 and at 390 × 844, with the look off, in Dark and in Light (CONTROL: a layer there all along gets keys over the whole sound and no line)', { item: '1381', budgetMs: 150000 }, async function () {
+    const B = await found1286(), E = editor1255, A = aud1255, R = react1381, bad = [], o = {};
+    const keys = function (L) { const s = L.transform.scale; return FM.isAnimated(s) ? s.kf.map(function (k) { return k.t; }) : []; };
+    const bake = async function (who, L) { const U = await R.open(who, o.song); R.pick(U, L); await sleep(60); const says = R.says(U); await R.press(who, U); if (!keys(L).length) throw new Error('setup: ' + who + 'Apply wrote no key on ' + L.name); return says; };
+    try {
+      o.song = A.beatLayer('Whoosh 1381'); o.song.duration = 2;
+      o.star = hb2Layer('Star 1381', 1.05, 2.95); o.gone = hb2Layer('Gone 1381', 0, 0.8); o.after = hb2Layer('After 1381', 2.5, 1.5); o.all = hb2Layer('Whole 1381', 0, 6);
+      await hb4Scene([o.star, o.gone, o.after, o.all, o.song]);
+      for (const s of [[1280, 800], [390, 844]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            [o.star, o.gone, o.after, o.all].forEach(function (L) { L.transform.scale = 1; });
+            /* the layer chosen last before the sound is the one the sheet opens on, unless it is never there */
+            FM.selectLayer(o.after.id); FM.selectLayer(o.song.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(80);
+            const U = await R.open(who, o.song), off = R.row(U, o.after);
+            if (U.list.value === o.after.id) bad.push(who + 'the sheet opens on a layer that is not there while the sound plays');
+            if (!off.disabled || off.textContent !== 'After 1381 · not on screen during this sound') bad.push(who + 'a layer that starts after the sound is ' + (off.disabled ? '' : 'not ') + 'greyed and reads ' + off.textContent);
+            if ([o.star, o.gone, o.all].some(function (L) { return R.row(U, L).disabled || R.row(U, L).textContent !== L.name; })) bad.push(who + 'a layer that is there for some of the sound is greyed or has words added to its name');
+            A.shut(); await sleep(60);
+            let says = await bake(who, o.all); const all = keys(o.all);
+            if (says || Math.abs(all[0]) > 1e-3 || !(all[all.length - 1] > 1.9) || all.length < 6) throw new Error('CONTROL: ' + who + 'a layer there all along gets ' + all.length + ' keys from ' + all[0] + ' to ' + all[all.length - 1] + ' s and the line ' + (says || 'none'));
+            says = await bake(who, o.star); let t = keys(o.star);
+            const early = t.filter(function (x) { return x < 1.05 - 1e-6; }).length, late = t.filter(function (x) { return x > 2 + 1e-3; }).length;
+            if (early || late) bad.push(who + early + ' of ' + t.length + ' keys stand before the layer starts and ' + late + ' after the sound has ended');
+            if (!t.some(function (x) { return Math.abs(x - 1.05) < 1e-6; })) bad.push(who + 'no key stands at the layer’s first moment, 1.05 s (the first is at ' + t[0].toFixed(2) + ' s)');
+            if (says !== 'Star 1381 starts at 1.05 s, so its keys run from 1.05 s to 2 s.') bad.push(who + 'of a layer that starts at 1.05 s the sheet says ' + (says || 'nothing'));
+            const apart = [1.05, 1.1, 1.3, 1.55, 1.7, 1.9].map(function (x) { return Math.abs(FM.evalProp(o.star.transform.scale, x) - FM.evalProp(o.all.transform.scale, x)); }), most = Math.max.apply(null, apart);
+            if (!(most < 0.02)) bad.push(who + 'while both are there the two layers are ' + most.toFixed(3) + ' apart in scale, so one does not follow the sound');
+            says = await bake(who, o.gone); t = keys(o.gone);
+            if (t[0] > 1e-3 || t[t.length - 1] > 0.8 + 1e-3 || t.length < 2) bad.push(who + 'a layer gone at 0.8 s gets ' + t.length + ' keys from ' + t[0].toFixed(2) + ' to ' + t[t.length - 1].toFixed(2) + ' s');
+            if (says !== 'Gone 1381 ends at 0.8 s, so its keys run from 0 s to 0.8 s.') bad.push(who + 'of a layer gone at 0.8 s the sheet says ' + (says || 'nothing'));
+          }
+        });
+      }
+    } finally { A.shut(); if (o.song) { try { FM.media.remove(o.song.id); } catch (e) {} } await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1381, clause 5. His words: "the Target layer list in Audio to keyframes shows two rows both called "Star", with no way to tell them apart." */
+  test('1381 · two layers of one name are two different rows in Audio to keyframes’ Target layer: each adds the time it is on the timeline, two that are there at the same time also say which of them they are, and a name nothing shares stands alone; under the look the list’s box says the chosen one the same way, aloud too, and the open list shows its colour tag and cuts no row short; at 1280 × 800 and at 390 × 844, with the look off, in Dark and in Light', { item: '1381', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, A = aud1255, R = react1381, bad = [], o = {}, TAG = '#e0447c', INK = 'rgb(224, 68, 124)';
+    try {
+      o.song = A.beatLayer('Whoosh 1381');
+      const one = hb2Layer('Star', 1.05, 1.95), two = hb2Layer('Star', 0, 4), moon = hb2Layer('Moon 1381', 0, 4), a = hb2Layer('Ring', 0, 4), b = hb2Layer('Ring', 0, 4);
+      one.labelColor = TAG; moon.labelColor = TAG;
+      const want = [[one, 'Star · 1.05 to 3.00 s'], [two, 'Star · 0.00 to 4.00 s'], [moon, 'Moon 1381'], [a, 'Ring · 0.00 to 4.00 s · 1 of 2'], [b, 'Ring · 0.00 to 4.00 s · 2 of 2']];
+      await hb4Scene([one, two, moon, a, b, o.song]);
+      for (const s of [[1280, 800], [390, 844]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            FM.selectLayer(o.song.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(80);
+            const U = await R.open(who, o.song), words = Array.from(U.list.options).map(function (x) { return x.textContent; });
+            const same = words.filter(function (w, i) { return words.indexOf(w) !== i; });
+            if (same.length) bad.push(who + 'the list has more than one row called ' + same.join(' and '));
+            want.forEach(function (w) { const t = R.row(U, w[0]).textContent; if (t !== w[1]) bad.push(who + 'a row reads ' + t + ', not ' + w[1]); });
+            if (U.own) {
+              R.pick(U, one); await sleep(60);
+              const box = U.box.querySelector('.ar2-v').textContent, aloud = U.box.getAttribute('aria-label');
+              if (box !== want[0][1] || aloud !== 'Target layer: ' + want[0][1]) bad.push(who + 'with the first Star chosen the box reads ' + box + ' and is said as ' + aloud);
+              U.box.click(); await rest1286(120);
+              const m = document.getElementById('ctx-menu'), items = m && !m.classList.contains('hidden') ? Array.from(m.querySelectorAll('.ctx-item')) : [];
+              if (items.length !== words.length) throw new Error('setup: ' + who + 'the open list shows ' + items.length + ' rows for ' + words.length + ' layers');
+              items.forEach(function (it, i) {
+                if (it.textContent.trim() !== words[i]) bad.push(who + 'the open list says ' + it.textContent.trim() + ' for ' + words[i]);
+                if (it.scrollWidth > it.clientWidth + 1 || it.scrollHeight > it.clientHeight + 1) bad.push(who + 'the open list cuts the row ' + words[i] + ' short');
+                const dot = it.querySelector('.ar2-mdot'), due = words[i] === want[0][1];
+                if (due ? !A.seen(dot) || getComputedStyle(dot).backgroundColor !== INK || dot.getBoundingClientRect().width < 6 : !!dot) bad.push(who + words[i] + (due ? ' shows no dot in its colour tag' : ' shows a colour dot that tells nothing apart'));
+              });
+              const second = items[words.indexOf(want[1][1])];
+              if (second) { second.click(); await sleep(120); if (U.list.value !== two.id) bad.push(who + 'the row ' + want[1][1] + ' chose another layer'); }
+              if (FM.contextMenu) FM.contextMenu.hide();
+            }
+            A.shut(); await sleep(60);
+          }
+        });
+      }
+    } finally { if (FM.contextMenu) FM.contextMenu.hide(); A.shut(); if (o.song) { try { FM.media.remove(o.song.id); } catch (e) {} } await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1384 (his newest list), item 7, which updates #1380 clause 1. His words: "7 B: layer ⋯ menu mixed case; "Media Info" on text is near-empty."
+   * Every entry of Layer options is read as FM.layerMenuItems builds it, for each kind of layer and each state that changes its entries, and as
+   * the menu a press on its button opens shows it. A word is in Title Case when it starts with a capital; a short joining word after the first
+   * may stay small. Media Info is offered where there is a media record to tell about. */
+  test('1384 · Layer options is in Title Case and offers Media Info only to a layer with media: for a text, a shape, an open drawing, a clip reversed at 2×, a picture, a sound, a group, a masking group, two layers chosen, a locked layer and with keys copied, each entry and the colour tag’s heading has a capital on every word but a short joining word, and so has the menu a press on its button opens for the text and the clip at 1280 × 800 and at 390 × 844, with the look off, in Dark and in Light; Media Info is there for the clip, the picture and the sound, where it names the clip’s size, and not for the text, the shape, the drawing or the group (CONTROL: Reset transform and Layer colour tag fail the reading)', { item: '1384', budgetMs: 90000 }, async function () {
+    const B = await found1286(), A = aud1255, E = editor1255, say0 = FM.toast, kf0 = Object.getOwnPropertyDescriptor(FM, 'kfClipboard'), bad = [];
+    const putKf = function () { if (kf0) Object.defineProperty(FM, 'kfClipboard', kf0); else delete FM.kfClipboard; };
+    const SMALL = ['a', 'an', 'and', 'as', 'at', 'by', 'for', 'in', 'of', 'on', 'or', 'the', 'to'];
+    /* the words of T in small letters that want a capital: signs and numbers are not words, and a word goes on past a hyphen (Un-reverse) */
+    const notTitle = function (t) {
+      return String(t).split(/[\s:.,()…&✎×]+/).filter(function (w) { return /^[A-Za-z]/.test(w); })
+        .filter(function (w, i) { return !/^[A-Z]/.test(w) && !(i > 0 && SMALL.indexOf(w) >= 0); });
+    };
+    if (notTitle('Reset transform').join() !== 'transform' || notTitle('Layer colour tag').join() !== 'colour,tag' || notTitle('Stretch to Composition Area').length || notTitle('Un-reverse').length) throw new Error('CONTROL: the reading finds ' + (notTitle('Reset transform').join() || 'nothing') + ' small in Reset transform and ' + (notTitle('Layer colour tag').join() || 'nothing') + ' in Layer colour tag');
+    const each = function (who, labels) { labels.forEach(function (t) { const w = notTitle(t); if (w.length) bad.push(who + t + ' (' + w.join(', ') + ' small)'); }); };
+    const read = function (l) { return (FM.layerMenuItems(l) || []).filter(function (i) { return i && !i.sep && (i.label || i.swatchLabel); }).map(function (i) { return String(i.label || i.swatchLabel); }); };
+    try {
+      const T = FM.makeLayer('text', { name: 'Sam', text: 'Sam', x: 540, y: 500, start: 0, duration: 4 });
+      const R = hb2Layer('Sam box', 0, 4);
+      const V = FM.makeLayer('video', { name: 'Sam clip', start: 0, duration: 3 }), cv = document.createElement('canvas'); cv.width = 64; cv.height = 36;
+      FM.media.set(V.id, { kind: 'video', el: cv, width: 64, height: 36, duration: 3 });
+      const I = FM.makeLayer('image', { name: 'Sam picture', x: 540, y: 960, start: 0, duration: 4 }), ic = document.createElement('canvas'); ic.width = 40; ic.height = 30;
+      FM.media.set(I.id, { kind: 'image', el: ic, width: 40, height: 30 });
+      const S = A.beatLayer('Sam song');
+      await hb4Scene([T, R, V, I, S]);
+      if (!FM.media.get(V.id) || !FM.media.get(I.id) || !FM.media.get(S.id)) throw new Error('setup: the clip, the picture or the sound has no media record');
+      /* read without a place in the scene: an open drawing, a group and a locked shape */
+      const D = FM.makeLayer('shape', { name: 'Sam drawing', shape: 'path', x: 300, y: 300, fill: '#ffffff', start: 0, duration: 4 });
+      D.closed = false; D.points = [{ x: 0, y: 0 }, { x: 40, y: 30 }, { x: 80, y: 10 }];
+      const G = FM.makeLayer('group', { name: 'Sam group' }), K = hb2Layer('Sam locked', 0, 4); K.locked = true;
+      const seen = [];
+      const look = function (who, l) { const t = read(l); t.forEach(function (x) { seen.push(x); }); each(who + ': ', t); };
+      look('a text', T); look('a shape', R); look('an open drawing', D); look('a picture', I); look('a sound', S); look('a locked shape', K); look('a clip', V);
+      const r0 = V.reversed, s0 = V.speed;
+      V.reversed = true; V.speed = 2;
+      try { look('a clip reversed at 2×', V); } finally { V.reversed = r0; V.speed = s0; }
+      look('a group', G); G.maskGroup = true; look('a masking group', G); G.maskGroup = false;
+      FM.scene.selectedIds = [R.id, T.id]; FM.scene.selectedId = R.id;
+      try { look('two layers chosen', R); } finally { FM.scene.selectedIds = []; FM.scene.selectedId = null; }
+      FM.kfClipboard = [{ t: 0, v: 0 }];
+      try { look('with keys copied', R); } finally { putKf(); }
+      const WANT = ['Paste Keyframes at Playhead', 'Lock', 'Unlock', 'Reset Transform', 'Reverse', 'Un-reverse', 'Reset Speed (1×)', 'Edit Group', 'Use as Masking Group', 'Masking: ON. Make Normal Group', 'Ungroup', 'Group Selection', 'Masking Group', 'Draw More', 'Save Selection as Element…', 'Ask & Edit…', 'Flip Horizontally', 'Flip Vertically', 'Fit Composition Area', 'Fill Composition Area', 'Stretch to Composition Area', 'Create Clipping Mask', 'Flatten to One Outline: Coming Soon', 'Extract Audio', 'Media Info', 'Layer Colour Tag'];
+      const low = seen.map(function (t) { return t.replace(/^✎\s*/, '').toLowerCase(); });
+      const unmet = WANT.filter(function (w) { return low.indexOf(w.toLowerCase()) < 0; });
+      if (unmet.length) throw new Error('setup: the readings never met ' + unmet.join(', ') + ', so their case was not read');
+      /* Media Info: where there is a record, and saying what it holds */
+      const info = function (l) { return read(l).indexOf('Media Info') >= 0; };
+      [T, R, D, G].forEach(function (l) { if (info(l)) bad.push(l.name + ', a ' + l.type + ' with no file, is offered Media Info'); });
+      [V, I, S].forEach(function (l) { if (!info(l)) bad.push(l.name + ', which has media, is not offered Media Info'); });
+      let said = '';
+      FM.toast = function (s) { said = String(s); };
+      const mi = (FM.layerMenuItems(V) || []).filter(function (i) { return i && i.label === 'Media Info'; })[0];
+      if (mi) { mi.action(); if (said.indexOf('64×36') < 0) bad.push('Media Info of ' + V.name + ' says ' + (said || 'nothing') + ', not its size of 64×36'); }
+      FM.toast = say0;
+      /* the menu as a press on its button shows it */
+      for (const s of [[1280, 800, 'btn-more-layer'], [390, 844, 'm-more']]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['', 'cutline', 'light']) {
+            await home1255.setLook(lk);
+            for (const l of [T, V]) {
+              const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ', the menu of ' + l.name + ': ';
+              FM.selectLayer(l.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(80);
+              const b = document.getElementById(s[2]);
+              if (!A.seen(b)) throw new Error('setup: ' + who + 'the button of Layer options is not on the screen');
+              b.click(); await rest1286(60);
+              const m = document.getElementById('ctx-menu'), open = !!m && !m.classList.contains('hidden');
+              const out = open ? Array.from(m.querySelectorAll('.ctx-item, .ctx-swatch-label')).map(function (n) { return n.textContent.trim(); }).filter(Boolean) : [];
+              FM.contextMenu.hide(); await sleep(40);
+              if (out.indexOf('Lock') < 0 || !out.some(function (t) { return /colour tag/i.test(t); })) throw new Error('setup: ' + who + 'a press on its button shows ' + (out.join(', ') || 'nothing'));
+              each(who, out);
+              if ((out.indexOf('Media Info') >= 0) !== (l === V)) bad.push(who + (l === V ? 'there is no Media Info' : 'Media Info is offered'));
+            }
+          }
+        });
+      }
+    } finally { FM.toast = say0; putKf(); try { FM.contextMenu.hide(); } catch (e) {} await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1384 (his newest list), item 15, which updates #1381 clause 3. His words: "15 P: "+ Add behavior" scrolls to top, new card off screen."
+   * The sheet keeps its place through the rebuild since #1381 (3), the page being the same one; the card a pick makes lands where the button
+   * was, low on the sheet, and ran on under its foot. Here a finger scrolls the list under the button just into view and presses a behaviour. */
+  test('1384 · a behaviour picked under + Add behavior at the foot of a phone’s sheet is shown where it lands: at 390 × 844, with + Add behavior scrolled down to the sheet’s foot and the list under it scrolled just into view, the card Wiggle makes and then the one Audio Drive makes each stand whole inside the sheet’s box, or from its top where one is taller, and the sheet is not sent back to the top; with the look off, in Dark and in Light (CONTROL: a press on the eye of a card already there, running under the foot, leaves the sheet where it was)', { item: '1384', budgetMs: 90000 }, async function () {
+    const B = await found1286(), E = editor1255, P = card1286(), bad = [];
+    const rest = async function () { await sleep(80); if (FM._hugSeam) FM._hugSeam.settle(); await still1286(P); await sleep(40); };
+    /* the part of the sheet on the screen: its box inside the edge, down to the window's foot */
+    const view = function () { const v = P.getBoundingClientRect(), top = v.top + P.clientTop; return { top: top, bottom: Math.min(top + P.clientHeight, window.innerHeight) }; };
+    const cards = function () { return Array.from(document.querySelectorAll('#inspector .be-list > .be-row')); };
+    const addBtn = function () { return Array.from(document.querySelectorAll('#inspector .fx-add-btn')).filter(function (x) { return /Add behavio/i.test(x.textContent); })[0] || null; };
+    const px = function (n) { return n.toFixed(0); };
+    try {
+      const L = hb2Layer('Sam', 0, 4);
+      await hb4Scene([L]);
+      await atSize921(390, 844, async function () {
+        for (const lk of ['', 'cutline', 'light']) {
+          const who = E.who(lk) + ' at 390 × 844: ';
+          await home1255.setLook(lk);
+          delete L.behaviors; FM._mtMode = 'move';
+          FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); FM.inspector.openCategory('transform'); await rest();
+          if (!P.classList.contains('open')) throw new Error('setup: ' + who + 'the sheet is down');
+          for (const word of ['Wiggle', 'Audio Drive']) {
+            if (!addBtn()) throw new Error('setup: ' + who + 'Position and Scale shows no + Add behavior');
+            P.scrollTop += addBtn().getBoundingClientRect().bottom - view().bottom + 4; await rest();   // the button at the sheet's foot, or as near as the sheet's end lets it come
+            const add = addBtn(), n = cards().length, a = add.getBoundingClientRect(), v0 = view();
+            if (a.top < v0.top || a.bottom > v0.bottom + 1) throw new Error('setup: ' + who + 'scrolled down to it + Add behavior stands at ' + px(a.top) + ' to ' + px(a.bottom) + ', not inside ' + px(v0.top) + ' to ' + px(v0.bottom));
+            add.click(); await rest();
+            const pick = Array.from(document.querySelectorAll('#inspector .be-pick-btn')).filter(function (x) { return x.textContent.trim() === word; })[0];
+            if (!pick || !aud1255.seen(pick)) throw new Error('setup: ' + who + '+ Add behavior shows no ' + word);
+            P.scrollTop += Math.max(0, pick.getBoundingClientRect().bottom - view().bottom + 12); await rest();
+            const at = P.scrollTop, p = pick.getBoundingClientRect(), v = view();
+            if (!(at > 40) || p.top < v.top || p.bottom > v.bottom) throw new Error('setup: ' + who + 'scrolled to ' + word + ' the sheet stands at ' + px(at) + ' and ' + word + ' at ' + px(p.top) + ' to ' + px(p.bottom) + ' in ' + px(v.top) + ' to ' + px(v.bottom));
+            pick.click(); await rest();
+            const all = cards(), card = all[all.length - 1], name = card ? card.querySelector('.fx-name') : null;
+            if (all.length !== n + 1 || !name || name.textContent.trim() !== word) throw new Error('setup: ' + who + 'a press on ' + word + ' leaves ' + all.length + ' cards, the last ' + (name ? name.textContent.trim() : 'with no name'));
+            const r = card.getBoundingClientRect(), w = view(), fits = r.height <= w.bottom - w.top + 1;
+            /* where the card stood with the sheet left at its place: under the foot, or this shows nothing */
+            if (!(r.bottom + P.scrollTop - at > w.bottom + 8)) throw new Error('setup: ' + who + 'the ' + word + ' card, ' + px(r.height) + ' px tall, fitted where it was put, so this shows nothing');
+            if (fits ? r.top < w.top - 1 || r.bottom > w.bottom + 1 : Math.abs(r.top - w.top) > 1) bad.push(who + 'the ' + word + ' card, ' + px(r.height) + ' px tall, stands at ' + px(r.top) + ' to ' + px(r.bottom) + ' and the sheet shows ' + px(w.top) + ' to ' + px(w.bottom));
+            if (P.scrollTop < Math.min(at, P.scrollHeight - P.clientHeight) - 1) bad.push(who + 'a press on ' + word + ' with the sheet at ' + px(at) + ' leaves it at ' + px(P.scrollTop));
+          }
+          /* CONTROL: a change to a card already there makes no new card, so the sheet keeps its place (#1381 (3)) though the card runs under the foot */
+          P.scrollTop = Math.max(0, P.scrollTop - 80); await rest();
+          const place = P.scrollTop, last = cards()[cards().length - 1], eye = last ? last.querySelector('.be-eye') : null;
+          if (!eye || !(place > 40) || !(last.getBoundingClientRect().bottom > view().bottom + 20)) throw new Error('setup: ' + who + 'with the sheet at ' + px(place) + ' the last card has no eye or does not run under the foot');
+          eye.click(); await rest();
+          if (!L.behaviors || L.behaviors[L.behaviors.length - 1].enabled !== false) throw new Error('setup: ' + who + 'a press on the eye left the behaviour on');
+          if (Math.abs(P.scrollTop - place) > 1) throw new Error('CONTROL: ' + who + 'a press on the eye of a card already there moved the sheet from ' + px(place) + ' to ' + px(P.scrollTop));
+        }
+      });
+    } finally { await B.back(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* The logger's pictures of this lane (17 Dec): Title Case made the shape menu's longest line (Flatten to One Outline: Coming Soon)
+     6.5 px wider, and from the phone's ⋯ the menu ended 0.6 px from the screen's right edge at 390 and 440, where before it stood
+     7.1 px in. The clamp in js/contextmenu.js moved a menu in only when it ran PAST the window, not when it ended inside the 6 px it
+     keeps. Here the menu is opened where it would end 2 px from the edge, whatever the window's width and this machine's fonts, and
+     the way he opens it: from the ⋯ with a shape chosen, on a 390 × 844 and a 440 × 956 phone, in Dark and in Light. The menu grows
+     in from a corner (190 ms), and measured part-way it reads narrower than it stands (this test's first draft passed against the
+     old clamp that way), so every reading waits for it to end. Its second draft read the ⋯ at the editor's own 900 px, where the
+     phone's ⋯ is not on the screen, and skipped it: the phone sizes come from atSize921 now, and the ⋯ must be seen there.
+     FAILS BEFORE THE FIX: it stays 2 px from the edge, and from the ⋯ at 390 and 440 it ends 0.6 px from it. CONTROLS: a menu that
+     fits is left where it was put; one opened past the window is moved in to 6 px, as it always was. */
+  test('1384 · a layer menu that would end inside the 6 px margin is moved in to stand 6 px from the right edge: the shape menu (its longest line in Title Case) opened 2 px from the edge, and from the phone’s ⋯ with a shape chosen at 390 × 844 and 440 × 956, in Dark and in Light; one that fits is left where it was put (CONTROLS: that one; one opened past the window)', { item: '1384', budgetMs: 60000 }, async function () {
+    const B = await found1286(), E = editor1255, bad = [];
+    const box = async function () {
+      await rest1286(30);
+      const m = document.getElementById('ctx-menu');
+      return (m && !m.classList.contains('hidden')) ? m.getBoundingClientRect() : null;
+    };
+    try {
+      const R = hb2Layer('Sam shape', 0, 4);
+      await hb4Scene([R]);
+      if (!(FM.layerMenuItems(R) || []).some(function (i) { return i && i.label === 'Flatten to One Outline: Coming Soon'; })) throw new Error('setup: the shape menu has lost its longest line, Flatten to One Outline: Coming Soon');
+      const open = async function (x) {
+        FM.contextMenu.hide(true); await sleep(30);
+        FM.contextMenu.show(x, 80, FM.layerMenuItems(R));
+        const r = await box();
+        if (!r) throw new Error('setup: the menu did not open at x ' + Math.round(x));
+        return r;
+      };
+      const W = window.innerWidth;
+      const fits = await open(20);
+      if (Math.abs(fits.left - 20) > 0.5) throw new Error('CONTROL: a menu that fits, opened at x 20, was moved to ' + fits.left.toFixed(1));
+      const natW = fits.width;
+      if (20 + natW > W - 6) throw new Error('setup: the shape menu (' + natW.toFixed(1) + ' px) does not fit this window (' + W + ' px)');
+      const r = await open(W - natW - 2);
+      if (r.right > W - 6 + 0.5) bad.push('opened where it would end 2 px from the right edge, the shape menu ends ' + (W - r.right).toFixed(1) + ' px from it: want at least 6, as a menu pushed back from past the window stands');
+      if (r.left < 6 - 0.5) bad.push('moved in, the menu starts ' + r.left.toFixed(1) + ' px from the left edge');
+      const past = await open(W - natW + 30);
+      if (past.right > W - 6 + 0.5) throw new Error('CONTROL: opened past the window, the menu ends ' + (W - past.right).toFixed(1) + ' px from the right edge');
+      /* his way: the ⋯ with the shape chosen, on the two phones of the logger's pictures, in Dark and in Light */
+      FM.contextMenu.hide(true);
+      for (const s of [[390, 844], [440, 956]]) {
+        await atSize921(s[0], s[1], async function () {
+          for (const lk of ['cutline', 'light']) {
+            const who = E.who(lk) + ' at ' + s[0] + ' × ' + s[1] + ': ';
+            await home1255.setLook(lk);
+            FM.selectLayer(R.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(80);
+            if (window.innerWidth !== s[0]) throw new Error('setup: ' + who + 'the window is ' + window.innerWidth + ' px wide');
+            const b = document.getElementById('m-more');
+            if (!aud1255.seen(b)) throw new Error('setup: ' + who + 'the ⋯ of Layer options is not on the screen');
+            b.click();
+            const p = await box();
+            if (!p) throw new Error('setup: ' + who + 'the ⋯ opened no menu');
+            if (p.right > s[0] - 6 + 0.5) bad.push(who + 'Layer options for a shape runs from ' + p.left.toFixed(1) + ' to ' + p.right.toFixed(1) + ', ' + (s[0] - p.right).toFixed(1) + ' px from the right edge: want at least 6');
+            FM.contextMenu.hide(); await sleep(60);
+          }
+        });
+      }
+    } finally { try { FM.contextMenu.hide(true); } catch (e) {} await B.back(); }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 })();

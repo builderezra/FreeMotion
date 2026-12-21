@@ -881,6 +881,7 @@ window.FM = window.FM || {};
     const m = FM.media && FM.media.get ? FM.media.get(layer.id) : null;
     return !!(m && !(m.width > 0 && m.height > 0));
   }
+  FM.soundOnly = soundOnly;   // #1380 (1): the layer menu asks the same question (js/app.js), so a sound is offered nothing that is a picture's
   /* ═══ WHERE THE SELECTION BOX GOES — THE GEOMETRY, WITHOUT THE DOM (queue 921 S0) ═════════════════
    * Lifted out of update() below with no change to a single expression. It exists because a second
    * caller is coming and must not be a second COPY: live collaboration draws an outline around the
