@@ -98,8 +98,11 @@ window.FM = window.FM || {};
     active.cap = true;
     let i = FM.captions.indexAt(l, FM.time);
     if (i < 0) {
-      i = FM.captions.addCue(l, Math.max(0, FM.captions.localTime(l, FM.time)));
-      active.createdCue = true;
+      i = FM.captions.addCue(l, Math.max(0, FM.captions.localTime(l, FM.time)), null, true);
+      /* #1383 (4): addCue refuses where a new cue could only cover another (a gap under MIN_CUE); then the nearest caption
+         is the one edited, and nothing is marked as made here, so Done can never drop a caption he wrote */
+      if (i >= 0) active.createdCue = true;
+      else i = FM.captions.nearestIndex(l, FM.time);
     }
     bindTo(cueList(l), i);
   }
@@ -1224,13 +1227,63 @@ window.FM = window.FM || {};
     dv.tabIndex = 0;
     dv.setAttribute('role', 'slider'); dv.setAttribute('aria-label', 'Size');   // its ends and its value: tx2Sync
     const hand = sizeHand(dv, { dir: -1, px: sizePxPt, gain: v => Math.max(1, FM._m6r.gain(v)), flick: true });   // never under the ticks' own speed: that is the slow drag
+    /* #1383 (1): THE DRAWN NUMBER IS ALSO A BOX TO TYPE IN, as the look's rulers take a typed value (#1306) and the Move & Transform
+       boxes do (inspector.js startEdit): a click on it (mouse or pen; a finger's tap stays the drag's press, as today) or Enter on the
+       ruler. Enter or leaving the box applies the number, kept inside sizeEnds, and the box says what was kept; Escape puts the old
+       size back. While it is a box the ruler's drag and keys stay out of it. */
+    const num = dv.querySelector('.te-tx2-dn > b'), dn = dv.querySelector('.te-tx2-dn');
+    let typedFrom = null, downX = 0, downKind = '';
+    const typeEnd = keep => {
+      if (typedFrom == null || !num) return;
+      const was = typedFrom, raw = num.textContent;
+      typedFrom = null;
+      num.contentEditable = 'false'; num.removeAttribute('role'); num.removeAttribute('aria-label'); num.removeAttribute('inputmode');
+      const ly = layer();
+      if (ly) {
+        const n = parseFloat(String(raw).replace(',', '.')), r = sizeEnds(ly);
+        sizeWrite(keep && isFinite(n) ? Math.max(r[0], Math.min(r[1], n)) : was);
+      }
+      num.textContent = String(ly ? sizeOf(ly) : was);   // what was kept (sizeWrite redraws nothing when the size did not change)
+      const ae = document.activeElement;
+      if (!ae || ae === document.body || ae === num) { try { dv.focus({ preventScroll: true }); } catch (_) {} }
+    };
+    const typeStart = () => {
+      const ly = layer(); if (!ly || !num || typedFrom != null) return;
+      hand.stop();
+      typedFrom = sizeOf(ly);
+      num.textContent = String(typedFrom);
+      num.contentEditable = 'true'; num.setAttribute('role', 'textbox'); num.setAttribute('aria-label', 'Size in points'); num.setAttribute('inputmode', 'decimal');
+      num.focus();
+      const rg = document.createRange(); rg.selectNodeContents(num); const s = window.getSelection(); s.removeAllRanges(); s.addRange(rg);
+    };
+    if (num) {
+      num.addEventListener('pointerdown', e => { if (typedFrom != null) e.stopPropagation(); });   // a press in the box places the caret, it starts no drag
+      num.addEventListener('blur', () => typeEnd(true));
+      num.addEventListener('keydown', e => {
+        if (typedFrom == null) return;
+        e.stopPropagation();   // typed keys are the box's: not the ruler's steps, not the app's shortcuts
+        if (e.key === 'Enter') { e.preventDefault(); typeEnd(true); }
+        else if (e.key === 'Escape') { e.preventDefault(); typeEnd(false); }
+      });
+    }
+    dv.addEventListener('pointerdown', e => { downX = e.clientX; downKind = e.pointerType; });
+    dv.addEventListener('click', e => {
+      if (typedFrom != null || !dn || downKind === 'touch' || Math.abs(e.clientX - downX) >= SIZE_SLOP) return;   // a drag ends in a click too
+      const r = dn.getBoundingClientRect();   // the press was captured by the ruler, so the click's target is the ruler: ask where it was
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) typeStart();
+    });
     dv.addEventListener('keydown', e => {
+      const ly = layer(); if (!ly) return;
+      if (e.key === 'Enter' && e.target === dv) { e.preventDefault(); e.stopPropagation(); typeStart(); return; }
+      /* #1383 (1): the keys every ruler has (inspector.js): Home to this text's smallest size and End to its largest (sizeEnds, the
+         drag's own ends, #1331), PageUp and PageDown ten points; the arrows as before, a point (Shift, ten) */
       const d = (e.key === 'ArrowRight' || e.key === 'ArrowUp') ? 1 : (e.key === 'ArrowLeft' || e.key === 'ArrowDown') ? -1 : 0;
-      const ly = layer(); if (!d || !ly) return;
+      const pg = e.key === 'PageUp' ? 10 : e.key === 'PageDown' ? -10 : 0, end = e.key === 'Home' ? 0 : e.key === 'End' ? 1 : -1;
+      if (!d && !pg && end < 0) return;
       e.preventDefault(); e.stopPropagation();
       hand.stop();
       const r = sizeEnds(ly);
-      sizeWrite(Math.max(r[0], Math.min(r[1], sizeOf(ly) + d * (e.shiftKey ? 10 : 1))));
+      sizeWrite(end >= 0 ? r[end] : Math.max(r[0], Math.min(r[1], sizeOf(ly) + (pg || d * (e.shiftKey ? 10 : 1)))));
     });
     const seg = elc('div', 'te-tx2-seg');
     seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', 'Alignment');
@@ -1290,7 +1343,7 @@ window.FM = window.FM || {};
     host.querySelectorAll('.te-tx2-face[data-css]').forEach(b => { const on = b.dataset.css === fam; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
     const v = sizeOf(l), r = sizeEnds(l), dv = host.querySelector('.te-tx2-dv');
     if (dv) {
-      const n = dv.querySelector('.te-tx2-dn > b'); if (n) n.textContent = String(v);
+      const n = dv.querySelector('.te-tx2-dn > b'); if (n && n.contentEditable !== 'true') n.textContent = String(v);   // #1383 (1): never under his typing
       dv.setAttribute('aria-valuemin', String(r[0])); dv.setAttribute('aria-valuemax', String(r[1]));
       dv.setAttribute('aria-valuenow', String(v)); dv.setAttribute('aria-valuetext', v + ' pt');
       dv.style.setProperty('--ro', ((((-v * sizePxPt()) % 35) + 35) % 35) + 'px');   // the ticks move with the value, as a slow finger does
@@ -1471,9 +1524,11 @@ window.FM = window.FM || {};
         next.addEventListener('click', () => stepCue(1));
         addB.addEventListener('click', () => {
           const ly = layer(), cur = activeCue(); if (!ly) return;
-          // After the current caption; with none bound (it was deleted under the editor), at the playhead.
-          const at = cur ? Math.min(cur.end + 0.05, Math.max(0, (ly.duration || 0) - FM.captions.MIN_CUE)) : Math.max(0, FM.captions.localTime(ly, FM.time));
-          const i = FM.captions.addCue(ly, at);
+          /* After the current caption; with none bound (it was deleted under the editor), at the playhead. #1383 (4): never over
+             another caption. The gap after this one is filled, or with no gap this one gives up its second half (captions.js
+             addAfter), so the captions after it keep their times; too short to share, it says so and makes nothing. */
+          const i = cur ? FM.captions.addAfter(ly, cur) : FM.captions.addCue(ly, Math.max(0, FM.captions.localTime(ly, FM.time)), null, true);
+          if (i < 0) { if (FM.toast) FM.toast(cur ? 'No room after this caption. Make it longer first.' : 'No room for a new caption at the playhead', 2600); return; }
           active.createdCue = false;   // deliberately created — keep it even if left blank
           gotoCue(i);
           cueListChanged();            // …and the Aa sheet lists it, so its rows are the captions (queue 690, seventh hunt)

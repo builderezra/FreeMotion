@@ -496,28 +496,35 @@ window.FM = window.FM || {};
    * kf arrays (each axis independently, by index) in evalProp's ×3 convention — tangent at kf i =
    * (v[i+1] - v[i-1]) / 6, one-sided at the ends (the missing neighbour is the point itself).
    * Same value on ti and to = C1-smooth pass-through. opts.tension (default 1) scales the tangents.
-   * Callers commit history + rerender. */
+   * Callers commit history + rerender.
+   * #1385 E1: an axis with only two keys is left alone: its line is straight whatever its tangents, so they only re-timed it
+   * (and Straighten then had them to take away). Both functions say whether they changed anything, so a press that changed
+   * nothing commits no undo step. */
   FM.smoothPathTangents = function (layer, opts) {
     const tension = opts && Number.isFinite(opts.tension) ? opts.tension : 1;
+    let changed = false;
     ['x', 'y'].forEach(key => {
       const p = layer && layer.transform && layer.transform[key];
-      if (!isAnimated(p) || p.kf.length < 2) return;
+      if (!isAnimated(p) || p.kf.length < 3) return;
       const kf = p.kf;
       for (let i = 0; i < kf.length; i++) {
         const prev = kf[Math.max(0, i - 1)], next = kf[Math.min(kf.length - 1, i + 1)];
         const tan = (next.v - prev.v) / 6 * tension;
         if (!Number.isFinite(tan)) continue;
-        if (i > 0) kf[i].ti = tan;
-        if (i < kf.length - 1) kf[i].to = tan;
+        if (i > 0 && kf[i].ti !== tan) { kf[i].ti = tan; changed = true; }
+        if (i < kf.length - 1 && kf[i].to !== tan) { kf[i].to = tan; changed = true; }
       }
     });
+    return changed;
   };
   /* Strip spatial tangents from transform.x/y — the path goes back to exact straight-line lerps. */
   FM.clearPathTangents = function (layer) {
+    let changed = false;
     ['x', 'y'].forEach(key => {
       const p = layer && layer.transform && layer.transform[key];
-      if (isAnimated(p)) p.kf.forEach(k => { delete k.ti; delete k.to; });
+      if (isAnimated(p)) p.kf.forEach(k => { if (k.ti !== undefined || k.to !== undefined) changed = true; delete k.ti; delete k.to; });
     });
+    return changed;
   };
 
   /* A layer's audio level at time t — default 1, or the keyframed/animated value. Single source of

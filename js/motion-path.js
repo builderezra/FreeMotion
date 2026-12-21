@@ -80,12 +80,31 @@ window.FM = window.FM || {};
     return kfAt(l, key, t) || tr[key].kf[0];
   }
 
+  /* #1385 E1: a press that would change nothing reads dimmed (class dim, aria-disabled, as the view bar's limits do): Smooth path
+     below three points on both axes, Straighten when no point has a handle. The old bar and the look's row alike. Written only
+     when it changes, since draw() runs every frame. */
+  function dimBtn(b, off) {
+    if (!b || b.classList.contains('dim') === off) return;
+    b.classList.toggle('dim', off);
+    if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    b.style.opacity = off ? '.38' : '';
+  }
+  function syncPathBtns(l) {
+    const n = key => (axisKf(l, key) || []).length;
+    const noSmooth = n('x') < 3 && n('y') < 3;
+    const noStraight = !['x', 'y'].some(key => (axisKf(l, key) || []).some(k => k.ti !== undefined || k.to !== undefined));
+    if (bar) { dimBtn(bar.querySelector('.mp-smooth'), noSmooth); dimBtn(bar.querySelector('.mp-straight'), noStraight); }
+    if (MP.sm && MP.sm.isConnected) dimBtn(MP.sm, noSmooth);
+    if (MP.st && MP.st.isConnected) dimBtn(MP.st, noStraight);
+  }
+
   /* ---------- drawing ---------- */
   function draw() {
     const l = layer(), cv = preview();
     if (!l || l.parent || !cv || !overlay) { FM.motionPath.stop(); return; }
     const times = unionTimes(l);
     if (!times.length) { FM.motionPath.stop(); return; }
+    syncPathBtns(l);   // #1385 E1
     /* PLACED AND MAPPED BY THE SHARED PAIR (queue 770, hunt MEDIUM #43 — the queue 561 bug in a third place). This overlay
        covered the wrapper and mapped points with its own offset and scale; above 1.35x the preview is a CROP whose (0,0)
        is project (__fmOX, __fmOY), so every dot and handle sat off the layer once you zoomed in. FM.placeOverlayOnCanvas
@@ -112,7 +131,10 @@ window.FM = window.FM || {};
         const q = map(posAt(l, t0 + span * i / N));
         if (i === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]);
       }
-      g.strokeStyle = LT ? 'rgba(217,65,31,.95)' : CT ? 'rgba(255,178,159,.95)' : 'rgba(41,217,187,.95)'; g.lineWidth = 1.5; g.stroke();
+      /* #1386 MP1: under the look (Dark's cutline, Light) the path is the look's accent over a dark halo, read over white text and black
+         alike; Dark's pale rgba(255,178,159) vanished over white. With the look off, today's teal alone */
+      if (LT || CT) { g.strokeStyle = N_HALO; g.lineWidth = 4; g.stroke(); }
+      g.strokeStyle = (LT || CT) ? trowAccent() : 'rgba(41,217,187,.95)'; g.lineWidth = 1.5; g.stroke();
     }
     // tangent handles for the selected dot (under the dots so dots stay tappable)
     const selLive = selT != null && times.some(t => Math.abs(t - selT) < EPS);
@@ -235,12 +257,12 @@ window.FM = window.FM || {};
     bar.innerHTML = '';
     if (FM.smoothPathTangents) {
       const sm = mkBtn('Smooth path', 'mp-smooth');
-      sm.addEventListener('click', () => { const l = layer(); if (!l) return; FM.smoothPathTangents(l); if (FM.history) FM.history.commit(); FM.requestRender(); draw(); });
+      sm.addEventListener('click', () => { const l = layer(); if (!l) return; if (FM.smoothPathTangents(l) && FM.history) FM.history.commit(); FM.requestRender(); draw(); });   // #1385 E1: a step only when it changed something
       bar.appendChild(sm);
     }
     if (FM.clearPathTangents) {
       const st = mkBtn('Straighten', 'mp-straight');
-      st.addEventListener('click', () => { const l = layer(); if (!l) return; FM.clearPathTangents(l); if (FM.history) FM.history.commit(); FM.requestRender(); draw(); });
+      st.addEventListener('click', () => { const l = layer(); if (!l) return; if (FM.clearPathTangents(l) && FM.history) FM.history.commit(); FM.requestRender(); draw(); });   // #1385 E1
       bar.appendChild(st);
     }
     const done = mkBtn('Done', 'mp-done');
@@ -477,7 +499,7 @@ window.FM = window.FM || {};
     el: () => TROW.el, kind: () => TROW.kind, place: trowPlace,
   };
 
-  /* ---- TP2's drawing on the picture: the path a paper line on a dark halo, the chosen point vermilion with its two handles (the
+  /* ---- TP2's drawing on the picture: the path an accent line on a dark halo (#1386 MP1: paper vanished over white text), the chosen point vermilion with its two handles (the
      in-handle hollow, the out-handle filled), every other point a paper dot, the one at the playhead ringed; on a computer each point
      carries its number, as the card's list does. The same in Dark and Light: it is drawn on the footage. ---- */
   /* …and in the timeline, the chosen point's keyframe diamond on its layer's row ringed, a hairline in the clip's own ink kept 2 px
@@ -504,7 +526,7 @@ window.FM = window.FM || {};
         if (i === 0) g.moveTo(q[0], q[1]); else g.lineTo(q[0], q[1]);
       }
       g.strokeStyle = N_HALO; g.lineWidth = 4; g.stroke();
-      g.strokeStyle = N_PAPER; g.lineWidth = 1.6; g.stroke();
+      g.strokeStyle = AC; g.lineWidth = 1.6; g.stroke();   // #1386 MP1: the accent over the halo (paper vanished over white text)
     }
     if (selT != null) {
       const p = posAt(l, selT), tn = tanAt(l, selT), q = map(p);
@@ -569,6 +591,7 @@ window.FM = window.FM || {};
         const has = cls => !!(bar && bar.querySelector('.' + cls));
         const smooth = has('mp-smooth') ? trowBtn('tb', 'Smooth path', 'smooth', mpPress('mp-smooth')) : null;
         const straight = has('mp-straight') ? trowBtn('tb', 'Straighten', 'straight', mpPress('mp-straight')) : null;
+        MP.sm = smooth; MP.st = straight;   // #1385 E1: dimmed with the bar's own (syncPathBtns)
         const done = trowBtn('dn', 'Done', 'done', mpPress('mp-done'));
         if (phone) {
           [smooth, straight].forEach(b => { if (b) host.appendChild(b); });

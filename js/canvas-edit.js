@@ -71,6 +71,16 @@ window.FM = window.FM || {};
          repo, so the second line only ever wrote to nothing. */
       const pct = Math.round(this.scale * 100);
       const lbl = document.getElementById('vb-zlabel'); if (lbl) lbl.textContent = pct === 100 ? 'Full' : pct + '%';
+      /* #1385 P1: the zoom pair at its limit looks dimmed and says so; every zoom comes through here, the buttons, a pinch, the
+         wheel and a reset alike. Zoom in stops at 800 % on every path. Zoom out's real floor is 25 %, the bottom of its ladder
+         (FM.setCanvasZoom): it has nothing left to do there, nor below it, where only a pinch or the wheel goes (down to 20 %), and
+         a press there stays put (FM.zoomCanvasStep) */
+      [['vb-zoomin', this.scale >= 8 - 1e-3], ['vb-zoomout', this.scale <= 0.25 + 1e-3]].forEach(function (z) {
+        const b = document.getElementById(z[0]);
+        if (!b) return;
+        b.classList.toggle('dim', z[1]);
+        if (z[1]) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+      });
       update();
       /* The `fm-viewport` event overlays listen for (queue 790) is NOT fired here: refreshPreviewScale re-crops the canvas
          120ms later, and an overlay placed now would cover the OLD box. It fires in app.js after resizeCanvas(). */
@@ -354,7 +364,8 @@ window.FM = window.FM || {};
       const s0 = FM.evalProp(sel.transform.scale, FM.time);
       if (!(s0 > 0.005)) {
         vpPinch = null;
-        if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead. Move to a frame where you can see it, or set Scale in Move & Transform');
+        // #1386 CH1: the card has been called Position / Scale since #287; the toast names the card he can see.
+        if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead. Move to a frame where you can see it, or set Scale in Position / Scale');
         return;
       }
       vpPinch.layer = sel;
@@ -577,7 +588,8 @@ window.FM = window.FM || {};
            is no handle to aim at either. */
         const s0 = FM.evalProp(layer.transform.scale, FM.time);
         if (!(s0 > 0.005)) {
-          if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead. Move to a frame where you can see it, or set Scale in Move & Transform');
+          // #1386 CH1: named by the card's shown name (Position / Scale), as the pinch's toast above.
+          if (FM.toast) FM.toast('This layer is scaled to nothing at the playhead. Move to a frame where you can see it, or set Scale in Position / Scale');
           return;
         }
         const arm = handleArm(pw, p, cx, cy);
@@ -602,7 +614,7 @@ window.FM = window.FM || {};
         if (e.cancelable) e.preventDefault();
         const q = [...vpPtrs.values()];
         const d = Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y);
-        const s1 = Math.max(0.2, Math.min(8, vpPinch.scale * (d / vpPinch.dist)));
+        const s1 = Math.max(0.2, Math.min(8, vpPinch.scale * (d / vpPinch.dist)));   // #1385 P1: a pinch still reaches 20 % (his words ask for no new floor)
         // FINGER-ANCHORED zoom: keep the scene point that was under the finger midpoint UNDER the
         // midpoint (zooming about the canvas centre made content slide out from under the fingers).
         // screen(Q) = u + t + s·(Q − u)  ⇒  t' = mid − u − (s'/s0)·(mid0 − u − t0)
@@ -832,7 +844,7 @@ window.FM = window.FM || {};
       // stays put — same anchored math as the pinch; view-only, no undo)
       e.preventDefault();
       const v = FM.viewport;
-      const s0 = v.scale, s1 = Math.max(0.2, Math.min(8, s0 * wf(1.08)));
+      const s0 = v.scale, s1 = Math.max(0.2, Math.min(8, s0 * wf(1.08)));   // #1385 P1: the wheel still reaches 20 % (his words ask for no new floor)
       if (s1 !== s0) {
         const u = vpOriginScreen();
         v.x = e.clientX - u.x - (s1 / s0) * (e.clientX - u.x - v.x);

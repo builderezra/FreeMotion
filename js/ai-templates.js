@@ -42,20 +42,39 @@ window.FM = window.FM || {};
     return 'punchy';
   }
 
+  /* #1385 T1: THE TITLE FITS THE FRAME. It was one line at H/11 that never wrapped (175 px on a 1920-tall frame), so a sentence
+     ran off both sides. It wraps in the captions' column (86 % of the width), at the demo's size on a tall frame (150 on
+     1080x1920) and no bigger than H/11 on a wide one, and steps down while it would need more than three lines. */
+  var TITLE_FONT = 'Inter, sans-serif';   // what addText gives a text with no family (js/ai-ops.js)
+  function fitTitle(text, W, H) {
+    var ww = Math.round(W * 0.86), fs = Math.round(Math.min(H / 11, Math.min(W, H) / 7.2));
+    for (var i = 0; FM.layerSize && i < 20 && fs > 24; i++) {
+      var sz = FM.layerSize({ type: 'text', text: text, fontSize: fs, bold: true, fontFamily: TITLE_FONT, wrapWidth: ww });
+      if (!(sz && sz.h > 3 * fs * 1.15 + 1)) break;
+      fs = Math.max(24, Math.round(fs * 0.9));
+    }
+    return { fontSize: fs, wrapWidth: ww };
+  }
+
   function build(chips) {
     chips = chips || {};
     var subject = String(pick(chips, 'subject', 'Your Big Idea')).slice(0, 80);
     var dims = canvasFor(chips);
     var W = dims[0], H = dims[1];
-    var dur = Math.max(2, Math.min(30, parseFloat(pick(chips, 'duration', 6)) || 6));
+    var dur = Math.max(2, Math.min(60, parseFloat(pick(chips, 'duration', 6)) || 6));   // #1385 T1: up to a minute, as he can ask for
     var look = LOOKS[chooseLook(chips)];
     var palette = (chips.palette && chips.palette.length) ? chips.palette : look.palette;
     var bg = palette[0], accentA = palette[1] || '#29d9bb', accentB = palette[2] || '#ffce4a', ink = palette[3] || '#ffffff';
+    var fit = fitTitle(subject, W, H);
+    /* #1385 T1: a build never cuts a project of his that already runs longer (his clip past the build's end stayed out of the video) */
+    var P0 = FM.scene && FM.scene.project, projDur = dur;
+    if (P0 && FM.scene.layers && FM.scene.layers.length && Number(P0.duration) > dur) projDur = Number(P0.duration);
 
     var ops = [
-      { op: 'setProject', width: W, height: H, fps: 30, duration: dur, background: bg, name: subject.slice(0, 40) || 'Template scene' },
+      /* #1385 T2: no fps here: his frame rate stays, as his shape does (a 60 fps project came back at 30) */
+      { op: 'setProject', width: W, height: H, duration: projDur, background: bg, name: subject.slice(0, 40) || 'Template scene' },
       { op: 'addShape', ref: 'bg', shape: 'rect', x: W / 2, y: H / 2, shapeW: W, shapeH: H, fill: bg, z: 6, duration: dur },
-      { op: 'addText', ref: 'title', text: subject, x: W / 2, y: H * 0.44, fontSize: Math.round(H / 11), color: ink, bold: true, align: 'center', z: 0, duration: dur },
+      { op: 'addText', ref: 'title', text: subject, x: W / 2, y: H * 0.44, fontSize: fit.fontSize, color: ink, bold: true, align: 'center', z: 0, duration: dur },
       { op: 'setGradientFill', ref: 'title', type: 'linear', angle: 90, c0: ink, c1: accentA },
       { op: 'setTextAnim', ref: 'title', preset: look.titleAnim, unit: 'char', durIn: 0.5, stagger: 0.03 },
       { op: 'setShadow', ref: 'title', enabled: true, blur: 24, dy: 10, color: '#000000' },
@@ -83,6 +102,8 @@ window.FM = window.FM || {};
 
     var refMap = {};
     var log = FM.aiOps.applyOps(ops, refMap);
+    /* #1385 T1: the column the title wraps in (addText has no word for it); set before the one commit below, so it is the same step */
+    if (refMap.title) FM.scene.layers.forEach(function (l) { if (l.id === refMap.title) l.wrapWidth = fit.wrapWidth; });
     if (refMap.title) FM.scene.selectedId = refMap.title;
     FM.scene.selectedIds = FM.scene.selectedId ? [FM.scene.selectedId] : [];
     FM.refreshAll();

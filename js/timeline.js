@@ -412,6 +412,7 @@ window.FM = window.FM || {};
   let cueDrag = null;    // moving / trimming one CAPTION CUE inside its track's clip
   let lpFiredAt = 0;     // when a header long-press fired — suppresses the trailing click/contextmenu
   let clipTap = null;    // touch: pending gesture on a clip (tap=select, drag=scrub, long-press=move)
+  let lastClipTap = null;   // #1388 (2): the last plain tap on a clip { id, at }, so a second one within 350 ms is a double-tap
   /* ⚠️ queue 823: A GESTURE BELONGS TO THE FINGER THAT STARTED IT. The window-level handlers below acted on
      whatever pointerId arrived, and the gestures carried no owner to compare against — so a SECOND touch
      anywhere OUTSIDE #timeline drove the drag and committed it: tap and lift and the clip dropped where it
@@ -2411,7 +2412,9 @@ window.FM = window.FM || {};
       if (isTouch) {
         // Model: touch-down does NOT select. A clean tap selects (pointerup); a horizontal drag
         // scrubs the playhead; an already-selected clip can be press-held to move it in time.
-        clipTap = { layer: layer, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, downTime: timeFromX(e.clientX), baseTime: FM.time, moved: false, holdTimer: null, lastMoveAt: performance.now(), startScrollTop: timelineEl ? timelineEl.scrollTop : 0, axis: null, caught: caughtGlide(e) };   // caught: queue 690
+        clipTap = { layer: layer, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, downTime: timeFromX(e.clientX), baseTime: FM.time, moved: false, holdTimer: null, lastMoveAt: performance.now(), startScrollTop: timelineEl ? timelineEl.scrollTop : 0, axis: null, caught: caughtGlide(e),   // caught: queue 690
+          onPart: !!(e.target && e.target.closest && e.target.closest('.clip-grip, .cap-cue')),   // #1388 (2): a trim grip's or a caption's own tap never opens the card
+          wasPlaying: !!FM.playing || pausedByPress === e.pointerId };   // #1388 (2), its review: a tap that stops playback only stops it (#timeline's capture-phase pointerdown has paused already and noted the finger)
         // ANY unlocked clip, selected or not. Ezra: "On mobile you can only drag clips on the timeline
         // if you have them selected, you should be able to drag clips by holding down on them without
         // selecting." Requiring a prior selection made moving a clip a two-gesture job — tap it, wait
@@ -2947,10 +2950,16 @@ window.FM = window.FM || {};
         });
         const openKfMenu = (mx, my) => {
           if (!FM.contextMenu || !FM.EASE_PRESETS) return;
+          /* #1387 (3): THE EASE IN USE CARRIES THE TICK. Read as the diamond's colour reads it, from the keyframe that shapes the
+             move (easeKfOf); a Bounce-style `ez` is none of these entries. Several keyframes on different eases tick none. */
+          const inUse = {};
+          stackOf().forEach(en => { const k = easeKfOf(en.prop, en.kf); if (k) inUse[k.ez ? 'ez' : (k.e || (k.bez ? 'custom' : 'linear'))] = true; });
+          const inUseKeys = Object.keys(inUse);
+          const easeNow = inUseKeys.length === 1 ? inUseKeys[0] : null;
           // Easing is per-KEYFRAME too. It used to sweep every animated property that happened to have
           // a keyframe at this time, so easing a scale keyframe silently re-eased position as well.
           const items = Object.keys(FM.EASE_PRESETS).map(key => ({
-            label: EASE_LABELS[key] || key,
+            label: EASE_LABELS[key] || key, checked: easeNow === key,
             action: () => {
               /* ⚠️ queue 818: `ez` GOES TOO. A keyframe eased from the Bounce / Elastic / Steps rail carries
                  an `ez` block, and FM.evalProp resolves `ez` BEFORE `bez` and `e` — so writing a plain ease
@@ -2967,7 +2976,7 @@ window.FM = window.FM || {};
           }));
           items.push({ sep: true });
           items.push({
-            label: 'Hold (step)',
+            label: 'Hold (step)', checked: easeNow === 'hold',
             action: () => {
               // queue 818: Hold has to beat a live Bounce too; queue 690: on the keyframe that shapes the move, for the whole stack
               stackOf().forEach(en => { const k = easeKfOf(en.prop, en.kf); k.e = 'hold'; delete k.bez; delete k.ez; });
@@ -4262,6 +4271,7 @@ window.FM = window.FM || {};
   let momV = 0, scrollMomV = 0;
   const GLIDE_CATCH_PX = 0.05;   // px/ms — a glide faster than this is caught by a touch, not tapped through
   let glideCatch = null;         // pointerId of the touch that just caught a moving timeline (queue 690)
+  let pausedByPress = null;      // #1388 (2): pointerId of the press whose #timeline capture-phase pointerdown stopped playback
   const caughtGlide = (e) => glideCatch != null && e && e.pointerId === glideCatch;
   function stopMomentum() { if (momentumRAF) { cancelAnimationFrame(momentumRAF); momentumRAF = 0; } }
   /* Exposed for the suite (queue 351). Whether a released swipe FLINGS is the whole difference between
@@ -5347,6 +5357,7 @@ window.FM = window.FM || {};
         timelineEl.addEventListener('pointerdown', (e) => {
           const fast = (momentumRAF && Math.abs(momV) * pxPerSec() > GLIDE_CATCH_PX) || (scrollMomRAF && Math.abs(scrollMomV) > GLIDE_CATCH_PX);
           glideCatch = (fast && e.pointerType !== 'mouse') ? e.pointerId : null;
+          pausedByPress = FM.playing ? e.pointerId : null;   // #1388 (2): this runs before the clip's own pointerdown, which reads it
           stopMomentum(); stopScrollMomentum(); if (FM.playing) FM.pause();
         }, true);   // any grab kills a glide + pauses
         timelineEl.addEventListener('wheel', (e) => { stopMomentum(); if (!e.ctrlKey && !e.metaKey && FM.playing) FM.pause(); }, { passive: true });
@@ -5830,7 +5841,32 @@ window.FM = window.FM || {};
           // like head taps do — the big clip bar collapsing a painted multi-selection was maddening
           /* …unless this touch CAUGHT a glide (queue 690, see glideCatch): stopping the timeline is all it asked for, and
              selecting here collapsed the phone timeline to the one row and raised the edit sheet under his finger. */
-          if (!ct.moved) { if (ct.caught) { /* a catch, not a tap */ } else if (FM.selectMode && FM.toggleSelect) { FM.toggleSelect(ct.layer.id); FM.refreshAll(); } else FM.selectLayer(ct.layer.id); }
+          if (!ct.moved) {
+            if (ct.caught) { /* a catch, not a tap */ } else if (FM.selectMode && FM.toggleSelect) { FM.toggleSelect(ct.layer.id); FM.refreshAll(); }
+            else {
+              /* #1388 (2): A FINGER HAS NO DOUBLE-CLICK. The computer's double-click opens the clip's card (the clip's dblclick, above), and
+                 dblclick never reaches a finger, so on a phone a selected Text clip opened nothing however it was tapped. A tap on the clip
+                 already selected, or a second tap within 350 ms, now does what the double-click does; a text opens its editor inside the tap,
+                 as the inspector's own card does, so the keyboard can come up. Not from a trim grip or a caption. (Simple's timeline draws its own clips and takes their taps itself: none comes here.) */
+              const id = ct.layer.id, now = performance.now();
+              const twice = !!(lastClipTap && lastClipTap.id === id && now - lastClipTap.at < 350);
+              /* Its review: a single tap on the selected clip opens only a Text (his words asked for the text); any clip opens on a
+                 double-tap, as the computer's double-click; a tap that stopped playback only stops it, and arms no double-tap; a text
+                 already being edited is not started again (start() over an open session ends it without its own step). */
+              /* …and never into a locked text, nor for a Viewer (the press-and-hold beside it asks the same): those open as any clip
+                 does, on a double-tap, as the computer's double-click opens them. */
+              const edits = ct.layer.type === 'text' && !ct.layer.locked && !roNow();
+              const opens = !ct.onPart && !ct.wasPlaying
+                && (twice || (FM.scene.selectedId === id && edits));
+              lastClipTap = (ct.onPart || opens || ct.wasPlaying) ? null : { id: id, at: now };
+              FM.selectLayer(id);
+              if (opens) {
+                if (edits && FM.textEdit && FM.textEdit.start) {
+                  if (!(FM.textEdit.isActive && FM.textEdit.isActive() && FM.textEdit.layerId && FM.textEdit.layerId() === id)) FM.textEdit.start(id);
+                } else if (FM.inspector && FM.inspector.openCategory) FM.inspector.openCategory('element');
+              }
+            }
+          }
           // …and a horizontal one that WAS a scrub keeps gliding, on the same terms as the empty-lane
           // release below: only if the finger was still travelling when it lifted, so a deliberate
           // settle-then-release still lands exactly where you put it. (queue 351)

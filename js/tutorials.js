@@ -319,6 +319,12 @@ window.FM = window.FM || {};
     if (!draw3(col, query, all, pane)) { box.remove(); grid.appendChild(empty('tutorial', 'No tutorial matches “' + query + '”')); }
   }
   function btn3(cls, parent) { const b = el('button', cls, parent); b.type = 'button'; return b; }
+  /* #1388 (16): the pane's walking order: the chapters in GROUPS order, each one's lessons in the list's order, any lesson with
+     no known chapter last */
+  function byChapter(items) {
+    const rank = e => { const g = GROUPS.indexOf(e.group); return g < 0 ? GROUPS.length : g; };
+    return items.map((e, n) => [e, n]).sort((a, b) => (rank(a[0]) - rank(b[0])) || (a[1] - b[1])).map(p => p[0]);
+  }
   /* A COMPUTER'S PANE: the lesson ITEMS[I] of its editor, where it is in its chapter, Previous and Next walking the editor (PICK) */
   function pane3(pane, items, i, pick) {
     const it = items[i];
@@ -335,10 +341,13 @@ window.FM = window.FM || {};
     const pn = el('div', 'tut-ppn', pane), pv = btn3('tut-pbtn tut-pprev', pn), nx = btn3('tut-pbtn tut-pnext', pn);
     pv.appendChild(huIcon('back', 'tut-pbtn-ic')); el('span', '', pv, 'Previous');
     el('span', '', nx, 'Next'); nx.appendChild(huIcon('next', 'tut-pbtn-ic'));
-    pv.disabled = i === 0;
-    nx.disabled = i === items.length - 1;
-    pv.addEventListener('click', () => pick(items, i - 1));
-    nx.addEventListener('click', () => pick(items, i + 1));
+    /* #1388 (16): Previous and Next walk chapter by chapter (byChapter). The list's own order mixes chapters, so Next from
+       Move 2 of 3 opened Start 5 of 5; now it walks Move, then the next chapter's first lesson, never back to Start. */
+    const w = byChapter(items), k = w.indexOf(it);
+    pv.disabled = k <= 0;
+    nx.disabled = k < 0 || k === w.length - 1;
+    pv.addEventListener('click', () => pick(items, items.indexOf(w[k - 1])));
+    nx.addEventListener('click', () => pick(items, items.indexOf(w[k + 1])));
     const mine = () => pane.isConnected && pane.dataset.tut === it.file;
     load(it.file).then(src => {
       if (!mine()) return;
@@ -369,7 +378,12 @@ window.FM = window.FM || {};
     if (have.length && !have.some(m => m[0] === hu.mode)) hu.mode = have[0][0];
     const items = of(hu.mode);
     // on a computer a lesson is shown in the pane (its editor becomes the chosen one), never opened over Home
-    const go = pane ? (its, i) => { if (!its[i]) return; hu.mode = its[i].mode || 'full'; hu.lesson = its[i].file; redraw(); } : open;
+    const go = pane ? (its, i) => {
+      if (!its[i]) return;
+      hu.mode = its[i].mode || 'full'; hu.lesson = its[i].file;
+      if (hu.chapter && hu.chapter !== '*' && its[i].group && its[i].group !== hu.chapter) hu.chapter = its[i].group;   // #1388 (16): the open chapter follows the lesson
+      redraw();
+    } : open;
     if (pane && !items.some(e => e.file === hu.lesson)) hu.lesson = items[0] ? items[0].file : null;
     const done = ok => {   // the pane follows the lesson chosen, drawn again only when that changes
       if (pane) { const i = items.findIndex(e => e.file === hu.lesson); if (i < 0 || pane.dataset.tut !== items[i].file) pane3(pane, items, i, go); }
@@ -402,12 +416,15 @@ window.FM = window.FM || {};
     }
     if (!items.length) return done(true);
     if (hu.chapter && hu.chapter !== '*' && !items.some(e => e.group === hu.chapter)) hu.chapter = null;
+    // #1388 (16): with a chapter open the pane shows one of its lessons, its first unless he chose another, never lesson 1 of Start
+    if (pane && hu.chapter && hu.chapter !== '*' && !items.some(e => e.file === hu.lesson && e.group === hu.chapter)) hu.lesson = items.find(e => e.group === hu.chapter).file;
     if (hu.chapter) {   // a chapter's lessons (or All lessons), the back button first
       const head = el('div', 'tut-chead', box), back = btn3('tut-cback', head);
       back.setAttribute('aria-label', 'Back to the chapters');
       back.appendChild(huIcon('back', 'tut-cback-ic'));
       back.addEventListener('click', () => { hu.chapter = null; redraw(); });
-      const allOf = hu.chapter === '*', list = allOf ? items : items.filter(e => e.group === hu.chapter);
+      // #1388 (16), its review: All lessons is drawn in the order Next walks (chapter by chapter), so the highlight steps down the list
+      const allOf = hu.chapter === '*', list = allOf ? byChapter(items) : items.filter(e => e.group === hu.chapter);
       el('h2', 'tut-cname', head, allOf ? 'All lessons' : hu.chapter);
       el('span', 'tut-ccount', head, String(list.length));
       const rows = el('div', 'tut-rows', box);

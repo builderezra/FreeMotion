@@ -2261,12 +2261,15 @@ window.FM = window.FM || {};
     const K = selKind();
     const n = selected.size;
     const count = el('span', 'hm-selcount', n + ' selected');
-    const all = el('button', 'hm-selbtn hm-selall', 'Select all');
+    /* #1383 (7b): once everything shown is ticked the button is Deselect all, and a tap clears the ticks and stays in Select.
+       Unticking any one card redraws this bar (toggleSel), so it reads Select all again. */
+    const allOn = shownIds.length > 0 && shownIds.every(id => selected.has(id)), allWord = allOn ? 'Deselect all' : 'Select all';
+    const all = el('button', 'hm-selbtn hm-selall', allWord);
     // "all" = everything CURRENTLY LISTED — with a search active, ticking things you can't see (and
     // then hitting Delete) would be a nasty surprise. No fallback to a store's full list any more:
     // an empty shownIds now means the grid is genuinely empty, and "select all of nothing" is
     // nothing. The old `|| FM.projects.list()` fallback was the trap that made this dangerous.
-    const selectAll = () => { shownIds.forEach(id => selected.add(id)); renderSelBar(); render(); };
+    const selectAll = () => { if (allOn) selected.clear(); else shownIds.forEach(id => selected.add(id)); renderSelBar(); render(); };
     all.addEventListener('click', selectAll);
     const dup = el('button', 'hm-selbtn', 'Duplicate');
     dup.disabled = !n;
@@ -2353,7 +2356,7 @@ window.FM = window.FM || {};
     head.innerHTML = '';
     const hc = el('button', 'hm-selbtn hm-selcancel', 'Cancel');
     hc.addEventListener('click', exitSelect);
-    const ha = el('button', 'hm-selbtn hm-selall', 'Select all');
+    const ha = el('button', 'hm-selbtn hm-selall', allWord);   // #1383 (7b): the same word as the bar's
     ha.addEventListener('click', selectAll);
     head.appendChild(hc); head.appendChild(el('span', 'hm-selcount', n + ' selected')); head.appendChild(ha);
     [[dup, SEL_DUP], [del, SEL_DEL]].forEach(x => { const w = x[0].textContent; x[0].textContent = ''; x[0].appendChild(selIcon(x[1])); x[0].appendChild(el('span', 'hm-selbtn-t', w)); });
@@ -3372,6 +3375,7 @@ window.FM = window.FM || {};
        pc-home.css); with the look off it is today's "Search projects", put back if the look had changed it */
     const sBtn = document.getElementById('hm-search-btn'), sName = lookOn() && tab !== 'projects' ? 'Search ' + tab : 'Search projects';
     if (sBtn && sBtn.getAttribute('aria-label') !== sName) sBtn.setAttribute('aria-label', sName);
+    searchWords();   // #1383 (6): the field's words and the date chips follow the tab
     if (tab !== 'tutorials' && FM.tutorials) FM.tutorials.close();   // #1082: an open lesson belongs to its tab
     // Keep the legacy programmatic Select control in sync; cards' menus are the visible entry.
     const selBtn = document.getElementById('hm-select-btn');
@@ -3653,21 +3657,43 @@ window.FM = window.FM || {};
      (tools/look/layout/home.css). The chips and Cancel carry the hidden attribute: only the look's stylesheet shows them, so with
      the look off the bar is today's even after they were made. */
   let searchKb = null;   // FM.screen.watch's undo while the look's search is open
+  /* #1383 (6): the date chips are the PROJECTS' search. Templates, elements and tutorials carry no dates (they are matched by name
+     only), so on those tabs the row is taken out (#1385 TS1: Tutorials too), and it comes back on the next search on Projects.
+     Taken out rather than hidden: the look's stylesheet is what shows it. */
+  function searchChips(bar, inp) {
+    const have = bar.querySelector(':scope > .hm-search-chips'), want = tab === 'projects';
+    if (have && !want) have.remove();
+    if (have || !want) return;
+    const row = el('div', 'hm-search-chips'); row.hidden = true;
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Search by date');
+    const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1);
+    [['Yesterday', 'Yesterday'], ['Last week', 'Last week'], ['This month', 'This month'],
+      [last.toLocaleString('en', { month: 'long' }), last.toLocaleString('en', { month: 'long' }) + ' ' + last.getFullYear()]].forEach(w => {
+      const c = el('button', 'hm-search-chip', w[0]); c.type = 'button';
+      c.addEventListener('click', () => { inp.value = w[1]; query = w[1]; render(); });
+      row.appendChild(c);
+    });
+    bar.insertBefore(row, bar.firstChild);
+  }
+  /* #1383 (6): …and the field says what it searches. Under the look, on every tab but Projects (#1385 TS1: Tutorials too), its words
+     and its name are the search button's there ("Search templates", "Search elements", "Search tutorials"); on Projects they are
+     index.html's own, read once and put back. Run by every render, so a tab change with the search open follows. */
+  function searchWords() {
+    const inp = document.getElementById('hm-search-input'), bar = document.getElementById('hm-searchbar');
+    if (!inp) return;
+    if (inp.dataset.fmPh == null) { inp.dataset.fmPh = inp.getAttribute('placeholder') || ''; inp.dataset.fmAl = inp.getAttribute('aria-label') || ''; }
+    const lib = lookOn() && tab !== 'projects', words = lib ? 'Search ' + tab : null;
+    const ph = words || inp.dataset.fmPh, al = words || inp.dataset.fmAl;
+    if ((inp.getAttribute('placeholder') || '') !== ph) inp.setAttribute('placeholder', ph);
+    if (al) { if (inp.getAttribute('aria-label') !== al) inp.setAttribute('aria-label', al); } else if (inp.hasAttribute('aria-label')) inp.removeAttribute('aria-label');
+    if (bar && lookOn() && !bar.classList.contains('hidden')) searchChips(bar, inp);
+  }
   function searchLook(bar, inp, on) {
     if (searchKb) { searchKb(); searchKb = null; }
     if (root) root.style.removeProperty('--hm-kb');
     if (!on || !lookOn()) return;
-    if (!bar.querySelector(':scope > .hm-search-chips')) {
-      const row = el('div', 'hm-search-chips'); row.hidden = true;
-      row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Search by date');
-      const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1);
-      [['Yesterday', 'Yesterday'], ['Last week', 'Last week'], ['This month', 'This month'],
-        [last.toLocaleString('en', { month: 'long' }), last.toLocaleString('en', { month: 'long' }) + ' ' + last.getFullYear()]].forEach(w => {
-        const c = el('button', 'hm-search-chip', w[0]); c.type = 'button';
-        c.addEventListener('click', () => { inp.value = w[1]; query = w[1]; render(); });
-        row.appendChild(c);
-      });
-      bar.insertBefore(row, bar.firstChild);
+    searchChips(bar, inp);   // #1383 (6): on Projects only
+    if (!bar.querySelector(':scope > .hm-search-cancel')) {
       const cancel = el('button', 'hm-search-cancel', 'Cancel'); cancel.type = 'button'; cancel.hidden = true;
       cancel.addEventListener('click', () => toggleSearch(false));
       bar.appendChild(cancel);
@@ -4505,7 +4531,7 @@ window.FM = window.FM || {};
     const wantFps = String(saved.fps || NP_FPS);
     let has = false;
     for (let i = 0; i < fsel.options.length; i++) if (fsel.options[i].value === wantFps) has = true;
-    if (has) { fsel.value = wantFps; fnum.value = NP_FPS; }
+    if (has) { fsel.value = wantFps; fnum.value = wantFps; }   // #1385 C1: Custom opens on the rate picked, as Canvas settings' does
     else { fsel.value = 'custom'; fnum.value = wantFps; }
     if (/^#[0-9a-f]{6}$/i.test(npBg)) npEl('hm-new-bg').value = npBg;
     const input = npEl('hm-new-name');
@@ -4666,6 +4692,17 @@ window.FM = window.FM || {};
           render(); sInp.focus();
         });
       }
+      /* #1383 (7a): ESCAPE LEAVES SELECT, at any width, with the look on or off, as Cancel does. Not while a dialog, a menu,
+         Settings or a lesson is up (each answers its own Escape; the look's confirm takes it on the window first), not from a
+         field (the search field's Escape closes the search), and not when something has already answered it. */
+      document.addEventListener('keydown', e => {
+        if (e.key !== 'Escape' || e.defaultPrevented || !selectMode || !FM.home.isOpen()) return;
+        const t = e.target, tag = t && t.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable)) return;
+        if (hxNow || document.querySelector('#hm-dialog:not(.hidden), #hm-libnew:not(.hidden), #hm-reframe:not(.hidden), .tut-reader') || (FM.contextMenu && FM.contextMenu.isOpen && FM.contextMenu.isOpen()) || (FM.settings && FM.settings.isOpen && FM.settings.isOpen())) return;
+        e.preventDefault();
+        exitSelect();
+      });
       // modal manners for the (now much bigger) new-project dialog: Escape closes, so does a tap on
       // the backdrop — on a phone with the keyboard up, the buttons can be the hardest thing to reach
       dlgEsc = e => { const d = document.getElementById('hm-dialog'); if (e.key === 'Escape' && d && !d.classList.contains('hidden')) { e.preventDefault(); npDismiss(); } };   // queue 947: at once

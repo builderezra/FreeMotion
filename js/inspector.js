@@ -55,6 +55,14 @@ window.FM = window.FM || {};
     back.appendChild(el('span', 'cat-back-t', name));
     back.classList.add('cat-back-look');
   }
+  const shadowOffsets = Object.create(null);   // #1385 SS1: layer id → the shadow offsets Soft put away (this session only, never saved)
+  /* #1385 CM1: Cutout > Stencil is the clipping mask, so it asks what the layer menu's Create Clipping Mask asks (js/app.js
+     FM.clipHasBelow): with nothing below to clip, it stays as it is, adds no step and says why */
+  function stencilRefused(layer, mode) {
+    if (mode !== 'mask-include' || layer.blendMode === 'mask-include' || !FM.clipHasBelow || FM.clipHasBelow(layer)) return false;
+    if (FM.toast) FM.toast(FM.CLIP_NOTHING_BELOW);
+    return true;
+  }
   /* #1255 IM3 FILMSTRIP (1255-PICKS.md 3.7, "do im3"; boards inspector2/IM3-dark-phone, inspector3/IM3-light-phone): under the new
      look Mixing shows EVERY mode at once, one strip of pictures that scrolls sideways, each family a group with its name over it,
      and under the strip one row of the families' names that brings a family into view. Built only while the look is on (the
@@ -89,14 +97,22 @@ window.FM = window.FM || {};
       const gl = el('span', 'blend-gl', single ? '' : name);
       if (!single) gl.dataset.n = modes.length + ' modes';   // S70 IM2: the family's head on a computer says how many modes it holds
       fg.appendChild(gl);
+      /* #1389 (2): every family has its head on a computer, Basic too ("1 mode"); a phone keeps its blank head over Normal (inspector.css
+         hides .blend-gl1 there). #1389 (3): the head is not read, the group's name below says it once. Written after S70's lines above,
+         which the lock keeps as they are, so they are not changed: they make the head, these finish it */
+      const count = modes.length + (single ? ' mode' : ' modes');   // the family's group name says it too (#1389 (3), below)
+      if (single) { gl.textContent = name; gl.classList.add('blend-gl1'); gl.dataset.n = count; }
+      gl.setAttribute('aria-hidden', 'true');
       const gh = el('div', 'blend-gh'); fg.insertBefore(gh, gl); gh.appendChild(gl);   // #1333: a family's head, its name and its rule
       if (rule) {   // #1333: the layer the family mixes in, small, and its rule; a screen reader hears the rule as the group's name
         const say = el('span', 'blend-rule');
         if (rule[0]) say.appendChild(el('span', 'blend-rl', rule[0]));
         say.appendChild(document.createTextNode(rule[1]));
         gh.append(pics.mark(name), say);
-        fg.setAttribute('role', 'group'); fg.setAttribute('aria-label', name + ': ' + rule.join(''));
       }
+      /* #1389 (3): every family is a group named once, by its name and its count ("Deepen, 5 modes"), then its rule as before (#1333);
+         the count drawn after the head has empty alt text (inspector.css), so it is not read a second time */
+      fg.setAttribute('role', 'group'); fg.setAttribute('aria-label', name + ', ' + count + (rule ? ': ' + rule.join('') : ''));
       const row = el('div', 'blend-fgr');
       modes.forEach(([mode, label]) => {
         const b = el('button', 'blend-ff' + (cur === mode ? ' on' : '')), words = pics.words(mode);
@@ -108,7 +124,10 @@ window.FM = window.FM || {};
         if (cur === mode) { const ck = el('span', 'blend-ck'); ck.setAttribute('aria-hidden', 'true'); ck.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 12.5l4 4L18.5 7.5"/></svg>'; b.appendChild(ck); }
         b.appendChild(el('span', 'blend-fn', label));
         if (words) b.appendChild(el('span', 'blend-fw', words));
-        b.addEventListener('click', () => { layer.blendMode = mode; FM.requestRender(); FM.inspector.refresh(); commitH(); });
+        b.addEventListener('click', () => {
+          if (stencilRefused(layer, mode)) return;   // #1385 CM1
+          layer.blendMode = mode; FM.requestRender(); FM.inspector.refresh(); commitH();
+        });
         if (cur === mode) curBtn = b;
         row.appendChild(b);
       });
@@ -2830,11 +2849,12 @@ window.FM = window.FM || {};
   // Keyframe-aware rows for ANY container+key (border/shadow reuse the fxScrubber diamond machinery so
   // the ◆ toggles a keyframe, the value animates via FM.evalProp/setProp, and the timeline shows ticks).
   function afterKf() { commitH(); if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild(); FM.inspector.refresh(); }
-  function kfNumRow(container, key, label, min, max, step, dflt, unit) {
+  function kfNumRow(container, key, label, min, max, step, dflt, unit, onWrite) {   // onWrite (#1385 SS1): after every value this row writes
     unit = unit || '';
     const row = el('div', 'fx-scrub-row');
     const prec = step >= 1 ? 0 : (step >= 0.1 ? 1 : 2);
     const read = () => { const c = container[key]; return FM.isAnimated(c) ? FM.evalProp(c, FM.time) : (typeof c === 'number' ? c : dflt); };
+    const wrote = () => { if (onWrite) { try { onWrite(); } catch (e) {} } };
     const c0 = container[key];
     const kfb = el('button', 'fx-kf' + (FM.isAnimated(c0) ? ' active' : '') + (FM.hasKeyframeAt(c0, FM.time) ? ' here' : ''), '◆');
     keyframeName(kfb, label, () => container[key]);
@@ -2848,12 +2868,13 @@ window.FM = window.FM || {};
       FM.setProp(container, key, v, FM.time);
       valBox.value = v.toFixed(prec) + unit;
       FM.requestRender();
+      wrote();
       if (commit && FM.history) FM.history.commit();
     }
     const strip = tickStrip({
       min: min, max: max, step: step, unit: unit, dflt: dflt, read: read,
       apply: v => apply(v, false),
-      release: () => { if (FM.isAnimated(container[key])) afterKf(); else if (FM.history) FM.history.commit(); },
+      release: () => { wrote(); if (FM.isAnimated(container[key])) afterKf(); else if (FM.history) FM.history.commit(); },
     });
     /* #1290: under the look, prototype v2's hand (nothing with the look off); its write keeps the tenth a slow drag lands on where the
        row has a unit, which apply would round to the step */
@@ -2918,12 +2939,16 @@ window.FM = window.FM || {};
   function segRow(label, options, get, set) {
     const row = el('div', 'prop-row'); row.appendChild(el('label', null, label));
     const seg = el('div', 'seg');
+    const btns = [];
     options.forEach(o => {
       const b = el('button', 'seg-btn' + (get() === o[0] ? ' on' : ''), o[1]);
       b.addEventListener('click', () => { set(o[0]); FM.requestRender(); FM.inspector.refresh(); commitH(); });
       seg.appendChild(b);
+      btns.push([b, o[0]]);
     });
     row.appendChild(seg);
+    /* #1385 SS1: the chip lights again from get(), for a value another row changed with no rebuild of the page */
+    row._repaint = () => { const v = get(); btns.forEach(p => p[0].classList.toggle('on', v === p[1])); };
     return row;
   }
 
@@ -6421,6 +6446,9 @@ window.FM = window.FM || {};
         if (cat.key === 'element' && FM.isPointShape && FM.isPointShape(layer)) leaveFxBrowser();
         if (cat.key === 'effects') fxTab = 'visual';   // the card always means the visual stack; the toggle inside is how you reach the audio one
         view = cat.key; kfNavSync(); FM._mtAxis = 'xy'; FM._mtEasing = false; FM._volEasing = false; FM._spdEasing = false; FM._opaEasing = null; FM._fxEasing = null; FM._cropEasing = false; FM.inspector.refresh();
+        /* #1388 (12): the canvas overlay is told, as openCategory tells it (queue 205): Position / Scale shows its anchor dot the
+           moment it opens, not after the first edit redraws the overlay */
+        if (FM.canvasEdit && FM.canvasEdit.update) FM.canvasEdit.update();
       });
       (i < 3 ? top : bot).appendChild(card);
     });
@@ -8748,7 +8776,8 @@ window.FM = window.FM || {};
         l.transform.z != null && Math.abs(FM.evalProp(l.transform.z, FM.time) || 0) > 0.5);
       if (hasDepth) return null;
       const w = el('div', 'insp-hint insp-hint-warn');
-      w.textContent = 'Nothing in this scene has depth yet, so ' + whatIsDead + ': every layer sits at the same Z. Give a layer some depth first: select it, open Move & Transform, and change Z beside X and Y.';
+      // #1386 CH1: the card he opens is shown as Position / Scale (renamed in #287), so the warning says that name.
+      w.textContent = 'Nothing in this scene has depth yet, so ' + whatIsDead + ': every layer sits at the same Z. Give a layer some depth first: select it, open Position / Scale, and change Z beside X and Y.';
       return w;
     }
 
@@ -9050,7 +9079,10 @@ window.FM = window.FM || {};
           const list = el('div', 'blend-list');
           modes.forEach(([mode, label]) => {
             const b = el('button', 'blend-mode' + (cur === mode ? ' on' : ''), label);
-            b.addEventListener('click', () => { layer.blendMode = mode; FM.requestRender(); FM.inspector.refresh(); commitH(); });
+            b.addEventListener('click', () => {
+              if (stencilRefused(layer, mode)) return;   // #1385 CM1
+              layer.blendMode = mode; FM.requestRender(); FM.inspector.refresh(); commitH();
+            });
             list.appendChild(b);
           });
           row.appendChild(list);
@@ -9550,19 +9582,26 @@ window.FM = window.FM || {};
            would silently throw the keyframes away, and someone animating the shadow's position has
            already answered the question this row asks. */
         const animated = p => p != null && typeof p === 'object';
+        /* #1385 SS1: the offsets he last had that were not 0, for this session only (memory, never saved): Soft zeroes them and Drop
+           gives them back, where it gave 8 / 8 back whatever he had typed. 8 / 8 only when there were none. */
+        const keepOffsets = () => { if (!animated(sh.dx) && !animated(sh.dy) && (sh.dx || sh.dy)) shadowOffsets[layer.id] = { dx: sh.dx || 0, dy: sh.dy || 0 }; };
+        let styleRow = null;
         if (!animated(sh.dx) && !animated(sh.dy)) {
-          body.appendChild(segRow('Style', [['soft', 'Soft'], ['drop', 'Drop']],
+          styleRow = segRow('Style', [['soft', 'Soft'], ['drop', 'Drop']],
             () => ((sh.dx || 0) === 0 && (sh.dy || 0) === 0) ? 'soft' : 'drop',
             v => {
-              if (v === 'soft') { sh.dx = 0; sh.dy = 0; }
-              else if (!(sh.dx || sh.dy)) { sh.dx = 8; sh.dy = 8; }   // keep offsets the user chose himself
-            }));
+              if (v === 'soft') { keepOffsets(); sh.dx = 0; sh.dy = 0; }
+              else if (!(sh.dx || sh.dy)) { const o = shadowOffsets[layer.id]; sh.dx = o ? o.dx : 8; sh.dy = o ? o.dy : 8; }   // keep offsets the user chose himself
+            });
+          body.appendChild(styleRow);
         }
+        /* #1385 SS1: a typed, dragged or ruled X or Y lights the chip it makes (Soft at 0 / 0, else Drop); it stayed on Soft */
+        const offsetWrote = () => { keepOffsets(); if (styleRow && styleRow._repaint) styleRow._repaint(); };
         body.appendChild(kfColorRow(sh, 'color', 'Color', sh.color || '#000000'));
         body.appendChild(kfNumRow(sh, 'blur', 'Size', 0, 100, 1, 16, ''));
         body.appendChild(kfNumRow(sh, 'alpha', 'Alpha', 0, 100, 1, 100, '%'));
-        body.appendChild(kfNumRow(sh, 'dx', 'Position X', -200, 200, 1, 0, ''));   // queue 759: a shadow is made with dx/dy 0 — the row's fallback said 8
-        body.appendChild(kfNumRow(sh, 'dy', 'Position Y', -200, 200, 1, 0, ''));
+        body.appendChild(kfNumRow(sh, 'dx', 'Position X', -200, 200, 1, 0, '', offsetWrote));   // queue 759: a shadow is made with dx/dy 0 — the row's fallback said 8
+        body.appendChild(kfNumRow(sh, 'dy', 'Position Y', -200, 200, 1, 0, '', offsetWrote));
       }
       // ===== REPEATER (shape only) — draws the shape (fill+stroke, incl. trim/dash) `copies` times, each
       // copy a cumulative step further (offset/rotate/scale) with an optional per-copy opacity falloff.
@@ -10030,6 +10069,7 @@ window.FM = window.FM || {};
       if (cat.key === 'editgroup') { if (FM.enterGroup) FM.enterGroup(layer.id); return true; }
       if (cat.key === 'effects') fxTab = 'visual';
       view = cat.key; kfNavSync(); FM._mtEasing = false; FM._volEasing = false; FM._spdEasing = false; FM._opaEasing = null; FM._fxEasing = null; FM._cropEasing = false; this.refresh();
+      if (FM.canvasEdit && FM.canvasEdit.update) FM.canvasEdit.update();   // #1388 (12): the overlay follows the card a number key opened, as the card's own press does
       return true;
     },
     // Step BACK one level (Esc / click-off): easing sub-view → its category, category → the grid,

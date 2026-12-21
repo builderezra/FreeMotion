@@ -209,7 +209,7 @@ window.FM = window.FM || {};
     if (q.length < 2) return;
     var d = Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y);
     var mx = (q[0].x + q[1].x) / 2, my = (q[0].y + q[1].y) / 2;
-    var s1 = Math.max(0.2, Math.min(8, dPinch.scale * (d / dPinch.dist)));
+    var s1 = Math.max(0.2, Math.min(8, dPinch.scale * (d / dPinch.dist)));   // #1385 P1: a pinch still reaches 20 % (his words ask for no new floor)
     // screen(Q) = u + t + s·(Q − u)  ⇒  t' = mid − u − (s'/s0)·(mid0 − u − t0)
     var k = s1 / dPinch.scale;
     FM.viewport.scale = s1;

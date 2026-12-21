@@ -841,6 +841,7 @@ window.FM = window.FM || {};
        The stats stay (they are useful and he can see them nowhere else); the gestures are appended. */
     readoutEl.title = FM.scene.layers.length + (FM.scene.layers.length === 1 ? ' layer · ' : ' layers · ') + 'total ' + mm + ':' + String(ss).padStart(2, '0')
       + '\nTap: play / pause · double-click: type a time · hold: loop playback on/off';
+    { const _how = document.getElementById('time-readout-how'); if (_how && _how.textContent !== readoutEl.title) _how.textContent = readoutEl.title; }   // #1389 (21), its review: the read description keeps the title's layer count and total
     // Parked on a benchmark? Light the timecode chip in marker yellow. A phone has no hover, so
     // this is the half that actually reports "you are ON a marker" on device. (#61)
     /* ⚠️ THE THUMBNAIL PIN IS NOT A BENCHMARK, AND THE YELLOW WAS LYING ABOUT IT (queue 658).
@@ -864,6 +865,15 @@ window.FM = window.FM || {};
        tap to add or remove a bookmark now, so it has to say which of the two your tap will do. */
     const _cl = document.getElementById('tl-centerline');
     if (_cl) { _cl.classList.toggle('on-mark', onMark); _cl.classList.toggle('on-thumb', onThumb); }
+    /* #1389 (6): …and the head's own name says what a press on it does here ("Add a benchmark at 0:03", "Remove the benchmark at 0:03";
+       parked on a comment it opens that, as its click does). Its click, a tap or Enter, goes to FM.toggleMarkerAtPlayhead, whose toast
+       says it was done. The attribute is written only when the words change, about once a second while it plays. */
+    const _ht = document.getElementById('tl-headtap');
+    if (_ht && !FM.playing) {   // its review: not while it plays (a screen reader reads each change of a focused name); the stopped readout names it
+      const _cm = FM.collab && FM.collab.comments, _onCm = !!(_cm && _cm.installed && _cm.installed() && _cm.atHead && _cm.atHead());
+      const _hn = (_onCm ? 'Open the comment at ' : onMark ? 'Remove the benchmark at ' : 'Add a benchmark at ') + m + ':' + p2(sec);
+      if (_ht.getAttribute('aria-label') !== _hn) _ht.setAttribute('aria-label', _hn);
+    }
     /* queue 921 S7 review: …and wears the comment it is parked on, whose mark it covers (collab-comments.js). */
     if (FM.collab && FM.collab.comments && FM.collab.comments.installed && FM.collab.comments.installed()) FM.collab.comments.syncHead();
     // Keep the open Move & Transform readouts (value boxes, dial, scale strip) in step with the
@@ -1034,7 +1044,16 @@ window.FM = window.FM || {};
     // creation time, so any clip added afterwards grew the comp past the camera's end and the
     // framing snapped back to no-camera partway through.
     FM.scene.layers.forEach(l => { if (l.type === 'camera' && (l.start || 0) === 0 && l.duration !== end) l.duration = end; });
-    if (FM.time > end) FM.time = end;   // never leave the playhead past the (possibly shorter) end
+    if (FM.time > end) {   // never leave the playhead past the (possibly shorter) end
+      FM.time = end;
+      /* #1383 (15): …and everything that shows the playhead follows it. The line is redrawn by the rebuild that runs this, but
+         the counter kept the old time after a speed change shortened the project, and the videos stayed seeked to it. What
+         putPlayhead (js/spine-edit.js) does. Not while playing: the play loop owns the seek and the counter then. */
+      if (!FM.playing) {
+        if (FM.seekVideosToTime) FM.seekVideosToTime();
+        if (readoutEl) updateReadout();
+      }
+    }
     // Clamp/clear a now-stale loop region: a loopIn past the new end made the playback tick wrap to a
     // point beyond the timeline every frame → a frozen infinite-wrap loop (100% CPU, no progress).
     const P = FM.scene.project;
@@ -1153,6 +1172,8 @@ window.FM = window.FM || {};
   // selection. Called from refreshAll AND selectLayer so it tracks every selection change.
   // ===== Layer actions (top-bar ⋯ menu when a clip is selected) =====
   FM.fitLayer = function (layer, mode) {   // 'fit' | 'fill' | 'stretch' to the composition area
+    // #1387 (1): a locked layer refuses, as Move to Playhead does, and leaves no undo step
+    if (layer && layer.locked) { if (FM.toast) FM.toast('Clip is locked', 1400); return; }
     const P = FM.scene.project;
     const sz = FM.layerSize ? FM.layerSize(layer) : { w: 100, h: 100 };
     if (!sz.w || !sz.h) return;
@@ -1173,6 +1194,7 @@ window.FM = window.FM || {};
     if (FM.history) FM.history.commit();
   };
   FM.flipLayer = function (layer, axis) {   // mirror without touching scale keyframes
+    if (layer && layer.locked) { if (FM.toast) FM.toast('Clip is locked', 1400); return; }   // #1387 (1)
     // bughunt4 #1: a group mirrors its members about its pivot now, so the pivot is pinned first, as for a scale or a turn
     if (layer && layer.type === 'group' && FM.settleGroupPivot) FM.settleGroupPivot(layer, FM.scene, FM.time);
     if (axis === 'h') layer.flipH = !layer.flipH; else layer.flipV = !layer.flipV;
@@ -1232,8 +1254,32 @@ window.FM = window.FM || {};
     // would send you looking for a button that no longer exists under that name.
     if (FM.toast) FM.toast('Converted to outline. Customise Points to reshape it');
   };
+  /* ═══ #1385 CM1: A CLIPPING MASK NEEDS SOMETHING BELOW IT TO CLIP ════════════════════════════════════════════════
+     'mask-include' draws as destination-in (js/compositor.js): it keeps only what is already drawn under the layer's shape and
+     never paints the layer itself. On the only layer his text simply vanished while the toast said "Clipping mask ON". Below
+     is a higher index (the stack is drawn from its last index): a layer that draws pixels, is not hidden, and is on screen
+     at some moment this one is. Both doors ask this before turning it on (the layer menu's Create Clipping Mask here,
+     Blend > Cutout > Stencil in js/inspector.js); turning it off is always allowed. A layer this cannot place is not refused. */
+  const CLIP_NO_PIXELS = { null: 1, camera: 1, adjustment: 1, group: 1, audio: 1 };
+  FM.CLIP_NOTHING_BELOW = 'Nothing below this layer to clip. Add a layer under it first.';
+  FM.clipHasBelow = function (layer, scene) {
+    const ls = ((scene || FM.scene) || {}).layers || [];
+    const i = ls.indexOf(layer);
+    if (!layer || i < 0) return true;
+    const span = l => { const s0 = Number(l.start) || 0, d = Number(l.duration); return [s0, d > 0 ? s0 + d : Infinity]; };
+    const a = span(layer);
+    for (let k = i + 1; k < ls.length; k++) {
+      const l = ls[k];
+      if (!l || CLIP_NO_PIXELS[l.type] === 1 || l.visible === false) continue;
+      const b = span(l);
+      if (b[0] < a[1] && a[0] < b[1]) return true;
+    }
+    return false;
+  };
   FM.toggleClippingMask = function (layer) {   // this layer clips everything below to its silhouette
-    layer.blendMode = layer.blendMode === 'mask-include' ? 'normal' : 'mask-include';
+    const on = layer.blendMode !== 'mask-include';
+    if (on && !FM.clipHasBelow(layer)) { if (FM.toast) FM.toast(FM.CLIP_NOTHING_BELOW); return; }   // #1385 CM1: stays off, no step
+    layer.blendMode = on ? 'mask-include' : 'normal';
     FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit();
     if (FM.toast) FM.toast(layer.blendMode === 'mask-include' ? 'Clipping mask ON: layers below show only inside this layer' : 'Clipping mask off');
   };
@@ -1355,8 +1401,18 @@ window.FM = window.FM || {};
   FM.zoomCanvasStep = function (dir) {
     let i = CZOOMS.findIndex(v => v >= FM.canvasZoom - 1e-3);
     if (i < 0) i = CZOOMS.length - 1;
-    FM.setCanvasZoom(CZOOMS[Math.max(0, Math.min(CZOOMS.length - 1, i + dir))]);
+    const z = CZOOMS[Math.max(0, Math.min(CZOOMS.length - 1, i + dir))];
+    // #1385 P1: under 25 % (a pinch or the wheel goes to 20 %) Zoom out is dimmed and stays put; it jumped IN to 25 %
+    if (dir < 0 && z > FM.canvasZoom) return;
+    FM.setCanvasZoom(z);
   };
+  /* #1385 P1: a button at its limit looks dimmed and says so (class dim, aria-disabled), as the timeline's own zoom pair does;
+     its press still runs and still changes nothing */
+  function limitDim(b, off) {
+    if (!b) return;
+    b.classList.toggle('dim', !!off);
+    if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+  }
 
   /* ---------- time / scrubbing ---------- */
   /* HOW LONG THE SOURCE REALLY IS, and whether a given moment is past it — ONE answer, two readers.
@@ -5028,6 +5084,12 @@ window.FM = window.FM || {};
      because adding happens at project level), so this still runs — it just has no pill to update. */
   function updateGroupCrumb() {
     document.body.classList.toggle('group-editing', !!FM.groupContext);
+    /* #1388 (6): inside a group the ‹ leaves the group (the click handler's first rung), so it says so; out of one it goes home. */
+    const say = FM.groupContext ? 'Leave group' : 'Back to projects';
+    const bb = document.getElementById('btn-back');
+    if (bb) { bb.title = say; bb.setAttribute('aria-label', say); }
+    const cb = document.getElementById('btn-back-corner');
+    if (cb) cb.setAttribute('aria-label', say);
   }
   FM.enterGroup = function (id) {
     const g = FM.scene.layers.find(l => l.id === id && l.type === 'group');
@@ -5512,7 +5574,7 @@ window.FM = window.FM || {};
 
   // ---- copy / paste layers (in-memory clipboard; survives across the session) ----
   FM.clipboard = [];
-  FM.copySelection = function () {
+  FM.copySelection = function (opts) {
     const ids = FM.selectionIds ? FM.selectionIds() : (FM.scene.selectedId ? [FM.scene.selectedId] : []);
     if (!ids.length) return 0;
     /* bughunt7 #2 (#1091's doors): a copy whose owner turned exporting off is not copied — the clipboard would carry every clip
@@ -5539,8 +5601,16 @@ window.FM = window.FM || {};
       if (inside.has(layer.id)) entry.inside = true;
       return entry;
     });
+    /* #1388 (10): Copy said nothing, so he could not tell it had worked. Counted as Paste counts them (a group's members ride
+       along uncounted); clips when ⌘C came from the timeline, layers anywhere else. */
+    const n = FM.clipboard.filter(e => !e.inside).length || FM.clipboard.length;
+    const noun = (opts && opts.clips) ? (n === 1 ? ' clip' : ' clips') : (n === 1 ? ' layer' : ' layers');
+    if (FM.toast) FM.toast('Copied ' + n + noun);
     return FM.clipboard.length;
   };
+  /* #1388 (10): where the last press landed, so ⌘C can name what it copied. Read only, never stops the press. */
+  let copyFromTimeline = false;
+  document.addEventListener('pointerdown', e => { const t = e.target; copyFromTimeline = !!(t && t.closest && t.closest('#timeline-panel')); }, true);
   // insertIndex: z-position to drop the pasted layers at (0 = top, layers.length = bottom).
   // Omitted → wherever the Add row is sitting (queue 294 clause 11), which is also where a plain add
   // goes, so paste and add agree. The ⧉ Paste-Layer split-button's arrow still passes a chosen index.
@@ -6512,7 +6582,18 @@ window.FM = window.FM || {};
        What stays is about the layer itself: Lock, Reset transform, Reverse and Reset speed, then grouping and saves. */
     items.push(...[
       { label: layer.locked ? 'Unlock' : 'Lock', action: () => { layer.locked = !layer.locked; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); } },   // one rebuild — layersPanel.refresh() IS rebuild() (see FM.layersPanel)
-      { label: 'Reset Transform', pic: true, action: () => { const P = FM.scene.project, tr = layer.transform; tr.x = Math.round(P.width / 2); tr.y = Math.round(P.height / 2); tr.scale = 1; tr.rotation = 0; tr.opacity = 1; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); if (FM.history) FM.history.commit(); } },
+      /* #1387 (1, 2): greyed and refused on a locked layer; it puts back the whole transform (Stretch's own X and Y scales and a
+         flip too) and leaves opacity alone, which has its own card. */
+      { label: 'Reset Transform', pic: true, disabled: !!layer.locked, action: () => {
+        if (layer.locked) { if (FM.toast) FM.toast('Clip is locked', 1400); return; }
+        const P = FM.scene.project, tr = layer.transform; tr.x = Math.round(P.width / 2); tr.y = Math.round(P.height / 2); tr.scale = 1; tr.rotation = 0;
+        if (tr.scaleX != null) tr.scaleX = 1;
+        if (tr.scaleY != null) tr.scaleY = 1;
+        // #1387 (2), its review: depth, tilt, skew and the anchor go back too (the inspector's own defaults), only where the layer has them
+        for (const [k, v] of [['z', 0], ['rotationX', 0], ['rotationY', 0], ['skewX', 0], ['skewY', 0], ['anchorX', 0.5], ['anchorY', 0.5]]) if (tr[k] != null) tr[k] = v;
+        if (layer.flipH) layer.flipH = false;
+        if (layer.flipV) layer.flipV = false;
+        FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); if (FM.history) FM.history.commit(); } },
     ].filter(it => !it.pic || !(FM.soundOnly && FM.soundOnly(layer))));   // #1380 (1): a sound has no place or size to put back, and the opacity of 1 it wrote brought back the hidden picture of one made by Extract Audio
     if (layer.type === 'video') {
       items.push({ label: layer.reversed ? 'Un-reverse' : 'Reverse', action: async () => {
@@ -8286,6 +8367,15 @@ window.FM = window.FM || {};
        and both are already how you reach them. */
     readoutEl.style.cursor = 'pointer';
     readoutEl.title = 'Tap: play / pause · double-click: type a time · hold: loop playback on/off';
+    /* #1389 (21): its name stays the time; what a tap, a double-click and a hold do is its description, a hidden line a screen reader
+       reads after the name ("00:00:05, button, Tap: play / pause…"), where the title alone is not read everywhere */
+    if (!document.getElementById('time-readout-how')) {
+      const how = document.createElement('span');
+      how.id = 'time-readout-how'; how.hidden = true;
+      how.textContent = 'Tap: play / pause · double-click: type a time · hold: loop playback on/off';
+      document.body.appendChild(how);
+    }
+    readoutEl.setAttribute('aria-describedby', 'time-readout-how');
     let tcTapTimer = null;
     // HOLD the timecode → pin the current frame as the project thumbnail (suppresses the trailing tap so
     // it doesn't also drop a benchmark).
@@ -8598,9 +8688,14 @@ window.FM = window.FM || {};
     // Mark / clear the export-loop region at the playhead — shared by the [ ] \ keys, the ⛶ view
     // bar's vb-markin/out/clear, and the phone's ⋯ (no bracket keys there, and the phone view bar's
     // lower half sits under the timeline, so the menu is its only touch path).
-    const markRegionIn = () => { const P = FM.scene.project; P.loopIn = FM.time; if (P.loopOut != null && P.loopOut <= P.loopIn) P.loopOut = null; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); };
-    const markRegionOut = () => { const P = FM.scene.project; P.loopOut = FM.time; if (P.loopIn != null && P.loopIn >= P.loopOut) P.loopIn = null; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); };
-    const clearRegion = () => { FM.scene.project.loopIn = null; FM.scene.project.loopOut = null; FM.timeline.rebuild(); };
+    /* #1385 X1: a mark that can make no range is refused and says why, leaving the marks and the history as they were: an end at
+       0:00 was stored, lit the clear button and added a step, yet the timeline drew nothing and export ignored it (FM.hasLoopRegion
+       needs the marks 0.01 s apart). The same 0.01 s at the project's end for a start. */
+    const markRegionIn = () => { const P = FM.scene.project; if (FM.time >= (P.duration || 0) - 0.01) { if (FM.toast) FM.toast('Move the playhead back from the end first.'); return; } P.loopIn = FM.time; if (P.loopOut != null && P.loopOut <= P.loopIn) P.loopOut = null; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); };
+    const markRegionOut = () => { const P = FM.scene.project; if (FM.time <= 0.01) { if (FM.toast) FM.toast('Move the playhead past the start first.'); return; } P.loopOut = FM.time; if (P.loopIn != null && P.loopIn >= P.loopOut) P.loopIn = null; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); };
+    /* #1385 X1: clearing is its own undo step (it committed nothing, so Undo took back the mark before it, and the clear was folded
+       into whatever committed next and was not saved until then). Nothing marked: nothing to do and no step. */
+    const clearRegion = () => { const P = FM.scene.project; if (P.loopIn == null && P.loopOut == null) return; P.loopIn = null; P.loopOut = null; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); };
     // ---- SHARED menu builders (Ezra: mobile and PC must show the SAME menus in the same places).
     // One source of truth: the layer extras feed FM.layerMenuItems, so right-clicking a clip, right-
     // clicking its row head and the phone's ≡ are all identical lists. (The project menu below now
@@ -8620,12 +8715,13 @@ window.FM = window.FM || {};
          own question is asked (FM.soundOnly, js/canvas-edit.js, which says whether a layer gets a box on the picture): a clip with a picture keeps them all. */
       const snd = !!(FM.soundOnly && FM.soundOnly(sel));
       if (!snd) {
-        items.push({ label: 'Flip Horizontally', checked: !!sel.flipH, action: () => FM.flipLayer(sel, 'h') });   // #1255 EM2: checked draws the tick
-        items.push({ label: 'Flip Vertically', checked: !!sel.flipV, action: () => FM.flipLayer(sel, 'v') });
+        const lk = !!sel.locked;   // #1387 (1): greyed on a locked layer; flipLayer and fitLayer refuse it too
+        items.push({ label: 'Flip Horizontally', checked: !!sel.flipH, disabled: lk, action: () => FM.flipLayer(sel, 'h') });   // #1255 EM2: checked draws the tick
+        items.push({ label: 'Flip Vertically', checked: !!sel.flipV, disabled: lk, action: () => FM.flipLayer(sel, 'v') });
         if (sel.type !== 'group' && sel.type !== 'null') {
-          items.push({ label: 'Fit Composition Area', action: () => FM.fitLayer(sel, 'fit') });
-          items.push({ label: 'Fill Composition Area', action: () => FM.fitLayer(sel, 'fill') });
-          items.push({ label: 'Stretch to Composition Area', action: () => FM.fitLayer(sel, 'stretch') });
+          items.push({ label: 'Fit Composition Area', disabled: lk, action: () => FM.fitLayer(sel, 'fit') });
+          items.push({ label: 'Fill Composition Area', disabled: lk, action: () => FM.fitLayer(sel, 'fill') });
+          items.push({ label: 'Stretch to Composition Area', disabled: lk, action: () => FM.fitLayer(sel, 'stretch') });
         }
       }
       // …on a sound only while one made a mask before this is still one, so it can be taken off
@@ -9219,6 +9315,10 @@ window.FM = window.FM || {};
          so the zoom-in arrow dims against that and does not stay lit at a maximum it cannot pass */
       const zMax = FM.timeline && FM.timeline.maxZoom ? FM.timeline.maxZoom() : 12;
       if (z != null) { if (zi) zi.classList.toggle('dim', z >= zMax - 0.01); if (zo) zo.classList.toggle('dim', z <= 0.0201); }
+      // #1385 P1: the speed pair at the ladder's ends (0.1x and 8x) looks dimmed and says so; a press there did nothing silently
+      const r = FM.previewRate || 1;
+      limitDim(document.getElementById('vb-slower'), r <= 0.1 + 1e-6);
+      limitDim(document.getElementById('vb-faster'), r >= 8 - 1e-6);
     };
     /* PC: ONE row, no side rail (queue 168). His words: "on pc we can lokey remove the side bar, put
    * export on the far left of the row with the play buttons…", amended to: back button far left; the
@@ -9852,6 +9952,9 @@ window.FM = window.FM || {};
         rateChip.classList.toggle('armed', speedMode);
       }
       [toStart, toEnd].forEach(b => { if (b) b.classList.toggle('speed-mode', speedMode); });
+      // #1385 P1: in speed mode − at 0.1x and + at 8x look dimmed; as skip buttons they never are
+      limitDim(toStart, speedMode && r <= 0.1 + 1e-6);
+      limitDim(toEnd, speedMode && r >= 8 - 1e-6);
       const paint = (b, d) => { if (b) { const sv = b.querySelector('svg'); if (sv) sv.innerHTML = d; } };
       paint(toStart, speedMode ? ICON_MINUS : ICON_BACK);
       paint(toEnd, speedMode ? ICON_PLUS : ICON_FWD);
@@ -10520,7 +10623,7 @@ window.FM = window.FM || {};
         // sync the fps control to the live project (a non-preset fps opens as Custom)
         const cur = String(FM.scene.project.fps || 30);
         if (fpsSel) {
-          if (fpsHasRow(cur)) { fpsSel.value = cur; if (fpsCustomRow) fpsCustomRow.classList.add('hidden'); }
+          if (fpsHasRow(cur)) { fpsSel.value = cur; if (fpsNum) fpsNum.value = cur; if (fpsCustomRow) fpsCustomRow.classList.add('hidden'); }   // #1385 C1: Custom then opens on his rate, not the markup's 30
           else { fpsSel.value = 'custom'; if (fpsNum) fpsNum.value = cur; if (fpsCustomRow) fpsCustomRow.classList.remove('hidden'); }
         }
         const pb = FM.scene.project.background;
@@ -11085,7 +11188,7 @@ window.FM = window.FM || {};
         const sel = window.getSelection && window.getSelection();
         if (sel && String(sel).length) return;   // don't hijack a real text-selection copy
         e.preventDefault();
-        if (FM.copySelection) FM.copySelection();
+        if (FM.copySelection) FM.copySelection({ clips: copyFromTimeline });   // #1388 (10): the toast names what he pressed on
         return;
       }
       if (mod && (e.key === 'v' || e.key === 'V' || otherScriptLetter(e) === 'v')) {

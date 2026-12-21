@@ -1762,6 +1762,10 @@ window.FM = window.FM || {};
       if (allowed.indexOf('*') < 0 && allowed.indexOf(b.prop) < 0) return null;
       const schema = typeof FM.behaviorRegistry.paramsOf === 'function' ? (FM.behaviorRegistry.paramsOf(b.type) || []) : [];
       const params = {};
+      /* #1385 B1: the amount is kept to what ITS channel holds (js/behaviors.js amountRange), not to the pixel range whatever the
+         channel: a 24 that Wiggle carried onto Opacity (2400 %) loads as 2 (200 %), the most that channel's ruler shows */
+      const ak = typeof FM.behaviorRegistry.amountKeyOf === 'function' ? FM.behaviorRegistry.amountKeyOf(b.type) : null;
+      const akRange = ak && typeof FM.behaviorRegistry.amountRange === 'function' ? FM.behaviorRegistry.amountRange(b.type, b.prop) : null;
       schema.forEach(pd => {
         if (!pd || typeof pd.key !== 'string') return;
         const v = b.params && typeof b.params === 'object' ? b.params[pd.key] : undefined;
@@ -1773,7 +1777,8 @@ window.FM = window.FM || {};
         } else {
           const n = plainNum(v);
           if (n !== null) {
-            const min = isFinite(pd.min) ? pd.min : -Infinity, max = isFinite(pd.max) ? pd.max : Infinity;
+            let min = isFinite(pd.min) ? pd.min : -Infinity, max = isFinite(pd.max) ? pd.max : Infinity;
+            if (akRange && pd.key === ak) { min = akRange[0]; max = akRange[1]; }
             params[pd.key] = Math.max(min, Math.min(max, n));
           } else params[pd.key] = pd.def;
         }

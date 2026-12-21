@@ -37,7 +37,7 @@ window.FM = window.FM || {};
     ['Home / End', 'Jump to start / end'],
     ['⇧ + Home / End', 'Send the add marker to the top / bottom'],
     ['[ / ]', 'Set loop region in / out  (\\ clears)'],
-    ['M', 'Add a timeline marker at the playhead'],
+    ['M', 'Add a benchmark at the playhead'],   // #1389 (8): the app's own word for it (the M key's toast says Benchmark added)
     ['+ / −', 'Zoom timeline in / out'],
     ['A', 'Cut away the left of the clip at the playhead · off the clip: bring it left to the playhead'],
     ['S', 'Split clip at playhead · off the clip: extend it to the playhead'],
@@ -110,6 +110,8 @@ window.FM = window.FM || {};
     tut.textContent = 'Tutorials';
     tut.addEventListener('click', () => {
       FM.shortcuts.hide({ now: true });   // Home is about to cover the ? — nothing to fold into
+      // #1385 KB1: opened over Settings, Settings goes too, or it would stand over the Tutorials tab he asked for
+      if (FM.settings && FM.settings.isOpen && FM.settings.isOpen()) FM.settings.close({ handBack: false });
       if (FM.home && FM.home.open) FM.home.open();
       /* AFTER open(), and on a TIMER rather than rAF. Two separate reasons, both load-bearing:
          · open() sets its tab back to 'projects' itself and then renders, so switching before it runs
@@ -146,10 +148,15 @@ window.FM = window.FM || {};
     if (FM.panelSize) sizer = FM.panelSize.attach(card, { key: 'shortcuts', name: 'Shortcuts', button: helpButton, parts: () => [scroll, row] });
   }
   let sizer = null, folding = null;
+  /* #1385 KB1: Home, or Settings, which the sheet now opens over (Settings › Keyboard shortcuts), stands over the editor's ?:
+     from either the sheet is centred, as from Home since #912. Which list it shows is wideSync's: today's only over Home */
+  function overPanel() {
+    return !!((FM.home && FM.home.isOpen && FM.home.isOpen()) || (FM.settings && FM.settings.isOpen && FM.settings.isOpen()));
+  }
   /* The ? that is on screen — the PC transport row's or the phone top bar's — and none from Home, where the
      editor's ? is buried (#912): the fold (#927) must land on a button he can see. */
   function helpButton() {
-    if (FM.home && FM.home.isOpen && FM.home.isOpen()) return null;
+    if (overPanel()) return null;
     const phone = window.matchMedia('(max-width: 700px)').matches;   // the phone bar's first — see notesButton in js/notepad.js
     for (const id of (phone ? ['m-help', 'btn-help'] : ['btn-help', 'm-help'])) {
       const b = document.getElementById(id);
@@ -169,13 +176,13 @@ window.FM = window.FM || {};
      pointing at it. From Home the card centres, the same as it always has on a phone. */
   function popOpen() {
     if (popCleanup) { popCleanup(); popCleanup = null; }
-    if (FM.home && FM.home.isOpen && FM.home.isOpen()) return;
+    if (overPanel()) return;   // #1385 KB1: over Settings too
     const card = overlay && overlay.querySelector('.shortcuts-card');
     const btn = document.getElementById('btn-help');
     /* NOT FROM HOME (#912). Home → Settings → Keyboard shortcuts opens this too, and the editor's ? is
        under the home screen there — still laid out, so popFrom measured it and lifted a lone ? and a
        comic tail over Home, pointing at nothing. From Home the card pops centred instead (styles.css). */
-    const onHome = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
+    const onHome = overPanel();
     if (card && btn && FM.popFrom && !onHome) popCleanup = FM.popFrom(card, btn);
   }
   function popShut() { if (popCleanup) { popCleanup(); popCleanup = null; } }
@@ -197,13 +204,10 @@ window.FM = window.FM || {};
   ];
   const WIDE_JOIN = { '/': true, '+': true, to: true };   // to: the digits' '1 to 9' (#1304)
   /* A row's keys as caps and the joiners between them: '⌘/Ctrl + ⇧ + Z' is ⌘/Ctrl, +, ⇧, +, Z. A joiner only stands
-     between two keys, so '+ / −' is the + key, /, the − key. The Add menu's tools ('⇧ 1 / 2 / 3 / 4') are drawn as the
-     board draws them: ⇧ and one cap per digit. */
+     between two keys, so '+ / −' is the + key, /, the − key. #1386 KB1: the Add menu's tools ('⇧ 1 / 2 / 3 / 4') are drawn as
+     every other row is, ⇧, 1, /, 2, /, 3, /, 4: his report overrules the board's ⇧ 1 2 3 4, which read as one chord. */
   function wideCaps(keys) {
     const t = String(keys || '').trim().split(/\s+/).filter(Boolean);
-    if (t[0] === '⇧' && t.length > 2 && t.length % 2 === 0 && t.slice(1).every((s, i) => (i % 2 ? s === '/' : /^\d$/.test(s)))) {
-      return [{ cap: '⇧' }].concat(t.slice(1).filter(s => s !== '/').map(s => ({ cap: s })));
-    }
     const out = [];
     t.forEach((s, i) => {
       const prev = out[out.length - 1];
@@ -221,7 +225,11 @@ window.FM = window.FM || {};
   function wideRow(pair) {
     const row = wideEl('div', 'sc-row');
     const keys = wideEl('span', 'sc-keys');
-    wideCaps(pair[0]).forEach(p => keys.appendChild(p.cap ? wideEl('kbd', 'sc-cap', p.cap) : wideEl('span', 'sc-join', p.join)));
+    const parts = wideCaps(pair[0]);
+    parts.forEach(p => keys.appendChild(p.cap ? wideEl('kbd', 'sc-cap', p.cap) : wideEl('span', 'sc-join', p.join)));
+    /* #1386 KB1: one key, then digits joined by / (the Add menu's tools, ⇧ 1 / 2 / 3 / 4) is marked, so shortcuts.css keeps the row as wide
+       as it was before its joiners were drawn: the column's key track is fitted to it, and every row's words would move with it */
+    if (parts.length > 3 && parts.slice(1).every((p, i) => (i % 2 ? p.join === '/' : /^\d$/.test(p.cap || '')))) keys.classList.add('sc-keys-list');
     row.append(keys, wideEl('span', 'sc-desc', pair[1]));
     return row;
   }
@@ -258,6 +266,8 @@ window.FM = window.FM || {};
     const card = overlay && overlay.querySelector('.shortcuts-card');
     const scroll = card && card.querySelector('.shortcuts-scroll');
     if (!card || !scroll) return;
+    /* #1385 KB1, its review: only HOME gives today's list (#912), never Settings. Over Settings opened from the editor the look's
+       wide grid stays, as before the sheet opened over Settings (FK2, his pick); it is centred there (popOpen), the ? being under it */
     const onHome = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
     const want = !onHome && !!(FM._fullLook && FM._fullLook()) && window.matchMedia('(min-width: 701px)').matches;
     scroll.querySelectorAll(':scope > .sc-grid').forEach(g => g.remove());

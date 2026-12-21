@@ -40,7 +40,7 @@ window.FM = window.FM || {};
     return {
       heroRef: 'title',
       scaffoldOps: [
-        { op: 'setProject', width: W, height: H, fps: 30, duration: 6, background: '#0e1320', name: 'AI Scene' },
+        { op: 'setProject', width: W, height: H, duration: 6, background: '#0e1320', name: 'AI Scene' },   // #1385 T2: no fps, his frame rate stays (as his shape does)
         { op: 'addShape', ref: 'bg', shape: 'rect', x: f.x(540), y: f.y(960), shapeW: W, shapeH: H, fill: '#0e1320', z: 6, duration: 6 },
         { op: 'addText', ref: 'title', text: subj, x: f.x(540), y: f.y(780), fontSize: f.s(150), color: '#ffffff', bold: true, align: 'center', z: 0, duration: 6 },
       ],
@@ -106,7 +106,9 @@ window.FM = window.FM || {};
     var ops = [], said;
     /* #1243 F2: a WHOLE NEW video or scene is a build_scene call (js/ai-chat.js), as the persona tells the real model — checked
        first, because it is also what you ask an empty project for. Answered in the real shape: a sentence and one tool_use. */
-    if (/\b(make|build|create|generate)\b.*\b(video|scene|reel|intro|promo)\b/.test(t)) {
+    /* #1385 T4: the chat's own check (js/ai-chat.js wantsScene), so the dry run and the keyless offer agree on what is a new video */
+    var wants = FM.aiChat && FM.aiChat.wantsScene ? FM.aiChat.wantsScene(text) : /\b(make|build|create|generate)\b.*\b(video|scene|reel|intro|promo)\b/.test(t);
+    if (wants) {
       return { content: [{ type: 'text', text: 'Building that scene for you now.' },
         { type: 'tool_use', id: 'mock_build', name: 'build_scene', input: { prompt: String(text || '').trim() } }], stop: 'mock', out: null };
     }

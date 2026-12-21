@@ -94,8 +94,51 @@ window.FM = window.FM || {};
      could read "reel" as 9:16 and turn his 16:9 project, clip and all, portrait. So the model's aspect is kept only when his own
      sentence names a shape, or the project is still empty (where the engine lets a plan size the canvas anyway). */
   var SHAPE_WORDS = /9\s*:\s*16|16\s*:\s*9|\b1\s*:\s*1\b|4\s*:\s*5|portrait|landscape|vertical|horizontal|square|widescreen/i;
-  /* a sentence that asks for a whole NEW video (the no-key offer reads it; js/ai-mock.js chat answers a narrower one on the dry run) */
-  var WANTS_SCENE = /\b(make|build|create|generate)\b.*\b(video|scene|reel|intro|outro|promo|advert|animation)\b|^\s*(an?|new)\b.*\b(video|scene|reel|intro|outro|promo|advert|animation|title|card)\b/i;
+  /* a sentence that asks for a whole NEW video (the no-key offer reads it, and so does js/ai-mock.js chat on the dry run).
+     #1385 T4: a sentence that ENDS in a kind of video asks for one too ("Coffee shop promo video", "Bakery opening reel"). A kind
+     word right after the / this / that / my / our / your / its is one he already has, so "make the video brighter" and "trim my
+     intro" stay edits. Read word by word, not with a lookbehind, which Safari before 16.4 cannot parse.
+     Its review: the sentence-end case also needs no such word ANYWHERE, so "brighten the promo video", "trim my intro video" and
+     "add music to my wedding video" stay edits too (the word before the kind is not the determiner there). */
+  var STARTS_NEW = /^\s*(an?|new)\b.*\b(video|scene|reel|intro|outro|promo|advert|animation|title|card)\b/i;
+  var ASK_VERB = /^(make|build|create|generate)$/;
+  var KIND = /^(video|scene|reel|intro|outro|promo|advert|animation)$/;
+  var END_KIND = /^(video|reel|intro|outro|promo|advert|ad|commercial|trailer|teaser|animation)$/;
+  var OWNED = /^(the|this|that|my|our|your|its)$/;
+  function wantsScene(text) {
+    var s = String(text || '');
+    if (STARTS_NEW.test(s)) return true;
+    var w = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    var free = function (j) { return !(j > 0 && OWNED.test(w[j - 1])); };
+    var v = -1;
+    for (var i = 0; i < w.length; i++) { if (ASK_VERB.test(w[i])) { v = i; break; } }
+    if (v >= 0) { for (var j = v + 1; j < w.length; j++) if (KIND.test(w[j]) && free(j)) return true; }
+    var last = w.length - 1;
+    return last >= 0 && END_KIND.test(w[last]) && !w.some(function (x) { return OWNED.test(x); });   // no "the"/"my"… anywhere (covers free(last))
+  }
+  /* #1385 T1: a keyless build reads the length he typed ("30s", "30 seconds", "1 minute"), kept to 2..60; null when he gave none.
+     The keyed build is left to the model, which reads his words itself. A decade is no length: "1980s" has four digits, and "80s
+     style" (or retro, vibe, look…) is a look. Its review: "70s", "80s" and "90s" with the s right after are decades too (above
+     the 60 s cap, so no length was lost), so "Make an 80s video" keeps 80s in its title and its retro look; "30s" and "30 s"
+     stay lengths. A lookahead, not a lookbehind (Safari before 16.4). */
+  var LENGTH = /\b(?![7-9]0s\b)(\d{1,3}(?:\.\d+)?)\s*-?\s*(seconds?|secs?|s(?!\s*-?\s*(?:style|retro|vibes?|look|aesthetic|theme|music)\b)|minutes?|mins?)\b/i;
+  function lengthFrom(text) {
+    var m = LENGTH.exec(String(text || ''));
+    if (!m) return null;
+    var n = parseFloat(m[1]) * (/^m/i.test(m[2]) ? 60 : 1);
+    return isFinite(n) && n > 0 ? Math.max(2, Math.min(60, Math.round(n))) : null;
+  }
+  /* …and its title is his subject without the asking: no "make me a", no length, no "video" or "scene", at most six words (the
+     demo's own rule, js/ai-mock.js title). Empty when nothing is left, so the template keeps its own title. */
+  function titleFrom(subject) {
+    var s = String(subject || '')
+      .replace(/^\s*(please\s+)?((can|could|would|will)\s+you\s+)?(make|build|create|generate)\s+(me\s+|us\s+)?((an?|some)\s+)?/i, ' ')
+      .replace(new RegExp(LENGTH.source + '(\\s+long)?', 'gi'), ' ')
+      .replace(/\b(videos?|scenes?)\b/gi, ' ')
+      .replace(/\s+/g, ' ').trim()
+      .replace(/^((an?|the|for|about|of|on|with)\s+)+/i, '').trim();
+    return s.split(/\s+/).filter(Boolean).slice(0, 6).join(' ');
+  }
   function chipsFrom(input, prompt, said) {
     var c = {}, i = input || {};
     if (['9:16', '16:9', '1:1', '4:5'].indexOf(i.aspect) >= 0 && (SHAPE_WORDS.test(String(said || '')) || !FM.scene.layers.length)) c.aspect = i.aspect;
@@ -199,7 +242,8 @@ window.FM = window.FM || {};
           : info.cancelled ? 'Stopped. I kept what was built.'
           : 'Built it: ' + n + (n === 1 ? ' layer' : ' layers') + ', all editable. One Undo takes the whole build back.';
         sink.outcome = info.left ? 'stopped: the user opened another project' : info.cancelled ? 'stopped by the user, kept what was built' : 'built the scene: ' + n + ' layers added';
-        bubble('ai', msg);
+        var said = bubble('ai', msg);
+        sink.builtEl = info.left || info.cancelled ? null : said.firstChild;   // #1385 T3: the line a keyless demo's Undo rewrites
       },
       error: function (msg) {
         if (stop) { stop.remove(); stop = null; }
@@ -210,14 +254,45 @@ window.FM = window.FM || {};
     return sink;
   }
   /* run one build_scene call (or the no-key demo) with the chat as its sink; resolves to the line the model is told */
-  async function runBuild(prompt, chips, extra) {
+  async function runBuild(prompt, chips, extra, undoneText) {
     prompt = String(prompt || '').trim().slice(0, 600);
     if (!prompt) return 'not run: no brief was given';
     if (FM.ai.isRunning && FM.ai.isRunning()) { note('A scene is already being built. Ask again when it finishes.', 'aic-warn'); return 'not run: another build is still running'; }
-    var sink = chatSink();
+    var sink = chatSink(), before = undoneText ? layerIds() : null;   // #1385 T3: what was there, so the build's own layers are known
     var res = await FM.ai.generateScene(prompt, chips || {}, Object.assign({ sink: sink }, extra || {}));
+    if (undoneText && sink.builtEl) followUndo(sink.builtEl, undoneText, addedSince(before));
     return sink.outcome || (res && res.error ? 'the build failed' : 'built');
   }
+
+  /* #1385 T3: A KEYLESS BUILD'S LINE FOLLOWS UNDO. "Built a starter scene" stood in the log after Undo had taken the scene away.
+     After each Undo or Redo the line says whether the build is still there: undone while none of the layers it added (their ids,
+     which are never reused, js/scene.js uid) is in the scene, built again when Redo brings them back. Once a new edit cuts the
+     redo tail they cannot come back, so the line stays undone. Only in the project it was built in (openPid), and a shared
+     session's undo is not this one's.
+     Its review: the line kept the history's INDEX, which goes wrong in two ways: opening the project again starts the history at 0
+     (history.reset), and a full history (120 steps or 48 MB) drops its oldest step on every commit. Either way an Undo of a later
+     edit stood below the number and the line said "taken back" with the scene still there. The layers themselves cannot drift,
+     so js/history.js needs nothing beyond the event it sends. */
+  var followed = [];
+  function openPid() { return FM.storage && FM.storage.openProjectId ? FM.storage.openProjectId() : null; }
+  function layerIds() { return ((FM.scene && FM.scene.layers) || []).map(function (l) { return l.id; }); }
+  function addedSince(before) { return layerIds().filter(function (id) { return (before || []).indexOf(id) < 0; }); }
+  function followUndo(node, undoneText, ids) {
+    if (!node || !ids || !ids.length) return;   // nothing was added: nothing to follow
+    followed.push({ node: node, built: node.textContent, undone: undoneText, ids: ids, pid: openPid() });
+  }
+  function onHistory() {
+    if (!followed.length || !FM.scene) return;
+    if (FM.collab && FM.collab.undoActive && FM.collab.undoActive()) return;
+    var pid = openPid(), have = Object.create(null);
+    FM.scene.layers.forEach(function (l) { have[l.id] = 1; });
+    followed = followed.filter(function (f) { return f.node.isConnected; });
+    followed.forEach(function (f) {
+      if (f.pid !== pid) return;
+      f.node.textContent = f.ids.some(function (id) { return have[id] === 1; }) ? f.built : f.undone;
+    });
+  }
+  window.addEventListener('fm-history', onHistory);
 
   function setBusy(on) {
     busy = on;
@@ -270,10 +345,16 @@ window.FM = window.FM || {};
       return;
     }
 
+    /* #1385 T3: every send empties the box and shows his words, the keyless one too (it returned before these, so his sentence
+       stayed typed and the reply stood with nothing above it) */
+    inputEl.value = '';
+    autosize();
+    bubble('me', text);
+
     if (!FM.ai.DRY_RUN && !FM.aiKey.has()) {
       /* F3 review: the two key-less builds are offered only for a sentence that asks for a NEW video — under "make the title
          bigger" a starter scene titled "make the title bigger" is not what he asked for — and each builds once per tap row. */
-      var scene = WANTS_SCENE.test(text);
+      var scene = wantsScene(text);
       note(scene ? 'Connect your Anthropic key first. It goes in Settings → AI key. Without one I can still build a starter scene from what you wrote, or show you a demo.'
         : 'Connect your Anthropic key first. It goes in Settings → AI key. Changes need it; without one I can only build a starter scene, if you ask for a whole new video.', 'aic-warn');
       var row = el('div', 'aic-btnrow');
@@ -289,14 +370,19 @@ window.FM = window.FM || {};
         tb.addEventListener('click', function () {
           if (tb.disabled || (FM.ai.isRunning && FM.ai.isRunning())) return;
           tb.disabled = true; db.disabled = true;   // one build per offer; ask again for another
-          var r = FM.aiTemplates.build(chipsFrom({}, text));   // one undo step (ai-templates.js commits once)
-          note('Built a starter scene: ' + r.applied + ' changes, all editable. One Undo takes it back.', 'aic-applied');
+          /* #1385 T1: his length and his subject, not the whole sentence as a title over a fixed 6 s */
+          var chips = chipsFrom({}, text), len = lengthFrom(text), ttl = titleFrom(chips.subject);
+          if (len) chips.duration = String(len);
+          if (ttl) chips.subject = ttl; else delete chips.subject;
+          var before = layerIds();   // #1385 T3: so the line knows the build's own layers
+          var r = FM.aiTemplates.build(chips);   // one undo step (ai-templates.js commits once)
+          followUndo(note('Built a starter scene: ' + r.applied + ' changes, all editable. One Undo takes it back.', 'aic-applied'), 'Undone. The starter scene was taken back.', addedSince(before));
         });
         db.addEventListener('click', async function () {
           if (busy || db.disabled || (FM.ai.isRunning && FM.ai.isRunning())) return;
           tb.disabled = true; db.disabled = true;
           setBusy(true);
-          try { await runBuild((FM.aiPanel && FM.aiPanel.demoPrompt) || text, {}, { dryRun: true }); }   // the mock: no key, no spend
+          try { await runBuild((FM.aiPanel && FM.aiPanel.demoPrompt) || text, {}, { dryRun: true }, 'Undone. The demo scene was taken back.'); }   // the mock: no key, no spend
           finally { setBusy(false); }
         });
         row.appendChild(tb); row.appendChild(db);
@@ -306,9 +392,6 @@ window.FM = window.FM || {};
       return;
     }
 
-    inputEl.value = '';
-    autosize();
-    bubble('me', text);
     setBusy(true);
 
     // the user turn: any tool_result we still owe, then the live scene, then what they said
@@ -718,6 +801,7 @@ window.FM = window.FM || {};
   FM.aiChat = {
     show: show, hide: hide, toggle: toggle, isOpen: isOpen, askAbout: askAbout, reset: reset,
     send: send, _messages: function () { return messages; }, _scene: sceneBlock, _apply: applyTurn,
+    wantsScene: wantsScene,   // #1385 T4: the dry run's chat (js/ai-mock.js) asks the same question
   };
   FM.aiChat._sink = chatSink;   // #1255 AI2: a scene's rows as the chat draws them, for the suite
 

@@ -150,9 +150,10 @@ window.FM = window.FM || {};
       return cues;
     },
 
-    /* Add a cue at layer-local `at`, sized so it does not swallow the next one. Returns its index. */
-    addCue(layer, at, text) {
-      if (!Array.isArray(layer.captions)) layer.captions = [];
+    /* Where a new cue at layer-local `at` would go: {start, end}, sized so it does not swallow the next one,
+     * or null when it could only go over another cue (#1383 clause 4: a new cue never overlaps one). `overlapOK`: the room
+     * anyway, where a new cue always went before #1383 (Simple's caption step, until it asks this itself). */
+    cueRoom(layer, at, overlapOK) {
       const dur = layer.duration > 0 ? layer.duration : (at + DEFAULT_CUE);
       let start = clamp(num(at, 0), 0, Math.max(0, dur - MIN_CUE));
       // Landing INSIDE an existing cue would hide it: two overlapping cues resolve to the later
@@ -164,10 +165,48 @@ window.FM = window.FM || {};
       C.cues(layer).forEach(c => { if (c.start > start + 1e-6 && c.start < nextStart) nextStart = c.start; });
       if (isFinite(nextStart)) end = Math.min(end, Math.max(start + MIN_CUE, nextStart));
       if (end < start + MIN_CUE) end = start + MIN_CUE;
-      const cue = { start: +start.toFixed(3), end: +end.toFixed(3), text: text == null ? '' : String(text) };
+      const s = +start.toFixed(3), e = +end.toFixed(3);
+      /* The slide past a cue stops at the clip's last MIN_CUE, and a gap shorter than MIN_CUE still gets a MIN_CUE cue: either
+         could lay the new cue over another one's words. That is a refusal, never an overlap. */
+      if (!overlapOK && C.cues(layer).some(c => num(c.start, 0) < e - 1e-6 && num(c.end, 0) > s + 1e-6)) return null;
+      return { start: s, end: e };
+    },
+    /* Add a cue at layer-local `at`. Returns its index. With `refuse` (the caption list's and the text editor's own adds, #1383
+     * clause 4), -1 when there is no room without covering another cue (cueRoom); without it, where a new cue always went. */
+    addCue(layer, at, text, refuse) {
+      if (!Array.isArray(layer.captions)) layer.captions = [];
+      const r = C.cueRoom(layer, at, !refuse);
+      if (!r) return -1;
+      const cue = { start: r.start, end: r.end, text: text == null ? '' : String(text) };
       layer.captions.push(cue);
       C.normalize(layer);
       return layer.captions.indexOf(cue);
+    },
+    /* A NEW CUE AFTER `cue` (#1383 clause 4, the text editor's +). A gap after it of at least MIN_CUE is filled, up to the
+     * default length. With no gap, `cue` gives up its second half, each part at least MIN_CUE, so the cues after it keep
+     * their times (a Detect speech grid stays in sync). Returns the new cue's index, or -1 when `cue` is too short to share. */
+    addAfter(layer, cue, text) {
+      const cues = C.cues(layer);
+      if (!cue || cues.indexOf(cue) < 0) return -1;
+      const dur = layer.duration > 0 ? layer.duration : Infinity;
+      const end = num(cue.end, 0);
+      let next = dur, covered = false;
+      cues.forEach(c => {
+        if (c === cue) return;
+        const cs = num(c.start, 0), ce = num(c.end, 0);
+        if (cs >= end - 1e-6 && cs < next) next = cs;
+        if (cs < end - 1e-6 && ce > end + 1e-6) covered = true;   // a cue already over this one's end: no gap there
+      });
+      if (!covered && next - end >= MIN_CUE - 1e-6) return C.addCue(layer, end, text, true);
+      const s = Math.max(0, num(cue.start, 0)), ve = Math.min(end, dur);
+      if (!(ve - s >= 2 * MIN_CUE - 1e-6)) return -1;
+      const mid = +((s + ve) / 2).toFixed(3);
+      if (cues.some(c => c !== cue && num(c.start, 0) < end - 1e-6 && num(c.end, 0) > mid + 1e-6)) return -1;   // the half it gives up is under another cue
+      const nc = { start: mid, end: +end.toFixed(3), text: text == null ? '' : String(text) };
+      cue.end = mid;
+      layer.captions.push(nc);
+      C.normalize(layer);
+      return layer.captions.indexOf(nc);
     },
 
     /* Turn a plain text layer into a caption track, carrying its current text into cue 1. */
@@ -423,19 +462,26 @@ window.FM = window.FM || {};
           if (FM.textEdit) FM.textEdit.start(layer.id, { selectAll: true });
         });
 
+        /* #1386 CP1: a box shows at most 2 decimals (a cue on a frame read 0.41666666666666674), and a typed Start or End lands inside the
+           caption layer and at least MIN_CUE from the cue's other end; past either, on that limit, and the redrawn box says where. Only
+           the number shown is rounded: the cue keeps its own time until he types one. (The sound a track captions is not known here.) */
+        const shown = v => String(+(+v || 0).toFixed(2));
+        const room = () => (layer.duration > 0 ? layer.duration : Infinity);
         const s = document.createElement('input');
-        s.type = 'number'; s.className = 'cap-time'; s.step = '0.1'; s.value = c.start; s.title = 'Start (s)';
+        s.type = 'number'; s.className = 'cap-time'; s.step = '0.1'; s.value = shown(c.start); s.title = 'Start (s)';
         s.addEventListener('input', () => { c.start = num(s.value, c.start); FM.requestRender(); });
         s.addEventListener('change', () => {
-          c.start = num(s.value, c.start);
+          const hi = Math.max(0, Math.min(num(c.end, Infinity), room()) - MIN_CUE);
+          c.start = clamp(num(s.value, c.start), 0, isFinite(hi) ? hi : 1e9);
           C.normalize(layer, c); refreshAll(container, layer); commitH();
         });
 
         const e = document.createElement('input');
-        e.type = 'number'; e.className = 'cap-time'; e.step = '0.1'; e.value = c.end; e.title = 'End (s)';
+        e.type = 'number'; e.className = 'cap-time'; e.step = '0.1'; e.value = shown(c.end); e.title = 'End (s)';
         e.addEventListener('input', () => { c.end = num(e.value, c.end); FM.requestRender(); });
         e.addEventListener('change', () => {
-          c.end = num(e.value, c.end);
+          const lo = Math.max(0, num(c.start, 0)) + MIN_CUE;
+          c.end = clamp(num(e.value, c.end), lo, Math.max(lo, room()));
           C.normalize(layer, c); refreshAll(container, layer); commitH();
         });
 
@@ -484,7 +530,7 @@ window.FM = window.FM || {};
             if (isFinite(dur)) v = Math.min(v, dur);        // a caption cannot outlive the layer it is on
             v = Math.max(v, c.start + 0.1);                 // …and cannot collapse past nothing
             c.end = +v.toFixed(3);
-            e.value = c.end;                                // the typed field is the same number, live
+            e.value = shown(c.end);                         // the typed field is the same number, live (#1386 CP1: at most 2 decimals)
             FM.requestRender();
             ev.preventDefault();
           });
@@ -505,8 +551,11 @@ window.FM = window.FM || {};
            after Alpha, the cross on the row reading Charlie removed Bravo, a caption he never touched, words and all,
            with no warning. The row's text button and time fields already held the caption itself; now the cross does
            too, and a row whose caption has gone (an undo replaced every cue) removes nothing and redraws the list. */
-        const del = el('button', 'cap-del', '✕'); del.title = 'Remove cue';
-        if (FM.drawnX) FM.drawnX(del, 18);   // queue 965: one drawn ✕ for the app
+        const del = el('button', 'cap-del', '✕');
+        if (FM.drawnX) FM.drawnX(del, 18);   // queue 965: one drawn ✕ for the app (its check reads it within three lines)
+        /* #1386 CE1: its name and its tooltip say what it does, Delete caption (a reader read the character; the tooltip said Remove cue).
+           Its drawing stays the app's one drawn ✕, look on or off: the look's table (js/drawn-x.js FM.ICON) has no close to draw instead */
+        del.type = 'button'; del.title = 'Delete caption'; del.setAttribute('aria-label', 'Delete caption');
         del.addEventListener('click', () => {
           const k = layer.captions.indexOf(c);
           if (k >= 0) layer.captions.splice(k, 1);
@@ -519,8 +568,19 @@ window.FM = window.FM || {};
       });
 
       const add = el('button', 'btn cap-add', '+ Add cue at playhead');
+      /* #1386 CE1: named by its words, so a reader no longer starts on the typed +. Under the look the + is drawn: js/drawn-x.js has no plus,
+         so it is Simple's (FM.simpleTools.ICON.plus, a constant drawing, the one its steps draw under the look), sized in simple.css; with the
+         look off, or without that table, today's typed + */
+      add.type = 'button'; add.setAttribute('aria-label', 'Add cue at playhead');
+      { const P = FM.newLook && FM.newLook.on && FM.newLook.on() && FM.simpleTools && FM.simpleTools.ICON && FM.simpleTools.ICON.plus;
+        if (P) {
+          const tpl = document.createElement('template');
+          tpl.innerHTML = '<svg class="cap-add-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + P + '</svg>';
+          add.textContent = 'Add cue at playhead'; add.prepend(tpl.content.firstChild);
+        } }
       add.addEventListener('click', () => {
-        C.addCue(layer, Math.max(0, C.localTime(layer, FM.time)));
+        // #1383 (4): addCue refuses rather than lay the new cue over another one; say so instead of doing nothing
+        if (C.addCue(layer, Math.max(0, C.localTime(layer, FM.time)), null, true) < 0) { if (FM.toast) FM.toast('No room for a new caption at the playhead', 2400); return; }
         refreshAll(container, layer); commitH();
       });
       container.appendChild(add);

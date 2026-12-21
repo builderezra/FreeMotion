@@ -219,7 +219,14 @@ window.FM = window.FM || {};
     if (FM.maskTool && FM.maskTool.resync) FM.maskTool.resync();
     // Snapshots don't include FM.time; clamp it into the restored duration so undoing a duration-grow
     // (with the playhead parked past the new end) doesn't blank the preview / divide-by-zero in pxPerSec.
+    const t0 = FM.time;
     FM.time = Math.max(0, Math.min((FM.scene.project && FM.scene.project.duration) || 0, FM.time || 0));
+    /* #1383 (15): a clamp that moved the playhead also moves what shows it, as FM.autoFitDuration's does: the counter kept the
+       old time. restore() refreshes everything after this anyway; a friend's edit (collab, pause:false) may not. */
+    if (FM.time !== t0 && !FM.playing) {
+      if (FM.seekVideosToTime) FM.seekVideosToTime();
+      if (FM.updateReadout) FM.updateReadout();
+    }
     if (pause && FM.playing && FM.pause) FM.pause();
   }
 
@@ -410,4 +417,15 @@ window.FM = window.FM || {};
     undo() { if (FM.spine && FM.spine.running && FM.spine.queueStep) return FM.spine.queueStep('undo'); if (FM.flushPendingCommit) FM.flushPendingCommit(); if (FM.textEdit && FM.textEdit.flush) FM.textEdit.flush(); if (FM.collab && FM.collab.undoActive && FM.collab.undoActive()) { const ok = FM.collab.undo(); if (FM.textEdit && FM.textEdit.resync) FM.textEdit.resync(); stepDone(ok, 'undo'); return ok; } let ran = false, meta = null; if (index > 0) { meta = metas[index]; index--; ran = true; const re = restore(stack[index]); if (re) stack[index] = re; if (FM.storage) FM.storage.autosave(); } if (FM.textEdit && FM.textEdit.resync) FM.textEdit.resync(); syncButtons(); return stepDone(ran, 'undo', meta); },   // persist so a hard kill after undo can't resurrect the edit; `re` — see the end of restore()
     redo() { if (FM.spine && FM.spine.running && FM.spine.queueStep) return FM.spine.queueStep('redo'); if (FM.flushPendingCommit) FM.flushPendingCommit(); if (FM.textEdit && FM.textEdit.flush) FM.textEdit.flush(); if (FM.collab && FM.collab.undoActive && FM.collab.undoActive()) { const ok = FM.collab.redo(); if (FM.textEdit && FM.textEdit.resync) FM.textEdit.resync(); stepDone(ok, 'redo'); return ok; } let ran = false, meta = null; if (index < stack.length - 1) { index++; meta = metas[index]; ran = true; const re = restore(stack[index]); if (re) stack[index] = re; if (FM.storage) FM.storage.autosave(); } if (FM.textEdit && FM.textEdit.resync) FM.textEdit.resync(); syncButtons(); return stepDone(ran, 'redo', meta); },
   };
+  /* #1385 T3: ONE WINDOW EVENT PER UNDO OR REDO THAT RAN, so a line that reports an edit (the chat's keyless build) can follow it.
+     Set around the two calls, not inside stepDone above: the lock keeps those lines as they are. Every step runs through these two
+     (stepDone has no other caller); one that waits behind a running command answers false here and is told when its own call runs. */
+  ['undo', 'redo'].forEach(kind => {
+    const run = FM.history[kind];
+    FM.history[kind] = function () {
+      const ran = run.apply(this, arguments);
+      if (ran === true) { try { window.dispatchEvent(new CustomEvent('fm-history', { detail: { kind: kind } })); } catch (e) {} }
+      return ran;
+    };
+  });
 })(window.FM);

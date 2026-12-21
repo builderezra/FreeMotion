@@ -2589,6 +2589,8 @@ html:not([data-home="light"]):not(.splash-on):has(#home-screen:not(.hidden)) { b
 /* dim, not disabled: at the end of the zoom range or with no marks set, the button still responds —
    it just has nothing left to do, and a truly disabled control gives no feedback when you press it */
 .vb-btn.dim, .vb-z.dim { opacity: .38; }
+/* #1385 P1: the transport's − and + (speed mode) at the end of the speed ladder, dimmed as the view bar's pair are */
+#btn-tostart.dim, #btn-toend.dim { opacity: .38; }
 
 /* Speed mode on the jump buttons (v5.02). The morphed pair is tinted so it's obvious at a glance
    that those two controls are no longer skip — otherwise a − where ◀| used to be is a button you

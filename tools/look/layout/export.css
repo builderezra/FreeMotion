@@ -153,6 +153,15 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x { position: sticky; top: 6px; z-index: 3; flex: none; margin: 6px -6px -44px auto; }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res { flex: none; min-height: 44px; padding: 0 50px 0 4px; font-size: 19px; font-weight: 600; line-height: 1.1; letter-spacing: -.005em; }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res b { font-weight: 600; }
+  /* #1388 (19): THE HEAD IS A BAND THAT STAYS. Scrolled, the close button stood alone over the tiles and covered Smoothness (#1284
+     says it never sits on one). The result's row is now a band in the sheet's own ground, stuck at the top with the button on it,
+     so the tiles pass under the band. The sheet's top padding moves onto the grab line, so the band sticks flush in every browser,
+     and an exact box focused from below still lands clear of the band (scroll-padding). Unscrolled, nothing moves: the band covers
+     the same 44 px as the row it is, plus the 6 px above it the button already stood in. */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card { padding-top: 0; scroll-padding-top: 56px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .export-card.xa-card::before { margin-top: 8px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res { position: sticky; top: 0; z-index: 2; box-sizing: border-box; min-height: 50px;
+    margin: -6px -14px 0; padding: 6px 64px 0 18px; background: var(--n-s1); }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-body { flex: 1 0 auto; margin-top: 10px; }
   /* Size, Smoothness, Quality and Part as 2 x 2 tiles; an open list (or an exact box) takes the sheet's width under its row of tiles */
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 8px; margin-top: 10px;

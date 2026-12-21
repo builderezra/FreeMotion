@@ -86,6 +86,10 @@ html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del .fm-x-disc { fill: tra
 html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del .fm-x-cross { stroke: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del:hover .fm-x-disc { fill: transparent; }
 html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del:hover .fm-x-cross { stroke: var(--n-danger); }
+/* #1386 CE1: the caption list's drawn icons (js/captions.js), in either editor: a cue's drawn ✕ at the 18 px it asks FM.drawnX for,
+   and the drawn plus before Add cue at playhead at 14 px, 6 px before its words, as the cog's chevron and Swap are drawn */
+html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-del.fm-x > svg { display: block; flex: none; width: 18px; height: 18px; }
+html:root[data-ui="LOOK"][data-theme] .cap-add > .cap-add-ic { display: inline-block; flex: none; width: 14px; height: 14px; margin: 0 6px 0 0; vertical-align: middle; }
 html:root[data-ui="LOOK"][data-theme] .cap-row > .cap-times { order: 2; flex: 1 0 100%; box-sizing: border-box; display: flex; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; }
 html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-time { order: 0; flex: 0 0 auto; box-sizing: border-box; width: 58px; height: 32px; padding: 0 4px; background: var(--n-bg); border: 1px solid var(--n-line-strong); border-radius: 6px; box-shadow: none; font-size: 13.5px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--n-t1); text-align: center; }
 html:root[data-ui="LOOK"][data-theme] .cap-times > .cap-time ~ .cap-time { order: 2; }

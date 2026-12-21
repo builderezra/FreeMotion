@@ -92,6 +92,17 @@ window.FM = window.FM || {};
   // and 400 notches at the params' own step keeps it at 0.5 / 1 per notch instead of 10.
   const AMOUNT_PCT_RANGE = { wiggle: [0, 200], oscillate: [0, 200], audio: [-200, 200], follow: [-200, 200] };
   function unitOf(prop) { return hasOwn(CHANNEL_UNIT, prop) ? CHANNEL_UNIT[prop] : 1; }
+  /* #1385 B1: THE AMOUNT A CHANNEL CAN HOLD, in that channel's own units: a percent channel's ruler (AMOUNT_PCT_RANGE) times its
+     unit, any other channel the param's own min and max. Wiggle's 2400 px moved to Opacity became 24, shown as "2400.0" on a
+     0-200 % ruler and flickering the layer between nothing and full; retarget and the load cleaner (js/storage.js) both fit an
+     amount into this. Null for a type with no amount. */
+  function amountRange(type, prop) {
+    if (!hasOwn(AMOUNT_KEY, type) || !hasOwn(REG, type)) return null;
+    const u = unitOf(prop);
+    if (u !== 1 && hasOwn(AMOUNT_PCT_RANGE, type)) return [AMOUNT_PCT_RANGE[type][0] * u, AMOUNT_PCT_RANGE[type][1] * u];
+    const ak = AMOUNT_KEY[type], pd = REG[type].params.filter(function (p) { return p.key === ak; })[0];
+    return pd && isFinite(pd.min) && isFinite(pd.max) ? [pd.min, pd.max] : null;
+  }
 
   FM.behaviorRegistry = {
     all: function () { return DEFS.slice(); },
@@ -118,6 +129,7 @@ window.FM = window.FM || {};
     unitOf: unitOf,
     amountKeyOf: function (type) { return hasOwn(AMOUNT_KEY, type) ? AMOUNT_KEY[type] : null; },
     pctRangeOf: function (type) { return hasOwn(AMOUNT_PCT_RANGE, type) ? AMOUNT_PCT_RANGE[type].slice() : null; },
+    amountRange: amountRange,
     // Move a behaviour onto another channel KEEPING THE NUMBER HE SEES: its amount is re-expressed in the new channel's
     // units (30 px on Y → 0.3 = 30% on Scale). Assigning prop alone is what made a switch to Scale mean 3000%.
     retarget: function (beh, prop) {
@@ -125,7 +137,10 @@ window.FM = window.FM || {};
       const ak = hasOwn(AMOUNT_KEY, beh.type) ? AMOUNT_KEY[beh.type] : null;
       const v = ak && beh.params ? beh.params[ak] : undefined;
       if (typeof v === 'number' && isFinite(v) && prop !== beh.prop) {
-        const r = v / unitOf(beh.prop) * unitOf(prop);
+        let r = v / unitOf(beh.prop) * unitOf(prop);
+        // #1385 B1: …and kept to what the new channel can hold: a number that does not fit lands on its limit (2400 px is 200 % on Opacity)
+        const rg = amountRange(beh.type, prop);
+        if (rg) r = Math.max(rg[0], Math.min(rg[1], r));
         beh.params[ak] = Math.round(r * 1e6) / 1e6;   // 30 × 0.01 is 0.30000000000000004 — keep what gets saved clean
       }
       beh.prop = prop;

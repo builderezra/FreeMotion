@@ -59,10 +59,14 @@ window.FM = window.FM || {};
 
   function bezOf(kf) { if (kf.bez) return kf.bez.slice(); const p = FM.EASE_PRESETS[kf.e] || FM.EASE_PRESETS.easeInOut; return p.slice(); }
 
+  /* #1385 G1: the height the graph last drew, which a drag reads back through (toGraph), and that height held still while a handle
+     is dragged, so the finger and the handle stay together instead of the view refitting under the finger. */
+  let view = { lo: 0, hi: 1 }, frozen = null;
   // lo/hi are the VALUE range the box maps to; they default to the plain 0..1 the bezier editor has
   // always used, so every existing caller is unchanged.
   function grid(ctx, W, H, lo, hi) {
     if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi - lo < 1e-6) { lo = 0; hi = 1; }
+    view = { lo: lo, hi: hi };
     ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = __glC('#0c1016'); ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = __glC('rgba(255,255,255,.06)'); ctx.lineWidth = 1;
@@ -81,8 +85,21 @@ window.FM = window.FM || {};
     }
     return { gx: gx, gy: gy, lo: lo, hi: hi };
   }
+  /* #1385 G1: the bezier graph fits its height to the curve AND both handles, as drawEzCurve does. It always drew 0..1, so
+     Overshoot's peak and Anticipate's dip were cut at the edge and their handles (1.56, -0.56) were drawn far off the canvas.
+     Nothing outside 0..1 keeps today's plain 0..1. */
+  function bezRange(bez) {
+    let lo = 0, hi = 1;
+    const take = y => { if (Number.isFinite(y)) { if (y < lo) lo = y; if (y > hi) hi = y; } };
+    for (let i = 0; i <= 64; i++) take(FM.bezierAt(bez[0], bez[1], bez[2], bez[3], i / 64));
+    take(bez[1]); take(bez[3]);
+    if (lo >= 0 && hi <= 1) return { lo: 0, hi: 1 };
+    const pad = (hi - lo) * 0.08 || 0.08;
+    return { lo: lo - pad, hi: hi + pad };
+  }
   function drawBez(ctx, W, H, bez) {
-    const g = grid(ctx, W, H), gx = g.gx, gy = g.gy;
+    const rg = frozen || bezRange(bez);
+    const g = grid(ctx, W, H, rg.lo, rg.hi), gx = g.gx, gy = g.gy;
     ctx.strokeStyle = __glC('rgba(41,217,187,.4)'); ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.moveTo(gx(0), gy(0)); ctx.lineTo(gx(bez[0]), gy(bez[1])); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(gx(1), gy(1)); ctx.lineTo(gx(bez[2]), gy(bez[3])); ctx.stroke();
@@ -203,6 +220,7 @@ window.FM = window.FM || {};
   function curParams() { const z = curEz(), P = curPresetDef(); return P ? Object.assign({}, P.defaults, z.p || {}) : null; }
 
   function applyEzPreset(famKey, presetKey) {
+    if (!cur.kfs.length) return;   // #1385 E1: no keyframes, no curve to change, so no write and no undo step
     const P = FM.easePreset(famKey, presetKey); if (!P) return;
     cur.kfs.forEach(kf => {
       kf.ez = { fam: famKey, preset: presetKey, p: Object.assign({}, P.defaults) };
@@ -215,6 +233,7 @@ window.FM = window.FM || {};
     FM.requestRender(); redraw(); if (FM.history) FM.history.commit();
   }
   function applyFamily(famKey) {
+    if (!cur.kfs.length) return;   // #1385 E1
     const F = FM.easeFamily(famKey); if (!F) return;
     if (F.bez) { cur.kfs.forEach(kf => { delete kf.ez; }); applyPreset('easeInOut'); return; }
     applyEzPreset(famKey, F.presets[0].key);
@@ -238,6 +257,7 @@ window.FM = window.FM || {};
     (P.points || []).forEach(pt => { const a = pt.at(prm); if (Number.isFinite(a.y)) { if (a.y < lo) lo = a.y; if (a.y > hi) hi = a.y; } });
     const pad = (hi - lo) * 0.08 || 0.08;
     lo -= pad; hi += pad;
+    if (frozen) { lo = frozen.lo; hi = frozen.hi; }   // #1385 G1: held still while one of its points is dragged
     const g = grid(ctx, W, H, lo, hi), gx = g.gx, gy = g.gy;
     ctx.strokeStyle = __glC('#29d9bb'); ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.beginPath();
     for (let i = 0; i <= 160; i++) {
@@ -376,6 +396,7 @@ window.FM = window.FM || {};
     // `ez` goes too: picking Hold off the Steps rail while a Steps preset is live has to actually
     // land on Hold, and curPresetDef() reads `ez` first — leaving it behind meant the click drew
     // the old parameterised curve back over the step.
+    if (!cur.kfs.length) return;   // #1385 E1
     cur.kfs.forEach(kf => { kf.e = key; delete kf.bez; delete kf.ez; });
     FM.requestRender(); redraw(); if (FM.history) FM.history.commit();
   }
@@ -401,10 +422,18 @@ window.FM = window.FM || {};
     });
   }
 
+  /* #1385 E1: with no keyframes the kinds of curve and the presets have nothing to change, so they read dimmed and say so
+     (they already did nothing; the presets alone were faded) */
+  function dimRails(off) {
+    if (famWrap) famWrap.style.opacity = off ? '.4' : '';
+    [famWrap, presetWrap].forEach(w => {
+      if (w) [].forEach.call(w.children, b => { b.classList.toggle('dim', off); if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); });
+    });
+  }
   function redraw() {
     if (!canvas) return;
-    if (!cur.kfs.length) { hint.style.display = ''; canvas.style.display = 'none'; presetWrap.style.opacity = '.4'; if (carLabel) carLabel.textContent = ''; return; }
-    hint.style.display = 'none'; canvas.style.display = ''; presetWrap.style.opacity = '1';
+    if (!cur.kfs.length) { hint.style.display = ''; canvas.style.display = 'none'; presetWrap.style.opacity = '.4'; dimRails(true); if (carLabel) carLabel.textContent = ''; return; }
+    hint.style.display = 'none'; canvas.style.display = ''; presetWrap.style.opacity = '1'; dimRails(false);
     const Pdef = curPresetDef(), prm = curParams();
     if (Pdef && prm) drawEzCurve(canvas.getContext('2d'), canvas.width, canvas.height, Pdef, prm);
     else if (curIsHold()) { ezPts = []; drawHold(canvas.getContext('2d'), canvas.width, canvas.height); }
@@ -430,10 +459,15 @@ window.FM = window.FM || {};
     if (loopBtn) { const fp = cur.get && cur.keys.length ? cur.get(cur.keys[0]) : null; const lm = fp && fp.loopMode; loopBtn.classList.toggle('on', !!lm && lm !== 'none'); loopBtn.title = 'Loop: ' + (lm || 'none'); }
   }
 
+  /* #1385 G1: y is read back through the height the graph DREW (view, held still during a drag), not through 0..1: on a fitted
+     graph a drag did not follow the finger, and the first drag on Overshoot's handle snapped it to 1.4. It is clamped to the
+     canvas's own edges, so a dragged handle never leaves the picture; the view refits to it when the finger lifts. */
   function toGraph(e) {
     const r = canvas.getBoundingClientRect(), W = canvas.width, H = canvas.height;
     const px = (e.clientX - r.left) * (W / r.width), py = (e.clientY - r.top) * (H / r.height);
-    return { x: Math.max(0, Math.min(1, (px - PAD) / (W - 2 * PAD))), y: Math.max(-0.4, Math.min(1.4, ((H - PAD) - py) / (H - 2 * PAD))) };   // clamp to the DRAWABLE band — a handle at y≈1.8 vanished off-canvas and became ungrabbable
+    const span = view.hi - view.lo, edge = PAD / (H - 2 * PAD) * span;
+    const y = view.lo + ((H - PAD) - py) / (H - 2 * PAD) * span;
+    return { x: Math.max(0, Math.min(1, (px - PAD) / (W - 2 * PAD))), y: Math.max(view.lo - edge, Math.min(view.hi + edge, y)) };
   }
   window.addEventListener('pointermove', e => {
     if (ezDrag >= 0) {
@@ -448,8 +482,8 @@ window.FM = window.FM || {};
     const g = toGraph(e); const bez = bezOf(cur.kfs[0]); bez[dragHandle * 2] = g.x; bez[dragHandle * 2 + 1] = g.y; applyBez(bez);
   });
   function endDrag() {
-    if (ezDrag >= 0) { ezDrag = -1; redraw(); if (FM.history) FM.history.commit(); }
-    if (dragHandle !== null) { dragHandle = null; if (FM.history) FM.history.commit(); }
+    if (ezDrag >= 0) { ezDrag = -1; frozen = null; redraw(); if (FM.history) FM.history.commit(); }
+    if (dragHandle !== null) { dragHandle = null; frozen = null; redraw(); if (FM.history) FM.history.commit(); }   // #1385 G1: refit to where the handle landed
   }
   window.addEventListener('pointerup', endDrag);
   window.addEventListener('pointercancel', endDrag);   // an OS-cancelled touch must not leave the NEXT touch silently rewriting the curve
@@ -465,7 +499,7 @@ window.FM = window.FM || {};
   FM.graphEditor = {
     isActive: function () { return dragHandle !== null || ezDrag >= 0; },
     layerId: function () { return (cur && cur.layer && cur.layer.id) || null; },
-    stop: function () { dragHandle = null; ezDrag = -1; redraw(); },
+    stop: function () { dragHandle = null; ezDrag = -1; frozen = null; redraw(); },
   };
 
   // Build the editor as an INLINE element (no full-screen overlay) so it sits in the same Move &
@@ -489,12 +523,13 @@ window.FM = window.FM || {};
         const mx = (e.clientX - r.left) * sx, my = (e.clientY - r.top) * sy;
         let best = -1, bd = 34 * Math.max(sx, sy);
         ezPts.forEach((q, i) => { const d = Math.hypot(q.px - mx, q.py - my); if (d < bd) { bd = d; best = i; } });
-        if (best >= 0) { ezDrag = best; redraw(); e.preventDefault(); }
+        if (best >= 0) { frozen = { lo: view.lo, hi: view.hi }; ezDrag = best; redraw(); e.preventDefault(); }   // #1385 G1: the drawn height, held
         return;
       }
       if (curIsHold() || curIsCurve()) return;
       const g = toGraph(e); const bez = bezOf(cur.kfs[0]);
       dragHandle = Math.hypot(g.x - bez[0], g.y - bez[1]) <= Math.hypot(g.x - bez[2], g.y - bez[3]) ? 0 : 1;
+      frozen = { lo: view.lo, hi: view.hi };   // #1385 G1
       e.preventDefault();
     });
     gwrap.append(canvas, hint);
@@ -537,6 +572,7 @@ window.FM = window.FM || {};
       // Compute the next loop mode ONCE from the button's source-of-truth (keys[0], which redraw
       // also reads) and apply that same mode to every animated prop, so they stay in lockstep with
       // the highlight instead of drifting apart when they started mismatched. (#18)
+      if (!cur.kfs.length) return;   // #1385 E1: nothing animated to loop, so no undo step
       const order = ['none', 'cycle', 'pingpong'];
       const first = cur.get(cur.keys[0]);
       const next = order[(order.indexOf((first && first.loopMode) || 'none') + 1) % order.length];

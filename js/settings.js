@@ -223,6 +223,7 @@ window.FM = window.FM || {};
     sw.type = 'button';
     sw.setAttribute('role', 'switch');
     const sync = () => { const on = !!get(); sw.classList.toggle('on', on); sw.setAttribute('aria-checked', on ? 'true' : 'false'); };
+    row._fmSync = sync;   // #1383 (2): a row that shares its setting with another re-reads it when the other changes it
     sw.setAttribute('aria-label', label);
     sw.appendChild(el('span', 'set-knob'));
     /* A press may be answered later (#967: turning Live collaboration off asks first) — the switch follows the answer. */
@@ -236,7 +237,7 @@ window.FM = window.FM || {};
     return switchRow(label, hint, () => state[key], () => { state[key] = !state[key]; save(); apply(); });
   }
 
-  function segmentRow(label, key, options) {
+  function segmentRow(label, key, options, after) {
     const row = el('div', 'set-row');
     row.appendChild(el('div', 'set-label', label));
     const seg = el('div', 'set-seg');
@@ -248,9 +249,12 @@ window.FM = window.FM || {};
         state[key] = o.value; save();
         seg.querySelectorAll('.set-segbtn').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
         apply();
+        if (after) after();
       });
       seg.appendChild(b);
     });
+    /* #1383 (2): re-read the setting, for a row that shares it (Toggle dark mode writes newLook under the look) */
+    row._fmSync = () => seg.querySelectorAll('.set-segbtn').forEach((x, i) => { const on = state[key] === options[i].value; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     row.appendChild(seg);
     return row;
   }
@@ -337,14 +341,14 @@ window.FM = window.FM || {};
     row.appendChild(txt); row.appendChild(b);
     return row;
   }
-  function actionRow(label, hint, btnLabel, fn, tone) {
+  function actionRow(label, hint, btnLabel, fn, tone, keepOpen) {   // keepOpen (#1385 KB1): what it opens stands over Settings
     const row = el('div', 'set-row');
     const txt = el('div', 'set-rowtext');
     txt.appendChild(el('div', 'set-label', label));
     if (hint) txt.appendChild(el('div', 'set-hint', hint));
     const b = el('button', 'set-action' + (tone ? ' ' + tone : ''), btnLabel);
     b.type = 'button';
-    b.addEventListener('click', () => { FM.settings.close({ handBack: false }); fn(); });
+    b.addEventListener('click', () => { if (!keepOpen) FM.settings.close({ handBack: false }); fn(); });
     row.appendChild(txt); row.appendChild(b);
     return row;
   }
@@ -653,6 +657,20 @@ window.FM = window.FM || {};
       body.appendChild(fg);
     }
 
+    /* #1383 (2): UNDER THE NEW LOOK, Toggle dark mode IS THE LOOK'S OWN DARK AND LIGHT. There homeLight chooses nothing (the
+       look's half decides, index.html's new-look script), so the switch read Off over a dark app and a flip changed nothing.
+       Under the look it reads and writes newLook (On = Dark, 'cutline'; Off = Light), homeLight goes with it so turning the
+       look off keeps the same choice, and the New look (preview) segment is re-read so the two always agree. Look off: today's. */
+    const lookHalf = () => state.newLook === 'cutline' || state.newLook === 'light';
+    let lookSeg = null;
+    const darkRow = switchRow('Toggle dark mode', '', () => (lookHalf() ? state.newLook === 'cutline' : !state.homeLight), () => {
+      if (lookHalf()) { state.newLook = state.newLook === 'cutline' ? 'light' : 'cutline'; state.homeLight = state.newLook === 'light'; }
+      else state.homeLight = !state.homeLight;
+      save(); apply();
+      if (lookSeg && lookSeg._fmSync) lookSeg._fmSync();
+    });
+    lookSeg = segmentRow('New look (preview)', 'newLook', [{ label: 'Off', value: '' }, { label: 'Dark', value: 'cutline' }, { label: 'Light', value: 'light' }],
+      () => { if (darkRow._fmSync) darkRow._fmSync(); });
     body.appendChild(group(
       /* (Appearance is gone — queue 178. It was a two-way Liquid|Classic switch, and with Classic
          removed a segmented control with one segment is not a control. The layout row below is a
@@ -669,7 +687,7 @@ window.FM = window.FM || {};
          So the row is named for what ON does — ON is DARK — and has no line under it. The STORED setting keeps its meaning
          (`homeLight`, true = light): every phone that already chose a look keeps it, and index.html's boot script (which
          reads homeLight before any of this loads, to pick the intro) is untouched. Only the switch shows the inverse. */
-      switchRow('Toggle dark mode', '', () => !state.homeLight, () => { state.homeLight = !state.homeLight; save(); apply(); }),
+      darkRow,   // #1383 (2): built above, so it and the New look segment can re-read each other
       /* #1255 clause 4: only where the iPhone's blur exists (FM.sharpTop.device); elsewhere the switch would change nothing, and a
          switch that changes nothing is worse than no row (the rule the Add menu's row keeps). */
       (FM.sharpTop && FM.sharpTop.device && FM.sharpTop.device())
@@ -677,7 +695,7 @@ window.FM = window.FM || {};
         : null,
       /* #1255: the look he picked, to try on his own phone before it becomes the app (his READY, 24 Nov). A name and three
          choices, no line under it (his rule of 23 Nov: no explanations). Dark and Light are the new look's two halves. */
-      segmentRow('New look (preview)', 'newLook', [{ label: 'Off', value: '' }, { label: 'Dark', value: 'cutline' }, { label: 'Light', value: 'light' }]),
+      lookSeg,
     ));
     body.appendChild(group(
       toggleRow('Demo mode', 'Hides your photo and video previews (and their filenames) in the Add menu, so a screen recording never shows your camera roll.', 'demoMode'),
@@ -849,8 +867,10 @@ window.FM = window.FM || {};
           });
           document.body.appendChild(input); input.click();
         }),
+      /* #1385 KB1: the sheet opens OVER Settings (its 230 above Settings' 220), so its Close goes back to Settings as he left it.
+         Closing Settings first left nothing to go back to: Close showed whatever was under Settings, Home or the editor. */
       actionRow('Keyboard shortcuts', 'The full list, including the ones that have no button.', 'Show',
-        () => { if (FM.shortcuts) FM.shortcuts.toggle(); }),
+        () => { if (FM.shortcuts) FM.shortcuts.toggle(); }, null, true),
     ));
 
     /* ---- "What's slow" (queue 202, and the thing #125 and #95 are both waiting on) -------------
@@ -1429,7 +1449,7 @@ window.FM = window.FM || {};
     head.insertBefore(back, head.firstChild);
     function paintValues() { Object.keys(rows).forEach(k => { const v = rows[k].querySelector('.set-ixval'); if (v) v.textContent = ixValue(k); }); }
     function go(k) {
-      if (k === 'keys') {   // one row with one button: the row presses it (Settings closes, the shortcuts open)
+      if (k === 'keys') {   // one row with one button: the row presses it (the shortcuts open over Settings, #1385 KB1)
         const kb = pages.keys && pages.keys.querySelector('.set-action'); if (kb) kb.click(); return;
       }
       if (!k && wide) k = order.length ? order[0][0] : '';
@@ -1645,7 +1665,12 @@ window.FM = window.FM || {};
          930 test: the editor's Escape stopped reaching its handler at all. So the old one goes first, and the listener
          only answers while the panel is actually up. */
       if (escBound) document.removeEventListener('keydown', escBound);
-      escBound = e => { if (e.key === 'Escape' && FM.settings.isOpen()) { e.preventDefault(); FM.settings.close(); } };
+      escBound = e => {
+        if (e.key !== 'Escape' || !FM.settings.isOpen()) return;
+        e.preventDefault();
+        if (FM.shortcuts && FM.shortcuts.isOpen && FM.shortcuts.isOpen()) { FM.shortcuts.hide(); return; }   // #1385 KB1: the sheet over Settings goes first
+        FM.settings.close();
+      };
       document.addEventListener('keydown', escBound);
     },
     close(opts) {

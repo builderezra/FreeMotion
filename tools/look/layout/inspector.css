@@ -554,6 +554,15 @@ html:root[data-ui="LOOK"][data-theme] #inspector-panel .cat-card > .cat-ico svg 
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fp { display: block; height: 62px; border-radius: 6px; }
   html:root[data-ui="LOOK"][data-theme] #inspector .blend-ff > .blend-fw { padding-left: 2px; }
 }
+/* #1389 (2 and 3), MIXING'S FAMILY HEADS. On a phone the one-mode family (Basic) keeps the blank head it has always had; on a computer it
+   has its name and "1 mode" like every other family. The count after a head is drawn and not read (empty alt text): the family's group
+   already says it (js/inspector.js). A browser without the alt syntax drops that line and keeps the one before it, today's. */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gl.blend-gl1 { display: none; }
+}
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .blend-gh > .blend-gl[data-n]::after { content: attr(data-n); content: attr(data-n) / ""; }
+}
 
 /* #1380 (9) ON THE COMPUTER'S CARD: A LONG NAME ENDS IN … BEFORE THE A/S/D KEYS (his words: "Long layer names run under the A/S/D keys with
    no ellipsis"). The keys stand at the row's right end (styles.css #key-rail: 136 px, 12 in), and while they are up the row keeps that room
