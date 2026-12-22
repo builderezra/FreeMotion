@@ -19538,6 +19538,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   const _drawing = () => !!(_pmDepth || _mbDepth || _pfDepth || _fcDepth || _wpDepth || _sqDepth || _cfDepth || _expDepth || _t3Depth || _dfDepth || _miDepth || _pxDepth || _fbDepth || _olDepth);
   FM.releaseScratch = function () {
     if (_drawing()) return false;
+    _ssBufs = _opBufs = null;   // #1392: Soften Skin's Smooth planes and Oil Paint's, kept between frames (ssScratch, opScratch)
     _eachScratch(c => { if (c.width || c.height) { c.width = 0; c.height = 0; } });
     _scratchPools().forEach(pool => { pool.length = 0; });
     _grLast = null;   // gradeCanvas answers with _grCanvas as it stands while this says it still holds that picture
@@ -26448,6 +26449,28 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
      the spread picture, by Amount. Keep detail also sets how big a difference still counts as skin. Alpha is never touched; the rim of a
      cut-out is an edge like any other, and a clear pixel is never read into its neighbours. Skin tones, Brighten and Show selection work as
      they do on the Subtle look: Brighten lifts a pixel as far as it is smoothed, Show selection paints that share. */
+  /* #1392: THE SMOOTH LOOK'S PLANES ARE KEPT BETWEEN FRAMES. His words (20 Dec): "I'm lagging like crazy", on his iPhone (21 Dec). The fine
+     picture F, the spread one J and the two step planes are 28 bytes a pixel, 58 MB at 1080 x 1920, and every frame drawn made them new and
+     dropped them for the phone's collector to find: playing, scrubbing, the effects sheet's preview, a slider being dragged. Kept here, grown
+     when a plate needs more and never shrunk (the _hsA and _ctP way, so the sheet's small tiles drawn between two stage frames take no new
+     ones), kept warm while it plays and let go five seconds after the last frame (sgScratch's way), and given back with the other planes by
+     FM.releaseScratch. NOTHING DRAWN CHANGES: F, J, the row and the fall-off table are wholly written before they are read, and the step
+     planes' first column and first row, which nothing writes, are set to 0 on every frame as a new plane had them (Brighten and Show
+     selection read them). */
+  let _ssBufs = null, _ssRelease = null;
+  function ssScratch(N, W) {
+    if (_ssRelease !== null && typeof clearTimeout === 'function') clearTimeout(_ssRelease);
+    _ssRelease = typeof setTimeout === 'function' ? setTimeout(function () { _ssBufs = null; _ssRelease = null; }, 5000) : null;
+    if (_ssRelease && typeof _ssRelease.unref === 'function') _ssRelease.unref();
+    const b = _ssBufs || (_ssBufs = { F: null, J: null, across: null, down: null, row: null, G: new Float32Array(1024) });
+    if (!b.F || !b.J || !b.across || !b.down || b.F.length < N * 3 || b.across.length < N) {
+      b.F = b.J = b.across = b.down = null;   // the old ones can go before the new are made
+      const F = new Float32Array(N * 3), J = new Float32Array(N * 3), across = new Uint16Array(N), down = new Uint16Array(N);
+      b.F = F; b.J = J; b.across = across; b.down = down;   // all four made, then kept together: one that fails to be made leaves none half-made
+    }
+    if (!b.row || b.row.length < W * 3) b.row = new Float32Array(W * 3);
+    return b;
+  }
   function softSkinSmooth(d, W, H, p, t, brighten, view) {
     const amount = clamp01(fparam(p, 'amount', 0.85, t)), N = W * H;
     const B = view ? 0 : (isFinite(brighten) ? (brighten < 0 ? 0 : (brighten > 100 ? 100 : brighten)) / 100 : 0);
@@ -26455,7 +26478,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const reach = Math.max(0.5, Math.min(80, fparam(p, 'radius', 10, t))), keep = Math.max(0, Math.min(100, fparam(p, 'keep', 50, t))), skinOnly = Math.round(fparam(p, 'only', 0, t)) === 1;
     /* the fine picture F: two passes of a 3-tap blur, finer with a smaller Smoothing size, so a preview's smaller plate parts the bands where the export does */
     const sf = 1.2 * Math.min(1, reach / 22), q = sf * sf / 4, q1 = 1 - 2 * q;
-    const R3 = W * 3, F = new Float32Array(N * 3), J = new Float32Array(N * 3), row = new Float32Array(R3);
+    const R3 = W * 3, sb = ssScratch(N, W), F = sb.F.subarray(0, N * 3), J = sb.J.subarray(0, N * 3), row = sb.row.subarray(0, R3);   // #1392: kept, not new
     let clear = false;
     for (let i = 3; i < d.length; i += 4) if (d[i] !== 255) { clear = true; break; }
     for (let j = 0, i = 0; j < F.length; j += 3, i += 4) { F[j] = d[i]; F[j + 1] = d[i + 1]; F[j + 2] = d[i + 2]; }
@@ -26476,7 +26499,9 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       }
     }
     /* how far apart each pixel and the one before it are, across the row and down the column: the three channels' differences added up */
-    const across = new Uint16Array(N), down = new Uint16Array(N), FAR = 1023;
+    const across = sb.across.subarray(0, N), down = sb.down.subarray(0, N), FAR = 1023;
+    for (let j = 0; j < N; j += W) across[j] = 0;   // #1392: the first column and the first row, which the loop below never writes, as a new plane had them
+    down.fill(0, 0, W);
     for (let y = 0, j = 0; y < H; y++) for (let x = 0; x < W; x++, j++) {
       const f = j * 3;
       if (x > 0) { let s = Math.abs(F[f] - F[f - 3]) + Math.abs(F[f + 1] - F[f - 2]) + Math.abs(F[f + 2] - F[f - 1]); if (clear) { const a = d[j * 4 + 3], b = d[j * 4 - 1]; s = a < 8 || b < 8 ? FAR : s + Math.abs(a - b) * 3; } across[j] = s > FAR ? FAR : s + 0.5; }
@@ -26485,7 +26510,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     J.set(F);
     /* range: the colour distance that counts as much as one whole reach. steep: a big difference within ONE step counts far more than the same
        one spread over many, so an eyelash, a pupil or the line of a mouth keeps its full contrast while a spot or a blotch (a few levels a pixel) goes */
-    const range = 30 + (100 - keep) * 2.2, steep = Math.pow(30 + (100 - keep) * 0.3, 2), ROUNDS = 3, G = new Float32Array(FAR + 1);
+    const range = 30 + (100 - keep) * 2.2, steep = Math.pow(30 + (100 - keep) * 0.3, 2), ROUNDS = 3, G = sb.G.length > FAR ? sb.G : (sb.G = new Float32Array(FAR + 1));   // FAR + 1 entries, all written each round
     for (let k = 1; k <= ROUNDS; k++) {
       const sh = reach * Math.sqrt(3) * Math.pow(2, ROUNDS - k) / Math.sqrt(Math.pow(4, ROUNDS) - 1), la = -Math.SQRT2 / sh;
       for (let s = 0; s < FAR; s++) G[s] = Math.exp(la * (1 + reach * (s / range + s * s / steep)));
@@ -26619,8 +26644,32 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     }
     return (_oilNoise = T);
   }
-  function oilBox(a, W, H, r, tmp) {   // three box passes in place, the edge repeated: about a Gaussian of r. The columns are run a row at a time (memory order)
-    const q = 1 / (2 * r + 1), acc = new Float64Array(W);
+  /* #1392: OIL PAINT'S PLANES ARE KEPT BETWEEN FRAMES. His words (20 Dec): "I'm lagging like crazy", on his iPhone (21 Dec). At 1080 x 1920
+     with the 8 px brush one frame of Strokes made 168 MB of new planes and dropped them: twelve strip planes for each of the 30 strips
+     (126 MB), the copy of the plate (8.3 MB) and the strokes' own ten (33 MB), on every frame drawn. They are kept here, grown when a plate
+     or a brush needs more and never shrunk (the _ctP way: ctKuwahara's strips are pooled the same), kept warm while it plays and let go
+     five seconds after the last frame (sgScratch's way), and given back with the other planes by FM.releaseScratch; every strip of a frame
+     shares one set of seven planes sized for a whole strip. NOTHING DRAWN CHANGES: the strip planes, the luma, the box's scratch and its
+     running sums are wholly written before they are read; the two copies are written whole from their plate (set, as
+     `new Uint8ClampedArray(plate)` was); and the planes that are only added into (the tensor) or only written where a block has a
+     direction (its steps) are zeroed first, as a new plane was. */
+  let _opBufs = null, _opRelease = null;
+  function opScratch() {
+    if (_opRelease !== null && typeof clearTimeout === 'function') clearTimeout(_opRelease);
+    _opRelease = typeof setTimeout === 'function' ? setTimeout(function () { _opBufs = null; _opRelease = null; }, 5000) : null;
+    if (_opRelease && typeof _opRelease.unref === 'function') _opRelease.unref();
+    return _opBufs || (_opBufs = { out: null, pl: null, so: null, L: null, j4: null, st: null, acc: null });
+  }
+  const opGrow = (a, Make, n) => (a && a.length >= n ? a : new Make(n));
+  function opPlanes(set, Make, k, n) {   // k planes of at least n each: the kept set when it is big enough
+    if (set && set[0].length >= n) return set;
+    const s = []; for (let i = 0; i < k; i++) s.push(new Make(n));
+    return s;
+  }
+  FM._keptFxPlanes = () => ({ softskin: _ssBufs, oilpaint: _opBufs });   // suite seam (#1392): the kept planes, to see them reused and to fill them with junk
+  function oilBox(a, W, H, r, tmp, acc) {   // three box passes in place, the edge repeated: about a Gaussian of r. The columns are run a row at a time (memory order)
+    const q = 1 / (2 * r + 1);
+    if (!acc) acc = new Float64Array(W);   // #1392: the strokes hand in their kept one (wholly written below before it is read)
     for (let pass = 0; pass < 3; pass++) {
       for (let y = 0; y < H; y++) {
         const o = y * W; let s = a[o] * (r + 1);
@@ -26637,8 +26686,11 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   }
   function oilStrokes(pt, src, W, H, rr, bristle, detail) {
     const k = rr < 5 ? 1 : 2, gw = Math.ceil(W / k), gh = Math.ceil(H / k), gn = gw * gh, kk = 1 / (k * k);   // the direction is found once per 2 x 2 block (5 x 5 ones could be seen under a big brush)
-    const jxx = new Float32Array(gn), jyy = new Float32Array(gn), jxy = new Float32Array(gn), tmp = new Float32Array(gn);
-    const N = W * H, L = new Float32Array(N); let clear = false;
+    const ob = opScratch(), N = W * H;   // #1392: every plane below is kept between frames (opScratch)
+    ob.j4 = opPlanes(ob.j4, Float32Array, 4, gn); ob.st = opPlanes(ob.st, Int32Array, 4, gn);
+    ob.L = opGrow(ob.L, Float32Array, N); ob.so = opGrow(ob.so, Uint8ClampedArray, pt.length); ob.acc = opGrow(ob.acc, Float64Array, gw);
+    const jxx = ob.j4[0].subarray(0, gn).fill(0), jyy = ob.j4[1].subarray(0, gn).fill(0), jxy = ob.j4[2].subarray(0, gn).fill(0), tmp = ob.j4[3].subarray(0, gn);   // the tensor is only added into: zeroed, as new
+    const L = ob.L.subarray(0, N); let clear = false;
     for (let j = 0, i = 0; j < N; j++, i += 4) { L[j] = 0.299 * pt[i] + 0.587 * pt[i + 1] + 0.114 * pt[i + 2]; if (pt[i + 3] !== 255) clear = true; }
     for (let y = 0; y < H; y++) {
       const o = y * W, up = y > 0 ? o - W : o, dn = y < H - 1 ? o + W : o, g = ((y / k) | 0) * gw;
@@ -26649,9 +26701,10 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       }
     }
     const sm = Math.max(1, Math.round(rr / 2 / k));
-    oilBox(jxx, gw, gh, sm, tmp); oilBox(jyy, gw, gh, sm, tmp); oilBox(jxy, gw, gh, sm, tmp);
+    oilBox(jxx, gw, gh, sm, tmp, ob.acc); oilBox(jyy, gw, gh, sm, tmp, ob.acc); oilBox(jxy, gw, gh, sm, tmp, ob.acc);
     /* each block's line, as a step of one tap in pixels, in 1/65536ths: (DX, DY); and the same step in the noise's cells (NX, NY) */
-    const S = 7, DX = new Int32Array(gn), DY = new Int32Array(gn), NX = new Int32Array(gn), NY = new Int32Array(gn), step = rr * 1.5 / S, cell = 20 / rr, F = 65536;
+    const S = 7, step = rr * 1.5 / S, cell = 20 / rr, F = 65536;
+    const DX = ob.st[0].subarray(0, gn).fill(0), DY = ob.st[1].subarray(0, gn).fill(0), NX = ob.st[2].subarray(0, gn).fill(0), NY = ob.st[3].subarray(0, gn).fill(0);   // a flat block is skipped below: 0, as new
     let far = 0;
     for (let gy = 0, b = 0; gy < gh; gy++) for (let gx = 0; gx < gw; gx++, b++) {
       const u = gx * k / rr, v = gy * k / rr, f = 0.9 + 1.1 * Math.sin(u * 0.11 + 1.3 * Math.sin(v * 0.07)) * Math.cos(v * 0.09), cf = Math.cos(f), sf = Math.sin(f);
@@ -26661,7 +26714,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const dx = -(e < 0 ? -1 : 1) * Math.sqrt(Math.max(0, (1 - c2) / 2)) * len, dy = Math.sqrt(Math.max(0, (1 + c2) / 2)) * len;
       DX[b] = dx * F; DY[b] = dy * F; NX[b] = dx * cell * F; NY[b] = dy * cell * F; if (len > far) far = len;
     }
-    const out = new Uint8ClampedArray(pt), P = new Int32Array(pt.buffer, pt.byteOffset, N), T = oilNoise(), rel = bristle * 1.6 / (2 * S + 1) * Math.sqrt(Math.min(1, rr / 5));
+    const out = ob.so.subarray(0, pt.length); out.set(pt);   // #1392: the painting, copied whole into the kept plane (a clear pixel keeps its bytes)
+    const P = new Int32Array(pt.buffer, pt.byteOffset, N), T = oilNoise(), rel = bristle * 1.6 / (2 * S + 1) * Math.sqrt(Math.min(1, rr / 5));
     const M = Math.ceil(far * S) + 1, W1 = W - 1, H1 = H - 1, cf = Math.round(cell * F), WRAP = 1024 * F, taps = 2 * S + 1, u00 = Math.round(0.5 * cf) % WRAP, one = 1 / (S + 1);
     for (let y = 0; y < H; y++) {
       const g = ((y / k) | 0) * gw, rowIn = y >= M && y < H - M, v0 = Math.round((y + 0.5) * cf) % WRAP;
@@ -26700,11 +26754,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const size = Math.max(0.5, Math.min(40, fparam(p, 'radius', 3, t))), r = Math.max(1, Math.round(size)), strokes = Math.round(fparam(p, 'look', 0, t)) === 1;   // #1246 U7; without the key: daubs, as ever
     const detail = clamp01(fparam(p, 'detail', 0, t)), punch = clamp01(fparam(p, 'punch', 0.3, t)), mix = strokes ? 0 : detail;   // the strokes lay Detail in themselves, last, or it would be brushed too
     if (detail >= 1) return;
-    const out = new Uint8ClampedArray(d), STRIP = 64, PW = W + 2 * r, n = (r + 1) * (r + 1);   // a copy, so a transparent pixel keeps its own bytes
+    const ob = opScratch(), STRIP = 64, PW = W + 2 * r, n = (r + 1) * (r + 1);
+    ob.out = opGrow(ob.out, Uint8ClampedArray, d.length);
+    ob.pl = opPlanes(ob.pl, Float32Array, 7, PW * (Math.min(STRIP, H) + 2 * r));   // #1392: one set for every strip, kept between frames (opScratch)
+    const out = ob.out.subarray(0, d.length); out.set(d);   // a copy, so a transparent pixel keeps its own bytes
+    const sums = ob.pl, hz = ob.pl[6];   // R, G, B (alpha-weighted), alpha, luma, luma squared; hz: a plane's horizontal sums
     const src = d;
     for (let ys = 0; ys < H; ys += STRIP) {
-      const ye = Math.min(H, ys + STRIP), hs = ye - ys, LH = hs + 2 * r;
-      const sums = [new Float32Array(PW * LH), new Float32Array(PW * LH), new Float32Array(PW * LH), new Float32Array(PW * LH), new Float32Array(PW * LH), new Float32Array(PW * LH)];   // R, G, B (alpha-weighted), alpha, luma, luma squared
+      const ye = Math.min(H, ys + STRIP), hs = ye - ys, LH = hs + 2 * r;   // every plane is written over its first PW x LH before it is read
       for (let lr = 0; lr < LH; lr++) {
         const sy = Math.min(H - 1, Math.max(0, ys - r + lr));
         for (let xp = 0; xp < PW; xp++) {
@@ -26715,7 +26772,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       }
       // horizontal window sums over [xp-r .. xp], then vertical over [lr-r .. lr]
       for (let k = 0; k < 6; k++) {
-        const v = sums[k], hz = new Float32Array(PW * LH);
+        const v = sums[k];
         for (let lr = 0; lr < LH; lr++) {
           let acc = 0; const row = lr * PW;
           for (let xp = 0; xp < PW; xp++) { acc += v[row + xp]; if (xp - r - 1 >= 0) acc -= v[row + xp - r - 1]; hz[row + xp] = acc; }

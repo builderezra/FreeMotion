@@ -1123,6 +1123,75 @@ window.FM = window.FM || {};
     });
   }
   FM._fxPreviewFade = PREVIEW_FADE;   // for the suite
+  /* ═══ #1392: A PREVIEW THAT CANNOT MOVE IS DRAWN ONCE, NOT 24 TIMES A SECOND ═══════════════════════════════════════════════════════
+   * His words (20 Dec): "The new effects look good but I'm la" / "I'm lagging like crazy", on his iPhone (21 Dec). The loop below draws
+   * the whole frame up to 24 times a second from the moment the sheet opens until it is held or shut, whether or not anything in the
+   * frame can move: on a still photo with Oil Paint or Soften Skin every frame is a main-thread pass over the whole plate that draws
+   * the very picture already on the stage.
+   * So the loop does not draw a frame whose picture CANNOT differ from the last one it drew: it stays booked and looks again at its
+   * own cadence, drawing nothing, until the picture can change. CLAIMED ONLY WHEN PROVABLE (cannotMove's standard, below). It takes
+   * all of: nothing playing and the onion skin off; the playhead where this loop's last frame left it (moved by anything else, the loop
+   * takes the clock back, as it always has); every effect picked here in STILL_KERNELS (so the Gradient Overlay wave never rests); and
+   * every layer the loop's span reaches a picture with no clock of its own (a photo that is not a GIF, a shape, or a sound with no
+   * picture) that lasts the whole span, with no key anywhere in it (a setting, a mask, the transform), no behaviour, wiggle, parent,
+   * transition, caption or Outline, and only effects in STILL_KERNELS: kernels whose picture is their plate's and their settings' alone (no
+   * clock, no seed of their own, no history: PIXEL_FX.softskin and .oilpaint in js/compositor.js read t only through their settings,
+   * and Oil Paint's bristle noise has its fixed seed). Anything less certain draws
+   * every frame as before, so whatever moves keeps moving. What changes the picture without the clock (a setting dragged, the layer
+   * moved, the canvas resized, or sharpened when the motion stops) is painted by the app's own render, as with the sheet shut; and
+   * every look asks again, so play, a moved playhead, a key or a moving effect starts the frames again at once.
+   * FM._fxRestOff is the suite's control (every frame drawn, the old loop), not a setting. */
+  const STILL_KERNELS = { softskin: 1, oilpaint: 1 };
+  FM._fxRestOff = false;
+  let _loopRest = false, _loopDrawn = 0;   // #1392: the loop is booked and drawing nothing; the frames it has drawn (a count for the suite)
+  function stillKernels(list) { return (list || []).every(f => !!f && STILL_KERNELS[f.type] === 1); }
+  /* no key anywhere in it (FM.isAnimated's shape: an object holding a kf array), found by walking keys, not bytes: a shape filled with a
+     photo keeps the photo as a data URL on the layer, and a JSON pass over that on every look cost a phone milliseconds and garbage (the
+     #1392 review). Strings, numbers, typed arrays and objects that are not plain data are passed over; a _ field is the app's own, never
+     saved (FM.jsonReplacer), so never a key. */
+  function unkeyed(o) {
+    const seen = new Set();
+    const walk = v => {
+      if (!v || typeof v !== 'object' || ArrayBuffer.isView(v) || seen.has(v)) return true;
+      seen.add(v);
+      if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) if (!walk(v[i])) return false; return true; }
+      const pr = Object.getPrototypeOf(v);
+      if (pr !== Object.prototype && pr !== null) return true;
+      if (Array.isArray(v.kf)) return false;
+      for (const k in v) if (k.charCodeAt(0) !== 95 && !walk(v[k])) return false;
+      return true;
+    };
+    try { return walk(o); } catch (err) { return false; }
+  }
+  function stillOnStage(L, lo, hi) {   // false when this layer might make two frames of the span [lo, hi) differ
+    if (!L) return true;
+    const s = +L.start, e = s + (+L.duration), tr = L.trIn, td = tr ? +tr.d : 0;
+    if (td > 0 && s - td / 2 < hi && s + td / 2 > lo) return false;   // the transition at its cut reaches into the span
+    if (s >= hi || e <= lo) return true;                               // never on the stage while it loops
+    if (L.type === 'video' && !(L.effects || []).length && !(L.behaviors && L.behaviors.length) && FM.noPicture && FM.noPicture(L)) return true;   // a sound: no picture to change (a behaviour could lift an extracted sound's opacity 0)
+    if (L.type !== 'image' && L.type !== 'shape') return false;
+    if (!(s <= lo && e >= hi) || L.parent || tr || (L.behaviors && L.behaviors.length) || (L.wiggle && L.wiggle.enabled)) return false;
+    if (L.captions && L.captions.length) return false;                  // a cue's own effects come and go with it (compositor effectiveFx)
+    if (L.type === 'image') {
+      if (L.stroke && L.stroke.enabled) return false;                  // its Outline is an effect of its own (compositor effectiveFx)
+      const m = FM.media && FM.media.get ? FM.media.get(L.id) : null, f = m && m.file;
+      if (!m || m.anim || m._gifBack || (f && (f.type === 'image/gif' || /\.gif$/i.test(f.name || '')))) return false;   // a GIF moves; a photo not loaded yet repaints when it lands
+    }
+    return stillKernels(L.effects) && unkeyed(L);   // a key anywhere in it: a setting, a mask, the transform
+  }
+  /* a Soften Skin or an Oil Paint in the picks or on a layer in the span: the frames worth resting for. Without one the loop draws as it
+     always has (the #1392 review): a sheet on plain shapes still loops its layer (queue 390), and its pacing is measured (editing lags c, d). */
+  function heavyHere(lo, hi) {
+    const has = list => (list || []).some(f => !!f && STILL_KERNELS[f.type] === 1);
+    if (FM._fxPreview && has(FM._fxPreview.list)) return true;
+    return FM.scene.layers.some(L => !!L && +L.start < hi && +L.start + (+L.duration) > lo && has(L.effects));
+  }
+  function previewStill(lo, hi) {
+    if (FM._fxRestOff || FM.playing || FM.onionSkin || !FM.scene || !Array.isArray(FM.scene.layers)) return false;
+    if (FM._fxPreview && !(stillKernels(FM._fxPreview.list) && unkeyed(FM._fxPreview.list))) return false;   // the picks: what is previewed on the layer
+    return heavyHere(lo, hi) && FM.scene.layers.every(L => stillOnStage(L, lo, hi));
+  }
+  FM._fxPreviewStill = previewStill;   // for the suite: (from, to) of a span
   function restartPreview() {
     if (!sheetMode()) return;
     const layer = (FM.scene && _layer) ? FM.scene.layers.find(l => l.id === _layer.id) : null;
@@ -1146,10 +1215,12 @@ window.FM = window.FM || {};
     _loopFrom = Date.now();
     if (_loopTimer) { clearTimeout(_loopTimer); _loopTimer = 0; }
     const gen = ++_loopGen;
-    let spent = 0, frameEnd = 0, busyAt = 0, extended = false, threw = null;
+    let spent = 0, frameEnd = 0, busyAt = 0, extended = false, threw = null, drawnAt = NaN;   // drawnAt: FM.time as this loop's last frame left it (#1392)
+    _loopRest = false;
     const t00 = performance.now();
     try { if (FM.setTime) FM.setTime(st); }            // "take you back to the start of that layer"
     catch (e) { threw = e; }                           // …and like any frame, one that throws still books the next (below)
+    drawnAt = threw ? NaN : FM.time;                   // a frame that threw is not one to rest on (#1392)
     spent = performance.now() - t00; frameEnd = performance.now();
     fadePreview(0);                                    // queue 995: the first frame is already on the wave, at its weakest
     /* EACH FRAME BOOKS THE NEXT (the unnumbered Editing lags entry, (c), 6 Nov). This was setInterval(…, 1000 / 24), which
@@ -1174,17 +1245,34 @@ window.FM = window.FM || {};
     const frame = () => {
       if (gen !== _loopGen) return;
       _loopTimer = 0;
+      /* #1392: AT REST (previewStill, above). Nothing on the stage can change with the clock and the playhead is where the last frame
+         left it, so this look draws nothing and books the next; the app's own repaints while it rests are not the loop's to pay back.
+         Only on a frame INSIDE the layer: a start off the frame grid (after a phone clip of 7.234 s) snaps the restart's frame to just
+         before it, where the layer is not drawn; the next frame lands inside, and the loop rests there. */
+      let still = false;
+      try { still = FM.time === drawnAt && drawnAt >= st && drawnAt < st + (+layer.duration || 0) && sheetMode() && previewStill(st, st + du); } catch (e) { still = false; }
+      if (still) {
+        if (!_loopRest) { _loopRest = true; if (FM._pacedWait) FM._pacedWait(0); }   // the wait it had booked is over (as holdLoop)
+        busyAt = queued();
+        _loopTimer = setTimeout(frame, FRAME);
+        return;
+      }
+      _loopRest = false;
       const extra = queued() - busyAt;                 // repaints inside the wait: time the phone was not his
       const owed = Math.min(PACE_CAP, spent + extra) - ((performance.now() - frameEnd) - extra);
       if (!extended && extra > 1 && owed > 4) { extended = true; busyAt = queued(); book(owed); return; }
       extended = false;
       const t0 = performance.now();
+      let drew = false;
       try {
         if (sheetMode() && FM.setTime) {
+          _loopDrawn++;
           fadePreview(Date.now() - _loopFrom);         // …before the repaint, so the frame drawn is the value set
           FM.setTime(st + (((Date.now() - _loopFrom) / 1000) % du));
         }
+        drew = true;
       } finally {
+        drawnAt = drew ? FM.time : NaN;                // a frame that threw is not one to rest on (#1392)
         spent = performance.now() - t0; frameEnd = performance.now();
         if (gen === _loopGen) arm();
       }
@@ -1193,6 +1281,7 @@ window.FM = window.FM || {};
     if (threw) throw threw;   // the tap that restarted it still hears why, as it did before; the loop is booked first
   }
   FM._fxPreviewLoop = () => ({ booked: !!_loopTimer, gen: _loopGen, held: _held });   // for the suite
+  FM._fxPreviewRest = () => ({ rest: _loopRest && !!_loopTimer, drawn: _loopDrawn });   // for the suite (#1392 (b): resting, and the frames the loop has drawn)
 
   function togglePick(id) {
     const i = pickIndex(id);

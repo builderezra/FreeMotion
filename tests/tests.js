@@ -69706,6 +69706,67 @@
     if (moved) bad.push(moved + ' clear pixels or alphas were moved'); if (took) bad.push(took + ' pixels of a cut-out took colour from the clear magenta beside it');
     if (bad.length) throw new Error(bad.join(' · '));
   });
+  /* #1392 (a), his words (20 Dec): "I'm lagging like crazy", on his iPhone (21 Dec). Soften Skin's Smooth look and Oil Paint (Strokes, and the
+     old daubs) made their working planes new on every frame and dropped them: about 58 MB and 168 MB a frame at 1080 x 1920. They are kept
+     between frames now (compositor.js ssScratch and opScratch). Proven on the kernels themselves, against the same frame drawn in new planes:
+     a frame drawn in the planes the last one left, in planes full of junk, in planes grown from a 2/3-size plate's (playback lowers the plate
+     and a pause raises it again) and, at half size, in the bigger planes, all draw it byte for byte; the second frame makes no new plane; and
+     FM.releaseScratch lets them go. Brighten and Show selection run too: they read the step planes' first row and column, which the kernel
+     sets to 0 itself. CONTROL: one frame drawn twice, each time in new planes, is the same. */
+  test('1392 · Soften Skin’s Smooth look and Oil Paint keep their working planes from one frame to the next, and planes left full of junk, grown from a smaller plate’s or sized for a bigger one draw the same picture byte for byte (CONTROL: one frame drawn twice in new planes is the same)', { item: '1392', budgetMs: 60000 }, function () {
+    const N = E1, W = 240, H = 150, bad = [];
+    if (typeof FM._keptFxPlanes !== 'function') throw new Error('FM._keptFxPlanes is missing: Soften Skin and Oil Paint make their working planes new on every frame');
+    if (typeof FM.releaseScratch !== 'function') throw new Error('setup: FM.releaseScratch is missing');
+    const photo = (w, h, k) => { const r = N.noise(7); return N.frame(w, h, (x, y) => { const X = x * k, Y = y * k, g = (r() - 0.5) * 30, u = X / W, v = Y / H; return Math.hypot(X - 60, Y - 75) < 16 ? [44 + g, 34 + g, 32 + g] : [120 + 90 * u + g, 150 - 40 * v + g, 200 * (1 - u) + g]; }); };
+    const cut = (w, h, k) => N.frame(w, h, x => x * k < 90 ? [255, 0, 255, 0] : [205, 150, 120, x * k < 98 ? Math.min(255, Math.round((x * k - 89) * 28)) : 255]);
+    const skin = (w, h, k) => skin1246(w, h, k);
+    const cases = [
+      ['softskin', 'Soften Skin, Smooth', {}, skin],
+      ['softskin', 'Soften Skin, Smooth, Brighten 60 %', { brighten: 60 }, skin],
+      ['softskin', 'Soften Skin, Smooth, Show selection', { view: 1 }, skin],
+      ['softskin', 'Soften Skin, Smooth, on a cut-out', { amount: 1 }, cut],
+      ['oilpaint', 'Oil Paint, Strokes', {}, photo],
+      ['oilpaint', 'Oil Paint, Strokes with a 12 px brush', { radius: 12 }, photo],
+      ['oilpaint', 'Oil Paint, Strokes on a cut-out', { bristle: 0, punch: 0 }, cut],
+      ['oilpaint', 'Oil Paint, the old daubs', { look: 0 }, photo]
+    ];
+    const arrays = k => { const out = []; (function walk(o) { if (!o) return; if (ArrayBuffer.isView(o)) { out.push(o); return; } if (Array.isArray(o)) { o.forEach(walk); return; } if (typeof o === 'object') Object.keys(o).forEach(key => walk(o[key])); })(FM._keptFxPlanes()[k]); return out; };
+    const junk = k => arrays(k).forEach((a, n) => { for (let i = 0; i < a.length; i++) a[i] = (i * 7919 + n * 97) % 251 + 3; });   // never 0: a plane a kernel forgot to clear shows
+    const release = () => { if (FM.releaseScratch() === false) throw new Error('setup: FM.releaseScratch said a picture is being drawn'); };
+    try {
+      for (const c of cases) {
+        const P = N.inst(c[0], c[2]), draw = (q, w, h, k) => N.px(c[0], q, w, h, c[3](w, h, k), 0.5);
+        if (c[0] === 'softskin' && P.look !== 1) throw new Error('setup: a new Soften Skin is not on the Smooth look (its Look is ' + P.look + ')');
+        if (c[0] === 'oilpaint' && c[2].look === undefined && P.look !== 1) throw new Error('setup: a new Oil Paint is not on Strokes (its Look is ' + P.look + ')');
+        release(); const a = draw(P, W, H, 1);
+        release(); const a2 = draw(P, W, H, 1);
+        if (N.maxDiff(a, a2) > 0) throw new Error('CONTROL: ' + c[1] + ' drew one frame twice in new planes differently');
+        const kept = arrays(c[0]);
+        if (!kept.length) { bad.push(c[1] + ' kept no planes after a frame'); continue; }
+        let m = N.maxDiff(a, draw(P, W, H, 1));
+        if (m > 0) bad.push(c[1] + ': drawn in the planes the last frame left, it is up to ' + m + ' levels away');
+        const fresh = arrays(c[0]).filter(x => kept.indexOf(x) < 0).length;
+        if (fresh) bad.push(c[1] + ': the second frame made ' + fresh + ' new plane(s)');
+        junk(c[0]);
+        m = N.maxDiff(a, draw(P, W, H, 1));
+        if (m > 0) bad.push(c[1] + ': with its kept planes full of junk it drew a picture up to ' + m + ' levels away');
+        /* grown: a 2/3-size plate first (160 x 100), then this one in planes grown from its, full of junk */
+        release(); draw(P, W * 2 / 3, H * 2 / 3, 1.5); junk(c[0]);
+        m = N.maxDiff(a, draw(P, W, H, 1));
+        if (m > 0) bad.push(c[1] + ': drawn in planes grown from a 2/3-size plate’s, it is up to ' + m + ' levels away');
+        /* shrunk: a half-size plate drawn in the full-size planes, full of junk, against the same plate drawn in new planes */
+        const Q = Object.assign({}, P, { radius: Math.max(1, P.radius / 2) });
+        draw(P, W, H, 1); junk(c[0]);
+        const small = draw(Q, W / 2, H / 2, 2);
+        release();
+        m = N.maxDiff(small, draw(Q, W / 2, H / 2, 2));
+        if (m > 0) bad.push(c[1] + ': a half-size plate drawn in the bigger kept planes is up to ' + m + ' levels away from one drawn in new planes');
+      }
+      N.px('softskin', N.inst('softskin'), W, H, skin(W, H, 1), 0.5); N.px('oilpaint', N.inst('oilpaint'), W, H, photo(W, H, 1), 0.5);
+      if (FM.releaseScratch() !== false) { const k = FM._keptFxPlanes(), still = Object.keys(k).filter(x => k[x]); if (still.length) bad.push('FM.releaseScratch kept the planes of ' + still.join(' and ')); }
+    } finally { FM.releaseScratch(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
   /* #1246 U1, his words (9 Nov): "the blinds is just like a bunch of black lines. Either fix the blinds effect and make it better so it
      actually can look like that". Look Solid slats: the closed part of each slat is painted (the slat colour, shaded), the layer shows
      between the slats, and alpha never changes. Red on v18.38: there is no Look, every closed strip is a hole. CONTROL: Holes at the same
@@ -253461,6 +253522,91 @@
   });
   // ── end 1300 ──
 
+  // ── 1392 (b) ──
+  /* #1392 (b), his words (20 Dec): "I'm lagging like crazy", on his iPhone (21 Dec). The effects sheet's preview drew the whole frame up to
+     24 times a second from the moment a tile was tapped until the sheet was held or shut, even on a photo whose picture cannot change: with
+     Oil Paint or Soften Skin every one of those frames ran the kernel over the whole plate. Now a preview that cannot move is drawn once and
+     rests (fx-browser.js previewStill), on a frame inside the layer: the photo here starts at 0.234 s, off a 30 fps grid, where the
+     restart's own frame snaps to just before it (the review found it resting there, with the photo not drawn). The layer-side guards are
+     asked straight (FM._fxPreviewStill): a key, a moving effect, a text, a GIF and a wiggle each keep the frames coming, and so does a
+     scene with no Soften Skin or Oil Paint in it (a sheet on plain shapes still loops its layer, queue 390). CONTROLs: with FM._fxRestOff
+     (the old loop) the same tap draws frame after frame; Gradient Overlay's wave tapped beside it keeps drawing; the playhead moved
+     elsewhere is drawn again; and a still photo with Oil Paint on it, asked straight, is still. */
+  test('1392 · at 380 Sam taps Oil Paint in the effects sheet on a photo that starts off the frame grid: the preview draws it and then rests on a frame inside the photo, drawing no more while nothing can change, and a key, a moving effect, a text, a GIF, a wiggle or no Soften Skin or Oil Paint at all keep it drawing (CONTROL: the old loop draws frame after frame; Gradient Overlay’s wave keeps drawing; a moved playhead is drawn again)', { item: '1392', budgetMs: 90000 }, async function () {
+    if (typeof FM._fxPreviewRest !== 'function' || typeof FM._fxPreviewStill !== 'function') throw new Error('the effects sheet’s preview keeps no count of the frames it draws and has no rest: it draws every frame');
+    const saved = FM.scene, onion = FM.onionSkin, bad = [], ids = [];
+    const proj = { project: { width: 1080, height: 1350, fps: 30, duration: 4, background: '#000000' } };
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 240;
+    const g = cv.getContext('2d'); g.fillStyle = '#c96'; g.fillRect(0, 0, 320, 240); g.fillStyle = '#346'; g.fillRect(40, 40, 120, 90);
+    const photo = (o, media) => {   // FM.makeLayer takes no effects (scene.js makeLayer starts every layer on []), so they are put on after
+      o = o || {};
+      const L = FM.makeLayer('image', { x: 540, y: 675, start: o.start != null ? o.start : 0, duration: o.duration != null ? o.duration : 4 });
+      if (o.effects) L.effects = o.effects;
+      FM.media.set(L.id, Object.assign({ el: cv, width: 320, height: 240 }, media || {})); ids.push(L.id); return L;
+    };
+    const oil = () => FM.fxRegistry.makeInstance('oilpaint');
+    const drawnIn = async ms => { const a = FM._fxPreviewRest().drawn; await sleep(ms); return FM._fxPreviewRest().drawn - a; };
+    const tap = async id => {
+      const cat = FM.fxRegistry.get(id).category;
+      if (!document.querySelector('#fx-browser .fxb-catview [data-fxid="' + id + '"]')) { FM.fxBrowser._openCategory(cat); await sleep(250); }
+      const t = document.querySelector('#fx-browser .fxb-catview [data-fxid="' + id + '"]');
+      if (!t) throw new Error('setup: the ' + cat + ' category shows no tile for ' + id);
+      t.click(); await sleep(150);
+    };
+    try {
+      await atPhoneWidth(async function () {
+        if (FM.home && FM.home.isOpen && FM.home.isOpen()) FM.home.close();
+        FM.onionSkin = false;
+        if (FM._fxPreview) throw new Error('setup: a preview stack is up before the sheet opened');
+        /* the layer-side guards, asked straight: a still photo with Oil Paint on it is still (CONTROL), each of these is not */
+        const ask = (what, layers) => { FM.scene = scene(layers, proj); return FM._fxPreviewStill(0, 1); };
+        if (!ask('a still photo with Oil Paint', [photo({ effects: [oil()] })])) throw new Error('CONTROL: a still photo with Oil Paint on it, asked straight, is not still');
+        const keyed = photo({ effects: [oil()] }); keyed.transform.x = { kf: [{ t: 0, v: 300 }, { t: 2, v: 700 }] };
+        const moving = photo({ effects: [oil(), FM.fxRegistry.makeInstance('gradientoverlay')] });
+        const wig = photo({ effects: [oil()] }); wig.wiggle = Object.assign({}, wig.wiggle || {}, { enabled: true });
+        const cases = [
+          ['a key on its position', [keyed]],
+          ['Gradient Overlay beside its Oil Paint', [moving]],
+          ['a text over it', [photo({ effects: [oil()] }), FM.makeLayer('text', { text: 'Hi Sam', start: 0, duration: 4 })]],
+          ['a GIF', [photo({ effects: [oil()] }, { file: { type: 'image/gif', name: 'sam.gif' } })]],
+          ['a wiggle', [wig]],
+          ['no Soften Skin or Oil Paint anywhere', [photo()]]
+        ];
+        cases.forEach(c => { if (ask(c[0], c[1])) bad.push('a photo with ' + c[0] + ' is taken as still: its preview would stop drawing'); });
+        /* the sheet, as he uses it: a photo starting off the 30 fps grid */
+        const L = photo({ start: 0.234, duration: 3 });
+        FM.scene = scene([L], proj); FM.selectLayer(L.id); FM.refreshAll(); await sleep(250);
+        FM.fxBrowser.open(L); await sleep(300);
+        if (!FM.fxBrowser.isOpen()) throw new Error('setup: the effects sheet did not open');
+        FM._fxRestOff = true;
+        await tap('oilpaint');
+        if (!FM._fxPreviewLoop().booked) throw new Error('setup: tapping Oil Paint did not start the preview');
+        const old = await drawnIn(1000);
+        if (!(old >= 2)) throw new Error('CONTROL: the old loop drew ' + old + ' frames of Oil Paint in a second, want 2 or more');
+        FM._fxRestOff = false;
+        await tap('oilpaint'); await tap('oilpaint');   // off and on again: a new preview, as he would start one
+        await sleep(500);
+        const rest = await drawnIn(1000), st = Object.assign({}, FM._fxPreviewLoop(), FM._fxPreviewRest()), at = FM.time;
+        if (rest > 0) bad.push('on a photo with Oil Paint the preview drew ' + rest + ' more frames in a second while nothing could change');
+        if (!st.rest || !st.booked) bad.push('the preview is not resting (rest ' + st.rest + ', booked ' + st.booked + ')');
+        if (!(at >= L.start && at < L.start + L.duration)) bad.push('the preview rests at ' + at.toFixed(4) + ' s, outside the photo (' + L.start + ' to ' + (L.start + L.duration) + ' s): the photo is not drawn');
+        FM.setTime(L.start + 1.5);   // moved by someone else: the loop takes the clock back, and draws
+        const moved = await drawnIn(600);
+        if (!(moved >= 1)) bad.push('with the playhead moved elsewhere the preview drew ' + moved + ' frames, want 1 or more');
+        await tap('gradientoverlay');
+        const wave = await drawnIn(1000);
+        if (!(wave >= 2)) bad.push('with Gradient Overlay’s wave tapped beside Oil Paint the preview drew ' + wave + ' frames in a second, want 2 or more');
+      });
+    } finally {
+      FM._fxRestOff = false; FM.onionSkin = onion;
+      try { FM.fxBrowser.close(); } catch (e) {}
+      FM.scene = saved; ids.forEach(id => { try { FM.media.remove(id); } catch (e) {} });
+      try { FM.refreshAll(); } catch (e) {}
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+  // ── end 1392 (b) ──
+
   // ── S71f: what the review of Simple release 19 found ──
   /* Three read-only reviews of the release before it shipped (12 Dec): each test below holds one of their roots. The first four are the Full editor's:
      in M6r desk's three columns (#1289) the open effect's settings are live beside the effects browser, whose preview had the clock, whose exit
@@ -264568,7 +264714,7 @@
   /* #1389 (22). FAILS BEFORE: the version chip had no role, no tabindex and no key handler; only a tap started the update. ⚠️ ONLINE THE
      PRESS RELOADS THE PAGE (it wipes the worker and the caches and goes to a fresh address), so navigator.onLine is stubbed false and READ
      BACK before the press, and nothing is pressed if it does not read false: offline the update stops at its own No signal toast. */
-  test('1389 · Sam tabs to the version chip and presses Enter, offline: a button Tab stops on, named vN: update to the latest build; Enter starts the update a tap does (the chip reads … at once), which stops at No signal and puts its label back', { item: '1389', budgetMs: 30000 }, async function () {
+  test('1389 · Sam tabs to the version chip and presses Enter, offline: a button Tab stops on, named vN update to the latest build from its own words and a hidden line, with the number in no attribute; Enter starts the update a tap does (the chip reads … at once), which stops at No signal and puts its label back', { item: '1389', budgetMs: 30000 }, async function () {
     const B = await found1286(), E = editor1255, bad = [];
     let chip = null, stubbed = false;
     try {
@@ -264577,7 +264723,12 @@
         chip = Array.from(document.querySelectorAll('.ver, #ver-m')).filter(function (x) { return x.getClientRects().length && x.getBoundingClientRect().width > 0; })[0] || null;
         if (!chip) throw new Error('setup: no version chip on the screen');
         if (chip.getAttribute('role') !== 'button' || chip.tabIndex !== 0) { bad.push('the version chip is ' + (chip.getAttribute('role') ? 'a ' + chip.getAttribute('role') : 'no button') + ' with tabIndex ' + chip.tabIndex + ': Tab cannot stop on it as a button'); return; }
-        if (!/^v\d[\d.]*: update to the latest build$/.test(chip.getAttribute('aria-label') || '')) bad.push('the chip is named ' + E.q(chip.getAttribute('aria-label')));
+        /* its name is read from text, its own words and #ver-upd's, and no attribute holds the number (22 Dec: an aria-label holding it
+           changed with every release, and the Full-unchanged lock read each new number as a change to Full) */
+        const named = (chip.getAttribute('aria-labelledby') || '').split(/\s+/).filter(Boolean).map(function (id) { const n = document.getElementById(id); return n ? (n.textContent || '').trim() : '(no #' + id + ')'; }).join(' ');
+        if (chip.hasAttribute('aria-label') || !/^v\d[\d.]* update to the latest build$/.test(named)) bad.push('the chip is named ' + E.q(chip.getAttribute('aria-label') || named || '(nothing)'));
+        const held = Array.from(chip.attributes).filter(function (a) { return a.name !== 'style' && /\d+\.\d+/.test(a.value); }).map(function (a) { return a.name + ' ' + a.value; });
+        if (held.length) bad.push('the number is written into the chip’s ' + held.join(', '));
         const label = chip.textContent;
         Object.defineProperty(navigator, 'onLine', { configurable: true, get: function () { return false; } });
         stubbed = true;

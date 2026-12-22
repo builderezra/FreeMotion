@@ -36,7 +36,7 @@
      holds this value, so a new release plays it once even in a session that already saw the last one (a resumed app, the
      update chip), and a reload of the same build stays silent. It sits in <head> because the splash script runs before the
      version label (.ver) is parsed. A test pins it equal to that label: a release bumps BOTH. -->
-<meta name="fm-build" content="v18.90">
+<meta name="fm-build" content="v18.91">
 <!-- THE EFFECT PICTURES' MANIFEST, UNDER ITS OWN KEY (#1253 clause 5): the first ten hex of fx-pics/manifest.json's sha256 written
      as a thirteen-digit number, the ?v= js/fx-thumbs.js fetches it under when an effects menu first opens (nothing fetches it from
      here), and the key sw.js checks its bytes against. A number, like a buster's, so the release tools' bump mask takes a re-stamp
@@ -2174,7 +2174,7 @@
            where every app puts back, at the size of a real control rather than an icon, and the
            accessible name lives on aria-label so nothing is lost by dropping the text node. -->
       <button id="btn-back" class="icon-btn tb-back" title="Back to projects" aria-label="Back to projects"><svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-7.5 7.5 7.5 7.5"/></svg></button>
-      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" title="Tap to force-update to the very latest build">v18.90</span></div>
+      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" id="ver" title="Tap to force-update to the very latest build">v18.91</span></div>
       <div class="top-actions">
         <!-- Undo/Redo moved to the centred transport row ([the reference app] keeps them by the play button, not the top bar). -->
         <!-- Generate + Import (and Text/Captions/etc.) live in the inspector's ADD menu (shown when nothing
@@ -3107,7 +3107,7 @@
   <script src="js/blend-pictures.js?v=1"></script>   <!-- #1333: FM.blendPictures, the pictures and the words on the Mixing page under the new look -->
   <script src="js/gl-warp.js?v=5"></script>
   <script src="js/gl-color.js?v=6"></script>
-  <script src="js/compositor.js?v=279"></script>
+  <script src="js/compositor.js?v=280"></script>
   <script src="js/fx-registry.js?v=50"></script>
   <script src="js/filters.js?v=26"></script>
   <script src="js/fx-presets.js?v=16"></script>
@@ -3119,7 +3119,7 @@
   <script src="js/addmenu.js?v=99"></script>
   <script src="js/inspector.js?v=472"></script>
   <script src="js/simple-tools.js?v=28"></script>   <!-- Simple mode P2.2: FM.simpleTools, the tray row and the project tools (D10) — after inspector.js -->
-  <script src="js/fx-browser.js?v=122"></script>
+  <script src="js/fx-browser.js?v=123"></script>
   <script src="js/elements-browser.js?v=9"></script>
   <script src="js/color-wheel.js?v=54"></script>
   <script src="js/canvas-edit.js?v=139"></script>
@@ -3357,10 +3357,14 @@
         el.style.cursor = 'pointer';
         el.title = 'Tap to force-update to the very latest build';
         /* #1389 (22): Tab reaches it and Enter presses it, as a tap does, and its name says what that does. Space stays play / pause,
-           as on every button in the editor, so a stray Space never reloads the app */
-        var vNum = ((document.querySelector('.ver') || {}).textContent || '').match(/v[\d.]+/);
+           as on every button in the editor, so a stray Space never reloads the app.
+           Its name is READ FROM TEXT, its own words and the hidden #ver-upd's ("v18.91 update to the latest build"), and the number
+           is never written into an attribute (22 Dec): an aria-label holding it changed with every release, and the Full-unchanged
+           lock, which hides the number only where it is shown, read every new number as a change to Full and refused a Simple
+           release for it. The name still begins with what the chip shows, so a voice that says what it sees still finds it. */
         el.setAttribute('role', 'button'); el.tabIndex = 0;
-        el.setAttribute('aria-label', (vNum ? vNum[0] + ': ' : '') + 'update to the latest build');
+        if (el.id && document.getElementById('ver-upd')) el.setAttribute('aria-labelledby', el.id + ' ver-upd');
+        else el.setAttribute('aria-label', 'Update to the latest build');
         el.addEventListener('keydown', function (e) { if (e.key !== 'Enter') return; e.preventDefault(); e.stopPropagation(); if (!e.repeat) el.click(); });
         var busy = false;   // while it waits on the network or his answer, a second tap must not start a second run (or keep '…' as the label)
         el.addEventListener('click', function () {
@@ -3410,5 +3414,8 @@
       });
     });
   </script>
+<!-- #1389 (22): the second half of the version chips' name (aria-labelledby, index.html's load script): words that never change,
+     so no attribute holds the build's number -->
+<span id="ver-upd" hidden>update to the latest build</span>
 </body>
 </html>
