@@ -450,6 +450,13 @@ def renumbered_by(root, sha, fname, orig_line):
 
 
 def is_simple_commit(root, sha):
+    """Is `sha` a Simple release: it touches a Simple file, its POLISH-LOG line claims queue 980, or a line it ADDED to a
+    shared file matches a hook — read the way hook_lines reads a new line, a .js line by its code with the comments taken
+    out (code_lines on the file as that commit left it, so a line inside a /* comment is no code). Found 19 Dec, v18.88:
+    this read every added line whole, so the 19 Oct rule (a comment cannot make a release Simple's) held for a new release
+    but not for a past one. v18.87, an ordinary release, had added one comment to js/canvas-edit.js that names
+    js/editor-mode.js; it was read as a Simple release, every line it wrote in 41 shared files became Simple's, and the next
+    two lanes that fixed four of those lines (#1233, #1391) were refused."""
     if sha in _SIMPLE_SHA:
         return _SIMPLE_SHA[sha]
     ok = False
@@ -465,13 +472,25 @@ def is_simple_commit(root, sha):
         if not ok:
             shared = [n for n in names if SHARED.match(n) and n not in SIMPLE_FILES]
             if shared:
-                cur = None
+                cur, codes, b_ln, head = None, None, 0, False
                 for t in sh(['git', 'show', '--format=', '-U0', sha, '--'] + shared, root).splitlines():
-                    if t.startswith('+++ b/'):
-                        cur = t[6:]
-                    elif t.startswith('+') and not t.startswith('+++') and cur and hook_of(cur, t[1:]):
-                        ok = True
-                        break
+                    m = HUNK.match(t)
+                    if t.startswith('diff --'):   # a file's header: its '+++ ' line names it, its first @@ ends it
+                        cur, codes, b_ln, head = None, None, 0, True
+                    elif head and t.startswith('+++ '):
+                        cur = t[6:] if t.startswith('+++ b/') else None
+                        if cur and cur.endswith('.js'):
+                            codes = code_lines(sh(['git', 'show', '%s:%s' % (sha, cur)], root))
+                    elif m:
+                        head, b_ln = False, int(m.group(3))
+                    elif not head and t.startswith('+') and cur:
+                        ln, b_ln = b_ln, b_ln + 1
+                        code = None
+                        if cur.endswith('.js'):
+                            code = codes[ln - 1] if (codes and 0 < ln <= len(codes)) else strip_js(t[1:], False, keep_strings=True)[0]
+                        if hook_of(cur, t[1:], code):
+                            ok = True
+                            break
     _SIMPLE_SHA[sha] = ok
     return ok
 
@@ -1226,8 +1245,47 @@ def selftest():
     if other_queues('- v17.30 — queue 980 (partial), queue 980 again') != []:
         fails.append('queue 980 twice reads as another item')
     fails += selftest_repo()
+    fails += selftest_past_comments()
     fails += selftest_ship_order(os.path.abspath(os.path.join(os.path.dirname(__file__), 'ship.sh')))
     return fails, n_trig
+
+
+def selftest_past_comments():
+    """A comment cannot make a PAST release Simple's either (is_simple_commit, 19 Dec): on a scratch repo of its own, an
+    ordinary commit that names js/editor-mode.js only in a // comment, or on the second line of a /* comment, is not read as
+    a Simple release; the same name in code still is (CONTROL), and so is a Simple-mode marker, which is a comment by design."""
+    import tempfile, shutil
+    fails = []
+    d = tempfile.mkdtemp(prefix='fu-gate-past-')
+    env = dict(os.environ)
+    env.update(GIT_AUTHOR_NAME='fu', GIT_AUTHOR_EMAIL='fu@x', GIT_COMMITTER_NAME='fu', GIT_COMMITTER_EMAIL='fu@x')
+
+    def commit(text, msg):
+        with io.open(os.path.join(d, 'js', 'canvas-edit.js'), 'w', encoding='utf-8') as fh:
+            fh.write(text)
+        for a in (['add', '-A'], ['commit', '-q', '-m', msg]):
+            subprocess.run(['git'] + a, cwd=d, env=env, capture_output=True, text=True)
+        return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=d, env=env, capture_output=True, text=True).stdout.strip()
+    try:
+        subprocess.run(['git', 'init', '-q'], cwd=d, env=env, capture_output=True, text=True)
+        os.makedirs(os.path.join(d, 'js'))
+        commit('function f() {\n  return 1;\n}\n', 'v1')
+        cases = [
+            ('a // comment', False, 'function f() {\n  // The switch between the two editors asks (js/editor-mode.js COMMITS)\n  return 1;\n}\n'),
+            ('the second line of a /* comment', False, 'function f() {\n  /* the switch between the two editors\n     asks js/editor-mode.js */\n  return 1;\n}\n'),
+            ('code', True, "function f() {\n  return load('js/editor-mode.js');\n}\n"),
+            ('a Simple-mode marker', True, 'function f() {\n  // Simple mode: the box at its native size\n  return 2;\n}\n'),
+        ]
+        for what, want, text in cases:
+            sha = commit(text, what)
+            if not sha or is_simple_commit(d, sha) != want:
+                fails.append('provenance: a past commit that names a Simple file in %s is%s read as a Simple release' % (what, ' not' if want else ''))
+            commit('function f() {\n  return 1;\n}\n', 'back')
+    except Exception as e:
+        fails.append('the past-comments self-test could not run: %s' % e)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    return fails
 
 
 def selftest_ship_order(path):
