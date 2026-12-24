@@ -125,7 +125,7 @@ window.FM = window.FM || {};
     function settle(limit) {
       const cap = limit || 200;
       for (let i = 0; i < cap; i++) if (!pump(1)) return i;
-      throw new Error('LoopLink.settle: still producing messages after ' + cap + ' rounds — something is echoing');
+      throw new Error('LoopLink.settle: still producing messages after ' + cap + ' rounds: something is echoing');
     }
 
     return {

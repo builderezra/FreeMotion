@@ -247,8 +247,8 @@ window.FM = window.FM || {};
     var autoAspect = !(chips && chips.aspect), keepCanvas = autoAspect && FM.scene.layers.length > 0;
     var shape0 = (FM.aiTemplates && FM.aiTemplates.aspectOf) ? FM.aiTemplates.aspectOf(W0, H0) : (W0 + ':' + H0);
     var canvasNote = !autoAspect ? '' : keepCanvas
-      ? '\n\nCANVAS: ' + W0 + 'x' + H0 + ' (' + shape0 + '). The project already holds the user\'s own content, so this size is FIXED — build for it.'
-      : '\n\nCANVAS: the project is ' + W0 + 'x' + H0 + ' (' + shape0 + ') — keep that shape unless the request asks for another.';
+      ? '\n\nCANVAS: ' + W0 + 'x' + H0 + ' (' + shape0 + '). The project already holds the user\'s own content, so this size is FIXED: build for it.'
+      : '\n\nCANVAS: the project is ' + W0 + 'x' + H0 + ' (' + shape0 + '). Keep that shape unless the request asks for another.';
 
     function left() { return leftSince(home); }
     function aborted() { return state.abort || left(); }
@@ -265,7 +265,7 @@ window.FM = window.FM || {};
       } catch (e) { intent = deriveIntent(chips); }
       if (left()) throw { cancelled: true };   // queue 690: before the first write, not after it
       if (chips) { ['subject', 'style', 'pacing', 'aspect'].forEach(function (k) { if (chips[k]) intent[k] = chips[k]; }); if (chips.duration) intent.durationSec = parseFloat(chips.duration) || intent.durationSec; }
-      if (keepCanvas) { intent.aspect = shape0; intent.canvas = W0 + 'x' + H0 + ', fixed — the project already has the user\'s content'; }   // queue 690 (hunt d): every later stage reads INTENT
+      if (keepCanvas) { intent.aspect = shape0; intent.canvas = W0 + 'x' + H0 + ', fixed: the project already has the user\'s content'; }   // queue 690 (hunt d): every later stage reads INTENT
       FM.scene.project.aiIntent = intent;
       P.row('intent', 'Read your brief', 'done', null, 'Interpreter · Haiku');
       if (aborted()) throw { cancelled: true };

@@ -1767,6 +1767,18 @@ window.FM = window.FM || {};
    * offer (queue 95/125/202): the app knows the moment it is failing, and that is the only moment
    * asking him to measure is any use — a minute later he has moved on. Strictly additive, because
    * 244 call sites pass two arguments and none of them may change behaviour. */
+  /* #1233: neither store takes the project (js/storage.js saveAlarm): this stays over the picture until one does. A tap saves the project to a
+     file, the one way out that needs neither of them. */
+  FM.saveAlarm = function (on) {
+    const was = document.getElementById('save-alarm'), stage = document.getElementById('stage');
+    if (!on) { if (was) was.remove(); return; }
+    if (was || !stage) return;
+    const b = document.createElement('button');
+    b.id = 'save-alarm'; b.type = 'button'; b.textContent = 'Not being saved. Tap to save a file';
+    b.addEventListener('pointerdown', e => e.stopPropagation());   // a press on it is not a press on the picture
+    b.addEventListener('click', e => { e.stopPropagation(); if (FM.storage && FM.storage.exportProjectFile) FM.storage.exportProjectFile(null); });
+    stage.appendChild(b);
+  };
   FM.toast = function (msg, ms, onTap) {
     const t = document.getElementById('toast'); if (!t) return;
     const wasHidden = t.classList.contains('hidden'), now = performance.now();
@@ -3946,7 +3958,7 @@ window.FM = window.FM || {};
       // 2 lines at 390px and 3 at 320px; the console line below keeps the untruncated name.
       const shortNm = nm.length > 16 ? nm.slice(0, 15) + '…' : nm;
       if (FM.toast) FM.toast('No picture in “' + shortNm + '”: audio only', 6000);
-      try { console.warn('FreeMotion: “' + nm + '” reported 0×0 — this browser can read the file but not decode its video track, so the layer has sound and no picture.'); } catch (e) {}
+      try { console.warn('FreeMotion: “' + nm + '” reported 0×0: this browser can read the file but not decode its video track, so the layer has sound and no picture.'); } catch (e) {}
     }
     return layer;   // Simple mode P1: the layer that landed — handleFiles' {at} advances by it; every other caller ignores it
   }
@@ -8503,6 +8515,11 @@ window.FM = window.FM || {};
            The project stays loaded behind Home, marked OPEN, one tap away. */
         const firstLoad = window.FM_FIRST_LOAD !== false;
         if (firstLoad || !(restored && lastView === 'editor')) FM.home.open();
+        /* #1233: a reload inside a project that another window has open now: the card about it, over Home. At a first start
+           nothing is asked: he is on Home anyway, and the project's card asks when he taps it. */
+        const wanted = FM.storage.wanted ? FM.storage.wanted() : null;
+        if (wanted && !firstLoad && !restored && lastView === 'editor') FM.home._openProject(wanted);
+        if (FM.storage.sayLost) FM.storage.sayLost();
       }
       window.FM_LANDED = true;   // #1223: the splash holds its finished logo until here, so it never uncovers a half-booted page (index.html)
       /* ⚠️ WARN ABOUT THE PROJECT HE IS ACTUALLY IN (queue 487). `warnOversizeProject` had exactly one

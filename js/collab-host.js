@@ -286,7 +286,7 @@ window.FM = window.FM || {};
     const o = opts || {};
     const inv = o.invariants;
     if (!inv || typeof inv.layer !== 'function' || typeof inv.project !== 'function' || typeof inv.layers !== 'function') {
-      throw new Error('FM.collab.Host needs invariants {layer, project, layers} — without them the host would sequence documents no sanitizer ever saw');
+      throw new Error('FM.collab.Host needs invariants {layer, project, layers}: without them the host would sequence documents no sanitizer ever saw');
     }
     const now = o.now || function () { return Date.now(); };
     const rand = o.rand || Math.random;

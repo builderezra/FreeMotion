@@ -287,6 +287,8 @@ window.FM = window.FM || {};
     /* queue 915 clause 8: drafts are counted as what they are, not as projects he would go looking for */
     const nd = r.drafts || 0, np = r.count - nd;
     let msg = 'Backed up ' + np + (np === 1 ? ' project' : ' projects') + (nd ? ' and ' + nd + (nd === 1 ? ' draft' : ' drafts') : '') + ' (' + (mb >= 1 ? mb + ' MB' : 'under 1 MB') + ').';
+    const left = FM.storage._backupLeftOut(r);   // whole projects first: what he would miss most (#1233 review)
+    if (left) msg += ' ' + left;
     /* queue 915 phase A: a clip with NO footage stored is listed too (`missing`), and it is not "too big" —
        "Clip (0 MB) was too big" would be a second lie on top of the blank. Two sentences, each true. */
     const big = miss.filter(m => !m.missing), gone = miss.filter(m => m.missing);
@@ -302,8 +304,8 @@ window.FM = window.FM || {};
       const names = missingFonts.slice(0, 3).map(f => f.name + ' in ' + f.project).join(', ');
       msg += ' ' + missingFonts.length + (missingFonts.length === 1 ? ' custom font is' : ' custom fonts are') + ' not in this backup: ' + names + (missingFonts.length > 3 ? ' and more' : '') + '. Text may use a fallback after restore.';
     }
-    if (miss.length || missingFonts.length) msg += ' Everything else is in the file.';
-    if (FM.toast) FM.toast(msg, miss.length || missingFonts.length ? 12000 : 6000);
+    if (miss.length || missingFonts.length || left) msg += ' Everything else is in the file.';
+    if (FM.toast) FM.toast(msg, miss.length || missingFonts.length || left ? 12000 : 6000);
     return r;
   };
   /* A LABS ROW OPENS ITS CARD ON TOP OF SETTINGS, AND CLOSING THE CARD COMES BACK HERE (queue 933). Ezra: "every time I

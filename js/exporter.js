@@ -698,12 +698,12 @@ window.FM = window.FM || {};
         // route that this mixer has never handled. Only the second is worth saying out loud, and the
         // honest test for it is whether it has decodable media attached — and a photo's file is not (bughunt3 #7, above).
         const mm = FM.media.get(layer.id);
-        if (couldSound(mm)) dropped.push(nameOf(layer) + ' (type "' + layer.type + '" — the mixer only takes "video" layers)');
+        if (couldSound(mm)) dropped.push(nameOf(layer) + ' (type "' + layer.type + '": the mixer only takes "video" layers)');
         continue;
       }
       const m = FM.media.get(layer.id);
       if (!m || !m.file) {
-        if (m) dropped.push(nameOf(layer) + ' (no file on its media record — a bundled or URL-backed clip?)');
+        if (m) dropped.push(nameOf(layer) + ' (no file on its media record: a bundled or URL-backed clip?)');
         else dropped.push(nameOf(layer) + ' (no media record at all)');
         continue;
       }
@@ -1000,11 +1000,11 @@ window.FM = window.FM || {};
       FM._lastMixGain = lim.low;     // the deepest the gain went, at the loudest overlap — not a whole-file figure any more
       peak = lim.peak;
       FM._lastMixPeak = peak;
-      console.info('[export] the mix summed to ' + FM._lastMixRawPeak.toFixed(2) + ' — held down by up to ' +
+      console.info('[export] the mix summed to ' + FM._lastMixRawPeak.toFixed(2) + ', held down by up to ' +
                    (-20 * Math.log10(lim.low)).toFixed(1) + ' dB where it overlapped, so it does not clip through AAC; the rest is untouched');
     }
     if (peak <= 0.0001) {
-      console.warn('[export] the mix rendered but is pure silence — every contributing clip is muted or at zero volume');
+      console.warn('[export] the mix rendered but is pure silence: every contributing clip is muted or at zero volume');
       FM._audioTrackDropped = 'mix-silent';
       exportSay('Exporting with NO SOUND: every audio clip is muted or at zero volume', 'mix-silent');
       if (FM.toast) FM.toast('Exporting with NO SOUND: every audio clip is muted or at zero volume', 5600);
@@ -1348,7 +1348,7 @@ window.FM = window.FM || {};
     } finally { shutCodec(enc); }   // #1011
     if (skip) {
       let kept = null;
-      try { kept = dropPriming(got, skip, total, sampleRate); } catch (e) { console.warn('[export] could not cut the AAC warm-up out — the sound stays as the encoder made it', e); kept = null; }
+      try { kept = dropPriming(got, skip, total, sampleRate); } catch (e) { console.warn('[export] could not cut the AAC warm-up out: the sound stays as the encoder made it', e); kept = null; }
       (kept || got).forEach(g => push(g.chunk, g.meta));
     }
   }
@@ -1532,7 +1532,7 @@ window.FM = window.FM || {};
         if (moved()) quietSince = Date.now();
         else if (Date.now() - quietSince >= MEDIA_BACK_STALL_MS) {
           if (run) _mediaBackGaveUp = run;
-          console.warn('[export] no clip came back from the device in ' + (MEDIA_BACK_STALL_MS / 1000) + ' s — exporting with the clips that are here');
+          console.warn('[export] no clip came back from the device in ' + (MEDIA_BACK_STALL_MS / 1000) + ' s: exporting with the clips that are here');
           return;
         }
       }
@@ -2172,7 +2172,7 @@ window.FM = window.FM || {};
        * an unreproducible report and a one-line answer. */
       try { mix = await buildAudioMix(scene, start, end, s => opts.onProgress && opts.onProgress(0, s, true)); }
       catch (e) {
-        console.warn('[export] the soundtrack could not be built — exporting video only', e);
+        console.warn('[export] the soundtrack could not be built: exporting video only', e);
         FM._audioTrackDropped = 'mix-failed';
         exportSay('Exporting WITHOUT SOUND: the soundtrack could not be built', 'mix-failed');
         if (FM.toast) FM.toast('Exporting WITHOUT SOUND: the soundtrack could not be built', 6000);
@@ -2203,7 +2203,7 @@ window.FM = window.FM || {};
          * sound in one and without it in another, on the same machine, with no setting changed. That is
          * why this has been so hard to pin down from a description. */
         if (!audioOK) {
-          console.warn('AAC audio encoding unavailable in this browser — exporting video only');
+          console.warn('AAC audio encoding unavailable in this browser: exporting video only');
           FM._audioTrackDropped = 'aac-unavailable';
           exportSay('Exporting WITHOUT SOUND: this browser cannot encode AAC', 'aac-unavailable');
           if (FM.toast) FM.toast('Exporting WITHOUT SOUND: this browser cannot encode AAC', 6000);
@@ -2238,7 +2238,7 @@ window.FM = window.FM || {};
           await encodeAudio((chunk, meta) => audioChunks.push({ chunk: chunk, meta: meta }), mix);
         } catch (e) {
           if (e && e.message === 'CANCELLED') throw e;   // #860 (5b): a Cancel inside the encode is a cancel, not a failed soundtrack
-          console.warn('[export] the soundtrack failed to encode — exporting video only', e);
+          console.warn('[export] the soundtrack failed to encode: exporting video only', e);
           FM._audioTrackDropped = 'encode-failed';
           // v14.35: toast-only until now, so on a phone this one was painted under the overlay and
           // never seen — the very failure #215 is about, on one of the six paths that can cause it.
@@ -2253,7 +2253,7 @@ window.FM = window.FM || {};
            a throw: no track is declared at all. Whether his iPhone's encoder ever does this is unproven; the count below is how
            the next paste will say. */
         if (mix && audioChunks && !audioChunks.length) {
-          console.warn('[export] the audio encoder produced no chunks at all — exporting video only');
+          console.warn('[export] the audio encoder produced no chunks at all: exporting video only');
           FM._audioTrackDropped = 'encode-empty';
           exportSay('Exporting WITHOUT SOUND: the soundtrack came out empty', 'encode-empty');
           if (FM.toast) FM.toast('Exporting WITHOUT SOUND: the soundtrack came out empty', 6000);
@@ -2326,7 +2326,7 @@ window.FM = window.FM || {};
         try {
           replayed = await XR.replayInto(muxer, saved);
         } catch (e) {
-          console.warn('resume replay failed — discarding the saved render', e);
+          console.warn('resume replay failed: discarding the saved render', e);
           try { await XR.clear(); } catch (e2) {}
           throw e;
         }
@@ -2548,7 +2548,7 @@ window.FM = window.FM || {};
                so there has never been a way to know whether it has ever run on his phone, which is the
                one fact four releases of work cannot establish from here. It is written down now, and
                `no` is as much of an answer as a percentage. */
-            'resumed    ' + (resumedPct > 0 ? 'YES — picked up at ' + resumedPct + '% from ' + resumedParts + ' saved part' + (resumedParts === 1 ? '' : 's') : 'no (rendered start to finish)'),
+            'resumed    ' + (resumedPct > 0 ? 'YES, picked up at ' + resumedPct + '% from ' + resumedParts + ' saved part' + (resumedParts === 1 ? '' : 's') : 'no (rendered start to finish)'),
             /* AND WHETHER THE SAFETY NET WAS EVEN UP. XR.createRecorder gives up silently on a quota
                error or a torn write (js/export-resume.js sets `dead = true` in two places and says
                nothing), and `recorder.recording` was exposed for this and never read by anyone. A
@@ -2563,10 +2563,10 @@ window.FM = window.FM || {};
                Read at this point on purpose: settle() (line ~1039) only flushes, and stop() — which
                sets dead deliberately — does not run until the finally at ~1148. So `dead` here means
                something genuinely failed. */
-            'protected  ' + (!recorder ? 'NO — crash-resume is not available in this browser'
+            'protected  ' + (!recorder ? 'NO, crash-resume is not available in this browser'
                             : recorder.recording ? 'yes, the whole way'
                             : recorder.capped ? 'up to the 512MB cap, then stopped saving on purpose (the render itself was never at risk)'
-                            : 'NO — protection stopped part-way: the store refused a write (out of space, or private browsing)'),
+                            : 'NO, protection stopped part-way: the store refused a write (out of space, or private browsing)'),
             'device     ' + (navigator.userAgent || '').slice(0, 120),
           ].join('\n');
           localStorage.setItem('fm.lastExportReport', rep);

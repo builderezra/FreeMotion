@@ -26,6 +26,9 @@
 # ⚠️ AND AN OLDER BUILD DROPS EVERY EFFECT IT DOES NOT HAVE (#1338): opening a project there removes it, and the project is
 # saved without it. Which effects those are is read from both releases' own js/ (tools/fx-ids.py), and said BEFORE it asks.
 # A build with #1357 in it keeps them instead (they wait in the project until a build that has them opens it), and then that is said.
+# ⚠️ AND A BUILD WITHOUT THE SPARE COPY CANNOT OPEN WHAT ONLY THE COPY HAS (#1233). When storage is full, a save is kept whole in a
+# second database, and that copy is what opens. A build without it opens such a project as it was when storage filled, and its
+# first start can delete for good the clips added since. Said before the question and in --check, and published only when typed back.
 #
 # ⚠️ IT NEVER REWRITES HISTORY. It makes a NEW commit that restores the old files, so the record of what
 # happened stays intact and there is no force-push. Roll back the rollback the same way if need be.
@@ -91,6 +94,28 @@ if [ "$PREDATES" = 1 ]; then
   echo
 elif [ "${2:-}" = "--check" ]; then
   echo "✅ $WHO can read clips reused from Add → Media (v$READER_V or later)."
+fi
+# ── A BUILD WITHOUT THE SPARE COPY CANNOT OPEN WHAT ONLY THE COPY HAS (#1233) ─────────────────────────
+# When the small store is full, a save it refuses is kept whole in a second database (freemotion-spare), and that copy is what
+# opens. A build without it reads only the small store: such a project opens there as it was when storage filled, everything
+# since missing, and at its first start its sweep deletes for good the clips only the copy names (the library's own list was
+# refused by the same full store). Back on a build with copies, the copy opens again with those clips blank. Decided by CONTENT,
+# like #1338 below: the target's own scripts, all of js/ (a refactor may move the database's name out of storage.js), and only
+# when today's have the copy (a rollback from a build without one changes nothing there). Said before the question, and such a
+# target is published only when typed back, like the one above.
+NOSPARE=0
+if git grep -q freemotion-spare HEAD -- js/ 2>/dev/null && ! git grep -q freemotion-spare "$HASH" -- js/ 2>/dev/null; then NOSPARE=1; fi
+if [ "$NOSPARE" = 1 ]; then
+  echo
+  echo "⚠️  WARNING — $WHO KEEPS NO SPARE COPIES (#1233), SO WORK KEPT ONLY IN ONE IS NOT THERE."
+  echo "   When storage is full, today's build keeps each save in a spare copy, and that copy is what opens. On $WHO:"
+  echo "   · a project whose newest work is only in its spare copy opens as it was when storage filled: everything since is missing;"
+  echo "   · the first time it opens, it can delete FOR GOOD the clips added since then, and they stay blank after you roll forward;"
+  echo "   · backups and project files made there have only that older version."
+  echo "   Unless storage was never full on any of your devices, pick a build that has the spare copy."
+  echo
+elif [ "${2:-}" = "--check" ]; then
+  echo "✅ $WHO keeps spare copies (#1233), or there are none to lose."
 fi
 # ── AN OLDER BUILD DROPS THE EFFECTS IT DOES NOT HAVE (#1338) ───────────────────────────────────────
 # Opening a project, a build removes every effect whose type its registry does not know (js/storage.js sanitizeEffects), and
@@ -166,14 +191,19 @@ fi
 # A "y" is what every SAFE rollback takes too, so the same keystroke must not say yes to both — typed by
 # reflex, it would be the one that costs him clips for good. Typing the version back is one line, and
 # nothing types it by reflex. -y cannot say it either: this is never published from a script, only by him.
+# (#1233: a build without the spare copy, too.)
 CONFIRMED=0
-if [ "$PREDATES" = 1 ]; then
+if [ "$PREDATES" = 1 ] || [ "$NOSPARE" = 1 ]; then
+  _WHY=""; [ "$PREDATES" = 1 ] && _WHY="is older than v$READER_V"
+  [ "$NOSPARE" = 1 ] && _WHY="${_WHY:+$_WHY and }keeps no spare copies"
+  _LOSS=""; [ "$PREDATES" = 1 ] && _LOSS="reused clips"
+  [ "$NOSPARE" = 1 ] && _LOSS="${_LOSS:+$_LOSS and }clips added since storage filled"
   if [ ! -t 0 ]; then
-    echo "❌ $WHO is older than v$READER_V, and that is never published from a script — not even with -y."
+    echo "❌ $WHO $_WHY, and that is never published from a script — not even with -y."
     echo "   If you really mean it, run it yourself in a terminal: it will ask you to type the version back."
     exit 1
   fi
-  printf '   this will PUBLISH %s to https://builderezra.github.io/FreeMotion/ — reused clips can be LOST FOR GOOD there.\n' "$WHO"
+  printf '   this will PUBLISH %s to https://builderezra.github.io/FreeMotion/ — %s can be LOST FOR GOOD there.\n' "$WHO" "$_LOSS"
   printf '   to go ahead anyway, type %s and press enter (anything else stops): ' "$WANT"
   read -r ANS
   if [ "$ANS" = "$WANT" ] || { [ -n "$target_label" ] && { [ "$ANS" = "v$target_label" ] || [ "$ANS" = "$target_label" ]; }; }; then

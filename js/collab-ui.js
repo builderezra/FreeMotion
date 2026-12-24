@@ -4793,8 +4793,10 @@ window.FM = window.FM || {};
     /* #967: the clock ran out, not the other person — it said "They did not answer", which blamed them. */
     if (why === 'timeout' || why === 'expired') return 'Your swap code timed out. Ask them for a fresh one.';
     if (why === 'closed') return 'The connection dropped while you were waiting. Ask for a fresh swap code and try again.';
+    if (why === 'here-busy') return HERE_BUSY + ' Close it there or wait a moment, then swap codes again.';   // #1233: the code was fine
     return 'Could not join. Ask for a fresh swap code.';
   }
+  const HERE_BUSY = 'A project on this device is open in another FreeMotion window, or is still being saved.';
 
   /* §22's sentences for the relay path, one per refusal, each naming the person where it can. The
      connection-code path keeps `joinError` above: its words are about a code the two people swapped. */
@@ -4820,10 +4822,12 @@ window.FM = window.FM || {};
     if (why === 'same-device') return 'You already have this project on this device.';
     if (why === 'no-room') return 'Not enough room on this device. Delete a project and try again.';
     if (why === 'timeout') return (who || 'They') + ' didn’t answer. Try again.';
+    if (why === 'here-busy') return HERE_BUSY + ' Close it there or wait a moment, then tap Join again.';   // #1233
     return 'Could not join. Try again.';
   }
 
   U._relayError = relayError;         // suite seam: §22's sentences, read without two minutes of retries
+  U._joinError = joinError;           // …and the swap code's
 
   /* ═══ 4. THE KNOCK CARD (§19.3) ═══════════════════════════════════════════════════════════════
    * Requests queue one at a time, and one that is never answered declines itself after two minutes —

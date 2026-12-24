@@ -15598,8 +15598,8 @@
     // Driving a real switch from the suite would mean stubbing localStorage and FM.storage.load in
     // the live app page, and this app holds the only copy of the user's work.
     if (typeof FM.releaseProjectMedia !== 'function') throw new Error('FM.releaseProjectMedia is missing');
-    const src = String(FM.projects.open);
-    if (!/releaseProjectMedia/.test(src)) throw new Error('FM.projects.open no longer calls FM.releaseProjectMedia — the outgoing project\'s filmstrip + frame-cache bitmaps are being orphaned on every switch');
+    const src = String(FM.projects.open) + '\n' + String(FM.projects._open || '');   // #1233: open() waits its turn and _open() does the work: both are read
+    if (!/FM\.releaseProjectMedia\(/.test(src)) throw new Error('FM.projects.open no longer calls FM.releaseProjectMedia — the outgoing project\'s filmstrip + frame-cache bitmaps are being orphaned on every switch');
     if (/FM\.media\.remove/.test(src)) throw new Error('FM.projects.open drops media registry entries directly again — release must happen BEFORE the entry goes, and that ordering lives in FM.releaseProjectMedia');
   });
 
@@ -56932,6 +56932,7 @@
     if (!FM.scene.layers.length) FM.scene.layers.push(FM.makeLayer('shape', { shape: 'rect', x: 40, y: 40, shapeW: 30, shapeH: 30, fill: '#4080c0', start: 0, duration: 4 }));
     try {
       FM.scene.project.width = 3000; FM.scene.project.height = 1000;   // width-bound: the canvas cannot change with the band
+      if (FM.resizeCanvas) FM.resizeCanvas();   // as every change of a project's size does: the canvas kept the last project's box until the drag, unless something else had measured it since
       FM.timeline.rebuild(); FM.selectLayer(FM.scene.layers[0].id); FM.refreshAll(); await sleep(250);
       FM.fxBrowser.open(FM.scene.layers[0]); await sleep(260);
       const fxb = document.getElementById('fx-browser');
@@ -56955,6 +56956,7 @@
     } finally {
       try { if (FM.fxBrowser.isOpen()) FM.fxBrowser.close(); } catch (e) {}
       FM.scene.project.width = pw; FM.scene.project.height = ph;
+      if (FM.resizeCanvas) FM.resizeCanvas();
       if (savedTlH) rootEl.style.setProperty('--tl-h', savedTlH); else rootEl.style.removeProperty('--tl-h');
       try { if (savedStore === null) localStorage.removeItem('fm_tl_h'); else localStorage.setItem('fm_tl_h', savedStore); } catch (e) {}
       FM.scene.layers.length = 0; savedLayers.forEach(l => FM.scene.layers.push(l));
@@ -58467,7 +58469,7 @@
        on Home shows as open, and anything added there is saved back over that element when you leave. The
        three sibling paths that pick a landing project have always filtered them out; this one did not. */
     if (!FM.projects || !FM.projects.list) return;
-    const src = FM.projects.remove.toString().replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const src = (FM.projects._remove || FM.projects.remove).toString()   /* #1233: remove() asks whether another window has it open, _remove() deletes */.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
     /* bughunt8 #2b: the open-project check reads this tab's id (tabId()) since v17.90, the shared pointer (curId()) before it. */
     const marks = ['tabId()', 'curId()'].map(function (m) { return src.indexOf(m); }).filter(function (x) { return x >= 0; });
     const i = marks.length ? Math.min.apply(null, marks) : -1;
@@ -71063,7 +71065,12 @@
      * the suite is injected, while #splash is still covering the app — a hit-test through it sees the splash,
      * and the #429 test failed three times for exactly that. The full suite never noticed because the tests
      * ahead of any probe outlast the intro. Waited out here, once, for every run: up to 6s, usually none. */
-    for (var _w = 0; _w < 60 && document.getElementById('splash'); _w++) await new Promise(function (r) { setTimeout(r, 100); });
+    /* …AND THE START IS DONE, WITH THE PROJECT IT OPENED STORED (#1233). A start now takes the project's seat and looks for its newest text first, so it can still be
+     * on its way here. And run.html's seeded project is only a card at first: its document came with the save the boot asks for, 600 ms in, which finds nothing open
+     * when the start takes longer than that. A test run alone that reads the stored project then had none ("1000 setup: no stored project", 921 S0's duplicateFrom).
+     * A project made in the app has its document from the moment it is made. */
+    for (var _w = 0; _w < 60 && (document.getElementById('splash') || !window.FM_LANDED); _w++) await new Promise(function (r) { setTimeout(r, 100); });
+    try { FM.storage.flushSync(); } catch (e) {}
     /* `?only=<substring>` runs the matching tests alone (2 Sep). Diagnosing one test under a hand-applied
      * mutation cost a five-minute suite per attempt before this existed. The summary is stamped FILTERED so
      * neither ship.sh nor mutate.sh — which never pass a filter — could ever read a partial run as green. */
@@ -101897,8 +101904,11 @@
   test('898: a template being edited stays ticked on the Templates tab, so Select all and Delete include it', { item: '898', budgetMs: 20000 }, async function () {
     if (!FM.home || !FM.home._selectionState || !FM.home._setSelection || !FM.home._render) throw new Error('Home exposes no way to see what is ticked against what is on screen, so this cannot be measured');
     if (!FM.templates || !FM.projects) throw new Error('FM.templates / FM.projects are not reachable');
-    var st0 = FM.home._selectionState(), tl0 = FM.templates.list, pl0 = FM.projects.list;
+    var st0 = FM.home._selectionState(), tl0 = FM.templates.list, pl0 = FM.projects.list, si0 = FM.projects.saveIndex;
     try {
+      /* The made-up draft is for Home’s eyes only: an autosave that falls into these 440 ms writes the list as it reads it then, and the draft stood
+         in the kept list for the rest of the run (v18.93’s first full run: the backup’s own test met it as a project that is not in the backup). */
+      FM.projects.saveIndex = function (arr) { return si0.call(FM.projects, (arr || []).filter(function (p) { return p.id !== 'q898-draft'; })); };
       var TPL = { id: 'q898-tpl', name: 'Q898 template', width: 1080, height: 1920, duration: 5 };
       var DRAFT = { id: 'q898-draft', name: 'Q898 draft', templateDraft: 'q898-tpl' };
       FM.templates.list = function () { return [TPL]; };
@@ -101923,9 +101933,10 @@
       if (again.selected.indexOf('q898-not-on-screen') >= 0) throw new Error('an id that is not on screen survived the render — the fix stopped pruning instead of moving it, and Delete would take items nobody can see');
       if (again.selected.indexOf('q898-draft') < 0) throw new Error('the draft was un-ticked on the second render');
     } finally {
-      FM.templates.list = tl0; FM.projects.list = pl0;
+      FM.templates.list = tl0; FM.projects.list = pl0; FM.projects.saveIndex = si0;
       try { FM.home._setSelection(st0.selected); } catch (e) {}
     }
+    if (FM.projects.list().some(function (p) { return p.id === 'q898-draft'; })) throw new Error('setup: this test left its made-up draft in the kept list of projects');
   });
 
 
@@ -105733,6 +105744,7 @@
         if (k === fullKey) { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; }
         return realSet.call(this, k, v);
       };
+      FM.storage._spare.refuse(true);   // #1233: the phone has no room for a spare copy either, or nothing would be lost by leaving
       Storage.prototype.setItem = full;
       if (localStorage.setItem !== full) localStorage.setItem = full;
       if (localStorage.setItem !== full) throw new Error('setup: could not put a full store in front of localStorage.setItem, so nothing below means anything');
@@ -105825,7 +105837,7 @@
     } finally {
       // a question this test opened and did not answer (it stopped part-way) is answered Stay, never left up over the next test
       try { const q = document.getElementById('fm-ask'); if (q && !q.classList.contains('hidden')) { const c = q.querySelector('.fm-ask-cancel'); if (c) c.click(); await sleep(150); } } catch (e) {}
-      Storage.prototype.setItem = realSet; FM.ask = realAsk;
+      FM.storage._spare.refuse(false); Storage.prototype.setItem = realSet; FM.ask = realAsk;
       if (localStorage.setItem !== instSet) localStorage.setItem = instSet;
       await hfCleanup(made, orig, wasOpen);
     }
@@ -115244,7 +115256,8 @@
       await R.bootSrc(tag + 'b', at(tag + 'b', false), 900, 760);
       await R.sleep(2000);
       const nb = await names(tag + 'b');
-      if (nb.indexOf('Before') < 0) throw new Error('setup: the second window did not open his project (' + hd5Say(nb) + ')');
+      /* #1233 CHANGED THIS LINE: it asked that the second window opened his project too. One window has a project open at a time now: the second one stays on Home. */
+      if (nb.length) throw new Error('the second window opened the project that the first one has open (' + hd5Say(nb) + ')');
       R.drop(tag + 'b');
       await R.sleep(600);
       /* back in the first window he carries on */
@@ -118361,6 +118374,7 @@
       if (!FM.storage.flushSync()) throw new Error('setup: the project could not be saved before the store filled');
       const key = 'fm.proj.' + pid;
       /* the phone fills: the project's document is refused from here on, as a full store refuses it */
+      FM.storage._spare.refuse(true);   // #1233: …and has no room for a spare copy either, or nothing would be lost by the reload
       Storage.prototype.setItem = function (k, v) { if (k === key) throw new DOMException('refused by the HUNT-d test', 'QuotaExceededError'); return realSet.call(this, k, v); };
       T.transform.x += 60; T.name = 'HUNT-d title card, moved after the store filled';
       FM.refreshAll(); FM.history.commit();
@@ -118390,7 +118404,7 @@
       await hcUntil('Update anyway to go on to the update', () => calls.length, 8000);
       if (asked < 2) throw new Error('the second tap went on to the update without asking again');
     } finally {
-      Storage.prototype.setItem = realSet; FM.ask = realAsk;
+      FM.storage._spare.refuse(false); Storage.prototype.setItem = realSet; FM.ask = realAsk;
       if (swc) { try { delete swc.getRegistrations; } catch (e) {} }
       lab.textContent = label0;
       try { FM.storage.flushSync(); await FM.storage.save(); } catch (e) {}
@@ -199477,9 +199491,20 @@
       }; } };
       return tx;
     } };
+    /* #1233: the copies kept for want of room lie in a database of their own, and a start reads it before it clears anything. An empty one here. */
+    const spares = new Map(), spareDb = { close: function () {}, transaction: function () {
+      let left = 0, ran = false;
+      const done = function () { if (!left && ran && tx.oncomplete) { const f = tx.oncomplete; tx.oncomplete = null; f(); } };
+      const ask = function (value) { left++; const r = request(value); queueMicrotask(function () { queueMicrotask(function () { left--; done(); }); }); return r; };
+      const tx = { abort: function () { if (tx.onabort) tx.onabort(); }, objectStore: function () { return {
+        get: function (k) { return ask(spares.get(k)); }, put: function (v, k) { spares.set(k, v); return ask(k); }, delete: function (k) { spares.delete(k); return ask(); }, openCursor: function () { return ask(null); }
+      }; } };
+      queueMicrotask(function () { ran = true; done(); });
+      return tx;
+    } };
     function within(p, name) { return hcWithin(p, 5000, name); }
     try {
-      stub(indexedDB, 'open', function () { calls.dbOpen++; return request(db); });
+      stub(indexedDB, 'open', function (name) { if (name === 'freemotion-spare') return request(spareDb); calls.dbOpen++; return request(db); });
       stub(FM, 'scene', scene([]));
       stub(FM, 'time', 0); stub(FM, 'playing', false); stub(FM, '_mediaBusy', 0);
       stub(FM, 'collab', null); stub(FM, 'groupContext', null); stub(FM, 'clipboard', []);
@@ -199744,9 +199769,11 @@
         if (localStorage.getItem('fm.proj.' + broken) !== raw) throw new Error('the unreadable project’s own bytes changed');
         if (!s.messages.some(function (m) { return /could not be read/i.test(m); })) throw new Error('with the copy refused nothing says the project could not be read');
         if (told().length) throw new Error('the refused copy says autosave stopped, which it did not: ' + told()[0]);
-        refuse = 'fm.proj.' + good; FM.scene.project.name = 'Work the disk refuses'; FM.storage.flushSync();
+        // #1233: a save the small store refuses goes to the spare copy, and nothing is said of it. Refused there as well, and again at the next save, it is
+        refuse = 'fm.proj.' + good; FM.scene.project.name = 'Work the disk refuses'; FM.storage._spare.refuse(true);
+        for (let i = 0; i < 2; i++) { FM.storage.flushSync(); await s.within(FM.storage._spare.settled(), '1005 a save refused by both stores'); }
         if (told().length !== 1) throw new Error('CONTROL: a save the disk refused is said ' + told().length + ' times, not once');
-      } finally { refuse = ''; }
+      } finally { refuse = ''; FM.storage._spare.refuse(false); }
     }), 20000, '1005 the refused copy and cleanup');
   });
 
@@ -227989,10 +228016,18 @@
    * no word on any sample layer, ending on his LG5 tile beside FreeMotion in Newsreader (Free upright, Motion italic, as the HP2 board
    * set it), on Home's dark ground #121110 and in no colour of the old look. With the look off it is take 13 (take 28 on a window
    * wider than tall), ending on his tile beside the name in the system font.
+   * #1398 (22 Dec), his words: "the intro animation is great and i would leave it but the problem is that it has tells of claude making
+   * it", then "it starts with the final product then breaks it down into the layers then puts the layers in order to make the logo ...
+   * the old one was peak it just needed tweeking to not feel aii", and of six drawn versions "the 4 one is good but it has the dogs head
+   * show up twice in the three bars, change that and polish it". So the movement, the clock to the landing and the end frame stay, and the
+   * layers are a real video's: his photo of the dog at sunset, the light over it, the name as its title, and the dog cut out in front; the
+   * dog is in one of the three bars only. 2.74 s. The name is no longer typed: it is the outlines of the look's own font file, so the
+   * launch waits for no web font and the name can never show in a fallback; it stands exactly where the page would lay the typed name out
+   * (typed and ink, below, hold it against the face itself).
    * The boots run the shipped splash block in a frame (boot1180) with data-ui on the root element, as the new-look script in the head
    * leaves it before the body is read; the rest read window.FM_TAKE and window.FM_TAKE_LOOK in the runner. */
   const intro1255 = {
-    END: 2.7, HOLD: 0.7, GROUND: 'rgb(18, 17, 16)', INK: 'rgb(245, 240, 232)', PAPER: 'rgb(243, 238, 229)',
+    END: 2.74, HOLD: 0.7, GROUND: 'rgb(18, 17, 16)', INK: 'rgb(245, 240, 232)', PAPER: 'rgb(243, 238, 229)',
     /* the end frame in the stage's own px, the boards' numbers: the tile's side and top, the name's top and height (its size: the
        traced wordmark's box, 650 x 96, sets it) and the gap between them. I2 (the SPLASH board: the tile 0.46 of the width or 0.215
        of the height, the name's box 0.94 of the tile wide, 0.2 of the tile under it, the three centred on 0.47 of the height): at
@@ -228011,16 +228046,25 @@
     who: function (look) { return look === 'light' ? 'Light' : look ? 'Dark' : 'the look off'; },
     /* an element's box in its stage's px, to 0.01 */
     box: function (el, st) { const r = el.getBoundingClientRect(), s = st.getBoundingClientRect(); return [r.left - s.left, r.top - s.top, r.width, r.height].map(function (v) { return Math.round(v * 100) / 100; }); },
-    /* the name's letters as the page lays them out (a Range round them), in its stage's px, to 0.01: not its box, which a name can run past */
-    textBox: function (el, st) { const r = el.ownerDocument.createRange(); r.selectNodeContents(el); const b = r.getBoundingClientRect(), s = st.getBoundingClientRect(); return [b.left - s.left, b.top - s.top, b.width, b.height].map(function (v) { return Math.round(v * 100) / 100; }); },
+    /* the name on stage ST, a drawing since #1398: the outlines of the face's letters, a thousand units to the em, the pen and the
+       baseline at 0, in a box let out to whole pixels. Read back through its viewBox, in the stage's px, to 0.01: [where the pen starts,
+       the baseline, how wide the letters run (the take's own width for that outline; intro (5) holds it against the face), the size
+       they are drawn at]; null when it is no such drawing */
+    lettering: function (el, st) {
+      const v = el.viewBox && el.viewBox.baseVal, p = el.querySelector('path'), N = (st.ownerDocument.defaultView.FM_TAKE_LOOK || {}).NAME || {};
+      const set = p && Object.keys(N).map(function (k) { return N[k]; }).filter(function (n) { return n.d === p.getAttribute('d'); })[0];
+      if (!v || !(v.width > 0) || !set) return null;
+      const r = el.getBoundingClientRect(), s = st.getBoundingClientRect(), u = r.width / v.width;
+      return [r.left - s.left - v.x * u, r.top - s.top - v.y * u, set.w * u, 1000 * u].map(function (n) { return Math.round(n * 100) / 100; });
+    },
     /* THE END FRAME AS ONE BLOCK on stage ST: the tile's box and the name's letters, from the leftmost to the rightmost, the room each
        side of it, and how far its middle is off the stage's (off, px) */
     block: function (st) {
       const tile = st.querySelector('[data-take="tile"]'), name = st.querySelector('[data-take="wordmark"]');
-      if (!tile || !name) return null;
-      const tb = intro1255.box(tile, st), tx = intro1255.textBox(name, st), W = st.getBoundingClientRect().width;
-      const l = Math.min(tb[0], tx[0]), r = Math.max(tb[0] + tb[2], tx[0] + tx[2]);
-      return { tb: tb, tx: tx, W: W, left: Math.round(l * 100) / 100, right: Math.round((W - r) * 100) / 100, off: Math.round(((l + r) / 2 - W / 2) * 100) / 100 };
+      const tb = tile && intro1255.box(tile, st), nm = name && intro1255.lettering(name, st);
+      if (!tb || !nm) return null;
+      const W = st.getBoundingClientRect().width, l = Math.min(tb[0], nm[0]), r = Math.max(tb[0] + tb[2], nm[0] + nm[2]);
+      return { tb: tb, nm: nm, W: W, left: Math.round(l * 100) / 100, right: Math.round((W - r) * 100) / 100, off: Math.round(((l + r) / 2 - W / 2) * 100) / 100 };
     },
     /* the block centred within 1 px, in words for BAD */
     centred: function (st, say, bad) {
@@ -228032,16 +228076,25 @@
     /* the animations whose target is on the stage */
     anims: function (d, st) { return d.getAnimations().filter(function (a) { return a.effect && a.effect.target && st.contains(a.effect.target); }); },
     /* the look's end frame as it stands on stage ST of window W, against the board's numbers B and the master logo M; what is wrong
-       goes in BAD, each starting with SAY. The name is typed: FreeMotion, Free upright and Motion italic, in Newsreader 500 at
-       -0.02em in the look's ink (his words, 30 Nov: "the old logo still in there with the old text in the old font"). */
+       goes in BAD, each starting with SAY. The name is the outlines of FreeMotion in the look's face, cut for the size it is shown at
+       (the take's own NAME; intro (5) holds them against the face), in the look's ink, on the baseline the page would set it on: its
+       size is 1.5 times the wordmark's box, and the face puts its baseline 0.235 of the size under the box's middle.
+       ON WHOLE PX (dot: one of them, or on a screen with 1.5 pixels to the px one pixel of it): a browser rests a box on them and moves
+       a layer between them, so a tile that lands between two gives a hair as it comes to rest and its round corners stand a hair outside
+       its edges until then, as the first build of #1398 did on a computer. So the tile and the baseline are the board's to the nearest of
+       them (the tile's width to one: it is as far from the left as from the right), and the discs that round the colour's corners as it
+       lands are made of them. */
     judgeEnd: function (w, st, B, M, say, bad) {
       const q = function (n) { return st.querySelector('[data-take="' + n + '"]'); }, cs = function (el, p) { return w.getComputedStyle(el)[p]; };
-      const near = function (a, b) { return Math.abs(a - b) <= 0.1; };
+      const near = function (a, b) { return Math.abs(a - b) <= 0.1; }, per = w.devicePixelRatio || 1, dot = per % 1 ? 1 / per : 1, half = dot / 2 + 0.02;
+      const on = function (v) { return Math.abs(v / dot - Math.round(v / dot)) <= 0.03; };
       const tile = q('tile'), art = q('tile-art'), knock = q('knock'), head = q('head'), name = q('wordmark');
       const lack = [['the tile', tile], ['its drawing', art], ['the playhead’s gap', knock], ['the playhead', head], ['the name', name]].filter(function (p) { return !p[1]; }).map(function (p) { return p[0]; });
       if (lack.length) { bad.push(say + 'the end frame has no ' + lack.join(', ')); return; }
       const tb = intro1255.box(tile, st);
-      if (!near(tb[1], B.tileY) || !near(tb[2], B.side) || !near(tb[3], B.side)) bad.push(say + 'the tile is ' + tb.join(', ') + ', the board has it ' + B.side + ' px square at y ' + B.tileY);
+      if (Math.abs(tb[1] - B.tileY) > half || Math.abs(tb[2] - B.side) > dot + 0.02 || Math.abs(tb[3] - tb[2]) > 0.02) bad.push(say + 'the tile is ' + tb.join(', ') + ', the board has it ' + B.side + ' px square at y ' + B.tileY);
+      if (!tb.every(on)) bad.push(say + 'the tile rests between two whole px (' + tb.join(', ') + ', on a screen of ' + per + ' pixels to the px)');
+      [].slice.call(st.querySelectorAll('[data-take^="card0-"]')).forEach(function (el) { if (!on(parseFloat(cs(el, 'width')))) bad.push(say + 'the colour is drawn with ' + el.dataset.take + ' at ' + cs(el, 'width') + ', not of whole pixels: magnified, its edge stands off the tile’s'); });
       if (cs(tile, 'borderTopLeftRadius') !== '22.37%' || cs(tile, 'borderBottomRightRadius') !== '22.37%' || cs(tile, 'overflow') !== 'hidden') bad.push(say + 'the tile’s corners are not rounded at 22.37% (' + cs(tile, 'borderTopLeftRadius') + ', overflow ' + cs(tile, 'overflow') + ')');
       [['its drawing', art], ['the playhead’s gap', knock], ['the playhead', head]].forEach(function (p) {
         const b = intro1255.box(p[1], st);
@@ -228053,57 +228106,91 @@
         const got = cs(n, 'fill'), want = logo1255.rgb(M.fills[i]);
         if (got !== want) bad.push(say + 'shape ' + (i + 1) + ' of the logo (' + n.localName + ') paints ' + got + ', the master’s ' + M.fills[i] + ' is ' + want);
       });
-      const nb = intro1255.box(name, st), tx = intro1255.textBox(name, st);
-      if (!near(nb[1], B.nameY) || !near(nb[3], B.nameH)) bad.push(say + 'the name’s box is ' + nb.join(', ') + ', the board has it ' + B.nameH + ' tall at y ' + B.nameY);
-      /* the name's box is the name as the page lays it out (not a box it runs past), and the block of tile and name is centred */
-      if (Math.abs(nb[0] - tx[0]) > 0.5 || Math.abs(nb[2] - tx[2]) > 0.5) bad.push(say + 'the name’s box runs from ' + nb[0] + ' and is ' + nb[2] + ' px wide, but the page lays the name out from ' + tx[0] + ', ' + tx[2] + ' px wide');
-      if (B.id === 'PC1' && Math.abs(tx[0] - (tb[0] + tb[2]) - B.gap) > 0.5) bad.push(say + 'the name starts ' + (tx[0] - tb[0] - tb[2]).toFixed(2) + ' px after the tile, the board has ' + B.gap);
-      if (B.id === 'I2' && Math.abs((tx[0] + tx[2] / 2) - (tb[0] + tb[2] / 2)) > 0.5) bad.push(say + 'the name’s middle is ' + ((tx[0] + tx[2] / 2) - (tb[0] + tb[2] / 2)).toFixed(2) + ' px off the tile’s, not under it');
-      intro1255.centred(st, say, bad);
-      const it = name.querySelector(':scope > i'), first = name.firstChild;
-      if (name.textContent !== 'FreeMotion' || !first || first.nodeType !== 3 || first.nodeValue !== 'Free' || !it || it.textContent !== 'Motion') bad.push(say + 'the name is «' + name.innerHTML.slice(0, 90) + '», not Free then Motion set apart');
-      if (name.querySelector('svg, img, canvas, path')) bad.push(say + 'the name carries a picture (the old wordmark), not the typed name');
-      const fam = cs(name, 'fontFamily');
-      if (!/^["']?Newsreader["']?\s*(,|$)/.test(fam)) bad.push(say + 'the name is set in ' + fam + ', not Newsreader');
-      if (cs(name, 'fontWeight') !== '500' || cs(name, 'fontStyle') !== 'normal') bad.push(say + 'Free is set at weight ' + cs(name, 'fontWeight') + ' ' + cs(name, 'fontStyle') + ', not 500 upright');
-      if (it && cs(it, 'fontStyle') !== 'italic') bad.push(say + 'Motion is set ' + cs(it, 'fontStyle') + ', not italic');
-      const fpx = parseFloat(cs(name, 'fontSize')), ls = parseFloat(cs(name, 'letterSpacing'));
-      if (!(fpx > 0) || !(Math.abs(ls + 0.02 * fpx) <= 0.01)) bad.push(say + 'the name is spaced ' + cs(name, 'letterSpacing') + ' at ' + cs(name, 'fontSize') + ', not -0.02em');
-      if (cs(name, 'color') !== intro1255.INK) bad.push(say + 'the name is painted ' + cs(name, 'color') + ', not the look’s ink ' + intro1255.INK);
-      const words = st.textContent.replace(/FreeMotion/g, ' ');
-      if (/[A-Za-z]/.test(words)) bad.push(say + 'the stage shows the words ' + words.replace(/\s+/g, ' ').trim().slice(0, 60));
+      const nm = intro1255.lettering(name, st), set = (w.FM_TAKE_LOOK.NAME || {})[B.id === 'PC1' ? 'pc' : 'phone'], size = B.nameH * 1.5, base = B.nameY + B.nameH / 2 + 0.235 * size;
+      if (!nm || !set) bad.push(say + 'the name is «' + name.outerHTML.slice(0, 90) + '», not the outlines of its letters');
+      else {
+        const p = name.querySelectorAll('*');
+        if (p.length !== 1 || p[0].localName !== 'path' || p[0].getAttribute('d') !== set.d) bad.push(say + 'the name is ' + p.length + ' shapes («' + (p[0] ? p[0].localName + ' ' + String(p[0].getAttribute('d')).slice(0, 40) : 'none') + '»), not the one outline of FreeMotion cut for this size');
+        else if (cs(p[0], 'fill') !== intro1255.INK) bad.push(say + 'the name is painted ' + cs(p[0], 'fill') + ', not the look’s ink ' + intro1255.INK);
+        if (!near(nm[3], size) || Math.abs(nm[1] - base) > half || !on(nm[1])) bad.push(say + 'the name is drawn at ' + nm[3] + ' px on the baseline ' + nm[1] + ', the board has it at ' + size.toFixed(2) + ' px on ' + base.toFixed(2) + ', to the nearest whole pixel');
+        if (!near(nm[2], set.w * size / 1000)) bad.push(say + 'the name’s drawing makes it ' + nm[2] + ' px wide, its letters run ' + (set.w * size / 1000).toFixed(2));
+        if (B.id === 'PC1' && Math.abs(nm[0] - (tb[0] + tb[2]) - B.gap) > dot + 0.02) bad.push(say + 'the name starts ' + (nm[0] - tb[0] - tb[2]).toFixed(2) + ' px after the tile, the board has ' + B.gap);
+        if (B.id === 'I2' && Math.abs((nm[0] + nm[2] / 2) - (tb[0] + tb[2] / 2)) > 0.5) bad.push(say + 'the name’s middle is ' + ((nm[0] + nm[2] / 2) - (tb[0] + tb[2] / 2)).toFixed(2) + ' px off the tile’s, not under it');
+        intro1255.centred(st, say, bad);
+      }
+      if (/[A-Za-z]/.test(st.textContent)) bad.push(say + 'the stage shows the typed words ' + st.textContent.replace(/\s+/g, ' ').trim().slice(0, 60));
+      intro1255.marks(w, st).forEach(function (x) { bad.push(say + 'the stage holds ' + x); });
       [['the tile', tile], ['the playhead’s gap', knock], ['the playhead', head], ['the name', name]].forEach(function (p) {
         if (cs(p[1], 'opacity') !== '1' || cs(p[1], 'display') === 'none' || cs(p[1], 'visibility') === 'hidden') bad.push(say + p[0] + ' is not shown at the end (opacity ' + cs(p[1], 'opacity') + ', display ' + cs(p[1], 'display') + ')');
       });
-      [].slice.call(st.querySelectorAll('[data-take]')).filter(function (el) { return /^card\d$/.test(el.dataset.take); }).forEach(function (el) { if (cs(el, 'opacity') !== '0') bad.push(say + 'the layer ' + el.dataset.take + ' still shows at the end (opacity ' + cs(el, 'opacity') + ')'); });
-      const cover = q('cover');
-      if (cover && cs(cover, 'opacity') !== '0' && intro1255.box(cover, st)[0] < nb[0] + nb[2] - 0.5) bad.push(say + 'the ground that hides the name until it opens still lies over it at the end');
+      const root = q('root');
+      if (root && cs(root, 'opacity') !== '1') bad.push(say + 'the take is still waiting for its pictures at the end (opacity ' + cs(root, 'opacity') + '): the finished logo is not seen');
+      [].slice.call(st.querySelectorAll('[data-take]')).filter(function (el) { return /^(card\d|side-[lr])$/.test(el.dataset.take); }).forEach(function (el) { if (cs(el, 'opacity') !== '0') bad.push(say + 'the layer ' + el.dataset.take + ' still shows at the end (opacity ' + cs(el, 'opacity') + ')'); });
     },
-    /* THE NAME AS THE PAGE LAYS IT OUT: the box of every letter (a Range round each), [width, height] in CSS px. A face lays its letters
-       out at its own advances and its own ascent and descent, so this is which face the page drew it in. */
-    adv: function (el) {
-      const d = el.ownerDocument, out = [];
-      const walk = function (n) {
-        if (n.nodeType === 3) {
-          for (let i = 0; i < n.nodeValue.length; i++) { const r = d.createRange(); r.setStart(n, i); r.setEnd(n, i + 1); const b = r.getBoundingClientRect(); out.push([b.width, b.height]); }
-        } else n.childNodes.forEach(walk);
+    /* THE NAME TYPED, as the page lays it out and as the take set it until #1398: Newsreader 500 (Georgia until the face has come) at 1.5
+       times the wordmark's box of board B, -0.02em, Free upright then Motion italic, its line centred on that box, starting LEFT px
+       across stage ST. In the stage's px: [where it starts, its baseline, how wide it runs, how far after Free the Motion starts].
+       The baseline is where the face's own ascent and descent put it, read at 1000 px: at the name's own size a browser rounds the two
+       to whole pixels and the room left over down to one, so the line it lays out can stand a pixel and a half off for no other reason.
+       The letters run at their own widths (geometricPrecision): this browser rounds each of them to a whole pixel, his iPhone does not. */
+    typed: function (w, st, B, left) {
+      const d = w.document, e = d.createElement('div'), it = d.createElement('i'), free = d.createTextNode('Free'), motion = d.createTextNode('Motion'), x = d.createElement('canvas').getContext('2d');
+      x.font = "500 1000px 'Newsreader', Georgia, serif";
+      const m = x.measureText('Free'), base = B.nameY + B.nameH / 2 + (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2000 * B.nameH * 1.5;
+      e.style.cssText = 'position:absolute;left:' + left + 'px;top:' + B.nameY + 'px;height:' + B.nameH + 'px;display:flex;align-items:center;white-space:nowrap;font-family:\'Newsreader\', Georgia, serif;font-weight:500;font-style:normal;letter-spacing:-0.02em;line-height:1;text-rendering:geometricPrecision;font-size:' + B.nameH * 1.5 + 'px';
+      it.style.fontStyle = 'italic';
+      it.appendChild(motion); e.appendChild(free); e.appendChild(it); st.appendChild(e);
+      try {
+        const s = st.getBoundingClientRect(), box = function (n) { const r = d.createRange(); r.selectNodeContents(n); return r.getBoundingClientRect(); }, a = box(free), b = box(motion);
+        return [a.left - s.left, base, b.right - a.left, b.left - a.left];
+      } finally { e.remove(); }
+    },
+    /* how far the outlines SET are from the face's own letters: FreeMotion on a canvas many times SIZE px (over 256 px a browser fills a
+       letter from its outline; smaller, it prints a hinted picture of it on a whole pixel, which is 7 % off by itself), once filled from
+       the outlines and once printed by the page's Newsreader with Motion AT px after Free; the ink that differs over the ink there is */
+    ink: function (w, set, size, at) {
+      const K = Math.max(4, Math.ceil(300 / size)), W = Math.ceil((set.w * size / 1000 + size) * K), H = Math.ceil(size * 1.6 * K);
+      const draw = function (fn) {
+        const c = w.document.createElement('canvas'); c.width = W; c.height = H;
+        const x = c.getContext('2d'); x.scale(K, K); x.translate(size / 2, size * 1.1); fn(x);
+        const D = x.getImageData(0, 0, W, H).data, a = new Float32Array(W * H);
+        for (let i = 0; i < a.length; i++) a[i] = D[i * 4 + 3] / 255;
+        c.width = 0; return a;
       };
-      walk(el);
+      const out = draw(function (x) { x.scale(size / 1000, size / 1000); x.fill(new w.Path2D(set.d)); });
+      const face = draw(function (x) {
+        x.letterSpacing = -0.02 * size + 'px'; x.textRendering = 'geometricPrecision';
+        x.font = '500 ' + size + "px 'Newsreader'"; x.fillText('Free', 0, 0);
+        x.font = 'italic 500 ' + size + "px 'Newsreader'"; x.fillText('Motion', at, 0);
+      });
+      let off = 0, all = 0;
+      for (let i = 0; i < out.length; i++) { off += Math.abs(out[i] - face[i]); all += face[i]; }
+      return all > 0 ? off / all : Infinity;
+    },
+    /* EVERYTHING ON STAGE ST THAT COULD SAY WHAT IT MUST NOT, in words ([] when nothing does): a path that is neither the logo's flag nor
+       the name's outlines, a text drawing, a canvas, and a picture that is not one of the take's own four */
+    marks: function (w, st) {
+      const T = w.FM_TAKE_LOOK, N = T.NAME || {}, A = T.ART || {}, out = [];
+      const ok = T.MASTER.map(function (s) { return s[1].d; }).filter(Boolean).concat(Object.keys(N).map(function (k) { return N[k].d; }));
+      const pics = Object.keys(A).map(function (k) { return A[k].src; }).filter(Boolean);
+      st.querySelectorAll('path').forEach(function (p) { if (ok.indexOf(p.getAttribute('d')) < 0) out.push('a drawing that is neither the logo’s nor the name’s («' + String(p.getAttribute('d')).slice(0, 40) + '»)'); });
+      st.querySelectorAll('text, canvas, video, iframe, object').forEach(function (e) { out.push('a <' + e.localName + '>'); });
+      st.querySelectorAll('img').forEach(function (e) { if (pics.indexOf(e.getAttribute('src')) < 0) out.push('a picture that is not one of the take’s own (' + String(e.getAttribute('src')).slice(0, 60) + ')'); });
       return out;
     },
-    /* the same, for the name cloned beside itself with FAMILY alone (its own size, weight, style and spacing kept) */
-    advIn: function (el, family) {
-      const c = el.cloneNode(true);
-      c.removeAttribute('data-take'); c.style.fontFamily = family;
-      el.parentNode.appendChild(c);
-      try { return intro1255.adv(c); } finally { c.remove(); }
+    /* the take on stage ST shows: its pictures are in, so a frame held now is the frame he sees; false after 5 s */
+    up: async function (w, st) {
+      for (let i = 0; i < 250; i++) { const r = st.querySelector('[data-take="root"]'); if (r && w.getComputedStyle(r).opacity === '1') return true; await sleep(20); }
+      return false;
     },
-    /* the most two layouts of the name differ by, letter for letter, in px (Infinity when their letters do not pair up) */
-    gap: function (a, b) {
-      if (!a.length || a.length !== b.length) return Infinity;
-      let m = 0;
-      a.forEach(function (v, i) { m = Math.max(m, Math.abs(v[0] - b[i][0]), Math.abs(v[1] - b[i][1])); });
-      return Math.round(m * 1000) / 1000;
+    /* the pixels of a picture of the take, loaded into window W: { w, h, D } */
+    pixels: async function (w, src) {
+      const im = w.document.createElement('img');
+      await new Promise(function (res, rej) { im.onload = res; im.onerror = function () { rej(new Error('setup: the intro’s picture ' + src + ' did not load')); }; im.src = src; });
+      const c = w.document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0);
+      const out = { w: c.width, h: c.height, D: x.getImageData(0, 0, c.width, c.height).data };
+      c.width = 0; return out;
     },
     /* THE OLD LOOK'S COLOURS, by what each is: take 13's teal (the old accent #29d9bb), any cyan (its family, hue 160 to 215), the old
        F's greys (#f5f5f7 down to #3a3a3f: neutral, the blue a little over the red and green), take 13's bone and its matte's black */
@@ -228159,6 +228246,20 @@
       });
       return out;
     },
+    /* the two colours that can only be the old look's (its teal, a cyan), counted in every picture on stage ST: a photograph may hold any
+       grey or black in its shadows, so the neutral ones are read of the drawn parts alone. In words, [] when no picture has one. */
+    photos: async function (w, st) {
+      const out = [], srcs = Array.from(new Set([].map.call(st.querySelectorAll('img'), function (e) { return e.getAttribute('src'); })));
+      for (const src of srcs) {
+        const p = await intro1255.pixels(w, src);
+        intro1255.OLD.slice(0, 2).forEach(function (o) {
+          let n = 0;
+          for (let i = 0; i < p.D.length; i += 4) if (p.D[i + 3] > 40 && o[1](p.D[i], p.D[i + 1], p.D[i + 2])) n++;
+          if (n) out.push(n + ' pixels of ' + src + ' are ' + o[0]);
+        });
+      }
+      return out;
+    },
     /* every string a canvas is asked to print, and every label the take prints through its outlines, while FN runs, each as
        [text, font, letter spacing] (the spacing '' where the canvas has no letterSpacing, and for the outlines) */
     printed: async function (fn) {
@@ -228195,27 +228296,30 @@
   };
 
   /* 1255 intro (1) UNDER THE NEW LOOK, I2 ON A PHONE AND PC1 ON A COMPUTER, IN DARK AND IN LIGHT, WITH HIS CHANGES. Proves, for each in
-   * a booted splash under the new dark and the new light look: the splash plays window.FM_TAKE_LOOK (2.7 s) and the stage holds that
+   * a booted splash under the new dark and the new light look: the splash plays window.FM_TAKE_LOOK (2.74 s) and the stage holds that
    * variant; from its first frame #splash is Home's dark ground in both its layers, so is the page canvas, and the one top-edge tab iOS
    * reads is that colour; it plays on the compositor (FM_SPLASH.player() is layers); at its end frame, once the hold has begun, his LG5
    * tile, its drawing, the gap and the playhead stand at the board's size and height, the three drawings are the master's seven shapes
-   * attribute for attribute painting its own colours, the tile rounded at 22.37%; the name is typed, FreeMotion at the board's size and
-   * height, Free upright and Motion italic in Newsreader 500 at -0.02em in the look's ink, no picture, its box the width the page
-   * lays it out at, and the stage holds no other word; THE TILE AND THE NAME ARE ONE BLOCK CENTRED WITHIN 1 PX (intro1255.centred),
-   * the name the board's gap beside the tile (PC1) or centred under it (I2); every layer of the take is hidden and nothing lies over
-   * the name; it is held 0.7 s and handed over naturally (not cut), and every class the splash put on the root element comes off.
+   * attribute for attribute painting its own colours, the tile rounded at 22.37%; the name is the one outline of FreeMotion cut for that
+   * size, at the board's size and on its baseline, in the look's ink, and the stage holds no typed letter, no other outline and no
+   * picture but the take's four (intro1255.judgeEnd); THE TILE AND THE NAME ARE ONE BLOCK CENTRED WITHIN 1 PX (intro1255.centred), the
+   * name the board's gap beside the tile (PC1) or centred under it (I2); FreeMotion typed there by the page, Free upright and Motion
+   * italic in Newsreader 500 at -0.02em, starts, stands and runs where the outlines do, each within half a pixel (intro1255.typed);
+   * every layer of the take is hidden; it is held 0.7 s and handed over naturally (not cut), and every class the splash put on the
+   * root element comes off.
    * Sizes: I2 at 390 x 844 (the board) and 380 x 844, PC1 at 1280 x 800 and 1440 x 900. Each frame declares the look's own
-   * Newsreader faces from fonts/ (intro1255.faces) before the splash runs, as the look's stylesheet does in the app, so the name is
-   * judged in Newsreader (setup fails if the faces had not come by the end frame).
+   * Newsreader faces from fonts/ (intro1255.faces) before the splash runs, as the look's stylesheet does in the app, for the typed name
+   * the outlines are held against (setup fails if the faces had not come by the end frame).
    * CONTROL: with the look off the same boot at the same sizes plays take 13 (layers-stack, 2.92 s; on the wide window take 28) on the
    * whole window and its own ground, with none of I2 or PC1, as before.
-   * FAILS BEFORE THE FIX: v18.64 plays take 13 under the look; the mutations set Motion upright, and put the traced wordmark's box
-   * back as PC1's name box (the name ran 49 px past it at 1440 x 900, and the block stood 25 px right of the middle). */
-  test('1255 intro · under the new look the intro is the look’s own again, his pick with his changes: a phone plays I2 Layers to lines and a computer PC1 Side by side, in Dark and in Light, on Home’s dark ground from the first frame, each to its end on his LG5 tile and FreeMotion typed in Newsreader with Motion italic at the board’s sizes, the two centred as one block on the width the name is laid out at, held 0.7 s and handed over (CONTROL: with the look off the same boot plays take 13 and take 28)', { item: '1255', budgetMs: 120000 }, async function () {
+   * FAILS BEFORE #1398: the take was 2.7 s and typed its name; a mutation of the baseline's 0.235 or of the size's 1.5 moves the outlines
+   * off the typed name. */
+  test('1255 intro · under the new look the intro is the look’s own, his pick with his changes: a phone plays I2 Layers to lines and a computer PC1 Side by side, in Dark and in Light, on Home’s dark ground from the first frame, each to its end on his LG5 tile and FreeMotion in the outlines of Newsreader with Motion italic at the board’s sizes, standing where the page lays the typed name out to half a pixel, the two centred as one block, held 0.7 s and handed over (CONTROL: with the look off the same boot plays take 13 and take 28)', { item: '1255', budgetMs: 120000 }, async function () {
     const I = intro1255, bad = [], M = await logo1255.master();
     /* the look's own Newsreader faces from fonts/, declared in each frame before the splash runs, as the look's stylesheet declares
-       them in the app: the name is laid out in Newsreader, not in its fallback, by the time it shows */
+       them in the app: the typed name the outlines are held against is laid out in Newsreader, not in its fallback */
     const faces = { cutline: await I.faces('cutline'), light: await I.faces('light') };
+    let worst = 0;
     for (const look of ['cutline', 'light']) {
       for (const key of ['I2', 'I2 380', 'PC1', 'PC1 1440']) {
         const B = I.BOARD[key], id = B.id, say = id + ' at ' + B.size.join(' x ') + ' under ' + I.who(look) + ': ';
@@ -228229,7 +228333,7 @@
           if (S.take !== w.FM_TAKE_LOOK) { bad.push(say + 'the splash plays ' + (S.take && S.take.id) + ' (' + (S.take && S.take.dur) + ' s), not the new look’s own intro'); continue; }
           const root = st.querySelector('[data-take="root"]');
           if (!root || root.dataset.variant !== id) throw new Error(say + 'the take on the stage is ' + (root ? root.dataset.variant : 'missing') + ', not ' + id);
-          if (S.take.dur !== I.END) bad.push(say + 'the take lasts ' + S.take.dur + ' s, not the drawn 2.7 s');
+          if (S.take.dur !== I.END) bad.push(say + 'the take lasts ' + S.take.dur + ' s, not the drawn ' + I.END + ' s');
           if (S.size[0] !== B.size[0] || S.size[1] !== B.size[1]) bad.push(say + 'the take’s stage is ' + S.size[0] + ' x ' + S.size[1] + ', not the window');
           /* Home's dark ground from the first frame: #splash's colour and its seen layer, the page canvas, the one tab iOS reads */
           const gs = w.getComputedStyle(sp);
@@ -228243,8 +228347,15 @@
           if (S.player() !== 'layers') bad.push(say + 'the take plays on ' + (S.player() || 'nothing') + ', not on the compositor');
           for (let i = 0; i < 250 && !S.ended(); i++) await sleep(20);
           if (!S.ended()) throw new Error(say + 'the take never reached its end frame within 5 s');
-          if (!d.fonts.check("500 40px 'Newsreader'") || !d.fonts.check("italic 500 40px 'Newsreader'")) throw new Error(say + 'setup: the look’s Newsreader faces had not come in the frame by the end frame, so the name was judged in its fallback');
           I.judgeEnd(w, st, B, M, say, bad);
+          /* the name typed by the page, in the look's own face, where the outlines start */
+          const b = I.block(st);
+          if (!d.fonts.check("500 40px 'Newsreader'") || !d.fonts.check("italic 500 40px 'Newsreader'")) throw new Error(say + 'setup: the look’s Newsreader faces had not come in the frame by the end frame, so there is no typed name to hold the outlines against' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+          if (b) {
+            const t = I.typed(w, st, B, b.nm[0]), off = [t[0] - b.nm[0], t[1] - b.nm[1], t[2] - b.nm[2]].map(function (v) { return Math.round(v * 100) / 100; });
+            worst = Math.max(worst, Math.abs(off[0]), Math.abs(off[1]), Math.abs(off[2]));
+            if (off.some(function (v) { return Math.abs(v) > 0.5; })) bad.push(say + 'typed by the page the name starts ' + off[0] + ' px, stands ' + off[1] + ' px and runs ' + off[2] + ' px off the outlines');
+          }
           for (let i = 0; i < 120 && !w.__rec.length; i++) await sleep(40);
           const rec = w.__rec[0];
           if (!rec) bad.push(say + 'the splash never handed over');
@@ -228260,6 +228371,7 @@
         } finally { run.restore(); }
       }
     }
+    console.log('1255 intro: the outlines against the typed name at eight end frames, worst ' + worst.toFixed(2) + ' px');
     /* CONTROL: with the look off, take 13 (take 28 on the wide window) as before */
     for (const id of ['I2', 'PC1']) {
       const size = I.BOARD[id].size, say = 'CONTROL: ' + size.join(' x ') + ' with the look off: ';
@@ -228287,11 +228399,13 @@
    * look off and as they would draw under the new dark and light looks, made, laid out as layers, seeked every quarter second to their
    * end frame and painted as the still, ask a canvas to print nothing with a letter in it but the name (fillText, strokeText and the
    * take's own outlines, mono.fill, all recorded); the new look's I2 and PC1, made, posed every quarter second and painted as their
-   * stills, hold no text but the name and print none; and booted under the new dark and light looks on a phone and on a computer, the
-   * splash plays that I2 or PC1 and its stage holds no text but the name.
-   * CONTROLS: the name itself is seen being printed (the recorder works), and a tab printed the old way through the outlines is seen.
-   * FAILS BEFORE THE FIX: v18.64 boots take 13 under the look, so I2 and PC1 never play; the mutation puts GOLDEN HOUR back on I2's
-   * title layer (v18.63 printed it there, and its layer chips said COLOUR, VIDEO, SHAPE and TEXT). */
+   * stills, hold no typed letter, print none, and hold no outline but the logo's and the name's and no picture but the take's own four
+   * (intro1255.marks), the name's outlines among them; and booted under the new dark and light looks on a phone and on a computer, the
+   * splash plays that I2 or PC1 and its stage is the same.
+   * CONTROLS: the name itself is seen being printed (the recorder works), a tab printed the old way through the outlines is seen, and a
+   * word typed, an outline and a picture put on the take's stage are each seen.
+   * FAILS BEFORE THE FIX: v18.64 boots take 13 under the look, so I2 and PC1 never play; before #1398 the name was typed; the mutation
+   * types GOLDEN HOUR on the title's layer (v18.63 printed it there, and its layer chips said COLOUR, VIDEO, SHAPE and TEXT). */
   test('1255 intro · no intro prints a word on a sample layer: take 13 and take 28, and the I2 and PC1 that play under the new look in Dark and in Light, show no letter but the name FreeMotion, from their first frame to their end frame and in their stills (CONTROLS: the name is seen being printed, and a tab printed the old way is seen)', { item: '1255', budgetMs: 60000 }, async function () {
     const I = intro1255, T = window.FM_TAKE, TL = window.FM_TAKE_LOOK, bad = [];
     if (!T || !T.mono || !T.makeKit) throw new Error('index.html defines no FM_TAKE with its outlines');
@@ -228316,8 +228430,8 @@
       }
       if (!TL) bad.push('index.html holds no new look’s own intro (FM_TAKE_LOOK), his pick for the look');
       else for (const [W, H] of [[390, 844], [1280, 800]]) {
-        const say = (W > H ? 'PC1' : 'I2') + ': ';
-        let text = '';
+        const say = (W > H ? 'PC1' : 'I2') + ': ', odd = [];
+        let text = '', named = 0;
         const seen = await I.printed(async function () {
           const a = I.stage(host, W, H), seek = TL.make(a, TL.makeKit(a, W, H, 1));
           for (let t = 0; t < TL.dur; t += 0.25) seek(t);
@@ -228325,11 +228439,17 @@
           const b = I.stage(host, W, H);
           TL.still(b, TL.makeKit(b, W, H, 1));
           text = a.textContent + ' ' + b.textContent;
+          for (const s of [a, b]) { odd.push.apply(odd, I.marks(window, s)); if (s.querySelector('[data-take="wordmark"] path')) named++; }
+          /* CONTROL: a typed word, an outline and a picture put on this stage are each seen */
+          const x = document.createElement('div'), n0 = I.marks(window, a).length; x.innerHTML = 'GOLDEN HOUR<svg><path d="M0 0H9V9z"></path></svg><img alt="" src="data:image/gif;base64,R0lGODlhAQABAAAAACw=">';
+          a.appendChild(x);
+          const ctl = I.marks(window, a).length - n0;
+          if (ctl !== 2 || !/GOLDEN/.test(a.textContent)) throw new Error('CONTROL: ' + say + 'an outline and a picture put on the stage were seen as ' + ctl + ' things that should not be there, not 2' + (/GOLDEN/.test(a.textContent) ? '' : ', and a typed word was not seen'));
         });
         host.textContent = ''; TL.free();
-        const left = text.replace(/FreeMotion/g, ' ');
-        if (/[A-Za-z]/.test(left)) bad.push(say + 'shows the words ' + left.replace(/\s+/g, ' ').trim().slice(0, 80));
-        if (text.indexOf('FreeMotion') < 0) bad.push(say + 'its end frame has no name FreeMotion in it');
+        if (/[A-Za-z]/.test(text)) bad.push(say + 'shows the typed words ' + text.replace(/\s+/g, ' ').trim().slice(0, 80));
+        if (odd.length) bad.push(say + 'holds ' + Array.from(new Set(odd)).join(', '));
+        if (named !== 2) bad.push(say + 'its end frame or its still has no name FreeMotion in it');
         const w2 = I.words(seen);
         if (w2.length) bad.push(say + 'prints ' + Array.from(new Set(w2)).slice(0, 9).join(', '));
       }
@@ -228343,9 +228463,10 @@
             if (!S || !st) throw new Error(say + 'setup: the booted splash block has no take');
             const root = st.querySelector('[data-take="root"], [data-take="still"]');
             if (!run.w.FM_TAKE_LOOK || S.take !== run.w.FM_TAKE_LOOK || !root || root.dataset.variant !== id) { bad.push(say + 'the splash plays ' + (S.take && S.take.id) + (root ? ' ' + root.dataset.variant : '') + ', not the new look’s ' + id); continue; }
-            const text = st.textContent, left = text.replace(/FreeMotion/g, ' ');
-            if (/[A-Za-z]/.test(left)) bad.push(say + 'its stage shows the words ' + left.replace(/\s+/g, ' ').trim().slice(0, 80));
-            if (text.indexOf('FreeMotion') < 0) bad.push(say + 'its stage has no name FreeMotion on it');
+            const text = st.textContent, odd = I.marks(run.w, st);
+            if (/[A-Za-z]/.test(text)) bad.push(say + 'its stage shows the typed words ' + text.replace(/\s+/g, ' ').trim().slice(0, 80));
+            if (odd.length) bad.push(say + 'its stage holds ' + Array.from(new Set(odd)).join(', '));
+            if (!st.querySelector('[data-take="wordmark"] path')) bad.push(say + 'its stage has no name FreeMotion on it');
           } finally { run.restore(); }
         }
       }
@@ -228496,34 +228617,28 @@
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
-  /* 1255 intro (5) THE NAME IS DRAWN IN NEWSREADER, EVEN WHEN THE FACE COMES LATE. Under the look the end frame's name is TEXT: the
-   * look's own intro sets FreeMotion as Free upright and Motion italic in an element of its own, so it is the page that must draw it
-   * again in Newsreader once the face has come (a canvas painted once would keep its fallback, which is what take 13's needed refont
-   * for). Booted (boot1180) under the new look WITH THE LOOK'S OWN FACES: the four @font-face rules for Newsreader cut from the shipped
-   * stylesheet the look writes into the head (theme-cutline.css; theme-light.css for the light look), their woff2s in fonts/. The face
-   * is made to come AFTER THE END FRAME IS UP, deterministically: the frame's document.fonts.load (what splash-boot asks for the face
-   * with) answers only when the test lets it, and the faces are declared only once the end frame shows, so until then the frame has no
-   * Newsreader to draw. Then they are declared and loaded and the held answer is let go, and the name is read as the page lays it out:
-   * the box of every letter (a Range round each: its advance and the face's own ascent and descent), against the same name cloned
-   * beside it with Newsreader alone and with Georgia alone (the face the family names next), at its own size, weight, style and
-   * spacing. And the tile and the name are one block centred within 1 px both before the face came (on its fallback's width) and after
-   * (placed again on Newsreader's: index.html's refit, which splash-boot's refont calls), the tile at the board's size and height. The
-   * app under the splash is held (window.FM with no FM_LANDED), so the finished logo waits for it while the face comes, and nothing
+  /* 1255 intro (5) THE NAME NEEDS NO FONT, AND IS THE FACE'S OWN LETTERS. Until #1398 the look's end frame typed the name, so the launch
+   * showed it in Georgia until Newsreader had come and then moved it; now it is outlines cut from the same font file, for two sizes, as
+   * a browser cuts the face for the size it shows. Booted (boot1180) under the new look WITH THE LOOK'S OWN FACES HELD BACK: the four
+   * @font-face rules for Newsreader are cut from the shipped stylesheet the look writes into the head (theme-cutline.css; theme-light.css
+   * for the light look), their woff2s in fonts/; the frame's document.fonts.load (what splash-boot asks for the face with) answers only
+   * when the test lets it, and the faces are declared only once the end frame shows. Proves: with no Newsreader in the frame the end
+   * frame is already whole and at the board's sizes (intro1255.judgeEnd); when the face comes nothing on it moves; and the name typed by
+   * the page in the face that has come starts, stands and runs where the outlines do, within half a pixel (intro1255.typed), and is the
+   * same ink: drawn large on a canvas, the outlines and the printed letters differ by less than 4 % of it (intro1255.ink).
+   * The app under the splash is held (window.FM with no FM_LANDED), so the finished logo waits for it while the face comes, and nothing
    * hands over first.
    * Six boots: I2 on a phone and PC1 on a computer, as layers; I2 posed a frame at a time (a blur budget given, the canvas player's
    * path, which poses the same elements by hand); the end frame a page with no animation frame gets (toStill); the reduced-motion
    * still (paintStill, the look's own still); I2 in the new light look.
-   * CONTROLS: before the face came the name was laid out exactly as Georgia and not as Newsreader (the delay was real); the Newsreader
-   * and Georgia layouts of it differ.
-   * FAILS BEFORE THE FIX: v18.64 boots take 13 under the look, whose name is a canvas; the mutations set the name in Georgia, and make
-   * refit (seek.refont) do nothing, so PC1 stays placed on Georgia's width. */
-  test('1255 intro · under the new look the end frame’s name is drawn in Newsreader, not its fallback, even when the face comes after the end frame is up: booted with the look’s own Newsreader faces from fonts/ held back until the end frame shows, every letter of the typed name is laid out as Newsreader lays it and not as Georgia, and the tile and the name stay centred as one block, for I2 on a phone and PC1 on a computer as layers, I2 posed a frame at a time, the end frame a page with no animation frame gets, the reduced-motion still and I2 in the new light look (CONTROLS: before the face came the name was laid out as Georgia and not Newsreader, and the two differ)', { item: '1255', budgetMs: 120000 }, async function () {
-    const I = intro1255, bad = [], log = [], faces = {};
-    /* two layouts of the name are the same when no letter's box differs by more than 0.05 px, and apart when one differs by 0.5 px */
-    const SAME = 0.05, APART = 0.5;
+   * CONTROLS: before the face came the typed name ran at another width (the delay was real); the outlines cut for the other size are
+   * read as further off the face than the right ones, and past the bar.
+   * FAILS BEFORE #1398: the name was typed, so before the face came it stood in Georgia; the mutation swaps the two cuts. */
+  test('1255 intro · under the new look the end frame’s name needs no font: with the look’s own Newsreader faces from fonts/ held back until the end frame shows, the tile and the name already stand whole at the board’s sizes, nothing moves when the face comes, and typed in that face over them the name starts, stands and runs where the outlines do and is the same ink, for I2 on a phone and PC1 on a computer as layers, I2 posed a frame at a time, the end frame a page with no animation frame gets, the reduced-motion still and I2 in the new light look (CONTROLS: before the face came the typed name ran at another width, and the letters cut for the other size are seen to differ)', { item: '1255', budgetMs: 120000 }, async function () {
+    const I = intro1255, bad = [], log = [], faces = {}, M = await logo1255.master(), BAR = 0.04;
     const cases = [
-      { what: 'I2 on a phone, as layers', id: 'I2', look: 'cutline', player: 'layers' },
-      { what: 'PC1 on a computer, as layers', id: 'PC1', look: 'cutline', player: 'layers' },
+      { what: 'I2 on a phone, as layers', id: 'I2', look: 'cutline', player: 'layers', ink: true },
+      { what: 'PC1 on a computer, as layers', id: 'PC1', look: 'cutline', player: 'layers', ink: true },
       { what: 'I2 posed a frame at a time', id: 'I2', look: 'cutline', player: 'canvas', pre: 'window.__fmSplashBudgetMs = 22;' },
       { what: 'the end frame a page with no animation frame gets', id: 'I2', look: 'cutline', player: 'still', pre: 'window.requestAnimationFrame = function () { return 0; };' },
       { what: 'the reduced-motion still', id: 'I2', look: 'cutline', player: 'still', reduce: true },
@@ -228538,44 +228653,40 @@
         if (!S || !L || !st) throw new Error(say + 'setup: the booted splash block has no take, or its face was not held back');
         if (!c.reduce && w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take does not play here');
         if (!w.FM_TAKE_LOOK || S.take !== w.FM_TAKE_LOOK) { bad.push(say + 'under the new look the splash plays ' + (S.take && S.take.id) + ', not the new look’s own intro'); continue; }
-        w.FM_TAKE_LOOK.free = function () {};   // its pictures keep their pixels if the splash goes before the end is read
         for (let i = 0; i < 400 && !(S.shown() === I.END && (S.still() || S.ended() > 0)); i++) await sleep(20);
         if (S.shown() !== I.END) throw new Error(say + 'setup: the end frame never showed (the take shows ' + S.shown() + ' s)');
         if ((S.player() || 'still') !== c.player) throw new Error(say + 'setup: the splash shows it as ' + (S.player() || 'the still') + ', not ' + c.player);
-        if (L.asked.length !== 2 || !L.asked.every(function (f) { return /Newsreader/.test(f); }) || !L.asked.some(function (f) { return /^italic /.test(f); })) bad.push(say + 'splash-boot asked for ' + (L.asked.join(' and ') || 'no face') + ', not Newsreader upright and italic');
-        const name = st.querySelector('[data-take="wordmark"]');
-        if (!name) throw new Error(say + 'the end frame has no typed name on the stage (data-take wordmark)');
-        if (name.textContent !== 'FreeMotion') bad.push(say + 'the name reads «' + name.textContent + '», not FreeMotion');
+        if (c.reduce) I.anims(d, st).forEach(function (a) { try { a.finish(); } catch (e) {} });   // the still's own fade, brought to its end
+        if (L.asked.length !== 2 || !L.asked.every(function (f) { return /Newsreader/.test(f); }) || !L.asked.some(function (f) { return /^italic /.test(f); })) bad.push(say + 'splash-boot asked for ' + (L.asked.join(' and ') || 'no face') + ', not Newsreader upright and italic (Home, under it, is set in it)');
         if (w.__rec.length) throw new Error(say + 'setup: the splash handed over before the face could come');
-        /* before: the frame has no Newsreader yet, so the page lays the name out in the face its family names next, and the tile and
-           the name stand centred on that width */
-        const before = I.adv(name), G0 = I.advIn(name, 'Georgia, serif');
-        I.centred(st, say + 'before the face came: ', bad);
+        /* before: the frame has no Newsreader yet, and the end frame is whole */
+        const n0 = bad.length;
+        I.judgeEnd(w, st, B, M, say + 'before the face came: ', bad);
+        const was = I.block(st), T0 = I.typed(w, st, B, 0);
+        if (!was) { if (bad.length === n0) bad.push(say + 'the end frame has no tile or no name to read'); continue; }
         /* the face comes: the look's own faces declared, loaded from fonts/, and the answer splash-boot waits on let go */
         const sty = d.createElement('style'); sty.textContent = faces[c.look]; d.head.appendChild(sty);
         const got = await Promise.all([L.real("500 40px 'Newsreader'", 'Free'), L.real("italic 500 40px 'Newsreader'", 'Motion')]);
         if (!got[0].length || !got[1].length) throw new Error(say + 'setup: the look’s faces did not load from fonts/ (' + got[0].length + ' upright, ' + got[1].length + ' italic)');
         L.release();
         await Promise.all(L.waits);
-        let after = I.adv(name);
-        for (let i = 0; i < 20 && !(I.gap(after, before) > SAME); i++) { await sleep(50); after = I.adv(name); }
-        const N1 = I.advIn(name, "'Newsreader'"), G1 = I.advIn(name, 'Georgia, serif');
-        const r = { ng: I.gap(N1, G1), gb: I.gap(before, G0), nb: I.gap(before, N1), na: I.gap(after, N1), ga: I.gap(after, G1) };
-        log.push(c.what + ' ' + JSON.stringify(r));
-        if (!(r.ng >= APART)) throw new Error('CONTROL: ' + say + 'the name laid out in Newsreader and in Georgia differs by only ' + r.ng + ' px in its widest letter: this browser cannot tell the two faces apart here' + (bad.length ? ' · ' + bad.join(' · ') : ''));
-        if (!(r.gb <= SAME) || !(r.nb >= APART)) throw new Error('CONTROL: ' + say + 'before the face came the name was ' + r.gb + ' px from its Georgia layout and ' + r.nb + ' px from its Newsreader one: it was not the fallback, so the face did not come late and this proves nothing' + (bad.length ? ' · ' + bad.join(' · ') : ''));
-        if (!(r.na <= SAME)) bad.push(say + 'after the face came the name is not laid out in Newsreader: a letter is ' + r.na + ' px off it (and ' + r.ga + ' px off Georgia)');
-        if (!(r.ga >= APART)) bad.push(say + 'after the face came the name is still laid out as Georgia (' + r.ga + ' px off it)');
-        /* and the tile and the name placed again on the width the name is laid out at now: his tile at the board's size and height,
-           the two one block centred within 1 px (intro (1) reads the tile's shapes and colours) */
-        const tile = st.querySelector('[data-take="tile"]'), tb = tile ? I.box(tile, st) : null;
-        if (!tb || Math.abs(tb[1] - B.tileY) > 0.1 || Math.abs(tb[2] - B.side) > 0.1 || Math.abs(tb[3] - B.side) > 0.1) bad.push(say + 'the tile beside the name is ' + (tb ? tb.join(', ') : 'missing') + ', the board has it ' + B.side + ' px square at y ' + B.tileY);
-        I.centred(st, say + 'after the face came: ', bad);
+        let T1 = I.typed(w, st, B, was.nm[0]);
+        for (let i = 0; i < 20 && !(Math.abs(T1[2] - T0[2]) >= 0.5); i++) { await sleep(50); T1 = I.typed(w, st, B, was.nm[0]); }
+        if (!(Math.abs(T1[2] - T0[2]) >= 0.5)) throw new Error('CONTROL: ' + say + 'the typed name ran ' + T0[2].toFixed(2) + ' px wide before the face came and ' + T1[2].toFixed(2) + ' after: the face did not come late, so this proves nothing' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        const now = I.block(st);
+        if (JSON.stringify(now) !== JSON.stringify(was)) bad.push(say + 'the end frame moved when the face came: ' + JSON.stringify(was) + ' became ' + JSON.stringify(now));
+        const off = [T1[0] - was.nm[0], T1[1] - was.nm[1], T1[2] - was.nm[2]].map(function (v) { return Math.round(v * 100) / 100; });
+        if (off.some(function (v) { return Math.abs(v) > 0.5; })) bad.push(say + 'typed in the face that came the name starts ' + off[0] + ' px, stands ' + off[1] + ' px and runs ' + off[2] + ' px off the outlines');
+        let ink = '';
+        if (c.ink) {
+          const N = w.FM_TAKE_LOOK.NAME, size = B.nameH * 1.5, mine = c.id === 'PC1' ? 'pc' : 'phone', a = I.ink(w, N[mine], size, T1[3]), o = I.ink(w, N[mine === 'pc' ? 'phone' : 'pc'], size, T1[3]);
+          ink = ', ink ' + (a * 100).toFixed(2) + ' % off, the other cut ' + (o * 100).toFixed(2) + ' %';
+          if (!(a <= BAR)) bad.push(say + 'the outlines are not the face’s own letters at this size: ' + (a * 100).toFixed(1) + ' % of the ink differs');
+          if (!(o > BAR && o > a * 1.5)) throw new Error('CONTROL: ' + say + 'the letters cut for the other size are ' + (o * 100).toFixed(2) + ' % off the face and the right ones ' + (a * 100).toFixed(2) + ' %, so the reading cannot tell a wrong cut' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+        }
+        log.push(c.what + ' ' + off.join('/') + ' px' + ink);
       } finally { run.restore(); }
     }
-    /* MEASURED 30 Nov (laptop, WSL Chrome 154): before the face came every boot's name was laid out exactly as Georgia (0 px off) and
-       4.031 px off Newsreader in its worst letter (12.75 px on the computer); after it came, exactly as Newsreader (0 px) and 4.031
-       (12.75) off Georgia. The bars: the same is within 0.05 px, apart at least 0.5. */
     console.log('1255 intro late face: ' + log.join(' · '));
     if (bad.length) throw new Error(bad.join(' · '));
   });
@@ -228583,15 +228694,16 @@
   /* 1255 intro (6) NO COLOUR OF THE OLD LOOK IN ANY FRAME (his words, 30 Nov: "the old logo still in there with the old text in the old
    * font"; the look is warm charcoal and paper with one vermilion). Proves, booted under the new dark and the new light look on a phone
    * (I2, 390 x 844) and on a computer (PC1, 1280 x 800): the splash plays the look's own intro, and with the take's own animations held
-   * at every 0.15 s from its first frame to its end frame, every colour anything shown on its stage paints (each layer's ground and
-   * gradient, its borders, its text, each drawing's fill and stroke, a shadow, and every opaque pixel of its painted footage and sun;
-   * intro1255.colours) is none of the old look's (intro1255.OLD): take 13's teal #29d9bb (the old accent), a cyan (hue 160 to 215),
-   * the old F's greys #f5f5f7 to #3a3a3f, take 13's bone #e7e2d5 or its matte's black #0c0c0d; and #splash in both its layers, the
+   * at every 0.15 s from its first frame to its end frame, every colour anything drawn on its stage paints (each layer's ground and
+   * gradient, its selection box, the see-through squares, each drawing's fill and stroke, a shadow; intro1255.colours) is none of the old
+   * look's (intro1255.OLD): take 13's teal #29d9bb (the old accent), a cyan (hue 160 to 215), the old F's greys #f5f5f7 to #3a3a3f, take
+   * 13's bone #e7e2d5 or its matte's black #0c0c0d; no pixel of the photos on its layers is the teal or a cyan (intro1255.photos: a
+   * photograph's shadows may hold any grey, so the neutral ones are read of the drawn parts alone); and #splash in both its layers, the
    * page canvas and the strip's tab are Home's dark ground #121110.
-   * CONTROL: the same reading of take 13's own frames (made in the runner, its canvas seeked every 0.15 s) finds its teal playhead
-   * sheet, so a frame with the old colour in it is seen.
-   * FAILS BEFORE THE FIX: v18.64 boots take 13 under the look; the mutation paints I2's footage layer's chip and ring in the teal. */
-  test('1255 intro · under the new look in Dark and in Light no frame of I2 or PC1 paints a colour of the old look: held every 0.15 s from the first frame to the end, no layer, chip, ring, footage, drawing or name is the teal #29d9bb, a cyan, the old F’s greys #f5f5f7 to #3a3a3f or take 13’s bone and black, and the ground stays Home’s #121110 (CONTROL: take 13’s own frames are read with its teal)', { item: '1255', budgetMs: 90000 }, async function () {
+   * CONTROLS: the seven colours the take is drawn in are each seen in its frames (so the reading saw them), and the same reading of take
+   * 13's own frames (made in the runner, its canvas seeked every 0.15 s) finds its teal playhead sheet.
+   * FAILS BEFORE #1398: the old take's frames hold no selection box. The mutation paints the selection boxes in the teal. */
+  test('1255 intro · under the new look in Dark and in Light no frame of I2 or PC1 paints a colour of the old look: held every 0.15 s from the first frame to the end, no layer, selection box, ground, drawing or name is the teal #29d9bb, a cyan, the old F’s greys #f5f5f7 to #3a3a3f or take 13’s bone and black, no photo on a layer holds the teal or a cyan, and the ground stays Home’s #121110 (CONTROLS: the take’s own seven colours are seen, and take 13’s own frames are read with its teal)', { item: '1255', budgetMs: 90000 }, async function () {
     const I = intro1255, bad = [], log = [];
     for (const look of ['cutline', 'light']) {
       for (const id of ['I2', 'PC1']) {
@@ -228614,6 +228726,7 @@
           P.prepare();
           const an = P.anims();
           if (an.length < 40) throw new Error(say + 'setup: the take runs ' + an.length + ' animations, not its layers');
+          if (!(await I.up(w, st))) throw new Error(say + 'setup: the take’s pictures never came, so there is no frame to read');
           const seen = new Map();
           let frames = 0;
           for (let k = 0; k <= Math.ceil(I.END / 0.15); k++) {
@@ -228622,9 +228735,11 @@
             I.colours(w, st, t, seen);
             frames++;
           }
-          const old = I.old(seen);
+          const old = I.old(seen).concat(await I.photos(w, st));
           log.push(say + frames + ' frames, ' + seen.size + ' colours');
-          if (seen.size < 20) throw new Error(say + 'setup: ' + frames + ' frames gave only ' + seen.size + ' colours, so the reading saw too little to judge');
+          /* CONTROL: the colours the take is drawn in, each seen */
+          const lost = [['the tile’s orange', '255, 90, 54'], ['its dark lines', '29, 9, 4'], ['the white playhead', '255, 255, 255'], ['the name’s ink', '245, 240, 232'], ['the selection box', '255, 250, 242'], ['the light’s ground', '122, 34, 14'], ['the dog’s ground', '255, 218, 158']].filter(function (c) { return !seen.has(c[1]); });
+          if (lost.length) throw new Error('CONTROL: ' + say + frames + ' frames were read without ' + lost.map(function (c) { return c[0] + ' (rgb ' + c[1] + ')'; }).join(', ') + ', so the reading saw too little to judge' + (old.length ? ' · ' + old.slice(0, 6).join(' · ') : ''));
           if (old.length) bad.push(say + old.length + ' colours of the old look: ' + old.slice(0, 6).join(' · '));
         } finally { run.restore(); }
       }
@@ -228640,20 +228755,20 @@
       log.push('take 13: ' + seen.size + ' colours, the teal ' + (teal[0] || 'not seen'));
       if (!teal.length) throw new Error('CONTROL: take 13’s own frames were read with ' + seen.size + ' colours and no teal, so the reading cannot see the old look' + (bad.length ? ' · ' + bad.join(' · ') : ''));
     } finally { host.remove(); try { T.free(); } catch (e) {} }
-    /* MEASURED 30 Nov (laptop, WSL Chrome 154): 20 frames each; I2 painted 749 colours and PC1 858 under Dark and the same under
-       Light, none of them the old look's; take 13's own frames 164,960, its teal first at 2.25 s. */
     console.log('1255 intro old colours: ' + log.join(' · '));
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
   /* 1255 intro (7) ON THE COMPOSITOR, AND TRUE TO THE TAKE BETWEEN ITS KEYFRAMES (v18.63's test, back with the intro it reads; the
    * stutter he saw on his phone is why the take plays there). Proves, for I2 and PC1 once each plays under the new look: its stage
-   * runs the take's own animations (CONTROL: at least 40, every one running and 2.7 s long); every property any of them animates is
+   * runs the take's own animations (CONTROL: at least 40, every one running and 2.74 s long); every property any of them animates is
    * transform or opacity; no canvas is painted while it plays (drawImage, fill, fillRect, stroke, strokeRect, fillText, clip, counted
    * over 400 ms of it); and, with the animations paused at ten moments that fall between their keyframes, every layer's box is within
-   * 0.75 px of the same layer's box in a second copy of the take posed by its own seek(t) (CONTROL: posed 40 ms apart, the two are
-   * seen to differ by more than 2 px). The 0.75 px is take 13's bar (1255 compositor test); estimated from the curves before any run,
-   * 60 keyframes a second keep every layer under 0.2 px of its pose; each run prints the worst it found.
+   * 0.75 px of the same layer's box in a second copy of the take posed by its own seek(t), the windows, the boxes, the squares and the
+   * pictures in them too (CONTROL: posed 40 ms apart, the two are
+   * seen to differ by more than 2 px). The 0.75 px is take 13's bar (1255 compositor test); the take drops
+   * every keyframe the browser would draw by itself, to a twentieth of a pixel (reckoned before any run: at most 0.3 px at these ten
+   * moments on the phone and 0.6 on the computer); each run prints the worst it found.
    * FAILS BEFORE THE FIX: v18.64 plays take 13 under the look; the mutation samples the take's curves 6 times a second, not 60. */
   test('1255 intro · the new intro moves on the compositor: once it plays every animation on its stage changes only transform or opacity, no canvas is painted, and between keyframes every layer stays within 0.75 px of where the take itself poses it (CONTROL: a pose 40 ms later is seen to differ)', { item: '1255', budgetMs: 60000 }, async function () {
     const spy = '(function () { var P = CanvasRenderingContext2D.prototype; window.__paint1255 = 0; [\'drawImage\', \'fill\', \'fillRect\', \'stroke\', \'strokeRect\', \'fillText\', \'clip\'].forEach(function (k) { var f = P[k]; P[k] = function () { window.__paint1255++; return f.apply(this, arguments); }; }); })();';
@@ -228675,7 +228790,7 @@
         const idle = anims.filter(function (a) { return a.playState !== 'running'; });
         if (idle.length) bad.push(say + idle.length + ' of the take’s ' + anims.length + ' animations are ' + idle[0].playState + ', not running');
         const odd = anims.filter(function (a) { return Math.abs(a.effect.getComputedTiming().duration - I.END * 1000) > 1; });
-        if (odd.length) bad.push(say + odd.length + ' of the take’s animations do not last its 2.7 s (one lasts ' + odd[0].effect.getComputedTiming().duration + ' ms)');
+        if (odd.length) bad.push(say + odd.length + ' of the take’s animations do not last its ' + I.END + ' s (one lasts ' + odd[0].effect.getComputedTiming().duration + ' ms)');
         const props = new Set();
         anims.forEach(function (a) { a.effect.getKeyframes().forEach(function (k) { Object.keys(k).forEach(function (p) { props.add(p); }); }); });
         const wrong = [...props].filter(function (p) { return ['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity'].indexOf(p) < 0; });
@@ -228731,8 +228846,8 @@
    * I2 and PC1 with prefers-reduced-motion under the new dark and the new light look: the splash shows the new look's still
    * (FM_SPLASH.still(), its take FM_TAKE_LOOK, the stage holding that variant's still and no canvas, which is take 13's way, the
    * CONTROL that this is the new intro's own still); exactly one animation runs on the stage, on the still itself, and it changes
-   * opacity alone, from 0 to 1 in 0.3 s; brought to its end, the frame is the board's (his tile, the master's shapes, the typed name in
-   * Newsreader, as test 1 reads them); and it hands over to the app.
+   * opacity alone, from 0 to 1 in 0.3 s; brought to its end, the frame is the board's (his tile, the master's shapes, the name's own
+   * outlines, as test 1 reads them); and it hands over to the app.
    * FAILS BEFORE THE FIX: v18.64 shows take 13's still on a canvas at once, with no fade; the mutation makes the fade 0 ms. */
   test('1255 intro · with reduced motion the new intro is a calm fade: its end frame comes up from Home’s dark ground in 0.3 s by opacity alone, nothing moves, it stands at the board’s sizes and it hands over', { item: '1255', budgetMs: 60000 }, async function () {
     const I = intro1255, bad = [], M = await logo1255.master();
@@ -228770,6 +228885,136 @@
         } finally { run.restore(); }
       }
     }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1398 intro (9) HIS DOG IS IN ONE OF THE THREE BARS ONLY (his words, 22 Dec about 15:40: "the 4 one is good but it has the dogs head show
+   * up twice in the three bars, change that and polish it"). The three bars are the beach, the light and the dog, each layer landing as
+   * a line of the logo. Proves, for I2 and PC1: of the take's pictures his cut-out is on the stage once, on the dog's own layer (card4),
+   * the beach once, on the first (card1), and the light once, on the second (card2); at 2.2 s, all three landed and not yet dark, each
+   * layer's window covers its own line of the logo to a pixel and shows its own picture; and the beach picture has no dog in it: at the
+   * place he stands in the video, its pixels are nothing like his (on average over 40 of 255 apart; measured 90.6 when it was drawn).
+   * CONTROL: the finished video's own frame there, the cut-out laid on the beach, is read as the dog (under 12 apart).
+   * FAILS BEFORE #1398: the old take has no photo at all. The mutation gives the beach's layer the dog's picture. */
+  test('1398 intro · the dog is in one of the three bars only: his cut-out is on one layer, the beach under him is a picture without a dog in it, and landed the three layers are the logo’s three lines, the beach, the light and the dog, one picture each (CONTROL: with the cut-out laid back on it the beach is read as the dog)', { item: '1398' }, async function () {
+    const I = intro1255, T = window.FM_TAKE_LOOK, bad = [];
+    if (!T || !T.ART || !T.ART.dog) throw new Error('the new look’s intro has no pictures of its own: there is no dog in it');
+    const A = T.ART, host = I.host();
+    try {
+      for (const [W, H] of [[390, 844], [1280, 800]]) {
+        const say = (W > H ? 'PC1' : 'I2') + ': ', a = I.stage(host, W, H), seek = T.make(a, T.makeKit(a, W, H, 1));
+        seek(2.2);
+        const bars = T.MASTER.slice(1, 4).map(function (s) { return s[1]; }), P = seek.layers().plan, L = P.L, sr = a.getBoundingClientRect();
+        [['the beach', A.beach.src, 'card1', 'beach-frame', bars[0]], ['the light', A.light.src, 'card2', 'light-frame', bars[1]], ['the dog', A.dog.src, 'card4', 'dog-frame', bars[2]]].forEach(function (p) {
+          const on = [].filter.call(a.querySelectorAll('img'), function (e) { return e.getAttribute('src') === p[1]; });
+          if (on.length !== 1) { bad.push(say + p[0] + ' is on the stage ' + on.length + ' times, not once'); return; }
+          const card = on[0].closest('[data-take="' + p[2] + '"]'), win = on[0].closest('[data-take="' + p[3] + '"]');
+          if (!card || !win) { bad.push(say + p[0] + ' is not in its own layer (' + p[2] + ')'); return; }
+          const r = win.getBoundingClientRect(), x = L.X(+p[4].x), y = L.Y(+p[4].y), w = p[4].width * L.s, h = p[4].height * L.s;
+          const off = [r.left - sr.left - x, r.top - sr.top - y, r.width - w, r.height - h].map(function (v) { return Math.round(v * 100) / 100; });
+          if (off.some(function (v) { return Math.abs(v) > 1; })) bad.push(say + p[0] + ' has not landed on its line of the logo: ' + off.join(', ') + ' px off');
+        });
+        a.remove();
+      }
+      /* the beach's own pixels where he stands in the video, against his */
+      const beach = await I.pixels(window, A.beach.src), dog = await I.pixels(window, A.dog.src), k = beach.w / 320, at = A.dog.at;
+      let n = 0, apart = 0, back = 0;
+      for (let y = 0; y < dog.h; y += 2) {
+        for (let x = 0; x < dog.w; x += 2) {
+          const i = (y * dog.w + x) * 4;
+          if (dog.D[i + 3] < 250) continue;
+          const bx = Math.round((at[0] + (x + 0.5) / dog.w * (at[2] - at[0])) * k), by = Math.round((at[1] + (y + 0.5) / dog.h * (at[3] - at[1])) * k);
+          if (bx < 0 || by < 0 || bx >= beach.w || by >= beach.h) continue;
+          const j = (by * beach.w + bx) * 4, al = dog.D[i + 3] / 255;
+          n++;
+          for (let c = 0; c < 3; c++) { apart += Math.abs(beach.D[j + c] - dog.D[i + c]) / 3; back += Math.abs(dog.D[i + c] * al + beach.D[j + c] * (1 - al) - dog.D[i + c]) / 3; }
+        }
+      }
+      if (!(n > 5000)) throw new Error('setup: the dog’s cut-out has only ' + n + ' points to read');
+      apart /= n; back /= n;
+      console.log('1398 intro: the beach is ' + apart.toFixed(1) + ' of 255 from the dog where he stands (' + n + ' points); with him laid back on it ' + back.toFixed(1));
+      if (!(back < 12)) throw new Error('CONTROL: with the cut-out laid back on it the beach is still ' + back.toFixed(1) + ' from him, so the reading cannot see a dog');
+      if (!(apart > 40)) bad.push('the beach picture has the dog in it: where he stands it is only ' + apart.toFixed(1) + ' of 255 from him, so he shows in two bars');
+    } finally { host.remove(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* 1398 intro (10) ITS PICTURES NEVER LEAVE HIM ON A BLANK LAUNCH. The take is the first with pictures of its own (four, 77 KB). As files a
+   * bad signal could hang one, and a picture that hangs holds the page's load: the take's clock, the still that stands in for it and the cap
+   * all wait for that, so he would have had bare ground for up to 14.7 s (a reviewer's find, 22 Dec). So they are written in the page. Proves:
+   * every picture the take puts on its stage, for I2 and PC1, is a data: address, and so is each of the four in its list; booted under the
+   * new look at 390 x 844 the first frame the splash is seen in shows them (no frame of bare ground while the app's scripts run); with any one
+   * of the four broken (a picture that is no picture in its place) the splash shows his logo and name as the still, at the board's sizes, and
+   * hands over by itself; and with all four late (they come only when the test lets them) the launch stays on the dark ground, the take's clock
+   * does not run (its first 0.1 s would be unseen), and once they are in it plays on the compositor from its first frame to its end and hands
+   * over uncut.
+   * CONTROL: held back, the take is made and its stage is there; it is only not shown.
+   * FAILS BEFORE #1398: the old take has no pictures to lose. The mutations: one picture as a file of its own; the clock started whether the
+   * pictures are in or not; shown only at their load events. */
+  test('1398 intro · its pictures never leave a blank launch: all four are written in the page, so none can hang it on a bad signal, and the first frame shows them; with any one broken the splash shows his logo and name as the still and hands over, and with them late it waits on the dark ground and then plays from its first frame to its end (CONTROL: held back, the take is on the stage and only not shown)', { item: '1398', budgetMs: 90000 }, async function () {
+    const I = intro1255, bad = [], M = await logo1255.master(), B = I.BOARD.I2, TL = window.FM_TAKE_LOOK, IN = /^data:image\/webp;base64,/;
+    if (!TL || !TL.ART) throw new Error('the new look’s intro has no pictures of its own to lose');
+    ['beach', 'light', 'dog', 'shade'].forEach(function (n) { if (!IN.test(TL.ART[n].src)) bad.push('the picture of the ' + n + ' is asked for by itself (' + TL.ART[n].src.slice(0, 60) + '), so a bad signal can hang the launch on it'); });
+    const host = I.host();
+    try {
+      for (const [W, H] of [[390, 844], [1280, 800]]) {
+        const a = I.stage(host, W, H); TL.make(a, TL.makeKit(a, W, H, 1));
+        const own = [].map.call(a.querySelectorAll('img'), function (e) { return e.getAttribute('src') || ''; }), out = own.filter(function (v) { return !IN.test(v); });
+        if (own.length < 4) throw new Error('CONTROL: at ' + W + ' x ' + H + ' the take puts ' + own.length + ' pictures on its stage, fewer than its four');
+        if (out.length) bad.push('at ' + W + ' x ' + H + ' the take asks for ' + out[0].slice(0, 60) + ' by itself');
+        a.remove();
+      }
+    } finally { host.remove(); }
+    if (bad.length) throw new Error(bad.join(' · '));
+    /* as it is: is the take shown in the first frame after the page's script made it? (read in a frame asked for before any of the page's own.)
+       The pictures' own load events are kept from it, as an app that is starting keeps them waiting: they are not what shows it */
+    {
+      const say = 'as it is: ', run = await boot1180({ attrs: I.attrs('cutline'), size: B.size, pre: '(function () { document.addEventListener(\'load\', function (e) { if (e.target && e.target.tagName === \'IMG\') e.stopImmediatePropagation(); }, true); var on = [], f = function () { var r = document.querySelector(\'#splash-stage [data-take="root"]\'); if (r) on.push(getComputedStyle(r).opacity); if (on.length < 3) requestAnimationFrame(f); }; window.__on1398 = on; requestAnimationFrame(f); })();' });
+      try {
+        const w = run.w, S = w.FM_SPLASH;
+        if (w.matchMedia('(prefers-reduced-motion: reduce)').matches) notRunHere('this browser asks for reduced motion, so the take puts no picture on its stage here');
+        for (let i = 0; i < 100 && w.__on1398.length < 3; i++) await sleep(20);
+        if (!S || S.take !== w.FM_TAKE_LOOK || w.__on1398.length < 3) throw new Error(say + 'setup: the splash does not play the new look’s own intro, or no frame was seen of it (' + w.__on1398.length + ')');
+        if (w.__on1398.slice(0, 2).indexOf('1') < 0) bad.push(say + 'the take is still hidden in its second frame (opacity ' + w.__on1398.join(', ') + '), so every launch begins on bare ground');
+        console.log('1398 intro: the take in its first three frames: opacity ' + w.__on1398.join(', '));
+      } finally { run.restore(); }
+    }
+    for (const which of ['beach', 'light', 'dog', 'shade']) {
+      const say = 'with the picture of the ' + which + ' broken: ';
+      const run = await boot1180({ attrs: I.attrs('cutline'), size: B.size, pre: '(function () { var p = HTMLImageElement.prototype, D = Object.getOwnPropertyDescriptor(p, \'src\'); Object.defineProperty(p, \'src\', { configurable: true, enumerable: true, get: D.get, set: function (v) { var A = (window.FM_TAKE_LOOK || {}).ART; D.set.call(this, A && String(v) === A.' + which + '.src ? \'data:image/webp;base64,AAAA\' : v); } }); })();' });
+      try {
+        const w = run.w, d = run.d, S = w.FM_SPLASH, st = d.getElementById('splash-stage');
+        if (!S || S.take !== w.FM_TAKE_LOOK) throw new Error(say + 'setup: the splash does not play the new look’s own intro');
+        for (let i = 0; i < 150 && !S.still(); i++) await sleep(20);
+        if (!S.still()) { bad.push(say + 'the splash went on playing (it shows ' + S.shown() + ' s on ' + (S.player() || 'nothing') + '), not his logo and name'); continue; }
+        I.anims(d, st).forEach(function (a) { try { a.finish(); } catch (e) {} });
+        if (!st.querySelector('[data-take="still"]')) bad.push(say + 'the stage does not hold the look’s own still');
+        else I.judgeEnd(w, st, B, M, say, bad);
+        for (let i = 0; i < 100 && !w.__rec.length; i++) await sleep(40);
+        if (!w.__rec.length) bad.push(say + 'the splash never handed over');
+      } finally { run.restore(); }
+    }
+    /* late: every picture is held until the test lets go */
+    const say = 'with its pictures late: ';
+    const run = await boot1180({ attrs: I.attrs('cutline'), size: B.size, pre: '(function () { var p = HTMLImageElement.prototype, D = Object.getOwnPropertyDescriptor(p, \'src\'), held = []; window.__held1398 = held; window.__go1398 = function () { held.splice(0).forEach(function (h) { D.set.call(h[0], h[1]); }); }; Object.defineProperty(p, \'src\', { configurable: true, enumerable: true, get: D.get, set: function (v) { if (String(v).indexOf(\'data:image/webp\') === 0) held.push([this, v]); else D.set.call(this, v); } }); })();' });
+    try {
+      const w = run.w, d = run.d, S = w.FM_SPLASH, sp = d.getElementById('splash'), st = d.getElementById('splash-stage'), root = st && st.querySelector('[data-take="root"]');
+      if (!S || !root) throw new Error(say + 'CONTROL: the take is not on the stage');
+      for (let i = 0; i < 100 && !S.started(); i++) await sleep(20);
+      await sleep(250);   // the splash's own cap leaves a take that started 0.8 s to spare
+      if (!S.started() || !(w.__held1398.length >= 4)) throw new Error(say + 'setup: the load had not started the splash (' + S.started() + '), or its pictures were not held (' + w.__held1398.length + ')');
+      if (S.shown() !== 0) bad.push(say + 'the take’s clock ran to ' + S.shown() + ' s while nothing of it could be seen');
+      if (w.getComputedStyle(root).opacity !== '0' || w.getComputedStyle(sp).backgroundColor !== I.GROUND) bad.push(say + 'the launch is not the plain dark ground (the take at opacity ' + w.getComputedStyle(root).opacity + ' on ' + w.getComputedStyle(sp).backgroundColor + ')');
+      w.__go1398();
+      for (let i = 0; i < 100 && !(S.shown() > 0); i++) await sleep(10);
+      if (!(S.shown() > 0)) throw new Error(say + 'let go, the take never played' + (bad.length ? ' · ' + bad.join(' · ') : ''));
+      if (w.getComputedStyle(root).opacity !== '1' || S.player() !== 'layers') bad.push(say + 'let go, the take is at opacity ' + w.getComputedStyle(root).opacity + ' on ' + (S.player() || 'nothing'));
+      if (S.shown() > 0.6) bad.push(say + 'the take was first seen at ' + S.shown() + ' s, not from its first frame');
+      for (let i = 0; i < 250 && !w.__rec.length; i++) await sleep(40);
+      const rec = w.__rec[0];
+      if (!rec) bad.push(say + 'the splash never handed over');
+      else if (rec.quick || rec.snap.cut || rec.snap.clock !== I.END) bad.push(say + 'the splash was cut at ' + rec.snap.clock + ' s, not handed over on its end');
+    } finally { run.restore(); }
     if (bad.length) throw new Error(bad.join(' · '));
   });
 
@@ -250491,6 +250736,137 @@
     if (bad.length) throw new Error(bad.length + ' dash(es) on screen: ' + bad.slice(0, 8).join(' · '));
   });
 
+  /* #1391 (hunt MEDIUM, the logger's scan of 17 Dec, his rule 16 through #1304): no em or en dash in a string or template
+     literal of any script index.html loads, outside comments and regex literals. #1304's walk reads what the main surfaces
+     show; the toasts, notes and dialogs it never opens still held about two dozen, so this reads the source instead. The words
+     he never sees (console lines, errors, shader comments, the export report) keep the same rule, so nothing hangs on what
+     counts as shown. KEPT1391 is what stays, each with its reason and its count: the AI model prompts; the toast the lock's
+     toast plant reads word for word (tools/full-unchanged-plants.json changes only in an instrument release of its own); the
+     dash a counter draws between its numbers when he picks it; and the lines a Simple release wrote, which the lock gate keeps
+     out of an ordinary release, so a Simple window rewords them and takes them off this list. A kept line that is gone fails
+     too, so the list cannot go stale. Anything else with a dash fails.
+     CONTROL: the reader finds the dash in a quoted string, a template, a string inside a template's ${...} and a string after
+     a division, and none in a line comment (with a quote in it), a block comment or a regex literal (with quotes in it); and
+     index.html names at least 90 scripts, js/app.js among them. */
+  const KEPT1391 = [
+    { file: 'js/ai-chat.js', all: true, why: 'the AI model prompts' },
+    { file: 'js/ai-manifest.js', all: true, why: 'the AI model prompts' },
+    { file: 'js/app.js', has: 'Audio extracted to its own layer — original muted', n: 1, why: 'the lock’s toast plant reads it word for word' },
+    { file: 'js/compositor.js', text: ' — ', n: 1, why: 'the dash a counter draws between its numbers when he picks it' },
+    { file: 'js/app.js', text: ' — ', n: 1, why: 'a Simple release wrote it (Project set to)' },
+    { file: 'js/app.js', has: 'Media was not replaced — the project changed while the picker was open', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/app.js', has: '” — the song is unchanged', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/app.js', has: 'Media was not replaced — the project changed while it was opening', n: 2, why: 'a Simple release wrote it' },
+    { file: 'js/collab-ui.js', has: 'You left — this is now your own copy', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/collab-ui.js', has: 'could not finish copying the project — it may be full', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/compositor.js', has: 'Subscribers: 0 — the number rolls in place of the 0', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/compositor.js', has: 'painted into the old picture — the real mosh look', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/graph-editor.js', has: 'Graph copied — open another one and paste', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/graph-editor.js', has: 'No graph copied yet — press ⧉ on a graph first', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/perf-probe.js', has: 'and the easiest to fix — see ', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/storage.js', has: 'Storage full — autosave paused.', n: 1, why: 'a Simple release wrote it' },
+    { file: 'js/inspector.js', has: 'Animate this property — adds a keyframe at the playhead', n: 1, why: 'a Simple release wrote it (#1304’s KEPT1304)' },
+    { file: 'js/inspector.js', has: 'Opacity easing curve — add a keyframe', n: 1, why: 'a Simple release wrote it (#1304’s KEPT1304)' },
+    { file: 'js/spine-edit.js', has: 'Can\'t undo — it has changed since', n: 2, why: 'the Simple editor’s own words' },
+    { file: 'js/spine-words.js', has: 'See any project as clips — an early look.', n: 1, why: 'the Simple editor’s own words' },
+    { file: 'js/spine-words.js', has: 'One moment — still finishing the last edit.', n: 1, why: 'the Simple editor’s own words' },
+    { file: 'js/spine-words.js', has: 'Undo skipped — something else changed first', n: 1, why: 'the Simple editor’s own words' },
+    { file: 'js/spine-words.js', text: ' — ', n: 1, why: 'the Simple editor’s own words (Undid, who changed it since)' },
+    { file: 'js/spine-words.js', text: ' — changed since', n: 1, why: 'the Simple editor’s own words' },
+    { file: 'js/spine-words.js', has: 'This one goes on a clip — tap a clip first', n: 1, why: 'the Simple editor’s own words' },
+    { file: 'js/spine-words.js', has: 'drop into any video — a title, a logo, a lower third.', n: 1, why: 'the Simple editor’s own words' }
+  ];
+  /* every string or template literal of src holding an em or en dash, outside comments and regex literals: [{ line, text }];
+     a template's ${...} is read as code, so a string inside it is read too (tools: ~/fm-builder/tmp/dash1391.py is the same reader) */
+  function dashLits1391(src) {
+    const D = /[—–]/, KW = /^(return|typeof|instanceof|in|of|new|delete|void|throw|case|do|else|yield|await)$/;
+    const PUNCT = '(,=:[!&|?{};+-*%<>~^';
+    const out = [], n = src.length;
+    let i = 0, line = 1, prev = '';
+    const regexOk = function () { return prev === '' || KW.test(prev) || (prev.length === 1 && PUNCT.indexOf(prev) >= 0); };
+    let code = null;
+    const str = function (q) {
+      const l0 = line; let buf = '';
+      i++;
+      while (i < n) {
+        const c = src[i];
+        if (c === '\\') { if (src[i + 1] === '\n') line++; buf += src.substr(i, 2); i += 2; continue; }
+        if (c === q) { i++; break; }
+        if (c === '\n') { if (q !== '`') break; line++; }
+        if (q === '`' && c === '$' && src[i + 1] === '{') { i += 2; code(true); buf += '${...}'; continue; }
+        buf += c; i++;
+      }
+      prev = 'x';
+      if (D.test(buf)) out.push({ line: l0, text: buf });
+    };
+    code = function (untilBrace) {
+      let depth = 0;
+      while (i < n) {
+        const c = src[i];
+        if (c === '\n') { line++; i++; continue; }
+        if (c === ' ' || c === '\t' || c === '\r') { i++; continue; }
+        if (c === '/' && src[i + 1] === '/') { const j = src.indexOf('\n', i); i = j < 0 ? n : j; continue; }
+        if (c === '/' && src[i + 1] === '*') {
+          let j = src.indexOf('*/', i + 2); j = j < 0 ? n : j + 2;
+          for (let k = i; k < j; k++) if (src[k] === '\n') line++;
+          i = j; continue;
+        }
+        if (c === '\'' || c === '"' || c === '`') { str(c); continue; }
+        if (c === '/' && regexOk()) {
+          let j = i + 1, cls = false;
+          while (j < n) {
+            const ch = src[j];
+            if (ch === '\\') { j += 2; continue; }
+            if (ch === '\n') break;
+            if (ch === '[') cls = true; else if (ch === ']') cls = false; else if (ch === '/' && !cls) break;
+            j++;
+          }
+          j++;
+          while (j < n && /[A-Za-z]/.test(src[j])) j++;
+          i = j; prev = 'x'; continue;
+        }
+        if (/[A-Za-z0-9_$]/.test(c)) {
+          let j = i;
+          while (j < n && /[A-Za-z0-9_$.]/.test(src[j])) j++;
+          prev = src.slice(i, j).split('.').pop() || 'x'; i = j; continue;
+        }
+        if (c === '{') depth++;
+        if (c === '}') { if (untilBrace && depth === 0) { i++; prev = 'x'; return; } depth--; }
+        prev = c; i++;
+      }
+    };
+    code(false);
+    return out;
+  }
+  const q1391 = function (s) { return String(s).replace(/"/g, '”'); };
+  test('1391 · no em or en dash in a string or template literal of any script index.html loads, outside comments and regex literals, except the kept lines, each with its reason and count (CONTROL: the reader finds a dash in a string, a template, a string inside a template and a string after a division, and none in a comment or a regex)', { item: '1391', budgetMs: 60000 }, async function () {
+    const probe = [
+      "const a = 'one — two'; // three's — four",
+      "/* five – six */ const r = /['\"—–]/g;",
+      'const t = `seven ${ \'eight – nine\' } ten`, u = `eleven — twelve`;',
+      "const q = x / 2, e = 'thirteen — fourteen', f = q / 4;"
+    ].join('\n');
+    const got = dashLits1391(probe).map(function (h) { return h.text; });
+    const want = ['one — two', 'eight – nine', 'eleven — twelve', 'thirteen — fourteen'];
+    if (got.join(' | ') !== want.join(' | ')) throw new Error(q1391('CONTROL: the reader found [' + got.join(' | ') + '] in its probe, not the four dashes in strings'));
+    const index = await fetch('index.html', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; });
+    const files = Array.from(new Set((index.match(/src="(js\/[^"?]+\.js)/g) || []).map(function (x) { return x.slice(5); })));
+    if (files.length < 90 || files.indexOf('js/app.js') < 0) throw new Error('CONTROL: index.html names ' + files.length + ' scripts' + (files.indexOf('js/app.js') < 0 ? ', and not js/app.js' : '') + ', so the read would prove nothing');
+    const bad = [], seen = KEPT1391.map(function () { return 0; });
+    for (const f of files) {
+      const src = await fetch(f, { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : null; });
+      if (src === null) { bad.push(f + ' could not be read'); continue; }
+      dashLits1391(src).forEach(function (h) {
+        const k = KEPT1391.findIndex(function (e) { return e.file === f && (e.all || (e.text !== undefined ? h.text === e.text : h.text.indexOf(e.has) >= 0)); });
+        if (k >= 0) seen[k]++; else bad.push(f + ':' + h.line + ' ' + h.text.slice(0, 90));
+      });
+    }
+    KEPT1391.forEach(function (e, k) {
+      if (!e.all && seen[k] !== e.n) bad.push('KEPT1391 holds ' + e.n + ' of ' + e.file + ' [' + (e.text !== undefined ? e.text : e.has.slice(0, 50)) + '] (' + e.why + ') and the scripts hold ' + seen[k] + ': fix or drop the entry');
+    });
+    if (bad.length) throw new Error(q1391(bad.length + ' dash(es) in the scripts: ' + bad.slice(0, 12).join(' · ')));
+  });
+
   /* #1304, the logger's call (revised): a step the AI chat's build skipped carries NO mark, and its row says skipped once, through
      rowMeta: it reads Captions · skipped. Not a dash, not the waiting dot (an empty mark used to fall back to it), and not the word
      twice (Skipped Captions · skipped reads like a name). rowMeta's words share the row's one text node with the label, and no rule
@@ -257594,10 +257970,10 @@
       if (nameOf(a) !== '1110 plain name') throw new Error('CONTROL: an ordinary name is kept as ' + nameOf(a));
       const b = await FM.projects.create({ name: 'n'.repeat(300), width: 320, height: 240 }); made.push(b);
       if (nameOf(b).length !== 200) throw new Error('CONTROL: New project keeps ' + nameOf(b).length + ' of 300 characters, not 200');
-      FM.projects.rename(a, 'r'.repeat(199) + '😀 and more');
+      await FM.projects.rename(a, 'r'.repeat(199) + '😀 and more');   // waited for since #1233: whether another window has the project is asked first
       if (/[\ud800-\udbff]$/.test(nameOf(a))) bad.push('Rename cut an emoji in half');
       if (nameOf(a).length > 200) bad.push('Rename keeps ' + nameOf(a).length + ' characters');
-      FM.projects.rename(a, 'r'.repeat(300));
+      await FM.projects.rename(a, 'r'.repeat(300));
       if (nameOf(a).length !== 200) bad.push('Rename keeps ' + nameOf(a).length + ' of 300 characters, not 200');
       const had = FM.projects.list().map(function (p) { return p.id; });
       if (!(await FM.projects.duplicate(a))) throw new Error('setup: Duplicate did not work');
@@ -260737,6 +261113,470 @@
     } finally { if (offA) offA(); if (offB) offB(); offToast(); keep.put(); }
     if (bad.length) throw new Error(bad.join(' | '));
   });
+  /* ═══ #1233: THE SPARE COPY, AND ONE EDITING WINDOW FOR A PROJECT ═══ two projects of its own, a small store that can be full for their documents (or to its last
+     letter), and everything put back. `fn` gets K. A start is FM.storage.load() as a page that has just come calls it; the other window is a raw lock and a second channel.
+     In a build without any of this `Q` answers that there is no copy, so that a test fails there by what it finds. */
+  const spare1233 = async function (fn) {
+    const S = FM.storage, nothing = async function () { return null; }, no = function () { return null; };
+    const Q = S._spare || { read: nothing, put: nothing, settled: nothing, refuse: no, notes: no, setNotes: no, hasIt: no, state: function () { return {}; }, wait: no, asNew: no };
+    const note0 = localStorage.getItem('fm.spare'), wait0 = Q.wait(), wasOpen = FM.home.isOpen(), orig = FM.projects.currentId(), made = [], said = [], asked = [], others = [];
+    const realSet = Storage.prototype.setItem, instSet = localStorage.setItem, realToast = FM.toast, realAsk = FM.ask;
+    let full = '', answer = false;
+    const stub = function (k, v) {
+      const doc = typeof k === 'string' && k.indexOf('fm.proj.') === 0, mine = doc && made.indexOf(k.slice(8)) >= 0, is = function (w) { return full.split(' ').indexOf(w) >= 0; };
+      const old = is('brim') ? localStorage.getItem(k) : null, grows = is('brim') && String(v).length > (old == null ? -1 : old.length);
+      if ((is('doc') && mine) || (is('any') && doc) || grows || (is('note') && k === 'fm.spare') || (is('pointer') && k === 'fm.currentProject')) throw new DOMException('refused by the 1233 test', 'QuotaExceededError');
+      return realSet.call(this, k, v);
+    };
+    const K = {
+      Q: Q, said: said, asked: asked, made: made, ask: realAsk,       // ask: the app's own card, for how it looks
+      full: function (how) { full = how || ''; },                     // 'doc': their documents are refused, 'any': every project's; 'brim': whatever would make the store longer is; 'note': only the note of which projects have a copy; 'pointer': only the name of the open project. Several, with a space between
+      answer: function (v) { answer = v; },                           // what he answers, or a function of the question
+      add: function (name, type) { const l = FM.makeLayer(type || 'shape', { name: name, shape: 'rect', x: 160, y: 120, shapeW: 60, shapeH: 40, fill: '#2a9d8f' }); l.start = 0; l.duration = 2; FM.scene.layers.push(l); FM.refreshAll(); FM.history.commit(); return l; },
+      has: function (name) { return FM.scene.layers.some(function (l) { return l.name === name; }); },
+      names: function () { return FM.scene.layers.map(function (l) { return l.name; }).join(', ') || 'nothing'; },
+      save: async function () { const ok = S.flushSync(); await Q.settled(); return ok; },
+      disk: function (id) { return localStorage.getItem('fm.proj.' + id) || ''; },
+      copy: async function () { const r = await Q.read(K.a); if (!r) throw new Error('setup: no copy was kept'); return r; },
+      /* what another build or window puts in the small store for a project: its text, one number on, with one layer more */
+      line: function (id, name) { const d = JSON.parse(K.disk(id)); d.rev += 1; d.layers.push(Object.assign({}, d.layers[0], { id: name.replace(/ /g, '').toLowerCase(), name: name })); realSet.call(localStorage, 'fm.proj.' + id, JSON.stringify(d)); },
+      start: async function () { Q.asNew(); const r = await S.load(); await sleep(60); return r; },
+      open: async function (id) { const r = await FM.projects.open(id); await sleep(60); return r; },
+      told: function (re) { return said.filter(function (m) { return re.test(m); }).length; },
+      askedFor: function (re) { return asked.filter(function (q) { return re.test(q.title || ''); }); },
+      cut: function () { const n = Q.notes() || {}; n[K.a] = Math.max(n[K.a] || 0, JSON.parse(K.disk(K.a)).rev) + 1; Q.setNotes(n); },   // the app was closed between the note and the copy
+      /* the spare store does not open until the answer is called */
+      shut: function () {
+        const own = Object.getOwnPropertyDescriptor(indexedDB, 'open'), real = indexedDB.open;
+        Object.defineProperty(indexedDB, 'open', { configurable: true, writable: true, value: function (name) { if (name === 'freemotion-spare') throw new DOMException('refused by the 1233 test', 'InvalidStateError'); return real.apply(indexedDB, arguments); } });
+        return function () { if (own) Object.defineProperty(indexedDB, 'open', own); else delete indexedDB.open; };
+      },
+      /* the spare store takes `ms` longer to open, until the answer is called. `now` of it reads a copy without that wait */
+      slow: function (ms) {
+        const own = Object.getOwnPropertyDescriptor(indexedDB, 'open'), real = indexedDB.open; let wait = ms;
+        Object.defineProperty(indexedDB, 'open', { configurable: true, writable: true, value: function (name) {
+          const r = real.apply(indexedDB, arguments), after = wait; if (name !== 'freemotion-spare' || !after) return r;
+          const p = { get result() { return r.result; }, get error() { return r.error; } };
+          r.onupgradeneeded = function (e) { if (p.onupgradeneeded) p.onupgradeneeded(e); }; r.onerror = function (e) { if (p.onerror) p.onerror(e); };
+          r.onsuccess = function (e) { setTimeout(function () { if (p.onsuccess) p.onsuccess(e); }, after); };
+          return p;
+        } });
+        const back = function () { if (own) Object.defineProperty(indexedDB, 'open', own); else delete indexedDB.open; };
+        back.now = function (id) { wait = 0; try { return Q.read(id); } finally { wait = ms; } };
+        return back;
+      },
+      /* another window has this project open: its lock, and its end of the channel. `how`: what it does when it is asked to let go, and says ('' is: I am saving, and then it lets go
+         after `later` ms; any other word is why it stays). Without one it is frozen, and answers nothing */
+      other: async function (id, how, later) {
+        if (!navigator.locks || !navigator.locks.request) notRunHere('this browser has no locks');
+        const ch = new BroadcastChannel('fm.edit'), W = { asks: 0, has: false, taken: false, free: function () {}, close: function () { W.free(); ch.close(); } };
+        others.push(W);
+        ch.onmessage = function (e) { const m = e.data || {}; if (m.ask !== id) return; W.asks++; if (!how) return; const why = how(); ch.postMessage({ to: m.from, id: id, why: why }); if (!why) setTimeout(function () { W.free(); }, later || 60); };
+        await by1194(new Promise(function (got) {   // asked for from the page around the app's frame: to the browser that is another window, as this one's own locks are not
+          window.top.navigator.locks.request('fm.edit.' + id, function () { W.has = true; got(); return new Promise(function (res) { W.free = res; }); }).then(function () { W.has = false; }, function () { W.has = false; W.taken = true; });
+        }), 4000, 'the other window’s lock');
+        return W;
+      },
+    };
+    try {
+      if (wasOpen) FM.home.close();
+      await sleep(100);
+      K.b = await FM.projects.create({ name: 'Other 1233', width: 320, height: 240 }); made.push(K.b);
+      K.a = await FM.projects.create({ name: 'Full 1233', width: 320, height: 240 }); made.push(K.a);
+      K.add('Saved 1233');
+      if (!S.flushSync()) throw new Error('setup: the project could not be saved even with room');
+      await Q.settled(); if (!Q.notes()) Q.setNotes({});
+      FM.toast = function (m) { said.push(String(m)); };
+      FM.ask = function (o) { asked.push(o || {}); return Promise.resolve(typeof answer === 'function' ? answer(o || {}) : answer); };
+      Storage.prototype.setItem = stub; if (localStorage.setItem !== stub) localStorage.setItem = stub;
+      if (localStorage.setItem !== stub) throw new Error('setup: could not put a full store in front of localStorage.setItem');
+      await fn(K);
+    } finally {
+      full = ''; answer = false; Q.refuse(false); Q.wait(wait0);
+      while (others.length) others.pop().close();
+      Storage.prototype.setItem = realSet; if (localStorage.setItem !== realSet) localStorage.setItem = instSet;
+      try {
+        S.flushSync(); await Q.settled();
+        for (const id of made) { try { await FM.projects.remove(id); } catch (e) {} try { await Q.put(id, null); } catch (e) {} localStorage.removeItem('fm.edit.' + id); }
+        if (orig && S.openProjectId() !== orig) await FM.projects.open(orig, { confirmed: true });
+        if (note0 == null) localStorage.removeItem('fm.spare'); else localStorage.setItem('fm.spare', note0);
+        if (wasOpen !== FM.home.isOpen()) { if (wasOpen) FM.home.open(); else FM.home.close(); }
+      } finally { FM.toast = realToast; FM.ask = realAsk; }   // last: what putting things back asks is answered here too, not left open over the tests after this one
+    }
+  };
+  /* the media store as the sweep finds it: a transaction of the test's own, a small file, and whether one is there */
+  const media1233 = function (fn) { return new Promise(function (res, rej) { const r = indexedDB.open('freemotion'); r.onerror = function () { rej(r.error); }; r.onsuccess = function () { const db = r.result, tx = db.transaction('media', 'readwrite'); fn(tx.objectStore('media')); tx.oncomplete = function () { db.close(); res(); }; tx.onerror = tx.onabort = function () { db.close(); rej(tx.error); }; }; }); };
+  const file1233 = function () { return { file: new File([new Uint8Array([1, 2, 3, 4])], 'clip-1233.png', { type: 'image/png' }), kind: 'image', rev: 0 }; };
+  const there1233 = async function (id) { const r = await FM.storage.readMedia(id); return !!(r && r.file); };
+  const until1233 = async function (f, ms) { for (let i = 0; i < (ms || 5000) / 25 && !f(); i++) await sleep(25); return !!f(); };
+
+  test('1233 · a project the small store refuses is kept whole in the big one: the next start opens it with everything he made since, he is told once that it is kept, and once there is room it is saved as before and the copy goes (CONTROL: what neither store took is not there at the next start)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233');
+      if (await K.save()) throw new Error('setup: the small store took the project, so nothing here is refused');
+      const rec = await K.Q.read(K.a);
+      if (!rec || rec.text.indexOf('New 1233') < 0) bad.push('the refused save is not in the big store' + (rec ? ' as it is on the screen' : ''));
+      if (!K.Q.hasIt()) bad.push('with everything in the spare copy the app says it is not');
+      K.add('Newer 1233'); await K.save(); await K.save();
+      if (K.told(/spare copy/) !== 1 || K.told(/autosave paused/)) bad.push('told ' + K.told(/spare copy/) + ' times that it is kept, not once, and ' + K.told(/autosave paused/) + ' times that nothing is saved');
+      await K.start();
+      if (!K.has('Saved 1233')) throw new Error('setup: the start opened another project');
+      if (!K.has('New 1233') || !K.has('Newer 1233')) bad.push('the next start opens the project without ' + (K.has('New 1233') ? 'the last thing' : 'what') + ' he made after the store was full');
+      K.full('');
+      if (!(await K.save())) throw new Error('setup: with room again the project was still refused');
+      if (K.disk(K.a).indexOf('Newer 1233') < 0) bad.push('with room again the small store does not hold what was in the copy');
+      if (await K.Q.read(K.a)) bad.push('the copy is still there after the save that made it old');
+      if ((K.Q.notes() || {})[K.a]) bad.push('the copy is still noted after it went');
+      K.full('doc'); K.add('Kept 1233'); await K.save(); K.Q.refuse(true); K.add('Lost 1233'); await K.save(); await K.save();
+      if (K.told(/autosave paused/) !== 1) bad.push('told before that a copy is kept, he is told ' + K.told(/autosave paused/) + ' times that now nothing is, not once');
+      await K.start();
+      if (K.has('Lost 1233')) throw new Error('CONTROL: with both stores refusing, the start still has the last layer, so this finds nothing');
+      if (!K.has('Kept 1233')) bad.push('after that the start opens ' + K.names() + ', not what was kept before');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · leaving a project the spare copy holds asks nothing and opening it again brings everything back; with both stores full the question comes, the browser asks before the page goes, and a sign stands over the picture, 44 px high at least, until a save lands or the big store takes it, which is tried again by itself (CONTROL: while the copy is kept there is no sign and no browser question)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], sign = function () { return document.getElementById('save-alarm'); };
+    const going = function () { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save();
+      if (sign()) throw new Error('CONTROL: the sign stands though the spare copy has the project');
+      if (going()) throw new Error('CONTROL: the browser asks before the page goes though the spare copy has the project');
+      if ((await K.open(K.b)) !== true || FM.projects.currentId() !== K.b) bad.push('he could not leave the project' + (K.asked.length ? ': he was asked ' + JSON.stringify(K.asked[0].title) : ''));
+      else if (K.asked.length) bad.push('he was asked whether to throw away work the spare copy has');
+      await K.open(K.a);
+      if (!K.has('New 1233')) bad.push('opened again, the project is without what he made after the store was full');
+      // both stores full
+      K.asked.length = 0; K.Q.refuse(true); K.add('Nowhere 1233'); await K.save(); await K.save();
+      if (K.told(/autosave paused/) !== 1) bad.push('with both stores full he was told ' + K.told(/autosave paused/) + ' times that nothing is saved, not once');
+      // his rule 16 (#1304), no em or en dash in a word the app shows: the logger's pictures of this lane (17 Dec) read Storage full — autosave paused
+      if (K.told(/^(?=[^]*autosave paused)(?=[^]*[–—])/)) bad.push('the words that nothing is saved hold an em or en dash, which his rule 16 (#1304) keeps out of every word the app shows');
+      const s = sign(), st = document.getElementById('stage').getBoundingClientRect();
+      if (!s) bad.push('with both stores full nothing on the screen says so');
+      else { const r = s.getBoundingClientRect(); if (r.height < 44 || r.left < st.left || r.right > st.right || r.top < st.top || document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) !== s) bad.push('the sign is ' + Math.round(r.width) + ' × ' + Math.round(r.height) + ' at ' + Math.round(r.left) + ', ' + Math.round(r.top) + ', not 44 px high and in front over the picture'); }
+      if (!going()) bad.push('with work in neither store the page goes without a question');
+      if (s) {
+        const C = hunt2dCatchDownloads();
+        try {
+          s.click();
+          for (let i = 0; i < 80 && !C.files.length; i++) await sleep(25);
+          const text = C.files.length ? await C.files[0].blob.text() : '';
+          if (text.indexOf('Nowhere 1233') < 0) bad.push('a tap on the sign ' + (text ? 'saves a file without his last work' : 'saves no file'));
+        } finally { C.stop(); }
+      }
+      if ((await K.open(K.b)) !== false || K.asked.length !== 1) bad.push('leaving work that neither store has asked ' + K.asked.length + ' questions, not one');
+      K.Q.refuse(false);   // the big store takes it again, and he does nothing
+      if (!(await until1233(function () { return !sign(); }, 12000)) || ((await K.Q.read(K.a)) || { text: '' }).text.indexOf('Nowhere 1233') < 0) bad.push('with the big store taking it again his work is not tried again by itself');
+      K.Q.refuse(true); K.add('More 1233'); await K.save(); await K.save();
+      if (!sign()) bad.push('refused again, there is no sign again');
+      K.full('');
+      if (!(await K.save())) throw new Error('setup: with room again the project was still refused');
+      if (sign()) bad.push('the sign still stands after a save that landed');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · the start-up sweep keeps the file of a clip that only a closed project’s spare copy lists, and Delete takes the file and the copy with the project (CONTROL: the same sweep deletes a file nothing names)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    try {
+      await spare1233(async function (K) {
+        K.full('doc');
+        const clip = K.add('Clip 1233', 'image'); await K.save();
+        if ((await K.open(K.b)) !== true) throw new Error('setup: he could not leave the project');
+        FM.media.remove(clip.id);
+        await media1233(function (st) { st.put(file1233(), clip.id); st.put(file1233(), 'orphan1233'); });
+        if (K.disk(K.a).indexOf(clip.id) >= 0) throw new Error('setup: the stored document lists the clip, so the spare copy is not the only one that does');
+        await FM.projects.pruneOrphans();
+        if (await there1233('orphan1233')) throw new Error('CONTROL: the sweep left a file nothing names, so it did not run');
+        if (!(await there1233(clip.id))) { bad.push('the sweep deleted the file of a clip the spare copy lists'); await media1233(function (st) { st.put(file1233(), clip.id); }); }
+        await FM.projects.remove(K.a);
+        if (await there1233(clip.id)) bad.push('Delete left the file of a clip only the spare copy listed');
+        if (await K.Q.read(K.a)) bad.push('Delete left the spare copy');
+        if ((K.Q.notes() || {})[K.a]) bad.push('Delete left the copy noted');
+      });
+    } finally { try { await media1233(function (st) { st.delete('orphan1233'); }); } catch (e) {} }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a backup, a duplicate and a project file of a project the small store refuses hold what is on the screen, and once it is closed what its spare copy holds (CONTROL: the stored document has neither)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], names = function (pack) { return ((pack && (pack.layers || (pack.pack && pack.pack.layers))) || []).map(function (l) { return l.name; }).join(', '); };
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save();
+      if (K.disk(K.a).indexOf('New 1233') >= 0) throw new Error('CONTROL: the stored document has the new layer, so nothing was refused');
+      K.Q.refuse(true); const l = K.add('Nowhere 1233'); await K.save();
+      if (names(await FM._packFromProject(K.a, true)).indexOf('Nowhere 1233') < 0) bad.push('with both stores full a backup of the open project is without what only its screen has');
+      FM.scene.layers.splice(FM.scene.layers.indexOf(l), 1); K.Q.refuse(false); await K.save();
+      for (const when of ['open', 'closed']) {
+        if (when === 'closed' && (await K.open(K.b)) !== true) throw new Error('setup: he could not leave the project');
+        const pack = names(await FM._packFromProject(K.a, true));
+        if (pack.indexOf('New 1233') < 0) bad.push('a backup of the ' + when + ' project holds ' + (pack || 'nothing') + ', without what he made after the store was full');
+        const before = FM.projects.list().map(function (p) { return p.id; });
+        if (!(await FM.projects.duplicate(K.a))) bad.push('the ' + when + ' project could not be duplicated');
+        FM.projects.list().forEach(function (p) { if (before.indexOf(p.id) < 0) { K.made.push(p.id); if (K.disk(p.id).indexOf('New 1233') < 0) bad.push('a duplicate of the ' + when + ' project is without what he made after the store was full'); } });
+      }
+      const C = hunt2dCatchDownloads();
+      try {
+        await FM.storage.exportProjectFile(K.a);
+        for (let i = 0; i < 60 && !C.files.length; i++) await sleep(25);
+        const text = C.files.length ? await C.files[0].blob.text() : '';
+        if (text.indexOf('New 1233') < 0) bad.push('the project file saved from Home ' + (text ? 'is without what he made after the store was full' : 'never came'));
+      } finally { C.stop(); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a project whose newest copy is the spare one takes a new name on Home without losing that copy: opened again it has the name and everything he made (CONTROL: it has the old name first)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save();
+      if (FM.scene.project.name !== 'Full 1233') throw new Error('CONTROL: the project is called ' + FM.scene.project.name);
+      if ((await K.open(K.b)) !== true) throw new Error('setup: he could not leave the project');
+      K.full('');   // a name is a few letters: the stored document has room for it
+      await FM.projects.rename(K.a, 'Renamed 1233');
+      K.full('doc');
+      await K.open(K.a);
+      if (!K.has('New 1233')) bad.push('renamed, the project opens without what he made after the store was full');
+      if (FM.scene.project.name !== 'Renamed 1233') bad.push('opened again it is called ' + FM.scene.project.name);
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · the note of which projects have a spare copy fits in a store with no room for one letter more, and with no note at all, or one that grew too long for its room, a start still finds the copy (CONTROL: that store refuses the project)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.Q.setNotes({});
+      K.full('brim'); K.add('New 1233');
+      if (await K.save()) throw new Error('CONTROL: the store with no room took a longer project');
+      if (!(K.Q.notes() || {})[K.a]) bad.push('the note did not fit');
+      await K.start();
+      if (!K.has('New 1233')) bad.push('the next start opens the project without what he made after the store was full');
+      localStorage.removeItem('fm.spare');
+      await K.start();
+      if (!K.has('New 1233')) bad.push('with no note at all the next start does not look for a copy');
+      K.full(''); await K.save();
+      const many = {}; for (let i = 0; i < 130; i++) many['p_' + (1233000000 + i) + 'abcdefgh'] = i + 1;   // longer than the room the note was given
+      K.Q.setNotes(many); K.full('brim'); K.add('Later 1233'); await K.save();
+      await K.start();
+      if (!K.has('Later 1233')) bad.push('with more projects noted than there is room for, what he made last is gone');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a spare copy that cannot be read is never passed over in silence: he is asked, Not now leaves the open project where it is, and only his yes opens the older one, which replaces nothing while he only looks at it and is the project once he changes it (CONTROL: read as it should be, the newer one opens with no question)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save();
+      if ((await K.open(K.b)) !== true) throw new Error('setup: he could not leave the project');
+      let back = K.shut();
+      try {
+        K.answer(false);
+        const r = await K.open(K.a);
+        if (K.asked.length !== 1 || !/could not be read/.test(K.asked[0].title || '')) bad.push('a copy that cannot be read is asked about ' + K.asked.length + ' times, not once');
+        if (r !== false || FM.projects.currentId() !== K.b) bad.push('Not now did not leave him in the project he had open');
+        K.answer(true); await K.open(K.a);
+        if (FM.projects.currentId() !== K.a || K.has('New 1233') || !K.has('Saved 1233')) bad.push('his yes did not open the older copy');
+        back();
+        FM.selectLayer(FM.scene.layers[0].id); await K.save();   // a look at it, with the big store answering again
+      } finally { back(); }
+      K.asked.length = 0;
+      await K.open(K.b); await K.open(K.a);
+      if (K.asked.length || !K.has('New 1233')) throw new Error('CONTROL: with the big store answering again the project opens ' + (K.asked.length ? 'with a question' : 'without the newer copy'));
+      await K.open(K.b);
+      back = K.shut(); try { K.answer(true); await K.open(K.a); } finally { back(); }
+      K.add('Older line 1233'); await K.save();
+      await K.start();
+      if (!K.has('Older line 1233') || K.has('New 1233')) bad.push('what he changed in the older one is not what opens next');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a name given on Home where no note says which projects have a copy goes into the copy: the closed project opens with it and with everything he made, and a new name for the open one is there at the next start (CONTROL: there is no note)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('brim'); localStorage.removeItem('fm.spare'); K.add('New 1233'); await K.save();
+      if (K.Q.notes()) throw new Error('CONTROL: the store with no room took the note, so this finds nothing');
+      if ((await K.open(K.b)) !== true) throw new Error('setup: he could not leave the project');
+      await FM.projects.rename(K.a, 'Name 1233'); await K.Q.settled();
+      await K.open(K.a);
+      if (!K.has('New 1233')) bad.push('with no note a new name made the older document the newest: what he made after the store was full is gone');
+      if (FM.scene.project.name !== 'Name 1233') bad.push('opened again it is called ' + FM.scene.project.name);
+      await FM.projects.rename(K.a, 'Open 1233'); await K.Q.settled();
+      await K.start();
+      if (!K.has('New 1233') || FM.scene.project.name !== 'Open 1233') bad.push('a new name for the open project is not kept: the next start calls it ' + FM.scene.project.name);
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a start that waits for the spare copy while another window opens another project saves into its own project, never into the other (CONTROL: the pointer did move)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save();
+      K.Q.asNew(); const going = FM.storage.load();
+      localStorage.setItem('fm.currentProject', K.b); await going; await sleep(60);
+      if (localStorage.getItem('fm.currentProject') !== K.b) throw new Error('CONTROL: the pointer did not move');
+      if (!K.has('New 1233')) throw new Error('setup: the start opened something else');
+      K.full(''); K.add('Later 1233'); await K.save();
+      if (K.disk(K.b).indexOf('Later 1233') >= 0) bad.push('the work of one project was saved into another');
+      if (K.disk(K.a).indexOf('Later 1233') < 0) bad.push('the work was not saved into its own project');
+      localStorage.setItem('fm.currentProject', K.a);
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a last save that never reached the big store is told once and by name, inside the project and not over Home, with what did reach it on the screen, and with no copy at all as well (CONTROL: with everything there nothing is said)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], re = /last change was not kept/;
+    await spare1233(async function (K) {
+      const again = async function () { await K.open(K.b); await K.open(K.a); };
+      K.full('doc'); K.add('One 1233'); await K.save(); await again();
+      if (K.asked.length) throw new Error('CONTROL: with everything there he was asked ' + JSON.stringify(K.asked));
+      await K.open(K.b); K.cut(); await K.open(K.a);
+      if (!K.has('One 1233')) bad.push('what had reached the big store did not open');
+      const q = K.askedFor(re);
+      if (q.length !== 1 || !/“Full 1233”, and the last change before the app closed was not kept/.test(q[0].message)) bad.push('the lost change was not told once and by name: ' + JSON.stringify(K.asked));
+      await again(); if (K.askedFor(re).length > 1) bad.push('told again at the next opening');
+      K.asked.length = 0; await K.open(K.b); await K.Q.put(K.a, null); K.cut(); localStorage.setItem('fm.currentProject', K.a);
+      FM.home.open(); await K.start(); if (FM.storage.sayLost) FM.storage.sayLost();
+      if (K.has('One 1233') || !K.has('Saved 1233')) throw new Error('setup: without a copy the last save that fitted should open');
+      if (K.asked.length) bad.push('told over Home, where a start lands');
+      FM.home.close(); await sleep(60);
+      const n = K.askedFor(re);
+      if (n.length !== 1 || !/“Full 1233”, and what you changed then was not kept\. The version before it is here/.test(n[0].message)) bad.push('with no copy at all he was told ' + JSON.stringify(K.asked));
+      await K.start(); if (FM.storage.sayLost) FM.storage.sayLost(); await again(); if (K.askedFor(re).length > 1) bad.push('started again he is told again');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a damaged spare copy is asked about, and what he then changes in the older one is kept though the small store is still full (CONTROL: a look at it keeps nothing)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save(); await K.open(K.b);
+      const rec = await K.copy(); await K.Q.put(K.a, Object.assign({}, rec, { by: 'w_before1233', text: rec.text.slice(0, 60) }));   // the page that made it is gone
+      K.answer(true); await K.open(K.a);
+      if (K.asked.length !== 1) bad.push('a damaged copy was asked about ' + K.asked.length + ' times, not once');
+      if (!K.has('Saved 1233') || K.has('New 1233')) throw new Error('setup: his yes did not open the older one');
+      FM.selectLayer(FM.scene.layers[0].id); await K.save();
+      if ((await K.Q.read(K.a)).text.length !== 60) throw new Error('CONTROL: a look at the older one replaced the copy');
+      K.add('Older line 1233'); await K.save();
+      if (K.Q.state().why === 'stale') bad.push('after his yes this window calls itself the older one');
+      await K.start();
+      if (!K.has('Older line 1233')) bad.push('what he changed in the older one was kept nowhere');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a project whose stored document is damaged opens from its spare copy, with no question, and with room again the document is whole (CONTROL: with no copy the damaged one is not opened)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save(); await K.open(K.b); K.full('');
+      localStorage.setItem('fm.proj.' + K.a, K.disk(K.a).slice(0, 60));
+      const r = await K.open(K.a);
+      if (r !== true || !K.has('Saved 1233') || !K.has('New 1233') || K.asked.length) bad.push('it opens ' + K.names() + ', asked ' + JSON.stringify(K.asked.map(function (q) { return q.title; })) + ', said ' + JSON.stringify(K.said));
+      K.add('More 1233'); await K.save();
+      let d = null; try { d = JSON.parse(K.disk(K.a)); } catch (e) {}
+      if (!d || d.layers.length !== 3) bad.push('with room again the stored document has ' + (d ? d.layers.length + ' layers' : 'still not been mended'));
+      await K.open(K.b); localStorage.setItem('fm.proj.' + K.a, K.disk(K.a).slice(0, 60)); await K.Q.put(K.a, null);
+      if ((await K.open(K.a)) !== false) throw new Error('CONTROL: with no copy a damaged document opened');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · undone back to what is stored, that is what opens next, and undone back to the copy before, that one, with no word about a lost change (CONTROL: before the Undo the copy has the change)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], undo = function (l) { FM.scene.layers.splice(FM.scene.layers.indexOf(l), 1); };
+    await spare1233(async function (K) {
+      K.full('doc'); const gone = K.add('Undone 1233'); await K.save();
+      if (((await K.Q.read(K.a)) || { text: '' }).text.indexOf('Undone 1233') < 0) throw new Error('CONTROL: the copy is without the change that is undone next');
+      undo(gone); await K.save(); await K.start();
+      if (K.has('Undone 1233') || !K.has('Saved 1233')) bad.push('undone back to what is stored, the next start opens ' + K.names());
+      K.add('One 1233'); await K.save(); const two = K.add('Two 1233'); FM.storage.flushSync(); undo(two); await K.save();   // undone while the second is still being put away
+      await K.start(); if (FM.storage.sayLost) FM.storage.sayLost();
+      if (!K.has('One 1233') || K.has('Two 1233')) bad.push('undone back to the copy before, the next start opens ' + K.names());
+      if (K.asked.length) bad.push('he is told ' + JSON.stringify(K.asked.map(function (q) { return q.title; })));
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · the start-up sweep deletes nothing while a spare copy cannot be read, and a copy that never came does not hold it off; that its change was lost is still told when the project opens (CONTROL: that last sweep deletes a file nothing names)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], still = async function (K, clip, how) { await FM.projects.pruneOrphans(); if (!(await there1233(clip.id)) || !(await there1233('orphan1233'))) { bad.push(how + ' the sweep still deleted'); await media1233(function (st) { st.put(file1233(), clip.id); st.put(file1233(), 'orphan1233'); }); } };
+    try {
+      await spare1233(async function (K) {
+        K.full('doc'); const clip = K.add('Clip 1233', 'image'); await K.save(); await K.open(K.b); FM.media.remove(clip.id);
+        await media1233(function (st) { st.put(file1233(), clip.id); st.put(file1233(), 'orphan1233'); });
+        const rec = await K.Q.read(K.a), back = K.shut();
+        try { await still(K, clip, 'with a big store that does not answer'); } finally { back(); }
+        await K.Q.put(K.a, Object.assign({}, rec, { text: '{' })); await still(K, clip, 'with a copy it cannot read');
+        await K.Q.put(K.a, null); await FM.projects.pruneOrphans();
+        if (await there1233('orphan1233')) throw new Error('CONTROL: with a copy that never came the sweep did nothing at all');
+        await K.open(K.a);
+        if (K.askedFor(/last change was not kept/).length !== 1) bad.push('after the sweep he is told ' + JSON.stringify(K.asked) + ' of the lost change');
+      });
+    } finally { try { await media1233(function (st) { st.delete('orphan1233'); }); } catch (e) {} }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · the start-up sweep puts right what the note says: a copy that is not in it is noted again, a copy of no project goes, and where only the small store was cleared the project of a copy is back on Home (CONTROL: cleared, its card is gone)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save(); await K.open(K.b);
+      const rec = await K.copy();
+      const n = K.Q.notes(); delete n[K.a]; n.p_gone1233 = rec.rev; K.Q.setNotes(n); await K.Q.put('p_gone1233', rec);   // as when two windows wrote it in one instant
+      await FM.projects.pruneOrphans();
+      if ((K.Q.notes() || {})[K.a] !== rec.rev) bad.push('the copy is not noted again: ' + JSON.stringify(K.Q.notes()));
+      if ((await K.Q.read('p_gone1233')) || (K.Q.notes() || {}).p_gone1233) { bad.push('a copy of no project stays, or stays noted'); await K.Q.put('p_gone1233', null); }
+      if (!(await K.Q.read(K.a))) bad.push('the copy of a project that is there went');
+      K.full(''); localStorage.removeItem('fm.proj.' + K.a); localStorage.removeItem('fm.spare'); FM.projects.saveIndex(FM.projects.list().filter(function (p) { return p.id !== K.a; }));
+      if (FM.projects.list().some(function (p) { return p.id === K.a; })) throw new Error('CONTROL: the card is still there');
+      await FM.projects.pruneOrphans();
+      if (!FM.projects.list().some(function (p) { return p.id === K.a && p.name === 'Full 1233'; })) bad.push('the project whose copy is all that is left has no card');
+      else { await K.open(K.a); if (!K.has('New 1233')) bad.push('its card opens ' + K.names()); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a live session counts the layers and the fonts of a project whose newest text is its spare copy: the clips are another project’s, the project is found on this device, and its font stays (CONTROL: the stored document has neither)', { item: '1233', budgetMs: 60000 }, async function () {
+    const C = need921(), bad = [], gone = [], remove = FM.fonts.remove;
+    await spare1233(async function (K) {
+      K.full('doc'); const t = K.add('Title 1233', 'text'); t.fontFamily = 'FM1233, sans-serif'; await K.save(); await K.open(K.b);
+      if (K.disk(K.a).indexOf(t.id) >= 0 || K.disk(K.a).indexOf('FM1233') >= 0) throw new Error('CONTROL: the stored document has the new layer');
+      const D = JSON.parse((await K.copy()).text), spares = await FM.storage.spareDocs();
+      const hit = C.sameDeviceCopy({ layers: [{ id: t.id }], project: D.project }, null, spares);
+      if (!hit || hit.pid !== K.a) bad.push('a project whose copy has these layers is not found on this device');
+      const S = { pid: K.b, sid: 's1233' }, ctl = C.media.install(S);
+      try {
+        await ctl.foreignSpare;
+        if (!ctl.foreign[t.id]) bad.push('a clip only the copy lists does not count as another project’s');
+        ctl.fontsIn = { f1233: 'FM1233, sans-serif', g1233: 'FMnobody1233, sans-serif' };
+        FM.fonts.remove = async function (id) { gone.push(id); };
+        C.media.detach(S); await C.media._gcFonts;
+      } finally { FM.fonts.remove = remove; }
+      if (gone.indexOf('g1233') < 0) throw new Error('CONTROL: a font nothing uses was not taken out, so this finds nothing');
+      if (gone.indexOf('f1233') >= 0) bad.push('a font only the copy uses was taken out');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · Back up everything says which project it could not take, and a template or a backup is not made without a clip whose file could not be read (CONTROL: read as it should be, the clip is in it)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      const clip = K.add('Clip 1233', 'image'); await K.save();
+      await media1233(function (st) { st.put(file1233(), clip.id); });
+      await K.open(K.b); FM.media.remove(clip.id);
+      const pack = await FM._packFromProject(K.a, true);
+      if (!pack || !pack.pack.media[clip.id]) throw new Error('CONTROL: the pack is without the clip though it can be read');
+      const get = IDBObjectStore.prototype.get;
+      try {
+        IDBObjectStore.prototype.get = function (k) { if (k === clip.id) throw new DOMException('refused by the 1233 test', 'InvalidStateError'); return get.apply(this, arguments); };
+        if (await FM._packFromProject(K.a, true)) bad.push('a file that could not be read made a pack without its clip, as if it had none');
+      } finally { IDBObjectStore.prototype.get = get; }
+      K.full('doc'); await K.open(K.a); K.add('New 1233'); await K.save(); await K.open(K.b);
+      const rec = await K.Q.read(K.a); await K.Q.put(K.a, Object.assign({}, rec, { text: '{' }));
+      const C = hunt2dCatchDownloads(); K.said.length = 0;
+      try { await FM.backupEverything(); } finally { C.stop(); }
+      if (K.told(/1 project is not in this backup: “Full 1233”/) !== 1) bad.push('a project left out of the backup is told as ' + JSON.stringify(K.said));
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
   /* ═══ Eight gaps another AI's review found in the fixes above (13 Dec), each beside the entry it belongs to ═══ */
   test('1206 · a caption half that was trimmed stays the middle of its caption: an Animate preset does not run again at its new edge, a second cut keeps the highlight on the word being said, and so does a caption trimmed first and cut after (CONTROLS: a caption that was never cut enters at its trimmed head, and one edge dragged into the clip is an ordinary cue again)', { item: '1206', budgetMs: 30000 }, async function () {
     _b9need();
@@ -260930,6 +261770,889 @@
       if (!mid.took) bad.push('inside the crossfade no frame was taken from the clip itself');
       if (Math.abs(mid.px[0] - mid.red) > 5) bad.push('inside the crossfade the still shows ' + mid.px + ', with red ' + mid.red + ' if the clip’s own frame were in it');
     } finally { Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', blob0); dl.stop(); w.put(); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a copy the browser cleared while its project was closed is told of when he opens it, also where an earlier change had been lost before (CONTROL: with the copy there nothing more is said)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], re = /last change was not kept/;
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('One 1233'); await K.save(); await K.open(K.b);
+      K.cut(); await K.open(K.a); if (K.askedFor(re).length !== 1) throw new Error('setup: the first lost change was told ' + K.askedFor(re).length + ' times');
+      await K.open(K.b); await K.open(K.a); await K.open(K.b);
+      if (K.askedFor(re).length !== 1) throw new Error('CONTROL: told once, and with the copy there, he was told again');
+      await K.Q.put(K.a, null); K.asked.length = 0; await K.open(K.a);
+      if (!K.has('Saved 1233')) throw new Error('setup: the last save that fitted did not open');
+      const q = K.askedFor(re);
+      if (q.length !== 1 || !/what you changed then was not kept\. The version before it is here/.test(q[0].message)) bad.push('the copy is gone, and he was told ' + JSON.stringify(K.asked));
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · work that neither store takes, and that he leaves all the same, is not told of as lost when he opens that project again: it opens as it was last kept, from what is stored or from its copy (CONTROL: the same change lost without his word is told)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], re = /last change was not kept/;
+    await spare1233(async function (K) {
+      const leave = async function (name, how) {
+        K.Q.refuse(true); K.add(name); await K.save(); K.asked.length = 0; K.answer(true);
+        if ((await K.open(K.b)) !== true || K.asked.length !== 1 || !/is not saved$/.test(K.asked[0].title || '')) throw new Error('setup: he was not asked before he left work that no store has: ' + JSON.stringify(K.asked));
+        K.Q.refuse(false); K.answer(false); K.asked.length = 0; await K.open(K.a);
+        if (K.askedFor(re).length) bad.push(how + ': told again of what he threw away himself');
+      };
+      K.full('doc'); await leave('Thrown 1233', 'with no copy');
+      if (K.has('Thrown 1233') || !K.has('Saved 1233')) throw new Error('setup: he left, and it opens ' + K.names());
+      K.add('Kept 1233'); await K.save(); await leave('Thrown too 1233', 'with a copy from before');
+      if (!K.has('Kept 1233') || K.has('Thrown too 1233')) bad.push('it opens ' + K.names() + ', not as it was last kept');
+      await K.open(K.b); K.cut(); K.asked.length = 0; await K.open(K.a);
+      if (K.askedFor(re).length !== 1) bad.push('CONTROL: lost without his word it is told ' + K.askedFor(re).length + ' times');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · while the newest text of a project cannot be read no backup and no duplicate is made of the older one (CONTROL: once it can, both are of the newest)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], more = function (before) { return FM.projects.list().map(function (p) { return p.id; }).filter(function (id) { return before.indexOf(id) < 0; }); };
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save(); await K.open(K.b);
+      const back = K.shut(), all = FM.projects.list().map(function (p) { return p.id; });
+      try {
+        const pack = await FM._packFromProject(K.a, true); if (pack && pack.pack) bad.push('a backup is made of the older text');
+        await FM.projects.duplicate(K.a); more(all).forEach(function (id) { K.made.push(id); bad.push('a duplicate is made of the older text'); });
+      } finally { back(); }
+      const now = FM.projects.list().map(function (p) { return p.id; }), pack = await FM._packFromProject(K.a, true);
+      await FM.projects.duplicate(K.a); const made = more(now); made.forEach(function (id) { K.made.push(id); });
+      if (!pack || !pack.pack.layers.some(function (l) { return l.name === 'New 1233'; }) || made.length !== 1 || K.disk(made[0]).indexOf('New 1233') < 0) throw new Error('CONTROL: with the big store answering there is no backup or no duplicate of the newest');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · with no note and a big store that does not answer, a start opens no older version and knows which project to ask about, its card asks, and what he changes after his yes is what opens next (CONTROL: with the big store answering the start opens the newest)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('brim'); localStorage.removeItem('fm.spare'); K.add('New 1233'); await K.save();
+      await K.start(); if (!K.has('New 1233') || K.Q.notes()) throw new Error('CONTROL: the start did not open the copy, or there is a note');
+      const back = K.shut();
+      try {
+        const r = await K.start(), want = FM.storage.wanted();
+        if (r !== false || FM.storage.openProjectId() || want !== K.a) bad.push('the start opened ' + K.names() + ', and asks about ' + (want === K.a ? 'it' : 'nothing'));
+        K.answer(false); const no = await K.open(K.a);
+        if (no !== false || K.askedFor(/could not be read/).length !== 1) bad.push('its card asked ' + K.asked.length + ' times and opened ' + (no === false ? 'nothing' : 'the older version'));
+        K.answer(true); await K.open(K.a);
+        if (!K.has('Saved 1233') || K.has('New 1233')) bad.push('his yes did not open what is stored');
+      } finally { back(); }
+      K.add('Older line 1233'); await K.save();
+      if (K.Q.state().why === 'stale') bad.push('after his yes this window calls itself the older one');
+      await K.start();
+      if (!K.has('Older line 1233')) bad.push('what he changed after his yes is not what opens next');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a copy the browser has cleared while the project stayed open is put there again by the next save, when he comes back to the app, and when he leaves the project; if it cannot be, he is asked before he leaves (CONTROL: with room for it he is not)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      const gone = async function () { await K.copy(); await K.Q.put(K.a, null); }, back = async function (how) { await K.Q.settled(); if (!(await K.Q.read(K.a))) bad.push('cleared, it is not there again after ' + how); };
+      K.full('doc'); K.add('New 1233'); await K.save();
+      await gone(); FM.selectLayer(FM.scene.layers[0].id); await K.save(); await back('the next save');
+      await gone(); document.dispatchEvent(new Event('visibilitychange')); await back('he came back to the app');
+      await gone(); const left = await K.open(K.b); if (!left || K.asked.length) throw new Error('CONTROL: with room for it he was asked, or could not leave');
+      await back('he left');
+      await K.open(K.a); if (!K.has('New 1233')) bad.push('opened again it is without what he made');
+      await K.save(); await gone(); K.Q.refuse(true);
+      const r = await K.open(K.b); K.Q.refuse(false);
+      if (r !== false || K.asked.length !== 1) bad.push('with no room for it he left without a question, and it is gone');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · back in the app while the copy of his last change is still on its way, that one is kept and not the one before it (CONTROL: as he comes back the big store has the one before it)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('Before 1233'); await K.save(); const before = await K.copy(), slow = K.slow(300);
+      try {
+        K.add('Then 1233'); FM.storage.flushSync(); K.add('Last 1233'); FM.storage.flushSync();   // the first of the two is on its way, the second waits for it
+        const now = await slow.now(K.a); if (!now || now.rev !== before.rev) throw new Error('CONTROL: the big store was not as slow as a busy phone’s, the copy on its way is in already');
+        document.dispatchEvent(new Event('visibilitychange'));
+      } finally { slow(); }
+      await K.Q.settled(); const kept = (await K.copy()).text;
+      if (kept.indexOf('Last 1233') < 0 || !K.Q.hasIt()) bad.push('what the big store keeps is ' + (kept.indexOf('Then 1233') < 0 ? 'the copy before his last two changes' : 'without his last change') + ', and the rest is only on the screen');
+      await K.start(); if (!K.has('Last 1233')) bad.push('the next start opens the project with ' + K.names());
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a project opens though the small store has no room for the name of the open one: what is on the screen is that project, and it is saved as that one (CONTROL: the name stored is still the other one’s)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('pointer'); await K.open(K.b);
+      if (localStorage.getItem('fm.currentProject') !== K.a) throw new Error('CONTROL: the store with no room took the name of the open project');
+      if (FM.storage.openProjectId() !== K.b || K.has('Saved 1233')) bad.push('he tapped one project and got ' + (K.has('Saved 1233') ? 'the other' : 'none'));
+      K.add('There 1233'); await K.save();
+      if (K.disk(K.b).indexOf('There 1233') < 0 || K.disk(K.a).indexOf('There 1233') >= 0) bad.push('his work was not saved in the project he opened');
+      K.full(''); await K.open(K.a); if (!K.has('Saved 1233')) bad.push('the other project does not open after that');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a longer name that does not fit is kept in a copy and opens with the project, one that neither store takes is refused and said, and a project whose last change was lost takes no new name before he has been told (CONTROL: the stored document has the old name)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], card = function (K) { return (FM.projects.list().filter(function (p) { return p.id === K.a; })[0] || {}).name; };
+    await spare1233(async function (K) {
+      await K.open(K.b); K.full('doc');
+      const r = await FM.projects.rename(K.a, 'A much longer name 1233');
+      if (K.disk(K.a).indexOf('A much longer name 1233') >= 0) throw new Error('CONTROL: the stored document took the longer name');
+      if (r !== true || card(K) !== 'A much longer name 1233') bad.push('the card is called ' + card(K));
+      await K.open(K.a);
+      if (FM.scene.project.name !== 'A much longer name 1233' || !K.has('Saved 1233')) bad.push('opened again it is called ' + FM.scene.project.name);
+      await K.open(K.b); K.said.length = 0; const put = IDBObjectStore.prototype.put; let no = null;
+      try {
+        IDBObjectStore.prototype.put = function () { if (this.name === 'docs') throw new DOMException('refused by the 1233 test', 'QuotaExceededError'); return put.apply(this, arguments); };
+        no = await FM.projects.rename(K.a, 'A name that no store takes 1233');
+      } finally { IDBObjectStore.prototype.put = put; }
+      if (no !== false || card(K) !== 'A much longer name 1233' || K.told(/could not have a new name/) !== 1) bad.push('refused by both, the card is called ' + card(K) + ' and he is told ' + JSON.stringify(K.said));
+      K.cut(); K.said.length = 0;
+      const lost = await FM.projects.rename(K.a, 'Third 1233');
+      if (lost !== false || K.told(/^Open “A much longer name 1233” first/) !== 1) bad.push('the new name hid that a change was lost: he is told ' + JSON.stringify(K.said));
+      await K.open(K.a); if (K.askedFor(/last change was not kept/).length !== 1) bad.push('opened, he is not told of the lost change');
+      await K.open(K.b); if ((await FM.projects.rename(K.a, 'Third 1233')) !== true) bad.push('told, he still cannot give it a name');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a project he only looks at in a full store gets no copy, and he is told nothing (CONTROL: a change he makes there is kept)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); FM.selectLayer(FM.scene.layers[0].id); const ok = await K.save();
+      await K.open(K.b); await K.open(K.a); await K.save();
+      const rec = await K.Q.read(K.a);
+      if (!ok || rec || K.said.length) bad.push('only looked at: ' + (ok ? '' : 'a click is refused, ') + (rec ? 'a copy was made, ' : '') + 'told ' + JSON.stringify(K.said));
+      K.add('Kept 1233'); await K.save(); if (((await K.Q.read(K.a)) || { text: '' }).text.indexOf('Kept 1233') < 0) throw new Error('CONTROL: a change in the full store was not kept');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · until the big store has named every spare copy a live session waits, then leaves a layer it did not start with alone and asks again: named at last, that layer is offered like any other, unless another project’s copy lists it (CONTROL: the layer it started with is offered)', { item: '1233' }, async function () {
+    const C = need921('a live session’s clips'), bad = [], put = [];
+    const pic = new File([new Uint8Array([1, 2, 3])], 'a.png', { type: 'image/png' });
+    const layer = function (id) { return { id: id, type: 'image', name: id, start: 0, duration: 1, mediaRev: 0, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 } }; };
+    const doc = { project: { width: 320, height: 240, fps: 30, duration: 1 }, layers: [layer('l_own1233')] };
+    const S = { active: true, isOwner: true, online: true, pid: 'p_s1233', sid: 's1233', adapter: { view: function () { return doc; } }, peerIds: function () { return ['g1']; }, sendMsg: function () { return true; } };
+    let answer = null, asked = 0, ctl = null;
+    const offered = function () { const ids = []; Object.keys(ctl.mine).forEach(function (f) { (ctl.mine[f].layers || []).forEach(function (p) { ids.push(p[0].slice(2, -4)); }); }); return ids.sort().join(); };
+    const look = function (want, what) { const got = offered(); if (got !== want) bad.push(what + ': it offers [' + got + '], not [' + want + ']'); };
+    try {
+      put.push(stub1194(FM.storage, 'spareDocs', function () { asked++; return new Promise(function (res) { answer = res; }); }));
+      put.push(stub1194(FM.storage, 'readMedia', function () { return Promise.resolve({ file: pic, kind: 'image', rev: 0 }); }));
+      ctl = C.media.install(S);
+      const first = C.media._reconcile(S); await sleep(60);
+      look('', 'before the big store has answered'); if (!answer) throw new Error(bad.join(' | ') + ' | it never asked for the spare copies');
+      doc.layers.push(layer('l_new1233'), layer('l_his1233'));   // the room puts two more in, one of them with the id of a clip in another project of his
+      answer({ docs: [], all: false }); await by1194(first, 5000, 'the first look');
+      look('own', 'not every copy known');
+      await by1194(C.media._reconcile(S), 3000, 'a look while the second answer is on its way');
+      if (asked !== 2) bad.push('it asked ' + asked + ' times, not again');
+      look('own', 'asked again, not answered yet');
+      answer({ docs: [{ id: 'p_his1233', doc: { project: {}, layers: [{ id: 'l_his1233' }] } }], all: true }); await sleep(20);
+      await by1194(C.media._reconcile(S), 3000, 'the look after that');
+      look('new,own', 'every copy known');
+      await by1194(C.media._reconcile(S), 3000, 'the last look');
+      if (asked !== 2) bad.push('it goes on asking when all are known (' + asked + ')');
+    } finally { try { C.media.detach(S); } catch (e) {} while (put.length) put.pop()(); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · joining a room while the newest text of some project here is not known makes no second copy and says so, and the open project counts with the layers on its screen (CONTROL: with every copy known the join goes through, and a room with other layers is no copy)', { item: '1233', budgetMs: 60000 }, async function () {
+    const C = need921('the join flow'), bad = [];
+    const join = async function (answer) {
+      const back = stub1194(FM.storage, 'spareDocs', answer); let how = '';
+      try { await join1194(false, async function () { how = 'joined'; }); } catch (e) { how = String((e && (e.why || e.message)) || e); } finally { back(); }
+      return how;
+    };
+    const known = await join(function () { return Promise.resolve({ docs: [], all: true }); });
+    if (known !== 'joined') throw new Error('CONTROL: with every copy known the join says ' + known);
+    const tries = [
+      ['a copy that cannot be read', function () { return Promise.resolve({ docs: [], all: false }); }],
+      ['the big store does not answer', function () { return Promise.reject(new Error('1233 test')); }]
+    ];
+    for (const t of tries) { const how = await join(t[1]); if (how.indexOf('busy') < 0) bad.push(t[0] + ': ' + how); }
+    const was = FM.scene.layers, put = [stub1194(FM.projects, 'list', function () { return [{ id: 'p_open1233', name: 'Open 1233' }]; }), stub1194(FM.storage, 'openProjectId', function () { return 'p_open1233'; })];
+    try {
+      FM.scene.layers = [{ id: 'l_screen1233' }];
+      const hit = C.sameDeviceCopy({ layers: [{ id: 'l_screen1233' }] }, null, { docs: [], all: true });
+      if (!hit || hit.pid !== 'p_open1233') bad.push('a project whose layers are only on its screen is not found on this device');
+      if (C.sameDeviceCopy({ layers: [{ id: 'l_else1233' }] }, null, { docs: [], all: true })) bad.push('CONTROL: a room with other layers counts as that project');
+    } finally { FM.scene.layers = was; while (put.length) put.pop()(); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  /* ── one editing window for a project ── */
+  test('1233 · a project that another window has open gets a card over Home, Use it here or Home, and Home leaves him where he was; a start opens nothing, says nothing and knows which project to ask about (CONTROL: let go there, it opens with no question)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      await K.open(K.b); const W = await K.other(K.a), app = document.getElementById('app'); let behind = '';
+      K.answer(function () { behind = (FM.home.isOpen() ? '' : 'no Home') + (app && app.classList.contains('fm-push-wait') ? ' a screen that is half gone' : ''); return null; });
+      FM.home.open(); await sleep(100);
+      const gate = FM.home._pushAllowed; let r = null, slid = false;
+      FM.home._pushAllowed = function () { return true; };   // a phone has begun to slide Home away by the time the card comes; the suite's page is too wide for that
+      try { const p = FM.home._openProject(K.a); slid = !!app && app.classList.contains('fm-push-wait'); r = await p; } finally { FM.home._pushAllowed = gate; }
+      if (!slid) throw new Error('setup: Home had not begun to slide away, so what is behind the card is not measured');
+      const q = K.asked[0] || {};
+      if (K.asked.length !== 1 || q.title !== 'Open in another window' || q.ok !== 'Use it here' || q.cancel !== 'Home' || !/^“Full 1233” is open in another FreeMotion window/.test(q.message || '')) bad.push('he is asked ' + JSON.stringify(K.asked));
+      if (behind) bad.push('behind the card: ' + behind);
+      if (r || !FM.home.isOpen() || FM.storage.openProjectId() !== K.b) bad.push('Home did not leave everything as it was');
+      if (W.asks || !W.has) bad.push('the other window was asked for it, or lost it, though he chose Home');
+      FM.home.close(); K.asked.length = K.said.length = 0; localStorage.setItem('fm.currentProject', K.a);
+      const started = await K.start(), want = FM.storage.wanted ? FM.storage.wanted() : null;
+      if (started !== false || FM.storage.openProjectId() || K.asked.length || K.said.length) bad.push('a start opens ' + K.names() + ', asks ' + K.asked.length + ' questions and says ' + JSON.stringify(K.said));
+      if (want !== K.a) bad.push('the start does not know which project it left closed');
+      K.answer(true); W.free(); await sleep(60);
+      if ((await K.open(K.a)) !== true || K.asked.length || !K.has('Saved 1233')) throw new Error('CONTROL: let go by the other window, the project opens ' + K.names() + ' after ' + K.asked.length + ' questions');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · Use it here asks the window that has the project to save it and let go, and opens what that one saved last; a busy one says why and keeps it (CONTROL: the lock was given, not taken)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      await K.open(K.b); K.answer(true);
+      const W = await K.other(K.a, function () { K.line(K.a, 'Theirs 1233'); return ''; }), r = await K.open(K.a);
+      if (r !== true || !K.has('Theirs 1233')) bad.push('it opens ' + K.names() + ', without what the other window saved on its way out');
+      if (W.asks !== 1) bad.push('the other window was asked ' + W.asks + ' times');
+      if (W.taken || localStorage.getItem('fm.edit.' + K.a)) throw new Error('CONTROL: the project was taken by force');
+      K.add('Mine 1233'); if (!(await K.save()) || K.disk(K.a).indexOf('Mine 1233') < 0) bad.push('the window that has it now cannot save');
+      await K.open(K.b); W.free(); await sleep(60); K.asked.length = 0;
+      const B = await K.other(K.a, function () { return 'That window is busy: an export is running.'; }), no = await K.open(K.a), q = K.asked[1] || {};
+      if (no !== false || FM.storage.openProjectId() !== K.b || !B.has || B.taken) bad.push('a busy window lost the project');
+      if (K.asked.length !== 2 || q.title !== 'Still open in the other window' || !/an export is running/.test(q.message || '')) bad.push('he is told ' + JSON.stringify(K.asked));
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · the word that the other window keeps the project has one button, and that is the plain Home of the card before it (CONTROL: any other notice has the orange one)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], seen = function (b) { const s = getComputedStyle(b); return [s.backgroundColor, s.backgroundImage, s.color, s.borderTopColor].join(' '); };
+    await spare1233(async function (K) {
+      await K.open(K.b); K.answer(true);
+      await K.other(K.a, function () { return 'That window is busy: an export is running.'; }); await K.open(K.a);
+      const card = K.askedFor(/^Open in another window$/)[0], note = K.askedFor(/^Still open in the other window$/)[0];
+      if (!card || !note) throw new Error('setup: he was not told that the project stays there: ' + JSON.stringify(K.asked));
+      const look = async function (o) {   // the real card: its buttons as they are drawn
+        const p = K.ask(o), at = Array.from(document.querySelectorAll('#fm-ask .fm-ask-actions button')).filter(function (b) { return b.offsetWidth; }).map(function (b) { return { says: b.textContent, look: seen(b), at: b }; });
+        at[at.length - 1].at.click(); await p; return at;
+      };
+      const first = await look(card), now = await look(note), other = await look({ title: 'A notice 1233', single: true });
+      if (other.length !== 1 || other[0].look === first[0].look) throw new Error('CONTROL: an ordinary notice is drawn with ' + other.length + ' buttons, or is plain too');
+      if (now.length !== 1 || now[0].says !== 'Home') bad.push('its buttons say ' + now.map(function (b) { return b.says; }).join(', '));
+      if (first[0].says !== 'Home' || now[0].look !== first[0].look) bad.push('its button is drawn ' + now[0].look + ', the plain ' + first[0].says + ' of the card before it ' + first[0].look);
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a window that has not answered after a second counts as frozen: the project is taken from it, with a mark that it finds before it writes again (CONTROL: one that answers and is still saving is waited for)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      await K.open(K.b); K.answer(true);
+      const W = await K.other(K.a), t0 = performance.now(), r = await K.open(K.a), took = Math.round(performance.now() - t0);
+      if (r !== true || !W.taken || !K.has('Saved 1233')) bad.push('a frozen window keeps the project for good: it opens ' + K.names());
+      if (took < 900) bad.push('taken after ' + took + ' ms, before the other window could answer');
+      if (!localStorage.getItem('fm.edit.' + K.a)) bad.push('the frozen window has no mark to find');
+      K.add('Mine 1233'); if (!(await K.save()) || K.disk(K.a).indexOf('Mine 1233') < 0) bad.push('the window that took it cannot save');
+      await K.open(K.b); W.free(); await sleep(60);
+      const slow = await K.other(K.a, function () { return ''; }, 1800), r2 = await K.open(K.a);
+      if (slow.taken || r2 !== true) throw new Error('CONTROL: a window that said it was saving ' + (slow.taken ? 'had its project taken' : 'was not waited for'));
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a window that is asked for its project saves what is on its screen, closes the project, lets go and says so; nothing is saved from it after that, and opened again it has what was done meanwhile (CONTROL: asked for another project it keeps its own and says nothing)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      const ch = new BroadcastChannel('fm.edit'), heard = []; let free = null;
+      ch.onmessage = function (e) { const m = e.data || {}; if (m.to === 'w_other1233') heard.push(m.why); };
+      try {
+        K.answer(null); FM.projects.touchCurrent(true); const card = await FM.projects.getThumb(K.a); Object.assign(K.add('Mine 1233'), { fill: '#e63946', shapeW: 240, shapeH: 180 }); FM.refreshAll();   // not saved yet
+        ch.postMessage({ ask: K.b, from: 'w_other1233' }); await sleep(200);
+        if (heard.length || FM.storage.openProjectId() !== K.a) throw new Error('CONTROL: asked for another project it answered ' + JSON.stringify(heard));
+        navigator.locks.request('fm.edit.' + K.a, function () { return new Promise(function (res) { free = res; }); }).catch(function () {});
+        ch.postMessage({ ask: K.a, from: 'w_other1233' });
+        if (!(await until1233(function () { return free; }, 6000))) bad.push('it does not let go of the project');
+        if (heard.join('|') !== '') bad.push('it answers ' + JSON.stringify(heard)); else if (!heard.length) bad.push('it does not answer that it is saving');
+        if (K.disk(K.a).indexOf('Mine 1233') < 0) bad.push('it let go without saving what was on its screen');
+        await until1233(function () { return K.asked.length; }, 3000);
+        if (FM.storage.openProjectId() || FM.scene.layers.length) bad.push('it still has the project on its screen: ' + K.names());
+        if (!card) throw new Error('setup: the card had no picture'); if ((await FM.projects.getThumb(K.a)) === card) bad.push('its card on Home has the picture from before his last work');
+        const q = K.asked[0] || {};
+        if (K.asked.length !== 1 || q.title !== 'Open in another window' || q.ok !== 'Use it here' || !/Everything you did here is saved/.test(q.message || '')) bad.push('he is told ' + JSON.stringify(K.asked));
+        K.line(K.a, 'Theirs 1233'); const was = K.disk(K.a);   // the other window works on
+        FM.storage.flushSync(); await FM.storage.save(); window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false })); await K.Q.settled();
+        if (K.disk(K.a) !== was || (await K.Q.read(K.a))) bad.push('the window that let go still saves the project');
+        if (free) free(); await sleep(60); K.answer(true); await K.open(K.a);
+        if (!K.has('Mine 1233') || !K.has('Theirs 1233')) bad.push('opened again it has ' + K.names());
+      } finally { if (free) free(); ch.close(); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · the window that let its project go stands on Home, with the card over it: Home, Esc or a tap beside the card leaves him there with no project open, Use it here opens the project again and only then leaves Home, and so it is when the window was out of sight (CONTROL: before that Home is closed and the project open)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], app = function () { return (FM.home.isOpen() ? 'Home' : 'the editor') + ' with ' + (FM.storage.openProjectId() ? 'a project' : 'no project'); };
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      const ch = new BroadcastChannel('fm.edit'), hidden = Object.getOwnPropertyDescriptor(document, 'hidden'), state = Object.getOwnPropertyDescriptor(document, 'visibilityState'), frame = window.requestAnimationFrame;
+      const sight = function (off) {   // a window that is out of sight draws no frames
+        if (off) { Object.defineProperty(document, 'hidden', { configurable: true, value: true }); Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' }); window.requestAnimationFrame = function () { return 0; }; return; }
+        if (hidden) Object.defineProperty(document, 'hidden', hidden); else delete document.hidden;
+        if (state) Object.defineProperty(document, 'visibilityState', state); else delete document.visibilityState;
+        window.requestAnimationFrame = frame;
+      };
+      let behind = '', put = null, W = null;
+      const go = async function (how, first) {   // another window asks for the project this one has open. `first`: what he answers to the card
+        if (FM.storage.openProjectId() !== K.a || FM.home.isOpen()) throw new Error((how === 'in sight' ? 'CONTROL: ' : 'setup: ') + how + ' he starts in ' + app());
+        behind = 'nothing was asked'; K.asked.length = 0;
+        K.answer(function (q) { if (q.title !== 'Open in another window') return null; behind = app(); return first; });
+        ch.postMessage({ ask: K.a, from: 'w_other1233' });
+        if (!(await until1233(function () { return K.asked.length; }, 6000))) bad.push(how + ': he is not asked');
+        else if (behind !== 'Home with no project') bad.push(how + ': behind the card is ' + behind);
+        await until1233(function () { return !first || FM.storage.openProjectId(); }, 6000); await until1233(function () { return !first || !FM.home.isOpen(); }, 2000); await sleep(60);
+      };
+      try {
+        await go('in sight', null);
+        if (app() !== 'Home with no project') bad.push('Home, Esc or a tap beside the card leaves him in ' + app());
+        await K.open(K.a); FM.home.close(); await go('Use it here', true);
+        if (app() !== 'the editor with a project' || !K.has('Saved 1233')) bad.push('Use it here leaves him in ' + app() + ', showing ' + K.names());
+        if (app() !== 'the editor with a project') { await K.open(K.a); FM.home.close(); }
+        // the other window has it by then, and is busy: he stays on Home
+        behind = ''; K.asked.length = 0;
+        K.answer(async function (q) { if (q.title !== 'Open in another window') return null; W = await K.other(K.a, function () { return 'That window is busy: an export is running.'; }); return true; });
+        ch.postMessage({ ask: K.a, from: 'w_other1233' });
+        await until1233(function () { return K.askedFor(/^Still open in the other window$/).length; }, 8000); await sleep(60);
+        if (K.askedFor(/^Still open in the other window$/).length !== 1 || app() !== 'Home with no project') bad.push('kept by the other window he is told ' + JSON.stringify(K.asked.map(function (q) { return q.title; })) + ' and is in ' + app());
+        if (W) W.free(); await sleep(60); K.answer(null); await K.open(K.a); FM.home.close();
+        put = sight; sight(true); await go('out of sight', null); sight(false); document.dispatchEvent(new Event('visibilitychange')); await sleep(60);
+        if (app() !== 'Home with no project') bad.push('back in a window that was out of sight he is in ' + app());
+      } finally { if (put) sight(false); ch.close(); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a project he leaves is free for another window only once its last copy is in the big store, however long that takes (CONTROL: when he has left, it is not in yet)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      K.full('doc'); K.add('New 1233'); await K.save(); await K.copy(); await K.Q.put(K.a, null);   // the browser has cleared it, so it is written once more as he leaves
+      const back = K.slow(1500); let free = null, there = null;
+      try {
+        navigator.locks.request('fm.edit.' + K.a, function () { return new Promise(function (res) { free = res; back.now(K.a).then(function (r) { there = !!r; }, function () { there = false; }); }); }).catch(function () {});
+        if ((await FM.projects.open(K.b, { confirmed: true })) !== true) throw new Error('setup: he could not leave the project');
+        if (await back.now(K.a)) throw new Error('CONTROL: the copy was in before he had left, so this finds nothing');
+        if (!(await until1233(function () { return there !== null; }, 8000))) bad.push('it never lets go of the project');
+        else if (!there) bad.push('another window could have the project before its copy was in');
+      } finally { back(); if (free) free(); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a window whose project is taken while it is writing its clips’ files leaves the file that the other window put there alone (CONTROL: the one it wrote before that is its own)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], nameOf = async function (id) { const r = await FM.storage.readMedia(id); return (r && r.file && r.file.name) || 'nothing'; };
+    const pic = function (name, rev) { return { file: new File([new Uint8Array([1, 2, 3, rev])], name, { type: 'image/png' }), kind: 'image', rev: rev }; };
+    await spare1233(async function (K) {
+      K.answer(null); const put = IDBObjectStore.prototype.put, clips = ['One 1233', 'Two 1233'].map(function (n) { return K.add(n, 'image'); });
+      const give = function (name, rev) { clips.forEach(function (l) { l.mediaRev = rev; FM.media.set(l.id, Object.assign({ el: document.createElement('canvas'), width: 2, height: 2 }, pic(name, rev))); }); };
+      give('first.png', 0); await FM.storage.save();
+      if ((await nameOf(clips[0].id)) !== 'first.png' || (await nameOf(clips[1].id)) !== 'first.png') throw new Error('setup: the two clips were not stored');
+      give('mine.png', 1);   // Replace media, twice
+      try {
+        IDBObjectStore.prototype.put = function (v, k) {
+          const r = put.apply(this, arguments);
+          if (k === clips[0].id) { localStorage.setItem('fm.edit.' + K.a, 's_other1233'); put.call(this, pic('theirs.png', 2), clips[1].id); }   // taken by force, and the other window has replaced the second one
+          return r;
+        };
+        await FM.storage.save();
+      } finally { IDBObjectStore.prototype.put = put; }
+      if ((await nameOf(clips[0].id)) !== 'mine.png') throw new Error('CONTROL: its first file was not written, so this finds nothing');
+      const two = await nameOf(clips[1].id); if (two !== 'theirs.png') bad.push('the file the other window put there is now ' + two);
+      await until1233(function () { return !FM.storage.openProjectId(); }, 4000);
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · Delete of the open project while the next one is open in another window leaves him on Home with nothing open, asked and told nothing (CONTROL: let go there, Delete goes on to it as before)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], seed = localStorage.getItem('fm.test.seedProject');
+    localStorage.removeItem('fm.test.seedProject');   // the suite's own: with it a window that closes to nothing is given a new project, which no device does
+    try { await spare1233(async function (K) {
+      K.answer(true); const W = await K.other(K.b, function () { return ''; }), next = FM.projects.list().filter(function (p) { return !p.elementDraft && !p.templateDraft && p.id !== K.a; })[0];
+      if (!next || next.id !== K.b) throw new Error('setup: another project comes after the one he deletes');
+      await FM.projects.remove(K.a); await sleep(60);
+      if (FM.storage.openProjectId() || !FM.home.isOpen()) bad.push('he is in ' + (FM.home.isOpen() ? 'Home' : 'the editor') + ' with ' + (FM.storage.openProjectId() ? 'the project that the other window has' : 'no project'));
+      if (K.asked.length || K.said.length || W.asks || !W.has) bad.push('he is asked ' + JSON.stringify(K.asked) + ' and told ' + JSON.stringify(K.said) + ', the other window ' + W.asks + ' times');
+      W.free(); await sleep(60);
+      const c = await FM.projects.create({ name: 'Third 1233', width: 320, height: 240 }); K.made.push(c); await FM.projects.remove(c);
+      if (FM.storage.openProjectId() !== K.b) bad.push('CONTROL: with no other window Delete did not go on to the next project');
+    }); } finally { if (seed !== null) localStorage.setItem('fm.test.seedProject', seed); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a window whose last work neither store took, or that is busy, says so and keeps the project; once its work is kept it lets go (CONTROL: what it made is in no store)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      const ch = new BroadcastChannel('fm.edit'), idle = FM._swReloadWhenIdle; let heard = [], free = null;
+      ch.onmessage = function (e) { const m = e.data || {}; if (m.to === 'w_other1233') heard.push(m.why); };
+      const ask = async function () { heard = []; ch.postMessage({ ask: K.a, from: 'w_other1233' }); await until1233(function () { return heard.some(Boolean) || free; }, 6000); return heard[heard.length - 1] || ''; };
+      try {
+        K.answer(null); K.full('doc'); K.Q.refuse(true); K.add('Nowhere 1233'); await K.save();
+        if (K.disk(K.a).indexOf('Nowhere 1233') >= 0 || (await K.Q.read(K.a))) throw new Error('CONTROL: a store took what it made');
+        navigator.locks.request('fm.edit.' + K.a, function () { return new Promise(function (res) { free = res; }); }).catch(function () {});
+        const why = await ask();
+        if (free || FM.storage.openProjectId() !== K.a || !K.has('Nowhere 1233')) bad.push('it let go of work that is in no store');
+        if (!/not saved anywhere yet/.test(why)) bad.push('it says ' + JSON.stringify(why));
+        K.Q.refuse(false); FM._swReloadWhenIdle = { busy: function () { return 'an export is running'; } };
+        const busy = await ask(); FM._swReloadWhenIdle = idle;
+        if (free || FM.storage.openProjectId() !== K.a || !/busy: an export is running/.test(busy)) bad.push('busy, it says ' + JSON.stringify(busy) + ' and ' + (free ? 'lets go' : 'keeps it'));
+        await ask();
+        if (!free || FM.storage.openProjectId()) bad.push('with its work kept it does not let go');
+        if (((await K.Q.read(K.a)) || { text: '' }).text.indexOf('Nowhere 1233') < 0) bad.push('it let go, and what it made is nowhere');
+      } finally { FM._swReloadWhenIdle = idle; if (free) free(); ch.close(); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a window whose project was taken while it was frozen writes nothing more, offers what is only on its screen as a project file and closes the project; with nothing unsaved it only says so (CONTROL: before that the same save lands)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], titles = function (K) { return K.asked.map(function (q) { return q.title; }).join(' | '); };
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      K.add('Mine 1233'); if (!(await K.save())) throw new Error('CONTROL: its own save did not land');
+      K.add('Only here 1233'); const was = K.disk(K.a), C = hunt2dCatchDownloads(); let text = '';
+      K.answer(function (q) { return /another window now$/.test(q.title) ? true : null; });
+      localStorage.setItem('fm.edit.' + K.a, 's_other1233');   // the mark, which the other window leaves before it takes the lock
+      try {
+        if (FM.storage.flushSync() || K.disk(K.a) !== was) bad.push('it saved over the project of the window that has it now');
+        await until1233(function () { return K.asked.length > 1 && C.files.length; }, 6000);
+        text = C.files.length ? await C.files[0].blob.text() : '';
+      } finally { C.stop(); }
+      if (titles(K) !== '“Full 1233” is open in another window now | Open in another window') bad.push('he is asked ' + titles(K));
+      if (text.indexOf('Only here 1233') < 0) bad.push('the file it offers ' + (text ? 'is without his last work' : 'never came'));
+      if (FM.storage.openProjectId() || K.disk(K.a) !== was) bad.push('it still has the project, or changed what is stored');
+      // …and taken with nothing unsaved, by the lock alone
+      K.answer(null); await K.Q.settled(); if (FM.home.isOpen()) FM.home.close(); await K.open(K.a); if (FM.storage.openProjectId() !== K.a || K.has('Only here 1233')) throw new Error('setup: the project did not open again as it is stored');
+      K.asked.length = 0; let free = null;
+      navigator.locks.request('fm.edit.' + K.a, { steal: true }, function () { return new Promise(function (res) { free = res; }); }).catch(function () {});
+      await until1233(function () { return K.asked.length; }, 5000);
+      if (titles(K) !== 'Open in another window' || !/Everything you did here is saved/.test(K.asked[0].message)) bad.push('with nothing unsaved he is asked ' + titles(K));
+      if (FM.storage.openProjectId()) bad.push('its lock is gone, and it still has the project');
+      if (free) free();
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a reload opens the project this window had, not the one another window opened since, and waits for its old page to let go of it without a card (CONTROL: a first start does not wait that long)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], first = window.FM_FIRST_LOAD, tab = sessionStorage.getItem('fm.open');
+    try {
+      await spare1233(async function (K) {
+        const mine = sessionStorage.getItem('fm.open');
+        if (mine !== K.a) bad.push('this window does not remember its project over a reload');
+        const go = async function (again) {   // the page goes, and the next one starts while the old one still has the lock
+          await FM.projects.open(null, { confirmed: true, stood: true }); await K.Q.settled();
+          sessionStorage.setItem('fm.open', K.a); localStorage.setItem('fm.currentProject', again ? K.b : K.a); K.asked.length = K.said.length = 0;
+          const W = await K.other(K.a); window.FM_FIRST_LOAD = !again; setTimeout(W.free, again ? 500 : 900); const r = await K.start(); await until1233(function () { return !W.has; }, 4000); return r;
+        };
+        if ((await go(false)) !== false || FM.storage.openProjectId() || FM.storage.wanted() !== K.a) throw new Error('CONTROL: a first start waited for the other window');
+        const r = await go(true);
+        if (r !== true || FM.storage.openProjectId() !== K.a || !K.has('Saved 1233')) bad.push('the reload opens ' + (FM.storage.openProjectId() === K.b ? 'the project of another window' : K.names()));
+        if (K.asked.length || K.said.length || FM.storage.wanted()) bad.push('the reload asks ' + JSON.stringify(K.asked) + ' and says ' + JSON.stringify(K.said));
+      });
+    } finally { window.FM_FIRST_LOAD = first; if (tab == null) sessionStorage.removeItem('fm.open'); else sessionStorage.setItem('fm.open', tab); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · a start that hears late from the browser whether the project is free opens it all the same, as on a phone that is busy starting, and put away while it asks it still waits for that answer (CONTROL: with the project open in another window it opens nothing, however late it hears)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], first = window.FM_FIRST_LOAD, tab = sessionStorage.getItem('fm.open');
+    try {
+      await spare1233(async function (K) {
+        if (!navigator.locks) notRunHere('this browser has no locks');
+        window.FM_FIRST_LOAD = true; const L = navigator.locks, own = Object.getOwnPropertyDescriptor(L, 'request'), real = L.request, clock = window.setTimeout; let late = 400;
+        const shut = async function () { await FM.projects.open(null, { confirmed: true, stood: true }); await K.Q.settled(); };
+        const go = async function (away) {
+          await shut(); localStorage.setItem('fm.currentProject', K.a);
+          if (away) window.setTimeout = function (f, ms, a) { return clock.call(window, f, ms > 1000 ? 0 : ms, a); };   // what falls due while the page is put away runs once it is back, before it hears the browser
+          try { return await K.start(); } finally { window.setTimeout = clock; }
+        };
+        Object.defineProperty(L, 'request', { configurable: true, writable: true, value: function () { const a = arguments; return sleep(late).then(function () { return real.apply(L, a); }); } });
+        try {
+          await shut(); const W = await K.other(K.a), no = await go();
+          if (no !== false || FM.storage.openProjectId() || FM.storage.wanted() !== K.a) throw new Error('CONTROL: a project that is open in another window opens here too');
+          late = 60; if ((await go(true)) !== false || FM.storage.openProjectId() || FM.storage.wanted() !== K.a) bad.push('put away while it asks, the start opens a project that another window has');
+          W.free(); await sleep(60); late = 400;
+          const r = await go();
+          if (r !== true || FM.storage.openProjectId() !== K.a || !K.has('Saved 1233')) bad.push('nobody else has the project, and the start opens ' + (FM.storage.openProjectId() ? K.names() : 'nothing'));
+          if (K.asked.length || K.said.length || FM.storage.wanted()) bad.push('the start asks ' + JSON.stringify(K.asked) + ' and says ' + JSON.stringify(K.said));
+        } finally { if (own) Object.defineProperty(L, 'request', own); else delete L.request; }
+      });
+    } finally { window.FM_FIRST_LOAD = first; if (tab == null) sessionStorage.removeItem('fm.open'); else sessionStorage.setItem('fm.open', tab); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · while another window has a project open, a new name from Home, Delete, putting a draft away and taking a guest’s copy out leave it alone and say so, and the start-up sweep deletes nothing (CONTROL: let go there, all of it works)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], card = function (K) { return (FM.projects.list().filter(function (p) { return p.id === K.a; })[0] || {}).name; };
+    try {
+      await spare1233(async function (K) {
+        await K.open(K.b); const W = await K.other(K.a), was = K.disk(K.a);
+        await media1233(function (st) { st.put(file1233(), 'orphan1233'); });
+        const name = await FM.projects.rename(K.a, 'Renamed 1233');
+        if (name !== false || card(K) !== 'Full 1233' || K.told(/^“Full 1233” is open in another window, so it was not renamed/) !== 1) bad.push('a new name: the card is called ' + card(K) + ', he is told ' + JSON.stringify(K.said));
+        K.said.length = 0; const gone = await FM.projects.remove(K.a);
+        if (gone !== false || !card(K) || K.told(/so it was not deleted/) !== 1) bad.push('Delete: ' + (card(K) ? 'the card stays' : 'the card is gone') + ', he is told ' + JSON.stringify(K.said));
+        if ((await FM.projects.discardDraft(K.a)) !== false || (await FM.projects.detachLinked(K.a)) !== null) bad.push('a draft put away, or a guest’s copy taken out, did not wait for the other window');
+        if (K.disk(K.a) !== was) bad.push('what is stored was changed under the other window');
+        await FM.projects.pruneOrphans(); if (!(await there1233('orphan1233'))) bad.push('the sweep deleted files while another window has a project open');
+        if (!card(K)) return;
+        W.free(); await sleep(60);
+        const yes = await FM.projects.rename(K.a, 'Renamed 1233'); await FM.projects.pruneOrphans();
+        if (yes !== true || card(K) !== 'Renamed 1233' || (await there1233('orphan1233'))) throw new Error('CONTROL: with no other window the name is ' + card(K) + ', or the sweep did nothing');
+        await FM.projects.remove(K.a); if (card(K) || K.disk(K.a)) throw new Error('CONTROL: with no other window Delete left the project');
+      });
+    } finally { try { await media1233(function (st) { st.delete('orphan1233'); }); } catch (e) {} }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · in a browser without window locks a full store is still kept in a copy, no card is shown that could not be kept, and a window never writes over a copy it does not know: it says it is the older one; nor does it hide or take one away when its own save lands, or while he reads that two versions are kept (CONTROL: its own copy it does write over)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      await K.open(K.b); Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+      try {
+        if ((await K.open(K.a)) !== true) bad.push('without locks the project does not open');
+        K.full('doc'); K.add('Mine 1233'); await K.save(); K.add('Mine too 1233'); await K.save();
+        const own = await K.Q.read(K.a); if (!own || own.text.indexOf('Mine too 1233') < 0) throw new Error('CONTROL: without locks its own copy is not kept, or not written over');
+        const d = JSON.parse(own.text), n = K.Q.notes(); d.rev = own.rev + 1; d.layers.push(Object.assign({}, d.layers[0], { id: 'theirs1233', name: 'Theirs 1233' })); n[K.a] = d.rev;   // another window, which this one cannot see, keeps its own work
+        K.Q.setNotes(n); await K.Q.put(K.a, { rev: d.rev, base: own.base, by: 'w_other1233', at: Date.now(), text: JSON.stringify(d) });
+        K.add('Mine last 1233'); await K.save();
+        const now = await K.Q.read(K.a);
+        if (!now || now.text.indexOf('Theirs 1233') < 0) bad.push('the copy of the other window was written over');
+        if (K.Q.state().why !== 'stale' || K.told(/older copy/) !== 1) bad.push('the window that is behind does not say so: ' + JSON.stringify(K.said));
+        if (K.asked.length) bad.push('a card is shown: ' + JSON.stringify(K.asked));
+        await K.start(); if (!K.has('Theirs 1233')) bad.push('a reload does not catch up: it opens ' + K.names());
+        await K.open(K.b); if ((await FM.projects.rename(K.a, 'Name 1233')) !== true) bad.push('without locks a closed project cannot have a new name');
+        await K.open(K.a); K.add('Own 1233'); await K.save(); const own2 = await K.copy(); await K.Q.put(K.a, Object.assign({}, own2, { by: 'w_other1233' }));   // the other window again, at the same number
+        K.full(''); K.add('Landed 1233'); if (!(await K.save())) throw new Error('setup: with room again the project was still refused');
+        const theirs = (await K.Q.read(K.a)) || {}; if (theirs.by !== 'w_other1233' || (K.Q.notes() || {})[K.a] !== theirs.rev) bad.push('its own save landed, and the copy of the other window is ' + (theirs.by ? 'in no note any more' : 'gone'));
+        await K.open(K.b); if (K.asked.length) throw new Error('setup: asked before the two versions: ' + JSON.stringify(K.asked));
+        K.answer(async function () { const r = await K.Q.read(K.a); if (r) await K.Q.put(K.a, Object.assign({}, r, { rev: r.rev + 1 })); return true; });   // while he reads that both versions are kept, the other window keeps one more
+        await K.open(K.a); FM.projects.list().forEach(function (p) { if (p.name === 'Name 1233 (kept copy)') K.made.push(p.id); });
+        const more = (await K.Q.read(K.a)) || {}; if (K.asked.length !== 1 || more.rev !== theirs.rev + 1 || (K.Q.notes() || {})[K.a] !== more.rev) bad.push('what the other window kept while he read of the two versions is ' + (more.rev ? 'in no note' : 'gone') + ' (asked ' + K.asked.length + ' times)');
+      } finally { delete navigator.locks; }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · put back to an older build that saved the project too, and forward again, both versions are kept: the stored one opens and the copy becomes a project beside it, with or without a note; with no room for that nothing is touched and he is told (CONTROL: where the older build saved nothing the copy opens, with no question)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    for (const how of ['noted', 'no note']) {
+      await spare1233(async function (K) {
+        if (how === 'no note') { K.full('brim'); localStorage.removeItem('fm.spare'); } else K.full('doc');
+        K.add('New 1233'); await K.save(); await K.open(K.b); K.full(how === 'noted' ? 'doc' : 'doc note');
+        await K.open(K.a); if (!K.has('New 1233') || K.asked.length) throw new Error('CONTROL: with nothing saved by an older build it opens ' + K.names() + ' after ' + K.asked.length + ' questions');
+        await K.open(K.b); const rec = await K.Q.read(K.a);
+        K.line(K.a, 'Older build 1233'); const was = K.disk(K.a);   // an older build knows nothing of copies: it opened the stored text, and saved it
+        K.answer(true); K.full(how === 'noted' ? 'any' : 'any note');
+        const r = await K.open(K.a), left = await K.Q.read(K.a);
+        if (r !== false || !/^No room to open “Full 1233”/.test((K.asked[0] || {}).title || '')) bad.push(how + ', no room for both: it opens ' + K.names() + ', asked ' + JSON.stringify(K.asked));
+        if (!left || !rec || left.text !== rec.text || K.disk(K.a) !== was) bad.push(how + ', no room for both: one of them was touched');
+        K.full(how === 'noted' ? '' : 'note'); K.asked.length = 0; await K.open(K.a);
+        const kept = FM.projects.list().filter(function (p) { return p.name === 'Full 1233 (kept copy)'; }); kept.forEach(function (p) { K.made.push(p.id); });
+        if (!K.has('Older build 1233') || K.has('New 1233')) bad.push(how + ': it opens ' + K.names());
+        if (kept.length !== 1 || K.disk(kept[0].id).indexOf('New 1233') < 0) bad.push(how + ': ' + kept.length + ' projects beside it have the other version');
+        if (K.asked.length !== 1 || !/^Two versions of “Full 1233”/.test(K.asked[0].title || '')) bad.push(how + ': he is told ' + JSON.stringify(K.asked));
+        K.add('More 1233'); await K.save(); await K.open(K.b); K.asked.length = 0; await K.open(K.a);
+        if (!K.has('More 1233') || K.asked.length) bad.push(how + ': after that it opens ' + K.names() + ', asked ' + K.asked.length + ' times');
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  test('1233 · the card of a question over Home hides the projects that lie under it, in Light as in Dark', { item: '1233' }, async function () {
+    const was = FM.settings.get('newLook'), open0 = FM.home.isOpen(), bad = [];
+    const card = function () { return document.querySelector('#fm-ask:not(.hidden) .fm-ask-card'); };
+    try {
+      for (const lk of ['cutline', 'light']) {
+        await home1255.setLook(lk); await home1255.open();
+        const told = FM.ask({ title: 'Open in another window', message: 'Sam’s birthday is open in another FreeMotion window now.', ok: 'Use it here', cancel: 'Home' });
+        await sleep(420);   // the card comes in over a quarter of a second
+        const c = card();
+        if (!c || !c.getClientRects().length) throw new Error('setup: there is no card on the screen in ' + lk);
+        if (lk === 'light' && !c.closest('#fm-ask').classList.contains('fm-ask-light')) throw new Error('setup: in Light the question does not know that it stands over the light Home, so its rule there is not what is read');
+        const g = getComputedStyle(c), m = /^rgba\([^)]*,\s*([\d.]+)\)$/.exec(g.backgroundColor);
+        if ((m && +m[1] < 1) || +g.opacity < 1) bad.push(lk + ': the card’s ground is ' + g.backgroundColor + ', its opacity ' + g.opacity);
+        c.querySelector('.fm-ask-cancel').click(); await told;
+      }
+    } finally { if (card()) card().querySelector('.fm-ask-cancel').click(); if (!open0 && FM.home.isOpen()) FM.home.close(); await home1255.setLook(was); }
+    if (bad.length) throw new Error('what lies under a question shows through its card: ' + bad.join(' · '));
+  });
+  test('1233 · a new name given on Home and the project opened in the same moment: it opens with the name, and what he adds next is kept with it, also where a spare copy had the newest text and there is room again (CONTROL: in a full store that save does not fit)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    for (const first of ['the name', 'the opening']) {
+      await spare1233(async function (K) {
+        await K.open(K.b); K.full('doc');
+        const name = function () { return FM.projects.rename(K.a, 'A much longer name 1233'); }, open = function () { return FM.projects.open(K.a); };
+        await Promise.all(first === 'the name' ? [name(), open()] : [open(), name()]); await K.Q.settled();
+        if (FM.storage.openProjectId() !== K.a || FM.scene.project.name !== 'A much longer name 1233') bad.push(first + ' first: it is open as ' + FM.scene.project.name);
+        K.add('After 1233'); if (await K.save()) throw new Error('CONTROL: the small store took it');
+        const rec = await K.Q.read(K.a);
+        if (!rec || rec.text.indexOf('After 1233') < 0 || rec.text.indexOf('A much longer name 1233') < 0) bad.push(first + ' first: what he added then is in no store, or without the name');
+        if (K.Q.state().why === 'stale') bad.push(first + ' first: the window calls itself the older one');
+        // …and with the newest text in a copy, and room for it again
+        await K.open(K.b); K.full(''); K.asked.length = 0; const cards = FM.projects.list().length;
+        const name2 = function () { return FM.projects.rename(K.a, 'Third name 1233'); };
+        await Promise.all(first === 'the name' ? [name2(), open()] : [open(), name2()]); await K.Q.settled();
+        if (FM.storage.openProjectId() !== K.a || FM.scene.project.name !== 'Third name 1233' || !K.has('After 1233')) bad.push(first + ' first, from a copy: it is open as ' + FM.scene.project.name + ' with ' + K.names());
+        FM.projects.list().forEach(function (p) { if (p.name === 'Full 1233 (kept copy)' || /^A much longer name 1233 \(kept/.test(p.name)) K.made.push(p.id); });
+        if (K.asked.length || FM.projects.list().length !== cards) bad.push(first + ' first, from a copy: he is told ' + JSON.stringify(K.asked.map(function (q) { return q.title; })) + ', and there are ' + FM.projects.list().length + ' projects, not ' + cards);
+        K.add('Last 1233'); const ok = await K.save(), text = K.disk(K.a);
+        if (!ok || K.Q.state().why === 'stale' || text.indexOf('Last 1233') < 0 || text.indexOf('After 1233') < 0 || text.indexOf('Third name 1233') < 0) bad.push(first + ' first, from a copy: what he added then was not saved' + (K.Q.state().why === 'stale' ? ', the window calls itself the older one' : ''));
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a store too full for the usual note of which projects have a copy still gets a small one, so a last change that never reached the big store is told; where not even that fits, a copy kept by a window that has closed since says once that its last change may be missing (CONTROL: the change before it opens)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], lost = /last change was not kept/, maybe = /last change may not have been kept/, titles = function (K) { return JSON.stringify(K.asked.map(function (q) { return q.title; })); };
+    await spare1233(async function (K) {
+      const inner = Storage.prototype.setItem, small = function (k, v) { if (k === 'fm.spare' && String(v).length > 200) throw new DOMException('refused by the 1233 test', 'QuotaExceededError'); return inner.call(this, k, v); };   // room for a few letters, not for the note as it is usually written
+      localStorage.removeItem('fm.spare'); K.full('doc'); Storage.prototype.setItem = small;
+      try {
+        if (localStorage.setItem !== small) throw new Error('setup: could not put a smaller store in front of localStorage.setItem');
+        await FM.storage.spareDocs(null, true);   // the start-up sweep, which writes the note
+        if (!K.Q.notes()) bad.push('a store with room for a small note has none');
+        K.add('One 1233'); await K.save();
+        K.Q.refuse(true); K.add('Two 1233'); await K.save();   // the app ends before the big store has it
+        await K.start(); await FM.storage.sayLost();
+      } finally { Storage.prototype.setItem = inner; K.Q.refuse(false); }
+      if (!K.has('One 1233')) throw new Error('CONTROL: the change that reached the big store did not open');
+      const q = K.askedFor(lost);
+      if (q.length !== 1 || !/“Full 1233”, and the last change before the app closed was not kept/.test(q[0].message)) bad.push('with room for a small note he is told ' + titles(K));
+    });
+    await spare1233(async function (K) {
+      K.full('brim'); localStorage.removeItem('fm.spare');   // no room for any note
+      K.add('One 1233'); await K.save();
+      if (K.Q.notes()) throw new Error('setup: the store with no room took a note');
+      const rec = await K.copy(), gone = {}; Object.keys(rec).forEach(function (k) { gone[k] = rec[k] === rec.by ? 'w_gone1233' : rec[k]; });
+      await K.Q.put(K.a, gone);   // as kept by a window that has closed since, perhaps with a change still on its way
+      await K.start(); await FM.storage.sayLost();
+      if (!K.has('One 1233')) throw new Error('CONTROL: the copy did not open');
+      if (K.askedFor(maybe).length !== 1 || K.askedFor(maybe)[0].message.indexOf('“Full 1233”') < 0 || K.askedFor(lost).length) bad.push('with no note he is told ' + titles(K));
+      await K.start(); await FM.storage.sayLost();
+      if (K.askedFor(maybe).length > 1) bad.push('started again he is told again');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · after he opens the older copy because the newer one cannot be read, a change to it that neither store took before the app ended is told at the next start, not passed over in silence (CONTROL: the newer copy, the last one kept, opens)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save(); await K.open(K.b);
+      const back = K.shut();
+      try {
+        K.answer(true); await K.open(K.a);   // Open the older copy
+        if (FM.projects.currentId() !== K.a || K.has('New 1233') || !K.has('Saved 1233')) throw new Error('setup: his yes did not open the older copy');
+        K.add('Older line 1233'); await K.save();   // the big store still does not answer, and the app ends before a second miss is told
+      } finally { back(); }
+      await K.start(); await FM.storage.sayLost();
+      if (!K.has('New 1233') || K.has('Older line 1233')) throw new Error('CONTROL: the start opens ' + K.names());
+      if (K.askedFor(/last change was not kept/).length !== 1) bad.push('his change to the older copy is gone, and he is told ' + JSON.stringify(K.asked.map(function (q) { return q.title; })));
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · tools/rollback.sh tells him before it asks that a build without the spare copy opens such a project as it was when storage filled, and publishes one only when the version is typed back (CONTROL: the marks of the older-build warning are where they were)', { item: '1233' }, async function () {
+    /* What the script DOES (the verdict from the target's own scripts, -y refused, a y refused, the typed version accepted, the database named in a script
+       of its own) is run for real in tools/test-rollback.sh section 12, which ship.sh runs whenever the script changes. This suite can only read its text. */
+    const res = await fetch('../tools/rollback.sh?t=' + Date.now(), { cache: 'no-store' });
+    const src = res.ok ? await res.text() : '';
+    if (!/^#!\/bin\/bash/.test(src)) throw new Error('setup: could not read tools/rollback.sh from the server');
+    const at = function (re) { const m = re.exec(src); return m ? m.index : -1; };
+    const old = at(/echo "[^\n]*WARNING[^\n]*OLDER THAN v\$READER_V/), check = at(/\[ "\$\{2:-\}" = "--check" \] && exit 0/);
+    const ask = at(/read -r ANS/), touch = at(/git checkout "\$HASH" -- \./), push = at(/git push "\$REMOTE"/);
+    if (old < 0 || check < 0 || ask < 0 || touch < 0 || push < 0) throw new Error('CONTROL: the script is not the one these marks were read from');
+    const by = at(/git grep -q freemotion-spare HEAD -- js\/ [^\n]*! git grep -q freemotion-spare "\$HASH" -- js\/ /), warn = at(/echo "[^\n]*WARNING[^\n]*KEEPS NO SPARE COPIES/), gate = at(/if \[ "\$PREDATES" = 1 \] \|\| \[ "\$NOSPARE" = 1 \]; then/);
+    const bad = [];
+    if (by < 0) bad.push('it does not read from every script of the target release, and of today, whether it has the spare copy');
+    if (warn < 0 || !/storage filled/.test(src.slice(warn, warn + 900))) bad.push('it has no warning that such a build opens a project as it was when storage filled');
+    else if (!(warn < check && warn < ask && warn < touch && warn < push)) bad.push('the warning comes after --check stops, after the question, or after the files are touched');
+    if (gate < 0 || !(gate < ask && gate < touch)) bad.push('a build without the spare copy is not published only when the version is typed back');
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · put away while the copy of his last change is on its way, the app makes no second copy of the same work, so the next start does not tell him a change was lost when it is there (CONTROL: the copy on its way has his last change)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('Before 1233'); await K.save(); const before = await K.copy(), slow = K.slow(300);
+      try {
+        K.add('Last 1233'); FM.storage.flushSync();   // the autosave: its copy is on its way
+        const now = await slow.now(K.a); if (!now || now.rev !== before.rev) throw new Error('setup: the big store was not as slow as a busy phone’s, the copy on its way is in already');
+        FM.storage.flushSync(); K.Q.refuse(true);   // put away: the same work is flushed again, and the app is ended before another copy could start
+      } finally { slow(); }
+      await K.Q.settled(); K.Q.refuse(false);
+      if ((await K.copy()).text.indexOf('Last 1233') < 0) throw new Error('CONTROL: the copy on its way does not have his last change');
+      await K.start(); await FM.storage.sayLost();
+      if (!K.has('Last 1233')) bad.push('the next start opens ' + K.names());
+      if (K.askedFor(/last change was not kept/).length) bad.push('he is told his last change was not kept, and it is there');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a change refused while the start-up sweep reads the big store, with no note yet, is in the note that sweep writes, so the next start opens it (CONTROL: the sweep writes a note, and the copy has the change)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      localStorage.removeItem('fm.spare'); K.full('doc');   // room for the note, not for the project
+      const oc = IDBObjectStore.prototype.openCursor; let once = true;
+      IDBObjectStore.prototype.openCursor = function () { const c = oc.apply(this, arguments); if (once && this.name === 'docs') { once = false; K.add('New 1233'); FM.storage.flushSync(); } return c; };   // he changes something while the sweep reads the copies
+      try { await FM.storage.spareDocs(null, true); } finally { IDBObjectStore.prototype.openCursor = oc; }
+      await K.Q.settled();
+      if (once || !K.Q.notes() || (await K.copy()).text.indexOf('New 1233') < 0) throw new Error('CONTROL: the sweep wrote no note, or the copy does not have the change');
+      if (!(K.Q.notes() || {})[K.a]) bad.push('the note the sweep wrote does not name the project whose copy was on its way');
+      await K.start();
+      if (!K.has('New 1233')) bad.push('the next start opens ' + K.names());
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a clip a friend adds while the spare copies here are not all known is asked for once they are, and is shown as still arriving (CONTROL: the clip of a layer the session started with is asked for at once)', { item: '1233' }, async function () {
+    const C = need921('a live session’s clips'), bad = [], put = [];
+    const layer = function (id) { return { id: id, type: 'image', name: id, start: 0, duration: 1, mediaRev: 0, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 } }; };
+    const file = function (fid, lid) { return { fid: fid, fp: 'fp_' + fid, size: 1000, kind: 'image', mime: 'image/png', name: fid + '.png', layers: [[lid, 0]] }; };
+    const doc = { project: { width: 320, height: 240, fps: 30, duration: 1 }, layers: [layer('l_own1233')] };
+    const S = { active: true, isOwner: true, online: true, pid: 'p_f1233', sid: 'sf1233', adapter: { view: function () { return doc; } }, peerIds: function () { return ['g1']; }, sendMsg: function () { return true; } };
+    let answer = null;
+    try {
+      put.push(stub1194(FM.storage, 'spareDocs', function () { return new Promise(function (res) { answer = res; }); }));
+      put.push(stub1194(FM.storage, 'readMedia', function () { return Promise.resolve(null); }));
+      const ctl = C.media.install(S);
+      doc.layers.push(layer('l_new1233'));   // the friend adds a clip after the session began…
+      C.media.onCtl(S, 'g1', { t: 'ann', files: [file('f_own1233', 'l_own1233'), file('f_new1233', 'l_new1233')] });   // …and says he has its file
+      const first = C.media._reconcile(S); await sleep(60);
+      if (!answer) throw new Error('setup: it never asked for the spare copies');
+      answer({ docs: [], all: false }); await by1194(first, 5000, 'the first look');
+      if (!ctl.wanted.f_own1233) throw new Error('CONTROL: the clip of a layer it started with is not asked for');
+      await by1194(C.media._reconcile(S), 3000, 'a look while the second answer is on its way');
+      answer({ docs: [], all: true }); await sleep(20);
+      await by1194(C.media._reconcile(S), 3000, 'the look once every copy is known');
+      if (!ctl.wanted.f_new1233) bad.push('every copy is known, and the clip he added is not asked for');
+      if (!('l_new1233' in C.media.missingLayers(S))) bad.push('its layer is not shown as still arriving');
+    } finally { try { C.media.detach(S); } catch (e) {} while (put.length) put.pop()(); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · while another window has a project open, a change that never reached the big store in a project nobody has open, or no note at all, no longer keeps the spare copies unknown for good (CONTROL: a copy the other window may still be writing is waited for)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      await K.open(K.b); await K.other(K.a); K.Q.wait(1000);   // a copy takes at most this long
+      const n = K.Q.notes() || {}; n.p_lost1233 = 7; K.Q.setNotes(n);   // a project nobody has open, whose last change never got there
+      if (!(await FM.storage.spareDocs(null)).all) bad.push('a lost change in a project nobody has open keeps the copies unknown');
+      n[K.a] = 99; K.Q.setNotes(n);   // …and the project the other window has open, whose copy may be on its way
+      const t0 = performance.now(); await FM.storage.spareDocs(null);   // (what has not moved by then counts: second review of #1233, 3)
+      if (performance.now() - t0 < 1150) throw new Error('CONTROL: a copy the other window may still be writing is not waited for');
+      localStorage.removeItem('fm.spare');
+      if (!(await FM.storage.spareDocs(null)).all) bad.push('with no note the copies stay unknown while the other window is open');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · the start-up sweep reads the big store though no project is noted there, so a copy left over from a save that landed, or from a project deleted since, does not stay for good nor come back as a card (CONTROL: a copy that is its project’s newest text stays)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      const doc = function (id, rev, name) { const d = JSON.parse(K.disk(id)); d.rev = rev; d.project = Object.assign({}, d.project, { name: name }); return JSON.stringify(d); };
+      const revAt = function (id) { const m = /^\{"rev":(\d+)/.exec(K.disk(id)); return m ? +m[1] : 0; };   // as the app reads it: a project only just made has none yet
+      const ra = revAt(K.a), rb = revAt(K.b);
+      if (!ra) throw new Error('setup: the open project was not saved with a number');
+      K.made.push('p_gone1233');
+      await K.Q.put(K.a, { rev: ra + 1, base: ra - 1, by: 'w_gone1233', at: Date.now(), text: doc(K.a, ra + 1, 'Full 1233') });   // a save has landed since, and this copy was never taken away
+      await K.Q.put('p_gone1233', { rev: 3, base: 1, by: 'w_gone1233', at: Date.now(), text: doc(K.a, 3, 'Gone 1233') });   // the copy of a project deleted since
+      await K.Q.put(K.b, { rev: rb + 1, base: rb, by: 'w_gone1233', at: Date.now(), text: doc(K.b, rb + 1, 'Other 1233') });   // the newest text of a project
+      K.Q.setNotes({});
+      await FM.storage.spareDocs(null, true);   // the start-up sweep
+      if (!(await K.Q.read(K.b))) throw new Error('CONTROL: the sweep took away a copy that is its project’s newest text');
+      if (await K.Q.read(K.a)) bad.push('a copy left over from a save that landed is still there');
+      if (await K.Q.read('p_gone1233')) bad.push('the copy of a project deleted since is still there');
+      localStorage.removeItem('fm.spare'); await FM.storage.spareDocs(null, true);   // later the note is lost, and the sweep finds what is left
+      if (FM.projects.list().some(function (p) { return p.id === 'p_gone1233'; })) bad.push('the deleted project is back on Home');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · Use it here on a project the other window deleted meanwhile opens nothing, says it is no longer on this device, and writes no project without a card (CONTROL: the other window was asked and let go)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      await K.open(K.b); const W = await K.other(K.a, function () { return ''; });
+      K.answer(function (q) {   // while the card is up, the other window deletes the project
+        if (q.title !== 'Open in another window') return null;
+        localStorage.removeItem('fm.proj.' + K.a); FM.projects.saveIndex(FM.projects.list().filter(function (p) { return p.id !== K.a; }));
+        return true;   // Use it here
+      });
+      const r = await K.open(K.a); FM.storage.flushSync();
+      if (!W.asks || W.has) throw new Error('CONTROL: the other window was not asked to let go, or did not');
+      if (r !== false || FM.storage.openProjectId() !== K.b) bad.push('it opened ' + (FM.storage.openProjectId() === K.a ? 'a blank project in its place' : 'nothing, and left the one he had'));
+      if (K.told(/no longer on this device/) !== 1) bad.push('he is told ' + JSON.stringify(K.said));
+      if (K.disk(K.a)) bad.push('a project with no card was written');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a window asked for its project by one that has stopped waiting keeps it when its save is done, and he goes on working there (CONTROL: one that waits gets it)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      const ch = new BroadcastChannel('fm.edit'), seen = new BroadcastChannel('fm.edit'), heard = [], real = FM.storage.save;
+      let free = null, gone = false, release = null; const gate = new Promise(function (r) { release = r; });
+      ch.onmessage = function (e) { const m = e.data || {}; if (m.to === 'w_gave1233') heard.push(m.why); };
+      seen.onmessage = function (e) { if ((e.data || {}).gaveUp === K.a) gone = true; };
+      const undo = stub1194(FM.storage, 'save', function () { const t = this, a = arguments; return gate.then(function () { return real.apply(t, a); }); });   // a big file still being written
+      try {
+        K.answer(null); await K.save();
+        ch.postMessage({ ask: K.a, from: 'w_gave1233' });
+        if (!(await until1233(function () { return heard.length; }, 3000)) || heard[0] !== '') throw new Error('setup: the window did not say that it is saving: ' + heard.join(', '));
+        ch.postMessage({ gaveUp: K.a, from: 'w_gave1233' });   // nine seconds on, the other window stops waiting
+        if (!(await until1233(function () { return gone; }, 3000))) throw new Error('setup: the word that it stopped waiting did not go round');   // heard here, so by the app first: its end of the line is the older
+        release();
+        await until1233(function () { return !FM.storage.openProjectId() || K.asked.length; }, 1500);
+        if (FM.storage.openProjectId() !== K.a || K.asked.length) bad.push('when its save was done it let the project go, though nobody was waiting for it' + (K.asked.length ? ': ' + K.asked.map(function (q) { return q.title; }).join(', ') : ''));
+        else { K.add('Mine 1233'); if (!(await K.save()) || K.disk(K.a).indexOf('Mine 1233') < 0) bad.push('he cannot go on working there'); }
+        undo();
+        navigator.locks.request('fm.edit.' + K.a, function () { return new Promise(function (res) { free = res; }); }).catch(function () {});
+        ch.postMessage({ ask: K.a, from: 'w_wait1233' });
+        if (!(await until1233(function () { return free; }, 6000))) throw new Error('CONTROL: a window that asked and waited did not get the project');
+      } finally { undo(); release(); if (free) free(); ch.close(); seen.close(); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a join this device turns down, as a project here is open in another window or still being saved, says so by swap code and by link, and asks for no fresh code or new link (CONTROL: an owner’s busy, or a reason of no known kind, keeps the general sentence)', { item: '1233', budgetMs: 60000 }, async function () {
+    const C = need921('the join flow'), bad = [];
+    if (typeof C.ui._relayError !== 'function') throw new Error('setup: the relay sentences are not reachable (FM.collab.ui._relayError)');
+    const lines = function (e) { return [typeof C.ui._joinError === 'function' ? C.ui._joinError(e, 'Sam') : 'no sentence for a swap code can be read', C.ui._relayError(e, 'Sam')]; };
+    ['busy', 'odd1233'].forEach(function (w) {
+      const t = lines({ why: w });
+      if (t[1] !== 'Could not join. Try again.' || (typeof C.ui._joinError === 'function' && t[0] !== 'Could not join. Ask for a fresh swap code.')) throw new Error('CONTROL: a refusal for ' + w + ' says ' + t.join(' / '));
+    });
+    const refused = async function (body) { try { await body(); return 'joined'; } catch (e) { const s = String((e && (e.why || e.message)) || e), w = /"why":"([^"]+)"/.exec(s); return w ? w[1] : s; } };   // by1194 hands a refusal on as: the join failed: {"why": …}
+    /* 1: the newest text of some project here is not known */
+    let back = stub1194(FM.storage, 'spareDocs', function () { return Promise.resolve({ docs: [], all: false }); });
+    const unknown = await refused(function () { return join1194(false, async function () {}); }).finally(back);
+    /* 2: Replace it, while the copy of this room here is open in another window, so it is not deleted */
+    const inv = C.bridge.invariants(), ts = Date.now().toString(36);
+    const room = { project: { width: 320, height: 240, fps: 30, duration: 5, name: 'Room 1233' }, layers: [{ id: 'l_1233r' + ts, type: 'shape', shape: 'rect', name: 'theirs', start: 0, duration: 2, transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 } }] };
+    const host = C.Host({ base: jclone921(room), invariants: inv, epoch: 'e1233r' });
+    const HS = C.Session({ adapter: plainAdapter921(room, inv), role: 'owner', mid: 'o', host: host });
+    const loop = C.link.LoopLink({ aTag: 'h', bTag: 'g', mode: 'manual' });
+    HS.addPeer(loop.a, { role: 'editor', name: 'Sam' });
+    const put = [
+      stub1194(FM.storage, 'spareDocs', function () { return Promise.resolve({ docs: [], all: true }); }),
+      stub1194(C, 'sameDeviceCopy', function () { return { pid: 'p_copy1233' }; }),
+      stub1194(FM.projects, 'remove', function () { return Promise.resolve(false); }),
+      stub1194(FM.projects, 'createLinked', function () { return 'p_1233r' + ts; }),
+      stub1194(FM.projects, 'open', function () { return Promise.resolve(true); })
+    ];
+    let open = '';
+    try {
+      open = await refused(function () {
+        const p = C.join({ link: loop.b, adapter: plainAdapter921({ project: {}, layers: [] }, inv), role: 'editor', autoTick: false, timeoutMs: 8000, onConflict: 'replace' });
+        loop.pump(4);
+        return by1194(p, 8000, 'the join');
+      });
+    } finally {
+      while (put.length) { try { put.pop()(); } catch (e) {} }
+      try { C.end(); } catch (e) {} try { C.detach(); } catch (e) {}
+      C._undoHandover(false);
+      try { HS.stop('ended'); } catch (e) {}
+    }
+    [['while some copy here is not known', unknown], ['while the copy to replace is open in another window', open]].forEach(function (w) { if (w[1] !== 'here-busy') bad.push(w[0] + ' the join is turned down as ' + w[1]); });
+    lines({ why: 'here-busy' }).forEach(function (t, i) {
+      const way = i ? 'by link' : 'by swap code';
+      if (!/another FreeMotion window/.test(t) || !/still being saved/.test(t)) bad.push(way + ' he is told: ' + t);
+      if (/fresh|new link|new one/i.test(t)) bad.push(way + ' he is sent for a new code or link: ' + t);
+    });
     if (bad.length) throw new Error(bad.join(' | '));
   });
   test('1199 · in a live session too Redo survives a panel that fills in a clip’s defaults as it draws, for the owner and for a guest, and the others get the defaults (CONTROL: one of them changed by hand is a step of its own, and costs the Redo)', { item: '1199', budgetMs: 60000 }, async function () {
@@ -264749,5 +266472,419 @@
       await B.back();
     }
     if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  test('1233 · when storage is too full to note which projects have a copy any more, a change the app closed on is still told at the next start, in the project he went on working in and in another one he had not been told about yet (CONTROL: what the copy kept opens)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], told = /last change (was not|may not have been) kept/;
+    for (const other of [false, true]) {
+      await spare1233(async function (K) {
+        const inner = Storage.prototype.setItem, one = {}; one[K.a] = 99999;
+        const room = JSON.stringify(one).length, small = function (k, v) { if (k === 'fm.spare' && String(v).length > room) throw new DOMException('refused by the 1233 test', 'QuotaExceededError'); return inner.call(this, k, v); };   // room for the note of one project, not of two
+        const gone = async function () { const r = await K.copy(); await K.Q.put(K.a, Object.assign({}, r, { by: 'w_gone1233' }, r.unnoted ? { unnoted: 'w_gone1233' } : null)); };   // the window that kept it has closed since
+        localStorage.removeItem('fm.spare'); K.full('doc'); Storage.prototype.setItem = small;
+        try {
+          if (localStorage.setItem !== small) throw new Error('setup: could not put a smaller store in front of localStorage.setItem');
+          await FM.storage.spareDocs(null, true);   // the start-up sweep, which writes the note
+          K.add('One 1233'); await K.save();
+          if (!(K.Q.notes() || {})[K.a]) throw new Error('setup: the note does not name the project');
+          await K.open(K.b);
+          if (other) K.cut();   // its last change never got to the big store, and he has not been back in it since
+          K.add('Other 1233'); await K.save();   // the note would have to name both projects, and there is no room for that
+          if (K.Q.notes()) throw new Error('setup: the note of two projects fitted');
+          if (other) { await gone(); await K.start(); await K.open(K.a); }
+          else { await K.open(K.a); K.Q.refuse(true); K.add('Two 1233'); await K.save(); await gone(); await K.start(); await FM.storage.sayLost(); }   // the app ends before the big store has it
+        } finally { Storage.prototype.setItem = inner; K.Q.refuse(false); }
+        if (FM.storage.openProjectId() !== K.a || !K.has('One 1233') || K.has('Two 1233')) throw new Error('CONTROL: the start opens ' + K.names());
+        if (K.askedFor(told).length !== 1) bad.push((other ? 'a lost change in another project' : 'a change cut off in the project he went on working in') + ': he is told ' + (K.asked.map(function (q) { return q.title; }).join(', ') || 'nothing'));
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · told once that his last change may not have been kept, he is told again at the next start when a later change in that project was cut off too (CONTROL: the copy before it opens)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], maybe = /last change may not have been kept/;
+    await spare1233(async function (K) {
+      const gone = async function () { const r = await K.copy(); await K.Q.put(K.a, Object.assign({}, r, { by: 'w_gone1233' }, r.unnoted ? { unnoted: 'w_gone1233' } : null)); };   // the window that kept it has closed since
+      K.full('brim'); localStorage.removeItem('fm.spare');   // no room for any note
+      K.add('One 1233'); await K.save();
+      if (K.Q.notes()) throw new Error('setup: the store with no room took a note');
+      await gone(); await K.start(); await FM.storage.sayLost();
+      if (K.askedFor(maybe).length !== 1) throw new Error('setup: he was told ' + K.askedFor(maybe).length + ' times, not once, that the last change may be missing');
+      K.Q.refuse(true);
+      try { K.add('Two 1233'); await K.save(); await gone(); await K.start(); await FM.storage.sayLost(); }   // the app ends before the big store has it
+      finally { K.Q.refuse(false); }
+      if (!K.has('One 1233') || K.has('Two 1233')) throw new Error('CONTROL: the start opens ' + K.names());
+      if (K.askedFor(maybe).length !== 2) bad.push('a change cut off after he was told once is passed over: he is told ' + K.askedFor(maybe).length + ' times in all');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a change cut off in a project another window has open since no longer keeps the spare copies unknown while that window stays open: once a copy has had time to land, what is there counts, so a join here is not turned down for good (CONTROL: let go there, they are known)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('One 1233'); await K.save(); await K.open(K.b); K.cut();   // the app closed between the note and the copy of its last change
+      const W = await K.other(K.a); K.Q.wait(1000);   // …and another window has opened it since. A copy takes at most this long
+      const r = await FM.storage.spareDocs(null);
+      W.free();
+      if (!(await until1233(function () { return !W.has; }, 3000))) throw new Error('setup: the other window did not let go');
+      if (!(await FM.storage.spareDocs(null)).all) throw new Error('CONTROL: with no other window the spare copies are not known');
+      if (!r.all) bad.push('while the other window has the project open the spare copies stay unknown');
+      if (!r.docs.some(function (d) { return d.id === K.a; })) bad.push('the copy of that project is not among what is known');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · deleting a project, or a draft, while another FreeMotion window has a project open is done at once: it does not wait to read the spare copies a second time (CONTROL: a live session’s look still reads them twice)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      const c = await FM.projects.create({ name: 'Third 1233', width: 320, height: 240 }); K.made.push(c);
+      const d = await FM.projects.create({ name: 'Fourth 1233', width: 320, height: 240 }); K.made.push(d);
+      await K.open(K.a); localStorage.removeItem('fm.spare');   // no note: what the other window may be writing is known only by reading twice, the time a copy takes apart
+      await K.other(K.b); K.Q.wait(1000);
+      const oc = IDBObjectStore.prototype.openCursor; let reads = 0;
+      IDBObjectStore.prototype.openCursor = function () { if (this.name === 'docs' && this.transaction.db.name === 'freemotion-spare') reads++; return oc.apply(this, arguments); };
+      try {
+        await FM.storage.spareDocs(null);
+        if (reads !== 2) throw new Error('CONTROL: a live session’s look read the spare copies ' + reads + ' times, not twice');
+        reads = 0; await FM.projects.remove(c);
+        if (FM.projects.list().some(function (p) { return p.id === c; })) throw new Error('setup: the project was not deleted');
+        if (reads !== 1) bad.push('deleting a project read the spare copies ' + reads + ' times, so Home showed nothing until the second');
+        reads = 0;
+        if ((await FM.projects.discardDraft(d)) !== true) throw new Error('setup: the draft was not deleted');
+        if (reads !== 1) bad.push('deleting a draft read the spare copies ' + reads + ' times');
+      } finally { IDBObjectStore.prototype.openCursor = oc; }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a project he leaves, or lets another window have, once everything he did is in its spare copy, opens there or at the next start without the question whether its last change was kept (CONTROL: while he works in it, its copy says a change may be missing)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      const mark = async function () { const r = await K.Q.read(K.a); return r ? r.unnoted || '' : null; };   // the copy says in whose name it may lack a change
+      const cleared = async function () { for (let i = 0; i < 80; i++) { if ((await mark()) === '') return true; await sleep(25); } return false; };
+      K.full('brim'); localStorage.removeItem('fm.spare');   // no room for any note: every copy kept says that it may lack a change
+      K.add('One 1233'); await K.save();
+      if (!(await mark())) throw new Error('CONTROL: the copy of the project he is in does not say that it may lack a change');
+      await K.open(K.b);
+      if (!(await cleared())) bad.push('left for another project, its copy still says that a change may be missing');
+      await K.open(K.a); K.add('Two 1233'); await K.save();
+      if (!(await mark())) throw new Error('CONTROL: back in it and changed, its copy does not say that it may lack a change');
+      const ch = new BroadcastChannel('fm.edit');
+      try {
+        ch.postMessage({ ask: K.a, from: 'w_ask1233' });   // Use it here, in another window
+        if (!(await until1233(function () { return FM.storage.openProjectId() !== K.a; }, 5000))) throw new Error('setup: the window did not let the project go');
+        if (!(await cleared())) bad.push('let go to another window, its copy still says that a change may be missing');
+        if (!(await until1233(function () { return K.askedFor(/another window/).length; }, 5000))) bad.push('let go to another window, it did not say so');
+      } finally { ch.close(); }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a window closed while it waits for a project that another window is saving says so, so that the other window keeps the project and he goes on working there (CONTROL: one that waits gets it)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await spare1233(async function (K) {
+      if (!navigator.locks) notRunHere('this browser has no locks');
+      await K.open(K.b);
+      const W = await K.other(K.a, function () { return ''; }, 60000);   // it is saving, and takes its time
+      const seen = new BroadcastChannel('fm.edit'), hides = [], gone = [], add = window.addEventListener, drop = window.removeEventListener;
+      const ownAdd = Object.prototype.hasOwnProperty.call(window, 'addEventListener'), ownDrop = Object.prototype.hasOwnProperty.call(window, 'removeEventListener');
+      let asking = false, dropped = false, p = null;
+      seen.onmessage = function (e) { const m = e.data || {}; if (m.gaveUp === K.a) gone.push(m.from); };
+      try {
+        window.addEventListener = function (type, fn) { if (type === 'pagehide' && asking && !W.asks) hides.push(fn); return add.apply(this, arguments); };   // what is done when this window closes, from his Use it here to the question reaching the other window
+        window.removeEventListener = function (type, fn) { if (type === 'pagehide' && hides.indexOf(fn) >= 0) dropped = true; return drop.apply(this, arguments); };
+        K.answer(function (q) { if (q.title === 'Open in another window') asking = true; return true; });   // Use it here
+        p = K.open(K.a);
+        if (!(await until1233(function () { return W.asks > 0; }, 3000))) throw new Error('setup: the other window was not asked for the project');
+        if (!hides.length) bad.push('while it waits, nothing is said when this window closes');
+        else {
+          hides[0].call(window, new Event('pagehide'));   // he closes it
+          if (!(await until1233(function () { return gone.length > 0; }, 2000))) bad.push('closed while it waits, it does not tell the other window that nobody is coming');
+        }
+        W.free();
+        await by1194(p, 15000, 'the open');
+        if (FM.storage.openProjectId() !== K.a) throw new Error('CONTROL: a window that waited did not get the project once the other one let go');
+        if (hides.length && !dropped) bad.push('with the project here, what it does when this window closes is still there');
+      } finally {
+        if (ownAdd) window.addEventListener = add; else delete window.addEventListener;
+        if (ownDrop) window.removeEventListener = drop; else delete window.removeEventListener;
+        W.free(); seen.close(); if (p) await p.catch(function () {});
+      }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+
+  /* ═══ #1233, THE REVIEW OF v18.93 (22 Dec): where the spare copy and the rest of the app did not go together yet ═══════════════════════════ */
+  test('1233 · Delete on a shared project that another window has open is refused before its sharing ends, from the ⋯ of its card as from Select: its room, its link and its short code stay (CONTROL: once that window has closed it, the same Delete ends the sharing and then the project goes)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], U = FM.collab && FM.collab.ui, own = {}, ended = [];
+    if (!U || !U.endForDelete) throw new Error('setup: this build has no sharing');
+    const put = function (k, f) { own[k] = U[k]; U[k] = f; }, there = function (id) { return FM.projects.list().some(function (p) { return p.id === id; }); };
+    try {
+      await spare1233(async function (K) {
+        put('labsOn', function () { return true; }); put('isSharing', function (id) { return id === K.a; }); put('peopleIn', function () { return []; });
+        put('endForDelete', function (id) { ended.push(id + (there(id) ? '' : ' after it had gone')); return true; });
+        const press = async function (how) {
+          let b = document.querySelector('#home-screen .hm-selcancel'); if (b && how !== 'Select') b.click();
+          if (how === 'Select') FM.home._setSelection([K.a]); FM.home._render('projects'); await sleep(60);
+          if (how === 'Select') b = document.querySelector('#home-screen .hm-selbtn.danger');
+          else b = menu967b3(K.a).filter(function (x) { return x.textContent.trim() === 'Delete…'; })[0];
+          if (!b) throw new Error('setup: no Delete by way of ' + how);
+          b.click();
+        };
+        await K.open(K.b); FM.home.open(); K.answer(true);
+        const W = await K.other(K.a);
+        for (const how of ['the card', 'Select']) {
+          const n = K.told(/so it was not deleted/); await press(how);
+          if (!(await until1233(function () { return K.told(/so it was not deleted/) > n; }, 4000)) || !there(K.a)) throw new Error('setup: ' + how + ': the delete of a project another window has open was not refused');
+          await sleep(60); if (ended.length) { bad.push(how + ': the sharing has ended, though the project was not deleted'); ended.length = 0; }
+        }
+        W.free(); await sleep(60); await press('the card');
+        if (!(await until1233(function () { return !there(K.a); }, 6000))) throw new Error('CONTROL: with the other window gone the project is still there');
+        if (ended.join() !== K.a) bad.push('CONTROL: deleting it ended the sharing of ' + (ended.join(', ') || 'nothing'));
+      });
+    } finally { Object.keys(own).forEach(function (k) { U[k] = own[k]; }); }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · with no room for any note, a copy from an earlier start that could not be taken away when a save landed is known all the same: the next change that does not fit is kept in its place and this window goes on saving, and without one the copy goes a moment later (CONTROL: a copy this window knows nothing of stays, and this window stops saving)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], stale = function () { return FM._sceneRevState().stale; };
+    for (const how of ['another change', 'nothing more', 'a copy of another window']) {
+      await spare1233(async function (K) {
+        const there = async function () { return !!(await K.Q.read(K.a)); };
+        localStorage.removeItem('fm.spare'); K.full('doc note'); K.add('One 1233'); await K.save();
+        const r = Object.assign({}, await K.copy(), { by: 'w_gone1233' }); delete r.unnoted; await K.Q.put(K.a, r);   // kept by a window that has closed since
+        await K.start(); if (!K.has('One 1233') || K.Q.notes()) throw new Error('setup: the start opens ' + K.names() + (K.Q.notes() ? ', and there is a note' : ''));
+        K.full('note'); let ok = false; const open = K.shut();
+        try { K.add('Two 1233'); ok = FM.storage.flushSync(); await K.Q.settled(); if (how === 'nothing more') await sleep(800); } finally { open(); }   // …and the first time it is tried again, half a second later, it does not go either
+        if (!ok || !(await there())) throw new Error('setup: ' + (ok ? 'the copy went, though the big store did not open' : 'with room the change did not land'));
+        if (how === 'nothing more') {
+          let gone = false; for (let i = 0; i < 160 && !gone; i++) { await sleep(25); gone = !(await there()); }
+          if (!gone) bad.push(how + ': the old copy is still there after 4 s, and the next start takes it for a second version of the project');
+          return;
+        }
+        if (how === 'a copy of another window') await K.Q.put(K.a, Object.assign({}, r, { by: 'w_new1233', rev: r.rev + 7 }));
+        K.full('doc note'); K.add('Three 1233'); await K.save(); const now = await K.Q.read(K.a), has = !!now && now.text.indexOf('Three 1233') >= 0;
+        if (how === 'a copy of another window') { if (has || !stale()) throw new Error('CONTROL: a copy this window knows nothing of ' + (has ? 'was written over' : 'did not stop it')); return; }
+        if (stale()) bad.push(how + ': this window counts as an older one now, and saves nothing more');
+        if (!has) bad.push(how + ': the change is in neither store');
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · Sam’s phone is too full for the project, and once its spare copy has it, the copy of the room that brings back what Sam did without a connection is stored again (CONTROL: while a change is in neither store it is not, and with room it is)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], C = FM.collab, put = FM.storage.collabPut; let n = 0;
+    if (!C || !C.bridge || !C.bridge.persistBase) throw new Error('setup: this build has no sharing');
+    await spare1233(async function (K) {
+      const store = async function () { const was = n; await C.bridge.persistBase({ epoch: 'e1233', seq: 1, cid: 0, D: { project: {}, layers: [] } }, K.a); return n > was; };
+      FM.storage.collabPut = function () { n++; return Promise.resolve(true); };
+      try {
+        if (!(await store())) throw new Error('CONTROL: with room no copy of the room is stored');
+        K.full('doc'); K.add('New 1233'); FM.storage.flushSync();
+        if (!FM.storage.lastWriteRefused()) throw new Error('setup: the project was not refused');
+        if (await store()) throw new Error('CONTROL: with the change in neither store yet, a copy of the room newer than the project was stored');
+        await K.Q.settled(); if (!K.Q.hasIt()) throw new Error('setup: the spare copy does not have the change');
+        if (!(await store())) bad.push('with the project in its spare copy no copy of the room is stored any more');
+      } finally { FM.storage.collabPut = put; }
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · with no room for any note, a project he only opens and looks at, at a start or from Home, is not said at the next start to lack a change (CONTROL: a change made in it, with the app gone before that was kept, is said)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], maybe = /last change may not have been kept/;
+    await spare1233(async function (K) {
+      const gone = async function (fresh) { const r = await K.copy(), t = Object.assign({}, r, { by: 'w_gone1233' }, r.unnoted ? { unnoted: 'w_gone1233' } : null); if (fresh) delete t.unnoted; await K.Q.put(K.a, t); };   // the window that kept it has closed since
+      const start = async function () { await K.start(); FM.history.reset(); await K.Q.settled(); await sleep(80); await FM.storage.sayLost(); await sleep(80); return K.askedFor(maybe).length; };   // as js/app.js starts
+      K.full('brim'); localStorage.removeItem('fm.spare');
+      K.add('One 1233'); await K.save(); await gone(true);   // everything he did is in the copy, and it says so
+      if (await start()) throw new Error('setup: he is told at once');
+      await gone(); if (await start()) bad.push('looked at from a start');
+      K.asked.length = 0; await gone(true); await K.start(); await K.open(K.b); await K.open(K.a); await sleep(80); await gone();
+      if (await start()) bad.push('opened from Home and looked at');
+      K.asked.length = 0; await gone(true); await start(); K.Q.refuse(true);
+      try { K.add('Two 1233'); await K.save(); await gone(); if (!(await start())) throw new Error('CONTROL: a change that was cut off is not said'); } finally { K.Q.refuse(false); }
+    });
+    if (bad.length) throw new Error(bad.join(' and ') + ', the project says at the next start that a change may be missing');
+  });
+  test('1233 · an element, a template, and a new one from the + card, changed while storage for projects is full, are put back when he goes Home, and the workspace goes (CONTROL: in a window with an older copy of the workspace the element stays as it was, and the workspace with it)', { item: '1233', budgetMs: 90000 }, async function () {
+    const bad = [], E = FM.elements, T = FM.templates, made = [], names = function (p) { return ((p && p.layers) || []).map(function (l) { return l.name; }).join(', ') || 'nothing'; };
+    const listed = function (id) { return FM.projects.list().some(function (p) { return p.id === id; }); }, id = function (store, name) { return (store.list().filter(function (x) { return x.name === name; })[0] || {}).id; };
+    try {
+      await spare1233(async function (K) {
+        if (!(await E.saveFromProject(K.a, 'Full element 1233')) || !(await T.save('Full template 1233', K.a))) throw new Error('setup: no element or template to change');
+        const eid = id(E, 'Full element 1233'), tid = id(T, 'Full template 1233');
+        const go = async function (what, store, sid, open, home, stale) {
+          K.full(''); const pid = await open(); if (!pid || FM.storage.openProjectId() !== pid) throw new Error('setup: the workspace of ' + what + ' did not open'); made.push(pid); await sleep(60);
+          K.full('any'); K.add('New 1233');
+          if (stale) K.line(pid, 'Theirs 1233');
+          if (await K.save()) throw new Error('setup: the small store took ' + what);
+          if (FM.storage.lastWriteRefused() !== !stale) throw new Error('setup: ' + what + ' was ' + (stale ? 'refused, and its window is no older one' : 'not refused'));
+          const ok = await home(); const pack = await store.getPack(sid || id(store, what));
+          if (stale) { if (ok || names(pack).indexOf('Theirs 1233') >= 0 || !listed(pid)) throw new Error('CONTROL: a window with an older copy of the workspace put back ' + names(pack) + (listed(pid) ? '' : ', and the workspace has gone')); return; }
+          if (!ok || ok === 'kept' || names(pack).indexOf('New 1233') < 0) bad.push(what + ' has ' + names(pack) + (listed(pid) ? ', and what he changed stays behind in a draft' : ''));
+          else if (listed(pid)) bad.push(what + ': the workspace is still there');
+        };
+        await go('the element', E, eid, function () { return E.openForEdit(eid); }, function () { return E.commitDraft(); });
+        await go('the template', T, tid, function () { return T.openForEdit(tid); }, function () { return T.commitDraft(); });
+        await go('Fresh element 1233', E, null, function () { return E.startNew('Fresh element 1233', { width: 320, height: 240 }); }, function () { return E.commitNew(); });
+        await go('the element once more', E, eid, function () { return E.openForEdit(eid); }, function () { return E.commitDraft(); }, true);
+        K.full(''); await K.open(K.b);
+      });
+    } finally {
+      for (const p of made) if (listed(p)) try { await FM.projects.discardDraftAnyway(p); } catch (e) {}
+      for (const s of [E, T]) for (const x of s.list().filter(function (x) { return / 1233$/.test(x.name); })) await s.remove(x.id);
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · closing the page a moment after the first change that does not fit any more, the browser asks, and also when that change is not finished yet, like words still being typed (CONTROL: with room, or once the spare copy has it, it asks nothing)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], going = function () { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; };
+    for (const how of ['a change just made', 'words still being typed']) {
+      await spare1233(async function (K) {
+        const change = function (name) { if (how === 'a change just made') K.add(name); else FM.scene.layers[0].name = name; };
+        change('Roomy 1233'); if (going()) throw new Error('CONTROL: ' + how + ': with room the browser asks');
+        await FM.storage.save();   // and nothing waits to be saved any more
+        K.full('doc'); change('First 1233');
+        if (!going()) bad.push(how + ' is lost without a word');
+        await K.Q.settled(); if (going()) throw new Error('CONTROL: ' + how + ': with the change in the spare copy the browser asks');
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · on a 390 × 844 phone, what the project behind Home lost is not told over another project he taps, and is told once he is back in it (CONTROL: tapping its own card tells it at once)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], lost = /last change was not kept/;
+    for (const own of [false, true]) {
+      await spare1233(async function (K) {
+        await atSize921(390, 844, async function () {
+          K.cut(); FM.home.open(); await sleep(60); await K.start(); FM.history.reset(); await FM.storage.sayLost();   // a start that lands on Home, with the project he had open behind it
+          if (K.askedFor(lost).length) throw new Error('setup: he is told on Home');
+          FM.home._render('projects'); await sleep(400);
+          const card = hcCard(own ? K.a : K.b); if (!card) throw new Error('setup: no card to tap'); card.click();
+          if (!(await until1233(function () { return FM.storage.openProjectId() === (own ? K.a : K.b) && !FM.home.isOpen(); }, 8000))) throw new Error('setup: the tap opened nothing');
+          await sleep(700); const n = K.askedFor(lost).length;
+          if (own) { if (n !== 1) throw new Error('CONTROL: in the project itself he is told ' + n + ' times'); return; }
+          if (n) bad.push('told over the project he tapped: ' + K.askedFor(lost)[0].message);
+          K.asked.length = 0; await K.open(K.a); if (K.askedFor(lost).length !== 1) bad.push('back in it he is told ' + K.askedFor(lost).length + ' times');
+        });
+      });
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · when the browser has cleared the small store alone, a project that the start-up sweep brings back from its spare copy keeps its picture (CONTROLS: it has its card again, and the picture of a project that is nowhere goes)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], keys = function () { return FM.storage.listMediaKeys('thumb:'); }, pic = 'data:image/png;base64,iVBORw0KGgo=';
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('New 1233'); await K.save(); await K.copy(); await K.open(K.b);
+      await media1233(function (st) { st.put(pic, 'thumb:' + K.a); st.put(pic, 'thumb:p_nowhere1233'); });
+      localStorage.removeItem('fm.proj.' + K.a); localStorage.removeItem('fm.spare'); FM.projects.saveIndex(FM.projects.list().filter(function (p) { return p.id !== K.a; }));
+      await FM.projects.pruneOrphans();
+      if (!FM.projects.list().some(function (p) { return p.id === K.a; })) throw new Error('CONTROL: the project has no card again');
+      const left = await keys(); if (left.indexOf('thumb:p_nowhere1233') >= 0) throw new Error('CONTROL: the sweep took no picture at all');
+      if (left.indexOf('thumb:' + K.a) < 0) bad.push('the project is back on Home and its picture has gone');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · a spare copy that could not be taken away at once is tried again, and only that one: a project deleted meanwhile does not come back to Home, a name given on Home stays, and so does what he changes after he chose to open an older copy (CONTROLS: while the big store does not open the copy stays, and one another window keeps later is not written over)', { item: '1233', budgetMs: 90000 }, async function () {
+    const bad = [], listed = function (id) { return FM.projects.list().some(function (p) { return p.id === id; }); };
+    const theirs = async function (K) { const r = Object.assign({}, await K.copy(), { by: 'w_gone1233' }); delete r.unnoted; await K.Q.put(K.a, r); return r; };   // kept by a window that has closed since
+    const gone = async function (K) { for (let i = 0; i < 160; i++) { if (!(await K.Q.read(K.a))) return true; await sleep(25); } return false; };
+    await spare1233(async function (K) {
+      K.full('brim'); localStorage.removeItem('fm.spare'); K.add('One 1233'); await K.save(); await theirs(K); await K.open(K.b);
+      const open = K.shut(); try { if ((await FM.projects.remove(K.a)) === false || listed(K.a)) throw new Error('setup: the project was not deleted'); } finally { open(); }
+      if (!(await K.Q.read(K.a))) throw new Error('CONTROL: the copy went though the big store did not open');
+      await gone(K); K.full(''); await FM.storage.spareDocs(null, true);   // the sweep of the next start
+      if (listed(K.a)) bad.push('a project he deleted is back on Home');
+    });
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('One 1233'); await K.save(); await theirs(K); await K.start(); K.full('');
+      const open = K.shut(); let ok = false; try { K.add('Two 1233'); ok = FM.storage.flushSync(); await K.Q.settled(); await K.open(K.b); } finally { open(); }
+      K.full('doc'); const named = ok && (await FM.projects.rename(K.a, 'Named 1233')), has = async function () { const r = await K.Q.read(K.a); return !!r && r.text.indexOf('Named 1233') > 0; };
+      if (!named || !(await has())) throw new Error('setup: ' + (ok ? 'the new name did not go into a spare copy' : 'the change did not land'));
+      await sleep(2600); if (!(await has())) bad.push('a name he gave on Home has gone with the copy that was to go');   // it is tried after half a second, and after one and two more
+    });
+    await spare1233(async function (K) {
+      K.full('doc'); K.add('One 1233'); await K.save(); const r = await theirs(K); await K.open(K.b); localStorage.removeItem('fm.spare'); K.full('note');
+      const open = K.shut(); let ok = false;
+      try { K.answer(true); if (!(await K.open(K.a)) || K.has('One 1233')) throw new Error('setup: the older copy did not open'); K.add('Mine 1233'); ok = FM.storage.flushSync(); await K.Q.settled(); } finally { open(); }
+      if (!ok) throw new Error('setup: the change to the older copy did not land');
+      const kept = async function (name) { K.full('doc note'); K.add(name); await K.save(); const c = await K.Q.read(K.a); return !!c && c.text.indexOf(name) > 0; };
+      const first = await kept('More 1233'), old = FM._sceneRevState().stale; await sleep(2600); const c = await K.Q.read(K.a);
+      if (!first) bad.push('after he chose the older copy, what he changes next is in neither store' + (old ? ', and this window saves nothing more' : ''));
+      else if (!c || c.text.indexOf('More 1233') < 0) bad.push('what he changed after he chose the older copy has gone with the copy that was to go');
+      K.full('note'); if (!(await K.save()) || !(await gone(K))) { if (bad.length) return; throw new Error('setup: with room again the copy did not go'); }
+      await K.Q.put(K.a, Object.assign({}, r, { by: 'w_new1233', rev: r.rev + 40 }));
+      if (await kept('Last 1233')) throw new Error('CONTROL: a copy that another window keeps by now was written over');
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  test('1233 · one missed look at the spare copy that an earlier start kept does not end the saving: Sam opens his project from it with storage full, the look whether it is still there fails once, as an iPhone’s can, and what he makes next is kept and is there at the next start, with no word of newer changes elsewhere; and with room again his save lands and that copy goes (CONTROL: a copy that another window keeps by now is not written over, and he is told)', { item: '1233', budgetMs: 60000 }, async function () {
+    const bad = [], stale = function () { return FM._sceneRevState().stale; }, elsewhere = /newer changes were saved elsewhere/;
+    /* the project opened from the copy of a window that has gone, and then one look at that copy that fails */
+    const missed = async function (K) {
+      K.full('doc'); K.add('Kept 1233'); await K.save();
+      const r = Object.assign({}, await K.copy(), { by: 'w_gone1233' }); await K.Q.put(K.a, r); await K.start();
+      if (!K.has('Kept 1233') || !K.Q.hasIt()) throw new Error('setup: the start did not open the project from its spare copy: ' + K.names());
+      K.Q.refuse(true); await K.save(); K.Q.refuse(false);
+      if (K.Q.hasIt() || K.Q.state().fails !== 1) throw new Error('setup: the look at the copy did not fail once (' + K.Q.state().fails + ')');
+      return r;
+    };
+    await spare1233(async function (K) {
+      await missed(K); K.add('After 1233'); await K.save(); const c = await K.Q.read(K.a);
+      if (stale() || !c || c.text.indexOf('After 1233') < 0) bad.push('after one missed look, what he makes next is in neither store' + (stale() ? ', and this window saves nothing more' : ''));
+      if (K.told(elsewhere)) bad.push('he is told that newer changes were saved elsewhere, and there is no other window');
+      await K.start(); if (!K.has('After 1233')) bad.push('at the next start it is not there: ' + K.names());
+    });
+    await spare1233(async function (K) {
+      await missed(K); K.full(''); K.add('Room 1233');
+      if (!(await K.save())) throw new Error('setup: with room again the save did not land');
+      for (let i = 0; i < 80 && (await K.Q.read(K.a)); i++) await sleep(25);
+      if (await K.Q.read(K.a)) bad.push('with room again his save landed, and the old copy stays behind it');
+    });
+    await spare1233(async function (K) {
+      const r = await missed(K); await K.Q.put(K.a, Object.assign({}, r, { by: 'w_new1233', rev: r.rev + 1 })); K.add('Mine 1233'); await K.save(); const c = await K.Q.read(K.a);
+      if (!c || c.by !== 'w_new1233' || !stale() || !K.told(elsewhere)) throw new Error('CONTROL: a copy that another window keeps by now was ' + (c && c.by === 'w_new1233' ? 'left, and he was not told' : 'written over'));
+    });
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  /* THE KEY THAT SKIPS THE INTRO (the review of the intro's half): "the Enter, Space or Escape he presses to skip the intro never reaches the intro and answers a question he cannot see:
+     it takes the project from his other window, or clears the notice about a lost change for good". The intro's own scripts in a frame, the app's own question card open under it.
+     Mutations (index.html): the keydown listener on the document and not in the capture phase; `|| e.repeat` left out; the keyup listener left out; `!sp.isConnected` as `gone`; the line that forgets the held key at a fresh press left out */
+  test('1233 · The key that skips the intro is the intro’s alone: with a question open under it, where Sam cannot see it, Enter and Escape skip the intro and the question stays unanswered while the key is held and when it is let go, in the intro’s last moments too, and the next press answers it; Space skips it and nothing under it hears the key, and the next Space is the page’s own, also when the first was let go in another window', { item: '1233' }, async function () {
+    const src = ((await src1180()).match(/<script src="(js\/ask\.js[^"]*)"/) || [])[1], bad = [];
+    if (!src) throw new Error('setup: index.html loads no js/ask.js');
+    for (const [key, name, says, late] of [['Enter', 'Enter', true, false], ['Escape', 'Escape', null, false], ['Enter', 'Enter in the intro’s last moments', true, true], [' ', 'Space', undefined, false]]) {
+      const F = await boot1180({ pre: 'window.FM = {};', after: '<script src="' + src + '"><\/script>' });
+      try {
+        const W = F.w, D = F.d, sp = D.getElementById('splash'), heard = [], ask = key !== ' '; let said = 'nothing';
+        const up = function () { return !!sp && sp.isConnected && !sp.classList.contains('hidden') && !sp.classList.contains('splash-out'); };
+        const press = function (type, again) { const e = new W.KeyboardEvent(type, { key: key, bubbles: true, cancelable: true, repeat: !!again }); (D.activeElement || D.body).dispatchEvent(e); return e.defaultPrevented; };
+        const shut = function (when) { if (ask && !W.FM.ask.isOpen()) { bad.push(name + when + ' answers the question under the intro with ' + said); return true; } return false; };
+        if (!up() || !W.FM.ask) throw new Error('setup: in the frame the intro is ' + (up() ? 'up' : 'not up') + ' and the question card is ' + (W.FM.ask ? 'there' : 'missing'));
+        if (ask) W.FM.ask({ title: 'Sam’s question', ok: 'Use it here', cancel: 'Home' }).then(function (v) { said = String(v); });
+        W.addEventListener('keydown', function (e) { heard.push(e.key); });
+        if (late) { sp.dispatchEvent(new W.PointerEvent('pointerdown', { bubbles: true, cancelable: true })); if (up()) throw new Error('setup: a tap does not end the intro'); }
+        const kept = press('keydown'); await sleep(0); if (up()) bad.push(name + ' does not skip the intro'); if (!kept) bad.push(name + ' is not kept from what has the focus under the intro');
+        if (shut(' pressed')) continue; press('keydown', true); await sleep(0); if (shut(' held')) continue;
+        await sleep(420); if (sp.isConnected) throw new Error('setup: the intro is still in the page 420 ms after it was skipped');
+        press('keydown', true); await sleep(0); if (shut(' still held when the intro has gone')) continue;
+        if (ask && !press('keyup')) bad.push(name + ' let go reaches what has the focus under the intro'); if (heard.length) bad.push('the page under the intro hears ' + name + ': it plays the project there');
+        const own = press('keydown'); await sleep(0); if (!ask && (own || press('keyup'))) bad.push('let go where the page could not hear it, the next ' + name + ' is still kept from the page'); if (ask && (W.FM.ask.isOpen() || said !== String(says))) bad.push('the next ' + name + ' does not answer the question (' + said + ')');
+      } finally { F.restore(); }
+    }
+    if (bad.length) throw new Error(bad.join(' | '));
+  });
+  /* The same review: "#save-alarm (top 10px, z 40) lies on the Done button of an element or template being edited and on the “Following” banner's cross. A tap for Done then saves a project file".
+     Mutations (styles.css): either of the two rules left out: a browser's */
+  test('1233 · The sign that a project is not being saved leaves the bars at the top of the picture free: Done of the element Sam is editing and the cross of the line that says whom Sam watches are pressed where they are drawn, on a 390 px phone and at 1280, the look off and on (CONTROL: with the sign at the very top it lies on both)', { item: '1233' }, async function () {
+    const bad = [], pid = FM.storage.openProjectId(), E = editor1255, was = await E.enter(); let drawn = false;
+    const look = async function (into) {
+      const at = function (el, what) { const r = el.getBoundingClientRect(); if (!(r.width > 0)) return; drawn = true; const h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); if (!h || !el.contains(h)) into.push(what + ' lies under ' + (h ? '#' + (h.id || h.className) : 'nothing')); };
+      const P = FM.scene.project, list = FM.projects.list, of = P.ofElement; P.ofElement = 'sam1233'; const put = stub1194(FM.projects, 'list', function () { return [{ id: pid, name: 'Sam’s logo', elementDraft: true }]; });
+      try { FM.libEditSync(); at(attached(document.querySelector('#lib-bar .lb-done'), 'the editing bar’s Done'), 'Done'); }
+      finally { put(); if (of === undefined) delete P.ofElement; else P.ofElement = of; FM.libEditSync(); }
+      const b = FM.collab.ui.banner('Watching Sam', { onClose: function () {} });
+      try { at(attached(b.querySelector('.cb-x'), 'the cross of the watching line'), 'the cross of the watching line'); } finally { FM.collab.ui.hideBanner(); }
+    };
+    try {
+      for (const [w, h] of [[390, 844], [1280, 800]]) for (const lk of ['', 'cutline']) await atSize921(w, h, async function () {
+        await home1255.setLook(lk); FM.saveAlarm(true); await sleep(60); const sign = document.getElementById('save-alarm'), here = []; if (!sign) throw new Error('setup: the sign is not up');
+        await look(here); here.forEach(function (t) { bad.push(E.who(lk) + ' at ' + w + ', ' + t); });
+        if (w === 390 && !lk && drawn) { sign.style.top = '10px'; const old = []; await look(old); sign.style.top = ''; if (old.length !== 2) throw new Error('CONTROL: with the sign at the very top the probe finds ' + (old.join(' and ') || 'nothing') + ' covered'); }
+        FM.saveAlarm(false);
+      });
+    } finally { FM.saveAlarm(false); FM.libEditSync(); await home1255.setLook(''); await E.leave(was); }
+    if (bad.length) throw new Error(bad.join(' | '));
+    if (!drawn) notRunHere('nothing has a place here, so what lies under the sign is a browser’s to say');
   });
 })();

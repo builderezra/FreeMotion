@@ -13,6 +13,8 @@
  *                "put this away". “Carry on sharing?” — Not now stops sharing for good — must not be what a tap on
  *                the dim area or an Escape does: those still answer null (no answer), and only the button answers
  *                `cancelValue`. Every other caller leaves it out and nothing changes for them.
+ *   `plain` (#1233): the answer in the look of Cancel instead of the accent. For a notice (`single`) that does nothing
+ *                but lead back to where he was.
  *
  * It is the #hm-dialog card family, not a lookalike: `.fm-ask-card` is added to the same selector lists as
  * `.hm-dlg-card` (styles.css, theme-glass.css), so it wears the same glass, swings open with the same
@@ -140,7 +142,7 @@ window.FM = window.FM || {};
     cancelBtn.classList.toggle('hidden', !!opts.single);
     okBtn.textContent = opts.ok || 'OK';
     okBtn.classList.toggle('danger', !!opts.danger);
-    okBtn.classList.toggle('accent', !opts.danger);
+    okBtn.classList.toggle('accent', !opts.danger && !opts.plain);
     card.setAttribute('role', withInput ? 'dialog' : 'alertdialog');
     const home = document.getElementById('home-screen');
     const onLightHome = !!home && !home.classList.contains('hidden')

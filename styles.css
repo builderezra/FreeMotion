@@ -4330,6 +4330,13 @@ body:where(:has(> #fx-browser:not(.hidden)), :has(> #afx-browser:not(.hidden))) 
    So the queue-215 problem — every export audio warning painted behind #export-overlay — is fixed at
    the OTHER end: the messages go to #export-status INSIDE the export card, and the outcome travels to
    the ready card's meta line. Both are inside the overlay and cannot be covered by it. */
+/* #1233: neither store takes the project. A sign that stays over the picture until one does (js/app.js FM.saveAlarm) */
+#save-alarm { position: absolute; top: 10px; left: 12px; right: 12px; z-index: 40; box-sizing: border-box; width: fit-content; min-height: 44px; margin: 0 auto; padding: 8px 18px;
+  border: 0; border-radius: 999px; background: #b3261e; color: #fff; font: inherit; font-size: 14px; font-weight: 600; line-height: 1.25; text-align: center; box-shadow: 0 4px 14px rgba(0, 0, 0, .35); cursor: pointer; }
+#save-alarm:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* …and under the bar at the picture's top while there is one: it lay on Done of the element or template he is editing, and on the × of the line that says whom he watches (which may take a second row) */
+body.lib-edit #save-alarm { top: 54px; }
+#stage:has(> #collab-banner) > #save-alarm { top: 82px; }
 #toast {
   position: fixed; bottom: 244px; left: 50%; transform: translateX(-50%);
   z-index: 60; background: var(--panel-3); color: var(--text);

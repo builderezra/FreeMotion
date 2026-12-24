@@ -14,6 +14,7 @@ window.FM = window.FM || {};
   let commitSeq = 0;   // bumped on every real push: a tap Simple queued during a run is stamped with it (§3.7)
   let index = -1;
   let suppress = false;
+  let opening = false;   // #1233: the next commit is reset()'s: a project is being opened, and its spare copy lacks nothing yet
   /* ⚠️ queue 826: MUTING IS A DEPTH, NOT A SWAPPED-OUT FUNCTION. Two callers used to batch a multi-layer
      action by saving `FM.history.commit`, replacing it with a no-op and restoring it in a finally —
      duplicateSelection (js/app.js) and clipSplit (js/timeline.js). Both await real work, so two of them can
@@ -334,6 +335,7 @@ window.FM = window.FM || {};
      * Safe at every caller: reset() runs either with the new project's layers and media already in
      * place (project open, import, template insert) or with both empty (boot). */
     reset() {
+      opening = true;   // for the commit on the next line, and no other
       stack.length = 0; metas.length = 0; index = -1; this.commit();
       if (FM.releaseUnreachableMedia) { try { FM.releaseUnreachableMedia(stack); } catch (e) {} }
       if (FM.storage && FM.storage.clearDirty) FM.storage.clearDirty();
@@ -349,6 +351,7 @@ window.FM = window.FM || {};
     unmute() { if (muteDepth > 0) muteDepth--; },
     isMuted() { return muteDepth > 0; },
     commit(meta) {
+      const opened = opening; opening = false;
       if (suppress) return;
       if (muteDepth > 0) return;
       // A Remove Vocals track copied its source clock when it was made. Reconcile
@@ -395,7 +398,7 @@ window.FM = window.FM || {};
        * released here instead, once no snapshot on the stack can bring the layer back. */
       if (discarded && FM.releaseUnreachableMedia) { try { FM.releaseUnreachableMedia(stack); } catch (e) {} }
       if (cb) FM.collab.afterCommit(meta);   // queue 921 S0: close this person's undo step (see beforeSnap above); Simple mode P2: with its meta
-      if (FM.storage) FM.storage.autosave();
+      if (FM.storage) FM.storage.autosave(opened);
       syncButtons();   // a new edit drops the redo tail, so redo greys out here too
     },
     /* ⚠️ IN A SESSION, UNDO IS NOT THIS STACK (queue 921 S0, spec §10). A snapshot restore would put the

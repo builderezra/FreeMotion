@@ -799,6 +799,8 @@ html[data-ui="light"] { background: var(--bg); }
 [data-ui="light"] .ctx-split-arrow { background: none; border: none; border-left: 1px solid var(--line); color: var(--text-dim); }
 [data-ui="light"] .ctx-split-arrow:hover { background: var(--panel-3); color: var(--accent); }
 [data-ui="light"] .ctx-sep { background: var(--line); }
+[data-ui="light"] #save-alarm { border: 0; background: #b3261e; color: #ffffff; box-shadow: 0 4px 14px rgba(60,40,20,.11); }
+[data-ui="light"] #save-alarm:focus-visible { outline: 2px solid #1e1a15; }
 [data-ui="light"] #toast { background: var(--panel-3); color: var(--text); border: 1px solid var(--accent); box-shadow: 0 10px 30px rgba(60,40,20,.189); }
 [data-ui="light"] #toast.toast-tap { border-color: var(--accent); background: var(--panel-2); box-shadow: 0 10px 30px rgba(60,40,20,.189), 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 @media (max-width: 700px) {
@@ -2893,6 +2895,7 @@ html[data-ui="light"][data-home="light"] .hm-glint i { background: conic-gradien
 [data-ui="light"] .ctx-thumb { border-radius: 4px; }
 [data-ui="light"] .ctx-split-label { border-radius: 6px 0 0 6px; }
 [data-ui="light"] .ctx-split-arrow { border-radius: 0 6px 6px 0; }
+[data-ui="light"] #save-alarm { border-radius: 999px; font-family: inherit; }
 [data-ui="light"] #toast { border-radius: 9px; }
 @media (max-width: 700px) {
   [data-ui="light"] #inspector-panel { border-radius: 16px 16px 0 0; }
@@ -3455,6 +3458,9 @@ html:root[data-ui="light"][data-theme] .addmenu-tab.active .addmenu-ic svg [fill
 }
 html:root[data-ui="light"] .fm-edge[data-edge="home-light"] { background-color: #f0dfcc; }
 html:root[data-ui="light"] .fm-edge[data-edge="home-light-dim"] { background-color: #ada093; }
+html[data-ui="light"][data-home="light"] .hm-dlg-card,
+[data-ui="light"] #fm-ask.fm-ask-light .fm-ask-card,
+[data-ui="light"] .collab-scrim.collab-light .fm-ask-card { background-color: #fafaf9; }
 html:root[data-ui="light"][data-theme] { --glass-tint: #fffcf6; --glass-tint-strong: #fffcf6; --glass-rim: transparent; --glass-rim-soft: #ddd3c3; --glass-glow: transparent; --glass-blur: none; --lg-fill: linear-gradient(#c63c1b, #c63c1b); --lg-catch: linear-gradient(transparent, transparent); --lg-rim: inset 0 0 0 1px rgba(30, 26, 21, .08); --lg-lift: none; --l-shadow-2: 0 6px 16px -10px rgba(60, 40, 20, .28); --l-shadow-3: 0 18px 40px -18px rgba(60, 40, 20, .32); --scrim: rgba(30, 24, 16, .34); }
 html:root[data-ui="light"][data-theme] body { font-family: var(--font-ui); }
 :where(html[data-ui="light"]) :where(button, input, select, textarea) { font-family: inherit; }

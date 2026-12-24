@@ -22,7 +22,10 @@ cd "$(dirname "$0")/.."
 REPO="$PWD"
 # The XXXXXX template form, as prove.sh and spotcheck.sh use: BSD `mktemp -d -t name` appends its own suffix, but GNU and
 # uutils refuse a -t template with no X's (6 Oct, measured) — TMP came back empty and every path below became /fake.git, /work.
-TMP="$(mktemp -d "${TMPDIR:-/tmp}/fm-rollback-test-XXXXXX")"
+# Beside the repo, not in /tmp (15 Dec): on the laptop /tmp is a 3.9 GB RAM disk and the history is bigger, so the clone below
+# failed with no space left and this test refused every release that changed rollback.sh. On the repo's own disk git clones
+# with hard links. TMPDIR, when set, still decides.
+TMP="$(mktemp -d "${TMPDIR:-$(dirname "$REPO")}/fm-rollback-test-XXXXXX")"
 { [ -n "$TMP" ] && [ -d "$TMP" ]; } || { echo "❌ could not make a temp dir — nothing was tested"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
 FAILED=0
@@ -43,6 +46,17 @@ cp "$REPO/tools/rollback.sh" tools/rollback.sh
 git add tools/rollback.sh && git commit -q -m "fixture: the rollback.sh under test"
 git remote remove ssh 2>/dev/null; git remote remove origin 2>/dev/null
 git remote add ssh "$TMP/fake.git"; git push -q ssh HEAD:main; git fetch -q ssh
+# #1233: once today's build has the spare copy, a target without it is published only when typed back (section 12). The sections
+# before that are about everything else a rollback does, with -y, so they start from a build without it: every script that names
+# the copy's database, renamed, as rollback.sh reads all of js/. Whether today's build names it there is section 12's CONTROL, and
+# today's build is the WORKING COPY's, as the rollback.sh under test is (23 Dec): read from HEAD, the release that brings the copy
+# could never ship (HEAD is the one before it), and one that takes the name away would have.
+sp_strip() { local f; for f in $(git grep -l freemotion-spare -- js/); do sed -i.bak 's/freemotion-spare/freemotion-nospare/g' "$f" && rm -f "$f.bak"; done; }
+SP_REAL=0; git -C "$REPO" grep -q freemotion-spare -- js/ && SP_REAL=1
+if git grep -q freemotion-spare HEAD -- js/; then
+  sp_strip
+  git commit -qam "fixture: a build from before the spare copy"
+fi
 
 TARGET="$(git log --format='%s' -600 | grep -oE '^v[0-9]+\.[0-9]+' | sed -n '6p')"
 [ -n "$TARGET" ] || { echo "❌ could not find a release to roll back to"; exit 1; }
@@ -233,6 +247,49 @@ git push -q ssh HEAD:main; git fetch -q ssh
 LK="$(grep -oE 'theme-(cutline|light)[.]css[?]v=[0-9A-Za-z]+' index.html | sort -u | tr '\n' ' ')"; LN="$(grep -oE 'js/storage[.]js[?]v=[0-9]+' index.html | head -1)"
 [ "$LN" = "js/storage.js?v=99002" ] && ok "CONTROL: a plain number is moved above the highest there was ($LN)" || bad "CONTROL: the plain number beside the look's stamp is $LN, not js/storage.js?v=99002: $(tail -2 "$TMP/look.txt" | tr '\n' ' ')"
 [ "$LK" = "theme-cutline.css?v=5e1aaaaaaa theme-light.css?v=5e1aaaaaaa " ] && ok "the look's own stamps are the target's (the light sheet had plain numbers once)" || bad "the look's stamps after the step back are $LK, not ?v=5e1aaaaaaa on both sheets"
+
+# 12. A BUILD WITHOUT THE SPARE COPY IS NAMED BEFORE THE QUESTION, AND PUBLISHED ONLY WHEN TYPED BACK (#1233). When storage is full,
+#     a save is kept whole in a second database (freemotion-spare). A build without it opens such a project as it was when storage
+#     filled, and its first start can delete the clips added since for good. Three fixture commits: one without the copy, one with
+#     it, and a later one with it, which is today. FAILS BEFORE THE FIX: rollback.sh said nothing of it, and -y published it.
+#     And today's build with the database named in a script of its own is still one with the copy (second review of #1233, 7):
+#     read from js/storage.js alone, it looked like a build without one, and nothing was said.
+[ "$SP_REAL" = 1 ] && ok "CONTROL: today's build names the spare copy's database under js/, where rollback.sh looks for it" || bad "CONTROL: today's build names no freemotion-spare under js/, so rollback.sh never warns of a build without the spare copy"
+sp_strip
+git commit -qam "fixture: a build without the spare copy" >/dev/null 2>&1; H_SP0="$(git rev-parse HEAD)"   # nothing to commit when the build before it had none
+git grep -q freemotion-spare "$H_SP0" -- js/ && bad "CONTROL: the fixture without the spare copy still has it"
+printf '%s\n' "// freemotion-spare" >> js/storage.js; git commit -qam "fixture: a build with the spare copy"; H_SP1="$(git rev-parse HEAD)"
+printf '%s\n' "// a later build" >> js/storage.js; git commit -qam "fixture: a later build with the spare copy"; H_SP2="$(git rev-parse HEAD)"
+sp_same() { [ "$(git rev-parse HEAD)" = "$H_SP2" ] && [ -z "$(git status --porcelain)" ]; }
+SP_OUT="$(./tools/rollback.sh "$H_SP0" --check 2>&1)"; SP_RC=$?
+if [ $SP_RC = 0 ] && printf '%s' "$SP_OUT" | grep -q 'KEEPS NO SPARE COPIES' && printf '%s' "$SP_OUT" | grep -q 'opens as it was when storage filled'; then ok "--check on a build without the spare copy says what is not there"
+else bad "--check on a build without the spare copy said nothing of it (exit $SP_RC)"; fi
+SP_KEEP="$(./tools/rollback.sh "$H_SP1" --check 2>&1)"
+if printf '%s' "$SP_KEEP" | grep -q 'keeps spare copies' && ! printf '%s' "$SP_KEEP" | grep -q 'KEEPS NO SPARE COPIES'; then ok "CONTROL: a build with the spare copy gets no such warning"
+else bad "CONTROL: a build with the spare copy got the wrong verdict: $(printf '%s\n' "$SP_KEEP" | grep -iE 'spare' | head -2 | tr '\n' ' ')"; fi
+sp_same && ok "--check touched nothing" || bad "--check changed the tree or made a commit"
+git checkout -q --detach
+sed -i.bak '/freemotion-spare/d' js/storage.js && rm -f js/storage.js.bak
+printf '%s\n' "// freemotion-spare" > js/spare-db.js; git add js/spare-db.js; git commit -qam "fixture: today's build, its spare database named in a script of its own"
+SP_MV="$(./tools/rollback.sh "$H_SP0" --check 2>&1)"
+if printf '%s' "$SP_MV" | grep -q 'KEEPS NO SPARE COPIES'; then ok "with the database named in another script, today's build still counts as one with the spare copy, and the warning comes"
+else bad "with the database named in js/spare-db.js, today's build looks like one without the spare copy: no warning"; fi
+git checkout -q main
+sp_same && ok "CONTROL: back on today's build after that" || bad "CONTROL: the fixture with the database in its own script did not go away"
+./tools/rollback.sh "$H_SP0" -y < /dev/null > "$TMP/sp-y.txt" 2>&1; SP_RC=$?
+SP_AT="$(grep -n 'KEEPS NO SPARE COPIES' "$TMP/sp-y.txt" | head -1 | cut -d: -f1)"; SP_NO="$(grep -n 'never published from a script' "$TMP/sp-y.txt" | head -1 | cut -d: -f1)"
+if [ $SP_RC != 0 ] && [ -n "$SP_AT" ] && [ -n "$SP_NO" ] && [ "$SP_AT" -lt "$SP_NO" ] && sp_same; then ok "-y does not publish a build without the spare copy, and the warning comes first (nothing changed)"
+else bad "-y and a build without the spare copy: exit $SP_RC, $(head -c 300 "$TMP/sp-y.txt" | tr '\n' ' ')"; fi
+if command -v expect >/dev/null 2>&1; then
+  expect -c "set timeout 60; spawn ./tools/rollback.sh $H_SP0; expect \"type $H_SP0 and press enter\"; send \"y\\r\"; expect eof" >"$TMP/sp-ty.txt" 2>&1
+  if sp_same && grep -q 'stopped. Nothing was changed' "$TMP/sp-ty.txt"; then ok "at a terminal, a y does not publish a build without the spare copy"
+  else bad "at a terminal, a y published (or started to publish) a build without the spare copy"; fi
+  expect -c "set timeout 180; spawn ./tools/rollback.sh $H_SP0; expect \"type $H_SP0 and press enter\"; send \"$H_SP0\\r\"; expect eof" >"$TMP/sp-tv.txt" 2>&1
+  if [ "$(git rev-parse HEAD)" != "$H_SP2" ] && ! git grep -q freemotion-spare HEAD -- js/; then ok "typing it back does publish it"
+  else bad "typing $H_SP0 back did not roll back to it: $(tail -2 "$TMP/sp-tv.txt" | tr '\n' ' ')"; fi
+else
+  bad "expect is not installed, so the typed-back question for a build without the spare copy cannot be exercised"
+fi
 
 echo
 [ "$FAILED" = 0 ] && echo "✅ rollback.sh holds up." || echo "❌ rollback.sh is BROKEN — do not rely on it until this passes."

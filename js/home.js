@@ -572,7 +572,7 @@ window.FM = window.FM || {};
     const mid = document.body.classList.contains('fm-pushing') ||
       !!(app && (app.classList.contains('fm-push-wait') || app.classList.contains('fm-push-in')));
     if (!mid) return false;
-    try { console.warn('[home] a push was still in flight on ' + why + ' — finishing it (queue 553)'); } catch (e) {}
+    try { console.warn('[home] a push was still in flight on ' + why + ': finishing it (queue 553)'); } catch (e) {}
     endPush(true);
     return true;
   }
@@ -610,7 +610,7 @@ window.FM = window.FM || {};
       strandedTimer = 0;
       const a = document.getElementById('app');
       if (!a || !(a.classList.contains('fm-push-wait') || a.classList.contains('fm-push-in'))) return;
-      try { console.warn('[home] the push never finished — finishing it (queue 553)'); } catch (e) {}
+      try { console.warn('[home] the push never finished: finishing it (queue 553)'); } catch (e) {}
       endPush(true);
     }, STRANDED_MS);
     /* A pop still classed on #app would BEAT the park. fm-pop-out has animation-fill-mode:both, and a
@@ -1355,8 +1355,7 @@ window.FM = window.FM || {};
       answer = await FM.ask({ title: 'Delete project', message: said, ok: 'Delete', danger: true });
     }
     if (answer !== true) return;
-    if (shared) endSharedFor(p.id);
-    await FM.projects.remove(p.id); render();
+    await FM.projects.remove(p.id, shared && (() => endSharedFor(p.id))); render();   // #1233: the sharing ends once nothing can refuse the delete any more
   }
   /* ═══ #1255 HX2 + HR3: A PROJECT'S DELETE AND RENAME IN THE NEW LOOK (his picks, 24 Nov: "hx2," and "HR3 is good.") ═══════════
      Only while the look is on (lookOn); with it off the ⋯ menu asks FM.ask exactly as before. They answer as FM.ask does, so the
@@ -1824,7 +1823,7 @@ window.FM = window.FM || {};
     const items = () => [
         { label: 'Open', action: () => openProject(p.id) },
         pinMenuItem('projects', p.id),
-        { label: 'Rename…', action: async () => { const n = await (lookOn() ? hxOpen('rename', p, { from: menuFrom }) : FM.ask({ title: 'Rename project', input: { value: p.name || '' }, ok: 'Rename' })); /* #1255 HR3 under the look */ if (n && n.trim()) { FM.projects.rename(p.id, n.trim()); render(); revealCard(p.id); } } },   // a rename re-sorts the card (latest edit first, or A–Z) — show him where it went
+        { label: 'Rename…', action: async () => { const n = await (lookOn() ? hxOpen('rename', p, { from: menuFrom }) : FM.ask({ title: 'Rename project', input: { value: p.name || '' }, ok: 'Rename' })); /* #1255 HR3 under the look */ if (n && n.trim()) { await FM.projects.rename(p.id, n.trim()); render(); revealCard(p.id); } } },   // a rename re-sorts the card (latest edit first, or A–Z) — show him where it went
         // queue 915 clause 3: duplicate() now says when there is no whole copy — the template/element twins' wording
         /* §19.6: somebody else's shared copy is not his to duplicate, template or share — it can be kept as his
            own (the same detach Leave does), exported, or left and deleted. */
@@ -1962,8 +1961,7 @@ window.FM = window.FM || {};
             : shared ? 'Delete "' + (p.name || 'Untitled') + '"? It is shared, so deleting it stops sharing, and the link and short code stop working. This cannot be undone.'
             : 'Delete "' + (p.name || 'Untitled') + '"? This cannot be undone.';
           if (!await (lookOn() ? hxOpen('delete', p, { message: message, from: menuFrom }) : FM.ask({ title: 'Delete project', message: message, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look
-          if (shared) endSharedFor(p.id);
-          await FM.projects.remove(p.id); render();
+          await FM.projects.remove(p.id, shared && (() => endSharedFor(p.id))); render();   // #1233: as in deleteUnreadable
         } }]),
       ];
     more.addEventListener('click', (ev) => { ev.stopPropagation(); menu(more); });
@@ -2331,7 +2329,7 @@ window.FM = window.FM || {};
       const draftIds = new Set((FM.projects.list() || []).filter(x => x.elementDraft || x.templateDraft).map(x => x.id));
       for (const id of ids) {
         if (draftIds.has(id)) await FM.projects.discardDraftAnyway(id);
-        else { if (sh.ids.indexOf(id) >= 0) endSharedFor(id); await K.store.remove(id); }
+        else await K.store.remove(id, sh.ids.indexOf(id) >= 0 && (() => endSharedFor(id)));   // #1233: as in deleteUnreadable
       }
       exitSelect();
     });
@@ -3277,7 +3275,9 @@ window.FM = window.FM || {};
       if (needsLoad) {
         /* queue 690: false = the project could not be saved and he chose to stay (a save that failed only at the
            switch itself, so the question above did not fire). Nothing was torn down — put Home back as it was. */
-        if ((await FM.projects.open(id, confirmed ? { confirmed: true } : undefined)) === false) {
+        /* #1233: before the card about another window is shown, the slide that had begun is taken back, so the card lies over Home */
+        const asking = () => { if (phase1) { phase1 = false; try { FM.home.abortPush(); } catch (e2) {} } };
+        if ((await FM.projects.open(id, { confirmed: confirmed, asking: asking })) === false) {
           if (phase1) { try { FM.home.abortPush(); } catch (e2) {} }
           return null;
         }
@@ -4912,6 +4912,7 @@ window.FM = window.FM || {};
       /* #967: a project he shared, kept behind Home at a cold launch, starts sharing again when he goes INTO it — not
          while Home is on screen (collab-ui.js resumeOpen). A no-op with Labs off, or with nothing kept. */
       if (FM.collab && FM.collab.ui && FM.collab.ui.afterHomeClose) { try { FM.collab.ui.afterHomeClose(); } catch (e) {} }
+      if (FM.storage && FM.storage.sayLost && !(opts && opts.wait)) FM.storage.sayLost();   // #1233: a project whose last change was not kept says so inside it, not over Home. `wait`: he goes into another one, which says its own once it is open
     },
     // Phase 2 of the two-phase push (queue 128) — see armPushIn. Returns false when there was no
     // phase 1 to complete, so a caller can fall back to the ordinary one-shot close.

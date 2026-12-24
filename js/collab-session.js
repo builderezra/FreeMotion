@@ -2651,7 +2651,9 @@ window.FM = window.FM || {};
      device is the same document, and writing a second copy of it would give this device two projects
      with the same layer ids — which is how media gets released out from under a project that is still
      using it. The caller decides what to do; the default is to refuse and say which project. */
-  C.sameDeviceCopy = function (D_, exceptPid) {
+  /* `spares` (#1233): what FM.storage.spareDocs() found, the newest text of a project whose document the small store refused. The open project's newest is on this screen. */
+  C.sameDeviceCopy = function (D_, exceptPid, spares) {
+    const here = FM.storage && FM.storage.openProjectId ? FM.storage.openProjectId() : null;
     const ids = Object.create(null);
     const ls = (D_ && D_.layers) || [];
     for (let i = 0; i < ls.length; i++) if (ls[i] && ls[i].id) ids[ls[i].id] = 1;
@@ -2661,7 +2663,8 @@ window.FM = window.FM || {};
       if (pid === exceptPid) continue;
       let doc = null;
       try { doc = JSON.parse(localStorage.getItem('fm.proj.' + pid) || 'null'); } catch (e) { doc = null; }
-      const dl = (doc && doc.layers) || [];
+      const sp = ((spares && spares.docs) || []).filter(function (d) { return d.id === pid; })[0];
+      const dl = ((doc && doc.layers) || []).concat((sp && sp.doc.layers) || [], (pid === here && FM.scene && FM.scene.layers) || []);
       for (let j = 0; j < dl.length; j++) {
         if (dl[j] && ids[dl[j].id]) return { pid: pid, linked: !!list[i].collab, name: list[i].name };
       }
@@ -2727,14 +2730,19 @@ window.FM = window.FM || {};
              then never opened, and a card that cannot be opened was all the join left behind. */
           snap = Object.assign({}, snap, { D: cleanRoomDoc(snap.D) });
           if (!snap.D) return Promise.reject({ why: 'failed' });
-          const clash = C.sameDeviceCopy(snap.D, null);
+          return FM.storage && FM.storage.spareDocs ? FM.storage.spareDocs(null).catch(function () { return null; }) : { docs: [], all: true };   // #1233
+        }).then(function (spares) {
+          const clash = C.sameDeviceCopy(snap.D, null, spares);
+          /* #1233: …and while the newest text of some project here is not known (the big store did not answer, or another window is still putting one away), that may be the very project he is
+             joining: no second one is made beside it. Asked again, it is known. 'here-busy': this device's own reason, with its own sentence ('busy' is one an owner may give) */
+          if (!(spares && spares.all) && (!clash || o.onConflict === 'replace' || o.onConflict === 'keepFirst')) return Promise.reject({ why: 'here-busy' });
           if (!clash) return null;
-          if (o.onConflict === 'replace') return FM.projects.remove(clash.pid).then(function () { return null; });
+          if (o.onConflict === 'replace') return FM.projects.remove(clash.pid).then(function (r) { return r === false ? Promise.reject({ why: 'here-busy' }) : null; });   // #1233: false = another window has it open
           if (o.onConflict === 'keepFirst') return FM.projects.detachLinked(clash.pid).then(function (nid) {
             /* The detached copy carries NEW layer ids, so it no longer collides — but the linked copy
                it came from is gone, and any OTHER project might still hold them. Check again rather
                than assume; this is the path that runs when he says "keep my old one". */
-            return C.sameDeviceCopy(snap.D, null) ? Promise.reject({ why: 'same-device', pid: clash.pid }) : null;
+            return C.sameDeviceCopy(snap.D, null, spares) ? Promise.reject({ why: 'same-device', pid: clash.pid }) : null;
           });
           return Promise.reject({ why: 'same-device', pid: clash.pid, linked: clash.linked, name: clash.name });
         }).then(function () {

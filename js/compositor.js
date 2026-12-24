@@ -17787,7 +17787,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
      recomputes them, and `prep` now returns the scalars ALONGSIDE the tables; the CPU path still reads
      the tables and is untouched, byte for byte. */
   WARP_FX.wave.glsl = [
-    '// queue 904 ANGLE: u_ca / u_sa are cos / sin of it — exactly 1 and 0 at 0°, where this is the old expression term for term.',
+    '// queue 904 ANGLE: u_ca / u_sa are cos / sin of it: exactly 1 and 0 at 0°, where this is the old expression term for term.',
     'vec2 wr = vec2(xy.x * u_ca + xy.y * u_sa, -xy.x * u_sa + xy.y * u_ca);',
     'float wa1 = u_amp * sin(wr.y / u_wl + u_ph), wa2 = u_amp * u_cross * sin(wr.x / u_wl2 + u_ph);',
     'return vec2(xy.x + wa1 * u_ca - wa2 * u_sa, xy.y + wa1 * u_sa + wa2 * u_ca);'

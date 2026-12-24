@@ -502,7 +502,7 @@ window.FM = window.FM || {};
       const shortNm = nm.length > 16 ? nm.slice(0, 15) + '…' : nm;
       if (FM.toast) FM.toast('No picture from “' + shortNm + '”. Tap to see why', 8000,
                              () => { if (FM.toast) FM.toast('FreeMotion could not get a picture out of this file. ' + facts.line, 14000); });
-      console.warn('FreeMotion BLANK CLIP FACTS (error event) — ' + facts.line);
+      console.warn('FreeMotion BLANK CLIP FACTS (error event): ' + facts.line);
       FM.saveBlankClipReport(rec, facts, 'decoder raised an error before any frame arrived');
       if (FM.requestRender) FM.requestRender();
     });
@@ -565,7 +565,7 @@ window.FM = window.FM || {};
         const shortNm = nm.length > 14 ? nm.slice(0, 13) + '…' : nm;
         if (FM.toast) FM.toast('“' + shortNm + '” is H.265. Tap to see the fix', 8000,
                                () => { if (FM.toast) FM.toast(FM.hevcAdvice(), 12000); });
-        console.warn('FreeMotion: "' + nm + '" — ' + FM.hevcAdvice());
+        console.warn('FreeMotion: "' + nm + '": ' + FM.hevcAdvice());
         if (FM.requestRender) FM.requestRender();
       });
     }
@@ -605,7 +605,7 @@ window.FM = window.FM || {};
                                ' If it came from a screen recording, re-exporting it as H.264 usually fixes it.',
                                14000); });
       // The untruncated name and the actionable half, which will not fit in a phone toast.
-      console.warn('FreeMotion BLANK CLIP FACTS — ' + facts.line);
+      console.warn('FreeMotion BLANK CLIP FACTS: ' + facts.line);
       FM.saveBlankClipReport(rec, facts, 'no frame after ' + Math.round(FM.decodeWait / 1000) + 's' + hevcFact);
       console.warn('FreeMotion: "' + nm + '" gave no video frame after ' + Math.round(FM.decodeWait / 1000) +
                    's (readyState ' + rec.el.readyState + ', ' + rec.width + 'x' + rec.height + '). The container ' +
@@ -1024,7 +1024,7 @@ window.FM = window.FM || {};
   }
 
   function gifUnread(file, e) {
-    console.warn('[media] the frames of ' + (file.name || 'a GIF') + ' could not be read — it will show as a still', e);
+    console.warn('[media] the frames of ' + (file.name || 'a GIF') + ' could not be read: it will show as a still', e);
     if (FM.toast) FM.toast('“' + (file.name || 'That GIF') + '” will play as a still. Its frames could not be read', 4200);
   }
 

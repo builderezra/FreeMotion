@@ -1,10 +1,12 @@
 # Ezra's requests — the running list
 
-> ## 📌 WHAT I NEED FROM YOU — updated 22 Dec at v18.92
+> ## 📌 WHAT I NEED FROM YOU — updated 24 Dec at v18.93
 >
-> **State:** v18.92 — **tools only, nothing in the app changes** (#1233, #1391): the safety check that keeps the Full editor unchanged no longer mistakes two past ordinary releases for Simple ones because of a comment, as you said yes to on 22 Dec. Next, the two fixes it held up ship as an ordinary release: #1233 (when the save space fills) and #1391 (the last dashes in the app’s words). Nothing to do on your side
+> **State:** v18.93 — **The new intro is in, under New look (preview) (#1398):** your video with the dog comes apart into its layers and they land as the logo, the dog in one bar only. It plays once per new version, as before, and a tap skips it. **A project too big for the app’s quick storage is saved all the same now (#1233).** The browser gives the app about 5 MB of quick storage, shared by all your projects, and photo fills use it up fastest. Once it was full, nothing was saved any more: one short message, and after a reload or a closed app everything since was gone. Now a project that does not fit is kept whole in the big storage, where your clips already are, and opens from there. If even that is full, Storage full: autosave paused stays over the picture until a save lands, and you are asked before you leave the project. **One window edits a project at a time now:** open the same project in a second window and a card there offers Use it here or Home, so two windows can no longer write over each other. And 32 lines that still held a long dash are reworded (#1391); the last 24 wait for a Simple release. Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first. **Still yours to do:** take down the old v2.83 copy in your other repo (Claude-game-2 → the FreeMotion folder → ••• → Delete directory → Commit changes). **From you, most useful first:** **open FreeMotion cold from your Home Screen on your iPhone and say if the intro still lags, and if an empty project's clapper lid still gets cut off as it lifts (#1231, #1232)**; play a project on your iPhone where a clip has an effect on its sound, for a minute, then paste Settings → Reports → Your last playback (#663); export something short with sound on your iPhone, save it and play it in Photos: is there sound? (#215); open a project on your iPhone and paste Settings → Reports → Your last project open, or say it is smooth (#508); if a video has landed with no picture, paste Settings → Reports → A clip with no picture (#129); play a slideshow of about 20 photos once and say if the app reloads (#1057); and go through the 26 Sep question page in your other Claude account, or say it is out of date (#956). **One question that had gone missing since August:** should the finished requests move out of this file into a second one, or stay here? I would leave the file whole (#352).
 >
-> v18.91 — **The first two fixes for the lag on your iPhone are in (#1392).** Soften Skin and Oil Paint used to make their working memory new for every frame they drew and throw it away (about 58 MB and 168 MB a frame on a 1080 × 1920 video); they keep it now, and the picture is exactly the same. And in the Effects sheet, a photo with Soften Skin or Oil Paint on it is drawn once and then left still, instead of 24 times a second, until something can change; anything that moves keeps moving. On this laptop set up as a slow phone, with a photo under Oil Paint the open sheet used to keep the phone busy 60 % of the time and now rests, and the longest wait for a tap fell from 1.4 s to 0.2 s (Soften Skin 0.45 s to 0.06 s, both together 2.5 s to 0.2 s); every frame with these effects draws 6 to 10 % faster, and other effects are unchanged. A title or another effect in the same stretch still makes the sheet draw every frame (measured: as busy as before), so that is the next fix. Try the effects on your iPhone when you can. The Simple half of your 16 Dec lists is ready and comes next: its safety check met the version chip’s spoken name, which held the version number, and that name is now read from the chip’s own words (it sounds the same). Your logo is the app icon (v18.58): do NOT remove the Home Screen app to get it, removing it can delete your projects; say when and I will take you through a backup first. **Still yours to do:** take down the old v2.83 copy in your other repo (Claude-game-2 → the FreeMotion folder → ••• → Delete directory → Commit changes). **From you, most useful first:** **open FreeMotion cold from your Home Screen on your iPhone and say if the intro still lags, and if an empty project's clapper lid still gets cut off as it lifts (#1231, #1232)**; play a project on your iPhone where a clip has an effect on its sound, for a minute, then paste Settings → Reports → Your last playback (#663); export something short with sound on your iPhone, save it and play it in Photos: is there sound? (#215); open a project on your iPhone and paste Settings → Reports → Your last project open, or say it is smooth (#508); if a video has landed with no picture, paste Settings → Reports → A clip with no picture (#129); play a slideshow of about 20 photos once and say if the app reloads (#1057); and go through the 26 Sep question page in your other Claude account, or say it is out of date (#956). **One question that had gone missing since August:** should the finished requests move out of this file into a second one, or stay here? I would leave the file whole (#352).
+> v18.92 — **tools only, nothing in the app changes** (#1233, #1391): the safety check that keeps the Full editor unchanged no longer mistakes two past ordinary releases for Simple ones because of a comment, as you said yes to on 22 Dec. Next, the two fixes it held up ship as an ordinary release: #1233 (when the save space fills) and #1391 (the last dashes in the app’s words). Nothing to do on your side
+>
+> v18.91 — **The first two fixes for the lag on your iPhone are in (#1392).** Soften Skin and Oil Paint used to make their working memory new for every frame they drew and throw it away (about 58 MB and 168 MB a frame on a 1080 × 1920 video); they keep it now, and the picture is exactly the same. And in the Effects sheet, a photo with Soften Skin or Oil Paint on it is drawn once and then left still, instead of 24 times a second, until something can change; anything that moves keeps moving. On this laptop set up as a slow phone, with a photo under Oil Paint the open sheet used to keep the phone busy 60 % of the time and now rests, and the longest wait for a tap fell from 1.4 s to 0.2 s (Soften Skin 0.45 s to 0.06 s, both together 2.5 s to 0.2 s); every frame with these effects draws 6 to 10 % faster, and other effects are unchanged. A title or another effect in the same stretch still makes the sheet draw every frame (measured: as busy as before), so that is the next fix. Try the effects on your iPhone when you can. The Simple half of your 16 Dec lists is ready and comes next: its safety check met the version chip’s spoken name, which held the version number, and that name is now read from the chip’s own words (it sounds the same).
 >
 > v18.90 — **Most of the bugs on your lists from 16 Dec are fixed (#1383, #1385 to #1389).** With no key, Build a scene makes the length you asked for, keeps your frame rate, titles it with your subject and follows Undo; a locked layer can no longer be flipped, fitted or reset; Reset transform leaves opacity alone; the keyframe menu ticks the easing in use; on the phone a tap on a chosen Text clip opens its text editor and a double-tap opens any clip’s card; Copy says what it copied; the search on Templates, Elements and Tutorials drops the projects’ date chips; the export sheet’s close button no longer covers a tile; Mixing names each family once with its count; and the playhead’s head, the timecode and the version chip work from the keyboard. The fixes that live in Simple (its tools, Look and Effects with no clip, Fog’s Near and Far, the sketch bar’s Undo) come in the next release, a Simple one. Five were held back after their reviews (Typewriter’s Duration in, By Character spacing, Escape in Customise Text, Speed in Paste look on a Text, the Hide eye by keyboard): each entry says why. The lag on your iPhone (#1392) is on the list and takes its turn.
 >
@@ -39442,6 +39444,7 @@ re-opened #480, which I had marked done and had not fixed.
       ✅ HE ANSWERED, 22 Dec 2026, 13:00 AWST (his words, via the logging chat; the whole block is #1400): "Yes to the safety-check fix question that has been waiting since Sunday: release the safety-check fix on its own first, then the held fixes. Fit it into the current release order."
          So: the safety check's fix ships alone first (v18.92, its own lock run), then this one with the other held fix (v18.93, lane spare1). Nothing here was waiting under an ❓ASK, so nothing is struck.
       📍 **v18.92 (22 Dec), the gate fix shipped on its own (your yes, 22 Dec):** the lock gate no longer reads v18.87 as a Simple release because of a comment, so this entry’s fix, which changes four lines v18.87 wrote, is an ordinary release again. Re-measured first over all 2415 commits: only v18.87 and v18.41 change; then the lock’s own PASS on the release tree (sources 22ca5446ead65886003e219f). This entry’s fix ships in the next release.
+      ✅ **SHIPPED IN v18.93 (24 Dec):** a project the small store refuses is kept whole in the big one, in a database of its own that an older build never opens, and it opens from there with what was changed last. A backup, a duplicate and a project file take what is on the screen. While neither store takes the work, a line stands over the picture and leaving the project asks first; a last change that reached neither is told of once, by the project’s name, when it is opened again. One window edits a project at a time: a second one gets a card with Use it here and Home, and a window that gives a project up saves it first. The start-up sweep, Delete and a live session know the kept copies, so no clip of such a project is deleted. tools/rollback.sh says what going back to a build from before this would lose, and asks for the version typed back. **A last review before the release found twelve places more, each mended with its own test.** The ones you could have met: the key that skips the intro also answered a question that was waiting under it, unseen; one missed look at the big store could stop the saving for good in the only window you had; deleting a shared project that another window had open ended its sharing before the delete was refused; an element or a template you changed with storage full was left behind when you went Home; and the sign that a project is not being saved stood over Done and over the × of the line about a friend watching. **Left out, on purpose:** the plan’s step 2 (photo fills out of the project’s text). Nothing is lost without it any more; it would only make a big project lighter to save. Its box is ticked in its turn (the queue gate holds every closure behind the oldest open item).
 - [ ] **1234 — A reversed clip cut from a long video plays and exports juddery, because the app decodes the whole video instead of only the part you kept (hunt HIGH #1234)** (7 Nov, one of #860's leftovers: "1. Building the reverse cache over the used span only"; read against v18.27 by a reader and a skeptic, read-only)
       **STATUS: 🟢 READY — nothing is stopping this**
       **What he would see:** Typical case on his PC: a 1-minute 1080p phone video trimmed to 3 s and Reversed. The preview cache holds 194 frames (384 MB at 960x540) spread over all 60 s, so the reversed part plays at about 3 fps instead of 24. The export is the same: 1.5 GiB of full-size frames is 194 frames over 60 s, so the 3 s in the MP4 judders at about 3.2 fps. The ready card says 'fewer frames to fit memory: <clip> 3.2 fps', yet the 3 s alone (90 frames, about 750 MB) would have fit at full rate. On his iPhone the preview gets 145 frames (128 MB at 640x360) over 60 s, about 2.4 fps. A 5-minute source drops to under 1 fps, so the clip looks almost frozen. Splitting a reversed clip makes it worse: each piece decodes the whole file again under a smaller share. Even with no memory pressure, a source longer than 37.5 s hits the 900-frame cap (for example 900 frames over 120 s is 7.5 fps). Decode time is also wasted seeking through parts of the file that never appear.
@@ -44125,6 +44128,7 @@ re-opened #480, which I had marked done and had not fixed.
       ✅ HE ANSWERED, 22 Dec 2026, 13:00 AWST (his words, via the logging chat; the whole block is #1400): "Yes to the safety-check fix question that has been waiting since Sunday: release the safety-check fix on its own first, then the held fixes. Fit it into the current release order."
          So: the safety check's fix ships alone first (v18.92, its own lock run), then this one with the other held fix (v18.93, lane dash1391). Nothing here was waiting under an ❓ASK, so nothing is struck.
       📍 **v18.92 (22 Dec), the gate fix shipped on its own (your yes, 22 Dec):** the lock gate no longer reads v18.87 as a Simple release because of a comment, so this entry’s fix, which changes one line v18.87 wrote, is an ordinary release again. Re-measured first over all 2415 commits: only v18.87 and v18.41 change; then the lock’s own PASS on the release tree (sources 22ca5446ead65886003e219f). This entry’s fix ships in the next release.
+      ✅ **32 OF THE 64 LINES SHIPPED IN v18.93 (24 Dec):** console lines, errors, the export report, the list of clips an export leaves out and three lines of the AI’s prompt are reworded with a colon, a full stop or a comma, and a test reads every script the app loads and refuses a new dash in any words. **Still with a dash:** 24 lines a Simple release wrote (Media was not replaced, You left, Storage full, Graph copied, Project set to and others). Only a Simple release may change those, so this entry stays open for them; the test holds the list. Its box is ticked in its turn (the queue gate holds every closure behind the oldest open item).
 - [ ] **1392 — The new effects look good, but he is lagging like crazy** (20 Dec 2026, 12:47 AWST, his words, via INBOX)
       **STATUS: 🟢 READY — nothing is stopping this**
       **His words (verbatim):** two messages. He stopped the first one mid-word, then sent the second:
@@ -44213,11 +44217,11 @@ re-opened #480, which I had marked done and had not fixed.
       > the intro animation is great and i would leave it but the problem is that it has tells of claude making it and is obvious to anyone, so just put some extra effort into it and study how to not look like claude and maybe just use extra details or  resources, u decide but give me choices
 
       **His clauses:**
-      1. [ ] "the intro animation is great and i would leave it": the idea and the length stay. Only what gives it away changes.
-      2. [ ] "it has tells of claude making it and is obvious to anyone": find each tell in today's intro (the phone take and the computer take) and take it out.
-      3. [ ] "study how to not look like claude": real research, written down as a list of tells, each with what replaces it.
-      4. [ ] "maybe just use extra details or resources, u decide": richer, hand-made material where it helps.
-      5. [ ] "give me choices": several options that move, one marked Recommended.
+      1. [x] "the intro animation is great and i would leave it": the idea and the length stay. Only what gives it away changes.
+      2. [x] "it has tells of claude making it and is obvious to anyone": find each tell in today's intro (the phone take and the computer take) and take it out.
+      3. [x] "study how to not look like claude": real research, written down as a list of tells, each with what replaces it.
+      4. [x] "maybe just use extra details or resources, u decide": richer, hand-made material where it helps.
+      5. [x] "give me choices": several options that move, one marked Recommended.
 
       **Logger's plan (not his words):**
       - The intro is on screen at every launch, so HE PICKS FIRST (his 21 Oct rule's exception). **Held** until he picks: the builder changes nothing in the intro before then.
@@ -44238,20 +44242,21 @@ re-opened #480, which I had marked done and had not fixed.
       > looks good, pc one has a little line at the end that shouldnt be there but otherwise all good
 
       **His clauses:**
-      1. [ ] it starts with the finished product
-      2. [ ] that comes apart into its layers
-      3. [ ] the layers go in order to make the logo
-      4. [ ] the theme and style of the modern editing software we built, no paper and no hand-crafting
-      5. [ ] the old one (Layers to lines) was peak: tweak it so it does not feel AI, do not replace it
-      6. [ ] (from 14:12) the name always in the app's own lettering
-      7. [ ] (15:40) version 4, the dog
-      8. [ ] (15:40) the dog's head shows once in the three bars
-      9. [ ] (15:40) polish it
-      10. [ ] (17:10) no little line at the end on the computer
-      11. [ ] (17:10) otherwise good as it is: change nothing else
+      1. [x] it starts with the finished product
+      2. [x] that comes apart into its layers
+      3. [x] the layers go in order to make the logo
+      4. [x] the theme and style of the modern editing software we built, no paper and no hand-crafting
+      5. [x] the old one (Layers to lines) was peak: tweak it so it does not feel AI, do not replace it
+      6. [x] (from 14:12) the name always in the app's own lettering
+      7. [x] (15:40) version 4, the dog
+      8. [x] (15:40) the dog's head shows once in the three bars
+      9. [x] (15:40) polish it
+      10. [x] (17:10) no little line at the end on the computer
+      11. [x] (17:10) otherwise good as it is: change nothing else
 
       **Logger's plan:** built and ready: `~/fm-builder/intro-1398/NOTES.md` (laid in by `lane/apply.py <worktree>`: the take, its four pictures, the changed 1255 intro tests, two new ones). He has said yes to how it looks, so no OK step is owed. Land it only after the logger's browser check (the gap after v18.91), which the logger reports to the builder. Clause 10: the line was a leftover of the preview film's compression, 1 px of a fading selection box between the logo and the F, not a part of the drawing; still, the logger's check looks at the last picture on the computer closely, and the test (6) says nothing but the mark and the name stands at the end. What stays true: transform and opacity only; the letters baked in as outlines (no web font at launch); the end frame is the app's own mark and name to the pixel; reduced motion gets the end frame alone; once per new build per session, and a tap, Esc, Enter or Space skips it; the launch screen stays dark until the first frame. It changes what he sees at every launch, so it ships alone or with a release that changes nothing he sees.
       ✅ PLAN LANDED and HE ANSWERED (22 Dec 2026): he picked version 4 at about 15:40 and said yes to the polished one at about 17:10 (his words above). So the hold above is lifted. **Builder, 22 Dec 18:49:** the take is built and ready in the logger's folder; it goes in once the logger's browser check has passed, with v18.93, which changes nothing else he sees. The boxes are ticked when it is live.
+      ✅ **SHIPPED IN v18.93 (24 Dec), all eleven of your clauses, under New look (preview):** the finished video first; it comes apart into its layers, each in the app’s own selection box; they land in order as the logo; the dog is in one bar only; the name is always the app’s own lettering; nothing of paper or hand-crafting is in it. The little line at the end on the computer was a leftover in the preview film and is not in the drawing: a test says nothing but the logo and the name is there at the end. Its pictures are written in the page, so a bad signal can never leave you on a blank screen. With the look off the old intro plays as before. Its box is ticked in its turn (the queue gate holds every closure behind the oldest open item).
 - [ ] **1399 — A Loop he turned off for one setting comes back by itself (hunt MEDIUM #1399)** (22 Dec 2026, found by the builder while building #1246; NOT his words)
       **STATUS: 🟢 READY — nothing is stopping this**
       On a clip that loops, he can turn Loop off for one single setting, or for a mask's path, in the graph editor. That word was lost at every open and at every undo, and the next edit of the clip gave the setting the clip's loop again, so it went on repeating.
@@ -44281,3 +44286,312 @@ re-opened #480, which I had marked done and had not fixed.
       4. **Tell him in plain words** when each release is live.
       5. **Still open, not answered by this:** the iPhone checks (v18.76, v18.77, v18.82), Windows active hours, the PL/PX picks, and his yes in the builder's chat for the 99 % rule.
       📌 **Builder, 22 Dec 18:49:** logged word for word; his answer is written under #1233 and #1391. v18.92 is the fix alone, v18.93 the two held fixes; this is ticked when both are live.
+- [ ] **1401 — A free AI for the simple jobs (adds to #1356)** (22 Dec 2026, 21:20 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+
+      > "Figure out if there's a cheap and effective way to get free AI to actually run on work like a AI model to run on my computer for free and the builder can just delegate jobs to it that it knows a simple so I don't know if this would be better because like what if you know the builder or you monitor this other chat and you know delegate to it you know end up using more usage just looking after it then if you just did it yourself maybe if it's less usage if you can save usage doing this like to the point where it's basically free in this free whatever model can do a good enough job to like certain tasks as long as it's looked after then we should definitely switch to that you know have that working if it's not really gonna do much to save usage and it's just gonna be kind of shitty the output then don't worry about it"
+
+      **His clauses:** 1. a free AI on his own computer; 2. the builder hands it the jobs it knows are simple; 3. only if looking after it costs less than doing the job; 4. only if its work is good enough; 5. if so, have it working; if not, leave it.
+
+      **Answered on a measured trial, 22 Dec 21:30 to 21:55 (logger):**
+      - 1: no. The graphics card has 6 GB and a test run leaves 0.7 GB of memory free; models good enough for this code start at about 24 GB.
+      - 2 to 5: the free helper we already have, Google's (his own Google plan, his standing go of 12 Dec). It had lain idle since 13 Dec with 98 % of its week left.
+        Trial: new starting values for 28 effects and 22 warps. 152 edits in 24 minutes; by machine 128 of 128 values right, 201 pictures of saved projects, 12 ready-made
+        effects and 78 filters unchanged. The tests were not finished in its time. Looking after it cost about 30,000 Claude tokens; by hand 40,000 to 50,000 (an estimate).
+      - So: big reading jobs always (first reviews, "is this old finding still true"), big dull building jobs a machine can check, never small simple ones.
+      - Its first night (22 Dec 22:18 to 23 Dec 02:35): eight reviews of work that had not gone out yet, 62 findings, 60 of them real, for about 150,000 Claude tokens of looking after it.
+
+      **Working now (nothing for the builder to build):** ~/fm-builder/google/README.md (which jobs, how), g-job.sh, g-pieces.py, check-open.py, queue.txt with g-queue.sh:
+      it works through its list by itself and steps aside for a ship's proof and finger passes; a second run knocks down weak findings. Its work lands only through a lane, by the builder's hand, through the same gates as everything else.
+- [ ] **1402 — Log every question for him, remind him until he answers, and do the obvious ones without him** (23 Dec 2026, 12:02 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+
+      **His words (verbatim):** "Just log everything you need an answer from me and keep reminding me until I answer it and if it's obvious and doesn't need me then just fucking do it"
+
+      **His clauses:**
+      1. [ ] Log everything that needs an answer from him.
+      2. [ ] Keep reminding him until he answers it.
+      3. [ ] If it is obvious and does not need him: just do it.
+
+      **What the logger did about it (not his words), 23 Dec 12:03 to 12:30:** every open question in this file, in the picks list, in the notes and on the two pages of 22 Dec was gone through. The log is `~/fm-builder/asks/ASKS.md` (outside the repo, kept by the logger). He is reminded in the last lines of every reply and by a push twice a day until each is answered.
+
+      **ALL THAT IS STILL HIS, three things. This replaces every "From you" in the summary at the top of this file, old and new:**
+      - A. In the builder's chat: his yes to the corrected check of the undo tool (v18.93 waits for it).
+      - B. In the logger's chat: one yes for two Windows settings (a release survives closing the Claude app; no restart at 2 am).
+      - C. Six quick checks on his iPhone in one sitting: 1. sound in an export played from Photos (#215, #604, #677, #1131, #1134); 2. Soften Skin and Oil Paint keep up now? (#1392); 3. does a sound with an effect on it cut out? (#663, #845); 4. the two rows sit on top of the keyboard while he types a text (v18.76); 5. the Add menu closes in one swipe (v18.82); 6. Settings, Appearance, Sharp top buttons: on or off? (#1255 clause 4, #920. Asked on 24 Nov, never answered. He wants the fade gone and he said "I don't want the buttons lower", so only his eyes can settle it; if he says on, it becomes the default.)
+
+      **DECIDED FOR HIM under clause 3 (he was told; one word from him changes any of them):**
+      - **#1263, the dirty dark edge:** it goes in old projects too, as he said for Mosaic on 11 Oct (#1056). First of the effects batches, behind the redesign.
+      - **#1263, clause 8, the twelve new effects:** all twelve go in after the redesign, the light ones first; any one can be taken out again. (Same rule as #1175.)
+      - **#1329, the menu pictures:** way 1, before and after. The Colouring menu first, so that he sees one whole menu in the app before the rest are drawn.
+      - **#1347:** PL1, switched on with the redesign. **#1384 (22):** sections with the search first (built). **#1389:** a locked group stays closed to editing until it is unlocked.
+      - **#1261, clause 3 ("more options"):** answered by his own pick SEXr (Video, GIF, Picture, Sound, and File size), built, comes with the redesign.
+      - **#1243, S27 (Slide):** the bar of the whole video under the strip. TO BUILD, plan below.
+      - **#352:** the finished requests stay in this file. His own answer of 21 Aug stands: "don't clean up unless it's just labeling stuff for quick finding I guess".
+      - **#956:** the reminder about the 26 Sep page is dropped as out of date (he answered his question list on 11 Oct, #1130). It comes back if he brings it up.
+      - **#1254:** HE DID IT. The old copy is gone: https://builderezra.github.io/Claude-game-2/FreeMotion/ and the folder in that repo both answer 404 (23 Dec, 12:05). Nothing waits on him there.
+      - **#1264, #1321:** done, nothing waits on him.
+      - **#129 (a video with no picture) and #1242 (an icon not displaying):** not seen again since September and November, through eight of his own test passes. Close them; the first new screenshot opens them again.
+      - **#508 (opening a project) and #768 (scrubbing):** no phone check of their own any more; they are part of #1392's lag work, which measures both.
+      - **#1057 (photos kept at full size):** no phone check. It stays a small finding until the app reloads for him.
+      - **#1231, #1232:** the new intro (#1398) takes their place the day v18.93 is live.
+      - **#1262, two browsers for each screen size:** no yes needed, nothing is loosened: every test still runs at both sizes, and it refuses unless the parts add up. His words of 28 Nov cover it ("idc what the builder does as long as it makes sense and is effecient"). Measure the memory first; build it only if four browsers fit with the timing tests quiet.
+      - **Stay as they are:** the one privacy line in the edit-together card, "Auto adjusts" on New project's Custom tile, Simple's one-feature Outline & Shadows pages.
+      - **Phone checks dropped:** v18.77 (number boxes), v18.73 (Helium), v18.87 (reversed clips), v18.44 (Clear voice), v18.42 (Noir). He says so when he meets one.
+
+      **BUILDER, what to change in this file (docs only, with your next release; nothing here holds v18.93):**
+      1. The summary at the top: one "From you" with A, B and C above and nothing else; take out the old copy, the 26 Sep page, #352's question, the 20 photos and the paste requests. From now on a release line asks him nothing: a check only he can do comes to the logger, who puts it on the one list.
+      2. Lift "waits on him" from #129, #352, #508, #768, #956, #1057, #1242, #1254, #1262, #1264 and #1321 with the line above that settles each, write HE ANSWERED or DECIDED with today's date, and tick each in its turn. #1123, #1128, #1130 and #1176 carry NEEDS YOU by mistake: nothing in them waits on him. #215, #604, #663, #677, #845, #1131 and #1134 wait for check C and nothing else.
+      3. The unblock page (#777) and its lane: the same three things, or let the lane go. The list lives with the logger.
+
+      **PLAN for S27, Slide's small bar (Simple editor, look on and off):**
+      - Under the strip, the whole video as one quiet bar the strip's full width, 6 px high with 24 px of room to touch it (the strip's own numbers and buttons stay where they are). On it the part the clip plays now, at its true place and length, never under 10 px wide.
+      - Tap anywhere: the window goes there, its middle on the tap, held inside the video. Drag the part: it follows the finger over the whole video, the strip and the picture move with it. One press or one drag is ONE undo step, through the same command as the strip's drag (`S.cmd.slide`), with its own sound and copies moving along as they do today.
+      - A clip that plays its whole video shows no bar (Slide rests there already). A reversed clip runs the way its picture plays, as the strip does.
+      - Keyboard on a computer: the bar takes the focus, left and right move one frame, Shift ten; its label says where the clip starts, as the line under the strip does.
+      - Tests, red without it: a 6 second clip from a 10 minute video goes from its start to minute 8 in one tap and comes back with one Undo; the part's place equals the clip's start over the video's length within 1 px at 380 and 1280; a drag past either end stops at the video's end; the taken-out sound moved by the same amount.
+      - Pictures for the logger: phone and computer, Dark and Light, a short clip and a long one.
+- [ ] **1403 — No explanations or descriptions anywhere in the app (Mixing, the Position / Scale pad, everything)** (23 Dec 2026, 22:57 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim), three messages between 22:55 and 22:58:**
+      "In the mixing section each category has a explanation like a descriptive of what it does. get rid of that like I said tutorials there for a reason we don't need to put explanations on everything. In fact putting explanations on stuff is usually bad clutter is the screen and is an obvious tell of AI."
+      "You also put explanations under every single option in the mixing section"
+      "Just look for explanations and descriptions all over the app. You probably have way too many. I'm noticing in like the position and scale one where you like move the section where you like make the image bigger or move it around. You've got a descriptive explaining where the images snapped that pops up on the little area that you move around on. It's like you don't need an explanation on where it just lined up to people can fucking see where it's lined up to and also you put it in a spot where you can't even fucking read it cause your fingers on top of it."
+      **Logger's plan (not his words):** The logger builds this as one lane, land/bare1255, on top of the redesign's head (smx1), for the same release (it touches Simple's pages too, so it needs a release that may change Simple). It belongs to #1255 rule 14 ("No hint or explanation text") and overrules #1333's words (MX4: the rule after each family and the words under each mode were the logger's idea, never his).
+      His clauses:
+      1. [ ] Mixing: the rule after each family's name goes (js/inspector.js blendStrip `.blend-rule`, js/blend-pictures.js RULES), with the small square that stood for it.
+      2. [ ] Mixing: the words under every mode go (`.blend-fw`, MODES' second column). A mode is its picture and its name. The room the two lines held closes up.
+      3. [ ] The Position / Scale pad: "Snapped to …" goes (js/inspector.js, padHint). The guide lines on the picture already show it.
+      4. [ ] The whole app, both editors, phone and computer: every standing line that explains or describes a control goes. What stays: names, values, states ("Exporting", "No recents"), errors, the reason a thing is refused after he pressed it, and the words a screen reader needs (as names, not on the screen). The lessons keep the explanations.
+      5. [ ] Structural: one test walks the pages and fails when a sentence that is not on a short, reasoned list of states and errors stands on one, so a new explanation cannot come back unseen.
+      The full list of what went, and what stayed with its reason, comes with the lane.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1404 — Every graph the same, and overshoot back in the graph, easy to turn on and off** (23 Dec 2026, 22:59 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** I don't know if you have made every graph section consistent throughout the app but it should be. They should all be the same sort familiar but there's no way for you to enable overshoot where you can make the graph go over so that when it gets to the end it bounces back we used to have this and [another app] has it. It should be something you can easily enable or disable and the layout should enable you to easily be able to drag the points to where you need them to be to enable this sort of graphing where it overshoots.
+      **Logger's plan (not his words):** Being worked out by the logger now (every graph in the app, what each one can and cannot do, when overshoot went). His clauses:
+      1. [ ] Every graph section in the app is the same familiar one (keyframe curves, speed, camera, text and element animation, transitions, sound, wherever a graph is shown).
+      2. [ ] A graph can overshoot: the line goes over the end value and comes back.
+      3. [ ] Overshoot is one easy switch, on or off, on the graph itself.
+      4. [ ] With it on, the layout gives the points room above and below, so a finger can drag them where they need to be.
+      The plan with drawn options follows in a second block with the same title.
+      **Added, 23 Dec 2026, 23:29 AWST:**
+      **His words (verbatim; "Jackie" is his dictation of janky):** Also, the graphing section is Hella buggy and Jackie hate it right now it's like needs a lot of shit done it
+      **Logger's plan (not his words):** The graph becomes a lane of its own (land/graph1255), not a small mend: the logger drives it with a finger on the phone sizes and with a mouse, writes down every fault (points that jump or stop early, the frame changing under the finger, taps that miss, the list and the drawing disagreeing, undo, copy and paste, the curve drawn over its box), then rebuilds its feel: big points that are easy to grab, one steady frame with room above and below, Overshoot on or off, the same everywhere a graph opens. He gets the drawing first, then the build.
+      5. [ ] The graph section is hella buggy and janky: work it through until it is right.
+      ⏳ PLAN PENDING: the logger draws the graph first, he picks, then the logger builds it as a lane of its own (land/graph1255). When it is handed over, its head goes here and this line is lifted.
+- [ ] **1405 — Customise Shape: Free crop and Crop to canvas have the same icon** (23 Dec 2026, 23:00 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** In the customise shape section you've got like two options like free crop or crop to canvas but they both have the same icon
+      **His clauses:**
+      1. [ ] Free crop and Crop to canvas each have an icon of their own.
+      **Logger's plan (not his words):** The logger builds it in the same lane as his other notes of tonight (land/bare1255, on the redesign's head). Free crop keeps the crop mark (js/inspector.js, the two buttons under the size of a picture or a clip, about line 7640). Crop to canvas gets a mark of its own: the frame of the project with the picture's edges cut to it, drawn in the look's line weight, options drawn at 24 px first. A sweep then checks that no two different buttons standing on one page share a drawing.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1406 — The filters' pictures look low quality** (23 Dec 2026, 23:06 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** There's something wrong with the filters section. I think the images just come across as too low quality and it just looks kind of shitty. I don't know what you did to all the images to make them look so crap.
+      **His clauses:**
+      1. [ ] The filters’ pictures no longer look low quality.
+      **Logger's plan (not his words):** The logger finds the cause and mends it. Known so far: every filter's tile is drawn at 76 x 58 (times the screen's 2 or 3) and stretched to whatever the page makes of it, and the new look's tiles are bigger than that. Each tile is to be drawn at the exact size it is shown at, on the phone and on the computer, from a sharp photograph, and the photographs themselves are looked at one by one. A test measures the tile's own pixels against the size on the screen, so a later layout cannot blur them again.
+      ⏳ PLAN PENDING: the logger finds the cause and mends it in a lane of its own. When it is handed over, its head goes here and this line is lifted.
+- [ ] **1407 — Filters: research what professional and TikTok editors use, better filters and more really good ones** (23 Dec 2026, 23:06 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** Also do you like some deep research on like what professional editors like to use for filters and like see how you can make the filters better or add more filters that are actually really good? I mean some of them like that you've got here good I'm not completely hating on them all some could definitely be gone. I reckon Summer probably just like fillers that no one would actually use but I'll let you know which ones to remove when the time comes for now. Yeah just like look at what TikTok editor do especially when they're making like tough style edit see what's popular you know because people want whatever is popular and trending and what they already use just to be there quick and easy.
+      **His clauses:**
+      1. [ ] Research what professional editors like to use for filters.
+      2. [ ] Look at what TikTok editors do (tough style edits), what is popular and trending.
+      3. [ ] Make the filters better and add more that are really good.
+      4. [ ] Take nothing out before he names them (“I'll let you know which ones to remove when the time comes”).
+      **Logger's plan (not his words):** The logger does the research (what professional colourists reach for, what the popular edits on TikTok look like, the tough / dark car and rap edits first), writes down with sources which looks are missing and which of ours are weak, and builds the new and better ones as a lane: every look compared on several photographs, faces included. Nothing is removed: he names the ones to go himself, later; the logger only gives him a list of the likely fillers when he asks.
+      ⏳ PLAN PENDING: the logger does the research and builds the filters as a lane. When it is handed over, its head goes here and this line is lifted.
+- [ ] **1408 — Filters: search and the empty filter button scroll away** (23 Dec 2026, 23:06 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** Make it so when you start scrolling down in the filter section, it makes the search button and add empty filter button go away so that was just like stuck at the top
+      **His clauses:**
+      1. [ ] Scrolling down in the filter section, Search and the empty filter button go away; they are not stuck at the top.
+      **Logger's plan (not his words):** The logger builds it. The row with Search and Empty filter goes up with the list instead of standing at the top, and is there again when the list is scrolled back up; the tabs stay. The same way the Effects menu's top row got it in land/row605, on the phone and on the computer, in the new look and in today's.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1409 — Shapes: every shape gets its own few handles on the canvas, and looks right** (23 Dec 2026, 23:11 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim, two messages; the other app's name replaced):** Alright so do some research on how [another app]'s shapes work. I could tell you but I feel like you're capable of figuring it out yourself but just giving you some context. How it works is the following.
+      Alright, so each shape is unique. It has its own way of being edited. Some are simple, like a square. It'll basically just perform like how it does now. Very simple, whatever. But then, some are special. What do I mean? Well, for instance, the arc, for example, would behave in a way where you add the effect right, and then before you even need to go into the customize shape section, which you can do this in the customize shape section, but it has points like dots on either end of it that allow you to just tap straight on the canvas and drag it to exactly where you want the arc to start and finish. So it basically has dynamic edit points that make sense for the shape. And each shape would have this. Each shape would have edit points that actually make sense in what someone would actually want to use when customizing the shape, that are simple, intuitive, and are useful. So each shape would be thought out to be like, what would people use this for? How would they want to customize it? And does it really need to have 1 million edit points like how we have it now? Because honestly, some of them now, I'm pretty sure, have way too many edit points. Are way too... like, no one's ever going to edit it in that way. And it's better than nothing, but it's not that good compared to [another app]. So, I want you to go through every single shape. Think about how they could be done, and also think about how you could make the shape look better. A couple of the shapes have a bit of overhang, little bits that are off. They're not perfect. And I know you're a lot smarter now. Your model has upgraded a lot. In the past, I asked you to do stuff with the shapes a lot, and you fucking were so bad at it. Like, you've never gotten it just right. Like, first pass, easy, done. You've always struggled, and I don't know why, but I just want you to really put some time and focus into this, and really make sure it's absolutely perfect. Like, I don't care how many passes you need to do, how many agents need to test what you did and see if it looks good and makes sense. You figure that out, make it work, have a way to revert back in case you completely fuck it up. And just know that they all need to make sense. So someone adds the shape and they can just touch what they need to touch and edit it how they need to edit it. Really simple.
+      **His clauses:**
+      1. [ ] research how that app's shapes are edited.
+      2. [ ] every shape one by one: what people use it for, how they would want to change it.
+      3. [ ] its own handles stand on the canvas as soon as it is chosen, before Customise Shape is opened (the arc: a dot on either end, dragged to where it starts and finishes), and the same handles in Customise Shape.
+      4. [ ] simple shapes (the square) stay as they are.
+      5. [ ] no million edit points: the ones nobody would use go.
+      6. [ ] the drawing of every shape looked at big and mended (overhangs, little bits that are off).
+      7. [ ] as many passes and testers as it takes.
+      8. [ ] a way to go back.
+      **Logger's plan (not his words):** The logger owns it as a project of its own (research, a sheet with every shape drawn big beside its handles, a trial build he can touch, then lanes). Nothing of it goes into the redesign's release. The way back: a switch in Settings keeps today's edit points until he says the new ones are right, and every saved project keeps its shapes' looks. The full plan with drawings follows in a second block with the same title.
+      **Added, 23 Dec 2026, 23:11 AWST:**
+      **His words (verbatim):** Some shapes probably even need full reworks so I'm just need fixing for instance the puzzle piece probably needs a full rework
+      **Logger's plan (not his words):** Goes into the shapes project above: each shape is judged by its picture, big; the ones that are wrong at the root (the puzzle piece first) are drawn anew, the others mended. A saved project keeps the outline it was made with.
+      9. [ ] Some shapes need a full rework, the puzzle piece for instance.
+      ⏳ PLAN PENDING: the logger owns the shapes as a project of their own (research, every shape drawn big beside its handles, a trial build he can touch, then lanes). When a lane is handed over, its head goes here and this line is lifted.
+- [ ] **1410 — The shape pages bounce up and down on the phone** (23 Dec 2026, 23:11 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** Also on mobile when scrolling through all of the shape options they like bounces up and down because it lets you scroll up and down as well as left and right even though there is nothing to go up and down towards it just looks really weird and off
+      **His clauses:**
+      1. [ ] Scrolling through the shape options on the phone goes left and right only, not up and down.
+      **Logger's plan (not his words):** The logger builds it in land/bare1255. The pages of shapes move sideways only; up and down the list does not give, unless there really is more below. The same check on every other row that is swiped sideways (filters, effects, sounds, presets, mixing), on the phone.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1411 — The Media icon: the green hills stick out of the frame again** (23 Dec 2026, 23:12 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim, with a picture of his phone):** The media button icon has a small leftover issue. That actually was the thing ages ago that we fixed and now it's back where the little green lines for the hill I like going out too far.
+      **His clauses:**
+      1. [ ] The green hills of the media icon no longer go out too far.
+      **What his picture shows (not his words):** the coloured Media icon big: the green line's round ends stand out under the blue frame at both bottom corners. The music note in the row above it is cut off flat at its bottom.
+      **Logger's plan (not his words):** The logger mends both in land/bare1255. The hills end inside the frame, on every copy of the drawing in the app; the note is drawn whole. One test measures every coloured icon: no line of an inner part reaches outside its frame, and no drawing is cut by its own box.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1412 — Ideas for new sections beside Elements, Shape, Media, Audio and Template** (23 Dec 2026, 23:14 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim; the other app's name replaced):** Real quick can you boot up another agent to do a task? I need it to come up with ideas for what other sections we could have like what other features we could add because we have like elements shapes media audio templates but what if there was something else like I pretty much only just copied with [another app] and we added a couple things maybe but they could probably be something else that I'm not thinking of.
+      **His clauses:**
+      1. [ ] An agent comes up with ideas for other sections and features beside elements, shapes, media, audio and templates.
+      **Logger's plan (not his words):** An agent of the logger's collects and ranks ideas (started 23:14). The logger shows him the list in this chat; what he likes becomes a request of its own. Nothing to build yet.
+      **More, 24 Dec 2026, 01:34 AWST (via the logging chat): fourteen ideas for new sections, the report he asked for**
+      **His words (verbatim):** "I need it to come up with ideas for what other sections we could have like what other features we could add" (23 Dec, 23:14; the whole message stands in #1412)
+      **Logger's plan (not his words):** The ideas were made and shown to him at 23:43; he has not picked yet. Nothing is built before he does. In the order recommended to him:
+      1. **Screens** (recommended): chat, comment, notification, search bar, music player, phone frame; you type the words, they are normal layers. A new tab in the Add menu. Our own neutral look, no brand marks. Small to medium.
+      2. **Perform** (recommended): move a layer with a finger or by tilting the phone while it plays, the moves become keyframes, smoothed and thinned. On Position, Scale and the camera. Medium.
+      3. **Recreate** (recommended): pick a video, its cuts are found, your clips drop into the same timing. On Home beside New project and in Templates. Only the timing is copied. Medium.
+      4. **Sync**: find the beat, put cuts on the beat, sounds on my cuts. A tile in Audio and on a song's page. Medium. (There is no beat finder in the app today. I would put it ahead of Recreate.)
+      5. Stickers · 6. Make (text story, lyric video, ranking) · 7. Packs · 8. Breakdown (show how the edit was built) · 9. Enhance · 10. Stats (count up, gauge, bars, timer) · 11. Series · 12. Film (script, ghost of the last shot) · 13. Post kit (cover, caption, last check) · 14. 3D photo.
+      Room in the Add menu: five tabs today; new tabs only for Screens and Stickers, the rest start as groups inside Elements, Audio or Home. The full report is with the logger.
+      ⏳ PLAN PENDING: the logger’s agent collects and ranks the ideas, and he sees the list in the logger’s chat. Nothing to build until he picks one.
+- [ ] **1413 — The play button with the time: its text sits off centre, and redesigns to pick from (Full editor)** (23 Dec 2026, 23:15 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** I think the play button that also shows the time is like a little bit offended like the text inside it. You could also get another agent to do some possible redesign for that button ways that could make it look better. I'm talking about for the complex editor not the simple one pretty much everything I've been saying right now has been about the complex one.
+      **His clauses:**
+      1. [ ] The time stands in the middle of the play button (the complex editor).
+      2. [ ] Redesigns of that button to pick from.
+      **What it means for tonight's other notes (his last sentence):** they are about the Full editor; Simple is left as it is.
+      **Logger's plan (not his words):** The figures of the app's lettering stand 0.10 em above the middle of every line (measured on 22 Dec), so the time stands too high in its button: the logger centres it by the figures' own height, in land/bare1255, and looks at every other button with figures in the Full editor at the same time. An agent draws six redesigns (started 23:15); he gets the pictures with one marked Recommended.
+      **More, 24 Dec 2026, 01:34 AWST (via the logging chat): six drawings for the play button with the time**
+      **His words (verbatim):** "You could also get another agent to do some possible redesign for that button ways that could make it look better." (23 Dec, 23:15; the whole message stands in #1413)
+      **Logger's plan (not his words):** Six options are drawn and shown to him, Dark and Light, phone and computer. A Just centred · B No box · C Cut-corner key · D Play-shaped key · E Lap line (the outline fills as the video plays) · **F Big seconds (recommended)**: a play mark, 0:04 large, the frames small after it, no box.
+      Measured on today's button: the figures stand 1.2 px too high; the place a finger hits is only 69 x 21 px; there is no play or pause mark, only a colour change; loop has no sign that stays.
+      Build F in the FULL editor only, switched on, unless he names another: the touch area 44 px high; the play mark turns into a pause mark while it plays; loop shows two chasing arrows; from ten minutes on the button grows from 84 to 96 px and the icons beside it do not move. The figures are centred by measure, not by the line's own middle (a strut on the baseline, the line's height 0). The button keeps the middle of the window (the older test of v4.97 holds it). updateReadout() wipes whatever stands beside the text: seconds and frames need their own elements. The test that pins today's 21 px pill is changed with it.
+      ⏳ PLAN PENDING: the logger centres the time in land/bare1255 and shows him the redesigns. When it is handed over, its head goes here and this line is lifted.
+- [ ] **1414 — Canvas on the phone: a black bar covers the bottom of the sheet** (23 Dec 2026, 23:17 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim, with a picture of his phone at 11:16 pm, v18.92, new look Dark):** Black bar at the bottom of the canvas section
+      **His clauses:**
+      1. [ ] No black bar at the bottom of the canvas section.
+      **What his picture shows (not his words):** the Canvas sheet (440 x 956). Under Frame rate the row of background colours is cut through by a hairline, and below that line stands an empty dark band about 93 px high down to the edge of the screen. The colours can only be seen by their top edge.
+      **Logger's plan (not his words):** The logger finds what holds the band and takes it out in land/bare1255: the sheet's list runs to the bottom edge of the screen (only the phone's own home line is kept clear), the background colours are whole, and the last row can be scrolled free. The same look at every other sheet with a foot (Export, Settings, Notes, Friends) at 390 x 844 and 440 x 956; a test measures that no empty band stands under a sheet's list.
+      **Added, 23 Dec 2026, 23:17 AWST:**
+      **His words (verbatim):** I think they're supposed to be a done button there
+      **Logger's plan (not his words):** So the band is the Done button's own row with no button in it. The logger finds why the button is not drawn and puts it back (land/bare1255), and the colours above it are no longer cut.
+      2. [ ] The done button is there.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1415 — The "Tap to add a layer" row while it is dragged up and down** (23 Dec 2026, 23:18 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim, with a picture of his phone at 11:17 pm, v18.92, new look Dark):** Tap to add layer thing when you're dragging it up and down has the top line have dots in the bottom line be a solid line. It looks really weird just like polished it up and make it look perfect.
+      **His clauses:**
+      1. [ ] While it is dragged up and down the row is not dots on top and a solid line below: polished, perfect.
+      **What his picture shows (not his words):** the add row lifted over the timeline: its top edge is a dashed vermilion line, its bottom edge a solid one; the row under it shows through its ground (the small picture, the eye and the lines of the layer below are seen behind the plus button and the words); its own grip on the right stands a little above that layer's grip, so there are two grips one over the other; the column's upright line is broken beside it.
+      **Logger's plan (not his words):** The logger builds it in land/bare1255: while it is dragged the row is one clean lifted piece (a full ground nothing shows through, the same hairline above and below, no dashes, a soft shadow), the place it will drop to is shown by one thin line between two layers, and on letting go it settles there. Checked on 390 x 844, 440 x 956 and a computer, Dark and Light.
+      **More, 24 Dec 2026, 01:34 AWST (via the logging chat):** nine drawings for the row that adds a layer, without instructions. The whole note stands in #1417, which is built together with this one.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1416 — Bookmarks: some of their lines are hidden under the timeline** (23 Dec 2026, 23:19 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim, with a picture of his phone at 11:18 pm, v18.92, new look Dark):** I'm having an issue with some benchmarks aren't showing up properly like they kinda get hidden underneath the timeline
+      **His clauses:**
+      1. [ ] Every bookmark shows up properly; none is hidden underneath the timeline.
+      **What his picture shows (not his words; "benchmarks" is his dictation of bookmarks):** six yellow bookmark triangles on the ruler. The lines of the last two run down through every row, over the grips; the lines of the other four end at the foot of the ruler, as if the rows lay over them. The one beside the playhead is half covered by the playhead's round head.
+      **Logger's plan (not his words):** The logger finds why the rows cover some of them and not the others, and mends it in land/bare1255: every bookmark's line looks the same from the ruler to the last row, thin, behind the grips and the playhead, never thicker than a hairline; a test with bookmarks before, under and after the clips, after scrolling, zooming, adding a layer and setting one while it plays.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1417 — The "Tap to add a layer" row: ideas for a design that needs no words** (23 Dec 2026, 23:20 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim, with a picture of the timeline on his phone at 11:18 pm):** Get an agent to design a bunch of ideas on what the tap to add layer could be instead like I still want it to be a layer that you tap to add stuff but have the design could be different where it says tap to add lay I feel like it's a bit weird having like instructions telling you where to touch something on your screen like it should be intuitive and you should just know to touch it
+      **His clauses:**
+      1. [ ] an agent draws a bunch of ideas.
+      2. [ ] it stays a layer in the list that you tap to add things.
+      3. [ ] no instruction words on it.
+      4. [ ] you should just know to touch it.
+      **Logger's plan (not his words):** An agent of the logger's draws the ideas (started 23:20), each in its place on the timeline at the size of his phone, Dark and Light, at rest, pressed and while it is dragged; one marked Recommended. He gets the pictures and picks; the picked one is built together with the mend of the dragged row (the note of 23:18 above), and "Tap here to start creating" on an empty timeline is looked at with it.
+      **More, 24 Dec 2026, 01:34 AWST (via the logging chat): nine drawings for the row that adds a layer, without instructions**
+      **His words (verbatim):** "Get an agent to design a bunch of ideas on what the tap to add layer could be instead like I still want it to be a layer that you tap to add stuff" (23 Dec, 23:20; the whole message stands in #1417)
+      **Logger's plan (not his words):** Nine ideas are drawn and shown to him, Dark and Light at true size, each at rest, pressed, in the hand, just dropped, and in an empty project. 1 Just the plus · **2 Next bar (recommended)** · 3 Index tab · 4 Open gap · 5 One long key · 6 Thin seam · 7 Peeking bar · 8 Loose pictures · 9 Cut in four.
+      **2 Next bar:** the + stands where every layer has its small picture, and an empty bar in the layers' own shape starts at the playhead: without a word it shows what goes in, where in the stack, and when.
+      Build 2 in the FULL editor only, switched on, unless he names another, together with #1415 (the row while it is dragged): one clean lifted piece with a full ground and the same hairline all round, no dashes, no glow, one grip; the rows open 57 px and both edges of the open place are the same 1 px line in the accent colour; the playhead stays on top. The words stay for a screen reader. The row keeps one slot (#356), its + in the head column (#417) and its press answer (#616).
+      ⏳ PLAN PENDING: the logger’s agent draws the ideas and he picks one; then the logger builds it. When it is handed over, its head goes here and this line is lifted.
+- [ ] **1418 — An open effect: the "Back to Colouring" strip goes** (23 Dec 2026, 23:21 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim, with a picture of his phone at 11:19 pm, v18.92, new look Dark):** I don't really like how every single like affect you tap on has like a shortcut to get back to that effect section. It just blows the screen and like hurts my brain to comprehend what's going on.
+      **His clauses:**
+      1. [ ] An open effect has no shortcut back to its section any more.
+      **What his picture shows (not his words):** Brightness open on an Adjustment layer. Above its name stands a strip "Back to Colouring" with a back arrow and a row of picture tiles of that section, two of them ticked. Beside the names Brightness and Saturation stands a grey tag "always first".
+      **Logger's plan (not his words):** The logger builds it in land/bare1255, phone and computer: the strip is not drawn any more, an open effect is its name, its buttons and its controls; the effects menu is reached by the add button, which opens at the section he was in last. The tag "always first" goes with it (it is an explanation); a drag that cannot change the order simply springs back.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1419 — Sound effects: out with the ones that sound AI-made, in with proper polished ones** (23 Dec 2026, 23:22 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** Also a lot of the sound effects you have are now considered classic Claude AI sound effects so just do a pass through them all see which ones are just simple ones that are kinda shitty. Don't really serve much purpose kind of like glass break. It doesn't actually sound like glass breaking. It's just an obvious indicator that someone made this with AI so just figure out which ones sound like AI. What's typical from Claude to make do some research on it and just remove remove all the ones that sound like it was made by AI and just give it some actual proper polished sound effects that took a lot of time and effort to be made that I actually useful
+      **His clauses:**
+      1. [ ] go through every sound effect.
+      2. [ ] find out what makes a sound effect sound AI-made (research).
+      3. [ ] remove all that sound like it (glass break is his example).
+      4. [ ] give proper, polished sounds in their place that are really useful.
+      **Logger's plan (not his words):** The logger owns it. Every built-in sound is made by a formula in the code today, which is why glass does not sound like glass: things that happen in the real world (glass, doors, crowds, paper, camera, water, thunder, footsteps) need a real recording. So: a list of all of them with keep / redo / out; for the real-world ones recordings that are free to use and to ship in an app (public domain, CC0), chosen and trimmed by hand, levelled and small; the ones that are meant to be electronic (whooshes, risers, hits, clicks) made anew in layers instead of one tone. A sound already used in a saved project keeps playing. Fetching recordings from the web needs his yes once, asked with the exact list, source and size.
+      **Added, 23 Dec 2026, 23:24 AWST:**
+      **His words (verbatim):** By the way to make better sound effects if I need to hook you up to some sort of audio editing software, I can do that. Just let me know.
+      **Logger's answer to him (not his words):** No editing software is needed: cutting, levelling and layering is done with command-line tools on the laptop. What makes the difference is real recordings; he gets one list (sound, source, licence, size) to say yes to before anything is fetched.
+      **Added, 23 Dec 2026, 23:27 AWST:**
+      **His words (verbatim):** Maybe I need like a $30 ChatGPT sub to get better sound effects because it now has a feature working can understand audio very well so potentially don't even work on that if you don't think you're able to do a good enough job although some of your side-effects are good. I'm just wondering, like maybe it would be better to get an AI that's more designed for.
+      **Logger's plan (not his words):** The logger looks up what such a subscription can do for sound effects today, tests whether the Google plan he already has can listen to sound files, and answers him with one recommendation. Nothing is bought or changed before he decides.
+      ⏳ PLAN PENDING: the logger owns the sounds: a list of all of them, then recordings only after his yes to the exact list. When a lane is handed over, its head goes here and this line is lifted.
+- [ ] **1420 — Home: the plus button comes in last when the app opens** (23 Dec 2026, 23:23 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** Whenever I load into free motion in the app does it's like opening animation to like load everything in like all your projects in the UI the tap like the plus button to start creating a new project always like loads in last and it looks really tacky
+      **His clauses:**
+      1. [ ] When the app opens the plus button is not the last thing to come in.
+      **Logger's plan (not his words):** The logger builds it in land/bare1255: the plus button is on the screen from the first moment, in its place, together with the bars; only the projects come in after it. Checked with a slow start (many projects) on the phone sizes: nothing on Home arrives after the first project card.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1421 — Home: the plus button sometimes turns red instead of orange** (23 Dec 2026, 23:23 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** And and also for some reason the button sometimes randomly goes red instead of orange like I don't know why it just turned red
+      **His clauses:**
+      1. [ ] The plus button never turns red.
+      **Logger's plan (not his words):** The logger finds every rule that can colour the button (its press, its open state, a leftover of today's look, a press that never let go) and leaves one: the app's orange, in every state. A test opens Home, starts and stops a project, comes back, presses and lets go outside, and reads the colour each time.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1422 — Shape section: the page count at the top right goes** (23 Dec 2026, 23:27 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** The basic shapes section like the shape section doesn't need to have like a thing at the top right saying what row of how many rows it is because you got the dots at the bottom that literally show you
+      **His clauses:**
+      1. [ ] The shape section has no page count at the top right; the dots at the bottom show it.
+      **Logger's plan (not his words):** The logger builds it in land/bare1255: the count beside "Basic shapes" is not drawn any more, the dots stay. A screen reader still hears which page it is on. The same look at every other place that shows a page both ways.
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1423 — Effects: no line anywhere that says an effect is not doing anything** (23 Dec 2026, 23:29 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** There's a lot of different areas in the effects where it will tell you if an effect doesn't have anything doing stuff to it to actually show. It's effect like a motion blur. If nothing is making the layer move it'll be like you're not gonna say anything because the layer isn't moving, but I don't think people need those descriptors and it's like you know more stuff just explaining shit so I get rid of it and it looks ugly. I hate it.
+      **His clauses:**
+      1. [ ] Nothing in the effects says that an effect is doing nothing.
+      **Logger's plan (not his words):** The logger builds it in land/bare1255: no page of an effect, no row in the list, no card in the effects menu and no page of a layer or a camera says that something does nothing, or why. (He reported three times that some effects "don't do anything": the cure for that is starting values that always show something, which is its own work, not a line of words.)
+      ⏳ PLAN PENDING: the logger builds this itself in land/bare1255, on top of the redesign, for v18.96. When its lane is handed over, its head goes here and this line is lifted.
+- [ ] **1424 — Volume on the phone: moving the fader swipes the whole sheet away** (23 Dec 2026, 23:31 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim):** Whenever I try adjusting the volume in the volume section, it literally just like swipes away the whole layer
+      **His clauses:**
+      1. [ ] Adjusting the volume in the volume section does not swipe the layer’s sheet away.
+      **Logger's plan (not his words):** Live v18.92 has it; the mend waits in v18.95 (js/mobile.js: the sheet leaves a control with touch-action: none its own moves). The logger checks that it covers the whole Volume page under the new look (the fader, its knob, the numbers and the empty room round it) and that no other page's control closes the sheet when it is dragged down.
+      📌 **Builder, 24 Dec 00:00:** found and mended on 23 Dec, before this note came: on a phone the sheet took every finger that went down, also one that was pushing the Volume fader or turning the Speed dial. Now a control that a finger moves up and down keeps it (js/mobile.js makeSwipeDown). It waits in v18.95 (land/finds3). The logger looks over the rest of the Volume page and the other pages.
+- [ ] **1425 — Effects that make the app lag: Motion Blur (Footage) first, then every other slow one** (23 Dec 2026, 23:32 AWST, his words, via the logging chat)
+      **STATUS: 🟢 READY — nothing is stopping this**
+      **His words (verbatim; "Motion Bluff footage" is his dictation of Motion Blur (Footage)):** Motion Bluff footage just completely demolishes any hopes and dreams I may have of wanting the app to not be Lagi like it just instantly like destroys like everything and turns it super Lagi and it's probably a lot of other effects that do this as well and effect should never completely lag out a thing but it also it also should be a compromised effects that isn't as good as it could be
+      **His clauses:**
+      1. [ ] Motion Blur (Footage) does not make the app lag.
+      2. [ ] The other effects that do this are found and mended.
+      3. [ ] No effect ever completely lags the app out.
+      4. [ ] And none of them is a compromised effect that is not as good as it could be.
+      **Logger's plan (not his words; the last clause read as "but it also shouldn't be a compromised effect"):** Part of #1263 (the effects pass behind the redesign), and now its first batch: (1) the logger times every effect on a 1080 photo and a video, playing and while a slider moves, and lists all that take longer than one frame; (2) those go to the graphics chip at full quality, Motion Blur (Footage) first; (3) a rule in code: an effect that cannot keep up while something moves is drawn at a smaller size only for that moment, and sharp again the instant it rests, never frozen; the export is always full quality; (4) a speed test per effect in the suite, so a slow one cannot come back.
+      📌 **Builder, 24 Dec 00:00:** part of it is built in #1392’s lane (land/still1392, for v18.95): while something moves, a heavy effect is worked out on a smaller picture until the frame fits, and it is sharp again as soon as it rests; an export is always worked out in full. Every effect was timed and compared both ways. Motion Blur (Footage) gets none of that yet, because it compares each frame with the one before it, so it is next, in the same lane.
+- [ ] **1426 — Any AI can be hooked up to the app and take full control of it (MCP)** (23 Dec 2026, 23:33 AWST, his words, via the logging chat)
+      **STATUS: ⏳ PLAN PENDING — the logging chat is drawing the plan**
+      **His words (verbatim):** Have we got MCP's in this yet? Where anyone can hook up the AI to it really easily and have it fully taken control?
+      **His clauses:**
+      1. [ ] Anyone can hook up their AI to the app really easily (MCP) and have it take full control.
+      **Logger's plan (not his words):** Not built yet. It is his AI1 of #1243 ("people should have the ability… to have their own AI… a backend, like an MCP… use our editing software… no matter what AI"), so far a feasibility note only. The logger looks up what works today for people with any AI app, on a computer and on a phone, writes the plan with one recommendation and shows him. What it stands on is there already: the app's own AI edits only through one checked list of commands (js/ai-ops.js), one sentence is one undo step. Build after the redesign.
+      ⏳ PLAN PENDING: the logger writes the plan with one recommendation and shows him; it is built after the redesign. When the plan is here, its path goes here and this line is lifted.

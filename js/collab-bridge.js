@@ -362,7 +362,7 @@ window.FM = window.FM || {};
       /* ⚠️ NEVER NEWER THAN THE PROJECT (#1296, L85). After a reload everything in which the stored project differs from this copy is taken for this person's own
          unsent work. A full phone refuses the project while this store, another one, still has room: opened again, a friend who had only watched sent the room
          back to the day the phone filled up, the layers made since deleted and the values put back, for everyone. An older copy costs nothing: the room answers from there. */
-      if (FM.storage.lastWriteRefused && FM.storage.lastWriteRefused()) return false;
+      if (FM.storage.unsavedOnScreen && FM.storage.unsavedOnScreen()) return false;   // #1233: with the project in its spare copy it is as good as saved: that is what opens after the reload
       /* ⚠️ RETURN THE WRITE'S OWN PROMISE (queue 921). `collabPut` is async and turns a quota failure
          into a resolved `false`; dropping it here and answering `true` on the next line meant the one
          place that could have said "this guest has no recovery point" reported success instead. On a

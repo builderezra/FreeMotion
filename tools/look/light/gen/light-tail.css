@@ -327,3 +327,10 @@ html:root[data-ui="light"][data-theme] .addmenu-tab.active .addmenu-ic svg [fill
        old cool #fafdff. (Whether iOS draws the clock dark on it can only be seen on his iPhone: SUMMARY.md.) */
 html:root[data-ui="light"] .fm-edge[data-edge="home-light"] { background-color: #f0dfcc; }        /* measured */
 html:root[data-ui="light"] .fm-edge[data-edge="home-light-dim"] { background-color: #ada093; }    /* measured: New project, Delete */
+
+/* #1233: a question's card over the light Home was white at 94 %, so the name and the picture of the project under it showed through
+   its words. Since a window that gives its project up has Home right behind its card, that is seen. Solid now, in the very shade it
+   had over the dimmed page (his pick 43: no card is see-through). */
+html[data-ui="light"][data-home="light"] .hm-dlg-card,
+[data-ui="light"] #fm-ask.fm-ask-light .fm-ask-card,
+[data-ui="light"] .collab-scrim.collab-light .fm-ask-card { background-color: #fafaf9; }

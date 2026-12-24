@@ -147,14 +147,9 @@ window.FM = window.FM || {};
      other project doc on this device, and every media-library key the open project does not itself use.
      App ids are unique across projects by construction (every import and every copy re-ids), so an id in
      that set is never legitimately this project's — and no read, stash, copy or write below touches one. */
-  function foreignIds(S) {
+  function foreignIds(S, own) {
     const out = Object.create(null);
     const pid = S && S.pid ? String(S.pid) : null;
-    const own = Object.create(null);
-    try {
-      const v = S && S.adapter && S.adapter.view ? S.adapter.view() : null;
-      ((v && v.layers) || []).forEach(function (l) { if (l && typeof l.id === 'string') own[l.id] = 1; });
-    } catch (e) {}
     try {
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
@@ -170,7 +165,25 @@ window.FM = window.FM || {};
     } catch (e) {}
     return out;
   }
-  function isForeign(ctl, lid) { return !!(ctl && ctl.foreign && typeof lid === 'string' && ctl.foreign[lid]); }
+  function ownIds(S) {
+    const own = Object.create(null);
+    try {
+      const v = S && S.adapter && S.adapter.view ? S.adapter.view() : null;
+      ((v && v.layers) || []).forEach(function (l) { if (l && typeof l.id === 'string') own[l.id] = 1; });
+    } catch (e) {}
+    return own;
+  }
+  /* #1233: …and those only another project's spare copy lists. The first reconcile waits for the big store to name them, and for as long as it has not named them all (it did not
+     answer, or another window has a copy on its way) a layer this session did not start with may be one of them, and counts as one. Asked again at every sweep until it has. */
+  function foreignSpares(ctl) {
+    if (ctl.foreignSpare) return ctl.foreignSpare;
+    const ask = FM.storage && FM.storage.spareDocs;
+    return ctl.foreignSpare = (ask ? ask(ctl.S.pid ? String(ctl.S.pid) : null) : Promise.resolve({ docs: [], all: true })).then(function (r) {
+      r.docs.forEach(function (d) { (Array.isArray(d.doc.layers) ? d.doc.layers : []).forEach(function (l) { if (l && typeof l.id === 'string') ctl.foreign[l.id] = 1; }); });
+      if (r.all) ctl.foreignAll = ctl.dirty = true;
+    }).catch(function () {}).then(function () { ctl.foreignSpare = null; });
+  }
+  function isForeign(ctl, lid) { return !!(ctl && ctl.foreign && typeof lid === 'string' && (ctl.foreign[lid] || !(ctl.foreignAll || ctl.began[lid]))); }
 
   M.install = function (S, opts) {
     if (!S) return null;
@@ -211,10 +224,13 @@ window.FM = window.FM || {};
       /* S8 review: the layer ids that belong to his OTHER projects (or to the media library) on this device,
          read once, when the session starts — see `foreignIds`. */
       foreign: null,
+      foreignAll: false, foreignSpare: null, foreignAsked: false,   // #1233: are those in spare copies all known? The ask on its way, and whether one was waited for
+      began: ownIds(S),               // the layers the open project had when the session started
       stats: { sentBytes: 0, gotBytes: 0, localCopies: 0, resumed: 0, wants: 0, writes: 0 }
     };
     S._media = ctl;
-    ctl.foreign = foreignIds(S);
+    ctl.foreign = foreignIds(S, ctl.began);
+    foreignSpares(ctl);
     /* §15.10's markers are CLASSES AND CHILDREN ON `.clip` ELEMENTS, and the timeline replaces every
        one of those on each rebuild — a pinch, a clip drag, a file landing. The only repaint was behind
        a flag that a data FRAME sets, so a rebuild during a stall, between two files, or before the
@@ -262,6 +278,11 @@ window.FM = window.FM || {};
         let d = null;
         try { d = JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { d = null; }
         see(d && d.layers);
+      }
+      if (FM.storage && FM.storage.spareDocs) {   // #1233: a project's newest text may be its spare copy. Not all of them known: no font goes this time
+        const r = await FM.storage.spareDocs();
+        if (!r.all) return 0;
+        r.docs.forEach(function (d) { see(d.doc.layers); });
       }
     } catch (e) { return 0; }
     let n = 0;
@@ -531,6 +552,10 @@ window.FM = window.FM || {};
     ctl.busy = true;
     ctl.dirty = false;
     try {
+      if (!ctl.foreignAll) {   // #1233: see foreignSpares. Waited for once, and not for ever
+        const asked = foreignSpares(ctl);
+        if (!ctl.foreignAsked) { await Promise.race([asked, new Promise(function (r) { setTimeout(r, LIM.SWEEP * 4); })]); ctl.foreignAsked = true; }
+      }
       await applyHeld(ctl);
       await scanLocal(ctl);
       advertise(ctl);
@@ -654,12 +679,13 @@ window.FM = window.FM || {};
          that is not in the open project is not mine to write — that is the promise at the top of this
          file, and it is what keeps a stale manifest from ever touching one of his own records. */
       const missing = [];
+      let unknown = false;                                   // #1233: a layer passed over only while the spare copies are not all known
       for (let j = 0; j < e.layers.length; j++) {
         const lid = e.layers[j][0], rev = e.layers[j][1];
         const L = byId[lid];
         if (!L) continue;
         if (!carriesMedia(L)) continue;                      // S8: a shape or a text layer has no picture to receive
-        if (isForeign(ctl, lid)) continue;                   // S8 review: an id of one of his OTHER projects — never asked for, never written
+        if (isForeign(ctl, lid)) { if (!ctl.foreign[lid]) unknown = true; continue; }   // S8 review: an id of one of his OTHER projects — never asked for, never written
         /* ⚠️ AND NOT A LAYER THAT HAS MOVED PAST THIS FILE. If he replaced that clip here, or imported
            one into a layer whose shared bytes had not landed yet, the layer is at a HIGHER `mediaRev`
            and the file this entry names is the OLD one — asking for it is asking to be handed the thing
@@ -674,7 +700,7 @@ window.FM = window.FM || {};
         if (await satisfied(lid, rev)) continue;
         missing.push([lid, rev]);
       }
-      if (!missing.length) { ctl.have[fid] = 1; continue; }
+      if (!missing.length) { if (!unknown) ctl.have[fid] = 1; continue; }   // #1233: not had while a layer may still be his: once every copy is known it is asked for
       /* §15.2 rule 2 — THE ZERO-BYTE PATH. Another layer here already holds a completed file with the
          same fingerprint, so this is a split, a duplicate or a paste of a clip that is already on this
          device. Copy the record across; ask for nothing. */

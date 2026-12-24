@@ -50,11 +50,9 @@ window.FM = window.FM || {};
   }
   /* #1004: a stored project doc that is THERE but cannot be used — not JSON, or no `project` (every writer stores one, so a
      doc without it is damage, not a format). Pure: each reader below decides what to do about it. */
-  function unreadableRaw(raw) {
-    if (!raw) return false;
-    let doc = null; try { doc = JSON.parse(raw); } catch (e) {}
-    return !(doc && doc.project);
-  }
+  function storedText(id) { try { return localStorage.getItem('fm.proj.' + id); } catch (e) { return null; } }
+  function docOf(raw) { try { const d = JSON.parse(raw); return d && d.project ? d : null; } catch (e) { return null; } }   // a stored text as a document, or null
+  function unreadableRaw(raw) { return !!raw && !docOf(raw); }
   function unreadableDoc(id) { try { return unreadableRaw(localStorage.getItem('fm.proj.' + id)); } catch (e) { return true; } }
   /* …and what to tell him when one is refused (#1004 review N2 + finding 6). Name WHAT could not be read: an element or a
      template being edited is not "that project", and Home's refusal branch for those is silent, so this is the only word he
@@ -158,15 +156,11 @@ window.FM = window.FM || {};
    * write that silently does nothing (a full or restricted store) is otherwise indistinguishable
    * from success, and that is the OTHER way a reload serves an older version. */
   let lastRev = 0, _stale = false, _staleWarned = false;
+  let _docAt = 0;   // #1233: lastRev is the number of the newest text this window has, this one that of the STORED text it knows: lower while a spare copy is ahead of it
   /* ⚠️ queue 690 (hunt 5): THE DOC TEXT THIS TAB LAST WROTE OR LOADED — so "disk is ahead" can be asked of
      what he MADE and not only of a number. See writeScene. */
   let lastDoc = null;
-  function diskRaw() {
-    try {
-      const k = curKey(); if (!k) return null;   // no project open (queue 936)
-      return localStorage.getItem(k);
-    } catch (e) { return null; }
-  }
+  function diskRaw() { const id = tabId(); return id ? storedText(id) : null; }   // null: no project open (queue 936)
   function revOf(raw) {
     if (!raw) return 0;
     const m = /^\{"rev":(\d+)/.exec(raw);   // rev is written first, so this never parses the whole doc
@@ -175,10 +169,8 @@ window.FM = window.FM || {};
   function diskRev() { return revOf(diskRaw()); }
   /* What he MADE in a stored doc — the project and its layers. The selection is not compared, for the reason
      unsavedOnScreen gives below: it is not work, and a window that only clicked a layer has saved nothing of his. */
-  function workOf(raw) {
-    if (typeof raw !== 'string') return null;
-    try { const d = JSON.parse(raw); return d && d.project ? JSON.stringify([d.project, d.layers || []]) : null; } catch (e) { return null; }
-  }
+  function workOf(raw) { const d = docOf(raw); return d && JSON.stringify([d.project, d.layers || []]); }
+  function workHere() { return JSON.stringify([FM.scene.project, FM.scene.layers || []], FM.jsonReplacer); }   // …and on this screen
   function warnStale() {
     if (_staleWarned) return; _staleWarned = true;
     if (FM.toast) FM.toast('This tab is showing an older copy of the project: newer changes were saved elsewhere. Reload to catch up; nothing here has been saved over them.', 9000);
@@ -203,46 +195,50 @@ window.FM = window.FM || {};
   // The ONE place a scene doc is written. Returns true only if the bytes actually landed.
   function writeScene() {
     if (!curKey()) { _writeFail = null; return true; }   // queue 936: no project open — nothing to save, and nothing lost
+    if (_older === '') return true;   // #1233: the older text he chose is still opening
+    if (_bound && markOf(boundId) !== _seat.mark) robbed(boundId);   // #1233: another window took the project while this one was frozen
     if (_stale) { _writeFail = 'stale'; return false; }
     const raw = diskRaw(), dr = revOf(raw);
-    if (dr > lastRev) {
+    if (dr > _docAt) {
       const mine = workOf(lastDoc);   // parsed only here — a rare moment, never on an ordinary save
       if (mine === null || mine !== workOf(raw)) { _stale = true; warnStale(); _writeFail = 'stale'; return false; }
-      lastRev = dr;   // the same work under a higher number: nothing of his is on disk that is not on this screen
+      _docAt = dr; lastRev = Math.max(lastRev, dr); lastDoc = raw;   // the same work under a higher number: nothing of his is on disk that is not on this screen
     }
     /* rev FIRST in the serialised doc, so diskRev()'s anchored regex can find it without a parse. Built from the
        doc's own JSON — byte for byte what stringifying { rev, ...doc } wrote — so "would this change anything"
        is one string compare against disk rather than a second serialisation. */
-    const body = JSON.stringify(sceneDoc(), FM.jsonReplacer);
-    const tail = body === '{}' ? '}' : ',' + body.slice(1), head = '{"rev":' + dr;
+    const tail = tailNow(), head = '{"rev":' + dr;
+    if (_older !== null) {   // #1233: he opened an older text, told that the newest copy could not be read
+      if (workHere() === _older) { _writeFail = null; return true; }   // only looked at: nothing is written, and that copy stays the newest
+      _older = null; _free = _spared = true;
+      lastRev = Math.max(lastRev, (spareNotes() || {})[tabId()] || 0);   // numbered above the copy it replaces, so the note never goes down: if it never gets there, the next start says so
+    }
     if (raw && dr === lastRev && raw.length === head.length + tail.length && raw.startsWith(head) && raw.endsWith(tail)) {
       lastDoc = raw; _writeFail = null; return true;   // disk already holds exactly this — no write, no new rev
     }
-    const rev = dr + 1;
+    const rev = (_spared ? Math.max(dr, lastRev) : dr) + 1, knew = lastRev;   // #1233: above the spare copy's number too
     const str = '{"rev":' + rev + tail;
     try { localStorage.setItem(curKey(), str); }
-    catch (e) { warnQuota(e); _writeFail = 'refused'; return false; }
-    if (diskRev() !== rev) { warnQuota({ name: 'QuotaExceededError' }); _writeFail = 'refused'; return false; }   // the write silently did nothing
-    lastRev = rev; lastDoc = str; _writeFail = null;
+    catch (e) { return refused(e, rev, str, raw); }   // #1233: kept in the big store instead
+    if (diskRev() !== rev) return refused({ name: 'QuotaExceededError' }, rev, str, raw);   // the write silently did nothing
+    lastRev = _docAt = rev; lastDoc = str; _writeFail = null;
+    if (_spared) spareLanded(knew);
     return true;
   }
+  function tailNow() { const body = JSON.stringify(sceneDoc(), FM.jsonReplacer); return body === '{}' ? '}' : ',' + body.slice(1); }   // the scene as it is stored, after its number
   /* ⚠️ queue 690: IS THERE WORK ON THIS SCREEN THAT THE DISK DOES NOT HAVE? Asked only after a write was
      refused, so the cost (one parse of the doc) is paid on a full phone and never on an ordinary switch.
      A refused write is not by itself lost work — on a full store, rewriting a doc that has not changed
      can be refused too — and asking "leave anyway?" over nothing would teach him to tap through the one
-     question that matters. The project and its layers are what he made; the selection is not compared. */
-  function unsavedOnScreen() {
-    if (_writeFail !== 'refused' || !curKey()) return false;
-    try {
-      const raw = localStorage.getItem(curKey());
-      if (!raw) return true;
-      const d = JSON.parse(raw);
-      return JSON.stringify(d.project) !== JSON.stringify(FM.scene.project, FM.jsonReplacer) ||
-             JSON.stringify(d.layers || []) !== JSON.stringify(FM.scene.layers || [], FM.jsonReplacer);
-    } catch (e) { return true; }   // cannot tell — say there is, the question is cheaper than the loss
-  }
+     question that matters. The project and its layers are what he made; the selection is not compared.
+     #1233: …and not in the spare copy either. */
+  function unsavedOnScreen() { return _writeFail === 'refused' && !!curKey() && differs(diskRaw()) && !hasIt(); }
+  function differs(raw) { try { return workOf(raw) !== workHere(); } catch (e) { return true; } }   // cannot tell — say there is, the question is cheaper than the loss
   // load()/open() call this so a fresh document resets the guard for the new project.
-  function adoptRev(r, raw) { lastRev = (typeof r === 'number' && isFinite(r)) ? r : 0; lastDoc = typeof raw === 'string' ? raw : null; _stale = false; _staleWarned = false; }
+  function adoptRev(r, raw) {
+    lastRev = _docAt = (typeof r === 'number' && isFinite(r)) ? r : 0; lastDoc = typeof raw === 'string' ? raw : null; _stale = false; _staleWarned = false;
+    _writeFail = _kept = _older = _lost = null; _spared = _free = false; _told = ''; _spareFails = 0; clearTimeout(_spareTimer); saveAlarm();   // #1233
+  }
   FM._sceneRevState = function () { return { lastRev, stale: _stale, disk: diskRev() }; };   // suite hook
 
   // The autosaved scene document. selectedIds is persisted too so a multi-layer selection survives a
@@ -261,7 +257,428 @@ window.FM = window.FM || {};
   function warnQuota(e) {
     const quota = e && (e.name === 'QuotaExceededError' || e.code === 22 || e.code === 1014);
     if (quota) _quotaHits++;
+    if (_writeFail === 'refused') return;   // #1233: the open project itself is refused, and spareSaid says what became of it
     if (quota && !_quotaWarned) { _quotaWarned = true; if (FM.toast) FM.toast('Storage full — autosave paused. Use ' + (FM.cogMark ? FM.cogMark() : 'Settings') + ' → App settings → Save a project file to keep your work.', 5000); }   // #1255 S71b: the drawn cog under the look
+  }
+
+  /* ═══ #1233: A SPARE COPY WHEN THE SMALL STORE IS FULL, AND ONE EDITING WINDOW PER PROJECT ═══════════════════════════════════
+   * Every project's text shares the browser's small quick store (localStorage, about 5 MB for all of them together). Once that was full nothing was saved any more: a reload, a
+   * closed tab or an iPhone putting the app away lost everything since. The big store (IndexedDB) has far more room, so a save the small one refuses is kept THERE, whole, and
+   * that copy is what opens while it is the newest. A project that fits never comes near any of this.
+   *  THE COPY: at most one per project, { rev, base, by, at, text, unnoted? }, in a database of its own (an older build's start-up sweep deletes whatever it does not know from the media
+   *    store). `base` is the number of the stored text it was made from: while that is the stored one, the copy is the newest. Any other number: both have moved on since (an
+   *    older build after a rollback), and both are kept (keepBoth).
+   *  THE NOTE: fm.spare, { project: number }, has an entry exactly while a copy is, or was to be, the newest text: in before the copy, out in the same task as the save that
+   *    lands. So a project without one never waits for a second database, and an entry without its copy says that the last change never got there (the app was closed in between,
+   *    or the browser cleared the big store): he is told, once. It has to fit in a full store, so it is written with room to grow, or without where that does not fit. No note at
+   *    all: the big store is asked, and a copy kept then says so (`unnoted`: by which window): opened by another, it may lack a last change, and he is told that once.
+   *  THE SEAT: a Web Lock named after the project. A window has it from before it reads the project until it has left it and its last copy is in, so nothing here has to find out
+   *    which of two windows is the newer. A second one gets the closed card (seatFor). It asks the first one to save and let go, and takes the seat by force only when nobody
+   *    answers (an iPhone freezes a tab it has put away): then a MARK goes into the small store first, which the frozen window reads before it writes anything again.
+   *  NO WEB LOCKS (Safari before 15.4): no seats and no card. The #306 guard above, and the same for the copy: no window writes over, hides or takes away one it does not know. */
+  const SPARE_DB = 'freemotion-spare', SPARE_STORE = 'docs', SPARE_KEY = 'fm.spare', SPARE_PAD = 2560, SEAT = 'fm.edit.';
+  const ME = newId('w'), waitMs = ms => new Promise(r => setTimeout(r, ms));   // ME: this window, as the copies and the other windows know it
+  let SPARE_WAIT = 5000, _spareRefuse = false;   // how long the big store may take to answer; a suite seam
+  const _jobs = new Map();   // project id → what is to be done with its copy: { rev, base, by, text } to keep one, without a text to take it away
+  let _spareRun = null;      // the run that does them, one at a time
+  const _spent = new Map();  // project id → a copy that a save has made old: known until it has gone, also where its delete failed
+  // …and of the project open here:
+  let _kept = null;          // the copy that is in the big store, as far as this window knows
+  let _spared = false;       // there is one, or was to be: the note's entry is this window's
+  let _older = null;         // he opened an older text, told that the copy could not be read: the work in it, until he changes it ('' while it opens)
+  let _free = false;         // …and he has changed it: that copy may be written over
+  let _told = '', _spareFails = 0, _spareTimer = null;
+  let _lost = null;          // its last change never got there, and he has not been told yet
+  let _seat = null;          // its seat: a function that gives it back, with the mark as it was when this window took it
+  let _wanted = null, _noSeat = null;   // what a start could not open; a landing that was not to be had
+  function cardOf(id) { return FM.projects.list().find(p => p && p.id === id) || null; }
+  function saidName(id) { return '“' + String((cardOf(id) || {}).name || 'Untitled').slice(0, 80) + '”'; }
+
+  function spareNotes() { try { const v = JSON.parse(localStorage.getItem(SPARE_KEY)); return v && typeof v === 'object' && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
+  function spareNotesPut(v) {
+    const s = JSON.stringify(v);
+    try { localStorage.setItem(SPARE_KEY, s.padEnd(SPARE_PAD)); return true; } catch (e) {}
+    try { localStorage.setItem(SPARE_KEY, s); return true; }   // no room for that: as it is, which still says what it has to
+    catch (e) { const had = !!spareNotes(); try { localStorage.removeItem(SPARE_KEY); } catch (e2) {} if (had) spareUnnoted(); return false; }   // better no note than one that is not true; what it said, the copies say from now on
+  }
+  /* The note has had to go (second review of #1233, 1): nothing says any more that a change never got to its copy, or was on its way to it. So from now on every copy, and every
+     copy on its way, says that it may lack one, as a copy kept with no note does (`unnoted`: newest's `maybe` everywhere but here). A mark another window put there stays its own.
+     Only when there was a note: with none there was nothing to lose, and a start's sweep in a store with no room for one marks nothing he has been told of. Errors are let be. */
+  function spareUnnoted() {
+    _jobs.forEach(j => { if (j.text && !j.unnoted) j.unnoted = ME; });
+    if (_kept && !_kept.unnoted) _kept.unnoted = ME;
+    spareTx('readwrite', st => {
+      const c = st.openCursor();
+      c.onsuccess = () => { const cur = c.result; if (!cur) return; const r = cur.value; if (r && !r.unnoted) { r.unnoted = ME; cur.update(r); } cur.continue(); };
+    }).catch(() => {});
+  }
+  /* A change, and no note to say that its copy is on its way (second review of #1233, 2): the copy there says first that it may lack it, in a transaction of its own that is on its way
+     before the change's copy (refused). Should the app end before that one is in, the next start says the last change may not have been kept, also after he was told so once.
+     Once per copy: the copy the change makes says it too. A mark in another window's name is looked at in the store: what this window knows of it may be older than his OK. */
+  function spareDoubt() {
+    const id = tabId();
+    if (!id || !_kept || _kept.unnoted === ME || _stale || spareNotes()) return;
+    _kept.unnoted = ME;
+    spareTx('readwrite', st => { const g = st.get(id); g.onsuccess = () => { const r = g.result; if (r && !r.unnoted) { r.unnoted = ME; st.put(r, id); } }; }).catch(() => {});
+  }
+  /* True when the note now says it. False with no note, or none that could be written: then the copy says that it was kept unnoted (refused) */
+  function spareNote(id, rev) { const n = spareNotes(); if (!n) return false; if ((n[id] || 0) === rev) return true; if (rev) n[id] = rev; else delete n[id]; return spareNotesPut(n); }
+  /* One transaction in the spare store, its connection closed after. Rejects when the store will not open, refuses, or has not answered in time: it is undone then, so that no answer
+     never means "it may be kept after all" (one already on its way to the disk is waited for once more). */
+  function spareTx(mode, run) {
+    return new Promise((res, rej) => {
+      const r = indexedDB.open(SPARE_DB, 1);
+      let out, db = null, tx = null, over = false, t = 0;
+      const end = (how, v) => { if (over) return; over = true; clearTimeout(t); if (db) db.close(); how(v); };
+      const no = e => end(rej, e || new Error('the spare store did not answer'));
+      t = setTimeout(() => { try { tx.abort(); } catch (e) { if (tx) { t = setTimeout(no, SPARE_WAIT); return; } } no(); }, SPARE_WAIT);
+      r.onupgradeneeded = () => { r.result.createObjectStore(SPARE_STORE); };
+      r.onerror = () => no(r.error);
+      r.onsuccess = () => {
+        db = r.result; if (over) { db.close(); return; }
+        try {
+          tx = db.transaction(SPARE_STORE, mode); tx.oncomplete = () => end(res, out); tx.onerror = tx.onabort = () => no(tx.error);
+          run(tx.objectStore(SPARE_STORE), v => { out = v; });
+        } catch (e) { no(e); }
+      };
+    });
+  }
+  function spareGet(id) { return spareTx('readonly', (st, say) => { const g = st.get(id); g.onsuccess = () => say(g.result || null); }); }
+  async function spareSettled() { while (_spareRun) await _spareRun; }
+
+  /* THE ONE ANSWER to which text of a project is the newest: { text, at, rec, lost, maybe, parted }. `at` is the stored text's number, `rec` the copy when the
+     text is the copy's, `lost` that a change noted after it never got there, `maybe` that one may not have, `parted` a copy that is neither newer nor older. Rejects when there is a
+     copy, or may be one, and it cannot be read. */
+  async function newest(id) {
+    const n = spareNotes(), now = rec => { const raw = storedText(id); return { text: rec ? rec.text : raw, at: revOf(raw), rec: rec || null }; };
+    if (n && !n[id]) return now();
+    for (let again = !navigator.locks; ; again = false) {
+      await spareSettled();   // this window's own may still be on its way
+      const rec = await spareGet(id), raw = storedText(id), lost = ((spareNotes() || {})[id] || 0) > (rec ? rec.rev : 0);
+      if (lost && again) { await waitMs(SPARE_WAIT * 1.2); continue; }   // without locks it may be another window's: there by then, or never
+      if (rec && docOf(raw) && rec.base !== revOf(raw)) return Object.assign(now(), { parted: rec, lost: lost });
+      if (rec && !docOf(rec.text)) throw new Error('the spare copy is damaged');
+      return Object.assign(now(rec), { lost: lost, maybe: !lost && !!rec && !!rec.unnoted && rec.unnoted !== ME });   // maybe: kept where no note could say a change was on its way, by a window that has gone since
+    }
+  }
+  /* …as a document, for whoever takes it whole: the scene on this screen when the small store refused it. Null when it cannot be read: an older one is
+     never passed off as it. */
+  async function docNow(id) {
+    if (id === tabId() && !FM.storage.flushSync() && _writeFail === 'refused') return JSON.parse('{"rev":' + lastRev + tailNow());
+    try { return docOf((await newest(id)).text); } catch (e) { return null; }
+  }
+
+  /* ── A save the small store refused. What he is told waits for the copy: nothing is lost unless that fails too. ── */
+  function refused(e, rev, text, raw) {
+    const id = tabId(), base = revOf(raw);
+    if (raw && !_spared && workOf(raw) === workOf(text)) { _writeFail = null; return true; }   // only the selection changed: that is no work
+    _writeFail = 'refused'; warnQuota(e);
+    if (_kept && _kept.rev === lastRev && _kept.base === base && madeIn(_kept.text) === madeIn(text)) { lookAgain(); return false; }   // the copy has all he made
+    const q = _jobs.get(id); if (q && q.text && q.base === base && madeIn(q.text) === madeIn(text)) return false;   // …or the one on its way does: no second number for the same work (one that fails is tried again by spareSaid)
+    const n = spareNotes(), free = _free ? 2 : n && !n[id] ? 1 : 0;   // 1: the note says there is none, so what is there all the same is left over
+    lastRev = rev; _spared = true; const noted = spareNote(id, rev);
+    spareJob(id, { rev: rev, base: base, by: ME, text: text, free: free, unnoted: noted ? null : ME });
+    return false;
+  }
+  function madeIn(text) { const a = text.indexOf(','), b = text.lastIndexOf(',"selectedId":'); return text.slice(a, b > a ? b : undefined); }   // a saved text without its number and the selection
+  function lookAgain() { if (_kept && !_stale && !_jobs.has(tabId())) spareJob(tabId(), Object.assign({}, _kept)); }   // is it still there? Put there again when the browser has cleared it, but never over a newer one that is on its way
+  function spareJob(id, j) {
+    j.knew = j.knew || _kept || _spent.get(id); j.mark = _seat && _seat.mark;
+    if (!j.text && !j.free && j.knew) _spent.set(id, j.knew);
+    _jobs.set(id, j); if (!_spareRun) _spareRun = spareWork();
+  }
+  async function spareWork() {
+    while (_jobs.size) {
+      const [id, j] = _jobs.entries().next().value;
+      let r = { how: 'no' };
+      try { r = await (j.text && _spareRefuse ? r : spareTx('readwrite', (st, say) => { const g = st.get(id); g.onsuccess = () => say(spareDo(st, id, g.result, j)); })); } catch (e) {}
+      if (_jobs.get(id) === j) _jobs.delete(id);   // done, and no newer one has taken its place
+      if (!r || r.how === 'kept' || r.how === 'theirs') { _spent.delete(id); if (!j.text && id === tabId()) _free = false; } else if (!j.text) spareAgain(id, j);
+      try { if (j.text) spareSaid(id, j, r); else if (r && r.how === 'theirs') spareNote(id, r.rev); } catch (e) {}   // a copy that stays keeps its entry
+    }
+    _spareRun = null;
+  }
+  /* A copy that could not be taken away though a save has landed since, or its project has been deleted: tried again, that copy alone. With no note, the next start takes one left
+     behind for a second version of the project, or for all that is left of it. */
+  function spareAgain(id, j) {
+    const n = j.tries || 0, seat = _seat;
+    setTimeout(() => {
+      if (_jobs.has(id) || (id === tabId() && _spared)) return;   // a newer one sees to it, or there is a good copy by now
+      const any = j.free === 2 && (id === tabId() ? seat === _seat : !!j.gone && !storedText(id) && !cardOf(id));
+      if (any || _spent.has(id)) spareJob(id, { free: any ? 2 : 0, gone: j.gone, knew: _spent.get(id), again: !any, tries: n + 1 });
+    }, Math.min(60000, 500 * Math.pow(2, n)));
+  }
+  /* One of them, inside its transaction: what is there is looked at again, and nothing this window does not know is written over or taken away. */
+  function spareDo(st, id, rec, j) {
+    if (j.again && !(rec && j.knew && rec.by === j.knew.by && rec.rev === j.knew.rev)) return null;   // that copy has gone: what is there now is another one
+    const mine = !rec || rec.by === ME || j.free === 2 || (j.free === 1 && rec.base !== j.base) || (!!j.knew && rec.by === j.knew.by && rec.rev === j.knew.rev);
+    if (j.text && (markOf(id) !== j.mark || revOf(storedText(id)) !== j.base)) return { how: 'old' };   // a save has landed since, or another window has the project
+    if (!mine) return { how: 'theirs', rev: rec.rev };
+    if (!j.text) { st.delete(id); return null; }
+    if (!rec || rec.text !== j.text || rec.rev !== j.rev || rec.by !== j.by) { rec = { rev: j.rev, base: j.base, by: ME, at: Date.now(), text: j.text }; if (j.unnoted) rec.unnoted = j.unnoted; st.put(rec, id); }
+    return { how: 'kept', rec: rec };
+  }
+  /* What became of a copy. One miss is tried again without a word (an iPhone drops the connection of an app it puts away); from the second on nothing
+     holds his work: he is told, and the sign goes up (js/app.js FM.saveAlarm) until a save lands. */
+  function spareSaid(id, j, r) {
+    if (id !== tabId() || _stale || !_spared) return;   // left, or a save has landed since
+    if (r.how === 'kept') {
+      _kept = r.rec; _spareFails = 0;
+      if (_writeFail === 'refused') spareTell('kept', 'Storage for projects is full. This one is still being kept, in a spare copy. Delete a project you no longer need to make room.', 7000);
+    } else if (r.how === 'theirs') { spareNote(id, r.rev); _stale = true; _writeFail = 'stale'; warnStale(); }
+    else if (r.how === 'old') FM.storage.flushSync();   // writeScene knows what that means
+    else {
+      if (_kept && _kept.rev === j.rev) { _spent.set(id, _kept); _kept = null; _writeFail = 'refused'; }   // it may be gone, and nobody leaves on the strength of it. Whose it was stays known: a copy that an earlier start kept is this window's to write over all the same
+      if (++_spareFails > 1) spareTell('none', 'Storage full: autosave paused. Use ' + (FM.cogMark ? FM.cogMark() : 'the cog') + ' → App settings → Save a project file to keep your work.', 5000);   // his rule 16 (#1304): no em or en dash in a word he is shown
+      clearTimeout(_spareTimer);
+      _spareTimer = setTimeout(() => { if (_writeFail === 'refused') FM.storage.flushSync(); }, Math.min(60000, 500 * Math.pow(2, _spareFails)));
+    }
+    saveAlarm();
+  }
+  function spareTell(what, msg, ms) { if (_told !== what && FM.toast) FM.toast(msg, ms); _told = what; }   // once, when it becomes true of this project
+  function saveAlarm() { if (FM.saveAlarm) FM.saveAlarm(_writeFail === 'refused' && _spareFails > 1); }
+  /* The small store has the project again: the note's entry goes now, the copy after it. A higher number than this window knew is another window's, and stays. */
+  function spareLanded(knew) {
+    const id = tabId(), free = _free;
+    if (free || ((spareNotes() || {})[id] || 0) <= knew) spareNote(id, 0);
+    spareJob(id, { free: free ? 2 : 0 });
+    _spared = false; _kept = null; _spareFails = 0; _told = ''; clearTimeout(_spareTimer); saveAlarm();   // _free goes with the copy (spareWork)
+  }
+  async function spareForget(id) {   // the project is going, and its copy with it, whoever kept it
+    const n = spareNotes();
+    _jobs.delete(id); if (id === tabId()) { _spared = false; _kept = null; }
+    if (n && !n[id] && !_spareRun) return;
+    await spareSettled(); spareNote(id, 0); spareJob(id, { free: 2, gone: true }); await spareSettled();
+  }
+  function hasIt() { return !!_kept && !differs(_kept.text); }   // does the copy hold everything on this screen?
+  async function onlyHere(how) {   // would leaving lose work? A copy on its way is waited for, and the look whether it is still there (not for long where `noWait` is asked)
+    if (_writeFail !== 'refused') return false;
+    await (how && how.noWait ? Promise.race([spareSettled(), waitMs(800)]) : spareSettled());
+    return unsavedOnScreen();
+  }
+  /* A change that never got there is told when he is in that project again, not on the Home a start lands on. The note says what is there once he has read it.
+     One that may not have got there (a copy kept unnoted, by a window that has gone since) is told once: then the copy no longer says so. */
+  function sayLost() {
+    const l = _lost;
+    if (!l || l.id !== tabId() || !FM.ask || (FM.home && FM.home.isOpen && FM.home.isOpen())) return;
+    _lost = null;
+    return FM.ask(l.maybe ? { title: 'The last change may not have been kept', single: true, ok: 'OK', message: 'Storage for projects was so full when you last worked on ' + saidName(l.id) +
+      ' that the app could not keep track of its changes. If it closed just after one, that change may be missing: everything before it is here. Delete a project you no longer need to make room.',
+    } : { title: 'The last change was not kept', single: true, ok: 'OK', message: 'Storage for projects was full when you last worked on ' + saidName(l.id) + ', and ' +
+      (l.some ? 'the last change before the app closed was not kept. Everything before it is here.' : 'what you changed then was not kept. The version before it is here.') + ' Delete a project you no longer need to make room.',
+    }).then(v => {
+      if (l.id !== tabId()) return;
+      if (!v && FM.ask.isOpen && FM.ask.isOpen()) { _lost = l; return; }   // another question took its place
+      if (l.maybe) return spareTold(l.id, l.maybe);
+      spareNote(l.id, _kept || _writeFail === 'refused' ? lastRev : 0);
+    });
+  }
+  function spareTold(id, rev) {
+    if (_kept && _kept.rev === rev) delete _kept.unnoted;
+    return spareTx('readwrite', st => { const g = st.get(id); g.onsuccess = () => { const r = g.result; if (r && r.rev === rev && r.unnoted) { delete r.unnoted; st.put(r, id); } }; }).catch(() => {});
+  }
+  /* This window gives the seat of a project back with its last copy in (`rev`, the newest it has): no change of it can be on its way any more, so the copy no longer says, in
+     this window's name, that it may lack one (second review of #1233, 5). Before the seat goes: a window that takes it then reads it so. A change he has not been told of yet
+     (`lost`) stays to be told. */
+  function spareLeft(id, rev, lost) {
+    if (!id || (lost && lost.id === id)) return null;
+    return spareTx('readwrite', st => { const g = st.get(id); g.onsuccess = () => { const r = g.result; if (r && r.unnoted === ME && r.rev === rev) { delete r.unnoted; st.put(r, id); } }; }).catch(() => {});
+  }
+  /* Leave anyway: what he threw away himself is not told of when that project opens again. The note says what is there, while its seat is still this window's. */
+  async function letGo(id) {
+    const free = await takeSeat(id, 0); if (!free) return;
+    try {
+      await spareSettled(); const was = (spareNotes() || {})[id], rec = await spareGet(id);
+      if (was && (spareNotes() || {})[id] === was) spareNote(id, rec ? rec.rev : 0);
+    } catch (e) {}
+    free();
+  }
+  /* A copy and a stored text that have both moved on: the copy becomes a project of its own. False when there is no room for one: then neither is touched, and the project waits. */
+  async function keepBoth(id, rec) {
+    const d = docOf(rec.text);
+    if (d && workOf(rec.text) !== workOf(storedText(id))) {
+      const name = String((cardOf(id) || {}).name || 'Untitled').slice(0, 80) + ' (kept copy)', made = await FM.projects.duplicateFrom(d, { name: name, srcIds: [id] });
+      if (made && FM.home && FM.home.refresh) FM.home.refresh();
+      if (FM.ask) await FM.ask(Object.assign(made
+        ? { title: 'Two versions of ' + saidName(id), message: 'It was changed in two places, so both are kept. The other one is on Home as “' + name + '”.' }
+        : { title: 'No room to open ' + saidName(id), message: 'It was changed in two places, and there is no room to show both. Nothing is lost: delete a project you no longer need, then open it again.' }, { ok: 'OK', single: true }));
+      if (!made) return false;
+    }
+    spareNote(id, 0); spareJob(id, { knew: rec }); await spareSettled();
+    return true;
+  }
+
+  /* Which projects other windows have open: a Set, empty when none. Null: this browser cannot say. The list names the window of every lock, and one of our own in it says which of
+     them this window is: a seat it has just given back is in the list for a moment longer, and is no other window's. */
+  async function elsewhere() {
+    const L = navigator.locks, own = 'fm.here.' + ME;
+    try {
+      return await L.request(own, async () => {
+        const held = (await L.query()).held, here = held.find(l => l.name === own).clientId;
+        return new Set(held.filter(l => l.name.startsWith(SEAT) && l.clientId !== here).map(l => l.name.slice(SEAT.length)));
+      });
+    } catch (e) { return null; }
+  }
+  /* The documents in the big store: { docs: [{ id, doc }] of all but `but`, own: that one's, all }. `all` is false when that may not be everything: it does not answer, one
+     cannot be read, or another window may be putting one there now. A copy is written only while its project's seat is held, so only a project another window has open can
+     have one on its way, and only where the note is ahead of its copy or there is no note: the copies of those projects, or what the note has of them, changed over the time a
+     copy takes. (This window's own project is on its screen, and whoever asks reads that too.) `tidy`, the start-up sweep: copies of no use to anybody go, and the note is
+     written as it really is, which is also how it first comes to be. */
+  async function spareDocs(but, tidy, quick) {   // quick: a delete, which does not wait to read them twice (second review of #1233, 4): what may still be in use stays for the sweep
+    const n = spareNotes(), out = { docs: [], own: null, all: true }, recs = new Map();
+    if (!tidy && n && !Object.keys(n).length) return out;   // nothing noted: no copy is the newest text of anything. The sweep looks all the same, for what a cut-off delete left
+    const others = await elsewhere(), open = id => id !== but && id !== tabId() && (!others || others.has(id));
+    const read = () => spareTx('readonly', st => { const c = st.openCursor(); c.onsuccess = () => { const cur = c.result; if (cur) { recs.set(cur.key, cur.value); cur.continue(); } }; });
+    const revs = () => JSON.stringify(Array.from(recs).filter(r => open(r[0])).map(r => [r[0], r[1].rev]));
+    const held = m => JSON.stringify(Object.keys(m || {}).filter(open).sort().map(id => [id, m[id]]));   // what the note says of the projects other windows have open
+    await spareSettled();
+    try {
+      await read();
+      if ((!others || others.size) && (!n || Object.keys(n).some(id => open(id) && !((recs.get(id) || {}).rev >= n[id])))) {
+        /* With no note, or one that is ahead of the copy of a project another window has open: a copy on its way at the first read is in, or given up, by the second. What has
+           not moved by then is all there is: ahead of its copy, the note has a change that was cut off, which that project tells when he is in it (second review of #1233, 3) */
+        if (quick) out.all = false;
+        else { const was = revs() + held(n); await waitMs(SPARE_WAIT * 1.2); recs.clear(); await read(); out.all = revs() + held(n && spareNotes()) === was; }
+      }
+    } catch (e) { out.all = false; return out; }
+    if (tidy) await spareTidy(recs);
+    recs.forEach((rec, id) => { const d = docOf(rec.text); if (id === but) out.own = d; else if (d) out.docs.push({ id: id, doc: d }); else out.all = false; });
+    return out;
+  }
+  async function spareTidy(recs) {
+    const n = spareNotes(), now = {}, spent = [], there = id => !!storedText(id) || !!cardOf(id), idx = [];
+    /* No note, no text and no card: the browser has cleared the small store alone, and these copies are all that is left of their projects. They get their cards back */
+    if (!n) recs.forEach((rec, id) => {
+      const d = docOf(rec.text), P = d && d.project;
+      if (d && !there(id)) idx.push({ id: id, name: P.name || 'Untitled', created: rec.at, modified: rec.at, width: P.width, height: P.height, duration: P.duration, layers: realLayers(d).length, thumb: null });
+    });
+    if (idx.length && FM.projects.saveIndex(FM.projects.list().concat(idx)) && FM.home && FM.home.refresh) FM.home.refresh();
+    recs.forEach((rec, id) => {
+      if (there(id) && (!n || n[id] || rec.base === revOf(storedText(id)))) now[id] = Math.max(rec.rev, (n && n[id]) || 0);
+      else if (n) spent.push(id);
+    });
+    Object.keys(n || {}).forEach(id => { if (!now[id] && there(id)) now[id] = n[id]; });   // it never got there: its project says so when it opens
+    _jobs.forEach((j, id) => { if (j.text) now[id] = Math.max(now[id] || 0, j.rev); });   // a copy on its way while the store was read (its transaction waits behind that read) is in the note too
+    if ((!n || JSON.stringify(n) !== JSON.stringify(now)) && spareNotesPut(now)) _jobs.forEach(j => { j.unnoted = null; });   // …which says it now
+    if (spent.length) try { await spareTx('readwrite', st => { const m = spareNotes(); if (m) spent.forEach(id => { if (!m[id]) st.delete(id); }); }); } catch (e) {}
+  }
+
+  /* ── The seat ── */
+  const _seats = new Map();   // project id → this window's seat in it: { n: how many here use it, free: gives it back, got, mark: the mark as it was then, lost: taken from this window }
+  let _seatLine = null;       // how the windows talk: { ask: project, from }, answered { to, id, why }: '' is "I am saving", any other why it stays there. { gaveUp: project, from }: it has stopped waiting
+  const _gaveUp = new Set();  // 'window project' of each that stopped waiting while this window was saving for it
+  function markOf(id) { try { return localStorage.getItem(SEAT + id); } catch (e) { return null; } }
+  /* Resolves a function that gives the seat back, or null when another window has it and does not leave within `ms`. `force`: taken from it. Only the browser's own answer is a no,
+     asked for again every 50 ms while there is time: by a clock here, a start too busy to hear that answer in time opened nothing, though nobody else had the project. */
+  function takeSeat(id, ms, force) {
+    const L = navigator.locks, had = _seats.get(id), h = { n: 0, free: null, got: null, mark: markOf(id), lost: false };
+    const use = s => {
+      let out = false; s.n++;
+      const back = () => { if (out) return; out = true; if (--s.n) return; if (_seats.get(id) === s) _seats.delete(id); if (s.free) s.free(); };
+      back.mark = s.mark; back.lost = () => s.lost; return back;
+    };
+    if (had) return had.got.then(ok => (!ok ? null : _seats.get(id) === had ? use(had) : takeSeat(id, ms, force)));
+    if (!L || !L.request) return Promise.resolve(use(h));
+    if (!_seatLine && typeof BroadcastChannel === 'function') { _seatLine = new BroadcastChannel('fm.edit'); _seatLine.addEventListener('message', e => seatAsked(e.data || {})); }
+    _seats.set(id, h);
+    h.got = new Promise(res => {
+      let quiet = 0; const silent = setInterval(() => { if (++quiet === 50) { clearInterval(silent); res(true); } }, 100);   // no answer at all in 5 s: as good as no locks. Counted, as this window may be put away meanwhile
+      const gone = () => { if (_seats.get(id) !== h) return; _seats.delete(id); res(false); if (h.n) { h.lost = true; robbed(id); } };   // another window has it, or has taken it
+      const ask = left => L.request(SEAT + id, force ? { steal: true } : { ifAvailable: true }, lock => {
+        clearInterval(silent);
+        if (_seats.get(id) !== h) return;   // given back before the answer came
+        if (!lock) { if (left > 0) setTimeout(ask, 50, left - 50); else gone(); return; }
+        if (!force) h.mark = markOf(id);
+        res(true); return new Promise(free => { h.free = free; });
+      }).catch(() => { if (h.free) gone(); else res(true); });   // …or this page has no locks
+      ask(ms);
+    });
+    return h.got.then(ok => (ok ? use(h) : null));
+  }
+  /* For Home's Delete, a name given there, …: a project is changed from outside only while no other window has it open. */
+  async function whileFree(id, what, run) {
+    const free = await takeSeat(id, 300);
+    if (!free) { if (FM.toast) FM.toast(saidName(id) + ' is open in another window, so it was not ' + what + '. Close it there first.', 5000); return false; }
+    try { return await run(); } finally { free(); }
+  }
+  /* …and in this window: a project is not opened while a new name for it is on its way, nor the other way round. */
+  const _line = new Map();
+  function inLine(id, run) { const p = Promise.resolve(_line.get(id)).then(run, run); _line.set(id, p); return p; }
+  /* What opening a project takes: its seat, then its newest text (textFor). Null: he stays where he is, and knows why. `o.asking` is called before anything is asked (Home puts
+     its half-gone screen back first). On a landing (o.landing) nothing is asked and nothing said. */
+  async function claim(id, o) {
+    const from = tabId(), free = await seatFor(id, o);
+    let got = null; if (free && tabId() === from) try { got = await textFor(id, o); } catch (e) {}
+    if (got && tabId() === from) return { free: free, got: got };
+    if (o.landing) _noSeat = id;
+    if (free) free();
+    return null;
+  }
+  async function seatFor(id, o) {
+    const free = await takeSeat(id, 300);
+    if (free || o.landing || !FM.ask) return free;
+    if (o.asking) o.asking();
+    if (!o.use && !(await closedCard(saidName(id) + ' is open in another FreeMotion window or tab. Use it here saves it there first, then opens it here.'))) return null;
+    const got = await askForSeat(id);
+    if (typeof got === 'function') return got;
+    await FM.ask({ title: 'Still open in the other window', message: got, ok: 'Home', single: true, plain: true });   // Home is behind it
+    return null;
+  }
+  function closedCard(message) { return FM.ask({ title: 'Open in another window', message: message, ok: 'Use it here', cancel: 'Home' }).then(v => !!v); }
+  /* Use it here. The other window saves and lets go, or says why not. One that does not answer in a second is frozen: the mark first, then the seat by force. */
+  async function askForSeat(id) {
+    let heard = null;
+    const hear = e => { const m = e.data || {}; if (m.to === ME && m.id === id) heard = m.why || heard || ''; };
+    const left = () => { if (_seatLine) _seatLine.postMessage({ gaveUp: id, from: ME }); };   // this window closes while it waits: nobody is coming for it (second review of #1233, 6)
+    window.addEventListener('pagehide', left);
+    if (_seatLine) { _seatLine.addEventListener('message', hear); _seatLine.postMessage({ ask: id, from: ME }); }
+    try {
+      for (let i = 0; i < 80; i++) {   // counted, not timed: this window may be put away meanwhile too
+        const free = await takeSeat(id, 100);
+        if (free || heard) return free || heard;
+        if (heard === null && i >= 9) { try { localStorage.setItem(SEAT + id, newId('s')); } catch (e) {} return (await takeSeat(id, 0, true)) || 'Try again in a moment.'; }
+      }
+      if (_seatLine) _seatLine.postMessage({ gaveUp: id, from: ME });   // …and says so: the window saving for it keeps the project then, as nobody is coming for it
+      return 'It is still being saved there. Try again in a moment.';
+    } finally { window.removeEventListener('pagehide', left); if (_seatLine) _seatLine.removeEventListener('message', hear); }
+  }
+  async function seatAsked(m) {
+    if (m.gaveUp) { if ((_seats.get(m.gaveUp) || {}).free) _gaveUp.add(m.from + ' ' + m.gaveUp); return; }
+    const id = m.ask, say = why => _seatLine.postMessage({ to: m.from, id: id, why: why }), who = m.from + ' ' + id;
+    if (!id || !(_seats.get(id) || {}).free) return;   // not here
+    _gaveUp.delete(who);   // asked again
+    say('');
+    let why = '';
+    for (let i = 0; i < 3 && id === tabId(); i++) {   // again when he did something while it was saving
+      FM.storage.flushSync(); await FM.storage.save(); await spareSettled();
+      if (id !== tabId()) return;
+      if (_gaveUp.delete(who)) return;   // the window that asked has stopped waiting: the project stays here, where he is working
+      const idle = FM._swReloadWhenIdle, busy = FM.collab && FM.collab.active ? 'a live session is on' : idle && idle.busy ? idle.busy() : '';
+      if (!busy && !onScreenOnly() && !unlandedFiles().length) { await standDown(id, false); return; }
+      why = busy ? 'That window is busy: ' + busy + '. It stays open there until that is done.'
+        : 'What was changed there last is not saved anywhere yet, so it stays open there. In that window, delete a project you no longer need, or save a project file.';
+    }
+    if (why) say(why);
+  }
+  function onScreenOnly() { return differs(_docAt === lastRev || !_kept ? lastDoc : _kept.text); }   // is anything on this screen in neither store? Asked of what this window put there, whatever another did since
+  /* Another window has taken the project, this one did not answer: nothing more is written from here. */
+  function robbed(id) { if (id !== tabId()) return; _stale = true; _writeFail = 'stale'; setTimeout(() => standDown(id, true), 0); }
+  /* This window closes the project: it was asked to, and everything is in a store, or the project has been taken. He is on Home then, as after any project that is closed, with
+     the same card over it: never in the empty editor, which reads as if the project were gone. Use it here opens it again, from the stores, like any other. */
+  async function standDown(id, taken) {
+    if (id !== tabId() || (taken && !_stale)) return;
+    const name = saidName(id), only = taken && onScreenOnly(), home = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
+    if (!taken) FM.projects.touchCurrent(true);   // its card on Home gets its picture, as on leaving any project
+    boundId = null; clearTimeout(saveTimer); clearTimeout(_spareTimer); _writeFail = null; saveAlarm();
+    if (!taken && _spared) { await spareSettled(); await spareLeft(id, lastRev, _lost); }   // everything is in a store: its copy no longer says a change may be missing
+    if (only && FM.ask && (await FM.ask({ title: name + ' is open in another window now', message: 'Your last changes here are only on this screen. Saving them now would write over what was done there, so keep them as a file.', ok: 'Save a project file', cancel: 'Leave them' }))) {
+      try { await FM.storage.exportProjectFile(null); } catch (e) {}
+    }
+    if (tabId()) return;
+    await FM.projects.open(null, { confirmed: true, stood: true });
+    landOnHome();
+    if (home || !FM.ask || !(await closedCard(name + ' is open in another FreeMotion window now.' + (only ? '' : ' Everything you did here is saved.'))) || tabId()) return;
+    if ((await FM.projects.open(id, { use: true })) && FM.home) FM.home.close({ push: true });
   }
 
   function openDB() {
@@ -534,7 +951,7 @@ window.FM = window.FM || {};
       ? 'Repaired this project: “' + fixed[0] + '” was parented in a loop'
       : 'Repaired this project: ' + fixed.length + ' layers were parented in a loop';
     sayOnceSeen(msg, 7000, whenLoading);
-    try { console.warn('FreeMotion: broke a circular parent link on ' + fixed.join(', ') + ' — this project could not have opened otherwise.'); } catch (e) {}
+    try { console.warn('FreeMotion: broke a circular parent link on ' + fixed.join(', ') + '. This project could not have opened otherwise.'); } catch (e) {}
     return fixed;
   }
   /* A notice raised while a project LOADS. On a cold launch the splash covers the screen for ~3s and would eat
@@ -1063,7 +1480,7 @@ window.FM = window.FM || {};
          Only a clip nothing has stored yet (one imported in this tab) is still written: see saveUnseenMedia. */
       if (_writeFail === 'stale') { await saveUnseenMedia(jobs); return; }
       try { notePending(jobs); } catch (e) {}
-      const warnedBefore = _quotaWarned;
+      const warnedBefore = _quotaWarned, pid = tabId(), mark = _seat && _seat.mark;
       /* queue 748 (hunt MEDIUM #31): `warnedBefore` can only see a flag raised THIS tick, and the index write's result was
          thrown away — so with the index failing every tick, the flag was raised on tick 1, reset on tick 2 (raised before, not
          re-raised), and re-toasted on tick 3: "Storage full" every other tick, for ever. The index write reports now. */
@@ -1115,6 +1532,7 @@ window.FM = window.FM || {};
         savesMoved();   // 1187 (bounded wait): the store answered (see settleOrStall)
         const landed = [];   // queue 690 (hunt 5): each file now on disk at the revision it was saved for
         for (const job of jobs) {
+          if (pid && markOf(pid) !== mark) break;   // #1233: another window has the project now, and these files may be older than its own
           if (!fullCheck && _stored.get(job.id) === job.rev && _verified.get(job.id) === job.rev) { landed.push({ id: job.id, rev: job.rev }); continue; }   // #860 hunt #8: read on disk at this revision, nothing written since
           {
             /* ═══ A REPLACED FILE MUST OVERWRITE THE OLD BLOB (queue 668) ═══════════════════════
@@ -1178,6 +1596,16 @@ window.FM = window.FM || {};
        A flag read and no write, so Home can ask it on every card tap for free. */
     lastWriteRefused() { return _writeFail === 'refused'; },
     unsavedOnScreen: unsavedOnScreen,   // queue 690: see the function
+    spareDocs: spareDocs,   // #1233: for a live session, which asks what the other projects here hold
+    sayLost: sayLost,
+    wanted() { const id = _wanted; _wanted = null; return id; },   // #1233: the project this start did not open, because another window has it or it has to be asked about (js/app.js)
+    /* …and suite seams: the copy of a project, one put there as by another window, the end of the queue, and a big store that refuses as a full phone's does */
+    _spare: {
+      read: spareGet, put(id, rec) { return spareTx('readwrite', st => { if (rec) st.put(rec, id); else st.delete(id); }); }, settled: spareSettled,
+      refuse(on) { _spareRefuse = !!on; }, notes: spareNotes, setNotes: spareNotesPut, hasIt: hasIt, state() { return { fails: _spareFails, why: _writeFail, seats: Array.from(_seats.keys()) }; },
+      wait(ms) { const was = SPARE_WAIT; if (ms) SPARE_WAIT = ms; return was; },
+      asNew() { _bound = false; },   // the next load() is a start
+    },
     /* 1187: see the function — [{ id, rev, name }] of the clips whose file the disk does not have */
     unlandedFiles: unlandedFiles,
 
@@ -1231,21 +1659,40 @@ window.FM = window.FM || {};
 
     // autosave is invoked ONLY by real-edit paths (history commit/undo/redo, template/element
     // inserts) — the single choke point that marks the project genuinely modified.
-    autosave() { _dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => FM.storage.save(), 600); },
-    markDirty() { _dirty = true; },   // for edit-paths that call save() directly (import)
+    autosave(opened) { _dirty = true; if (!opened) spareDoubt(); clearTimeout(saveTimer); saveTimer = setTimeout(() => FM.storage.save(), 600); },   // #1233: spareDoubt goes before the change's copy. `opened`: from history.reset(), where nothing has changed
+    markDirty() { _dirty = true; spareDoubt(); },   // for edit-paths that call save() directly (import)
     clearDirty() { _dirty = false; }, // for history.reset(): opening/loading a project is not an edit
 
-    async load() {
+    async load(id, c) {   // which one, with what claim() has ready for it: open() says. At a start: the one this window had before its page was loaded again, else the one opened last
       if (FM.projects) FM.projects.migrate();   // legacy single-project fm.scene → indexed project (one-time)
-      boundId = curId(); _bound = true;         // pin every future save in this tab to the project being loaded — or to none (queue 936)
+      /* #1233: the project's seat first, then its newest text. open() comes with both. A start opens nothing that another window has, or that needs a question first. */
+      const start = !_bound, again = start && !c && window.FM_FIRST_LOAD === false, had = _seat, left = _spared ? { id: boundId, rev: lastRev, lost: _lost } : {};
+      let going = id === undefined ? curId() : id, free = null, got = null;
+      if (again) { let own = null; try { own = sessionStorage.getItem('fm.open'); } catch (e) {} if (own && cardOf(own)) going = own; }
+      if (c) { free = c.free; got = c.got; c.free = null; }
+      else {
+        boundId = null; _bound = true;          // what is on the screen meanwhile is no project: nothing of it may be saved
+        if (going) free = await takeSeat(going, again ? 1000 : 300);   // after a reload the page that was here may still be letting go
+        if (free) try { got = await newest(going); } catch (e) {}
+        if (going && (!got || got.parted)) { if (free) free(); free = null; if (start) _wanted = going; going = null; }
+      }
+      if (had) spareSettled().then(() => left.id !== going && spareLeft(left.id, left.rev, left.lost)).then(had);   // the outgoing project's seat goes when its last copy is in, and its copy says so first
+      _seat = free;
+      try { if (going) sessionStorage.setItem('fm.open', going); else if (!start) sessionStorage.removeItem('fm.open'); } catch (e) {}
+      boundId = going; _bound = true;           // pin every future save in this tab to the project being loaded — or to none (queue 936)
       adoptRev(0);                              // a project with no doc yet must not inherit the previous one's rev (#306)
       if (FM.fonts) FM.fonts.rehydrateAll();     // register imported custom fonts (idempotent; re-renders when ready)
       if (!boundId) return false;                // queue 936: no project open — a fresh start, or the last one deleted
       const raw = diskRaw();      // the text as well as the doc: writeScene compares against it (queue 690, hunt 5)
-      if (unreadableProject(boundId, raw, false)) { boundId = null; return false; }   // nothing is open yet: the toast does not claim one is kept
-      let scene = null; try { scene = raw ? JSON.parse(raw) : null; } catch (e) { scene = null; }
-      if (!scene || !scene.project) return false;   // accept a 0-layer project so canvas settings (name/size/fps/bg) survive a reload
-      adoptRev(scene.rev, raw);   // this tab is now level with what is on disk (#306)
+      const spare = got && got.rec && revOf(raw) === got.at ? got.rec : null, text = spare ? spare.text : raw;   // #1233
+      if (!spare && unreadableProject(boundId, raw, false)) { boundId = _seat = null; if (free) free(); return false; }   // nothing is open yet: the toast does not claim one is kept
+      const scene = docOf(text); if (!scene) return false;   // accept a 0-layer project so canvas settings (name/size/fps/bg) survive a reload
+      adoptRev(spare ? revOf(raw) : scene.rev, raw);   // this tab is now level with what is on disk (#306)
+      if (spare) { lastRev = spare.rev; _kept = spare; }   // #1233: …and its spare copy is ahead of that. The next save tries the small store again
+      if (got && got.lost) _lost = { id: boundId, some: !!spare };
+      else if (spare && got.maybe) _lost = { id: boundId, some: true, maybe: spare.rev };   // kept unnoted: it may lack the last change
+      _spared = !!(spare || _lost); if (got && got.older) _older = '';
+      if (free && free.lost()) robbed(boundId);   // taken by force since open() had it
       /* RE-CLAMP ON EVERY OPEN (queue 470). This is the door EVERY project comes through, every time, and
          until now it trusted whatever was in storage — the note just below says as much about layers.
          Dimensions are different from layers in one decisive way: a bad one is not a wrong picture, it is
@@ -1304,6 +1751,7 @@ window.FM = window.FM || {};
         const libKeys = new Set(FM.mediaLib && FM.mediaLib.keys ? FM.mediaLib.keys() : []);   // same keep-set as remove()/pruneOrphans
         for (const l of realLayers(doc)) { if (l.id && !libKeys.has(l.id)) await idbDel(db, l.id); }   // #1106
         db.close();
+        await spareForget(tabId());   // #1233
         localStorage.removeItem(curKey());
         if (FM.projects) FM.projects.touchCurrent();
       } catch (e) {}
@@ -2502,7 +2950,7 @@ window.FM = window.FM || {};
    * ⚠️ The key prefix is enforced here, not trusted. Anything outside `collab:` would be a media
    * record, and a collab module writing one would be invisible to every rule that owns them. */
   function collabKey(k) {
-    if (typeof k !== 'string' || k.indexOf('collab:') !== 0) throw new Error('collab storage keys must start with "collab:" — got ' + k);
+    if (typeof k !== 'string' || k.indexOf('collab:') !== 0) throw new Error('collab storage keys must start with "collab:", got ' + k);
     return k;
   }
   FM.storage.collabPut = async function (key, val) {
@@ -2704,7 +3152,7 @@ window.FM = window.FM || {};
       await FM.storage.exportFile();
       return true;
     }
-    const doc = readJSON('fm.proj.' + projectId, null);
+    const doc = await docNow(projectId);   // #1233
     if (!doc || !doc.project) return false;
     const scene = JSON.parse(JSON.stringify(doc));
     clampProjectDims(scene.project);
@@ -2871,9 +3319,14 @@ window.FM = window.FM || {};
     };
   };
 
+  /* The projects a backup could not take (#1233: they were in the file's own list, and nothing said so), or ''. */
+  FM.storage._backupLeftOut = function (o) {
+    const left = (o && o.notIncluded && o.notIncluded.projects) || [];
+    return left.length ? left.length + (left.length === 1 ? ' project is' : ' projects are') + ' not in this backup: ' + left.slice(0, 3).map(n => '“' + n + '”').join(', ') + (left.length > 3 ? ' and more' : '') + '.' : '';
+  };
   FM.storage.backupAll = async function (onProgress) {
     const obj = await FM.storage.buildBackup(onProgress);
-    if (!obj.count) return { ok: false, reason: 'There are no projects to back up yet.', report: obj };
+    if (!obj.count) return { ok: false, reason: FM.storage._backupLeftOut(obj) || 'There are no projects to back up yet.', report: obj };
     let blob;
     try { blob = new Blob([JSON.stringify(obj, FM.jsonReplacer)], { type: 'application/json' }); }
     catch (e) {
@@ -3496,7 +3949,39 @@ window.FM = window.FM || {};
     }
     const un = unlandedFiles();
     if (un.length) return askLeave(unlandedWhy(un, how));
-    if (!S.flushSync() && S.unsavedOnScreen()) return askLeave(how);
+    if (!S.flushSync() && (await onlyHere(how))) return askLeave(how);
+    return true;
+  }
+
+  /* #1233: what open() works with: the newest text. When the copy is, or may be, the newest and cannot be read just now: the older one, when he says so. Null: he stays where he is.
+     On a landing nothing is asked. */
+  async function textFor(id, o) {
+    let got = null; try { got = await newest(id); } catch (e) {}
+    if (got && !got.parted) return got;
+    if (o.landing) return null;
+    if (o.asking) o.asking();
+    if (got) return (await keepBoth(id, got.parted)) ? got : null;
+    if (!docOf(storedText(id)) || !FM.ask) { if (FM.toast) FM.toast('The newest copy of ' + saidName(id) + ' could not be read just now. Try again in a moment.', 6000); return null; }
+    return (await FM.ask({
+      title: 'The newest copy of ' + saidName(id) + ' could not be read',
+      message: 'Close FreeMotion, open it again and try once more. An older copy can be opened instead, but what you change in it then replaces the newer one.',
+      ok: 'Open the older copy', cancel: 'Not now', danger: true,
+    })) ? { text: storedText(id), at: revOf(storedText(id)), rec: null, older: true } : null;
+  }
+  /* A name for a project that is not open here: into its newest text, wherever that is or fits. rename() does the card after it. False: not done, and said. */
+  async function renameClosed(id, name) {
+    const not = why => { if (FM.toast) FM.toast(why, 6000); return false; };
+    let got = null; try { got = await newest(id); } catch (e) {}
+    if (!got || got.parted || got.lost) return not('Open ' + saidName(id) + ' first, then it can have a new name.');   // there is something to ask or to tell about it, and a save would hide that
+    const doc = docOf(got.text), rev = Math.max(got.at, got.rec ? got.rec.rev : 0) + 1;
+    if (!doc) return true;   // nothing to write it into: the card alone
+    doc.project.name = name;
+    const str = JSON.stringify(Object.assign({ rev: rev }, doc, { rev: rev }), FM.jsonReplacer);
+    try { localStorage.setItem('fm.proj.' + id, str); } catch (e) {}
+    if (revOf(storedText(id)) === rev) { if (got.rec) { spareNote(id, 0); spareJob(id, { knew: got.rec }); } return true; }
+    try { await spareTx('readwrite', st => { st.put(Object.assign({ rev: rev, base: got.at, by: ME, at: Date.now(), text: str }, got.rec && got.rec.unnoted ? { unnoted: got.rec.unnoted } : null), id); }); }   // what it may lack, it may lack still
+    catch (e) { return not('Storage is full, so ' + saidName(id) + ' could not have a new name. Delete a project you no longer need, then try again.'); }
+    spareNote(id, rev);
     return true;
   }
 
@@ -3506,7 +3991,7 @@ window.FM = window.FM || {};
        True = go ahead. For callers that must ask BEFORE they start moving things — Home's card tap asks here,
        ahead of the push, rather than half-way through it — and then pass { confirmed: true } to open(). */
     async confirmLeave(how) {
-      if (!FM.storage.flushSync() && FM.storage.unsavedOnScreen()) return askLeave(how);
+      if (!FM.storage.flushSync() && (await onlyHere(how))) return askLeave(how);   // #1233: nothing to ask when the spare copy has it
       return landOrAsk(how);   // 1187: the document is safe — and so is every clip's file, or he is asked
     },
     // Thumbnail for a card — IDB first, then the legacy inline thumb (pre-migration entries). Async.
@@ -3542,7 +4027,7 @@ window.FM = window.FM || {};
     currentId() { return curId(); },
     /* #1004 + #1005: a stored project that is there but cannot be read. Home's Delete… asks about one in its own words and
        offers Save a copy first (home.js deleteUnreadable). A project with no doc at all is not unreadable, it is gone. */
-    isUnreadable(id) { return !!id && unreadableDoc(id); },
+    isUnreadable(id) { return !!id && unreadableDoc(id) && !(spareNotes() || {})[id]; },   // #1233: nor is one that opens from its spare copy
     // One-time: fold the legacy single fm.scene autosave into the project index.
     migrate() {
       let id = curId();
@@ -3625,10 +4110,12 @@ window.FM = window.FM || {};
     // Switch the editor to another project (stash current first).
     // Resolves FALSE on a refused switch (including an unreadable target) — the outgoing scene stays intact.
     // `opts.confirmed`: the caller has already asked (confirmLeave), or what is being left is being thrown away.
-    async open(id, opts) {
+    open(id, opts) { return id ? inLine(id, () => this._open(id, opts)) : this._open(id, opts); },
+    async _open(id, opts) {
       /* THIS tab's project, not the shared pointer (queue 936 review): a tab with nothing open that is asked for the project
          another tab made current must really load it, and open(null) with nothing open must not clear another tab's pointer. */
-      if (id === tabId() && (id === null || id === curId())) return true;
+      if (id === tabId() && !(opts && opts.stood) && (id === null || id === curId())) return true;   // #1233: `opts.stood`: this window has let go of its project (standDown), and what is on the screen goes now
+      if (id && id === tabId() && _spared && !_stale) { try { localStorage.setItem(CUR_KEY, id); } catch (e) {} return true; }   // #1233: the screen has its newest text, the small store has not
       /* …and a project that is no longer on this device is refused BEFORE anything is torn down. load()'s migrate() drops a
          pointer at nothing now instead of minting over it, so opening a vanished card (deleted in another tab) would otherwise
          land in the editor with no project at all, where every save "succeeds" by writing nothing. */
@@ -3636,9 +4123,18 @@ window.FM = window.FM || {};
         let doc = null; try { doc = localStorage.getItem('fm.proj.' + id); } catch (e) {}
         if (!doc) { if (FM.toast) FM.toast('That project is no longer on this device', 3200); if (FM.home && FM.home.refresh) FM.home.refresh(); return false; }
       }
+      /* #1233: its seat and its newest text, before anything here is touched. None: another window has it, or he was asked and stays. (The body below keeps its indent, and its
+         lines their history. The seat goes back unless load() has taken it.) */
+      _noSeat = null;
+      const own = !id || id === tabId(), c = own ? null : await claim(id, opts || {});
+      if (!own && !c) return false;
+      try {
+      if (!own && !this.list().some(p => p.id === id) && !storedText(id)) {   // #1233: …or one deleted while it waited for its seat (Use it here, after the other window deleted it)
+        if (FM.toast) FM.toast('That project is no longer on this device', 3200); if (FM.home && FM.home.refresh) FM.home.refresh(); return false;
+      }
       /* `opts.landing`: the caller is leaving a project that is going (a delete, a workspace being put away), so a refusal
          here must not tell him his open project was kept (#1004 review N2). */
-      if (id) {
+      if (id && !(c && c.got.rec)) {
         try { if (unreadableProject(id, localStorage.getItem('fm.proj.' + id), !!tabId() && !(opts && opts.landing))) return false; }
         catch (e) { if (FM.toast) FM.toast('That project could not be read', 3200); return false; }
       }
@@ -3657,12 +4153,13 @@ window.FM = window.FM || {};
       const flushed = FM.storage.flushSync();
       if (!(opts && opts.confirmed)) {
         const from = tabId();
-        if (!flushed && FM.storage.unsavedOnScreen()) { if (!(await askLeave())) return false; }
+        if (!flushed && (await onlyHere())) { if (!(await askLeave())) return false; }
         else if (!(await landOrAsk())) return false;
         /* (review F3) that wait can be seconds long and silent, so another door (a draft committed on the way Home, a collab
            join) may have opened a project meanwhile: this switch is then stale, and must not tear that one down. */
         if (tabId() !== from) return false;
       }
+      if (unsavedOnScreen()) letGo(tabId());   // #1233: he leaves it all the same, or it is being deleted
       this.touchCurrent(true);   // queue 915: a no-op picture while its media are released (makeThumb)
       /* ⚠️ THE SESSION STANDS DOWN HERE, NOT AT history.reset() BELOW (queue 921, spec §12.1 `paused`).
          Everything from the next line to `load()` finishing is a document that belongs to NEITHER
@@ -3682,7 +4179,7 @@ window.FM = window.FM || {};
       _released.clear();   // a different scene from here on — the ids above no longer describe it
       /* queue 936: `open(null)` closes to NO project — the last one deleted, or a draft committed with nothing to go
          back to. Same teardown as a switch; load() then reads nothing and the scene below is a blank that is never saved. */
-      try { if (id) localStorage.setItem(CUR_KEY, id); else localStorage.removeItem(CUR_KEY); } catch (e) {}
+      try { if (id) localStorage.setItem(CUR_KEY, id); else if (!(opts && opts.stood)) localStorage.removeItem(CUR_KEY); } catch (e) {}
       // Motion Blur (Footage) keeps a per-layer canvas of the previous frame. Those belong to the
       // OUTGOING project's layer ids and nothing else ever clears them (only the exporter did), so
       // the store grew for the whole session and a re-used id could inherit a stranger's frame.
@@ -3692,13 +4189,17 @@ window.FM = window.FM || {};
       if (FM._resetPlayQuality) FM._resetPlayQuality();   // queue 690: the playback quality learned on the outgoing project is not evidence about this one
       if (FM.viewport) FM.viewport.reset();   // fresh project → fresh view (preview pan/zoom is never saved)
       FM.scene.selectedId = null; FM.scene.selectedIds = []; FM.scene.layers = []; FM.time = 0;
-      const ok = await FM.storage.load();
+      let ok = false;
+      try { ok = await FM.storage.load(id || null, c); }   // #1233: by name, the pointer above may not have fitted
+      finally { if (_older === '') _older = workHere(); }   // …and the older text as it opened, before he has changed anything
       if (!ok) { FM.scene.project = Object.assign(FM.newScene().project, { name: (this.list().find(p => p.id === id) || {}).name || 'Untitled' }); if (FM.refreshAll) FM.refreshAll(); }
       if (FM.selectLayer) FM.selectLayer(null);
       if (FM.history) FM.history.reset();
       if (FM.warnOversizeProject) FM.warnOversizeProject();
       if (FM.libEditSync) { try { FM.libEditSync(); } catch (e) {} }   // #948 fix 3: a switch from inside the editor re-reads what it is editing
+      sayLost();   // #1233
       return true;
+      } finally { if (c && c.free) c.free(); }
     },
     /* Resolves the new id, or FALSE when the open project could not be saved and he chose to stay (queue 690):
        asked BEFORE anything is written, so Stay leaves no half-made project behind. */
@@ -3708,7 +4209,7 @@ window.FM = window.FM || {};
       const flushed = FM.storage.flushSync();
       if (!opts.confirmed) {
         const from = tabId();
-        if (!flushed && FM.storage.unsavedOnScreen()) { if (!(await askLeave())) return false; }
+        if (!flushed && (await onlyHere())) { if (!(await askLeave())) return false; }
         else if (!(await landOrAsk())) return false;
         if (tabId() !== from) return false;   // (review F3) as in open(): another door opened a project during the wait
       }
@@ -3785,8 +4286,7 @@ window.FM = window.FM || {};
       _dupWhy = null;
       /* bughunt8 #2b: "the OPEN project" is THIS tab's (tabId), not the shared fm.currentProject a second tab moves: with another tab
          on a project of its own, Duplicate here skipped the flush and the copy missed the last 600 ms of edits. */
-      if (id === tabId() && FM.storage && FM.storage.flushSync) FM.storage.flushSync();   // duplicating the OPEN project must copy the last 600ms of edits, not the stale doc
-      const doc = readJSON('fm.proj.' + id, null); if (!doc) return false;
+      const doc = await docNow(id); if (!doc) return false;   // duplicating the OPEN project must copy the last 600ms of edits, not the stale doc (docNow flushes first)
       /* THE BODY IS duplicateFrom (queue 921 S0). Behaviour-identical: `duplicate` still reads the doc off
          disk and still answers true/false; everything below the read happens there. Split because collab
          has two callers that must make the same kind of copy out of a document that is NOT on disk under
@@ -3953,7 +4453,8 @@ window.FM = window.FM || {};
      * projects where he had one working one — this is the path that runs when the owner stops sharing,
      * i.e. when he is NOT looking at the screen.
      * The linked copy is removed only AFTER the new one is whole. Returns the new pid, or null. */
-    async detachLinked(gpid) {
+    async detachLinked(gpid) { return (await whileFree(gpid, 'changed', () => this._detach(gpid))) || null; },   // #1233: not while another window has it open
+    async _detach(gpid) {
       /* ⚠️ THE SAME FIRST LINE `duplicate()` CARRIES, AND FOR THE SAME REASON (queue 921): this copies
          the doc ON DISK and then DELETES the project that still held the newer content in memory, so
          without the flush everything edited since the last 600 ms autosave is gone — silently, and
@@ -3961,8 +4462,7 @@ window.FM = window.FM || {};
          restarts that timer, so during continuous work the doc stays stale indefinitely, and "the
          owner stopped sharing" arrives when he is not looking at the screen. Inside the function
          rather than at the call sites, for the reason `createLinked`'s own note gives. */
-      if (gpid === tabId() && FM.storage && FM.storage.flushSync) FM.storage.flushSync();   // bughunt8 #2b: the copy THIS tab has open, not the shared pointer
-      const doc = readJSON('fm.proj.' + gpid, null);
+      const doc = await docNow(gpid);   // docNow flushes the copy THIS tab has open (bughunt8 #2b: not the shared pointer)
       if (!doc) return null;
       const src = this.list().find(p => p.id === gpid) || {};
       const nid = await this.duplicateFrom(doc, { name: src.name || (doc.project && doc.project.name) || 'Shared project', srcIds: [gpid] });
@@ -3981,33 +4481,23 @@ window.FM = window.FM || {};
       if (wasOpen && tabId() !== nid) await this.open(nid);
       return nid;
     },
-    rename(id, name) {
-      const idx = this.list(); const e = idx.find(p => p.id === id); if (!e) return;
-      name = cardName(name, e.name || 'Untitled');
+    /* #1233: the project open here takes its name at once. Any other: while no other window has it open, and its text before its card (renameClosed). False: not done, and said. */
+    async rename(id, name) {
+      const was = cardOf(id); if (!was) return false;
+      name = cardName(name, was.name || 'Untitled');
+      const here = () => id === tabId() && !_stale;   // with an older copy on this screen, the newest text gets the name, as for a project that is closed
+      if (!here() && !(await inLine(id, () => here() || whileFree(id, 'renamed', () => renameClosed(id, name))))) return false;
+      const idx = this.list(); const e = idx.find(p => p.id === id); if (!e) return false;
       e.name = name; e.modified = Date.now(); this.saveIndex(idx);   // renaming is a real change → bumps list order
-      const doc = readJSON('fm.proj.' + id, null);
-      if (doc && doc.project) {
-        /* ⚠️ A RENAME IS A DOC WRITE LIKE ANY OTHER, SO IT TAKES A NEW REV (queue 690 hunt-5 review). It rewrote the doc in
-           place at the OLD rev — harmless while every save bumped the rev anyway, because this tab's next flush published
-           the name at rev+1 and the #306 guard stopped a second window writing over it. Since hunt 5 a flush that would
-           write the same bytes writes nothing, so that bump never came: a second window on the same project (opened only
-           to look) then wrote the OLD name back at rev+1, and this window — the one he is working in — went stale.
-           So the rename is written at rev+1, rev first as diskRev's regex needs, and a window that was level with the
-           disk adopts it; any other window sees the disk ahead with different work and stands down, as it should. */
-        const old = +doc.rev || 0, nr = old + 1;
-        doc.project.name = name;
-        const str = JSON.stringify(Object.assign({ rev: nr }, doc, { rev: nr }), FM.jsonReplacer);
-        let wrote = false;
-        try { localStorage.setItem('fm.proj.' + id, str); wrote = true; } catch (e) { warnQuota(e); }
-        if (wrote && id === tabId() && !_stale && lastRev === old) { lastRev = nr; lastDoc = str; }
-      }
       /* THIS tab's open project (queue 936 review's rule), not the shared pointer another window can move — and
          queue 690 (hunt 5): into its undo history as well, or the next Undo inside puts the old name back. */
       if (id === tabId()) {
         FM.scene.project.name = name;
         if (FM.history && FM.history.renameProject) FM.history.renameProject(name);
         if (FM.refreshAll) FM.refreshAll();
+        FM.storage.save();   // …and into its document now, like any other change: at a new number (queue 690 hunt-5 review), and in a full store into the spare copy (#1233)
       }
+      return true;
     },
     /* ═══ DISCARD A DRAFT WITHOUT EVER MINTING A PROJECT (queue 505).
        `remove()` below deliberately opens another project — or CREATES an "Untitled" — when you delete
@@ -4019,15 +4509,19 @@ window.FM = window.FM || {};
       /* bughunt8 #2b: "current" is the draft THIS tab has open (tabId). Asked of the shared pointer, a draft open here was deleted
          (its doc and its clips) whenever another tab had opened something since, and one open only in another tab was refused. */
       if (!id || id === tabId()) return false;
-      const doc = readJSON('fm.proj.' + id, null);
+      return whileFree(id, 'deleted', () => this._discard(id));   // #1233: not while another window has it open
+    },
+    async _discard(id) {
+      const doc = readJSON('fm.proj.' + id, null), sp = await spareDocs(id, false, true);   // #1233: the clips only its spare copy lists go with it
       try {
         const db = await openDB();
         const libKeys = new Set(FM.mediaLib && FM.mediaLib.keys ? FM.mediaLib.keys() : []);
-        for (const l of realLayers(doc)) { if (l.id && !libKeys.has(l.id)) await idbDel(db, l.id); }   // #1106
+        for (const l of realLayers(doc).concat(realLayers(sp.own))) { if (l.id && !libKeys.has(l.id)) await idbDel(db, l.id); }   // #1106
         await delThumb(db, id);
         db.close();
       } catch (e) {}
       try { localStorage.removeItem('fm.proj.' + id); } catch (e) {}
+      await spareForget(id);   // #1233
       try { localStorage.removeItem('fm.unreadable.' + id); } catch (e) {}
       this.saveIndex(this.list().filter(p => p.id !== id));
       return true;
@@ -4072,8 +4566,10 @@ window.FM = window.FM || {};
       if (!target) landOnHome();
       return { ok: ok, why: ok ? '' : 'refused' };
     },
-    async remove(id) {
-      const doc = readJSON('fm.proj.' + id, null);
+    /* #1233: not while another window has it open: false, and said. `first`: what has to happen before it goes and only when it goes (Home ends the sharing of it) */
+    async remove(id, first) { return whileFree(id, 'deleted', () => { if (typeof first === 'function') first(); return this._remove(id); }); },
+    async _remove(id) {
+      const doc = readJSON('fm.proj.' + id, null), sp = await spareDocs(id, false, true);   // #1233: the spare copies: this project's own, whose clips go too, and the others', whose clips stay
       try {
         const db = await openDB();
         // Deleting a project deletes ITS media — except any blob the Media library is holding on
@@ -4090,7 +4586,8 @@ window.FM = window.FM || {};
          * Checkpoints count too: `collab:ckpt:*` is the save point a session can be rolled back to, so a
          * record it names is still reachable — and the ones belonging to THIS project are going below. */
         const elsewhere = new Set();
-        let known = true;   // #1049: with another project or a save point that cannot be read, what still points at these files is not known: they stay, and the start-up sweep takes them once it is
+        sp.docs.forEach(d => realLayers(d.doc).forEach(l => { if (l.id) elsewhere.add(l.id); }));
+        let known = sp.all;   // #1049: with another project or a save point that cannot be read, what still points at these files is not known: they stay, and the start-up sweep takes them once it is
         for (let i = 0; i < localStorage.length; i++) {
           const lk = localStorage.key(i);
           if (!lk || lk.indexOf('fm.proj.') !== 0 || lk.slice(8) === id) continue;
@@ -4106,7 +4603,7 @@ window.FM = window.FM || {};
           if (typeof k !== 'string' || k.indexOf('collab:ckpt:') !== 0 || k.indexOf(ckptPrefix) === 0) continue;
           try { ckptLayerIds(await idbGetChecked(db, k)).forEach(lid => elsewhere.add(lid)); } catch (e) { known = false; }
         }
-        if (known && doc && Array.isArray(doc.layers)) for (const l of doc.layers) { if (l && l.id && !libKeys.has(l.id) && !elsewhere.has(l.id)) await idbDel(db, l.id); }   // #1106: past a stray entry too, or the throw left every file behind
+        if (known) for (const l of realLayers(doc).concat(realLayers(sp.own))) { if (l.id && !libKeys.has(l.id) && !elsewhere.has(l.id)) await idbDel(db, l.id); }   // #1106: past a stray entry too, or the throw left every file behind
         // this project's own collab records go with it (spec §12.4): the checkpoints…
         for (const k of allKeys) { if (typeof k === 'string' && k.indexOf(ckptPrefix) === 0) await idbDel(db, k); }
         /* …and a guest's persisted base, which §12.4's own table collects on "copy detached or
@@ -4147,6 +4644,7 @@ window.FM = window.FM || {};
         // unindexed localStorage orphan that leaks quota forever — remove it (again) now. (#r2)
         try { localStorage.removeItem('fm.proj.' + id); localStorage.removeItem('fm.proj.default'); } catch (e) {}
       }
+      await spareForget(id);   // #1233: last, for the same reason
     },
     // Boot sweep: delete IDB media keys that belong to no project doc and no template/element pack.
     // Race-hardened: stands down entirely while a pack hydration/duplicate is writing media, and
@@ -4163,7 +4661,15 @@ window.FM = window.FM || {};
          * doc, so an unreadable doc says nothing about whether it is safe, and behind the gate up to 512 MB of stale
          * export scratch stayed on the device for as long as that doc did. */
         if (FM.exportResume && FM.exportResume.sweep) { try { await FM.exportResume.sweep(); } catch (e) {} }
-        const projIds = new Set();   // EVERY stored project doc — scanned from localStorage, not just the index (an unindexed doc's media must never be mass-deleted)
+        /* #1233: nothing is swept while another window has a project open, nor while what a spare copy may name is not known. Asked again before anything goes. */
+        const projIds = new Set();   // EVERY stored project doc — scanned from localStorage, not just the index (an unindexed doc's media must never be mass-deleted) — and every one with a spare copy (#1233)
+        const spareKeep = async tidy => {
+          const o = await elsewhere(), r = o && o.size ? { all: false } : await spareDocs(null, tidy);
+          if (r.all) r.docs.forEach(d => projIds.add(d.id));
+          return r.all ? new Set(r.docs.flatMap(d => realLayers(d.doc).map(l => l.id))) : null;
+        };
+        const spared = await spareKeep(true);
+        if (!spared) return;
         const collectKeep = () => {
           const keep = new Set();
           for (let i = 0; i < localStorage.length; i++) {
@@ -4229,17 +4735,19 @@ window.FM = window.FM || {};
           // project-card thumbnails are keyed 'thumb:<projectId>' — they were being treated as
           // orphans and wiped at EVERY boot; only a deleted project's thumb is really an orphan
           if (typeof k === 'string' && k.indexOf('thumb:') === 0) { if (projIds.has(k.slice(6))) continue; candidates.push(k); continue; }
-          if (!keep.has(k)) candidates.push(k);
+          if (!keep.has(k) && !spared.has(k)) candidates.push(k);
         }
         if (candidates.length) {
           if (FM._mediaBusy) { db.close(); return; }   // something started writing mid-scan
+          const spared2 = await spareKeep(false);       // …and the spare copies (#1233), before the two below: it is the one that waits
+          if (!spared2) { db.close(); return; }
           const keep2 = collectKeep();                  // fresh snapshot at delete time
           if (!keep2) { db.close(); indexUnreadable(); return; }
           const packs2 = packLists();                   // …and the three lists again, the same way (#1049)
           for (const k of candidates) {
             const pack = packOf(packs2, k);
             if (pack && packKept(pack, k)) continue;    // saved since the scan
-            if (keep2.has(k) || ckptKeep.has(k) || FM.media.get(k)) continue;   // referenced since the scan / by a collab save point (queue 921 S0) / live in memory
+            if (keep2.has(k) || spared2.has(k) || ckptKeep.has(k) || FM.media.get(k)) continue;   // referenced since the scan / by a collab save point (queue 921 S0) / live in memory
             await idbDel(db, k);
           }
         }
@@ -4270,8 +4778,7 @@ window.FM = window.FM || {};
     /* #1091: a watch-only copy is never packed — not into a template, an element or a backup (each caller already says
        when there is nothing to pack, and the backup names it as not included). */
     if (FM.collab && FM.collab.watchOnly && FM.collab.watchOnly(id)) return null;
-    if (id === tabId()) FM.storage.flushSync();     // the doc on disk must be what he just saw
-    const doc = readJSON('fm.proj.' + id, null); if (!doc) return null;
+    const doc = await docNow(id); if (!doc) return null;     // what he just saw: docNow flushes first (#1233: and reads the spare copy while that is the newest)
     /* ⚠️ AN EMPTY LAYER LIST IS NOT THE PACKER'S BUSINESS, and assuming it was broke template saving
        the moment these four routes were merged. An ELEMENT with no layers is meaningless, so
        `elements.*` refuses it. A TEMPLATE with no layers is a legitimate blank starting point — a size,
@@ -4312,15 +4819,15 @@ window.FM = window.FM || {};
          Only the two numbers travel — not the project, which is exactly what an element is not. */
       pack.canvas = elementCanvasOf(doc.project);
     }
+    let db = null;
     try {
-      const db = await openDB();
+      db = await openDB();
       for (const l of pack.layers) {
         const mem = (id === tabId()) ? FM.media.get(l.id) : null;   // bughunt8 #2: this tab's clips are the ones in memory
         if (mem && mem.file) pack.media[l.id] = { file: mem.file, kind: mem.kind };
-        else { const rec = await idbGetMedia(db, l.id); if (rec && rec.file) pack.media[l.id] = { file: rec.file, kind: rec.kind }; }   // queue 915 phase A: a pack (template, element, backup) carries the FILE, never a pointer into this device's store
+        else { const rec = await idbGetMedia(db, l.id, idbGetChecked); if (rec && rec.file) pack.media[l.id] = { file: rec.file, kind: rec.kind }; }   // queue 915 phase A: a pack (template, element, backup) carries the FILE, never a pointer into this device's store
       }
-      db.close();
-    } catch (e) { return null; }
+    } catch (e) { return null; } finally { if (db) { try { db.close(); } catch (e) {} } }   // #1233: a read that failed is no pack: a template, an element or a backup without that clip would say nothing of it
     return { pack: pack, srcId: id };
   }
   FM._packFromProject = packFromProject;   // seam: the suite drives the real packer, not a copy
@@ -4374,7 +4881,7 @@ window.FM = window.FM || {};
      other reason (he chose to stay, queue 690) is left exactly as it was. Resolves true when the caller lands on Home. */
   async function switchAwayTo(back) {
     if (back && (await FM.projects.open(back, { landing: true })) === false) {
-      if (!unreadableDoc(back)) return false;
+      if (!unreadableDoc(back) && _noSeat !== back) return false;   // #1233: nor one that another window has open
       back = null;
     }
     if (!back) await FM.projects.open(null, { confirmed: true });   // queue 936: nowhere to land closes to nothing
@@ -4391,7 +4898,7 @@ window.FM = window.FM || {};
     if (!rec || rec.libNew !== kind || rec.ofElement || rec.ofTemplate || !(kind === 'element' ? rec.elementDraft : rec.templateDraft)) return null;
     const P = FM.scene && FM.scene.project;
     if (!P || P.ofElement || P.ofTemplate) return null;
-    if (FM.storage && FM.storage.flushSync && !FM.storage.flushSync()) return 'kept';
+    if (FM.storage && FM.storage.flushSync && !FM.storage.flushSync() && !FM.storage.lastWriteRefused()) return 'kept';   // #1233: refused for room, the pack below is what is on the screen (docNow)
     const name = (String(P.name || '').trim() || String(rec.name || '').trim() || (kind === 'element' ? 'Element' : 'Template')).slice(0, 120);
     const has = (FM.scene.layers || []).length > 0;
     if (has) {
@@ -4714,7 +5221,7 @@ window.FM = window.FM || {};
       /* THE FLUSH MUST LAND (review, 2 Sep). writeScene returns false on quota or a stale rev; the old code ignored
          it and went on to pack the doc ON DISK — which, after a failed write, is an older or empty version — and
          write that over the template, then discard the draft that held his real edits. Keep the draft instead. */
-      if (FM.storage && FM.storage.flushSync && !FM.storage.flushSync()) return false;
+      if (FM.storage && FM.storage.flushSync && !FM.storage.flushSync() && !FM.storage.lastWriteRefused()) return false;   // #1233: refused for room is no older version: the pack below is what is on the screen (docNow)
       if (!this.list().some(t => t.id === tid)) return false;
       /* AND AN EMPTY WORKSPACE NEVER REPLACES A TEMPLATE THAT HAS LAYERS. A blank template is legitimate, so
          updateFrom allows an empty pack; a workspace that is empty while the template is not is a stub (a crash
@@ -5025,7 +5532,7 @@ window.FM = window.FM || {};
          old code threw that away and went on to pack the doc ON DISK, which after a failed write is an
          OLDER version, wrote it over the element, and then discarded the draft holding his real edits.
          Keep the draft instead: it is the only copy left. */
-      if (FM.storage && FM.storage.flushSync && !FM.storage.flushSync()) return false;
+      if (FM.storage && FM.storage.flushSync && !FM.storage.flushSync() && !FM.storage.lastWriteRefused()) return false;   // #1233: refused for room is no older version: the pack below is what is on the screen (docNow)
       if (!this.list().some(e => e.id === eid)) return false;     // deleted mid-edit — keep the draft
       /* …AND AN EMPTY WORKSPACE NEVER REPLACES AN ELEMENT THAT HAS LAYERS (also from the twin). A blank
          element is legitimate, so updateFrom allows an empty pack; a workspace that is empty while the
@@ -5287,4 +5794,13 @@ window.FM = window.FM || {};
   // Flush the pending (debounced) save when the tab is hidden/closed so the last edit isn't lost.
   window.addEventListener('pagehide', () => { if (FM.scene) FM.storage.flushSync(); });
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && FM.scene) FM.storage.flushSync(); });
+  /* #1233: the spare copy cannot be written while a page is going, so a computer asks first when neither store has his last change (a phone's browser never does). Back on the
+     screen: is the copy still there? And a page that comes back out of the browser's own cache starts again: what it had open may be another window's by now. */
+  window.addEventListener('beforeunload', e => {
+    if (!FM.scene) return;
+    FM.storage.flushSync();   // always: his last change may be the first that does not fit
+    if (unsavedOnScreen()) { e.preventDefault(); e.returnValue = ''; }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lookAgain(); });
+  window.addEventListener('pageshow', e => { if (e.persisted && boundId && !onScreenOnly()) window.location.reload(); });
 })(window.FM);
