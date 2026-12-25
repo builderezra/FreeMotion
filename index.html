@@ -36,7 +36,7 @@
      holds this value, so a new release plays it once even in a session that already saw the last one (a resumed app, the
      update chip), and a reload of the same build stays silent. It sits in <head> because the splash script runs before the
      version label (.ver) is parsed. A test pins it equal to that label: a release bumps BOTH. -->
-<meta name="fm-build" content="v18.93">
+<meta name="fm-build" content="v18.94">
 <!-- THE EFFECT PICTURES' MANIFEST, UNDER ITS OWN KEY (#1253 clause 5): the first ten hex of fx-pics/manifest.json's sha256 written
      as a thirteen-digit number, the ?v= js/fx-thumbs.js fetches it under when an effects menu first opens (nothing fetches it from
      here), and the key sw.js checks its bytes against. A number, like a buster's, so the release tools' bump mask takes a re-stamp
@@ -142,7 +142,7 @@
     'use strict';
     var FM = window.FM = window.FM || {};
     var de = document.documentElement;
-    var FILES = { cutline: 'theme-cutline.css?v=84a4b6b93a', light: 'theme-light.css?v=8a3f50c461' };   /* each stamped with its own bytes by tools/look/build.py */
+    var FILES = { cutline: 'theme-cutline.css?v=c544742604', light: 'theme-light.css?v=c09c5c8b89' };   /* each stamped with its own bytes by tools/look/build.py */
     var BAR = { cutline: '#121110', light: '#fffcf6' };                              /* the browser's own bar (theme-color) under each look */
     function wanted() {
       var q = /[?&]ui=(cutline|light|now)(?![\w-])/.exec(window.location.search || '');
@@ -2216,7 +2216,7 @@
            where every app puts back, at the size of a real control rather than an icon, and the
            accessible name lives on aria-label so nothing is lost by dropping the text node. -->
       <button id="btn-back" class="icon-btn tb-back" title="Back to projects" aria-label="Back to projects"><svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-7.5 7.5 7.5 7.5"/></svg></button>
-      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" id="ver" title="Tap to force-update to the very latest build">v18.93</span></div>
+      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" id="ver" title="Tap to force-update to the very latest build">v18.94</span></div>
       <div class="top-actions">
         <!-- Undo/Redo moved to the centred transport row ([the reference app] keeps them by the play button, not the top bar). -->
         <!-- Generate + Import (and Text/Captions/etc.) live in the inspector's ADD menu (shown when nothing
@@ -3138,9 +3138,9 @@
   <script src="js/collab-core.js?v=73"></script>
   <script src="js/screen.js?v=1"></script>
   <script src="js/scene.js?v=141"></script>
-  <script src="js/spine-words.js?v=30"></script>   <!-- Simple mode P1: every word the Simple editor shows (DESIGN.md §8.9) -->
+  <script src="js/spine-words.js?v=31"></script>   <!-- Simple mode P1: every word the Simple editor shows (DESIGN.md §8.9) -->
   <script src="js/spine.js?v=15"></script>         <!-- Simple mode P1: FM.spine, the read side — after scene.js, before compositor/storage -->
-  <script src="js/spine-edit.js?v=26"></script>    <!-- Simple mode P2: FM.spine.edit, the runner and the commands — after spine.js -->
+  <script src="js/spine-edit.js?v=27"></script>    <!-- Simple mode P2: FM.spine.edit, the runner and the commands — after spine.js -->
   <script src="js/eases.js?v=5"></script>
   <script src="js/masks.js?v=9"></script>
   <script src="js/behaviors.js?v=10"></script>
@@ -3159,8 +3159,8 @@
   <script src="js/tilefit.js?v=1"></script>
   <script src="js/rail-arrows.js?v=2"></script>   <!-- queue 976/977: ‹ › for a mouse on sideways rows; before inspector.js and both browsers -->
   <script src="js/addmenu.js?v=99"></script>
-  <script src="js/inspector.js?v=472"></script>
-  <script src="js/simple-tools.js?v=28"></script>   <!-- Simple mode P2.2: FM.simpleTools, the tray row and the project tools (D10) — after inspector.js -->
+  <script src="js/inspector.js?v=473"></script>
+  <script src="js/simple-tools.js?v=29"></script>   <!-- Simple mode P2.2: FM.simpleTools, the tray row and the project tools (D10) — after inspector.js -->
   <script src="js/fx-browser.js?v=123"></script>
   <script src="js/elements-browser.js?v=9"></script>
   <script src="js/color-wheel.js?v=54"></script>
@@ -3169,7 +3169,7 @@
   <script src="js/notepad.js?v=12"></script>
   <script src="js/popfrom.js?v=11"></script>
   <script src="js/export-card.js?v=9"></script>   <!-- queue 985: the Export card, option A — a view over the export dialog's own controls -->
-  <script src="js/draw-tool.js?v=47"></script>
+  <script src="js/draw-tool.js?v=48"></script>
   <script src="js/point-edit.js?v=27"></script>
   <script src="js/crop-tool.js?v=17"></script>
   <script src="js/fill-drag.js?v=4"></script>
@@ -3205,7 +3205,7 @@
   <script src="js/audio-health.js?v=8"></script>
   <script src="js/editor-mode.js?v=13"></script>   <!-- Simple mode P1: FM.editor — the one door the cog uses, the guard, per-device memory; before app.js -->
   <script src="js/editor-morph.js?v=2"></script>   <!-- Simple mode P3: FM.editorMorph — the switch morph (D11 B), played as the cog closes -->
-  <script src="js/app.js?v=548"></script>
+  <script src="js/app.js?v=549"></script>
   <script src="js/audio-tools.js?v=13"></script>
   <script src="js/noise-reduction.js?v=4"></script>   <!-- #966 B24 Reduce noise: after audio-tools.js (FM.layerAudioBuffer, FM.audioBufferToWav) -->
   <script src="js/auto-duck.js?v=2"></script>   <!-- #966 B25 Auto-duck: the music's volume keyframes under speech; the Volume card (inspector.js) reads FM.autoDuck when it draws -->
@@ -3213,7 +3213,7 @@
   <script src="js/sfx.js?v=33"></script>
   <script src="js/voice-rec.js?v=15"></script>
   <script src="js/audio-react.js?v=19"></script>
-  <script src="js/mobile.js?v=69"></script>
+  <script src="js/mobile.js?v=70"></script>
   <script src="js/ai-manifest.js?v=14"></script>
   <script src="js/ai-ops.js?v=25"></script>
   <script src="js/ai-key.js?v=1"></script>

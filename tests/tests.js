@@ -205402,6 +205402,29 @@
     }, 380);
   });
 
+  /* The review of v18.95 (23 Dec), its point 2: from that release on a shipped hit starts from a still frame one frame ahead of it, and Full's own picker says where the clip starts, so that at the
+     very start no key is left in front of it, where nothing can reach it. Simple's picker says it too. Mutation: js/spine-edit.js: planItemEffect's third argument (`st`) left out */
+  test('simple P3 · Tray effects at 380 a preset is built knowing where its item starts, as Full’s own picker builds it: with the playhead before the picture Beat Slam is asked for at 4 s for an item that starts at 4 s, and inside another at 1.8 s for one that starts at 1', { item: '980', budgetMs: 90000 }, async function () {
+    smNeedP2();
+    await atPhoneWidth(async function () {
+      await smP2((W, H) => [smPic('P', 4, 1, W, H), smPic('O', 1, 1.5, W, H), smPic('C', 3, 3, W, H), smPic('A', 0, 3, W, H)], async function (v) {
+        const real = FM.effectPresets.makeInstance, asked = [], fails = [];
+        const back = stub1194(FM.effectPresets, 'makeInstance', function (p, at, from) { asked.push({ id: p && p.id, at: at, from: from }); return real.apply(FM.effectPresets, arguments); });
+        try {
+          for (const q of [['P', 0.5, 4, 4], ['O', 1.8, 1.8, 1]]) {
+            FM.time = q[1]; await smIfxOpen(v, v.L(q[0]).id);
+            const tile = smIfxTile('p:s-beatslam'); if (!tile) throw new Error('380: ' + q[0] + '’s picker has no Beat Slam tile');
+            asked.length = 0; tile.click(); await v.idle(); await v.sleep(80);
+            const a = asked.filter(function (x) { return x.id === 's-beatslam' && Math.abs(x.at - q[2]) < 1e-9 && x.from === q[3]; });
+            if (!a.length) fails.push('for ' + q[0] + ', which starts at ' + q[3] + ', Beat Slam was asked for as ' + JSON.stringify(asked) + ', want at ' + q[2] + ' from ' + q[3]);
+            if (!((v.L(q[0]).effects || [])[0] || {}).sm) throw new Error('CONTROL: the tile put nothing on ' + q[0]);
+          }
+        } finally { back(); }
+        if (fails.length) throw new Error('380: ' + fails.join(' · '));
+      });
+    }, 380);
+  });
+
   test('simple P3 · Tray effects at 380 an effect put on an overlay travels with it: deleting the clip before its clip moves the overlay by −2 s and the Beat Slam’s keys by the same −2 s', { item: '980', budgetMs: 90000 }, async function () {
     smNeedP2();
     await atPhoneWidth(async function () {
@@ -207677,14 +207700,20 @@
     }, s10Media(['A']));
   });
 
-  test('simple · 1243 S10 at 380 a refusal from the Effects picker is said with the picker closed: with no clip, a tap on the first tile closes the picker before the line Add a clip first comes up, and the row shows that line, not the tiles', { item: '1243', budgetMs: 60000 }, async function () {
+  test('simple · 1243 S10 at 380 a refusal from the Effects picker is said with the picker closed: its clip gone while the picker is up, a tap on the first tile closes the picker before the no-clip line comes up, and the row shows that line, not the tiles', { item: '1243', budgetMs: 60000 }, async function () {
+    /* #1383 (12): with no clip the project row's Effects refuses at the button and opens no picker (that has its own test), so the
+       picker's own no-clip refusal is reached the way it still can be: the picker up over a clip, and the clip gone before a tile is
+       tapped (an undo, a partner deleting it). Its line names the video or picture an effect needs (#1386 EF1). */
     smNeedP2();
     await atPhoneWidth(async function () {
-      await smP2((W, H) => [smT('T', 0, 2, W, H)], async function (v) {
+      await smP2((W, H) => [smT('T', 0, 2, W, H), smV('Clip', 0, 2, W, H)], async function (v) {
         const S = FM.spine, fails = [], said = [], say0 = S.say;
         await smSegOpen(v);
         const tile = document.querySelector('#sm-tray .sm-fx-tile');
         if (!tile) throw new Error('the effects picker has no tile');
+        const at = FM.scene.layers.findIndex(l => l && l.name === 'Clip');
+        if (at < 0) throw new Error('setup: the clip is not in the project');
+        FM.scene.layers.splice(at, 1);   // gone with the picker still up, nothing redrawn: as between a partner’s delete and his tap
         S.say = function (key, o) { said.push({ text: String(key), refusal: o && o.refusal, picker: !!FM.simpleTools.fxPick(), tiles: !!document.querySelector('#sm-tray .sm-fx-run') }); return say0.apply(this, arguments); };
         try { tile.click(); await v.idle(); await v.sleep(80); } finally { S.say = say0; }
         const want = ((FM.spineWords || {}).lines || {}).segmentNoClip;
@@ -207695,6 +207724,7 @@
         if (v.say() !== want) fails.push('the row reads “' + v.say() + '”, want “' + want + '”');
         if (document.querySelector('#sm-tray .sm-fx-tile')) fails.push('the tiles are still in the tray');
         if (FM.scene.layers.length !== 1) fails.push('the refused tap wrote a layer');
+        if (!/a video or a picture/.test(v.say())) fails.push('the line reads “' + v.say() + '”: it names no video or picture for the effect to go over (#1386 EF1)');
         if (fails.length) throw new Error('380: ' + fails.join(' · '));
       });
     }, 380);
@@ -210588,24 +210618,31 @@
     if (fails.length) throw new Error('380: ' + fails.join(' · '));
   });
 
-  test('1243 R9 · S12 review at 380 on a project with no clips a tap on Noir makes no layer, takes no step and says Add a clip first, then a look over it (CONTROL: the same tap with one clip makes the Look layer)', { item: '980', budgetMs: 90000 }, async function () {
+  test('1243 R9 · S12 review at 380 on a project whose clip went while Look was up a tap on Noir makes no layer, takes no step and says a look goes over a video or a picture (CONTROL: the same tap with the clip there makes the Look layer)', { item: '980', budgetMs: 90000 }, async function () {
+    /* #1383 (12): on a project with no clip Look refuses at the button and opens nothing (that has its own test), so Noir's own no-clip
+       refusal is reached the way it still can be: the panel up over a clip, and the clip gone before Noir is tapped (an undo, a partner
+       deleting it). Its line names the video or picture a look needs (#1386 EF1). */
     smNeedP2();
     const fails = [], want = (FM.spineWords.lines || {}).lookNoClip;
     await r4At(380, 0, async function () {
-      await smP2(() => [], async function (v) {
-        const n0 = v.steps();
+      await smP2((W, H) => [smPic('A', 0, 2, W, H)], async function (v) {
         await smLookOpen(v);
         const noir = smLookTile('noir');
-        if (!noir) throw new Error('setup: the Look panel on an empty project has no Noir tile');
+        if (!noir) throw new Error('setup: the Look panel over one clip has no Noir tile');
+        const at = FM.scene.layers.findIndex(l => l && l.name === 'A');
+        if (at < 0) throw new Error('setup: the clip is not in the project');
+        FM.scene.layers.splice(at, 1);   // gone with the panel still up, nothing redrawn: as between a partner’s delete and his tap
+        const n0 = v.steps();
         noir.click(); await v.idle(); await r4Settle(150);
         if (smLookLayers().length) fails.push('a tap on Noir with no clip made ' + smLookLayers().length + ' Look layer(s)');
         if (v.steps() !== n0) fails.push('a tap on Noir with no clip took ' + (v.steps() - n0) + ' step(s)');
         if (v.say().indexOf(want) < 0) fails.push('it said “' + v.say() + '”, want “' + want + '”');
+        if (!/a video or a picture/.test(v.say())) fails.push('the line reads “' + v.say() + '”: it names no video or picture for the look to go over (#1386 EF1)');
       });
       await smP2((W, H) => [smPic('A', 0, 2, W, H)], async function (v) {
         await smLookOpen(v);
         const noir = smLookTile('noir');
-        if (!noir) throw new Error('CONTROL: no Noir tile with one clip');
+        if (!noir) throw new Error('CONTROL: no Noir tile with the clip there');
         noir.click(); await v.idle(); await r4Settle(150);
         if (smLookLayers().length !== 1) fails.push('CONTROL: with one clip the same tap made ' + smLookLayers().length + ' Look layers, want one');
       });
@@ -266887,4 +266924,715 @@
     if (bad.length) throw new Error(bad.join(' | '));
     if (!drawn) notRunHere('nothing has a place here, so what lies under the sign is a browser’s to say');
   });
+
+
+  /* ═══ #1383 #1385 #1386: his bug lists of 16 Dec, the Simple half (land/bugB) ═══ */
+
+  /* ═══ #1383 / #1385 / #1386, THE SIMPLE HALF (land/bugB), wired from the b1383, b1385 and b1386 drafts ═══════════════════════
+     Spliced in before the suite's last line, so it runs inside the suite's IIFE. The helpers here are this block's own
+     (t1383b*, t1385b*, t1386b*); everything else is the suite's: editor1255 (the Full editor on screen, put back), home1255.setLook,
+     s71b.look and s71b.old, atSize921, isoOwnLayer, smView, smP2, smV and smT. Every test puts back the scene, the look, the size,
+     every stub and the Full editor in its finally. The history is never reset while isoOwnLayer holds the suite's layers out of the
+     scene (a reset then would free their media): a test that needs a starting step commits one of its own. */
+
+  /* words read at run time, for a message: no ASCII double quote reaches the report */
+  function t1386bQ(s) { return String(s == null ? '' : s).replace(/"/g, '’'); }
+  /* an element named for a message: its tag, its tool and its classes */
+  function t1386bWho(e) {
+    if (!e || !e.tagName) return 'nothing';
+    const t = e.getAttribute('data-tool'), c = e.getAttribute('class');
+    return t1386bQ(e.tagName.toLowerCase() + (t ? ' ' + t : '') + (c ? ' .' + c.trim().split(/\s+/).join('.') : ''));
+  }
+  /* the Simple editor under the new look (Dark) on smView's project at each size, nothing chosen; the Full editor, the look, the size,
+     the selection and Home put back. fn(v, 'W × H') gets smView's clips (c1, c2, c3), its title and its song */
+  async function t1386bView(sizes, fn) {
+    smNeedEditor();
+    const was = await editor1255.enter();
+    try {
+      for (const wh of sizes) {
+        await atSize921(wh[0], wh[1], async function () {
+          await smView(async function (v) {
+            FM.selectLayer(null); FM.editor.set('simple'); await v.sleep(150);
+            await s71b.look('cutline');
+            FM.simpleTools.sync(); await v.sleep(80);
+            await fn(v, wh[0] + ' × ' + wh[1]);
+          });
+        });
+      }
+    } finally {
+      try { if (FM.editor.mode() !== 'full') FM.editor.apply('full', { force: true, quiet: true }); } catch (e) {}
+      await editor1255.leave(was);
+    }
+  }
+  /* the same in smP2's throwaway project, with its real undo history: build(W, H) makes the layers, opts goes to smP2 */
+  async function t1386bAt(sizes, build, fn, opts) {
+    smNeedEditor(); smNeedP2();
+    const was = await editor1255.enter();
+    try {
+      for (const wh of sizes) {
+        await atSize921(wh[0], wh[1], async function () {
+          await smP2(build, async function (v) {
+            await s71b.look('cutline');
+            FM.selectLayer(null); FM.simpleTools.sync(); await v.sleep(150);
+            await fn(v, wh[0] + ' × ' + wh[1]);
+          }, opts);
+        });
+      }
+    } finally {
+      try { if (FM.editor.mode() !== 'full') FM.editor.apply('full', { force: true, quiet: true }); } catch (e) {}
+      await editor1255.leave(was);
+    }
+  }
+  /* chooses `id` and opens its `key` row on Simple's tray */
+  async function t1386bRow(key, id) {
+    FM.selectLayer(id); FM.simpleTools.sync(); await sleep(160);
+    FM.simpleTools.openRow(key, id); await sleep(320);
+    const bar = document.getElementById('sm-bar');
+    if (!bar || bar.dataset.sub !== key) throw new Error('setup: the ' + key + ' row did not open on Simple’s tray (the bar shows ' + (bar ? (bar.dataset.mode || 'no mode') + (bar.dataset.sub ? ' / ' + bar.dataset.sub : '') : 'nothing') + ')');
+  }
+  /* where a Volume mark's tick ends, from its ::before (a top the browser resolves, else the bottom it was given) */
+  function t1386bTickEnd(m) {
+    const r = m.getBoundingClientRect(), b = getComputedStyle(m, '::before'), h = parseFloat(b.height), t = parseFloat(b.top), bt = parseFloat(b.bottom);
+    if (/px$/.test(b.top) && isFinite(t) && isFinite(h)) return r.top + t + h;
+    if (/px$/.test(b.bottom) && isFinite(bt)) return r.bottom - bt;
+    throw new Error('setup: the tick of ' + t1386bQ(m.firstChild && m.firstChild.textContent) + ' has no top or bottom to measure it by (' + b.top + ', ' + b.bottom + ')');
+  }
+  /* FOG1: the camera's Fog rows (the box a number is typed in; the hand the new look draws over the ruler) */
+  function t1386bFogBox(label) { return Array.from(document.querySelectorAll('#inspector input.fx-scrub-val')).find(function (b) { return b.getAttribute('aria-label') === label; }) || null; }
+  function t1386bFogHand(label) { return Array.from(document.querySelectorAll('#inspector-panel [role="slider"]')).find(function (h) { return h.getAttribute('aria-label') === label && h.isConnected; }) || null; }
+  function t1386bFogType(label, v) {
+    const b = t1386bFogBox(label);
+    if (!b) throw new Error('setup: the ' + label + ' box is gone');
+    b.value = String(v); b.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  /* a camera with Fog on at (near, far) in isoOwnLayer's scene, chosen, on its Fog tab */
+  async function t1386bFog(near, far) {
+    FM.addCameraLayer(); await sleep(200);
+    const cam = FM.scene.layers.find(function (l) { return l && l.type === 'camera'; });
+    if (!cam) throw new Error('setup: no camera was added to Sam’s scene');
+    cam.fog = { enabled: true, color: '#ffffff', near: near, far: far };
+    FM.selectLayer(cam.id); FM.inspector.refresh(); await sleep(120);
+    FM._camTab = 'fog'; FM.inspector.openCategory('cameraopts'); await sleep(250);
+    if (!t1386bFogBox('Near distance')) { FM._camTab = 'fog'; FM.inspector.refresh(); await sleep(200); }
+    if (!t1386bFogBox('Near distance') || !t1386bFogBox('Far distance')) throw new Error('setup: the camera’s Fog tab shows no Near distance and Far distance rows');
+    return cam;
+  }
+
+  /* #1383 (12). Before: openLook and openEffects(null) opened onto everything in a project with no clip; only a tap on a tile refused,
+     so the panel was up and nothing was said. */
+  test('1383 · In the Simple editor Sam presses Look and the project row’s Effects in an empty project and in one with only a title: neither opens, and the line says there is no clip to go over (CONTROL: with a clip in the clip row both open)', { item: '1383', budgetMs: 120000 }, async function () {
+    smNeedEditor(); smNeedP2();
+    const ST = FM.simpleTools, bad = [];
+    ['sync', 'openLook', 'openEffects', 'closeEffects', 'closePanel', 'panelKind', 'fxPick'].forEach(function (k) { if (typeof ST[k] !== 'function') throw new Error('setup: FM.simpleTools.' + k + ' is missing'); });
+    const shut = function () { try { if (ST.fxPick()) ST.closeEffects(); } catch (e) {} try { if (ST.panelKind()) ST.closePanel(); } catch (e) {} };
+    const cases = [
+      ['a project with a clip', function (W, H) { return [smV('Clip', 0, 4, W, H)]; }],
+      ['an empty project', function () { return []; }],
+      ['a project with only a title', function (W, H) { return [smT('Hi Sam', 0, 4, W, H)]; }]
+    ];
+    const was = await editor1255.enter();
+    try {
+      for (const c of cases) {
+        await smP2(c[1], async function (v) {
+          FM.selectLayer(null); ST.sync(); await v.sleep(150);
+          FM.spine.lastRefusal = null;
+          ST.openLook(); await v.sleep(250);
+          const look = ST.panelKind() === 'look', saidLook = FM.spine.lastRefusal;
+          shut(); await v.sleep(120);
+          FM.spine.lastRefusal = null;
+          ST.openEffects(null); await v.sleep(250);
+          const fx = !!ST.fxPick(), saidFx = FM.spine.lastRefusal;
+          shut(); await v.sleep(120);
+          if (c === cases[0]) {
+            if (!look || !fx) throw new Error('CONTROL: in a project with a clip Look ' + (look ? 'opens' : 'opens nothing') + ' and Effects ' + (fx ? 'opens its picker' : 'opens nothing') + ', so a refusal below could not be told from a button that does nothing');
+            return;
+          }
+          if (look) bad.push('in ' + c[0] + ' Look opened its panel');
+          if (saidLook !== 'lookNoClip') bad.push('in ' + c[0] + ' after Look the line said ' + (saidLook ? t1386bQ(saidLook) : 'nothing') + ', not that a look needs a clip (lookNoClip)');
+          if (fx) bad.push('in ' + c[0] + ' Effects opened its picker');
+          if (saidFx !== 'segmentNoClip') bad.push('in ' + c[0] + ' after Effects the line said ' + (saidFx ? t1386bQ(saidFx) : 'nothing') + ', not that an effect needs a clip (segmentNoClip)');
+        });
+      }
+    } finally { shut(); await editor1255.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 EF1, riding #1383 (12): the project row's Effects and Look refuse at the button where no video or picture lies under them, but
+     the line said Add a clip first, and to him a title is a clip, so with a title in the project it read as false. It names what is missing. */
+  test('1386 EF1 · In the Simple editor Sam presses the project row’s Effects and Look in a project with only a title: the line says each goes over a video or a picture, not Add a clip first (CONTROL: each tap is refused as having no clip)', { item: '1386', budgetMs: 60000 }, async function () {
+    smNeedEditor(); smNeedP2();
+    const ST = FM.simpleTools, bad = [];
+    ['sync', 'openLook', 'openEffects', 'closeEffects', 'closePanel', 'panelKind', 'fxPick'].forEach(function (k) { if (typeof ST[k] !== 'function') throw new Error('setup: FM.simpleTools.' + k + ' is missing'); });
+    const shut = function () { try { if (ST.fxPick()) ST.closeEffects(); } catch (e) {} try { if (ST.panelKind()) ST.closePanel(); } catch (e) {} };
+    const want = { segmentNoClip: 'Effects go over a video or a picture. Add one first', lookNoClip: 'A look goes over a video or a picture. Add one first' };
+    const was = await editor1255.enter();
+    try {
+      await smP2(function (W, H) { return [smT('Hi Sam', 0, 4, W, H)]; }, async function (v) {
+        for (const k of [['Effects', 'segmentNoClip', function () { ST.openEffects(null); }], ['Look', 'lookNoClip', function () { ST.openLook(); }]]) {
+          FM.selectLayer(null); ST.sync(); await v.sleep(150);
+          FM.spine.lastRefusal = null;
+          k[2](); await v.sleep(250);
+          const said = FM.spine.lastRefusal, line = v.say();
+          shut(); await v.sleep(120);
+          if (said !== k[1]) { bad.push('CONTROL: ' + k[0] + ' with only a title was refused as ' + (said || 'nothing') + ', not ' + k[1] + ' (the line reads “' + t1386bQ(line) + '”)'); continue; }
+          if (line !== want[k[1]]) bad.push('after ' + k[0] + ' the line reads “' + t1386bQ(line) + '”, want “' + want[k[1]] + '”: it names no video or picture');
+        }
+      });
+    } finally { shut(); await editor1255.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1383 (13). Before: S.lookSlot counted only videos and pictures, so over a clip row holding only a shape the look went to the bottom
+     of the stack, under the rectangle, and graded nothing while the line said it was applied. */
+  test('1383 · In the Simple editor Sam picks a Black / White look over a clip row that holds only a red rectangle: the look goes in above the rectangle, not under it (CONTROL: the rectangle is the clip row’s clip and Look opens over it)', { item: '1383', budgetMs: 60000 }, async function () {
+    smNeedEditor(); smNeedP2();
+    const ST = FM.simpleTools;
+    const red = function (W, H) {
+      const r = FM.makeLayer('shape', { name: 'Red box', shape: 'rect', x: W / 2, y: H / 2, shapeW: W, shapeH: H, fill: '#ff0000' });
+      r.start = 0; r.duration = 4; r.sm = { main: true };
+      return [r];
+    };
+    const was = await editor1255.enter();
+    try {
+      await smP2(red, async function (v) {
+        const R0 = v.L('Red box');
+        if (!R0) throw new Error('setup: the red rectangle is not in the project');
+        if (!FM.spine.classify(FM.scene).isMain(R0.id)) throw new Error('CONTROL: in this adopted project the red rectangle is not the clip row’s clip, so where the look goes over it is not asked');
+        FM.selectLayer(null); ST.sync(); await v.sleep(150);
+        ST.openLook(); await v.sleep(350);
+        if (ST.panelKind() !== 'look') throw new Error('CONTROL: Look opened nothing over a clip row that holds the rectangle');
+        const tile = document.querySelector('.sm-look-tile[data-sec="mono"][data-fid]:not([data-fid=""])');
+        if (!tile) throw new Error('setup: the Look panel has no Black / White tile');
+        const name = t1386bQ(tile.getAttribute('aria-label') || tile.dataset.fid);
+        const lookNow = function () { return FM.scene.layers.find(function (l) { return l && l.sm && l.sm.look === true; }) || null; };
+        tile.click();
+        for (let i = 0; i < 60 && !lookNow(); i++) await v.sleep(50);
+        await v.idle(); await v.sleep(200);
+        const look = lookNow();
+        if (!look) throw new Error('the ' + name + ' look was not made (Simple said ' + t1386bQ(v.say()) + ')');
+        const li = FM.scene.layers.indexOf(look), ri = FM.scene.layers.findIndex(function (l) { return l.id === R0.id; });
+        if (!(li >= 0 && ri >= 0 && li < ri)) throw new Error('the ' + name + ' look went in at ' + li + ' and the red rectangle stands at ' + ri + ' (0 is the top): under the rectangle the look greys nothing while the line says it was applied');
+      }, { project: { sm: { adopted: true, v: FM.SM_V || 1 } } });
+    } finally { try { if (ST.panelKind()) ST.closePanel(); } catch (e) {} await editor1255.leave(was); }
+  });
+
+  /* #1385 SK1: the Sketching bar's Undo and Redo move the app's history one step and never add one. Drawn on the suite's own scene,
+     which holds only isoOwnLayer's shape while the test runs. */
+  function t1385bSketch() { return FM.scene.layers.filter(function (l) { return l && l.name === 'Sketch'; }); }
+  function t1385bSubs(l) { return l ? (FM.evalShapeSubs ? FM.evalShapeSubs(l, FM.time || 0) : (l.subs || (l.points ? [l.points] : []))).length : 0; }
+  function t1385bNeed() {
+    const D = FM.drawTool;
+    if (!FM.startDraw || !D || !D._commit || !D._undo || !D._redo || !D._eraseAt || !D._counts || !D.finish || !D._stop || !FM.history._steps) throw new Error('setup: the draw tool’s suite seams (_commit, _undo, _redo, _eraseAt, _counts, finish, _stop) or FM.history._steps are missing');
+    return D;
+  }
+  /* the scene before the drawing as a step of its own, then two strokes, the lower one rubbed out (the brush widened for the
+     eraser's reach, and put back) */
+  async function t1385bTwoAndRub(D) {
+    FM.history.commit();
+    FM.startDraw('freehand'); await sleep(200);
+    if (!D.active) throw new Error('setup: the draw tool did not start');
+    D.points = [[100, 60], [170, 60], [240, 60]]; D._commit();
+    D.points = [[100, 100], [170, 100], [240, 100]]; D._commit();
+    const k = t1385bSketch();
+    if (!(k.length === 1 && t1385bSubs(k[0]) === 2)) throw new Error('setup: two strokes made ' + k.length + ' Sketch layers with ' + t1385bSubs(k[0]) + ' strokes, not one with 2');
+    const w0 = D.stroke; D.stroke = 400; try { D._eraseAt([170, 100]); } finally { D.stroke = w0; }
+    if (D._counts().subs !== 1) throw new Error('setup: the eraser left ' + D._counts().subs + ' strokes, not 1');
+  }
+
+  /* Before: the bar's Undo re-fitted the drawing and committed it as a NEW main step (strokes, erased, strokes again), so after Done the
+     first main Undo put the erase back and the second took it away again, and a Sketch was still there. */
+  test('1385 · Sam draws two strokes, rubs one out and presses the Sketching bar’s Undo: the app’s history steps back one and adds none, and after Done two Undos leave no Sketch (CONTROL: the bar’s Redo steps forward one with the erase back)', { item: '1385', budgetMs: 45000 }, async function () {
+    const D = t1385bNeed(), was = await editor1255.enter(), own = isoOwnLayer(), S0 = FM.scene, P0 = S0.project, stroke0 = D.stroke, color0 = D.color;
+    try {
+      await t1385bTwoAndRub(D);
+      const s = FM.history._steps();
+      D._undo(); await sleep(60);
+      let n = FM.history._steps(), k = t1385bSketch();
+      if (!(n.len === s.len && n.index === s.index - 1)) throw new Error('the bar’s Undo took the history from ' + s.len + ' steps at ' + s.index + ' to ' + n.len + ' at ' + n.index + ', not one step back with none added (' + s.len + ' at ' + (s.index - 1) + ')');
+      if (!(D._counts().subs === 2 && k.length === 1 && t1385bSubs(k[0]) === 2)) throw new Error('after the bar’s Undo the drawing holds ' + D._counts().subs + ' strokes and the scene ' + k.length + ' Sketch layers with ' + t1385bSubs(k[0]) + ', not both strokes back');
+      D._redo(); await sleep(60);
+      n = FM.history._steps(); k = t1385bSketch();
+      if (!(n.len === s.len && n.index === s.index && k.length === 1 && t1385bSubs(k[0]) === 1)) throw new Error('CONTROL: the bar’s Redo left the history at ' + n.len + ' steps at ' + n.index + ' with ' + t1385bSubs(k[0]) + ' strokes on the Sketch, not ' + s.len + ' at ' + s.index + ' with the erase back');
+      D._undo(); await sleep(60);
+      D.finish(); await sleep(200);
+      FM.history.undo(); FM.history.undo(); await sleep(60);
+      k = t1385bSketch();
+      if (k.length !== 0) throw new Error('after Done two Undos leave ' + k.length + ' Sketch layers with ' + t1385bSubs(k[0]) + ' strokes, not none: the bar’s presses made steps of their own');
+    } finally {
+      try { if (D.active) D._stop(); } catch (e) {}
+      D.stroke = stroke0; D.color = color0;
+      if (FM.scene !== S0) FM.scene = S0;
+      if (S0.project !== P0) S0.project = P0;   // an undo puts a new project object in
+      own.put();
+      await editor1255.leave(was);
+    }
+  });
+
+  /* Before (the review of SK1, on its first copy): stepMain counted any answer but false as a step. While Simple's runner is mid-command
+     FM.history.undo() only queues the step (FM.spine.queueStep) and answers what the queue answers, so the bar's Undo put the stroke
+     back in its own count, re-fitted nothing and left a main Undo waiting to run later on top. FM.spine is stood in for, for the one
+     press only, by an object whose prototype is the real one. NOTE: that copy was never on land/bugA, which never asked the history at
+     all; there this test is red through its CONTROL (the bar's Undo adds a step), not its first half. */
+  test('1385 · Sam rubs out a stroke and presses the Sketching bar’s Undo while Simple’s runner is mid-command: both strokes are back at once and no main Undo waits in its queue (CONTROL: with the runner idle the bar’s Undo steps the history back one, adding none)', { item: '1385', budgetMs: 45000 }, async function () {
+    const D = t1385bNeed(), was = await editor1255.enter(), own = isoOwnLayer(), S0 = FM.scene, P0 = S0.project, stroke0 = D.stroke, color0 = D.color;
+    const spD = Object.getOwnPropertyDescriptor(FM, 'spine'), sp0 = FM.spine, queued = [], bad = [];
+    try {
+      await t1385bTwoAndRub(D);
+      const stand = Object.create(sp0 || Object.prototype, { running: { value: true, writable: true }, queueStep: { value: function (k) { queued.push(k); return true; }, writable: true } });
+      Object.defineProperty(FM, 'spine', { value: stand, writable: true, configurable: true, enumerable: spD ? spD.enumerable : true });
+      try { D._undo(); } finally { if (spD) Object.defineProperty(FM, 'spine', spD); else FM.spine = sp0; }
+      await sleep(60);
+      if (queued.length) bad.push('a main ' + queued.join(' and ') + ' waits in Simple’s queue, to run later on top of the drawing');
+      let k = t1385bSketch();
+      if (!(D._counts().subs === 2 && k.length === 1 && t1385bSubs(k[0]) === 2)) bad.push('the bar’s Undo left ' + D._counts().subs + ' strokes in the drawing and ' + t1385bSubs(k[0]) + ' on the canvas, not both strokes back at once');
+      /* CONTROL: the runner idle */
+      const w0 = D.stroke; D.stroke = 400; try { D._eraseAt([170, 100]); } finally { D.stroke = w0; }
+      const s = FM.history._steps();
+      D._undo(); await sleep(60);
+      const n = FM.history._steps(); k = t1385bSketch();
+      if (!(n.len === s.len && n.index === s.index - 1 && k.length === 1 && t1385bSubs(k[0]) === 2)) throw new Error('CONTROL: with the runner idle the bar’s Undo took the history from ' + s.len + ' steps at ' + s.index + ' to ' + n.len + ' at ' + n.index + ' with ' + t1385bSubs(k[0]) + ' strokes on the canvas, not one step back with both strokes');
+    } finally {
+      if (FM.spine !== sp0) { try { if (spD) Object.defineProperty(FM, 'spine', spD); else FM.spine = sp0; } catch (e) { FM.spine = sp0; } }
+      try { if (D.active) D._stop(); } catch (e) {}
+      D.stroke = stroke0; D.color = color0;
+      if (FM.scene !== S0) FM.scene = S0;
+      if (S0.project !== P0) S0.project = P0;   // an undo puts a new project object in
+      own.put();
+      await editor1255.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1385 SS1 under the new look. Before: the hand v2 draws over the ruler wrote X and Y through its own put, which never told the
+     Style row, so while he dragged the chip stayed on Soft over an offset shadow (it caught up only when the finger let go). */
+  test('1385 · Sam drags the shadow’s Position X and then Position Y with the new look on a 1280 × 800 PC: the Style chip says Drop at every value the drag writes and Soft again the moment X is back at 0 (CONTROL: the Shadow page opens on Soft at 0 / 0)', { item: '1385', budgetMs: 60000 }, async function () {
+    const bad = [], was = await editor1255.enter(), own = isoOwnLayer(), L = own.L, bp0 = FM._bsPage, bpf0 = FM._bsPageFor;
+    const chips = function () {
+      const row = Array.from(document.querySelectorAll('#inspector .prop-row')).find(function (r) { const lb = r.querySelector(':scope > label'); return lb && lb.textContent.trim() === 'Style'; });
+      const b = row ? Array.from(row.querySelectorAll('.seg-btn')) : [];
+      const soft = b.find(function (x) { return x.textContent.trim() === 'Soft'; }), drop = b.find(function (x) { return x.textContent.trim() === 'Drop'; });
+      if (!soft || !drop) throw new Error('setup: the Shadow page has no Style row with Soft and Drop');
+      return (soft.classList.contains('on') ? 'Soft' : '') + (drop.classList.contains('on') ? 'Drop' : '');
+    };
+    const hand = function (label) {
+      const box = Array.from(document.querySelectorAll('#inspector input.fx-scrub-val')).find(function (x) { return x.getAttribute('aria-label') === label; });
+      const strip = box && box.parentNode && box.parentNode.querySelector('.fx-scrub');
+      if (!strip || !strip._v2 || typeof strip._v2.stroke !== 'function') throw new Error('setup: ' + label + ' has no hand of the new look’s ruler to drag');
+      return strip._v2;
+    };
+    const off = function (k) { const c = L.shadow[k]; return typeof c === 'number' ? c : FM.evalProp(c, FM.time || 0); };
+    try {
+      await atSize921(1280, 800, async function () {
+        await home1255.setLook('cutline'); await sleep(200);
+        L.shadow = { enabled: true, blur: 16, dx: 0, dy: 0, color: '#000000', alpha: 100 };
+        FM.selectLayer(L.id); FM.syncSelectionChrome(); FM.refreshAll(); await sleep(250);
+        FM.inspector.openCategory('border'); await sleep(150);
+        FM._bsPageFor = L.id; FM._bsPage = 'shadow'; FM.inspector.refresh(); await sleep(250);
+        if (chips() !== 'Soft') throw new Error('CONTROL: at offsets 0 / 0 the Shadow page opens with ' + (chips() || 'no chip') + ' lit, not Soft');
+        /* X: three strokes up, then back down until it stands at 0, the finger never let go */
+        let h = hand('Position X'), prev = 0;
+        for (let i = 1; i <= 3; i++) {
+          h.stroke(14, 0.3);
+          const x = off('dx');
+          if (!(x > prev)) throw new Error('setup: stroke ' + i + ' of the drag left Position X at ' + x + ' (it was ' + prev + ')');
+          prev = x;
+          const c = chips();
+          if (c !== 'Drop') bad.push('mid-drag with Position X at ' + x + ' the Style chip says ' + (c || 'nothing') + ', not Drop');
+        }
+        for (let i = 0; i < 16 && off('dx') !== 0; i++) {
+          h.stroke(-14, 0.3);
+          const x = off('dx'), c = chips(), want = x === 0 ? 'Soft' : 'Drop';
+          if (c !== want) bad.push('mid-drag with Position X back at ' + x + ' the Style chip says ' + (c || 'nothing') + ', not ' + want);
+        }
+        if (off('dx') !== 0) throw new Error('setup: the drag back did not bring Position X to 0 (it stands at ' + off('dx') + ')');
+        h.settle(); await sleep(150);
+        /* Y: three strokes down */
+        h = hand('Position Y'); prev = 0;
+        for (let i = 1; i <= 3; i++) {
+          h.stroke(-14, 0.3);
+          const y = off('dy');
+          if (!(y < prev)) throw new Error('setup: stroke ' + i + ' of the drag left Position Y at ' + y + ' (it was ' + prev + ')');
+          prev = y;
+          const c = chips();
+          if (c !== 'Drop') bad.push('mid-drag with Position Y at ' + y + ' the Style chip says ' + (c || 'nothing') + ', not Drop');
+        }
+        h.settle(); await sleep(150);
+        if (chips() !== 'Drop') bad.push('with the drag of Position Y let go at ' + off('dy') + ' the Style chip says ' + (chips() || 'nothing') + ', not Drop');
+      });
+    } finally {
+      FM._bsPage = bp0; FM._bsPageFor = bpf0;
+      own.put();
+      await editor1255.leave(was);
+    }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 FOG1. Before: Near and Far were free rulers, so a typed Near of 800 stayed 800 over a Far of 500, a drag took Near past Far,
+     and a typed Far of 100 stayed under Near. */
+  test('1386 · Sam sets Fog with Far at 500: Near typed as 800 or dragged up stops at 500, and Far typed as 100 stops at Near (CONTROL: Near typed as 300 stays 300)', { item: '1386', budgetMs: 45000 }, async function () {
+    const bad = [], was = await editor1255.enter(), own = isoOwnLayer(), tab0 = FM._camTab;
+    try {
+      await home1255.setLook(''); await sleep(150);
+      const cam = await t1386bFog(0, 2000);
+      t1386bFogType('Far distance', 500); await sleep(60);
+      if (cam.fog.far !== 500) throw new Error('setup: Far typed as 500 is ' + cam.fog.far);
+      t1386bFogType('Near distance', 300); await sleep(60);
+      if (cam.fog.near !== 300) throw new Error('CONTROL: Near typed as 300 under a Far of 500 is ' + cam.fog.near + ', so the rows do not keep a typed number at all');
+      t1386bFogType('Near distance', 800); await sleep(60);
+      const nb = t1386bFogBox('Near distance');
+      if (!(cam.fog.near === 500 && nb && nb.value === '500')) bad.push('Near typed as 800 over a Far of 500 is ' + cam.fog.near + ' and its box reads ' + t1386bQ(nb && nb.value) + ', not 500');
+      t1386bFogType('Near distance', 0); await sleep(60);
+      if (cam.fog.near !== 0) throw new Error('setup: Near typed as 0 is ' + cam.fog.near);
+      const nb2 = t1386bFogBox('Near distance'), strip = nb2 && nb2.parentNode && nb2.parentNode.querySelector('.fx-scrub');
+      if (!strip || typeof strip._drag !== 'function') throw new Error('setup: the Near distance ruler has no drag seam (_drag)');
+      strip._drag([-400, -400, -400, -400, -400]);   // a drag to the left raises the value, far past 500
+      await sleep(60);
+      if (cam.fog.near !== 500) bad.push('Near dragged up from 0 stops at ' + cam.fog.near + ', not at Far’s 500');
+      t1386bFogType('Far distance', 100); await sleep(60);
+      if (cam.fog.far !== 500) bad.push('Far typed as 100 with Near at ' + cam.fog.near + ' is ' + cam.fog.far + ', not Near’s 500');
+    } finally { FM._camTab = tab0; own.put(); await editor1255.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Before (the first build): rulerV2 said only `top` again, so Far's hand kept aria-valuemin -2000, the ruler's own end, whatever Near was. */
+  test('1386 · Sam’s Fog with the new look on a 1280 × 800 PC: Far’s hand tells a screen reader its least value is Near (300, then 500 once Near is typed) and Near’s hand that its most is Far (2000)', { item: '1386', budgetMs: 60000 }, async function () {
+    const bad = [], was = await editor1255.enter(), own = isoOwnLayer(), tab0 = FM._camTab;
+    try {
+      await atSize921(1280, 800, async function () {
+        await home1255.setLook('cutline'); await sleep(200);
+        const cam = await t1386bFog(300, 2000);
+        const far = t1386bFogHand('Far distance'), near = t1386bFogHand('Near distance');
+        if (!far || !near) throw new Error('setup: under the new look Near distance and Far distance have no hands (role slider)');
+        if (far.getAttribute('aria-valuemin') !== '300') bad.push('Far’s hand says its least value is ' + t1386bQ(far.getAttribute('aria-valuemin')) + ', not Near’s 300');
+        if (near.getAttribute('aria-valuemax') !== '2000') bad.push('Near’s hand says its most is ' + t1386bQ(near.getAttribute('aria-valuemax')) + ', not Far’s 2000');
+        t1386bFogType('Near distance', 500); await sleep(80);
+        if (cam.fog.near !== 500) throw new Error('setup: Near typed as 500 is ' + cam.fog.near);
+        const far2 = t1386bFogHand('Far distance');
+        if (!far2) throw new Error('setup: Far’s hand is gone after Near was typed');
+        far2.focus(); await sleep(60);
+        /* a frame without the window's focus may move activeElement and fire no focus event: the hand's own focus listener is then fired by
+           hand (it cannot make the old ruler pass, which says no least value again on focus) */
+        if (far2.getAttribute('aria-valuemin') !== '500') { far2.dispatchEvent(new FocusEvent('focus')); await sleep(30); }
+        if (far2.getAttribute('aria-valuemin') !== '500') bad.push('with Near typed as 500, Far’s hand, come to by the keys, says its least value is ' + t1386bQ(far2.getAttribute('aria-valuemin')) + ', not 500');
+      });
+    } finally { FM._camTab = tab0; own.put(); await editor1255.leave(was); }
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 SE1. Before: the phone's project row had 4 px of padding and snapped to its first tool's edge, so Ask & edit sat 0 to 4 px in,
+     the row rested scrolled by 4 px and its start fade lay over the A. */
+  test('1386 · Sam opens the Simple editor with the new look and nothing chosen on a 390 × 844 and a 440 × 956 phone: Ask & edit starts 12 px in, and the row rests unscrolled with no start fade over it (CONTROL: scrolled along, the row shows its start fade)', { item: '1386', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await t1386bView([[390, 844], [440, 956]], async function (v, at) {
+      FM.selectLayer(null); FM.simpleTools.sync(); await v.sleep(300);
+      const run = document.querySelector('#sm-tools .sm-run'), first = run && run.querySelector('.sm-tool');
+      if (!first || first.dataset.tool !== 'ai') throw new Error('setup: at ' + at + ' the project row’s first tool is ' + (first ? t1386bQ(first.dataset.tool) : 'missing') + ', not Ask & edit');
+      const box = run.parentNode, b = box.getBoundingClientRect(), r = first.getBoundingClientRect();
+      if (!(r.left - b.left >= 11.5)) bad.push('at ' + at + ' Ask & edit stands ' + (r.left - b.left).toFixed(1) + ' px in from the row’s edge, not 12');
+      if (!(run.scrollLeft <= 1)) bad.push('at ' + at + ' the row rests scrolled by ' + run.scrollLeft.toFixed(1) + ' px');
+      if (box.classList.contains('sm-more-s')) bad.push('at ' + at + ' the start fade lies over Ask & edit at rest');
+      /* CONTROL: the probe sees a start fade where there is one */
+      if (run.scrollWidth - run.clientWidth > 24) {
+        run.scrollLeft = run.scrollWidth; await v.sleep(200);
+        const on = box.classList.contains('sm-more-s');
+        run.scrollLeft = 0; await v.sleep(200);
+        if (!on) throw new Error('CONTROL: at ' + at + ' the row scrolled along shows no start fade either, so its absence at rest proves nothing');
+      }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 SE3. Before: with the look on, Transform's 100 % was a span with no role and no listener: a tap asked nothing and the size stayed. */
+  test('1386 · Sam taps the 100 % of Transform’s Size in the Simple editor on a 390 × 844 phone with the new look: the app asks for the number, and 150 makes the title 150 % in one undo step (CONTROL: the question offers 100; a typed 1000 stops at the slider’s 400)', { item: '1386', budgetMs: 90000 }, async function () {
+    const askD = Object.getOwnPropertyDescriptor(FM, 'ask');
+    const putAsk = function () { if (askD) Object.defineProperty(FM, 'ask', askD); else delete FM.ask; };
+    let asked = null, answer = '150';
+    try {
+      await t1386bAt([[390, 844]], function (W, H) { return [smT('Hi Sam', 0, 4, W, H), smV('Clip', 0, 4, W, H)]; }, async function (v, at) {
+        const id = v.L('Hi Sam').id, seq = function () { return FM.history._commitSeq(); };
+        const size = function () { const l = FM.layerById(FM.scene, id); return FM.evalProp(l.transform.scale == null ? 1 : l.transform.scale, FM.time || 0) / FM.spine.baseScale(l); };
+        Object.defineProperty(FM, 'ask', { value: function (o) { asked = o; return Promise.resolve(answer); }, writable: true, configurable: true, enumerable: askD ? askD.enumerable : true });
+        try {
+          await t1386bRow('transform', id);
+          const val = document.querySelector('#sm-tray .sm-size-v');
+          if (!val) throw new Error('setup: at ' + at + ' the Transform row shows no Size value');
+          if (Math.abs(size() - 1) > 1e-6) throw new Error('setup: the title starts at ' + Math.round(size() * 100) + ' %, not 100');
+          if (val.getAttribute('role') !== 'button') throw new Error('at ' + at + ' Size’s ' + t1386bQ(val.textContent) + ' is no button: a tap on it asks nothing');
+          const s0 = seq();
+          val.click(); await v.sleep(150); await v.idle(); await v.sleep(60);
+          if (!asked || !asked.input) throw new Error('a tap on Size’s value asked for no number');
+          if (String(asked.input.value) !== '100') throw new Error('CONTROL: the question offers ' + t1386bQ(asked.input.value) + ', not the 100 on show');
+          if (Math.abs(size() - 1.5) > 0.005) throw new Error('150 given to the question made the title ' + Math.round(size() * 100) + ' %, not 150');
+          if (seq() !== s0 + 1) throw new Error('150 given to the question took ' + (seq() - s0) + ' undo steps, not 1');
+          FM.history.undo(); await v.sleep(100);
+          if (Math.abs(size() - 1) > 1e-6) throw new Error('one undo left the title at ' + Math.round(size() * 100) + ' %, not 100');
+          /* the guard (not a red before: the first build already kept the slider’s own top) */
+          await t1386bRow('transform', id);
+          asked = null; answer = '1000';
+          const val2 = document.querySelector('#sm-tray .sm-size-v');
+          if (!val2) throw new Error('setup: the Size value is gone after the undo');
+          val2.click(); await v.sleep(150); await v.idle(); await v.sleep(60);
+          const rng = document.querySelector('#sm-tray .sm-size-r'), top = rng ? +rng.max : NaN;
+          if (!(top === 400 && Math.abs(size() - 4) < 0.005)) throw new Error('1000 given to the question made the title ' + Math.round(size() * 100) + ' % with the slider’s top at ' + top + ', not 400 % at a top of 400');
+        } finally { putAsk(); }
+      });
+    } finally { if (FM.ask !== (askD && askD.value)) putAsk(); }
+  });
+
+  /* #1386 SP1. Before: only Opacity's value typed; Speed's and Volume's were words with no role, so no box opened and nothing was set. */
+  test('1386 · Sam types in the Simple editor on a 1280 × 800 PC with the new look: 2 in Speed plays the clip at 2× and 150 in Volume sets 150 %, each in one undo step, and Escape keeps the old Volume', { item: '1386', budgetMs: 90000 }, async function () {
+    const bad = [];
+    await t1386bAt([[1280, 800]], function (W, H) { return [smV('Clip', 0, 4, W, H, { muted: false })]; }, async function (v, at) {
+      const id = v.L('Clip').id, seq = function () { return FM.history._commitSeq(); };
+      const speed = function () { const l = FM.layerById(FM.scene, id); return FM.speedAt(l, +l.start || 0); };
+      const vol = function () { const l = FM.layerById(FM.scene, id); return l.volume == null ? 1 : FM.evalProp(l.volume, FM.time || 0); };
+      const typeIn = async function (key, cls, text, k) {
+        await t1386bRow(key, id);
+        const val = document.querySelector('#sm-tray ' + cls);
+        if (!val) throw new Error('setup: at ' + at + ' the ' + key + ' row shows no value');
+        if (val.getAttribute('role') !== 'button') throw new Error('at ' + at + ' the ' + key + ' value ' + t1386bQ(val.textContent) + ' is no button: a click opens no box to type in');
+        val.click(); await v.sleep(120);
+        const inp = document.querySelector('#sm-tray .sm-type-in');
+        if (!inp) throw new Error('at ' + at + ' a click on the ' + key + ' value opened no box to type in');
+        inp.value = text;
+        inp.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+        await v.sleep(150); await v.idle(); await v.sleep(60);
+      };
+      if (Math.abs(speed() - 1) > 1e-6 || Math.abs(vol() - 1) > 1e-6) throw new Error('setup: the clip starts at ' + speed() + '× and ' + Math.round(vol() * 100) + ' %');
+      let s0 = seq();
+      await typeIn('speed', '.sm-speed-v', '2', 'Enter');
+      if (Math.abs(speed() - 2) > 1e-6) bad.push('2 typed in Speed with Enter left the clip at ' + speed() + '×');
+      else if (seq() !== s0 + 1) bad.push('Speed typed as 2 took ' + (seq() - s0) + ' undo steps, not 1');
+      FM.history.undo(); await v.sleep(100);
+      if (Math.abs(speed() - 1) > 1e-6) bad.push('one undo left the clip at ' + speed() + '×, not 1×');
+      s0 = seq();
+      await typeIn('volume', '.sm-vol-v', '150', 'Enter');
+      if (Math.abs(vol() - 1.5) > 1e-6) bad.push('150 typed in Volume with Enter left it at ' + Math.round(vol() * 100) + ' %');
+      else if (seq() !== s0 + 1) bad.push('Volume typed as 150 took ' + (seq() - s0) + ' undo steps, not 1');
+      FM.history.undo(); await v.sleep(100);
+      if (Math.abs(vol() - 1) > 1e-6) bad.push('one undo left Volume at ' + Math.round(vol() * 100) + ' %, not 100');
+      s0 = seq();
+      await typeIn('volume', '.sm-vol-v', '300', 'Escape');
+      if (Math.abs(vol() - 1) > 1e-6) bad.push('300 typed in Volume with Escape set it to ' + Math.round(vol() * 100) + ' %');
+      if (seq() !== s0) bad.push('Escape made ' + (seq() - s0) + ' undo steps');
+      if (document.querySelector('#sm-tray .sm-type-in')) bad.push('Escape left the box open');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* Before (the first build): typeValue's away() set the typed number at ANY press outside the box, so a 2 typed on a 1× clip was set
+     first and the 1× pressed after it did nothing (its closure had the clip at 1×): the clip played 2×. NOTE: that copy was never on
+     land/bugA; there this test is red because Speed's value opens no box at all. */
+  test('1386 · Sam types 2 in Speed’s box in the Simple editor on a 1280 × 800 PC with the new look and presses 1× without Enter: the clip stays at 1×, the box shuts and no step is made (CONTROL: 2 and Enter in the same box plays 2×)', { item: '1386', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await t1386bAt([[1280, 800]], function (W, H) { return [smV('Clip', 0, 4, W, H, { muted: false })]; }, async function (v, at) {
+      const id = v.L('Clip').id, seq = function () { return FM.history._commitSeq(); };
+      const speed = function () { const l = FM.layerById(FM.scene, id); return FM.speedAt(l, +l.start || 0); };
+      const open = async function () {
+        await t1386bRow('speed', id);
+        const val = document.querySelector('#sm-tray .sm-speed-v');
+        if (!val) throw new Error('setup: at ' + at + ' the Speed row shows no value');
+        if (val.getAttribute('role') !== 'button') throw new Error('at ' + at + ' Speed’s ' + t1386bQ(val.textContent) + ' is no button: a click opens no box to type in');
+        val.click(); await v.sleep(120);
+        const inp = document.querySelector('#sm-tray .sm-type-in');
+        if (!inp) throw new Error('at ' + at + ' a click on Speed’s value opened no box to type in');
+        return inp;
+      };
+      if (Math.abs(speed() - 1) > 1e-6) throw new Error('setup: the clip starts at ' + speed() + '×');
+      const inp = await open();
+      inp.value = '2';
+      const one = document.querySelector('#sm-tray .sm-tool[data-tool="sp1"]');
+      if (!one) throw new Error('setup: the Speed row has no 1× beside the box');
+      const s0 = seq();
+      one.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerType: 'mouse', isPrimary: true, button: 0 }));
+      one.click(); await v.sleep(150); await v.idle(); await v.sleep(60);
+      if (Math.abs(speed() - 1) > 1e-6) bad.push('with 2 typed and 1× pressed the clip plays at ' + speed() + '×, not 1×');
+      if (document.querySelector('#sm-tray .sm-type-in')) bad.push('the box is still open after 1× was pressed');
+      if (seq() !== s0) bad.push('the press made ' + (seq() - s0) + ' undo steps, not none');
+      /* CONTROL: the same box with Enter does set what is typed */
+      const inp2 = await open();
+      inp2.value = '2';
+      inp2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      await v.sleep(150); await v.idle(); await v.sleep(60);
+      if (Math.abs(speed() - 2) > 1e-6) throw new Error('CONTROL: 2 and Enter in Speed’s box left the clip at ' + speed() + '×, so the press above proves nothing');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 SP1 and SE3, the press. Before: only Opacity's value had the 44 px press. Speed's and Volume's values are 15 px words and Size's a
+     32 px box, so a finger 18 px below the middle of one missed it: no ::after, and the press went to the tray. */
+  test('1386 · Sam presses 18 px below the middle of the typed value of Speed, Volume and Size in the Simple editor on a 390 × 844 phone with the new look: the press lands on the value, whose press is 44 px tall (CONTROL: without that press the same point misses it)', { item: '1386', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await t1386bView([[390, 844]], async function (v, at) {
+      for (const k of [['speed', v.c2.id, '.sm-speed-v', 'Speed'], ['volume', v.c2.id, '.sm-vol-v', 'Volume'], ['transform', v.title.id, '.sm-size-v', 'Size']]) {
+        await t1386bRow(k[0], k[1]);
+        const val = document.querySelector('#sm-tray ' + k[2]);
+        if (!val) throw new Error('setup: at ' + at + ' the ' + k[3] + ' row shows no value');
+        if (val.getAttribute('role') !== 'button') { bad.push(k[3] + '’s value ' + t1386bQ(val.textContent) + ' is no button: it does not type'); continue; }
+        /* a row that scrolls brings the value into its view first (Speed's and Size's rows are grids that do not scroll) */
+        const run = val.closest('.sm-run'), rr = run ? run.getBoundingClientRect() : null, vr0 = val.getBoundingClientRect();
+        if (rr && rr.width > 0 && (vr0.left < rr.left || vr0.right > rr.right)) { run.scrollLeft += (vr0.left + vr0.width / 2) - (rr.left + rr.width / 2); await v.sleep(200); }
+        const r = val.getBoundingClientRect(), h = parseFloat(getComputedStyle(val, '::after').height), x = r.left + r.width / 2, y = r.top + r.height / 2 + 18;
+        const vh = window.visualViewport ? window.visualViewport.height : innerHeight;
+        if (!(y < vh - 1)) throw new Error('setup: at ' + at + ' the point 18 px below ' + k[3] + '’s value is off the screen');
+        if (!(Math.abs(h - 44) <= 0.5)) bad.push(k[3] + '’s press is ' + (isFinite(h) ? h.toFixed(1) + ' px' : 'not drawn, so not 44 px') + ' tall' + (isFinite(h) ? ', not 44' : ''));
+        const hit = document.elementFromPoint(x, y);
+        if (hit !== val) bad.push('18 px below the middle of ' + k[3] + '’s ' + t1386bQ(val.textContent) + ' a finger lands on ' + t1386bWho(hit));
+        else if (y > r.bottom + 0.5) await s71b.old('html body.ed-simple #sm-tray :is(.sm-speed-v, .sm-vol-v, .sm-size-v)::after { content: none !important; }', async function () {
+          if (document.elementFromPoint(x, y) === val) throw new Error('CONTROL: with no press drawn for ' + k[3] + '’s value the point 18 px below its middle still lands on it, so the press is not what catches the finger');
+        });
+        FM.simpleTools.back(); await v.sleep(120); FM.selectLayer(null); FM.simpleTools.sync(); await v.sleep(60);
+      }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 SE5. Before: rangeP wrote only --sm-p, and every slider filled from its left end, so Brightness at +20 filled 0 to 60 % and at 0 half. */
+  test('1386 · Sam opens Look › Adjust in the Simple editor on a 390 × 844 phone with the new look: Brightness at +20 fills from 50 % to 60 %, at −20 from 40 % to 50 % and at 0 nothing, and every slider whose zero is inside it fills from there (CONTROL: Auto fix, which starts at 0, does not)', { item: '1386', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await t1386bView([[390, 844]], async function (v, at) {
+      const ST = FM.simpleTools;
+      let r = null, v0 = null;
+      try {
+        FM.selectLayer(null); ST.sync(); await v.sleep(120);
+        ST.openLook(); await v.sleep(400);
+        if (ST.panelKind() !== 'look') throw new Error('setup: at ' + at + ' Look opened no panel over the clips');
+        const tab = document.querySelector('[data-look="tab-adjust"]');
+        if (!tab) throw new Error('setup: the Look panel has no Adjust tab');
+        tab.click(); await v.sleep(350);
+        r = document.querySelector('.sm-look [data-look="r-bright"]');
+        const af = document.querySelector('.sm-look [data-look="r-autofix"]');
+        if (!r || !af) throw new Error('setup: Adjust shows no Brightness or no Auto fix slider');
+        v0 = r.value;
+        const fill = function (x) {
+          r.value = String(x); r.dispatchEvent(new Event('input', { bubbles: true }));
+          const p = parseFloat(r.style.getPropertyValue('--sm-p')), z = parseFloat(r.style.getPropertyValue('--sm-z'));
+          return [Math.min(p, z), Math.max(p, z)];
+        };
+        const pc = function (f) { return isFinite(f) ? Math.round(f * 1000) / 10 + ' %' : 'nowhere'; };
+        if (af.hasAttribute('data-sm-mid')) throw new Error('CONTROL: Auto fix, from 0 to 100, is marked as a slider whose zero is inside it, so the mark tells nothing');
+        if (!r.hasAttribute('data-sm-mid')) bad.push('Brightness, from ' + r.min + ' to ' + r.max + ', is not marked as a slider whose zero is inside it: it fills from its left end');
+        else {
+          [[20, 0.5, 0.6], [-20, 0.4, 0.5], [0, 0.5, 0.5]].forEach(function (c) {
+            const f = fill(c[0]);
+            if (!(Math.abs(f[0] - c[1]) < 1e-6 && Math.abs(f[1] - c[2]) < 1e-6)) bad.push('Brightness at ' + c[0] + ' fills from ' + pc(f[0]) + ' to ' + pc(f[1]) + ', not ' + pc(c[1]) + ' to ' + pc(c[2]));
+          });
+          const bg = getComputedStyle(r).backgroundImage;
+          if (!/^linear-gradient\(90deg,\s*(rgba\(0,\s*0,\s*0,\s*0\)|transparent)/.test(bg)) bad.push('the fill drawn for Brightness is ' + t1386bQ(bg.slice(0, 90)) + ', not the one that is clear up to its zero');
+        }
+        Array.from(document.querySelectorAll('.sm-look input[type="range"]')).forEach(function (x) {
+          const mid = +x.min < 0 && +x.max > 0;
+          if (mid && !x.hasAttribute('data-sm-mid')) bad.push(t1386bQ(x.dataset.look) + ', from ' + x.min + ' to ' + x.max + ', fills from its end');
+          if (!mid && x.hasAttribute('data-sm-mid')) bad.push(t1386bQ(x.dataset.look) + ', from ' + x.min + ' to ' + x.max + ', is marked as a slider whose zero is inside it');
+        });
+      } finally {
+        if (r && v0 != null && r.isConnected) { r.value = v0; r.dispatchEvent(new Event('input', { bubbles: true })); }
+        const ft = document.querySelector('[data-look="tab-filters"]');
+        if (ft) { ft.click(); await v.sleep(120); }   // the panel's tab as Look opens it
+        try { if (ST.panelKind()) ST.closePanel(); } catch (e) {}
+      }
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 VO1. Before: a mark's tick ended at the top of a 1.0 line box, and the face's own box (what a Range measures) rose above it,
+     so each tick met its number. */
+  test('1386 · Sam opens Volume in the Simple editor with the new look at 390 × 844, 440 × 956 and 1280 × 800: the ticks of 200, 500 and 1000 % each end 2 px or more above their numbers (CONTROL: with the old 1.0 line and tick put back the probe finds the ticks in the figures)', { item: '1386', budgetMs: 90000 }, async function () {
+    const bad = [];
+    const probe = function (at, into) {
+      const marks = Array.from(document.querySelectorAll('#sm-tray .sm-vol-mark'));
+      if (marks.length !== 3) throw new Error('setup: at ' + at + ' the Volume row draws ' + marks.length + ' marks, not 3');
+      marks.forEach(function (m) {
+        const end = t1386bTickEnd(m), g = document.createRange();
+        g.selectNodeContents(m.firstChild);
+        const top = g.getBoundingClientRect().top;
+        if (!(end <= top - 2 + 0.5)) into.push('at ' + at + ' the ' + t1386bQ(m.firstChild.textContent) + ' tick ends ' + (top - end).toFixed(1) + ' px above its number, not 2 or more');
+      });
+    };
+    await t1386bView([[390, 844], [440, 956], [1280, 800]], async function (v, at) {
+      await t1386bRow('volume', v.c2.id);
+      probe(at, bad);
+      if (at === '1280 × 800') {
+        const old = [];
+        await s71b.old('html body.ed-simple #sm-bar[data-sub] .sm-vol-mark { line-height: 1 !important; } html body.ed-simple #sm-bar[data-sub] .sm-vol-mark::before { top: -4px !important; bottom: auto !important; }', async function () { probe(at, old); });
+        if (old.length < 3) throw new Error('CONTROL: with the old 1.0 line and tick put back the probe finds only ' + old.length + ' of the 3 ticks in their figures (' + (old.join(' · ') || 'none') + '), so it would pass the old drawing');
+      }
+      FM.simpleTools.back(); await v.sleep(120); FM.selectLayer(null); FM.simpleTools.sync(); await v.sleep(60);
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 VO2. Before: the Volume slider had no data-tool, so the redraw after its change sent the focus to the tray's first button, the ‹. */
+  test('1386 · Sam moves Volume with the keys in the Simple editor on a 390 × 844 phone with the new look: after each step the focus stays on the bars, not the ‹, and the row stays where it was', { item: '1386', budgetMs: 60000 }, async function () {
+    const bad = [];
+    await t1386bAt([[390, 844]], function (W, H) { return [smV('Clip', 0, 4, W, H, { muted: false })]; }, async function (v, at) {
+      const id = v.L('Clip').id;
+      const lv = function () { const l = FM.layerById(FM.scene, id); return l.volume == null ? 1 : FM.evalProp(l.volume, FM.time || 0); };
+      await t1386bRow('volume', id);
+      let r = document.querySelector('#sm-tray input.sm-vol-r');
+      if (!r) throw new Error('setup: at ' + at + ' the Volume row has no bars to move');
+      const run0 = document.querySelector('#sm-tray .sm-run'), left0 = run0 ? run0.scrollLeft : 0;
+      r.focus({ preventScroll: true }); await v.sleep(60);
+      if (document.activeElement !== r) throw new Error('setup: the Volume bars took no focus in this frame, so where the keys go cannot be read');
+      for (let i = 1; i <= 3; i++) {
+        r = document.activeElement;
+        if (!(r && r.classList && r.classList.contains('sm-vol-r'))) { bad.push('after step ' + (i - 1) + ' the focus is on ' + t1386bWho(r) + ', not the Volume bars'); break; }
+        const before = lv();
+        r.value = String(+r.value - 5);   // what ArrowLeft does to a range: input, then change
+        r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true }));
+        await v.sleep(120); await v.idle(); await v.sleep(150);
+        if (!(lv() < before - 0.004)) throw new Error('setup: step ' + i + ' left Volume at ' + Math.round(lv() * 100) + ' %, so nothing was set and nothing drawn again');
+      }
+      const a = document.activeElement;
+      if (!bad.length && !(a && a.classList && a.classList.contains('sm-vol-r') && a.dataset.tool === 'volumeLevel')) bad.push('after three steps the focus is on ' + t1386bWho(a) + ', not the Volume bars');
+      const run2 = document.querySelector('#sm-tray .sm-run');
+      if (run2 && Math.abs(run2.scrollLeft - left0) > 1) bad.push('the row moved from ' + left0.toFixed(1) + ' to ' + run2.scrollLeft.toFixed(1) + ' px along');
+    });
+    if (bad.length) throw new Error(bad.join(' · '));
+  });
+
+  /* #1386 LY1. Before: Simple's band wrote a blank label, so a band drawn after syncTopBar (what closing Edit words does) left LAYER empty. */
+  test('1386 · Sam picks a title in the Simple editor on a 1280 × 800 PC with the new look, opens Edit words and closes it: the panel’s label still reads Layer when the band is drawn again (CONTROL: the band drawn is Simple’s, for the chosen title)', { item: '1386', budgetMs: 60000 }, async function () {
+    if (!FM.textEdit || typeof FM.textEdit.start !== 'function' || typeof FM.textEdit.stop !== 'function') throw new Error('setup: FM.textEdit.start and stop are missing');
+    await t1386bAt([[1280, 800]], function (W, H) { return [smT('Hi Sam', 0, 4, W, H), smV('Clip', 0, 4, W, H)]; }, async function (v, at) {
+      const id = v.L('Hi Sam').id;
+      const label = function () { const e = document.querySelector('#inspector-panel .panel-title-label'); if (!e) throw new Error('setup: the panel has no label'); return e.textContent; };
+      FM.selectLayer(id); FM.simpleTools.sync(); await v.sleep(250);
+      FM.textEdit.start(id, { selectAll: true }); await v.sleep(300);
+      FM.textEdit.stop(); await v.sleep(300);
+      if (FM.scene.selectedId !== id) { FM.selectLayer(id); FM.simpleTools.sync(); await v.sleep(200); }
+      FM.inspector.refresh();   // the band drawn alone, as the close draws it; read before anything else can write the label
+      const now = label(), hint = document.querySelector('#inspector-panel .sm-band-hint');
+      if (!hint || hint.dataset.sel !== '1') throw new Error('CONTROL: at ' + at + ' the redraw drew no Simple band for the chosen title, so the label read is not the band’s');
+      if (now !== 'Layer') throw new Error('at ' + at + ' after Edit words was closed and the band drawn again the panel’s label reads ' + (now ? '’' + t1386bQ(now) + '’' : 'nothing') + ', not Layer');
+    });
+  });
+  /* #1394 (from #1388 (10)). Red before: in the Simple editor ⌘C reached Full’s new Copy toast and said Copied 1 layer, Full’s word;
+     Simple calls them clips. */
+  test('1394 · In the Simple editor on a computer Sam chooses a clip and presses ⌘C: it says Copied 1 clip (CONTROL: in the Full editor Copy says Copied 1 layer)', { item: '1394', budgetMs: 30000 }, async function () {
+    const B = await found1286(), E = editor1255, clip0 = FM.clipboard, ed0 = FM.editor.isSimple() ? 'simple' : 'full';
+    try {
+      const A = hb2Layer('Sam shape', 0, 4);
+      await hb4Scene([A]);
+      const toast = function () { const t = document.getElementById('toast'); return (t && !t.classList.contains('hidden')) ? t.textContent.trim() : '(no toast)'; };
+      FM.selectLayer(A.id); FM.refreshAll(); await sleep(150);
+      FM.hideToast(); FM.copySelection(); await sleep(60);
+      if (toast() !== 'Copied 1 layer') throw new Error('CONTROL: in the Full editor Copy said ' + E.q(toast()) + ', not Copied 1 layer');
+      FM.editor.set('simple'); await sleep(250);
+      if (!FM.editor.isSimple()) throw new Error('setup: the Simple editor did not open');
+      FM.selectLayer(A.id); await sleep(150);
+      if (FM.selectionIds().length !== 1) throw new Error('setup: in the Simple editor ' + FM.selectionIds().length + ' clips are chosen, not 1');
+      if (window.getSelection) window.getSelection().removeAllRanges();
+      FM.hideToast();
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', code: 'KeyC', ctrlKey: true, bubbles: true, cancelable: true }));
+      await sleep(60);
+      if (toast() !== 'Copied 1 clip') throw new Error('in the Simple editor ⌘C said ' + E.q(toast()) + ', not Copied 1 clip');
+    } finally {
+      FM.clipboard = clip0;
+      try { FM.hideToast(); if (FM.editor.isSimple() !== (ed0 === 'simple')) FM.editor.set(ed0); } catch (e) {}
+      await sleep(150);
+      await B.back();
+    }
+  });
+
 })();

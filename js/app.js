@@ -4371,6 +4371,9 @@ window.FM = window.FM || {};
     if (FM.textEdit) FM.textEdit.start(layer.id, { selectAll: true });
   };
 
+  /* Is the Full editor the one on screen? One place for what is Full's alone to ask (#1388 (8)). */
+  FM.fullEditor = function () { return !(FM.editor && FM.editor.isSimple && FM.editor.isSimple()); };
+
   // The current selection set (primary = FM.scene.selectedId, used by inspector/canvas-edit).
   FM.selectionIds = function () {
     const ids = FM.scene.selectedIds;
@@ -5614,9 +5617,10 @@ window.FM = window.FM || {};
       return entry;
     });
     /* #1388 (10): Copy said nothing, so he could not tell it had worked. Counted as Paste counts them (a group's members ride
-       along uncounted); clips when ⌘C came from the timeline, layers anywhere else. */
+       along uncounted); clips when ⌘C came from the timeline, layers anywhere else. #1394: the Simple editor says clips throughout. */
     const n = FM.clipboard.filter(e => !e.inside).length || FM.clipboard.length;
-    const noun = (opts && opts.clips) ? (n === 1 ? ' clip' : ' clips') : (n === 1 ? ' layer' : ' layers');
+    const clips = (opts && opts.clips) || !!(FM.editor && FM.editor.isSimple && FM.editor.isSimple());
+    const noun = clips ? (n === 1 ? ' clip' : ' clips') : (n === 1 ? ' layer' : ' layers');
     if (FM.toast) FM.toast('Copied ' + n + noun);
     return FM.clipboard.length;
   };

@@ -679,7 +679,7 @@ window.FM = window.FM || {};
     FM._hugSeam = { on: function () { return document.body.classList.contains('n-hug'); }, min: HUG_390,
       run: function () { return hugRun ? { S: hugRun.S, top: hugRun.top, shrink: hugRun.shrink } : null; },
       /* the preview's layout box while a move draws it elsewhere (null otherwise, and always with the look off or on a computer) */
-      canvasRect: function () { return hugRun && hugCvRect ? hugCvRect : null; },
+      canvasRect: function () { return hugRun && hugCvRect ? hugCvRect : (FM._rideBox && FM._rideBox()) || null; },   // …or Export's, while its sheet's move has it (js/export-card.js, #1387 8)
       settle: function () {   // suite seam: the move in flight run to its end at once
         if (hugRun) { hugCommit(hugRun); return; }
         if (hugAnim) { try { hugAnim.finish(); } catch (e) {} }

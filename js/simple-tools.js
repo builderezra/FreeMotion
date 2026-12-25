@@ -109,7 +109,8 @@ window.FM = window.FM || {};
   const ROW_KEYS = new Set(['speed', 'volume', 'opacity', 'transform', 'fade', 'transition', 'strength', 'soundstyles', 'slide']);   // the item rows rowFor() still names (#1243 S28: Audio's went; 8b: Sound styles; 10: Slide)
   let fills = 0, lastPress = null;   // how many times the tray was refilled; the tool a pointer's last single click pressed
   /* S71f: a number being typed in the tray (the Opacity box), so that sync() can draw over the box. S71i: {id, keep: Enter's way out, hold: shut the
-     box and hand back what is typed in it (null: nothing yet)}; opaType: {id, open: the same row's box again, with that in it} */
+     box and hand back what is typed in it (null: nothing yet)}; opaType: {id, open: the same row's box again, with that in it}. #1386: both carry
+     key, the row's (opacity, speed, volume, transform), since every row that shows its number types through typeValue */
   let typing = null, opaType = null;
   let rowN = 0;                      // how many times the bar has shown another row (_fill): tool()'s double-tap hold (HW5)
   /* Phase 3 · Look: which panel panelFor's band / sheet shows ('more' = Full's own panel for the item — More opened it until #1243 S4; a
@@ -868,7 +869,12 @@ window.FM = window.FM || {};
     rng.value = String(Math.max(rg.lo, Math.min(rg.hi, now))); rng.setAttribute('aria-label', w.speedLabel || 'Speed');
     rng.addEventListener('input', () => { const sp = parseFloat(rng.value); val.textContent = fmtX(sp); len.textContent = lenAt(sp); if (FM.simpleTimeline && FM.simpleTimeline.previewSpeed) FM.simpleTimeline.previewSpeed(id, sp); });
     rng.addEventListener('change', () => { const sp = parseFloat(rng.value); if (FM.simpleTimeline && FM.simpleTimeline.previewSpeed) FM.simpleTimeline.previewSpeed(id, null); if (Math.abs(sp - now) > 1e-9) S.cmd.speed(id, sp); });
+    rng.dataset.tool = 'speedLevel';   // #1386 VO2: found again after the redraw its own change makes
     run.append(rng, out);
+    /* #1386 SP1: the speed types as Opacity does (typeValue), to hundredths, inside the slider's own ends */
+    const r2 = v => Math.round(v * 100) / 100;
+    typeValue(run, val, { key: 'speed', id: id, cls: 'sm-speed-in', label: w.speedLabel || 'Speed', shown: fmtX(now), hint: 'From ' + fmtX(rg.lo) + ' to ' + fmtX(rg.hi),
+      now: r2(now), lo: rg.lo, hi: rg.hi, step: 'any', round: r2, set: c => S.cmd.speed(id, c) });
   }
   function volumeRow(R, s, run) {
     const S = FM.spine, w = W(), id = s.id, tid = S.soundTargetId(R, id), t = tid && FM.layerById(FM.scene, tid);
@@ -925,6 +931,10 @@ window.FM = window.FM || {};
       meter.append(bars, marks, rng);
       run.append(meter, val);
     } else run.append(rng, val);
+    rng.dataset.tool = 'volumeLevel';   // #1386 VO2: found again after the redraw its own change makes, so the arrow keys stay on the bars
+    /* #1386 SP1: the level types as Opacity does (typeValue), in whole per cent up to the slider's top */
+    typeValue(run, val, { key: 'volume', id: id, cls: 'sm-vol-in', label: w.volumeLabel || 'Volume in percent', shown: pct(now) + '%', hint: 'From 0 to ' + Math.round(VOL_TOP * 100),
+      now: pct(now), lo: 0, hi: Math.round(VOL_TOP * 100), step: '1', round: Math.round, set: c => S.cmd.volume(id, c / 100) });
     put(run, { id: 'mute', label: w.mute || 'Mute', icon: 'mute', pressed: !!t.muted, run: () => S.cmd.mute(id, !t.muted) });   // R (a) "Volume: ‹ · 0–200 % · Mute" (to 1000 % since 24 Nov)
   }
   /* #1243 R release 8 (R (a) "Opacity: ‹ · slider"; his S33 words: "they've got opacity"): 0–100 %, the picture changes while the slider
@@ -947,43 +957,55 @@ window.FM = window.FM || {};
       if (FM.requestRender) FM.requestRender();
     });
     rng.addEventListener('change', () => { const v = Math.round(parseFloat(rng.value)); segUndrag(); if (v !== now) S.cmd.opacity(id, v / 100); });
+    rng.dataset.tool = 'opacityLevel';   // #1386 VO2: the slider found again after the redraw its own change makes, so the focus stays on it
     run.append(rng, val);
-    /* #1255 S71b: SOP1 under the look, "the value in a tap-to-type box": a tap on the value (a button for the keys too) puts a number box
-       in its place; Enter or leaving it sets the opacity, one step as the slider's release is, and Escape puts the value back unchanged.
-       With the look off the value is today's words. */
-    if (FM.newLook && FM.newLook.on && FM.newLook.on()) {
-      val.setAttribute('role', 'button'); val.tabIndex = 0; val.setAttribute('aria-label', (w.opacityLabel || 'Opacity in percent') + ', ' + now + '%');
-      const typeIn = text => {
-        if (!val.isConnected || run.querySelector('.sm-opa-in')) return;
-        /* S71f (the review): this bar is the screen's last row, so on a phone, and wherever a finger is the pointer (his phone on its side, a
-           tablet), the keyboard would lie over the box he types in: there the app's own question asks for the number, as the Custom frame rate
-           does, and the box shows the answer */
-        if (FM.ask && (phone.matches || fingers())) {
-          FM.ask({ title: w.opacityLabel || 'Opacity in percent', message: w.opacityHint || 'From 0 to 100', ok: w.opacityOk || 'Set', input: { value: String(now), inputmode: 'numeric' } }).then(ans => {
-            const v = ans == null ? NaN : Math.round(parseFloat(String(ans).replace(',', '.')));
-            if (!isFinite(v)) return;
-            const c = Math.max(0, Math.min(100, v));
-            if (c !== now && FM.layerById(FM.scene, id)) S.cmd.opacity(id, c / 100);
-          });
-          return;
-        }
-        const inp = el('input', 'sm-opa-in'); inp.type = 'number'; inp.min = '0'; inp.max = '100'; inp.step = '1'; inp.inputMode = 'numeric'; inp.value = text == null ? String(now) : text;
-        inp.setAttribute('aria-label', w.opacityLabel || 'Opacity in percent');
-        let done = false;
-        /* S71i: A PRESS ANYWHERE ELSE IS LEAVING IT, at the press: a button takes no focus in Safari, so Undo there undid first and the number was
-           written over what it brought back. His own typing is never ended for him by a redraw: hold() gives it to the same row drawn again. */
-        const away = e => { if (e.target !== inp) end(true); };
-        const box = { id: id, keep: () => end(true), hold: () => { const t = inp.value === String(now) ? null : inp.value; end(false); return { text: t }; } };
-        const end = keep => { if (done) return; done = true; if (typing === box) typing = null; document.removeEventListener('pointerdown', away, true); const v = Math.round(parseFloat(inp.value)); if (inp.isConnected) inp.replaceWith(val); if (keep && isFinite(v)) { const c = Math.max(0, Math.min(100, v)); if (c !== now && FM.layerById(FM.scene, id)) S.cmd.opacity(id, c / 100); } };
-        inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
-        inp.addEventListener('blur', () => end(true));
-        val.replaceWith(inp); inp.focus({ preventScroll: true }); if (text == null) inp.select();
-        typing = box; document.addEventListener('pointerdown', away, true);
-      };
-      opaType = { id: id, open: typeIn };
-      val.addEventListener('click', e => { e.stopPropagation(); typeIn(); });
-      val.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); typeIn(); } });
-    }
+    /* #1255 S71b: SOP1 under the look, "the value in a tap-to-type box" (#1386: the one helper below, which Speed, Volume and Size share) */
+    typeValue(run, val, { key: 'opacity', id: id, cls: 'sm-opa-in', label: w.opacityLabel || 'Opacity in percent', shown: now + '%', hint: w.opacityHint || 'From 0 to 100', ok: w.opacityOk,
+      now: now, lo: 0, hi: 100, step: '1', round: Math.round, set: c => S.cmd.opacity(id, c / 100) });
+  }
+  /* #1255 S71b: SOP1 under the look, "the value in a tap-to-type box": a tap on the value (a button for the keys too) puts a number box
+     in its place; Enter or leaving it sets the value, one step as the slider's release is, and Escape puts the value back unchanged.
+     With the look off the value is today's words. #1386 SE3 and SP1 (his "only Opacity number tap-to-type; v18.84 notes say Speed and
+     Volume too", and Size's 100 % that looked tappable and did nothing): ONE helper for every row that shows its number, so Speed,
+     Volume and Size type as Opacity does. o: key (the row, subFor's), id (the item), cls (the box's own class), label, shown (the
+     value's words), hint, ok, now (the number as it is typed), lo and hi (where a typed number lands when past them), step and round
+     (the box's step, and how a typed number is kept), set(n): the row's own one command. */
+  function typeValue(run, val, o) {
+    if (!(FM.newLook && FM.newLook.on && FM.newLook.on())) return;
+    const w = W(), mode = o.step === '1' ? 'numeric' : 'decimal';
+    val.setAttribute('role', 'button'); val.tabIndex = 0; val.setAttribute('aria-label', o.label + ', ' + o.shown);
+    val.dataset.tool = o.key + 'Type';   // #1386 VO2: its twin after a redraw keeps the focus
+    const land = v => { const c = Math.max(o.lo, Math.min(o.hi, o.round(v))); if (c !== o.now && FM.layerById(FM.scene, o.id)) o.set(c); };
+    const typeIn = text => {
+      if (!val.isConnected || run.querySelector('.sm-type-in')) return;
+      /* S71f (the review): this bar is the screen's last row, so on a phone, and wherever a finger is the pointer (his phone on its side, a
+         tablet), the keyboard would lie over the box he types in: there the app's own question asks for the number, as the Custom frame rate
+         does, and the box shows the answer */
+      if (FM.ask && (phone.matches || fingers())) {
+        FM.ask({ title: o.label, message: o.hint, ok: o.ok || w.opacityOk || 'Set', input: { value: String(o.now), inputmode: mode } }).then(ans => {
+          const v = ans == null ? NaN : parseFloat(String(ans).replace(',', '.'));
+          if (isFinite(v)) land(v);
+        });
+        return;
+      }
+      const inp = el('input', o.cls + ' sm-type-in'); inp.type = 'number'; inp.min = String(o.lo); inp.max = String(o.hi); inp.step = o.step; inp.inputMode = mode; inp.value = text == null ? String(o.now) : text;
+      inp.setAttribute('aria-label', o.label);
+      let done = false;
+      /* S71i: A PRESS ANYWHERE ELSE IS LEAVING IT, at the press: a button takes no focus in Safari, so Undo there undid first and the number was
+         written over what it brought back. His own typing is never ended for him by a redraw: hold() gives it to the same row drawn again. */
+      /* #1386: …except a press on another tool of this same row (Speed's 1×, Mute, Mirror): that ends the typing WITHOUT setting it, so the
+         tool does its own job. Set, a 2 typed on a 1× clip went first and the 1× pressed after it did nothing (its clip was 1× when drawn). */
+      const away = e => { if (e.target === inp) return; const t = e.target && e.target.closest ? e.target.closest('.sm-tool') : null; end(!(t && run.contains(t))); };
+      const box = { id: o.id, key: o.key, keep: () => end(true), hold: () => { const t = inp.value === String(o.now) ? null : inp.value; end(false); return { text: t }; } };
+      const end = keep => { if (done) return; done = true; if (typing === box) typing = null; document.removeEventListener('pointerdown', away, true); const v = parseFloat(inp.value); if (inp.isConnected) inp.replaceWith(val); if (keep && isFinite(v)) land(v); };
+      inp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); end(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); end(false); } });
+      inp.addEventListener('blur', () => end(true));
+      val.replaceWith(inp); inp.focus({ preventScroll: true }); if (text == null) inp.select();
+      typing = box; document.addEventListener('pointerdown', away, true);
+    };
+    opaType = { id: o.id, key: o.key, open: typeIn };
+    val.addEventListener('click', e => { e.stopPropagation(); typeIn(); });
+    val.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); typeIn(); } });
   }
   /* #1243 R release 8, R decision 5 (his S33 words: "transform, which has like mirror, rotate, and then advanced"): a BASIC Transform that does
      not wait on F6 — Mirror · Flip · Turn · Size · Centre · Reset, each one command and one step (the Size slider on release). Free move and
@@ -1039,7 +1061,12 @@ window.FM = window.FM || {};
       if (FM.canvasEdit && FM.canvasEdit.update) FM.canvasEdit.update();
     });
     rng.addEventListener('change', () => { const v = Math.round(parseFloat(rng.value)); segUndrag(); if (v !== now) S.cmd.transform(id, 'size', base * v / 100); });
+    rng.dataset.tool = 'sizeLevel';   // #1386 VO2: found again after the redraw its own change makes
     run.append(rng, val);
+    /* #1386 SE3: the 100 % is drawn as Opacity's value, so it types as Opacity's does (typeValue), inside the slider's own ends: its drag and
+       its arrow keys top out at 400, or at the size a pinch left it at (#1354), and a typed number tops out at the same place */
+    typeValue(run, val, { key: 'transform', id: id, cls: 'sm-size-in', label: w.sizeLabel || 'Size in percent', shown: now + '%', hint: 'From ' + rng.min + ' to ' + rng.max,
+      now: now, lo: +rng.min, hi: +rng.max, step: '1', round: Math.round, set: c => S.cmd.transform(id, 'size', base * c / 100) });
     put(run, { id: 'centre', label: w.centre || 'Centre', icon: 'centre', title: w.centreTitle, run: () => S.cmd.transform(id, 'centre') });
     put(run, { id: 'tfReset', label: w.reset || 'Reset', icon: 'reset', title: w.resetTitle, run: () => S.cmd.transform(id, 'reset') });
   }
@@ -1679,9 +1706,17 @@ window.FM = window.FM || {};
      on, so with the look off no element of Simple carries it and every slider is today's; switching the look repaints them all. */
   function rangeP(r) {
     if (!r || r.type !== 'range') return;
-    if (!(FM.newLook && FM.newLook.on && FM.newLook.on())) { if (r.style.getPropertyValue('--sm-p')) r.style.removeProperty('--sm-p'); return; }
+    if (!(FM.newLook && FM.newLook.on && FM.newLook.on())) {
+      if (r.style.getPropertyValue('--sm-p')) r.style.removeProperty('--sm-p');
+      if (r.hasAttribute('data-sm-mid')) { r.removeAttribute('data-sm-mid'); r.style.removeProperty('--sm-z'); }
+      return;
+    }
     const lo = r.min === '' ? 0 : +r.min, hi = r.max === '' ? 100 : +r.max, v = +r.value;
     r.style.setProperty('--sm-p', hi > lo && Number.isFinite(v) ? String(Math.max(0, Math.min(1, (v - lo) / (hi - lo)))) : '0');
+    /* #1386 SE5: a slider whose zero lies inside it (Look's Adjust rows, −100 to 100, resting at 0) fills from that zero to the knob, on
+       either side, and not at all at 0: --sm-z is where the zero is, from 0 to 1, and data-sm-mid picks simple.css's fill for it */
+    if (hi > lo && lo < 0 && hi > 0) { r.setAttribute('data-sm-mid', ''); r.style.setProperty('--sm-z', String(-lo / (hi - lo))); }
+    else if (r.hasAttribute('data-sm-mid')) { r.removeAttribute('data-sm-mid'); r.style.removeProperty('--sm-z'); }
   }
   const rangesP = root => (root || document).querySelectorAll('#sm-bar input[type="range"], .sm-look input[type="range"]').forEach(rangeP);
   /* …and a switch of the look draws Simple's bar again, for what the look draws there (backWord); Full never runs it. A sheet only the
@@ -2741,7 +2776,7 @@ window.FM = window.FM || {};
       if (typing) {
         /* S71i: …but only when its row goes. The same row drawn again by something else (a friend's edit) opens its box again with what he has
            typed so far in it: 5 on the way to 50 was set as 5 % */
-        if (mode === 'sub' && subFor && subFor.key === 'opacity' && subFor.id === typing.id) held = typing.hold();
+        if (mode === 'sub' && subFor && subFor.key === (typing.key || 'opacity') && subFor.id === typing.id) held = typing.hold();   // #1386: the row it is typed in (typeValue)
         else { const t = typing; typing = null; t.keep(); FM.simpleTools.sync(); return; }
       }
       lastSig = sig;
@@ -2762,7 +2797,7 @@ window.FM = window.FM || {};
         const n = (want && row.querySelector('[data-tool="' + CSS.escape(want) + '"]')) || (mode === 'project' && row.querySelector('[data-tool="clips"]')) || row.querySelector('button, input');
         if (n) n.focus({ preventScroll: true });
       }
-      if (held && opaType && subFor && opaType.id === subFor.id) opaType.open(held.text);
+      if (held && opaType && subFor && opaType.id === subFor.id && (opaType.key || 'opacity') === subFor.key) opaType.open(held.text);
       backTo = '';
     },
     _fill(R, ids, one, S, mode) {
@@ -2815,6 +2850,10 @@ window.FM = window.FM || {};
        js/mobile.js raises for it (projectPanel). Only while Simple is on screen. */
     openLook() {
       if (!isSimple() || !mount()) return;
+      /* #1383 (12): with nothing to go over (no clip, no look on) it says so on Simple's line, in the words a tap would get, and opens
+         nothing, the way Export does; a Look already up goes, so it never stays open after refusing */
+      const no = FM.spine && FM.spine.openRefusal ? FM.spine.openRefusal('look') : '';
+      if (no) { if (panelFor === PROJECT && panelKind === 'look') dropPanel(); if (FM.spine.explain) FM.spine.explain(no); return; }
       lookUndrag();
       if (subFor) { subFor = null; segUndrag(); }
       choiceOff();   // #1243 S21: one menu at a time
@@ -2937,6 +2976,9 @@ window.FM = window.FM || {};
     openEffects(id) {
       const want = id || null;
       if (subFor && subFor.key === 'effects' && subFor.id === want) { this.closeEffects(); return; }
+      /* #1383 (12): the project row's Effects (a new effect over the whole video) asks first, as Look does: no clip, its line and no picker */
+      const no = !want && isSimple() && FM.spine && FM.spine.openRefusal ? FM.spine.openRefusal('effects') : '';
+      if (no) { if (FM.spine.explain) FM.spine.explain(no); return; }
       this.openSub('effects', want);
     },
     closeEffects() { if (!subFor || (subFor.key !== 'effects' && subFor.key !== 'itemfx')) return; subFor = null; lastSig = ''; this.sync(); },

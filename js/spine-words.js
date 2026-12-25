@@ -198,7 +198,7 @@ window.FM = window.FM || {};
       lookRecipeNoFilter: 'Its filter is gone · Adjust applied', lookSavedNoFilter: 'That look’s filter is gone',
       lookSavedGone: 'That look was deleted',
       /* #1243 S12: Look is the whole video's now (the project row's Look, one Look layer); said in #sm-live, the refusal in #sm-say */
-      lookSetAll: name => name + ' over the whole video', lookOffAll: 'No filter on the video', lookNoClip: 'Add a clip first, then a look over it',
+      lookSetAll: name => name + ' over the whole video', lookOffAll: 'No filter on the video', lookNoClip: 'A look goes over a video or a picture. Add one first',   // #1386 EF1: a title is a clip to him; the line names what is missing
       lookUnsuitedAll: 'That filter can’t go over this video',
       clipLooksOff: n => 'Took the look off ' + n + (n === 1 ? ' clip' : ' clips'), lookFitted: 'The look covers the whole video again',
       /* Phase 3 · Captions (queue 980, DESIGN §8.5, §3.5, §12.3; §8.7 the honest label: it finds WHEN people speak, he types the words) */
@@ -213,7 +213,7 @@ window.FM = window.FM || {};
       /* Phase 3 · Effect segments (queue 980, DESIGN §8.5c, §4.3): said in #sm-live; the refusals in #sm-say. Strength says lookStrengthSet's words */
       effectAdded: (name, clip) => name + ' over ' + clip, effectChanged: name => 'Changed to ' + name, effectDeleted: 'Deleted the effect',
       effectAddedWhole: name => name + ' over the whole video',   // #1243 S10: the project row's Effects covers the whole video
-      effectGone: 'That effect was just deleted', segmentNoClip: 'Add a clip first, then an effect over it',
+      effectGone: 'That effect was just deleted', segmentNoClip: 'Effects go over a video or a picture. Add one first',   // #1386 EF1, as Look says it
       segmentOnClip: 'This one goes on a clip — tap a clip first', effectMany: 'This holds several effects · Open in Full to change them',   /* #1243 S4: More went */
       /* Phase 3 · Effects on an item (queue 980, DESIGN §8.5c item 3 "Added Shake to Clip 2"; §4.3 / Q5 the hint on a segment's timeline item) */
       itemFxAdded: (name, item) => 'Added ' + name + ' to ' + item, itemFxGone: 'That was just deleted',

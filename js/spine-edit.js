@@ -3578,11 +3578,16 @@ window.FM = window.FM || {};
   /* a member's place in the stack is its outermost group's, so the look never goes in between a group's members */
   function topLevelOf(l, map) { let p = l, n = 0; while (p && p.parent && n++ < 64) { const q = map.get(p.parent); if (!q || q.type !== 'group') break; p = q; } return p; }
   /* WHERE THE LOOK GOES: its index among the layers other than `look` — just above the top-most layer that is (or holds) a video or a
-     picture. With no picture at all, the bottom. */
-  S.lookSlot = function (look) {
+     picture. With no picture at all, the bottom.
+     #1383 (13): …AND ABOVE THE TOP-MOST CLIP OF THE CLIP ROW, whatever it is. A clip row holding only a shape put the look under the
+     shape: it graded nothing while the line said it was applied. The look colours every clip of the row; the titles, captions and
+     shapes over the clips are lifted above it (lookLift) and keep their own colours, as before. `R`: a read of the scene, if the
+     caller has one. */
+  S.lookSlot = function (look, R) {
     const map = byIdMap(), others = FM.scene.layers.filter(l => l !== look), idx = new Map(others.map((l, i) => [l, i]));
+    const RR = R || S.classify(FM.scene), row = id => !!(RR && RR.isMain && RR.isMain(id));
     let best = others.length;
-    others.forEach(l => { if (!lookMedia(l)) return; const i = idx.get(topLevelOf(l, map)); if (i != null && i < best) best = i; });
+    others.forEach(l => { if (!lookMedia(l) && !row(l.id)) return; const i = idx.get(topLevelOf(l, map)); if (i != null && i < best) best = i; });
     return best;
   };
   /* …and puts it there; true when it moved. One inside a group (moved there in Full) stays where it is. */
@@ -3610,7 +3615,7 @@ window.FM = window.FM || {};
   }
   /* the titles, captions and shapes the new look would grade: below its place, in front of a clip they meet, not inside a group */
   function lookLift(R, look) {
-    const L = FM.scene.layers, map = byIdMap(), j = S.lookSlot(look);
+    const L = FM.scene.layers, map = byIdMap(), j = S.lookSlot(look, R);
     return L.slice(j).filter(l => {
       const u = l && R.units[l.id];
       if (!u || R.isMain(l.id) || lookMedia(l)) return false;
@@ -3669,6 +3674,15 @@ window.FM = window.FM || {};
     if (L.locked || (PZ && PZ.heldByOther(L.id))) return false;
     const s = +L.start || 0, e = s + (+L.duration || 0);
     return Math.abs(s - w.start) > R.eps || Math.abs(e - (w.start + w.duration)) > R.eps;
+  };
+  /* #1383 (12): WHAT LOOK AND THE PROJECT ROW'S EFFECTS WOULD REFUSE, ASKED BEFORE THEY OPEN. They opened onto everything in a project
+     with no clip and only a tap refused. The same questions S.planProjectLook and S.planAddEffect ask: 'lookNoClip' with no clip to go
+     over and no look on (a look that is on can still be changed or taken off), 'segmentNoClip' with no clip; '' when they can open. */
+  S.openRefusal = function (kind) {
+    const R = S.classify(FM.scene), w = S.segmentWhole(R);
+    if (kind === 'look') return (!w && !(R.look && FM.layerById(FM.scene, R.look))) ? 'lookNoClip' : '';
+    if (kind === 'effects') return w ? '' : 'segmentNoClip';
+    return '';
   };
   function projectLookPlan(label, cur) {
     const plan = newPlan(label);
@@ -3843,6 +3857,9 @@ window.FM = window.FM || {};
     if (!(d0 >= MC - 1e-9)) return refusePlan('failed');
     /* at the playhead; past the end of the track, over its last two seconds (a line, not a 0.1 s flash at the very end) */
     const at = (+t || 0) >= s0 + d0 - MC ? Math.max(s0, s0 + d0 - 2) : Math.max(s0, +t || 0);
+    /* #1383 (4): a new line never goes over another one. Where addCue could only do that it refuses, so the step is refused
+       here, before anything is written, rather than saying a line was added when none was */
+    if (!made && FM.captions && FM.captions.cueRoom && !FM.captions.cueRoom(T, +(at - s0).toFixed(3))) return refusePlan('nothingChanged');
     const under = S.mainAtTime(R, at), capEnd = under ? Math.min(under.end, s0 + d0) : s0 + d0;
     const plan = newPlan('Add caption'); plan.arranges = false; plan.adopts = false;
     if (!made) plan.touched.add(T.id);
@@ -4300,7 +4317,7 @@ window.FM = window.FM || {};
     const st = +L.start || 0, du = +L.duration || 0, tt = +t || 0;
     const anchor = (tt >= st && tt < st + du - 0.01) ? tt : st;   // js/fx-browser.js addEffect's own rule: where he parked it, else the item's start
     let inst = null;
-    try { inst = pick.preset ? (FM.effectPresets && FM.effectPresets.makeInstance ? FM.effectPresets.makeInstance(pick.preset, anchor) : null) : FM.fxRegistry.makeInstance(pick.type); } catch (e) { inst = null; }
+    try { inst = pick.preset ? (FM.effectPresets && FM.effectPresets.makeInstance ? FM.effectPresets.makeInstance(pick.preset, anchor, st) : null) : FM.fxRegistry.makeInstance(pick.type); } catch (e) { inst = null; }
     if (!inst || !FM.fxRegistry.supportsLayer(inst.type, L)) return refusePlan('itemFxUnsuited');
     inst.sm = 1;
     const plan = newPlan('Add effect');

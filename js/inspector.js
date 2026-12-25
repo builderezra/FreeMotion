@@ -943,9 +943,12 @@ window.FM = window.FM || {};
    * ignores — a control that appears to work and does nothing, which is worse than not offering it. */
   /* `top` (#1381 clause 2), for a row that ends where another one begins: where its value stops now, asked at every move and every typed number. The
      ruler keeps its whole length (it belongs to `max`) and the value stands at that end, as at a wall. */
-  function rangeRow(label, get, set, min, max, step, onCommit, qForce, top) {
+  function rangeRow(label, get, set, min, max, step, onCommit, qForce, top, bottom) {
     step = step || 1;
     const end = () => top ? Math.max(min, Math.min(max, top())) : max;
+    /* #1386 FOG1: `bottom` is `top`'s other end, where a row's least value is another row's (Fog's Far stops at Near), so a drag,
+       the hand and a typed number all stop there. A row without one is today's to the element. */
+    const start = () => bottom ? Math.min(max, Math.max(min, bottom())) : min;
     const prec = step >= 1 ? 0 : (step >= 0.1 ? 1 : 2);
     const wrap = el('div', 'prop-wrap');
     const row = el('div', 'prop-row prop-row--scrub');
@@ -953,14 +956,14 @@ window.FM = window.FM || {};
     const val = el('input', 'fx-scrub-val'); val.type = 'text'; val.setAttribute('aria-label', label); val.value = (+get()).toFixed(prec); typeInBox(val, min);
     const strip = tickStrip({
       min: min, max: max, step: step, unit: '', dflt: null, q: qForce || 0, read: () => +get(),
-      snap: top ? v => Math.min(v, end()) : null,
+      snap: bottom ? v => Math.max(start(), Math.min(v, end())) : (top ? v => Math.min(v, end()) : null),
       apply: (v) => { set(v); val.value = v.toFixed(prec); FM.requestRender(); },
       // onCommit fires on RELEASE — it is safe to rebuild the inspector there, and doing it per-frame
       // would tear the control out from under the finger still dragging it.
       release: () => { commitH(); if (onCommit) onCommit(); },
     });
     // a row with a `top` gets its hand here, with that end in it; the next line finds it there and leaves it
-    if (top) rulerV2Strip(strip, val, { label: label, unit: rulerUnit(label), fine: (step > 1 && rulerUnit(label)) ? 1 : 0, suffix: '', top: end });
+    if (top || bottom) rulerV2Strip(strip, val, { label: label, unit: rulerUnit(label), fine: (step > 1 && rulerUnit(label)) ? 1 : 0, suffix: '', top: top ? end : null, bottom: bottom ? start : null });
     /* #1290: under the look, prototype v2's hand (nothing with the look off). A slow drag lands on tenths where the label names a unit,
        and on whole units where the row's notch is coarser than one (Speed's 5 %: its box and its read keep whole percents) */
     rulerV2Strip(strip, val, { label: label, unit: rulerUnit(label), fine: (step > 1 && rulerUnit(label)) ? 1 : 0, suffix: '' });
@@ -968,7 +971,7 @@ window.FM = window.FM || {};
     val.addEventListener('change', () => {
       const v = parseFloat(val.value);
       if (isNaN(v)) { val.value = rulerWords(strip, +get(), prec, ''); return; }
-      const c = Math.max(min, Math.min(end(), v));
+      const c = Math.max(start(), Math.min(end(), v));
       set(c); val.value = c.toFixed(prec); strip._sync(c);
       if (strip._v2) { strip._sync(+get()); strip._v2.again(); }   // #1306: the tape, the hand and the box go to the number that was kept: 5.7 typed on Sides keeps 6, on Reduction 5.7
       FM.requestRender(); commitH(); if (onCommit) onCommit();
@@ -2178,7 +2181,8 @@ window.FM = window.FM || {};
     /* #1306 (review): the tape ends where its value does. Touch up's X stops at 100 % less the width, and the tape ran on to 100 over a value that
        stood still, so the way back began with that much of nothing */
     const top = () => (o.top ? Math.min(o.max, o.top()) : o.max);
-    const clampV = v => Math.max(o.min, Math.min(top(), v));
+    const bot = () => (o.bottom ? Math.max(o.min, o.bottom()) : o.min);   // #1386 FOG1: top's other end (Fog's Far stops at Near); none, o.min as before
+    const clampV = v => Math.max(bot(), Math.min(top(), v));
     const snapTo = (v, grid) => Math.round(clampV(o.min + Math.round((v - o.min) / grid) * grid) * 1e6) / 1e6;
     const hit = el('div', o.cls);
     hit.tabIndex = 0;
@@ -2186,12 +2190,13 @@ window.FM = window.FM || {};
     hit.setAttribute('aria-label', o.label);
     hit.setAttribute('aria-valuemin', String(o.min)); hit.setAttribute('aria-valuemax', String(o.max));
     const num = v => String(Math.round(v * 1e6) / 1e6);   // rounded as snapTo: a typed 1.2 came as 1.2000000000000002
-    const say = v => { if (o.top) hit.setAttribute('aria-valuemax', num(top())); hit.setAttribute('aria-valuenow', num(v)); hit.setAttribute('aria-valuetext', shown(v)); };
+    /* #1386 FOG1 (the review): `bottom` is said as `top` is, so a reader hears Far's real least value (Near), not the ruler's −2000 */
+    const say = v => { if (o.top) hit.setAttribute('aria-valuemax', num(top())); if (o.bottom) hit.setAttribute('aria-valuemin', num(bot())); hit.setAttribute('aria-valuenow', num(v)); hit.setAttribute('aria-valuetext', shown(v)); };
     const show = v => { if (o.show) o.show(v, shown(v)); else if (box) box.value = shown(v); };
     let val = read(), cur = val, dirty = false, last = null;
     show(val); say(val);
     // S71l (#1290): the most it says it can be is read again as the keyboard comes to it: another value may have moved that since
-    hit.addEventListener('focus', () => { if (o.top) hit.setAttribute('aria-valuemax', num(top())); });
+    hit.addEventListener('focus', () => { if (o.top) hit.setAttribute('aria-valuemax', num(top())); if (o.bottom) hit.setAttribute('aria-valuemin', num(bot())); });
     const write = v => {
       if (off()) return;
       /* S71l: the stroke goes on from where a value in the gap lands, as today's ruler does (tickStrip): Tempo's first pixel up from Off is 40,
@@ -2241,7 +2246,7 @@ window.FM = window.FM || {};
           if ((before - d) * (next - d) < 0 || (next === d && before !== d)) { next = d; hold = M6R.detentPx; holdDir = Math.sign(dpx); buzz(); break; }
         }
       }
-      if (next !== before && (next === o.min || next === top())) buzz();
+      if (next !== before && (next === bot() || next === top())) buzz();   // #1386 FOG1: the wall at `bottom` buzzes as top's does (bot() is o.min without one)
       cur = next;
       let w = snapTo(next, grid);
       if (last != null && (w - last) * dpx < 0) w = last;   // and a coarser grid never shows a number back past the one on show, against the stroke
@@ -2542,7 +2547,7 @@ window.FM = window.FM || {};
       host: strip, strip: strip, box: box || null, cls: 'fx-v2-hit', lit: strip, litCls: 'fx-v2-on',
       label: x.label || (box && box.getAttribute && box.getAttribute('aria-label')) || 'Value',
       min: o.min, max: o.max, step: step, unit: x.unit != null ? x.unit : (o.unit || ''), fine: x.fine || 0, suffix: x.suffix != null ? x.suffix : (o.unit || ''), dflt: o.dflt, gap: 0,
-      top: x.top || null,
+      top: x.top || null, bottom: x.bottom || null,
       read: () => { const v = +o.read(); return isFinite(v) ? v : o.min; },
       put: x.put || (v => { o.apply(v); }),
       /* the row's own apply writes its box; a tenth between two steps, which its words would round away, is written over them */
@@ -2878,7 +2883,7 @@ window.FM = window.FM || {};
     });
     /* #1290: under the look, prototype v2's hand (nothing with the look off); its write keeps the tenth a slow drag lands on where the
        row has a unit, which apply would round to the step */
-    rulerV2Strip(strip, valBox, { label: label, unit: unit, put: v => { FM.setProp(container, key, v, FM.time); valBox.value = v.toFixed(prec) + unit; FM.requestRender(); } });
+    rulerV2Strip(strip, valBox, { label: label, unit: unit, put: v => { FM.setProp(container, key, v, FM.time); valBox.value = v.toFixed(prec) + unit; FM.requestRender(); wrote(); } });
     valBox.addEventListener('change', () => { const v = parseFloat(valBox.value); if (!isNaN(v)) { apply(v, true); strip._sync(read()); } else valBox.value = rulerWords(strip, read(), prec, unit); });
     valBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') valBox.blur(); });
     row.appendChild(strip); row.appendChild(valBox);
@@ -8833,8 +8838,11 @@ window.FM = window.FM || {};
     const cr = el('div', 'prop-row'); cr.appendChild(el('label', null, 'Colour'));
     cr.appendChild(colorField(() => g.color || '#ffffff', v => { g.color = v; FM.requestRender(); commitH(); }));
     body.appendChild(cr);
-    body.appendChild(rangeRow('Near distance', () => FM.evalProp(g.near, FM.time) || 0, v => { g.near = Math.round(v); FM.requestRender(); }, -2000, 4000, 5));
-    body.appendChild(rangeRow('Far distance', () => FM.evalProp(g.far, FM.time) || 0, v => { g.far = Math.round(v); FM.requestRender(); }, -2000, 8000, 5));
+    /* #1386 FOG1: Near and Far were two free rulers, so Near could pass Far, where the lesson says Near is untouched and Far is all
+       fog. Each stops at the other, as the fades do: Near at most Far, Far at least Near; a typed number lands on that limit. */
+    const fogNear = () => FM.evalProp(g.near, FM.time) || 0, fogFar = () => FM.evalProp(g.far, FM.time) || 0;
+    body.appendChild(rangeRow('Near distance', fogNear, v => { g.near = Math.round(Math.min(v, fogFar())); FM.requestRender(); }, -2000, 4000, 5, null, 0, fogFar));
+    body.appendChild(rangeRow('Far distance', fogFar, v => { g.far = Math.round(Math.max(v, fogNear())); FM.requestRender(); }, -2000, 8000, 5, null, 0, null, fogNear));
   }
 
   /* TRANSFORM motion blur — Motion Blur (Object) — has NO block here any more, deliberately.
@@ -10165,7 +10173,9 @@ window.FM = window.FM || {};
            forgotten exactly as before, and the refresh that leaves Simple resets the view for it as Full's own refresh does. */
         if (!layer || layer.id !== lastLayerId) { lastLayerId = null; bandKept = null; }
         if (navChanged) bandKept = null;   // a category changed inside Simple is a navigation: Full's old scroll no longer belongs to it
-        if (title) title.textContent = '';
+        /* #1386 LY1: with a layer chosen, the label syncTopBar (js/app.js) writes, not a blank: a band drawn after it (closing Edit words
+           redraws the band alone) left the row's LAYER empty, so what the row said hung on which of the two ran last. Nothing chosen: as before */
+        if (title) title.textContent = layer ? 'Layer' : '';
         /* the words come from FM.simpleTools: "Its tools are below" alone only while every tool is on show on the PC tray's two
            rows (his pick B), otherwise today's words; data-sel lets the tray put them right when its rows change (finding 3) */
         const hint = el('div', 'sm-band-hint', FM.simpleTools.bandWords(layer));

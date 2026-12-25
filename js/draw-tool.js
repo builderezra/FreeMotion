@@ -323,6 +323,9 @@ window.FM = window.FM || {};
         if (FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
         if (FM.refreshAll) FM.refreshAll();
         if (FM.requestRender) FM.requestRender();
+        /* #1385 SK1: this stroke is one step of the app's history like every other (it recorded none), so the bar's Undo, which now
+           moves that history, takes back exactly this stroke */
+        if (FM.history) FM.history.commit();
       } else {
         layer = FM.addPathLayer(sub, { closed: false, name: 'Sketch', color: t.color, stroke: t.stroke });   // the first stroke IS the drawing's brush
         if (layer) { sessionLayerId = layer.id; strokes.push(layer.id); }
@@ -546,6 +549,39 @@ window.FM = window.FM || {};
     if (octx) octx.clearRect(0, 0, overlay.width, overlay.height);
     redraw(); updateBar(); FM.requestRender && FM.requestRender();
   }
+  /* ═══ #1385 SK1: THE BAR'S UNDO AND REDO MOVE THE APP'S HISTORY ONE STEP; THEY NEVER ADD ONE ═══════════════════════════
+   * His words: "Sketching bar Undo of erase saved as main undo step, main Undo replays it twice". Every stroke and every erase
+   * drag was already ONE step of the app's history (commitStroke, and applySubs when the finger lifts), and the bar's Undo
+   * then re-fitted the drawing and committed THAT as a new step: strokes, erased, strokes again. After Done the first main
+   * Undo put the erase back and the second took it away again. Now the two histories move together: the tool takes its own
+   * snapshot back, the app's history steps the same one step (which restores the very drawing that step held), and the tool
+   * finds its layer again by id, since a restore puts new objects in. A drawing that leaves the scene this way is kept, as an
+   * erase to nothing keeps it (queue 834 u1), so a stroke drawn next brings the same layer back. */
+  function stepMain(dir) {
+    var before = sessionLayerId ? FM.layerById(FM.scene, sessionLayerId) : null;
+    var beforeAt = before ? FM.scene.layers.indexOf(before) : -1;
+    var id = sessionLayerId || (erasedLayer && erasedLayer.id) || null;
+    /* Its review: a step counts only when undo()/redo() answer true (js/history.js stepDone: true when a step ran, false when
+       there was none; a session's undo answers collab's own true or false). While Simple's runner is mid-command they only queue
+       the step (FM.spine.queueStep), to run later on top of whatever this does, so they are not asked then. */
+    var runnerBusy = !!(FM.spine && FM.spine.running);
+    var ran = FM.history && !runnerBusy ? (dir < 0 ? FM.history.undo() : FM.history.redo()) : false;
+    /* no step was taken (the runner is busy, the history was reset, or another edit cut its redo tail): today's way, re-fit and
+       commit, so the picture still matches the tool */
+    if (ran !== true) { applySubs(); return; }
+    var L = id ? FM.layerById(FM.scene, id) : null;
+    if (L) {
+      sessionLayerId = L.id; strokes.length = 0; strokes.push(L.id);
+      erasedLayer = null; erasedAt = null;
+    } else {
+      sessionLayerId = null; strokes.length = 0;
+      if (before) { erasedLayer = before; erasedAt = beforeAt; }
+    }
+    if (FM.selectLayer) FM.selectLayer(null);   // the restore brought back the selection of that step: no inspector sheet mid-drawing
+    if (FM.refreshAll) FM.refreshAll();
+    if (octx) octx.clearRect(0, 0, overlay.width, overlay.height);
+    redraw(); updateBar(); FM.requestRender && FM.requestRender();
+  }
   function undoStep() {
     var t = FM.drawTool;
     if (t.mode !== 'freehand') { t.points.pop(); redraw(); updateBar(); return; }
@@ -555,14 +591,14 @@ window.FM = window.FM || {};
     if (!histPast.length) return;
     histFuture.push(snap());
     sessionSubs = histPast.pop();
-    applySubs();
+    stepMain(-1);   // #1385 SK1: was applySubs(), which committed the undone drawing as a NEW step
   }
   function redoStep() {
     var t = FM.drawTool;
     if (t.mode !== 'freehand' || !histFuture.length) return;
     histPast.push(snap());
     sessionSubs = histFuture.pop();
-    applySubs();
+    stepMain(1);   // #1385 SK1
   }
   FM.drawTool._undo = undoStep;   // the suite drives the real handlers, not copies of them
   FM.drawTool._redo = redoStep;
