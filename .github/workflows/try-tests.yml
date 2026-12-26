@@ -1,0 +1,28 @@
+# A trial: the whole test suite in thirty-six slices on GitHub's free computers, eighteen at a time (twenty may work at once: two stay free, for the page itself is built there too). It runs only when this branch is pushed; it reads the repository and writes nothing back.
+# No action of anybody else's is used: the code is fetched with git, and the results are said in the run's own notes, which anybody can read without signing in.
+name: Trial of the tests in slices
+on:
+  push:
+    branches: [try-cloud-tests]
+permissions:
+  contents: read
+concurrency:
+  group: try-cloud-tests
+  cancel-in-progress: true
+jobs:
+  slice:
+    name: ${{ matrix.width }} part ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        width: [1280, 380]
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18]
+    steps:
+      - name: The code
+        run: git clone --quiet --depth 1 --branch "$GITHUB_REF_NAME" "https://github.com/$GITHUB_REPOSITORY" app
+      - name: This slice
+        working-directory: app
+        run: bash .github/cloud/part.sh ${{ matrix.width }} ${{ matrix.part }} 18

@@ -1,0 +1,7 @@
+482 2.0 Motion - every new Wiggle	pinned to the last bit; that machine draws a hair differently. Stays the laptop's
+482 2.4 Frame Stutter - Trail strength	pinned to the last bit; that machine draws a hair differently. Stays the laptop's
+482 8.1 Audio effects - every effect ends in Output	pinned to the last bit; that machine reckons a hair differently. Stays the laptop's
+921 S3 the Share panel and the Join sheet fit a 380px phone	Chrome 159 says flow-end where 154 says flex-end; mended in sat-2512/tests-sat.py, goes out with that lane
+1255 select · under the new look Select on a 390 × 844 phone is HM2	only up to v18.94: it leaned on a project of an earlier test; v18.96's test makes its own
+1255 select · with the look off Select is today’s	only up to v18.94: it leaned on a project of an earlier test; v18.96's test makes its own
+1246 r5 Rock Noise	a timing; passes alone

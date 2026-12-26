@@ -1,0 +1,6 @@
+fonts-dejavu-core
+fonts-dejavu-mono
+fonts-liberation
+fonts-liberation-sans-narrow
+fonts-noto-color-emoji
+fonts-ubuntu
