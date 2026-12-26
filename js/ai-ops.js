@@ -129,6 +129,23 @@ window.FM = window.FM || {};
   // Returns { appliedCount, dropped:[{op,ref,reason}], results:[{op,ref,applied,reason}] }.
   // opts.at: the time the model was LOOKING at (the frame it was shown); a setProp on an animated channel means "this value
   // there" — see setNumericPath. Defaults to the playhead, which is what the Assistant is told it is looking at.
+  /* ONE LOCK RULE HERE TOO (#1389 (17)): what the assistant asks for changes no locked layer and nothing in a locked group until it is unlocked, which he can ask for as well. Only deleting was refused. What
+     makes a layer, copies or chooses one, and what only names, hides or tags it, goes through, as from the app's own menus. */
+  var MAKES = { setProject: 1, addText: 1, addShape: 1, addCaptionTrack: 1, addCamera: 1, addAdjustment: 1, addNull: 1, duplicateLayer: 1, selectLayer: 1, setTime: 1 };
+  var LEAVES_IT = { locked: 1, name: 1, visible: 1, clipColor: 1 };
+  function heldBack(op, layer) {   // why not, or null
+    if (!layer || MAKES[op.op] || (op.op === 'setProp' && LEAVES_IT[op.path] && Object.prototype.hasOwnProperty.call(LEAVES_IT, op.path))) return null;
+    if (layer.locked) return 'that layer is locked';
+    if (inLocked(layer)) return 'its group is locked';
+    if (op.op !== 'deleteLayer') return null;
+    var group = layer.type === 'group', kept = FM.scene.layers.some(function (m) { return m.locked && (group ? FM.isAncestor(FM.scene, layer.id, m.id) : m.parent === layer.id); });
+    return !kept ? null : group ? 'a layer in that group is locked' : 'a locked layer follows it';
+  }
+  function inLocked(layer) {   // in a locked group, through whatever it follows there
+    for (var l = layer, n = 0; l && l.parent && n < 100; n++) { l = FM.layerById(FM.scene, l.parent); if (l && l.type === 'group' && l.locked) return true; }
+    return false;
+  }
+
   function applyOps(ops, refMap, opts) {
     var scene = FM.scene, P = scene.project;
     refMap = refMap || {};
@@ -187,7 +204,8 @@ window.FM = window.FM || {};
     for (var i = 0; i < (ops || []).length; i++) {
       var o = ops[i];
       if (!o || typeof o !== 'object' || FM.AI_OP_NAMES.indexOf(o.op) < 0) { drop(o && o.op, o && o.ref, 'unknown op'); continue; }
-      var ref = o.ref, layer;
+      var ref = o.ref, layer, held = heldBack(o, resolveExisting(ref, false));
+      if (held) { drop(o.op, ref, held); continue; }
       try {
         switch (o.op) {
 
@@ -196,7 +214,7 @@ window.FM = window.FM || {};
             if (o.width != null || o.height != null) {
               var w = o.width != null ? Math.round(clamp(num(o.width, P.width), 16, 7680) / 2) * 2 : P.width;
               var h = o.height != null ? Math.round(clamp(num(o.height, P.height), 16, 7680) / 2) * 2 : P.height;
-              if (w !== P.width || h !== P.height) { P.width = w; P.height = h; changed = true; }
+              if (w !== P.width || h !== P.height) { P.width = w; P.height = h; P.sizePicked = true; changed = true; }   // asked for, so the first clip leaves it (FM.addMediaLayer)
             }
             if (o.fps != null) P.fps = clamp(Math.round(num(o.fps, P.fps || 30)), 1, 120);   // queue 733 (16c): the UI offers Custom 1..120 (index.html, home.js) — snapping 24 to 25 landed on a rate he never chose   // the rates the UI actually offers (queue 118 dropped 24, added 15 and 120) — the AI should not land on one you cannot then re-pick
             if (o.duration != null) P.duration = clamp(num(o.duration, P.duration), 0.1, 600);
@@ -365,7 +383,7 @@ window.FM = window.FM || {};
             // (motionblur, colorbalance, dropshadow, …) get correctly-keyed defaults and every AI value
             // lands — the old code stored {undefined: NaN} and discarded them all. (#2)
             var inp = (o.params && typeof o.params === 'object') ? o.params : {};
-            var inst = (FM.fxRegistry && FM.fxRegistry.makeInstance(def.type)) || { params: {} };
+            var inst = (FM.fxRegistry && FM.fxRegistry.newInstance(def.type, layer)) || { params: {} };   // #1384 (21): a new Type-On plays by itself here too, unless a Progress is asked for
             var params = inst.params || {};
             ((FM.fxRegistry && FM.fxRegistry.paramsOf(def.type)) || []).forEach(function (p) {
               if (!(p.key in inp)) return;   // AI didn't supply this key → keep the registry default
@@ -452,6 +470,7 @@ window.FM = window.FM || {};
             if (!layer || !parent) { drop(o.op, ref, 'unknown ref/parentRef'); break; }
             if (layer.id === parent.id) { drop(o.op, ref, 'cannot parent to self'); break; }
             if (FM.isAncestor(scene, layer.id, parent.id)) { drop(o.op, ref, 'would create a cycle'); break; }
+            if ((parent.type === 'group' && parent.locked) || inLocked(parent)) { drop(o.op, ref, 'that group is locked'); break; }
             layer.parent = parent.id;
             layer.parentMode = snap(o.mode, ['normal', 'locked', 'weighted'], 'normal');
             if (o.weight != null) layer.parentWeight = clamp(num(o.weight, 0.5), 0, 1);
@@ -469,7 +488,6 @@ window.FM = window.FM || {};
           case 'deleteLayer': {
             layer = resolveExisting(ref);
             if (!layer) { drop(o.op, ref, 'no such layer'); break; }
-            if (layer.locked) { drop(o.op, ref, 'that layer is locked'); break; }
             FM.deleteLayer(layer.id);   // cascades into a group's members, and tears down its media/audio
             ok(o.op, ref); break;
           }
@@ -516,6 +534,7 @@ window.FM = window.FM || {};
     }
     } finally { if (hist && hist.unmute) hist.unmute(); }   // 1046: see the mute above the loop
 
+    if (FM.yieldToLock) FM.yieldToLock();   // it may have locked the group he is in, or a layer he has open
     return { appliedCount: applied, dropped: dropped, results: results };
   }
 

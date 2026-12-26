@@ -191,7 +191,7 @@ window.FM = window.FM || {};
     drawing: 'Drawing / Edge',
     move: 'Shakes / Movement',   // his name for it (queue 332 clause 2)
     repeat: 'Repetition',
-    stylize: 'Stylize',
+    stylize: 'Stylise',
     threed: '3D',
     opacity: 'Opacity / Visibility',
     text: 'Text',
@@ -813,6 +813,19 @@ window.FM = window.FM || {};
   Object.setPrototypeOf(SEARCH_ALIASES, null);   // own keys only — see POSTFX
   FM.fxSearchAliases = SEARCH_ALIASES;           // suite seam
 
+  /* ONE SPELLING TO READ, BOTH TO SEARCH BY (#1384, 12: “UK/US spelling mixed (Color/Colour, Grayscale, Solarize/Solarised)”). Every word of the app he can read is in
+     Australian spelling, and the suite reads them all to keep it so; ids, keys and what a project saves keep the letters they have. These two turn lower-case words from
+     one spelling into the other, whole or half typed (solariz, cente, centr); a size is no -ise. */
+  function auWords(s) {
+    return s.replace(/color/g, 'colour').replace(/gray/g, 'grey').replace(/center(?=(?:ed|ing)\b)/g, 'centr').replace(/cente(?:r|\b)/g, 'centre').replace(/analog\b/g, 'analogue')
+      .replace(/(behavi|fav|neighb)or/g, '$1our').replace(/(\w\w[^s\W])iz(?=(?:e[drs]?|ers|ing|ations?)?\b)/g, '$1is');
+  }
+  function usWords(s) {
+    return s.replace(/colour/g, 'color').replace(/grey/g, 'gray').replace(/centre(?=s?\b)/g, 'center').replace(/centr(?=(?:ed|ing)?\b)/g, 'center').replace(/analogue\b/g, 'analog')
+      .replace(/(behavi|fav|neighb)our/g, '$1or').replace(/(\w\w[^s\W])is(?=(?:e[drs]?|ers|ing|ations?)?\b)/g, '$1iz');
+  }
+  // what finds an effect besides its name, its category and its description: its settings, its tags, its old names and its id (#1384, 8)
+  function alsoOf(def) { return [].concat(paramWords(def), def.tags || [], SEARCH_ALIASES[def.type] || [], [def.type]); }
   function tagsOf(def) {
     const cat = CATEGORY_LABELS[CATEGORY_OF[def.type] || 'stylize'] || '';
     const words = [].concat(
@@ -825,7 +838,7 @@ window.FM = window.FM || {};
     );
     const seen = {}, out = [];
     words.forEach(function (w) {
-      w = String(w || '').trim().toLowerCase();
+      w = auWords(String(w || '').trim().toLowerCase());   // they are drawn on the effect's card (#1384, 12)
       if (w.length < 2) return;
       if (seen[w]) return; seen[w] = 1; out.push(w);
     });
@@ -864,6 +877,7 @@ window.FM = window.FM || {};
       // the label, the type id, and every control the effect exposes — which is what people actually
       // type ("radius", "angle", "shutter"). An effect can add its own with a `tags:` array.
       tags: tagsOf(def),
+      also: alsoOf(def),
       /* Falls back to a REAL category (queue 289). It used to fall back to 'other', and deleting that
          category turned the fallback into a trap: an effect added without a CATEGORY_OF entry would
          resolve to a key with no label, and since the browser only lists categories that have effects,
@@ -878,6 +892,36 @@ window.FM = window.FM || {};
       _def: def,
     };
   });
+
+  /* ═══ ONE RULE FOR EVERY SEARCH BOX (#1384, 8: “search matches inside words, no ranking (type → CRT before Type-On)”) ═══
+     What he typed is looked for where a word STARTS, and the best finds come first: 1 the name is just that, 2 the name starts with it, 3 a word of the name does,
+     4 a tag or an old name, 5 the category, 6 the description. Equal finds keep the order they came in. Several words may stand in any order and in any of those
+     places, but every one of them has to be found; what holds them as he typed them comes before what only has them all (its worst place, and a half). Capitals,
+     accents, apostrophes and the marks between words do not count (Type-On is found by type on), nor does the American spelling of a word or the Australian (color
+     and gray find what colour and grey do: #1384, 12); a name that is only marks, or an emoji, is found by those.
+     read(item) gives { name, also, cat, desc }, any of them left out, `also` a list. Gives [{ item, rank }]; everything, at 0, for an empty box.
+     The effects, the sounds, the filters and his elements all ask this. */
+  const plainWords = s => String(s == null ? '' : s).normalize('NFKD').toLowerCase().replace(/[\p{M}'’]+/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+  const NO_SPACES = /^[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;   // written with no space between two words, so any letter may start one
+  FM.searchRank = function (items, typed, read) {
+    const raw = String(typed == null ? '' : typed).trim().toLowerCase();
+    if (!raw) return items.map(it => ({ item: it, rank: 0 }));
+    const whole = plainWords(raw), words = whole.split(' ').filter(Boolean), both = {}, out = [];   // a mark parts two words as a space does: on-type is on type
+    words.concat(whole).forEach(w => { both[w] = [w, auWords(w), usWords(w)]; });
+    items.forEach((it, i) => {
+      const r = read(it) || {}, f = [r.name, (r.also || []).join(' '), r.cat, r.desc].map(plainWords);
+      const place = w => {
+        if (f[0] === w) return 1;
+        if (f[0].indexOf(w) === 0) return 2;
+        const k = f.findIndex(s => (' ' + s).indexOf(' ' + w) >= 0 || (NO_SPACES.test(w) && s.indexOf(w) >= 0));
+        return k < 0 ? 9 : 3 + k;
+      };
+      const at = w => Math.min.apply(null, both[w].map(place));   // the best place that has it, in either spelling; 9: none
+      const rank = whole ? Math.min(at(whole), Math.max.apply(null, words.map(at)) + 0.5) : String(r.name || '').toLowerCase().indexOf(raw) >= 0 ? 3 : 9;
+      if (rank < 9) out.push({ item: it, rank: rank, i: i });
+    });
+    return out.sort((a, b) => a.rank - b.rank || a.i - b.i);
+  };
 
   // Categories that actually have at least one effect, in display order.
   FM.FX_CATEGORIES = CATEGORY_ORDER
@@ -920,6 +964,18 @@ window.FM = window.FM || {};
     return { type: type, key: key };
   }
   const liveKeys = (t) => (REG[t] ? REG[t].params.map(p => p && p.key) : null);
+
+  /* THE EFFECTS WHOSE WHOLE POINT IS TO MOVE (#1384, 21). Each has one row that carries it from nothing to all of the layer, and stood still at that row's default:
+     Type-On at 50 % is a title half typed from the clip's first frame to its last. The row, its value with none of the layer there (for a count, on its first number)
+     and its value with all of it. Dissolve, Block Fade and Dispersion count what is GONE, so theirs run down: every one of these brings its layer in.
+     Not here: a row that another control reads or not (Word Highlight's Progress behind its Timing, Colour Flash's behind its Mode: they move by themselves), and one
+     whose default is the finished thing (Outline's and Laser's Draw on, at 100 %). A new effect with a Progress row of its own belongs here; the suite asks. */
+  const PLAYS = {
+    textprogress: ['progress', 0, 1], textrandomizer: ['progress', 0, 1], counter: ['progress', 0, 1], odometer: ['progress', 0, 1],
+    wipe: ['progress', 0, 1], radialwipe: ['progress', 0, 1], shapewipe: ['progress', 0, 1], blinds: ['progress', 0, 1], gradientwipe: ['progress', 0, 1],
+    dissolve: ['amount', 1, 0], blockdissolve: ['amount', 1, 0], dispersion: ['progress', 1, 0],
+  };
+  const PLAY_S = 1.5, PLAY_SHARE = 0.6;   // the run's length: a second and a half, or this much of a clip too short for it
 
   FM.fxRegistry = {
     get: function (id) { return REG[id] || null; },
@@ -982,6 +1038,26 @@ window.FM = window.FM || {};
       e.params.forEach(p => { if (!p.follows) params[p.key] = p.default; });   // a following colour (#482 polish 1.2) or slider (polish 2.1) stays absent
       return { type: e.type, enabled: true, params: params };
     },
+    /* HE SAVED IT BEFORE THE EFFECT HAD THIS SETTING. A new instance starts on a setting's `default`; where that is not how the effect drew before the setting was there, its row
+       says so (`legacy`), and a project saved then goes on drawing the old way because the key is not in it. A preset or a filter he saved himself is the same: a key it does not
+       hold is taken away again from the instance made for it (`had`: the saved params). Only his own: the shipped ones are ours to change (#1246, the review of 23 Dec). */
+    asSaved: function (inst, had) {
+      const e = inst && REG[inst.type]; if (!e || !inst.params) return inst;
+      e.params.forEach(p => { if (p.legacy !== undefined && !(had && Object.prototype.hasOwnProperty.call(had, p.key))) delete inst.params[p.key]; });
+      return inst;
+    },
+
+    /* AN EFFECT HE IS ADDING NOW, to `layer` (#1384, 21): makeInstance's, and one that is there to move (PLAYS, above) with the two keys that move it, from the start
+       of the clip (of the part of it the project has: a clip can begin before 0), eased out. Anything with a `start` and a `duration` will do for a layer.
+       Every place that adds a NEW effect asks this. What already has settings of its own does not: a preset, a filter's ingredients, a pasted, duplicated or undone
+       effect and a project read from disk keep what they hold, and makeInstance stays the plain defaults they are filled in from. */
+    newInstance: function (id, layer) {
+      const inst = this.makeInstance(id), play = inst && hasOwnA(PLAYS, inst.type) ? PLAYS[inst.type] : null;
+      const s = layer ? +layer.start || 0 : 0, from = Math.max(0, s), len = layer ? s + (+layer.duration || 0) - from : 0;
+      if (play && len > 0) inst.params[play[0]] = { kf: [{ t: from, v: play[1], e: 'linear' }, { t: from + Math.min(PLAY_S, len * PLAY_SHARE), v: play[2], e: 'easeOut' }] };   // `e` eases the way INTO its key
+      return inst;
+    },
+    plays: function (id) { return hasOwnA(PLAYS, id) ? PLAYS[id].slice() : null; },   // the row that moves it and its two values, or null
     /* Does a FILTER apply to this layer? Not answerable by supportsLayer, which is asked about a TYPE:
      * the container type itself has no restrictions, so supportsLayer('filter', anything) is true and a
      * filter full of text effects lands happily on a shape, where not one of them can run — a row that
@@ -1037,12 +1113,6 @@ window.FM = window.FM || {};
       if (e.appliesTo === 'media' && !(layer.type === 'video' || layer.type === 'image')) return false;
       if (e.appliesTo === 'text' && layer.type !== 'text') return false;   // text effects need a text layer
       if (layer.type === 'adjustment' && !ADJ_OK[id]) return false;        // adjustment layers can only grade (no geometry/most pixel passes) (#6)
-      // Motion Blur (Footage) promises the OPPOSITE of what it would do on a group. Its whole design
-      // is a plate rendered with the layer's transform zeroed, so moving the clip cannot smear it —
-      // but a group is handed to the effect stack already flattened, with its transform baked into
-      // the pixels. There is nothing left to neutralise, so dragging the group WOULD smear it. Offer
-      // it on the members instead of shipping a control that does the reverse of its own name.
-      if (id === 'motionflow' && layer.type === 'group') return false;
       // Squish deforms whatever hangs OFF the frame — and a group reaches the effect stack already
       // flattened into a COMP-SIZED plate, so the overhang has been clipped away before the effect
       // can see it. Measured: a group holding a ball 40% past the wall renders byte-identically with

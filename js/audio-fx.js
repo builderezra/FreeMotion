@@ -297,12 +297,6 @@ window.FM = window.FM || {};
     return function () { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), 1 | t); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
   const _irCache = {};   // "size|decay|rate" (+ "|damping" above 0, #482 9.8) -> AudioBuffer, so scrubbing Mix never regenerates noise
-  /* The one warning label in this file, and it is his (the per-effect-slider entry): *"if audio key
-     frames break the project and lag too much just put a warning next to it before use"*. It is shown
-     only when Size or Decay is ACTUALLY animated, because a warning that is always on is wallpaper.
-     Plain language on purpose — this is written for Ezra to read, not for a developer. */
-  const AFX_REVERB_KF_WARN = 'Heads up: animating the room is the expensive one. Every different room has to be built and played at once, so a long tail that moves a lot can slow an export down and may stutter while you preview it. Short moves and short tails are cheap.';
-
   /* ═══ DAMPING (#482 polish 9.8) ═══════════════════════════════════════════════════════════════════════════════════════
    * A real room swallows the highs of its tail faster than its lows (air, curtains, people), so a reverb darkens as it
    * dies; this one stayed as bright at the end as at the start. Damping bakes that into the room as it is made: a one-pole
@@ -1248,13 +1242,9 @@ window.FM = window.FM || {};
       PCT(P('width', 'Width', 0, 1, 0.01, 1, '', true)),
       MIX(0.3),
     ],
-    /* THE WARNING EZRA ASKED FOR LIVES ON THESE TWO, and only on these two. His answer on the six audio
-       sliders that could not be keyframed: *"if audio key frames break the project and lag too much just
-       put a warning next to it before use"*. The other four turned out not to need one — Distortion, Bit
-       Crush and Lo-Fi cross-fade a bank of cheap shapers, and Pitch Shift drives ordinary audio params.
-       These two are the expensive pair he was actually being warned about. Measured, rendering four
-       seconds of audio: one room costs 25 ms, six cost about 140 ms, and six LONG rooms about 460 ms. */
-    warn: { size: AFX_REVERB_KF_WARN, decay: AFX_REVERB_KF_WARN },
+    /* SIZE AND DECAY ARE THE DEAR PAIR TO ANIMATE. Measured, rendering four seconds of audio: one room costs 25 ms, six cost
+       about 140 ms, and six LONG rooms about 460 ms. (A line of warning stood on the two, his own ask of August; it went with
+       every other line that explains, Ezra, 23 Dec. The cure is a cheaper room, not a sentence.) */
     build: function (ctx, inst) {
       const s = shop(ctx);
       const input = s.gain(1), out = s.gain(1);
@@ -1645,7 +1635,7 @@ window.FM = window.FM || {};
      * wrapper's Mix cannot comb and needs no dryLag; no node sums more than two inputs (Chrome adds three or more in a different
      * order per render — the pile's Haas right summed three), so the preview is the export. Mono-safe is a tick box (the pile's was
      * a drop-down): a bypass pair over the two widenings (pairTargets), so a live change fades over 20 ms and nothing rebuilds. */
-    type: 'stereoizer', label: 'Stereoizer', category: 'space',
+    type: 'stereoizer', label: 'Stereoiser', category: 'space',
     desc: 'Makes a mono or narrow sound wide. The bass stays in the middle, and on one speaker it sounds just as it did.',
     params: [
       PCT(P('amount', 'Amount', 0, 1, 0.01, 0.5, '', true)),
@@ -3445,14 +3435,17 @@ window.FM = window.FM || {};
     let text = 'It measures ' + lmLufs(m.lufs) + ', its loudest sample at ' + lmDb(20 * Math.log10(Math.max(m.peak, 1e-9))) + ' dB';
     if (!gg.held) text += ': ' + lmDb(db) + ' dB brings it to ' + lmLufs(target) + '.';
     else text += '. It needs ' + lmDb(gg.want) + ' dB to reach ' + lmLufs(target) + ', but ' + (gg.byGuard ? 'Peak guard holds it to ' + lmDb(db) + ' dB' : 'it lifts ' + lmDb(db) + ' dB at most') + ', so it reaches ' + lmLufs(reaches) + '.';
-    return { state: 'measured', lufs: m.lufs, peak: m.peak, gain: db, reaches: reaches, held: gg.held, text: text };
+    return { state: 'measured', lufs: m.lufs, peak: m.peak, gain: db, reaches: reaches, held: gg.held, byGuard: !!(gg.held && gg.byGuard), text: text };
   }
   // The panel's line under Target. Opening it starts a measurement nobody has asked for yet — not one that failed, which the
   // next build or export tries again (a file with no sound must not be decoded on every redraw of the panel).
   function lmReadout(inst) {
     const layer = lmOwner(inst), media = lmMedia(layer);
     if (media) { const r = lmRec(media); if (!r.prof && !r.pending && r.last !== 'failed') lmPrepare(layer, media); }
-    return lmState(layer, inst).text;
+    const st = lmState(layer, inst);
+    /* the line under Target: the numbers, or the state in at most five words (Ezra, 23 Dec: no explanations). `text` keeps the whole sentence for whoever asks */
+    if (st.state === 'measured') return 'Measured ' + lmLufs(st.lufs) + ' · ' + lmDb(st.gain) + ' dB' + (st.held ? (st.byGuard ? ' · held by Peak guard' : ' · the most it lifts') : '');
+    return { measuring: 'Measuring…', toolong: 'Measured when exported', failed: 'Its sound could not be read', waiting: 'Not measured yet', silent: 'Too quiet to match' }[st.state] || 'No sound here';
   }
   /* The panel asks to be told when a measurement starts or lands (inspector.js readoutWatch): each `fn` re-reads its line and
      answers false once its row has gone, which drops it. */
@@ -3764,11 +3757,7 @@ window.FM = window.FM || {};
     });
     return out;
   }
-  function readMine() {
-    let a = [];
-    try { a = JSON.parse(localStorage.getItem(AFX_PRESET_KEY) || '[]'); } catch (e) { a = []; }
-    return Array.isArray(a) ? a : [];
-  }
+  function readMine() { return FM.storage.listFor(AFX_PRESET_KEY); }   // #1375 (a): storage.js's list helpers: a damaged list counted as empty, and the next save wrote over it
   FM.audioFxPresets = {
     apply: function (inst, preset) {
       if (!inst || !REG[inst.type] || !preset) return null;
@@ -3794,13 +3783,14 @@ window.FM = window.FM || {};
       // The raw list, not mine(): an entry this build cannot read (an effect it does not have) is kept, never dropped.
       const arr = readMine().filter(x => !(x && x.type === inst.type && typeof x.name === 'string' && x.name.trim() === nm)).slice(0, AFX_PRESET_MAX - 1);
       arr.unshift({ type: inst.type, name: nm, params: params });
-      try { localStorage.setItem(AFX_PRESET_KEY, JSON.stringify(arr)); return true; }
-      catch (e) { if (FM.toast) FM.toast('Storage full. Preset not saved', 3200); return false; }
+      if (FM.storage.saveList(AFX_PRESET_KEY, arr, true)) return true;
+      if (FM.toast) FM.toast('Storage full. Preset not saved', 3200);
+      return false;
     },
     remove: function (id, name) {
       const nm = String(name || '').trim();
       const arr = readMine().filter(x => !(x && x.type === id && typeof x.name === 'string' && x.name.trim() === nm));
-      try { localStorage.setItem(AFX_PRESET_KEY, JSON.stringify(arr)); return true; } catch (e) { return false; }
+      return FM.storage.saveList(AFX_PRESET_KEY, arr, true);
     },
     _storageKey: AFX_PRESET_KEY,   // suite seam
   };
@@ -3827,11 +3817,7 @@ window.FM = window.FM || {};
     return { id: v.id, name: v.name, desc: v.desc || (mine ? 'Your voice' : ''), tags: (v.tags || []).slice(), mine: !!mine,
       stack: v.stack.map(m => ({ type: m.type, params: Object.assign({}, m.params) })) };
   }
-  function readVoices() {
-    let a = [];
-    try { a = JSON.parse(localStorage.getItem(VOICE_KEY) || '[]'); } catch (e) { a = []; }
-    return Array.isArray(a) ? a : [];
-  }
+  function readVoices() { return FM.storage.listFor(VOICE_KEY); }   // #1375 (a), as readMine()
   // A stored voice as this build can play it, or null.
   function cleanVoice(x) {
     if (!x || typeof x !== 'object' || typeof x.id !== 'string' || !MY_VOICE_ID.test(x.id)) return null;
@@ -3917,15 +3903,16 @@ window.FM = window.FM || {};
       // The raw list, not mine(): an entry this build cannot read is kept, never dropped.
       const arr = raw.filter(x => !(x && x.id === id)).slice(0, VOICE_SAVE_MAX - 1);
       arr.unshift({ id: id, name: nm, stack: stack });
-      try { localStorage.setItem(VOICE_KEY, JSON.stringify(arr)); return id; }
-      catch (e) { if (FM.toast) FM.toast('Storage full. Voice not saved', 3200); return null; }
+      if (FM.storage.saveList(VOICE_KEY, arr, true)) return id;
+      if (FM.toast) FM.toast('Storage full. Voice not saved', 3200);
+      return null;
     },
     // Only his: a shipped voice cannot be removed, and neither can anything in the store that is not one of his ids.
     remove: function (id) {
       if (typeof id !== 'string' || !MY_VOICE_ID.test(id)) return false;
       const raw = readVoices(), arr = raw.filter(x => !(x && x.id === id));
       if (arr.length === raw.length) return false;
-      try { localStorage.setItem(VOICE_KEY, JSON.stringify(arr)); return true; } catch (e) { return false; }
+      return FM.storage.saveList(VOICE_KEY, arr, true);
     },
     _storageKey: VOICE_KEY,   // suite seam
   };

@@ -634,7 +634,7 @@ window.FM = window.FM || {};
     pages.forEach(pg => {
       const page = el('div', 'fxb-page');
       if (!pg.items.length) {
-        page.appendChild(el('div', 'fxb-empty', pg.label === 'Recents' ? 'No recent audio effects yet' : 'Tap ★ on any effect to favourite it'));
+        page.appendChild(el('div', 'fxb-empty', pg.label === 'Recents' ? 'No recent audio effects yet' : 'No favourites yet'));
       } else {
         const grid = el('div', 'fxb-grid');
         pg.items.forEach(reg => grid.appendChild(tile(reg, rerender)));
@@ -935,8 +935,11 @@ window.FM = window.FM || {};
 
   let _featRow = null, _catDepth = 0;
   function rebuild() {
-    scrollEl.innerHTML = '';
-    const tg = modeToggle(); if (tg) scrollEl.appendChild(tg);   // above everything, search results included
+    FM._fxRow.empty(scrollEl); FM._fxRow.rides(root);
+    /* The switch stands in the row of the X and the magnifier, as it does on the other two sides (queues 481 and 584, js/fx-browser.js rebuild): it was left in the list
+       here, a row of its own under theirs, so it jumped down a row when he pressed Audio. */
+    const tg = modeToggle(), row = root.querySelector('.fxb-top'), old = row && row.querySelector('.fxmode'); if (old) old.remove();
+    if (tg) row.insertBefore(tg, row.querySelector('.fxb-search-btn'));
     const q = (searchInput.value || '').trim();
     if (q) { scrollEl.appendChild(buildSearchResults(q)); stopAuto(); return; }
     const feat = buildFeatured();
@@ -1003,7 +1006,7 @@ window.FM = window.FM || {};
       // .fxb-top / .fxb-scroll, so only a hit on the root backdrop itself closes.
       root.addEventListener('pointerdown', (e) => { if (e.target === root) FM.audioFxBrowser.close(); });
       const searchBtn = root.querySelector('.fxb-search-btn');
-      searchBtn.addEventListener('click', () => { searchInput.classList.toggle('hidden'); if (!searchInput.classList.contains('hidden')) searchInput.focus(); else { searchInput.value = ''; rebuild(); } });
+      searchBtn.addEventListener('click', () => { searchInput.classList.toggle('hidden'); FM._fxRow.rides(root); if (!searchInput.classList.contains('hidden')) searchInput.focus(); else { searchInput.value = ''; rebuild(); } });
       searchInput.addEventListener('input', () => { clearTimeout(_searchDebounce); _searchDebounce = setTimeout(rebuild, 120); });
       /* #1274: under the new look Esc in the search (where "/" puts the caret) empties it first and then closes the browser, as Esc
          does anywhere else in it; app.js leaves a key typed in a field to the field. With the look off it is today's field. */
@@ -1034,7 +1037,7 @@ window.FM = window.FM || {};
       /* #1274: under the new look a held tile plays sound, from a timer; the tap that opened the browser is the gesture that may
          start the audio context, so it is made (or woken) here. With the look off nothing here plays, and nothing is made. */
       if (lookOn()) { try { if (FM.audioCtx) FM.audioCtx(); } catch (e) {} }
-      rebuild();
+      rebuild(); FM._fxRow.back(root);
     },
     close: function () { if (!root) return; endPress(); hoverOff(); stopPreview(); stopAuto(); root.classList.add('hidden'); FM.fxSheet(root, false); root.querySelectorAll('.fxb-catview').forEach(v => v.remove()); _catDepth = 0; },   // belt-and-braces: a leaked depth must never survive close/reopen; a held preview never outlives the browser (#1274)
   };

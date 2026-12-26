@@ -33,3 +33,44 @@ html:root[data-ui="LOOK"][data-theme] .xa-kind > svg > .xa-gif-word { display: i
    Volume and Shape, and the caption times already ask for tabular figures where they are written, and the look keeps that.
    (In the italic face the 7 alone is wider, 1300 units, with tnum or without; no running number is drawn in italic.) */
 html:root[data-ui="LOOK"][data-theme] :is(.color-field .hex-input, input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]) { font-variant-numeric: tabular-nums; }
+
+/* A COLOUR'S VALUE STANDS IN CAPITALS (#1389 (14)), AND THIS FACE'S CAPITALS ARE WIDER THAN ITS FIGURES: at 13 px #000000 is 54 px wide, #3A2A1A 60 and #DDDDDD, the widest there is, 68. An
+   effect's box is as wide as seven figures (styles.css, for today's monospaced face), so its last letter was cut here: nine figures hold every value. The rows wrap as they did where a name
+   leaves the box too little room. */
+html:root[data-ui="LOOK"][data-theme] .fx-row .prop-row.kf-color-row .hex-input { width: calc(9ch + 4px); }
+/* …and on the narrowest card of Outline & Shadows (inspector.css, S70 IO2: a window under about 1060 px) the swatch, the box and the eyedropper stand closer, the box's own room 5 px a side */
+@media (min-width: 701px) {
+  @container (max-width: 290px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) .kf-color-row .color-field { gap: 4px; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .bs-switch) .kf-color-row .hex-input { padding-left: 5px; padding-right: 5px; letter-spacing: 0; }
+    /* a colour with its name beside it (a fog's): its box is 84 px there. :where, so that a page with a layout of its own keeps it */
+    html:root[data-ui="LOOK"][data-theme] #inspector .prop-row:where(:not(.kf-color-row)) > .color-field-wrap > .color-field > .hex-input { padding-left: 6px; padding-right: 6px; }
+  }
+}
+/* …and on Colouring & Media (inspector.css, IC2 and IG2), where #DDDDDD lost its last letter too: a gradient's two values stand in 74 px each, on the phone as on a computer, and the names
+   beside them give way */
+html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) { grid-template-columns: minmax(0, 56px) 74px 32px minmax(0, 1fr) 32px 74px minmax(0, 56px); }
+@media (min-width: 701px) {
+  /* a row of both names and both values takes 338 px of a card's 370: under that the names go over the values there as well, as inspector.css has it under 346 (a window under about 1420 px) */
+  @container (min-width: 345.02px) and (max-width: 369.98px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) > label { grid-row: 4; grid-column: 1 / 4; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-field > .hex-input { grid-row: 5; grid-column: 1 / 3; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap):has(+ .prop-row > .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 5; grid-column: 3; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) > label { grid-row: 4; grid-column: 5 / -1; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .hex-input { grid-row: 5; grid-column: 6 / -1; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) + .prop-row:has(> .color-field-wrap) .color-field > .eyedrop-btn { grid-row: 5; grid-column: 5; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .grad-preview):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) .color-recents { grid-row: 6; }
+  }
+  /* a solid colour: Custom and the value a size smaller and nearer the field's sides, so that both stand in it on the 1280 card (339 px); where Custom stands over the row the box has 8 px a side */
+  @container (min-width: 334.02px) and (max-width: 360px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) > .prop-row:has(> .color-field-wrap) > label { padding-left: 11px; font-size: 12px; }
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .hex-input { padding: 0 9px 0 57px; font-size: 14px; letter-spacing: .01em; }
+  }
+  @container (max-width: 334px) {
+    html:root[data-ui="LOOK"][data-theme] #inspector > .cat-body:has(> .fill-readout):not(:has(> .insp-replace-media)) .color-field > .hex-input { padding: 0 8px; letter-spacing: 0; }
+  }
+}
+/* a computer's Position / Scale: the drawing of the chosen mode is in the ink of its word (inspector.css gives it the colour alone, and the drawing is all strokes: dark on dark, or white on cream) */
+@media (min-width: 701px) {
+  html:root[data-ui="LOOK"][data-theme] #inspector .mt-panel:has(> .mt-rail-right > .mt-mode) > .mt-rail-right > .mt-mode.on :is(svg, svg *) { stroke: var(--n-t1); }
+}

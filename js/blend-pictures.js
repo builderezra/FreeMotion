@@ -53,8 +53,7 @@ window.FM = window.FM || {};
     divide: ['Invert', 'divides, brighter'],
   });
   const familyOf = mode => (MODES[mode] ? MODES[mode][0] : 'Basic');
-  /* family: its rule, in two parts. Cutout's first part is dropped on a phone, where its two pictures are too narrow a group for the
-     whole sentence (tools/look/layout/inspector.css, .blend-rl). */
+  /* family: its rule, in two parts. Not drawn anywhere since #1403 (Ezra, 23 Dec: no explanations); kept, with the words above, for the lessons. */
   const RULES = Object.assign(Object.create(null), {
     Cutout: ['the layer’s shape is ', 'a window, or a hole'],
     Brighten: ['', 'black disappears, only the light is added'],
@@ -152,19 +151,16 @@ window.FM = window.FM || {};
     fill(g, w, h, GROUND);
     g.globalCompositeOperation = 'source-over';
   }
-  function paintMark(g, fam, w, h) { fill(g, w, h, GROUND); DRAW[fam](g, w, h); }
 
   /* ---------- the pictures kept: key → its canvas, and the size it was last drawn at (0 before) ---------- */
   const kept = Object.create(null);
-  function keep(kind, id, cls) {
-    const key = kind + ' ' + id;
-    if (!kept[key]) {
+  function keep(id, cls) {
+    if (!kept[id]) {
       const cv = document.createElement('canvas');
-      cv.className = cls; cv.setAttribute('aria-hidden', 'true');
-      if (kind === 'tile') cv.dataset.m = id;
-      kept[key] = { kind: kind, id: id, cv: cv, w: 0, h: 0, to: null, off: 0 };
+      cv.className = cls; cv.setAttribute('aria-hidden', 'true'); cv.dataset.m = id;
+      kept[id] = { id: id, cv: cv, w: 0, h: 0, to: null, off: 0 };
     }
-    return kept[key].cv;
+    return kept[id].cv;
   }
 
   let strip = null, eye = null, frame = 0;
@@ -183,27 +179,22 @@ window.FM = window.FM || {};
   }
   /* the pictures of the page that are not drawn at their size yet, the ones in view first, then by how far out of view they are */
   function due() {
-    const here = Object.keys(kept).map(k => kept[k]).filter(p => strip.contains(p.cv)), size = {};
-    ['tile', 'mark'].forEach(kind => {
-      const all = here.filter(p => p.kind === kind), at = all.find(p => p.cv.getClientRects().length > 0) || all[0];
-      size[kind] = at ? sizeOf(at.cv) : { w: 0, h: 0 };   // one size for all of a kind: a family that is not shown has none of its own
-    });
-    const list = here.filter(p => { const s = size[p.kind]; return s.w > 0 && s.h > 0 && (p.w !== s.w || p.h !== s.h); });
+    const here = Object.keys(kept).map(k => kept[k]).filter(p => strip.contains(p.cv)), at = here.find(p => p.cv.getClientRects().length > 0) || here[0];
+    const s = at ? sizeOf(at.cv) : { w: 0, h: 0 };   // one size for all: a family that is not shown has none of its own
+    const list = here.filter(p => s.w > 0 && s.h > 0 && (p.w !== s.w || p.h !== s.h));
     if (!list.length) return list;
     const view = strip.getBoundingClientRect();
-    list.forEach(p => { const r = p.cv.getBoundingClientRect(); p.to = size[p.kind]; p.off = r.width > 0 ? Math.max(0, r.left - view.right, view.left - r.right) : 1e6; });
+    list.forEach(p => { const r = p.cv.getBoundingClientRect(); p.to = s; p.off = r.width > 0 ? Math.max(0, r.left - view.right, view.left - r.right) : 1e6; });
     return list.sort((a, b) => a.off - b.off);
   }
   /* one piece of work: the view or a layer the picture still needs, else the picture itself (true when it is done) */
   function step(p) {
     const w = p.to.w, h = p.to.h;
-    if (p.kind === 'tile') {
-      if (!kit || kit.w !== w || kit.h !== h) kit = { w: w, h: h, cv: {}, px: {} };
-      const lacks = ['view', familyOf(p.id)].find(n => !kit.cv[n]);
-      if (lacks) { kit.cv[lacks] = plate(lacks, w, h); return false; }
-    }
+    if (!kit || kit.w !== w || kit.h !== h) kit = { w: w, h: h, cv: {}, px: {} };
+    const lacks = ['view', familyOf(p.id)].find(n => !kit.cv[n]);
+    if (lacks) { kit.cv[lacks] = plate(lacks, w, h); return false; }
     p.cv.width = w; p.cv.height = h;   // wiped, at its size
-    if (p.kind === 'tile') paintTile(pen(p.cv), p.id); else paintMark(pen(p.cv), p.id, w, h);
+    paintTile(pen(p.cv), p.id);
     p.w = w; p.h = h; seam.drawn.push(p.id);
     return true;
   }
@@ -220,8 +211,7 @@ window.FM = window.FM || {};
     family: familyOf,
     words: mode => (MODES[mode] ? MODES[mode][1] : ''),
     rule: fam => RULES[fam] || null,
-    tile: mode => keep('tile', mode, 'blend-fp'),
-    mark: fam => keep('mark', fam, 'blend-gk'),
+    tile: mode => keep(mode, 'blend-fp'),
     /* the page's strip is on screen and scrolled to where it opens: draw what it still needs, and again if its size changes */
     show: function (node) {
       strip = node;

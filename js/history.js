@@ -110,9 +110,20 @@ window.FM = window.FM || {};
      *     — never some third layer from an older commit. Only the TOPS of what came back: undoing the
      *     delete of a group brings its members back too, and he had the group selected, not them;
      *   · the layer he had selected is gone → nothing (#629, unchanged, applied in _afterExternalChange).
+     * And the two that a GROUP needs (#1388 (7)): the undo that takes back a Group he has selected leaves the layers it held selected, as they were when
+     * he grouped them, and the redo that makes it again selects the group. Its layers never went away, so no layer he did not choose is ever chosen.
      * The snapshot's own choice is never used. */
     const alive = id => !!FM.layerById(FM.scene, id);
-    if (wasSelected && alive(wasSelected)) {
+    const group = id => { const l = FM.layerById(FM.scene, id); return !!l && l.type === 'group'; };
+    const freed = wasSelected && !alive(wasSelected) && outgoing.some(l => l.id === wasSelected && l.type === 'group') ? outgoing.filter(l => l.parent === wasSelected && alive(l.id)).map(l => l.id) : [];
+    const made = wasSelected && alive(wasSelected) ? FM.layerById(FM.scene, wasSelected).parent : null;
+    if (made && !hadIds.has(made) && group(made) && wasIds.every(id => alive(id) && FM.layerById(FM.scene, id).parent === made)) {
+      FM.scene.selectedId = made;
+      FM.scene.selectedIds = [made];
+    } else if (freed.length) {
+      FM.scene.selectedId = freed[freed.length - 1];
+      FM.scene.selectedIds = freed;
+    } else if (wasSelected && alive(wasSelected)) {
       const keep = wasIds.filter(alive);
       FM.scene.selectedId = wasSelected;
       FM.scene.selectedIds = keep.indexOf(wasSelected) >= 0 ? keep : [wasSelected];
@@ -141,7 +152,7 @@ window.FM = window.FM || {};
      * Typing not yet committed is already its own step: undo() and redo() flush the text editor before restoring.
      * `finally`, so a throw in a refresh cannot leave every later commit (and autosave with it) muted for good. */
     try {
-      FM.history._afterExternalChange(wasSelected, { pause: true });
+      FM.history._afterExternalChange(freed.length ? FM.scene.selectedId : wasSelected, { pause: true });
       if (FM.resizeCanvas) FM.resizeCanvas();
       FM.refreshAll();
       if (FM.seekVideosToTime) FM.seekVideosToTime();
@@ -193,6 +204,7 @@ window.FM = window.FM || {};
     if (wasSelected && !FM.layerById(FM.scene, wasSelected)) {
       FM.scene.selectedId = null;
       FM.scene.selectedIds = [];
+      if (FM.cancelGesturesOn) FM.cancelGesturesOn(wasSelected);   // …and every tool held on it, as when a friend deletes it: Free crop and its bar stayed over nothing (queue 629)
     }
     /* #1299 (a second reading): …AND THE EFFECTS BROWSER GOES WITH ITS LAYER, as a delete takes it (FM.deleteLayer, queue 905). Under the new look
        undo and redo are live beside it on a computer (M6r desk's three columns), and the step that took its layer away left the menu up over
@@ -207,7 +219,7 @@ window.FM = window.FM || {};
     if (FM.restoreReplacedMedia) { try { FM.restoreReplacedMedia(); } catch (e) {} }
     // Undo can remove the group the user is INSIDE (Edit Group) — a dangling groupContext filters
     // every layer out of the timeline (blank list + stale crumb). Validate and exit if it's gone.
-    if (FM.groupContext && !FM.scene.layers.some(l => l.id === FM.groupContext)) {
+    if (FM.groupContext && !FM.scene.layers.some(l => l.id === FM.groupContext && !(FM.heldAround && FM.heldAround(l)))) {   // …or locked again: nothing in it may be changed (#1389 (17))
       if (FM.exitGroup) FM.exitGroup(true); else FM.groupContext = null;
     }
     /* The on-canvas mask editor is aimed at a mask OBJECT, and the swap above just replaced it with a
@@ -218,6 +230,7 @@ window.FM = window.FM || {};
        Every other on-canvas tool re-reads the live layer on each operation (point-edit does; crop,
        fill-drag and text-edit hold no geometry), so this is the only one that needs pointing again. */
     if (FM.maskTool && FM.maskTool.resync) FM.maskTool.resync();
+    if (FM.yieldToLock) FM.yieldToLock();   // …and what this change locked is let go of, now that everything open reads the new layers (#1389 (17))
     // Snapshots don't include FM.time; clamp it into the restored duration so undoing a duration-grow
     // (with the playhead parked past the new end) doesn't blank the preview / divide-by-zero in pxPerSec.
     const t0 = FM.time;
@@ -344,6 +357,16 @@ window.FM = window.FM || {};
          session has to stand down (§12.1 `paused`) and when collab's borrowed undo has to be handed
          back. NOT gated on `active`: the hand-back must happen after a session has ended too. */
       if (FM.collab && FM.collab.onReset) FM.collab.onReset();
+    },
+    /* #1371: THE PRESENT STATE IS THE ONLY STEP LEFT. Everything before it names layers by ids this project no longer has (js/collab-ui.js ownIds), and an undo to one
+       of those would bring them back, into a live project too. Not reset(): no other project has opened, so what is unsaved stays unsaved and a session is not told
+       to stand down. A batch that is open (mute) does not stop it: without a step the next undo would have nothing to compare with. */
+    forget() {
+      const was = muteDepth; muteDepth = 0;
+      stack.length = 0; metas.length = 0; index = -1;
+      try { this.commit(); } finally { muteDepth = was; }
+      if (FM.releaseUnreachableMedia) { try { FM.releaseUnreachableMedia(stack); } catch (e) {} }
+      syncButtons();
     },
     /* queue 826: batch a multi-step action with these instead of swapping `commit` out. Re-entrant by
        design — nested and overlapping batches each add one, and history resumes when the last one ends. */

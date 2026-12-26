@@ -48,8 +48,32 @@ window.FM = window.FM || {};
      No feedback loop: this writes the SHEET's top, never the canvas's box.
      Applied in `FM.fxSheet`, which queue 300 made the one function every browser calls — so the visual
      browser, the audio browser and #el-browser all get it and cannot drift apart. */
+  /* ═══ ON A PHONE THE TOP ROW GOES UP WITH THE LIST (queue 605, his third clause) ═══════════════════════════════════════════════
+   * His words, under a picture of this sheet: "Also with that top row when you swipe down that should stay at the top and not be
+   * pinned, so you have to scroll back up to see". It WAS pinned then: it stood above the only thing that scrolls. v13.45 read
+   * him the other way round and called it sticky, which changed nothing.
+   * So on the phone's sheet the row (the X, the three sides, the magnifier) is the first thing IN the list, and the list carries it
+   * away and brings it back at the finger's own speed; nothing here listens to a scroll. styles.css (.fxb-rides) lays it over a
+   * strip it keeps free at the list's start, whatever padding the open side has. While a search field is open under it the row stays
+   * where it is, so the words and the way out of them are at hand, and in a computer's panel it is the panel's head as before. */
+  const rowOf = root => root.querySelector('.fxb-top');
+  function rowRides(root) {
+    const row = rowOf(root), list = root.querySelector(':scope > .fxb-scroll'), find = root.querySelector(':scope > .fxb-search-input');
+    if (!row || !list) return;
+    const on = root.classList.contains('fxb-sheet') && !root.classList.contains('fxb-in-inspector') && !(find && !find.classList.contains('hidden'));
+    root.classList.toggle('fxb-rides', on);
+    if (on !== (row.parentElement === list)) (on ? list : root).prepend(row);
+  }
+  /* the list emptied for what it shows next; a row that rides in it stays */
+  function emptyList(list) { Array.from(list.childNodes).forEach(n => { if (!(n.classList && n.classList.contains('fxb-top'))) n.remove(); }); }
+  /* the menu opened again begins at its start: a shut one keeps the place its list had, and the row went up with it, so he would have opened a menu with no X */
+  function rowBack(root) { if (root.classList.contains('fxb-rides')) root.querySelector(':scope > .fxb-scroll').scrollTop = 0; }
+  FM._fxRow = { rides: rowRides, empty: emptyList, back: rowBack };   // the audio browser's too (js/audio-fx-browser.js)
   function placeSheet(root) {
     if (!root) return;
+    placeSheetAt(root); rowRides(root);
+  }
+  function placeSheetAt(root) {
       /* #1255 B4r: under the new look on a computer the browser is the full-height LEFT panel (see b4r below). Its place is
          the stylesheet's (tools/look/layout/effects.css), so nothing is measured here. The docked class stays on, so every
          internal sized for a panel on a computer (queue 397 and 481: the toggle in the header, the cards) stays as it is.
@@ -647,13 +671,13 @@ window.FM = window.FM || {};
       const st = layer.start || 0, du = layer.duration || 0;
       const ph = (!_held && typeof _anchorTime === 'number') ? _anchorTime : ((typeof FM.time === 'number') ? FM.time : st);   // queue 722: where he PARKED it, not where the loop is (S71l, #1289: with the loop held the playhead is his, so where it stands)
       const anchor = (ph >= st && ph < st + du - 0.01) ? ph : st;
-      inst = FM.effectPresets.makeInstance(preset, anchor);
+      inst = FM.effectPresets.makeInstance(preset, anchor, st);
     } else if (seed) {
       /* The instance the PREVIEW was drawn with (queue 277 clause 9) — cloned, not adopted, so the
          layer never ends up holding an object the browser also has a reference to. */
       inst = JSON.parse(JSON.stringify(seed));
     } else {
-      inst = FM.fxRegistry.makeInstance(id);
+      inst = FM.fxRegistry.newInstance(id, layer);   // #1384 (21): a Type-On, a wipe, a count: it plays from the clip's start
     }
     if (!inst || !FM.fxRegistry.supportsLayer(id, layer)) {
       const reg = FM.fxRegistry.get(id);
@@ -670,18 +694,9 @@ window.FM = window.FM || {};
     const box = intoNow(layer);
     if (box && FM.isFxContainer(inst)) { if (FM.toast) FM.toast('A filter can’t hold another filter', 1800); return; }
     const dest = box ? box.effects : layer.effects;
-    dest.forEach(e => { e._expanded = false; });          // accordion: the newcomer is the one open editor
+    if (box) dest.forEach(e => { e._expanded = false; }); else FM.foldFxRows(layer);          // accordion: the newcomer is the one open editor, a mask's row shut with the others (queue 560)
     inst._expanded = true;                                    // land with the new effect's controls ready to tweak
     dest.push(inst);                      // <- exactly one entry
-    /* If it provably cannot do anything to this layer, say so NOW (queue 180). This is the moment the
-       confusion happens: you tap Saturation on white text, the picture does not change, and without
-       this the app's only answer is silence. It still gets ADDED — the effect is not wrong, the layer
-       has no colour yet, and deleting someone's choice for them would be the ruder half of being
-       right. The inspector row carries the same sentence for when you come back later. */
-    if (FM.fxDeadOnLayer && FM.toast) {
-      const why = FM.fxDeadOnLayer(inst, layer, FM.time);
-      if (why) FM.toast(why, 3600);
-    }
     pushRecent(id);
     if (quiet) return true;               // batch commit (queue 277): close and land once, at the end
     FM.fxBrowser.close();
@@ -773,8 +788,7 @@ window.FM = window.FM || {};
          presets open; on the star and it is a favourite (or no longer one), nothing added; let go anywhere else and nothing changes:
          the preview goes back to the picks. It starts before today's 420 ms hold, which would have opened the presets: that one
          stands down while this is up (openPresets' first line). The number is the effect's place in its category as that page lists
-         it (the board's 41 is Halation's place in Colouring). Beside how many settings, the board's second meta (its Works on the
-         whole layer) says which layers the effect works on, built from the registry (m5Reach, below; the logger's call of 8 Dec).
+         it (the board's 41 is Halation's place in Colouring).
        - A COMPUTER (Q19): pointing at a tile for 250 ms plays it on the canvas the same way, the stage says Trying <name>, and
          moving off puts the picks' preview back. A click still PICKS it, as today's panel does, and not Q19's "a click adds": M3 and
          B4r draw a picked tile and the add bar on a computer (rows 157 and 161, both shipped, and the 1255 effects test holds the
@@ -809,30 +823,6 @@ window.FM = window.FM || {};
     p.setAttribute('d', M5_PLUS); s.appendChild(p);
     return s;
   }
-  /* THE CARD'S SECOND META: which layers the effect works on, true for every effect (the design check of 8 Dec). The truth is the gate
-     every add path asks, FM.fxRegistry.supportsLayer (appliesTo, the adjustment gate, the three a group cannot take), put to each kind
-     of layer an effect can go on; a camera or a controller takes none at all (the add path's own toast says so), so neither is asked.
-     Each answer has its line, in the add path's own names for the kinds (its toasts: a text layer, a video or image layer, adjustment
-     layers); an answer with no line draws nothing rather than claim more, and the 1255 M6r card test sweeps every effect, so a new gate
-     cannot slip past unworded. Every line starts Works on, so the five read as one family (the logger, 8 Dec). The three's words are
-     the logger's pick, measured in Chrome on Time Echo's card at 390 (the look's Newsreader at 12 px, its optical size following the
-     size): 297.2 px beside its 10 settings, of the row's 316; with layers on the end they came to 327.1 and took two lines. */
-  const M5_KINDS = ['video', 'image', 'text', 'caption', 'shape', 'group', 'adjustment'];
-  const M5_REACH = {
-    'video image text caption shape group adjustment': 'Works on any layer',
-    'video image text caption shape group': 'Works on all but adjustment layers',
-    'video image text caption shape': 'Works on all but groups and adjustments',
-    'text': 'Works on text layers',
-    'video image': 'Works on video and image layers'
-  };
-  function m5Reach(reg) {
-    const on = M5_KINDS.filter(k => FM.fxRegistry.supportsLayer(reg.id, { type: k })).join(' ');
-    return Object.prototype.hasOwnProperty.call(M5_REACH, on) ? M5_REACH[on] : '';
-  }
-  /* a layer that takes no effect at all (a camera, a controller: supportsLayer refuses them every effect) gets no line on the card,
-     which closes up with the settings alone on their row: Works on any layer would read as a promise the add then refuses (the
-     logger's call of 8 Dec; why a controller shows an Effects page at all is #1315) */
-  function m5NoFx(layer) { return !!layer && !FM.fxRegistry.all().some(r => FM.fxRegistry.supportsLayer(r.id, layer)); }
   function m5Card(elm, reg) {
     const scrim = el('div', 'fxb-m5-scrim'); scrim.setAttribute('aria-hidden', 'true');
     const card = el('div', 'fxb-m5-card'); card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', reg.label);
@@ -849,16 +839,6 @@ window.FM = window.FM || {};
     big.appendChild(st);
     const bd = el('div', 'fxb-m5-bd');
     bd.appendChild(el('span', 'fxb-m5-nm', reg.label));
-    if (reg.desc) bd.appendChild(el('span', 'fxb-m5-ds', reg.desc));
-    /* the board's meta row (.mt2): how many settings, then which layers it works on, 10 px apart on one line (no line while the
-       browser adds to a layer that takes no effect, m5NoFx) */
-    const n = (reg.params || []).length, reach = m5NoFx(_layer) ? '' : m5Reach(reg);
-    if (n || reach) {
-      const mt = el('span', 'fxb-m5-mt');
-      if (n) mt.appendChild(el('span', 'fxb-m5-mtn', n === 1 ? '1 setting' : n + ' settings'));
-      if (reach) mt.appendChild(el('span', 'fxb-m5-reach', reach));
-      bd.appendChild(mt);
-    }
     const acts = el('div', 'fxb-m5-acts');
     if (FM.effectPresets) { const ps = el('button', 'fxb-m5-ps', 'Presets'); ps.type = 'button'; ps.dataset.m5 = 'presets'; acts.appendChild(ps); }
     /* Add leads with the app's plus, 7 px before its words (the board's .ad); the words are their own span, so a long name takes a
@@ -987,7 +967,6 @@ window.FM = window.FM || {};
      the hover's pick kept), commit(tail) is the add path itself, so a test can hand it the tail the old hold always passed */
   FM._fxM5.drop = function () { m5Drop(); };
   FM._fxM5.commit = function (tail) { commitPicks(tail); };
-  FM._fxM5.reach = function (id) { const reg = FM.fxRegistry.get(id); return reg ? m5Reach(reg) : ''; };   // the card's second meta for any effect, so the suite sweeps them all
   /* ---- MULTI-SELECT (queue 277) -------------------------------------------------------------
    * Ezra: "when you tap on an effect it doesn't just add it selects it… you can select as many
    * effects as you want so you can just go and like select a bunch of effects every time you select
@@ -1085,12 +1064,14 @@ window.FM = window.FM || {};
       else if (FM.setTime) FM.setTime(FM.time);
     } catch (e) { /* a preview that cannot repaint is a stale frame; a close that throws is a trapped user */ }
   }
-  function previewStack() {
+  function previewStack(layer) {   // the layer they go on; the one the browser stands on when none is named
     /* Rebuilt from the picked ids each time rather than kept in step by hand: the list is short, the
        instances are cheap, and one source of truth beats two that can drift. Pseudo-tiles (Mask,
        Motion Blur (Object)) are layer state rather than effects, so they cannot be previewed — they
-       are skipped rather than crashing makeInstance. */
-    return _picked.map(id => (PSEUDO[id] ? null : FM.fxRegistry.makeInstance(id))).filter(Boolean);
+       are skipped rather than crashing makeInstance.
+       As they will land (#1384, 21): one that plays by itself once it is added plays here too. */
+    const L = layer || liveLayer();
+    return _picked.map(id => (PSEUDO[id] ? null : FM.fxRegistry.newInstance(id, L))).filter(Boolean);
   }
   /* A PREVIEW THAT SHOWS THE WHOLE RANGE (queue 995). His words, answering "how strong should Gradient Overlay start":
      "in the preview just made it fade stronger and weaker". So while it is picked in the sheet, the previewed copy's
@@ -1132,7 +1113,7 @@ window.FM = window.FM || {};
    * own cadence, drawing nothing, until the picture can change. CLAIMED ONLY WHEN PROVABLE (cannotMove's standard, below). It takes
    * all of: nothing playing and the onion skin off; the playhead where this loop's last frame left it (moved by anything else, the loop
    * takes the clock back, as it always has); every effect picked here in STILL_KERNELS (so the Gradient Overlay wave never rests); and
-   * every layer the loop's span reaches a picture with no clock of its own (a photo that is not a GIF, a shape, or a sound with no
+   * every layer the loop's span reaches a picture with no clock of its own (a photo that is not a GIF, a shape, a plain title (#1392 (c), plainTitle below), or a sound with no
    * picture) that lasts the whole span, with no key anywhere in it (a setting, a mask, the transform), no behaviour, wiggle, parent,
    * transition, caption or Outline, and only effects in STILL_KERNELS: kernels whose picture is their plate's and their settings' alone (no
    * clock, no seed of their own, no history: PIXEL_FX.softskin and .oilpaint in js/compositor.js read t only through their settings,
@@ -1144,12 +1125,20 @@ window.FM = window.FM || {};
   const STILL_KERNELS = { softskin: 1, oilpaint: 1 };
   FM._fxRestOff = false;
   let _loopRest = false, _loopDrawn = 0;   // #1392: the loop is booked and drawing nothing; the frames it has drawn (a count for the suite)
-  function stillKernels(list) { return (list || []).every(f => !!f && STILL_KERNELS[f.type] === 1); }
+  function stillKernels(list, kind) { return (list || []).every(f => !!f && (STILL_KERNELS[f.type] === 1 || (!!kind && noClock(f, kind)))); }
+  /* …and, for a tap that asks whether there is anything to pause (nothingMoves), the effects known to have no clock of their own: the nine drawn by the canvas's own filters, those the
+     kept picture is made of (FM._still, #1392's, when it is there), and a filter's box when all in it are. What is switched off draws nothing, and a mask among the effects moves by its
+     keys alone (unkeyed). A picture that rests needs no pause: there the first tap shuts the menu, as ever */
+  function noClock(f, kind) {
+    const K = FM._still, p = f.params || {}; if (f.enabled === false || f.type === 'penmask') return true;
+    if (Array.isArray(f.effects)) return p.strength === 0 || (!p.grain && stillKernels(f.effects, kind));   // the Grain of a filter's Finish boils, whatever is in the filter (fcFinish, js/compositor.js)
+    return !!((FM.CSS_FX && FM.CSS_FX[f.type]) || (K && ((K.fx && K.fx[f.type]) || (K.under && K.under[f.type]) || (K.loops && K.loops[f.type]))));
+  }
   /* no key anywhere in it (FM.isAnimated's shape: an object holding a kf array), found by walking keys, not bytes: a shape filled with a
      photo keeps the photo as a data URL on the layer, and a JSON pass over that on every look cost a phone milliseconds and garbage (the
      #1392 review). Strings, numbers, typed arrays and objects that are not plain data are passed over; a _ field is the app's own, never
      saved (FM.jsonReplacer), so never a key. */
-  function unkeyed(o) {
+  function unkeyed(o, kind) {   // KIND: the keys of what is switched off move nothing
     const seen = new Set();
     const walk = v => {
       if (!v || typeof v !== 'object' || ArrayBuffer.isView(v) || seen.has(v)) return true;
@@ -1158,26 +1147,44 @@ window.FM = window.FM || {};
       const pr = Object.getPrototypeOf(v);
       if (pr !== Object.prototype && pr !== null) return true;
       if (Array.isArray(v.kf)) return false;
+      if (kind && v.enabled === false) return true;
       for (const k in v) if (k.charCodeAt(0) !== 95 && !walk(v[k])) return false;
       return true;
     };
     try { return walk(o); } catch (err) { return false; }
   }
-  function stillOnStage(L, lo, hi) {   // false when this layer might make two frames of the span [lo, hi) differ
+  /* #1392 (c): a TITLE whose picture cannot move. The logger's measure (22 Dec) had the sheet as busy over a photo with a plain title
+     on it as with no rest at all (Oil Paint 58 %, Soften Skin 47 % of the time). A title draws what the text branch of js/compositor.js
+     draws: its string through FM.applyTextEffects (every text effect is in TEXT_FX and none in STILL_KERNELS, so stillKernels turns
+     each away), its colour, outline and fill through FM.evalProp (a key there is a key: unkeyed), and drawAnimatedText when
+     FM.textHasAnim (a letter animation reads the clock: turned away here). What is left is its face: a canvas draws with what the page
+     has when it draws and never draws itself again (FM.faceSoon), so a title whose face is not in yet keeps the loop drawing until it
+     has come (document.fonts.check, on the compositor's own font string). No way to ask is no rest. */
+  function plainTitle(L) {
+    if (typeof FM.textHasAnim !== 'function' || FM.textHasAnim(L)) return false;
+    try {
+      if (!document.fonts || typeof document.fonts.check !== 'function') return false;
+      const font = (L.italic ? 'italic ' : '') + (L.bold ? '700 ' : '') + (L.fontSize || 96) + 'px ' + (L.fontFamily || 'sans-serif');
+      return document.fonts.check(font, String(L.text || '') || ' ');
+    } catch (err) { return false; }
+  }
+  function stillOnStage(L, lo, hi, kind) {   // KIND: noClock's effects count as still too, and what is switched off; false when this layer might make two frames of the span [lo, hi) differ
     if (!L) return true;
     const s = +L.start, e = s + (+L.duration), tr = L.trIn, td = tr ? +tr.d : 0;
     if (td > 0 && s - td / 2 < hi && s + td / 2 > lo) return false;   // the transition at its cut reaches into the span
+    if (kind && (!L.visible || FM.groupHidden(L))) return true;        // its eye is off, or its group's: not on the stage
     if (s >= hi || e <= lo) return true;                               // never on the stage while it loops
     if (L.type === 'video' && !(L.effects || []).length && !(L.behaviors && L.behaviors.length) && FM.noPicture && FM.noPicture(L)) return true;   // a sound: no picture to change (a behaviour could lift an extracted sound's opacity 0)
-    if (L.type !== 'image' && L.type !== 'shape') return false;
-    if (!(s <= lo && e >= hi) || L.parent || tr || (L.behaviors && L.behaviors.length) || (L.wiggle && L.wiggle.enabled)) return false;
+    if (L.type !== 'image' && L.type !== 'shape' && L.type !== 'text') return false;
+    if (!(s <= lo && e >= hi) || L.parent || tr || (L.behaviors || []).some(b => !kind || !b || b.enabled !== false) || (L.wiggle && L.wiggle.enabled)) return false;
     if (L.captions && L.captions.length) return false;                  // a cue's own effects come and go with it (compositor effectiveFx)
     if (L.type === 'image') {
       if (L.stroke && L.stroke.enabled) return false;                  // its Outline is an effect of its own (compositor effectiveFx)
       const m = FM.media && FM.media.get ? FM.media.get(L.id) : null, f = m && m.file;
       if (!m || m.anim || m._gifBack || (f && (f.type === 'image/gif' || /\.gif$/i.test(f.name || '')))) return false;   // a GIF moves; a photo not loaded yet repaints when it lands
     }
-    return stillKernels(L.effects) && unkeyed(L);   // a key anywhere in it: a setting, a mask, the transform
+    if (L.type === 'text' && !plainTitle(L)) return false;            // #1392 (c): a letter animation, or a face still on its way
+    return stillKernels(L.effects, kind) && unkeyed(L, kind);   // a key anywhere in it: a setting, a mask, the transform
   }
   /* a Soften Skin or an Oil Paint in the picks or on a layer in the span: the frames worth resting for. Without one the loop draws as it
      always has (the #1392 review): a sheet on plain shapes still loops its layer (queue 390), and its pacing is measured (editing lags c, d). */
@@ -1192,12 +1199,17 @@ window.FM = window.FM || {};
     return heavyHere(lo, hi) && FM.scene.layers.every(L => stillOnStage(L, lo, hi));
   }
   FM._fxPreviewStill = previewStill;   // for the suite: (from, to) of a span
+  function nothingMoves(lo, hi) {   // does the loop show the same picture all the way through? (a doubt is a no: then the tap pauses, and the next one shuts the menu)
+    const P = (FM._fxPreview && FM._fxPreview.list) || [];
+    if (FM.onionSkin || !FM.scene || !Array.isArray(FM.scene.layers) || P.some(f => f && PREVIEW_FADE[f.type] && !reducedMotion())) return false;
+    try { return stillKernels(P, true) && unkeyed(P) && FM.scene.layers.every(L => stillOnStage(L, lo, hi, true)); } catch (e) { return false; }
+  }
   function restartPreview() {
     if (!sheetMode()) return;
     const layer = (FM.scene && _layer) ? FM.scene.layers.find(l => l.id === _layer.id) : null;
     if (!layer) return;
     rePark();   // S71f: before the loop moves the clock again
-    FM._fxPreview = { id: layer.id, list: previewStack() };
+    FM._fxPreview = { id: layer.id, list: previewStack(layer) };
     if (!_isoHeld) { _isoWas = FM.isolate || null; _isoHeld = true; }
     /* THE PREVIEW SHOWS THE WHOLE COMPOSITION NOW (queue 390) — and this REVERSES his own earlier words,
        which is why the old ones are still quoted above rather than deleted. He asked for the solo at queue
@@ -1215,9 +1227,11 @@ window.FM = window.FM || {};
     _loopFrom = Date.now();
     if (_loopTimer) { clearTimeout(_loopTimer); _loopTimer = 0; }
     const gen = ++_loopGen;
-    let spent = 0, frameEnd = 0, busyAt = 0, extended = false, threw = null, drawnAt = NaN;   // drawnAt: FM.time as this loop's last frame left it (#1392)
+    let spent = 0, frameEnd = 0, busyAt = 0, extended = false, threw = null, drawnAt = NaN, calm = false;   // drawnAt: FM.time as this loop's last frame left it (#1392); calm: nothing could move when that frame was drawn
     _loopRest = false;
+    const cannotMove = () => { try { return !!sheetMode() && previewStill(st, st + du); } catch (e) { return false; } };
     const t00 = performance.now();
+    calm = cannotMove();
     try { if (FM.setTime) FM.setTime(st); }            // "take you back to the start of that layer"
     catch (e) { threw = e; }                           // …and like any frame, one that throws still books the next (below)
     drawnAt = threw ? NaN : FM.time;                   // a frame that threw is not one to rest on (#1392)
@@ -1248,10 +1262,10 @@ window.FM = window.FM || {};
       /* #1392: AT REST (previewStill, above). Nothing on the stage can change with the clock and the playhead is where the last frame
          left it, so this look draws nothing and books the next; the app's own repaints while it rests are not the loop's to pay back.
          Only on a frame INSIDE the layer: a start off the frame grid (after a phone clip of 7.234 s) snaps the restart's frame to just
-         before it, where the layer is not drawn; the next frame lands inside, and the loop rests there. */
-      let still = false;
-      try { still = FM.time === drawnAt && drawnAt >= st && drawnAt < st + (+layer.duration || 0) && sheetMode() && previewStill(st, st + du); } catch (e) { still = false; }
-      if (still) {
+         before it, where the layer is not drawn; the next frame lands inside, and the loop rests there. And only on a frame drawn when nothing
+         could move ALREADY: a title's face that came in after the last frame is not on the stage yet, so there is one more to draw (the review of v18.95). */
+      const now = cannotMove();
+      if (now && calm && FM.time === drawnAt && drawnAt >= st && drawnAt < st + (+layer.duration || 0)) {
         if (!_loopRest) { _loopRest = true; if (FM._pacedWait) FM._pacedWait(0); }   // the wait it had booked is over (as holdLoop)
         busyAt = queued();
         _loopTimer = setTimeout(frame, FRAME);
@@ -1261,7 +1275,7 @@ window.FM = window.FM || {};
       const extra = queued() - busyAt;                 // repaints inside the wait: time the phone was not his
       const owed = Math.min(PACE_CAP, spent + extra) - ((performance.now() - frameEnd) - extra);
       if (!extended && extra > 1 && owed > 4) { extended = true; busyAt = queued(); book(owed); return; }
-      extended = false;
+      extended = false; calm = now;
       const t0 = performance.now();
       let drew = false;
       try {
@@ -1502,9 +1516,6 @@ window.FM = window.FM || {};
     view.appendChild(subTop(reg.label, closeView));
     // What it does, then the words it answers to. Holding a tile is the one moment someone is asking
     // "what IS this?", so the answer goes above the presets rather than after them.
-    if (reg.desc) {
-      const d = el('div', 'fxb-desc'); d.textContent = reg.desc; view.appendChild(d);
-    }
     if (reg.tags && reg.tags.length) {
       const tw = el('div', 'fxb-tags');
       reg.tags.slice(0, 10).forEach(function (t) { tw.appendChild(el('span', 'fxb-tag', t)); });
@@ -1522,12 +1533,6 @@ window.FM = window.FM || {};
      * wants a single honest answer to put on screen. */
     const target = liveLayer();
     const onLayer = !!(target && FM.fxThumbs && FM.fxThumbs.canPreviewLayer && FM.fxThumbs.canPreviewLayer(target, reg.type));
-    if (target && !onLayer) {
-      const why = (FM.fxRegistry.supportsLayer && !FM.fxRegistry.supportsLayer(reg.id, target))
-        ? ('“' + reg.label + '” can’t apply to a ' + (target.type || 'layer') + ' layer')
-        : 'nothing of this layer is on screen at the playhead';
-      list.appendChild(el('div', 'fxp-note', 'Previews below use a sample: ' + why + '.'));
-    }
 
     // One tappable preset row: live animated thumb + name + duration badge + description.
     function presetRow(preset, mine) {
@@ -1541,7 +1546,7 @@ window.FM = window.FM || {};
       const nameLine = el('div', 'fxp-name', preset.name);
       nameLine.appendChild(el('span', 'fxp-dur', preset.dur > 0 ? (+preset.dur.toFixed(2)) + 's' : 'constant'));
       txt.appendChild(nameLine);
-      if (preset.desc) txt.appendChild(el('div', 'fxp-desc', preset.desc));
+      if (preset.desc) row.title = preset.desc;
       row.appendChild(txt);
       if (mine) {
         const del = el('span', 'fxp-del', '✕'); del.title = 'Delete this preset';
@@ -1572,7 +1577,6 @@ window.FM = window.FM || {};
     const ptxt = el('div', 'fxp-txt');
     ptxt.appendChild(el('div', 'fxp-name', 'Default'));
     // The effect's own sentence when it has one — far more use than "Plain <name> at its normal settings".
-    ptxt.appendChild(el('div', 'fxp-desc', reg.desc || ('Plain ' + reg.label + ' at its normal settings')));
     plain.appendChild(ptxt);
     plain.addEventListener('click', () => addFromSheet(reg.id, null));
     list.appendChild(plain);
@@ -1583,11 +1587,11 @@ window.FM = window.FM || {};
       // The shipping hand-off: copies ALL your presets (every effect) as JSON — paste them to
       // Claude to bake into the app so every install gets them.
       const exp = el('button', 'fxp-export', 'Export all');
-      exp.title = 'Copy all your presets as code (to ship them into the app)';
+      exp.title = 'Copy all your presets as code';
       exp.addEventListener('click', (e) => {
         e.stopPropagation();
         const code = FM.effectPresets.exportCode();
-        const done = () => { if (FM.toast) FM.toast('Copied ' + FM.effectPresets.custom().length + ' preset(s). Paste to Claude to ship them into the app', 3200); };
+        const done = () => { const n = FM.effectPresets.custom().length; if (FM.toast) FM.toast(n === 1 ? 'Preset copied' : n + ' presets copied', 1600); };
         if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, () => fallbackCopy(code, done));
         else fallbackCopy(code, done);
       });
@@ -1600,15 +1604,9 @@ window.FM = window.FM || {};
       pools.shipped.forEach(p => list.appendChild(presetRow(p, false)));
     }
     if (!pools.mine.length && !pools.shipped.length) {
-      /* SAY WHICH presets are missing, and name the exact action (queue 407 clause 1, and the same
-         confusion as queue 406). Ezra: "when I load into one and then save it as a preset it doesn't get
-         rid of the thing in the presets menu explaining what to do."
-         It is not stuck — this list holds presets saved from THIS EFFECT's own ⋯, and he had saved a
-         LAYER preset or an effects-only one, which live in different stores and never appear here. The old
-         wording ("No presets for X yet — … ⋯ → Save as preset") read as "you have not saved anything",
-         and pointed at a menu item whose label no longer exists. Naming the scope and the current label
-         makes the message true and makes it obvious what would clear it. */
-      list.appendChild(el('div', 'fxb-empty', 'No ' + reg.label + ' presets yet. These are saved from ' + reg.label + '’s own ⋯ → “Save this effect as preset…”. Whole-look and effects-only presets live in the layer’s Presets card instead.'));
+      /* Queue 407, his words: "when I load into one and then save it as a preset it doesn't get rid of the thing in the presets menu explaining what to do." This list holds what was
+         saved from THIS effect's own ⋯; a whole look or the effects alone are kept elsewhere. The line that explained it went with every other one (#1403): it says there are none. */
+      list.appendChild(el('div', 'fxb-empty', 'No presets yet'));
     }
     scroller.appendChild(list);
     view.appendChild(scroller);
@@ -1616,34 +1614,6 @@ window.FM = window.FM || {};
   }
 
   // A tappable effect tile (thumb + name + ★ favourite toggle).
-  /* ⚠️ FOUR EFFECTS DO NOTHING AT THEIR OWN DEFAULTS, AND NOTHING SAID SO (queue 529, and it is the
-     only explanation that survived verifying the whole pick path).
-     v10.32 measured every Colouring effect at the parameters `makeInstance` gives it: 39 of 43 change
-     about half the frame, and these four change **ZERO pixels**, because each needs an input the default
-     cannot invent — a colour to replace, a grade to match, a band to move, a threshold to cross.
-     They are picked, they land on the layer, and the canvas does not move. From the outside that is
-     indistinguishable from being ignored, which is Ezra's report three times over: *"You got the effects
-     I have selected working at one point but now they aren't again"*, with eight badges on screen.
-     ⚠️ THIS IS A LABEL, NOT NEW DEFAULTS. Giving filters better starting values is the HELD item he
-     asked me not to start (*"most of our filters I kind of just like basic when you first add them"*),
-     and this deliberately does not touch it — it only stops silence being mistaken for a broken pick.
-     ⚠️ The suite keeps its OWN copy of this list on purpose (KNOWN_NOOP), measured from the render
-     rather than read from here, and asserts the two agree — so fixing one of these four fails loudly
-     until both are updated, instead of the label quietly lying. */
-  const NEEDS_INPUT = { darkglow: 1, replacecolor: 1, hslbands: 1, matchgrade: 1 };
-  FM._fxNeedsInput = function (id) { return !!NEEDS_INPUT[id]; };
-  FM._fxNeedsInputList = function () { return Object.keys(NEEDS_INPUT).sort(); };
-  /* ⚠️ AND AN EFFECT WHOSE SOURCE LAYER IS EMPTY NEEDS ONE TOO — queue 599, DERIVED rather than listed.
-     Found by sweeping: `lumamatte` and `compoundblur` change **0 pixels** on a real moving video clip
-     with a passing control, and the reason is not subtle — each takes a **`source: layer` parameter that
-     defaults to an empty string.** They cannot do anything until you point them at a layer, and **neither
-     was marked.**
-     ⚠️ **DERIVED, NOT ADDED TO THE LIST.** Putting two more names in NEEDS_INPUT would fix today and fall
-     behind the next effect that takes a source — the same rot the preload list in js/fx-thumbs.js
-     suffered (queue 359: "a literal array ... had fallen four behind"). **Asking the registry means any
-     future source-taking effect is covered the day it is written.**
-     ⚠️ **A `layer` param is the ONLY kind that can be proven empty this way** — a range or a segment
-     always has a usable value, so this cannot misfire on an ordinary parameter. */
   function needsSourceLayer(id) {
     let ps = null;
     try { ps = FM.fxRegistry.paramsOf(id); } catch (e) { return false; }
@@ -1660,252 +1630,10 @@ window.FM = window.FM || {};
     return src.every(function (p) { const v = inst.params[p.key]; return v === '' || v == null; });
   }
   FM._fxNeedsSource = needsSourceLayer;   // seam: the suite asks the real rule
-  function needsInputHint(id) {
-    return (NEEDS_INPUT[id] || needsSourceLayer(id)) ? el('span', 'fxb-needs', 'Needs a setting') : null;
-  }
-
-  /* ---- SAY IT BEFORE HE SPENDS THE PICK (queue 572) ---------------------------------------------
-   * Ezra, for the fourth time: *"These effects still don't work, you've tried to fix it so many times,
-   * what's going on?"* — with a screenshot of THIS browser and eight effects selected on white text.
-   * **The effects are not broken and four attempts have now been spent proving that.** MEASURED on his
-   * exact case (white text "0.00", 240x180, default instances): Brightness 1.3, Contrast 1.3 and
-   * Grayscale change **0 pixels**, while Sepia changes 2,257, Invert 2,454 and Glow 12,346. A white
-   * SHAPE behaves identically, so it is nothing to do with text — **those three cannot move pure
-   * white.** Brightness 1.3 on 255 is 255.
-   * **The bug is WHEN the app says so.** It already knows: put those three on the layer and the effects
-   * STACK tags all three "does nothing here" (js/inspector.js, via FM.fxDeadOnLayer). But that is the
-   * stack — his screenshot is the BROWSER, where he picks. So the flow was: choose eight, press Add, go
-   * back, and only then discover three were never going to do anything. Silence until it is too late to
-   * matter reads exactly like being ignored.
-   * So the same proof is asked at PICK time and shown on the tile, in the marker slot queue 529 already
-   * built for "Needs a setting" — the entry is explicit that this reuses that surface rather than
-   * inventing a second one.
-   * ⚠️ **It is PROVEN, never guessed.** FM.fxDeadOnLayer pushes one pixel of the layer's flat colour
-   * through the shipped filter string and only answers when nothing moved, so a tile can never be
-   * labelled dead on a hunch. Anything it cannot prove stays silent.
-   * ⚠️ **A default instance, tested ON TOP of the layer's current stack.** makeInstance gives what a tap
-   * would actually add, and fxDeadOnLayer treats an instance that is not in the list as appended — so
-   * the answer accounts for what is already on the layer, which is the honest question.
-   * ⚠️ **Cached per layer AND per stack depth.** This runs once per tile and the browser draws a lot of
-   * them; the key changes the moment the layer or its effect count does, so the label cannot go stale
-   * behind an add or a delete. */
-  /* ---- THE MOTION FAMILY (queue 598) — the gap FM.fxDeadOnLayer cannot see -----------------------
-   * `fxDeadOnLayer` proves an effect dead by pushing one PIXEL through the filter string, so it can only
-   * ever reason about COLOUR. The two motion blurs are dead for a different reason — nothing is moving —
-   * and it has no way to know. MEASURED at v13.05: on a still shape both change **0 pixels**, and the
-   * browser said nothing about either.
-   * ⚠️ **THE APP ALREADY KNEW AND SAID IT IN THE WRONG PLACE.** `objectblur`'s own registry description
-   * ends *"It does nothing on a layer that is not moving."* That is the fact, sitting in a paragraph he
-   * reads AFTER picking. This is the fourth time the same shape has come up (#572, #578, #595, #597).
-   * ⚠️ **CLAIMED ONLY WHEN PROVABLE, matching the standard next door.** A video layer's picture moves by
-   * itself, and an effect can move a layer without touching its transform — so this only speaks up for a
-   * layer that CANNOT move: a shape or text, no animated transform channel, and nothing else in the
-   * stack. Anything less certain stays silent, exactly like the colour check. */
-  const MOTION_FX = {
-    objectblur: 'This layer never moves, so there is no movement to smear. Animate its position, scale or rotation first.',
-    motionflow: 'Nothing moves inside this layer, so there is nothing to blur. It reads the picture frame to frame.',
-    /* #966 B17: it drags the picture along what MOVES, frame to frame — on a still layer nothing is dragged, and the picture shows
-       unchanged. Same certainty as the footage blur above (cannotMove is the same test). */
-    moshbloom: 'Nothing moves inside this layer, so there is nothing to drag the picture along and it shows unchanged. It reads the picture frame to frame: put it on video, or on a layer that moves.',
-  };
-  function cannotMove(layer) {
-    /* ⚠️ A STILL PHOTO DOES NOT MOVE BY ITSELF EITHER (queue 863). This read "shape or text, otherwise it
-     * moves" with the comment "video moves by itself" — true of VIDEO, whose picture changes frame to
-     * frame, and false of an IMAGE, which is as still as a rectangle. So the two motion effects were
-     * badged "this layer never moves" on a shape and said NOTHING on a photograph in the identical
-     * situation: measured in the running app, `objectblur` on a never-animated shape returns "This layer
-     * never moves, so there is no movement to smear", and on a never-animated image returns nothing.
-     * That is the exact shape of every "I added it and nothing happened" report — and a photograph is the
-     * commonest layer in the app. A VIDEO still returns false here, which is the reason the line exists. */
-    if (!layer || (layer.type !== 'shape' && layer.type !== 'text' && layer.type !== 'image')) return false;
-    if ((layer.effects || []).length) return false;                                   // an effect can move it
-    if (layer.parent) return false;                                                     // queue 746: a child rides its parent's motion — fx-thumbs walks the chain the same way
-    if (layer.type === 'text' && FM.textHasAnim && FM.textHasAnim(layer)) return false;   // queue 795: a text animator moves every glyph — the badge said "never moves" over it
-    const tr = layer.transform || {};
-    const anim = ['x', 'y', 'scale', 'scaleX', 'scaleY', 'rotation', 'rotationX', 'rotationY', 'skewX', 'skewY', 'anchorX', 'anchorY', 'z']   // queue 746: an animated anchor or depth moves it too
-      .some(k => FM.isAnimated && FM.isAnimated(tr[k]));
-    if (anim) return false;
-    if (layer.behaviors && layer.behaviors.length) return false;                      // wiggle et al move it
-    if (layer.wiggle && layer.wiggle.enabled) return false;
-    return true;
-  }
-
-  /* ── THREE FAMILIES THE APP COULD ALWAYS HAVE EXPLAINED, AND NEVER DID (queue 906/907) ──────────
-   * Every one of these was found by rendering a category onto one of HIS photographs and looking at
-   * it (#859 clause 1), then measuring what the eye saw. Every condition below was verified by
-   * experiment before it was written — not read off the source and assumed — because two of them
-   * looked settled and were wrong:
-   *  · Drop Shadow measured 0 whether the layer filled the frame or not, which said "it never works
-   *    on a photo". It was a BLACK shadow on a BLACK background. On white: 0 at full frame, 19.04 at
-   *    half size. So "the layer fills the frame" is the condition, and the first reading was the test.
-   *  · Backdrop Clone was assumed to need "something behind"; measured, alone it renders 100% BLACK
-   *    and with one shape behind it clones it exactly (mean RGB 204,51,102 for a #cc3366 shape).
-   * That last one is worse than a silent no-op: his picture is REPLACED BY BLACK, which reads as the
-   * app breaking rather than as an effect with nothing to work on. */
-  const COVERS_FRAME_FX = {
-    fillbehind: 'This layer already fills the frame, so there is no empty space behind it to fill.',
-    dropshadow: 'This layer fills the whole frame, so its shadow falls outside the edges where you cannot see it. Shrink the layer first.',
-    /* queue 908, and it nearly went in as something far worse. Judging 3D by eye, Depth Push rendered
-     * IDENTICALLY to the untouched photo — and a sweep of its own controls said it stayed at zero even
-     * with depth at 100, which reads as "this effect is completely dead". It is not: the fixture was
-     * full-frame, where the extruded sides fall outside the edges exactly as Drop Shadow's does.
-     * Measured at half scale: 9.89 on a dark background, 35 on a light one, 49.49 at depth 100.
-     * So it belongs in this family, and "Depth Push does nothing at any setting" would have been a
-     * false accusation against a working effect. */
-    rasterextrude: 'This layer fills the whole frame, so the solid sides it builds fall outside the edges where you cannot see them. Shrink the layer first.',
-    /* queue 910, from judging Repeat by eye. Tiles repeats the layer INTO the space around it, so a
-     * layer that already reaches every edge has nowhere to tile. Measured as a clean gradient rather
-     * than a cliff, which is what makes coverage the right condition: 0 at full frame, 6.46 at 95%,
-     * 17.7 at 85%, 29 at 70%, 35.45 at half. */
-    tiles: 'This layer already reaches every edge, so there is no room around it to repeat into. Shrink the layer first.',
-  };
-  const NEEDS_FOOTAGE_FX = {
-    temporaldenoise: 'This layer has no footage to compare frames across, so there is no grain to melt. It works on video.',
-    framestutter: 'This layer has no footage to hold and repeat: every frame of it is the same picture. It works on video.',
-  };
-  /* #966 B53: Deflicker evens out brightness that CHANGES from frame to frame, so it needs a picture that changes. Narrower than
-     NEEDS_FOOTAGE_FX on purpose (silent unless certain): only a photo, shape or text with NOTHING in its effect stack — an Exposure
-     or a Flash (darken) already on it can make it flicker, and then this is exactly the effect to add. A video, a group, or any layer
-     with an effect says nothing. (Not read: a shape whose fill colour is keyframed to flash would be badged — rare enough to name
-     here rather than guess at.) */
-  const STEADY_FX = {
-    deflicker: 'Nothing on this layer changes brightness from frame to frame, so there is no flicker to even out. It works on video, or on a layer with a flashing effect under it.',
-  };
-  const NEEDS_BACKDROP_FX = {
-    copybg: 'There is nothing behind this layer to copy, so it comes out black. Put a layer underneath it first.',
-    magnifybg: 'There is nothing behind this layer to magnify, so it comes out black. Put a layer underneath it first.',
-  };
-  /* Is there any layer BEHIND this one? Measured, not assumed: index 0 is the FRONT, so "behind"
-     means a higher index. Deliberately conservative — it claims only when the array holds nothing at
-     all after this layer, never when something behind is merely hidden or not yet started, because
-     those are answers that change with the playhead and a badge that flickers is worse than none. */
-  function nothingBehind(layer) {
-    const ls = (FM.scene && FM.scene.layers) || [];
-    const i = ls.indexOf(layer);
-    return i >= 0 && i === ls.length - 1;
-  }
-
-  let _deadCache = new Map();
-  function deadHereWhy(id) {
-    if (NEEDS_INPUT[id] || needsSourceLayer(id)) return null;   // that tile already carries the other marker
-    if (!FM.fxDeadOnLayer || !FM.fxRegistry || !FM.fxRegistry.makeInstance) return null;
-    const layer = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
-    if (!layer) return null;
-    // A layer this effect cannot go on at all is a DIFFERENT message, already given at add time.
-    if (FM.fxRegistry.supportsLayer && !FM.fxRegistry.supportsLayer(id, layer)) return null;
-    /* ⚠️ THE KEY CARRIES "CAN THIS LAYER MOVE", AND LEAVING IT OUT WAS A REAL BUG — caught by the
-       control while adding the motion family. Animating a layer changes the ANSWER for the two motion
-       blurs and changes neither the layer id nor its effect count, so a cached "it never moves" would
-       have survived him keyframing the thing and gone on lying. Any input to the answer belongs in the
-       key; this one is a boolean, so it costs nothing. */
-    /* ⚠️ AND THE LAYER'S COLOUR IS IN THE KEY TOO (queue 603), for exactly the reason the note above
-       gives about movement: it is an INPUT to the answer. Without it, a shape that was WHITE when the
-       picker first cached "layer has no colour" kept that badge after he coloured it in — the effect
-       would then work perfectly while the tile went on saying it could not. Caught by the control half
-       of the 603 test ("a badge that always fires tells him nothing") on its first run, which is the
-       whole argument for writing the control. */
-    /* queue 859: the colour component is now FM._fxProbeKey, not FM.flatColorOf. Same reason the note
-       above gives, extended to photographs: flatColorOf is null for EVERY image, so a photo's key was
-       "-" whatever picture was in it, and two different photos — or one photo replaced by another —
-       shared a cache slot and inherited each other's badges. _fxProbeKey carries a signature of the
-       colours actually sampled, and still returns the plain hex for a flat fill, so nothing about the
-       shape/text path changes. */
-    /* queue 906: …and "does this layer already fill the frame" is an input too, for Backfill and only
-       for Backfill. Leaving it out would be the SAME bug the two notes above record: he scales the
-       photo down, the effect starts having something to fill, and a cached "no empty space" badge
-       goes on lying. Computed only for that one id, because it costs a layer CTM and every other tile
-       would pay for an answer it never reads. */
-    /* …computed ONLY for the ids that read them, because each costs something no other tile wants:
-       coverage costs a layer CTM, and the backdrop answer changes when he adds or removes any layer. */
-    const covered = (COVERS_FRAME_FX[id] && FM._fillBehindCovered)
-      ? (FM._fillBehindCovered(layer, FM.time, FM.scene) ? '|C' : '|c') : '';
-    const behind = NEEDS_BACKDROP_FX[id] ? (nothingBehind(layer) ? '|B0' : '|B1') : '';
-    const key = layer.id + '|' + ((layer.effects || []).length) + '|' + (cannotMove(layer) ? 'S' : 'M')
-              + '|' + (FM._fxProbeKey ? (FM._fxProbeKey(layer) || '-') : (FM.flatColorOf ? (FM.flatColorOf(layer) || '-') : '?')) + covered + behind + '|' + id;
-    if (_deadCache.has(key)) return _deadCache.get(key);
-    // The motion family first — it is a cheaper question than pushing a pixel through a filter.
-    if (MOTION_FX[id] && cannotMove(layer)) { _deadCache.set(key, MOTION_FX[id]); return MOTION_FX[id]; }
-    /* ── queue 906: two more effects the app KNEW were dead and never said so ────────────────────
-     * Found by judging the Blur category by eye on a photograph (#859 clause 1) and then measuring
-     * what the eye saw: of 19 blur effects, five render nothing on a still photo. Three already say
-     * why — Motion Blur (Object) and (Footage) via the motion family above, Compound Blur via its
-     * "Needs a setting" marker. These two said NOTHING, and in both cases the condition was already
-     * written down somewhere in this codebase:
-     *  · Backfill — the renderer has called fillBehindCovered() every frame since it shipped, purely
-     *    to skip the work, and the registry's own description ends "Does nothing if the layer already
-     *    covers the canvas". Asked through FM._fillBehindCovered so this cannot drift from the test
-     *    the renderer actually uses.
-     *  · Temporal Denoise — its description says "For low-light footage" and it averages across
-     *    FRAMES. A photograph, a shape or a line of text has one frame, so there is nothing to
-     *    average. Same certainty as the motion family, which is already badged.
-     * Both are conservative in the same direction as everything else here: silent unless certain. */
-    if (COVERS_FRAME_FX[id] && FM._fillBehindCovered && FM._fillBehindCovered(layer, FM.time, FM.scene)) {
-      const w = COVERS_FRAME_FX[id]; _deadCache.set(key, w); return w;
-    }
-    if (NEEDS_FOOTAGE_FX[id] && layer.type !== 'video') {
-      const w = NEEDS_FOOTAGE_FX[id]; _deadCache.set(key, w); return w;
-    }
-    // the effect count is in the key, so adding a flashing effect under it lifts this at once
-    if (STEADY_FX[id] && (layer.type === 'image' || layer.type === 'shape' || layer.type === 'text') && !(layer.effects || []).length) {
-      const w = STEADY_FX[id]; _deadCache.set(key, w); return w;
-    }
-    if (NEEDS_BACKDROP_FX[id] && nothingBehind(layer)) {
-      const w = NEEDS_BACKDROP_FX[id]; _deadCache.set(key, w); return w;
-    }
-    let why = null;
-    try {
-      const inst = FM.fxRegistry.makeInstance(id);
-      if (inst) why = FM.fxDeadOnLayer(inst, layer, FM.time);
-    } catch (e) { why = null; }                       // never break the browser over a hint
-    if (_deadCache.size > 400) _deadCache = new Map();
-    _deadCache.set(key, why);
-    return why;
-  }
-  FM._fxDeadHereWhy = deadHereWhy;                    // seam: the suite asks the real thing, not a copy
-  /* WHAT THE BADGE SAYS IS THE WHOLE FIX (queue 603). It used to read "does nothing here" with the
-   * REASON in `title` — a hover tooltip, which a phone cannot show. So the app knew exactly why and
-   * put it in the one place he could never reach, and "does nothing here" reads as *this effect is
-   * broken*, not *your layer is white*. That is three angry reports, the last of them: "none of the
-   * black and white filters actually make anything black and white STILL … a lot of effects like
-   * saturation just don't fucking work".
-   * MEASURED, and he was right about what he saw and wrong about the cause: on a WHITE shape —
-   * which is what every one of his screenshots shows — grayscale takes 255,255,255 to 255,255,255,
-   * saturation and hue likewise. Nothing is broken. White has no colour to remove. On a coloured
-   * layer all four work (measured: 224,96,60 → 121,121,121 for grayscale).
-   * ⚠️ THIS IS THE #129 LESSON REPEATING — "the app worked out the answer and then wrote it somewhere
-   * you could never read it". Same fix: say it where he is, in words that name the cause.
-   * The badge now carries the SHORT cause, and a tap gives the full sentence (the tappable toast from
-   * v11.83). `title` stays for the desktop hover, which was never the broken half. */
-  function deadShortLabel(why) {
-    if (/no colour to work on/i.test(why)) return 'layer has no colour';
-    if (/already pure white/i.test(why)) return 'layer is pure white';
-    if (/already pure black/i.test(why)) return 'layer is pure black';
-    if (/never moves|does not move|cannot move|nothing moves/i.test(why)) return 'layer never moves';   // queue 744: Motion Blur (Footage) says "Nothing moves inside this layer" and fell to the label queue 603 removed
-    if (/at this value/i.test(why)) return 'no change at this value';
-    if (/no flicker/i.test(why)) return 'nothing flickers here';   // #966 B53 Deflicker on a still layer
-    return 'does nothing here';
-  }
-  function deadHereHint(id) {
-    const why = deadHereWhy(id);
-    if (!why) return null;
-    const s = el('span', 'fxb-needs fxb-dead', deadShortLabel(why));
-    s.title = why;
-    /* Tappable, and it must NOT also pick the effect — the badge sits inside the tile, whose own tap
-       adds or picks. A tap here is a question about the tile, not a choice of it. #1077: so the answer says how to choose it anyway. */
-    s.addEventListener('click', (ev) => { ev.stopPropagation(); ev.preventDefault(); if (FM.toast) FM.toast(why + ' Tap the picture to add it anyway.', 5200); });
-    s.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); });
-    return s;
-  }
-  FM._fxDeadShortLabel = deadShortLabel;   // seam: the suite asserts the wording, not a copy of it
-
   function tile(reg, onStarChange) {
     const wrap = el('button', 'fxb-tile'); wrap.title = reg.label;
-    if (NEEDS_INPUT[reg.id] || needsSourceLayer(reg.id)) wrap.title = reg.label + ': does nothing until you give it a setting';
     wrap.appendChild(thumb(reg));
     wrap.appendChild(el('span', 'fxb-tile-name', reg.label));
-    // queue 572: the "Needs a setting" marker, or — when the app can PROVE it — "does nothing here",
-    // said before the pick rather than after it. One marker, never two: they cannot both apply.
-    { const h = needsInputHint(reg.id) || deadHereHint(reg.id); if (h) { wrap.appendChild(h); if (h.title) wrap.title = reg.label + ': ' + h.title; } }
     wrap.appendChild(starFor(reg.id, onStarChange));
     wrap.addEventListener('click', guardedAdd(wrap, reg.id));
     attachLongPress(wrap, reg);   // hold (or right-click) → preset sheet
@@ -1930,9 +1658,6 @@ window.FM = window.FM || {};
       .filter(reg => !(FM.filters && FM.filters.get && FM.filters.get(reg.id)))
       .forEach(reg => {
       const card = el('button', 'fxb-card'); card.title = reg.label;
-      // …and the New carousel gets it too (queue 572). A dead pick is just as silent from up here, and
-      // this row is the first thing on the screen.
-      { const h = needsInputHint(reg.id) || deadHereHint(reg.id); if (h) { card.appendChild(h); if (h.title) card.title = reg.label + ': ' + h.title; } }
       card.appendChild(thumb(reg));
       card.appendChild(el('div', 'fxb-card-name', reg.label));
       card.appendChild(starFor(reg.id, rerenderPaged));   // the featured row had no ★ at all, so the newest effects — which lead FX_FEATURED — were exactly the ones you could not favourite (#62)
@@ -2292,7 +2017,7 @@ window.FM = window.FM || {};
 
       scroller.innerHTML = '';
       if (!ids.length) {
-        scroller.appendChild(el('div', 'fxb-empty', 'Tap ★ on any effect to favourite it'));
+        scroller.appendChild(el('div', 'fxb-empty', 'No favourites yet'));
         return;
       }
       const sorted = favSorted(ids, sort);
@@ -2406,7 +2131,7 @@ window.FM = window.FM || {};
     if (!gone.length) return null;
     const b = el('div', 'fxb-devwarn',
       'This device can’t run canvas filters: Brightness, Contrast, Saturation, Hue Shift, ' +
-      'Grayscale, Sepia, Invert, Blur and Glow will do nothing here. It is the device, not the effect.');
+      'Greyscale, Sepia, Invert, Blur and Glow will do nothing here. It is the device, not the effect.');
     b.title = 'Tap for more';
     b.addEventListener('click', (ev) => {
       ev.stopPropagation();
@@ -2524,36 +2249,28 @@ window.FM = window.FM || {};
     root.appendChild(view);
   }
 
-  /* WHICH EFFECTS A TYPED WORD FINDS, written once (#954). buildSearchResults draws exactly these, and the suite asks the same
-     function through FM._fxSearchMatch, so "his old name still finds the renamed effect" is proved through the real rule
-     rather than a copy of it. */
-  function searchMatches(q) {
-    const needle = String(q || '').toLowerCase();
-    const catLabel = {};
-    (FM.fxRegistry.categories() || []).forEach(c => { catLabel[c.key] = (c.label || '').toLowerCase(); });
-    // match the label, the type id, OR the category name — so "3d", "blur" or "warp" surface
-    // the whole family, not just effects that happen to carry the word in their title.
-    // Name, id, category, DESCRIPTION and TAGS — so "shutter", "angle" or "smear" find the thing you
-    // meant even when the word never appears in its title. (Ezra: "when you search for effects it
+  /* WHICH EFFECTS A TYPED WORD FINDS, AND IN WHAT ORDER, written once (#954; #1384, 8). buildSearchResults draws exactly these, and the
+     suite asks the same function through FM._fxSearchMatch, so "his old name still finds the renamed effect" is proved through the real
+     rule rather than a copy of it. The rule itself, and the order, are FM.searchRank's (js/fx-registry.js). */
+  function searchFinds(q) {
+    const cat = {};
+    (FM.fxRegistry.categories() || []).forEach(c => { cat[c.key] = c.label; });
+    // Name, settings, tags, old names, id, CATEGORY and DESCRIPTION, so "3d", "blur" or "warp" surface the whole family, and "shutter",
+    // "angle" or "smear" find the thing you meant even when the word never appears in its title. (Ezra: "when you search for effects it
     // will also show effects with descriptions matching what you searched".)
-    return FM.fxRegistry.all().filter(r =>
-      r.label.toLowerCase().indexOf(needle) >= 0 ||
-      (r.type || '').toLowerCase().indexOf(needle) >= 0 ||
-      (catLabel[r.category] || '').indexOf(needle) >= 0 ||
-      (r.desc || '').toLowerCase().indexOf(needle) >= 0 ||
-      (r.tags || []).some(function (t) { return t.indexOf(needle) >= 0; })
-    );
+    return FM.searchRank(FM.fxRegistry.all(), q, r => ({ name: r.label, also: r.also, cat: cat[r.category], desc: r.desc }));
   }
-  FM._fxSearchMatch = function (q) { return searchMatches(q).map(r => r.type); };   // suite seam (#954): the ids a search shows, in order
+  /* MASK is not an effect but is searched beside them: by its own name, and by any typed words that have it (pen mask). 0: not found */
+  function maskFind(q) { const f = FM.searchRank(['Mask'], q, n => ({ name: n }))[0]; return f ? f.rank : /(^|\W)mask/i.test(q) ? 3 : 0; }
+  FM._fxSearchMatch = function (q) { return searchFinds(q).map(f => f.item.type); };   // suite seam (#954): the ids a search shows, in order
 
   function buildSearchResults(q) {
     if (mes2On()) return mes2Results(q);   // #1255 MES2: under the look, the Full editor's matches grouped by category (below)
     const grid = el('div', 'fxb-grid fxb-search-grid');
-    const needle = q.toLowerCase();
-    if ('mask'.indexOf(needle) >= 0 || needle.indexOf('mask') >= 0) grid.appendChild(maskTile());   // the pseudo-entry is searchable too
+    if (maskFind(q)) grid.appendChild(maskTile());   // the pseudo-entry is searchable too
     // …and so is the object blur. Match the words someone would actually type when the clip they
     // MOVED isn't smearing: "motion", "blur", "object", plus its controls.
-    searchMatches(q).forEach(reg => grid.appendChild(tile(reg, null)));
+    searchFinds(q).forEach(f => grid.appendChild(tile(f.item, null)));
     if (!grid.children.length) grid.appendChild(el('div', 'fxb-empty', 'No effects match “' + q + '”'));
     return grid;
   }
@@ -2561,8 +2278,9 @@ window.FM = window.FM || {};
   /* #1255 MES2, THE EFFECTS SEARCH IN THE NEW LOOK (1255-PICKS.md row 164: "Grouped by category; a chip that is on is a soft fill";
      his pick by his own rule for the rows he did not name; boards menus2/MES2-dark-phone and MES-REC-{light-phone,dark-desk,
      light-desk}). Only in the Full editor with the look on (FM._fullLook, js/inspector.js); tools/look/layout/search-filters.css
-     paints it. The matches are today's (searchMatches, the one rule, and Mask by its own name), drawn under their categories, the
-     category with the most matches first, each with its title and its count. Above them a row of chips, All and then each
+     paints it. The matches are today's (searchFinds, the one rule, and Mask by its own name), drawn under their categories, the
+     category with the best find first (its own name counts as one), then the most matches (#1384, 8), best first inside each, and
+     each with its title and its count. Above them a row of chips, All and then each
      category with its count, narrows the matches to one category; the chosen chip is the paper chip in Dark and the ink chip in
      Light (rule 41: the board's soft vermilion chip is overruled, as the inspector's chosen options are). Every tile is today's
      (tile, maskTile), so a pick, its number, the preview, the star and a held tile's presets are today's. The field keeps its
@@ -2599,18 +2317,19 @@ window.FM = window.FM || {};
   }
   function mes2Results(q) {
     const box = el('div', 'fxb-search-grid fxb-sgrouped');
-    const needle = q.toLowerCase(), regs = searchMatches(q);
-    const mask = 'mask'.indexOf(needle) >= 0 || needle.indexOf('mask') >= 0;   // the pseudo entry, as today's grid finds it
-    const count = {};
-    regs.forEach(r => { count[r.category] = (count[r.category] || 0) + 1; });
-    if (mask) count.matte = (count.matte || 0) + 1;
+    const finds = searchFinds(q), regs = finds.map(f => f.item);
+    const mask = maskFind(q);   // the pseudo entry, as today's grid finds it
+    const count = {}, best = {}, near = (k, rank) => { best[k] = Math.min(best[k] || 9, rank); };
+    finds.forEach(f => { const k = f.item.category; count[k] = (count[k] || 0) + 1; near(k, f.rank); });
+    if (mask) { count.matte = (count.matte || 0) + 1; near('matte', mask); }
+    FM.searchRank(FM.fxRegistry.categories() || [], q, c => ({ name: c.label })).forEach(f => near(f.item.key, f.rank));
     const total = regs.length + (mask ? 1 : 0);
     const said = root && root.querySelector(':scope > .fxb-sover > .fxb-sover-n');
     if (said) said.textContent = total === 1 ? '1 effect' : total + ' effects';
     if (!total) { box.appendChild(el('div', 'fxb-empty', 'No effects match “' + q + '”')); return box; }
     const cats = (FM.fxRegistry.categories() || []).filter(c => count[c.key]);
     Object.keys(count).forEach(k => { if (!cats.some(c => c.key === k)) cats.push({ key: k, label: k }); });   // a category the list does not name keeps its matches
-    cats.sort((a, b) => count[b.key] - count[a.key]);   // the most matches first; a tie keeps the list's own order
+    cats.sort((a, b) => best[a.key] - best[b.key] || count[b.key] - count[a.key]);   // the best find first, then the most matches; a tie keeps the list's own order
     if (_mes2Cat && !count[_mes2Cat]) _mes2Cat = null;
     const chips = el('div', 'fxb-schips'), row = el('div', 'fxb-schips-row');
     row.setAttribute('role', 'group');
@@ -2752,7 +2471,7 @@ window.FM = window.FM || {};
   function rebuild() {
     if (_side === 'filters' && !fltHere()) { if (FM.fxFilters) FM.fxFilters.clear(); sideIs('visual'); }   // the look went off under it, or the layer did
     const fltY = _side === 'filters' ? scrollEl.scrollTop : 0;
-    scrollEl.innerHTML = '';
+    emptyList(scrollEl); rowRides(root);
     /* WHERE THE Visual/Filters/Audio TOGGLE LIVES (queue 481). Ezra, of the PC layout: "visual filter
        and audio buttons are at the top along side the search and X button to save space."
        On a PC the browser is docked into the inspector column — measured 346px wide, near enough a
@@ -2903,6 +2622,18 @@ window.FM = window.FM || {};
     // Suite seams: whether the sheet is up, and a way to open a category sub-view without hunting for
     // its tile in the grid.
     isOpen: function () { return !!(root && !root.classList.contains('hidden')); },
+    /* PAUSED BY A TAP ON THE PICTURE (queue 538: "if you tap the canvas when in the effects menu it pauses the playback"). What plays in here is this loop and not the transport
+       (FM.playing is false), so the tap found nothing to pause and shut the menu. Now the first tap stops the loop where it stands and the menu stays; the next pick plays again, the
+       next tap shuts the menu, and the playhead goes back to where he parked it either way (FM.fxTapPause, js/app.js). False when nothing plays, or when nothing in the picture can
+       move: that tap is the one that shuts the menu. Paused, the loop's timer reads -1: no frame is booked, and holdLoop, stopPreview and the next pick still find a loop to end. */
+    pauseLoop: function () {
+      const L = _loopTimer > 0 && !_held ? liveLayer() : null, st = L ? +L.start || 0 : 0;
+      if (!L || nothingMoves(st, st + Math.max(0.25, +L.duration || 0))) return false;
+      _loopGen++; clearTimeout(_loopTimer); _loopTimer = -1;
+      if (FM._pacedWait) FM._pacedWait(0);
+      return true;
+    },
+    loopPaused: function () { return _loopTimer < 0; },   // for the suite
     side: function () { return _side; },   // 'visual' or 'filters' (#1299)
     /* #1299: the card's own Filters, or the Filters button in Colouring & Media, pressed while this menu shows the filters beside the card (M6r
        desk's three columns, js/inspector.js fltBeside). They open no second list; the press is answered here: the list back at its top, and
@@ -2936,8 +2667,6 @@ window.FM = window.FM || {};
     recents: function () { return readList(RECENTS_KEY); },
     thumbFor: function (id) { const reg = FM.fxRegistry.get(id); return reg ? thumb(reg) : null; },
     addTo: function (layer, id) { if (!layer || !id) return false; _layer = layer; _into = null; return addEffect(id); },
-    _deadShortLabel: deadShortLabel,   // suite seam (queue 744)
-    _cannotMove: cannotMove,   // suite seam (queue 746)
     _openCategory: function (cat) {
       const c = (cat && typeof cat === 'object') ? cat : (FM.fxRegistry.categories() || []).filter(x => x.key === cat)[0];
       if (!c) throw new Error('no such effect category: ' + cat);
@@ -2993,7 +2722,7 @@ window.FM = window.FM || {};
         if ((e.key !== 'Escape' && e.code !== 'Escape') || _side !== 'filters' || !e.target.classList || !e.target.classList.contains('flt-q') || e.target.value) return;
         e.preventDefault(); e.stopPropagation(); exitBrowser();
       });
-      searchBtn.addEventListener('click', () => { searchInput.classList.toggle('hidden'); if (!searchInput.classList.contains('hidden')) searchInput.focus(); else { searchInput.value = ''; rebuild(); } });
+      searchBtn.addEventListener('click', () => { searchInput.classList.toggle('hidden'); rowRides(root); if (!searchInput.classList.contains('hidden')) searchInput.focus(); else { searchInput.value = ''; rebuild(); } });
       /* queue 809: Escape inside the search box was swallowed — the window handler returns early for
          an editable target, and the input itself only listened for 'input'. So it neither cleared the
          search nor closed the browser: the one key everyone presses to back out did nothing at all.
@@ -3037,15 +2766,10 @@ window.FM = window.FM || {};
       sideIs(opts && opts.side === 'filters' && fltHere() ? 'filters' : 'visual');   // #1299: the audio browser's Filters opens it there
       if (_side === 'filters') { _anchorTime = null; _anchorScene = null; scrollEl.scrollTop = 0; }
       root.classList.remove('hidden');
-      rebuild();
+      rebuild(); rowBack(root);
       paintPicks();
       if (_side === 'filters') return;
       if (sheet) restartPreview();     // isolate + loop the layer straight away, with an empty stack
-      // one-time discoverability nudge for the hidden gesture (people who have met it elsewhere know it; new users don't)
-      if (FM.toast && !localStorage.getItem('fm.fx.presetHint')) {
-        try { localStorage.setItem('fm.fx.presetHint', '1'); } catch (_) {}
-        FM.toast('Tip: hold any effect to browse its presets', 2600);
-      }
     },
     /* HIDING COMES FIRST, before anything that could throw. Everything after it is teardown, and one
        of those steps repaints — which can throw on a media layer whose element is not ready. When it
@@ -3064,10 +2788,10 @@ window.FM = window.FM || {};
          Only when the project is the one he parked it in: a scene swapped underneath the sheet keeps its own. */
       rePark();   // S71f: held, the playhead is already where he has it
       const parked = parkedTime();
-      if (_side === 'filters') { sideIs('visual'); if (FM.fxFilters) FM.fxFilters.clear(); scrollEl.innerHTML = ''; }   // #1299: the next opening is on the effects, and no look is left mounted
+      if (_side === 'filters') { sideIs('visual'); if (FM.fxFilters) FM.fxFilters.clear(); emptyList(scrollEl); }   // #1299: the next opening is on the effects, and no look is left mounted
       _picked = []; _anchorTime = null; _anchorScene = null; FM.fxSheet(root, false);
       stopPreview(parked); stopAuto();
-      if (FM.fxThumbs) FM.fxThumbs.stopAll();
+      if (FM.fxThumbs) FM.fxThumbs.stopAll(root);
       root.querySelectorAll('.fxb-catview').forEach(v => v.remove());
       _catDepth = 0;   // belt-and-braces: a leaked depth must never survive close/reopen
       if (FM.releaseScratchSoon) FM.releaseScratchSoon();   // #1095: every pick deepened the previewed stack, and its plates were kept for the life of the page (compositor.js)

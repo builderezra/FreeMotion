@@ -145,3 +145,35 @@
   html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-keys-list > .sc-join { width: 5px; margin: 0 -2px; }
   html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-keys-list > .sc-cap:not(:first-child) { width: 22px; }
 }
+/* #1388 (1), his "Make Shortcuts bigger enlarges panel but text stays small, about 40% empty": BIG FILLS THE ROOM IT TAKES. Its keys were 13 px beside the small
+   sheet's 11.5, in the same four columns, so a third of the card stood empty under them. From 1100 px wide one size grows with the window, --sc-f, what its keys are
+   set in (15 px at 1280 x 800, 17 at 1440 x 900, 20 at 1920 x 1080), and every measure here is a share of it. At that size four columns have no room in the width, so
+   the three key columns take all of it and the mouse tips stand four by two at the foot, the hairline over them. What room is left goes between the rows, so no band
+   of the card is empty. From 701 to 1099 px BIG is the two columns it was. */
+@media (min-width: 1100px) {
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big { --sc-f: clamp(13px, min(1.17vw, 1.88vh), 28px); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big > .shortcuts-title { min-height: calc(var(--sc-f) * 3.6); padding: 0 calc(var(--sc-f) * 1.8); font-size: calc(var(--sc-f) * 1.25); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big > .shortcuts-foot { gap: calc(var(--sc-f) * .8); padding-right: calc(var(--sc-f) * 1.8); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big > .shortcuts-foot > .btn { width: calc(var(--sc-f) * 8.6); height: calc(var(--sc-f) * 2.5); font-size: calc(var(--sc-f) * .95); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-grid { box-sizing: border-box; min-height: 100%; grid-template-columns: minmax(0, 25fr) minmax(0, 36fr) minmax(0, 39fr); grid-template-rows: calc(var(--sc-f) * 1.6) 1fr auto auto; column-gap: calc(var(--sc-f) * 1.8);
+    padding: calc(var(--sc-f) * 1) calc(var(--sc-f) * 1.8) calc(var(--sc-f) * .6); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-over { height: calc(var(--sc-f) * 1.6); padding-left: calc(var(--sc-f) * .5); font-size: calc(var(--sc-f) * .85); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-over-keys { grid-column: 1 / -1; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col { column-gap: calc(var(--sc-f) * .8); align-content: space-between; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-0 { --sc-kw: calc(var(--sc-f) * 8.6); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-1 { --sc-kw: calc(var(--sc-f) * 12); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-col-2 { --sc-kw: calc(var(--sc-f) * 11.9); padding-right: 0; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-head { min-height: calc(var(--sc-f) * 2.4); padding-left: calc(var(--sc-f) * .5); font-size: calc(var(--sc-f) * 1.15); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-row { min-height: 0; padding: calc(var(--sc-f) * .25) calc(var(--sc-f) * .5); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-keys { gap: calc(var(--sc-f) * .27); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-cap { min-width: calc(var(--sc-f) * 1.95); height: calc(var(--sc-f) * 1.95); padding: 0 calc(var(--sc-f) * .52); border-radius: calc(var(--sc-f) * .5); font-size: var(--sc-f); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-join { font-size: var(--sc-f); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-desc { font-size: calc(var(--sc-f) * 1.06); line-height: 1.32; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-over-tips { grid-row: 3; grid-column: 1 / -1; height: auto; min-height: calc(var(--sc-f) * 1.7); margin: calc(var(--sc-f) * .6) 0 0; padding: calc(var(--sc-f) * .55) 0 0 calc(var(--sc-f) * .5); border-top: 1px solid var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-tips { grid-row: 4; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: calc(var(--sc-f) * 1.6); align-content: start; margin-left: 0; padding-left: 0; border-left: 0; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-tips > .sc-head { display: none; }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-tip { gap: calc(var(--sc-f) * .25); padding: calc(var(--sc-f) * .4) calc(var(--sc-f) * .5); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big :is(.sc-tip-k, .sc-tip-d) { font-size: calc(var(--sc-f) * 1.06); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-keys-list > .sc-join { width: calc(var(--sc-f) * .38); margin: 0 calc(var(--sc-f) * -.15); }
+  html:root[data-ui="LOOK"][data-theme] .shortcuts-card.sc-wide.pb-big .sc-keys-list > .sc-cap:not(:first-child) { width: calc(var(--sc-f) * 1.65); }
+}

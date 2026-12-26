@@ -79,7 +79,12 @@
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chip > small { font-size: 11px; font-weight: 500; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chip.on { background: var(--n-t1); border-color: transparent; color: var(--n-bg); }
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3 .fc3-chip.on > small { color: inherit; opacity: .72; }
-  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .dialog-actions { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; margin: 0; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px)); background: none; box-shadow: none; }
+  /* A PAGE WITH A FOOT OF ITS OWN (Canvas; Friends while live) has it in the page, stuck to the bottom of what scrolls, on the page's ground under a hairline. It was position: fixed inside
+     this scrolling box, which an iPhone cuts off at the box's edge: his Canvas page ended in an empty bar where Done should be (23 Dec) */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) > :is(.export-card, #cv-friends:has(> #cv-fr-body > .cs-foot > .cs-stop)) { padding-bottom: 0 !important; border-bottom: 0 !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none):is(:has(> .export-card > .cv-mini .cv-mini-exp[aria-expanded="true"]), :has(> #cv-friends > #cv-fr-body > .cs-foot > .cs-stop):has(> #cv-friends > .cv-mini .cv-mini-exp[aria-expanded="true"]))::after { content: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card::after { content: ''; order: 1; flex: none; height: 12px; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .dialog-actions { order: 2; position: sticky; bottom: 0; z-index: 4; flex: none; display: flex; margin: auto -16px 0; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--n-line); background: var(--n-sbar); box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-cancel { display: none !important; }
   /* a viewer or a commenter in a live project: the canvas is not theirs to change, so Done is off (js/app.js cvRoleNote), and Cancel
      comes back beside it as the page's way out */
@@ -96,7 +101,7 @@
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-head > .cs-backrow { margin-top: 0; }
   /* live, Stop sharing and the sharing settings (in a friend's copy: Leave) stand beside Done at the page's foot, as Share live's own
      sheet has them: at the end of the page they were 700 px down a 260 px window. The block's Done is the page's one Done there */
-  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) { position: fixed !important; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; gap: 10px; margin: 0 !important; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px)) !important; background: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) { position: sticky !important; bottom: 0; z-index: 4; flex: none; display: flex; gap: 10px; margin: auto -16px 0 !important; padding: 10px 16px max(12px, env(safe-area-inset-bottom, 0px)) !important; border-top: 1px solid var(--n-line); background: var(--n-sbar) !important; }
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) > button { min-height: 48px; border-radius: 9px; font-size: 15px; font-weight: 600; }
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) > :is(.cs-stop, .cs-gear) { border: 1px solid var(--n-line-strong); background: none; box-shadow: none; }   /* outlined, as the sheet's */
   html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) > .cs-stop { border-color: var(--n-danger); color: var(--n-danger); }
@@ -114,6 +119,29 @@
   /* the frame on the picture: the size being picked, before Done (FC3's "not applied yet", a dashed hairline) */
   html:root[data-ui="LOOK"][data-theme] #fc3-pv { position: fixed; z-index: 101; box-sizing: border-box; border-radius: 2px; outline: 1px dashed color-mix(in srgb, var(--n-t1) 55%, transparent); outline-offset: 3px; pointer-events: none; transition: left .26s cubic-bezier(.2, .8, .2, 1), top .26s cubic-bezier(.2, .8, .2, 1), width .26s cubic-bezier(.2, .8, .2, 1), height .26s cubic-bezier(.2, .8, .2, 1); }
   html:root[data-ui="LOOK"][data-theme] #fc3-pv[hidden] { display: none; }
+}
+/* A field he tabs to, or types in, comes to rest over the foot and not behind it */
+@media (max-width: 700px) {
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) > .export-card { scroll-padding: 60px 0 calc(var(--fc3-foot) + 8px); }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) #cv-fr-body:has(> .cs-foot > .cs-stop) { scroll-padding-bottom: calc(var(--fc3-foot) + 8px); }
+}
+/* A SHORT PHONE HELD SIDEWAYS (667 x 375, 640 x 360, 568 x 320): the page is 110 to 165 px tall there, and its head and its foot, both kept in view, left 0 to 35 of them for what he came to change. There
+   the page starts higher and its head and its foot go with the list: Done is at its end */
+@media (max-width: 700px) and (max-height: 500px) {
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > :has(> .cv-mini .cv-mini-exp[aria-expanded="true"]) { top: min(var(--fc3-page, 45vh), 45vh) !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > * > .cv-mini { position: static !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) > .export-card { scroll-padding: 0; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) > .export-card > .dialog-actions,
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog.fc3:not(.cv-none) #cv-fr-body > .cs-foot:has(> .cs-stop) { position: static !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) #cv-fr-body:has(> .cs-foot > .cs-stop) { scroll-padding-bottom: 0; }
+  /* Friends and the Editor's page scroll in a box of their own under their head, so nothing went with the list there and 23 to 46 px were left of it. Their head stays, lower (its round key is the way
+     back), the strip with Done under them goes, and Friends has its own Done at the end of its list */
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) > [role="group"]:has(> .cv-mini .cv-mini-exp[aria-expanded="true"]) { padding-bottom: 0 !important; border-bottom: 0 !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) > [role="group"] > .cv-mini { min-height: 44px; padding-top: 3px !important; padding-bottom: 3px !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) > #fc3-done { display: none; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none)::after { content: none !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) #cv-fr-body { padding-bottom: max(12px, env(safe-area-inset-bottom, 0px)) !important; }
+  html:root[data-ui="LOOK"][data-theme] #canvas-dialog#canvas-dialog.fc3:not(.cv-none) #cv-fr-body .cs-foot > .cs-done { display: block !important; }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: reduce) {
   /* the id twice: these out-rank every opening and rise above, important or not */

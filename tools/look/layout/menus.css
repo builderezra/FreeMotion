@@ -48,6 +48,11 @@ html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-head-dot { flex: non
 html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item.ctx-item-icon { gap: 10px; }
 html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon > .ctx-ic { flex: none; display: block; width: 18px; height: 18px; color: var(--n-t2); }
 html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item-icon > .ctx-icon-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* #1387 (17): an item with a second act at its end (Paste on timeline and where to paste): its words start where every other item's do. The item and its words each
+   had the 12 px, so they stood 12 px further in */
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item.ctx-split { align-items: stretch; padding: 0; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-split-label { display: flex; align-items: center; padding: 0 10px 0 12px; }
+html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-split-arrow { min-width: 44px; }
 @media (min-width: 701px) {
   html:root[data-ui="LOOK"][data-theme] #ctx-menu.ctx-pt .ctx-item { font-size: 14px; }
 }

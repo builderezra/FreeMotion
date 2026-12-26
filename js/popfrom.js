@@ -88,6 +88,9 @@
 
     /* Returns false when there is nothing to measure yet — see the retry below. */
     function place() {
+      /* a phone turned upright with the card open, a window dragged narrow: there the card is the phone's sheet, and the button has no width, so the line below gave up with the last place still on the card
+         (Export opened at 844 × 390 and turned upright stood 193 px tall until it was closed; the logger's review of #1348, 23 Dec) */
+      if (!opts.placed && !isDesktop()) { card.style.maxHeight = ''; card.style.overflowY = ''; return false; }
       const br = btn.getBoundingClientRect();
       if (!(br.width > 0)) return false;
       paint();

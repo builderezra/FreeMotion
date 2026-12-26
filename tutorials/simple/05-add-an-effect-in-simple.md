@@ -1,33 +1,30 @@
 # Add an effect in Simple
 
-You'll be able to put a look on a clip (a dark vignette, a glow, a filter), change it, switch it off, and take it away.
+You'll be able to put an effect over the whole video, set how strong it is, change it and take it away, and put one on a title.
 
-Before you start: a project in Simple with a clip in it (tutorials 01 and 02). <!-- shots/05-01.jpg -->
+Before you start: a project in Simple with a clip in it (see the lessons **Switch to Simple and back** and **Make a first video**).
 
-1. Tap the clip in the timeline so it is selected. The tools for it appear above the bottom row. <!-- walked: sel=video; js/simple-tools.js:202-231 trayFor; shots/05-01.jpg -->
-2. Tap **More** (the three dots). A panel with nine big buttons opens under the tools. <!-- js/simple-tools.js:202 (More → openPanel), :412; walked: Colouring, Outline & Shadows, Mixing, Position / Scale, Speed, Volume, Customise Shape, Presets, Effects; shots/05-02.jpg -->
-3. The panel is short. Put a finger on it and slide up until **Effects** shows (bottom right), then tap **Effects**. <!-- walked: a real touch drag of 140 px scrolled the panel by 125 px; a slow swipe that starts on a button opened a "Reset …" menu instead, so slide quickly; shots/05-03.jpg, 05-04.jpg -->
-4. Tap **+ Add Effect**. The effects list opens over the picture. <!-- js/inspector.js:2284; shots/05-05.jpg -->
-5. Tap the magnifier on the right and type **Vignette**. <!-- walked; shots/05-06.jpg -->
-6. Tap the **Vignette** tile. A blue **1** appears on it. <!-- walked; shots/05-07.jpg -->
-7. Tap **Add 1 effect** at the bottom. The list closes, a note says "Added 1 effect", and **Vignette** is a row in the panel. <!-- js/fx-browser.js:537; walked: the clip's effects = [vignette]; shots/05-08.jpg -->
-8. To change it, tap the number next to **Amount** (it starts at 0.60), type **1** and press Return. The corners of the picture go darker. <!-- walked: amount 0.6 → 1; shots/05-09.jpg -->
-9. To switch it off without losing it, tap the **eye** on its row. Tap again to switch it on. <!-- js/inspector.js:1798; walked: enabled false then true; shots/05-14.jpg -->
-10. To remove it, tap the **⋯** on its row, then **Delete**. If you did it by mistake, tap the **undo** arrow right of the counter and the row comes back. <!-- js/inspector.js:1463-1530 the menu is Reset, Duplicate, Copy effect, Favourite, Save this effect as preset…, Delete; walked: Delete → 0 effects, undo → vignette back with amount 1; shots/05-10.jpg, 05-11.jpg, 05-12.jpg -->
+1. With nothing selected, slide the bottom row sideways and tap **Effects**. A row of small pictures takes its place, one for each effect, with its name under it. <!-- js/simple-tools.js:616, :2123-2153 fxFill; under the look the names of the kinds stand over the pictures, :2157-2171 fxChips --> <!-- look instead: 1. With nothing selected, slide the bottom row sideways and tap **Effects**. A row of small pictures takes its place, one for each effect, with its name under it. The words over the pictures, such as **Colouring** and **Blur**, jump to that kind. -->
+2. Slide along the pictures and tap **Sepia**. Your clips change, and a bar called Sepia appears above them, as long as the video. Titles and things on top stay as they are. The bar is selected, so its tools are showing. <!-- js/spine-edit.js:4086 segmentEffects, :4179-4198 planAddEffect; js/compositor.js:96 -->
+3. To make it weaker, tap **Strength** and drag the slider: 100% is all of the effect, 0% is none of it. <!-- js/simple-tools.js:2117, :2247-2269 strengthRow -->
+4. Tap the **‹** at the left end of the row to go back to the effect's tools. <!-- js/simple-tools.js:1268 backTool -->
+5. To try another, tap **Change effect** and tap a different picture. The row stays open, so you can try several; tap the **‹** when you have the one you want. <!-- js/simple-tools.js:2116, :2140 -->
+6. To take it away, tap **Delete**, the last of its tools. If that was a mistake, tap the undo arrow, right of the counter. <!-- js/simple-tools.js:2114-2121 segmentTray; index.html:2499 -->
+7. To put an effect on one title, or on a photo or video that sits on top, tap that item, then **Add effect**. Pick one, such as **Shake**: it goes on that item alone and moves with it. <!-- js/simple-tools.js:742, :2280-2304 itemFxFill; js/spine-edit.js:4270-4293 itemEffects, :4295 planItemEffect -->
 
-Tip: The picture behind the list jumps around while you browse (the list is previewing each effect on a different moment of your clip). It goes back to where you were when the list closes. <!-- walked: the time went 0 → 1.13 → 4.07 → 1.07 → 0 -->
+On a computer: the tools are in a row at the foot of the panel at the bottom left. Turn the mouse wheel over the row to slide it. <!-- js/simple-tools.js:296-305; seen in a picture of the Effects row at 1280 -->
 
-Tip: **Filters** and **Audio** next to **Visual** work the same way: tap one, then **+ Add Effect**. Hold any effect to browse its presets. <!-- shots/05-05.jpg; js/fx-browser.js:1949 the hint; the Filters and Audio tabs were not opened -->
+Tip: For a filter, or to set the brightness, the colours or a **Vignette** yourself, use **Look** in the bottom row. It covers the whole video too. <!-- js/simple-tools.js:614; js/spine-words.js:316-322. There is no Vignette on the Effects row -->
 
-If it doesn't work: If nothing seems to change, the effect may have nothing to act on at that moment of the clip. Slide the timeline to another moment and look again. <!-- the "changes nothing here" line is Full's (js/fx-thumbs.js effectDoesNothing); not seen in Simple in this walk --> Tiles marked "Needs a setup" need something chosen first. <!-- shots/05-05.jpg: a "Needs a set…" tag on one tile; what it asks for was not opened -->
+If it doesn't work: A clip in the clip row has no **Add effect**: its own are **Motion blur** and **Smooth skin**, further along its tools. An effect's own settings, such as its speed or its colour, are in the Full editor: tap **Open in Full** in the effect's tools. To take an effect off a title, tap the undo arrow straight after you add it, or switch to the Full editor. <!-- js/simple-tools.js:712, :739-742, :2119. No Simple tool takes one off an item again -->
 
 ## Verification
-| step | what I did (380 px, branch 980-p22-r3, v17.24) | what happened | file:line |
-|---|---|---|---|
-| 1 to 2 | tapped the clip, More | nine-button panel | js/simple-tools.js:202 |
-| 3 | dragged the panel up, tapped Effects | Visual / Filters / Audio and + Add Effect | js/inspector.js:2284 |
-| 5 to 7 | searched, picked, Add 1 effect | layer.effects = [vignette] | js/fx-browser.js:537 |
-| 8 | typed 1 in Amount | params.amount 1 | js/inspector.js (the effect rows; line not pinned) |
-| 9 | eye twice | enabled false, then true | js/inspector.js:1798 |
-| 10 | ⋯ → Delete, then undo | 0 effects, then vignette back | js/inspector.js:1530 |
-| Filters, Audio tabs | not opened | Read only | — |
+| step | file:line (read at a3e442aad, v18.90) | how |
+|---|---|---|
+| 1 | js/simple-tools.js:616, :2123-2171 | seen in a picture of the row at 1280; read |
+| 2 | js/spine-edit.js:4086, :4179-4198 | read, not walked |
+| 3, 4, 5 | js/simple-tools.js:2114-2153, :2247-2269, :1268 | read, not walked |
+| 6 | js/simple-tools.js:2120 | read, not walked |
+| 7 | js/simple-tools.js:2280-2304; js/spine-edit.js:4270-4295 | read, not walked |
+| Tip | js/simple-tools.js:614; js/spine-words.js:316-322 | read |
+| If it doesn't work | js/simple-tools.js:712, :739-742, :2119 | read |

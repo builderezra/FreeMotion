@@ -167,7 +167,8 @@ window.FM = window.FM || {};
         let need = 25;
         if (fx.type === 'motionflow' && Math.round(maxOf(fx.params && fx.params.style) ) === 2) {
           const persist = Math.min(0.96, 0.35 + maxOf(fx.params && fx.params.amount) * 0.3);
-          need = Math.max(25, Math.ceil(Math.log(0.05) / Math.log(Math.max(0.01, Math.min(0.999, persist)))));
+          const each = fps > 0 && scene.project && scene.project.fps > 0 ? Math.max(1, fps / scene.project.fps) : 1;   // it fades by frames of the project (#1425): a file of 60 from a project of 30 has two for each
+          need = Math.max(25, Math.ceil(Math.log(0.05) / Math.log(Math.max(0.01, Math.min(0.999, persist))) * each));
         }
         /* ⚠️ TIME WARP SCAN'S MEMORY IS NOT A FADE, IT IS THE WHOLE SWEEP (queue 839, and the reason 25
            was never right for it). The other temporal effects keep a decaying picture of the last few

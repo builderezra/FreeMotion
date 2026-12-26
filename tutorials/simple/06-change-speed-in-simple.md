@@ -2,7 +2,7 @@
 
 You'll be able to play a clip faster or slower, smooth out slow motion, or play it backwards.
 
-Before you start: a project in Simple with a clip in it (tutorials 01 and 02). <!-- shots/06-01.jpg -->
+Before you start: a project in Simple with a clip in it (see the lessons **Switch to Simple and back** and **Make a first video**). <!-- shots/06-01.jpg -->
 
 1. Tap the clip so it is selected, then tap **More**. <!-- shots/06-01.jpg, 06-02.jpg; js/simple-tools.js:202 -->
 2. Slide the panel up a little and tap **Speed**. <!-- walked; shots/06-03.jpg, 06-04.jpg -->
@@ -13,7 +13,7 @@ Before you start: a project in Simple with a clip in it (tutorials 01 and 02). <
 7. To play the clip backwards, tick **Reverse (video + audio)**. <!-- js/inspector.js:6066; walked: reversed true; shots/06-09.jpg -->
 8. Tap the time counter to watch it, and tap again to stop. <!-- js/app.js:6773-6792 (T9 walked this); the speed itself was checked by length, not by watching -->
 
-Tip: A faster clip is shorter, so the clips after it will move up to fill the gap; a slower one pushes them later. <!-- NOT WALKED: only one clip in the project. The bar length change was walked; what happens to a neighbour was not; the Simple row closes gaps by itself (shots/03 in tutorial 03 shows it for Length) -->
+Tip: A faster clip is shorter, so the clips after it will move up to fill the gap; a slower one pushes them later. <!-- NOT WALKED: only one clip in the project. The bar length change was walked; what happens to a neighbour was not; the Simple row closes gaps by itself (shots/03 of 03-trim-and-split-in-simple.md shows it for Length) -->
 
 If it doesn't work: The box takes 1 to 1000. **1** makes a 10-minute clip and **1000** makes a clip a tenth of its length, so if a clip suddenly becomes enormous or tiny, you typed an extra 0 or forgot one: type 100 to get back to normal. <!-- js/inspector.js:4309 SPD_MIN 0.01, SPD_MAX 1000; walked: 1000 → speed 10, 0.6 s; 1 → speed 0.01, 600.3 s; shots/06-10.jpg, 06-11.jpg --> Undo (the arrow right of the counter) also puts it back.
 

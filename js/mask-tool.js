@@ -20,6 +20,7 @@ window.FM = window.FM || {};
   let sel = -1;               // selected point index (drives Delete / Smooth)
   let seedOf = null;          // the mask OBJECT `pts` was seeded from — IDENTITY, not contents. See reseed().
   let seedT = 0;              // the playhead time `pts` was seeded at — an animated path is re-read when it moves. See followPlayhead().
+  let seedK = null;           // …and what the path held then: its keyframes can be moved and taken off on the timeline meanwhile (queue 625)
   let dirty = false;          // did anything actually change since open()? gates the flush on Done so
                               // just opening + closing the editor on an ANIMATED path can't inject a
                               // spurious keyframe at the playhead (a no-op roto inspection must not mutate)
@@ -78,9 +79,11 @@ window.FM = window.FM || {};
     pts = seedPts(m); seedT = FM.time;
     closed = pts.length >= 3 && m.closed !== false;
     if (!isAnim() && !Array.isArray(m.path)) m.path = pts;
-    sel = -1; seedOf = m;
+    sel = -1; seedOf = m; seedK = keysOf(m);
     updateBar();
   }
+  /* what a path holds, by identity: its keyframes' times and shapes, or its one list of points */
+  function keysOf(m) { const p = m.path, out = []; if (p && Array.isArray(p.kf)) p.kf.forEach(k => { out.push(k.t, k.v); }); else out.push(p); return out; }
 
   /* ⚠️ AN ANIMATED PATH IS RE-READ WHEN THE PLAYHEAD MOVES (queue 690). `pts` was seeded once, in open(), from the path
    * at the playhead, and the only reseed was reseed() above, which fires when the mask OBJECT is replaced — never when the
@@ -92,12 +95,16 @@ window.FM = window.FM || {};
    * Never mid-drag (the drag is writing the keyframe at the time it started, and a tick must not swap the array under the
    * finger). `dirty` is cleared because every edit is flushed the moment it is made, so nothing the editor now holds is
    * unsaved — and Done flushing it anyway would inject a keyframe here that he never made. The selection survives when
-   * the point still exists; the bar is only rebuilt when what it shows (the Smooth / Corner label) would change. */
+   * the point still exists; the bar is only rebuilt when what it shows (the Smooth / Corner label) would change.
+   * …AND WHEN WHAT IT HOLDS CHANGES UNDER THE PLAYHEAD: a keyframe moved or taken off on the timeline (queue 625). The outline stayed on the shape that was gone, and the
+   * next pull at it wrote that shape back. */
   function followPlayhead(m) {
-    if (drag || !m || !isAnim() || Math.abs((FM.time || 0) - seedT) < 1e-6) return;
+    if (drag || !m) return;
+    const keys = keysOf(m), same = !!seedK && keys.length === seedK.length && keys.every((x, i) => x === seedK[i]);
+    if (same && (!isAnim() || Math.abs((FM.time || 0) - seedT) < 1e-6)) return;
     const smoothWas = sel >= 0 && pts[sel] ? pts[sel][2] === 1 : null;
     const n0 = pts.length;
-    pts = seedPts(m); seedT = FM.time;
+    pts = seedPts(m); seedT = FM.time; seedK = keys;
     dirty = false;
     if (pts.length !== n0) lastTap = { t: 0, pi: -1 };   // a pending double-tap indexes a point that may not exist now
     if (sel >= pts.length) sel = -1;
@@ -118,6 +125,7 @@ window.FM = window.FM || {};
     } else {
       m.path = pts;
     }
+    seedK = keysOf(m);
   }
   function commit() { dirty = true; flush(); if (FM.history) FM.history.commit(); FM.requestRender(); }
 
@@ -515,7 +523,8 @@ window.FM = window.FM || {};
       // Empty → PEN. Existing points that the mask marks closed → EDIT. (A lone <3-point path stays pen.)
       closed = pts.length >= 3 && m.closed !== false;
       if (!isAnim() && !Array.isArray(m.path)) m.path = pts;   // seed a static path so pen edits are live
-      sel = -1; seedOf = m;
+      sel = -1; seedOf = m; seedK = keysOf(m);
+      if (isAnim() && FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();   // its keyframes can be taken from now on (js/inspector.js kfScope), and rest again after stop()
       /* A double-tap deletes a point, and `lastTap` is module state that outlived the editor: close
          the editor and reopen it inside 350ms, tap the point that happened to share an index with the
          last one you touched, and it vanished. Nothing about the previous session should carry in. */
@@ -549,7 +558,9 @@ window.FM = window.FM || {};
       // happened, so an unconditional flush here just re-upserts, and on an untouched animated path it
       // would inject a keyframe at the playhead the user never asked for.
       if (dirty) { flush(); if (FM.history) FM.history.commit(); }
+      const keyed = isAnim();
       teardown();
+      if (keyed && FM.timeline && FM.timeline.rebuild) FM.timeline.rebuild();
       FM.requestRender();
       if (FM.canvasEdit && FM.canvasEdit.update) FM.canvasEdit.update();
       if (FM.inspector && FM.inspector.refresh) FM.inspector.refresh();

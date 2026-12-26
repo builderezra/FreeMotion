@@ -219,8 +219,6 @@ window.FM = window.FM || {};
       c._onclose = function () { if (!done) resolve(null); };
       c.appendChild(el('div', 'fm-ask-title', 'What should others see?'));
       const pb = bodyOf(c);
-      /* #967: a phone has no cursor — the name shows next to what this person is doing on the other screen. */
-      pb.appendChild(el('div', 'collab-sub', 'Your name and colour show up next to what you’re doing on their screen.'));
       const input = el('input', 'fm-ask-input collab-name');
       input.type = 'text';
       input.maxLength = (C.LIMITS && C.LIMITS.NAME) || 32;
@@ -438,6 +436,8 @@ window.FM = window.FM || {};
     const r = releasing[name] = Promise.resolve(l.done).then(function () {}, function () {}).then(function () { if (releasing[name] === r) delete releasing[name]; });
     try { l.release(); } catch (e) {}
   }
+  /* a start that is given up: its lock goes, unless the session that is live meanwhile is the one that holds it */
+  function dropMine(pid) { if (!(C.session && C.session.isOwner && C.session.pid === pid)) dropLock(hostLock(pid)); }
   U._locks = function () { return Object.keys(locks); };
   const OTHER_TAB = 'Sharing is already running in another FreeMotion tab';
 
@@ -1005,6 +1005,79 @@ window.FM = window.FM || {};
   function isArmKey(k) { return /-arm$/.test(k); }
   U._checkpoint = checkpoint;
 
+  /* ═══ #1371 · ONE ID ON TWO LAYERS, AND #1372 · AN ID NO CHANGE CAN NAME ══════════════════════════
+     Everything a session sends names a layer by its id, so of two layers with one id only the first could ever be told about: in
+     node a friend's device sent 523 messages in 30 seconds and never had the second. No path of the app makes such a project; an
+     old file can hold one. So both doors into a live project ask this first, and each later layer gets an id of its own. The first
+     keeps the old one, and every parent, link and effect that names it.
+     #1372: the same for an id a message cannot carry (KEYVAL_RE, js/collab-path.js: a space in it is enough): that layer never reached a friend at all.
+     Nobody else has its old id, so what names it (a parent, a link, an effect, a comment, the selection) takes the new one.
+     ⚠️ THE FILE BEFORE THE ID. A clip's file is stored under its layer's id: a copy is written under the new one, and opened,
+     before the layer takes it. A file that cannot be copied changes nothing, and sharing does not start; the copies already made go again, so a
+     nearly full device has as much room for the next try. A list that changed meanwhile (he deleted, moved or undid something), or a clip that got another
+     file (Replace media changes the layer in place and raises its mediaRev: the old picture came back, and Undo could not bring the new one), is asked again.
+     ⚠️ THE COPIES ARE NO LAYER'S UNTIL THEIR IDS ARE GIVEN: FM._mediaBusy holds the start-up sweep off, or it took them for strays, and the next start's sweep then took the
+     files under the old ids as well.
+     ⚠️ THE PROJECT IS READ BEFORE THE FIRST WAIT: opened meanwhile, another one was looked at instead, and filed as an earlier version of the first.
+     ⚠️ AND NO STEP BEFORE THE IDS STAYS (FM.history.forget): an undo to one would bring the old id back, and the room refuses it: the clip went, on
+     every screen. So it is gone for good here, not in the one session that starts now, or the next Start sharing had it again.
+     Answers how many layers got an id (0 for every project the app makes itself), or null when sharing must not go on. */
+  function oddIds(list) {
+    const seen = new Set(), odd = [], KEY = C.path.KEYVAL_RE;
+    list.forEach(function (l) {
+      if (!l) return;
+      const first = !seen.has(l.id), named = typeof l.id === 'string' && KEY.test(l.id);
+      seen.add(l.id);
+      if (!first || !named) odd.push({ l: l, was: l.id, id: FM.uid('layer'), moves: first, rev: l.mediaRev || 0 });
+    });
+    return odd;
+  }
+  async function ownIds(turn) {
+    if (!oddIds(FM.scene.layers).length) return 0;
+    /* a project just back from Home may still be reading its clips: a file that came in under the old id after the change would be nobody's */
+    const pid = currentPid();
+    try { await FM.storage.hydrateSceneMedia({ onlyMissing: true }); } catch (e) {}
+    if (currentPid() !== pid) return null;
+    FM._mediaBusy = (FM._mediaBusy || 0) + 1;
+    try { return await giveIds(pid, turn || 0); } finally { FM._mediaBusy = Math.max(0, (FM._mediaBusy || 1) - 1); }
+  }
+  async function giveIds(pid, turn) {
+    const list = FM.scene.layers, anew = oddIds(list), put = [];
+    const same = function () { return FM.scene.layers === list && anew.every(function (x) { return (x.l.mediaRev || 0) === x.rev; }); };
+    for (let i = 0; i < anew.length; i++) {
+      const x = anew[i], filed = !!x.was && x.l.type !== 'text', live = filed ? FM.media.get(x.was) : null;
+      let ok = true, opened = true;
+      try {
+        const src = filed ? (await FM.storage.readMedia(x.was, { strict: true })) || live : null;
+        if (src && src.file) { put.push(x.id); ok = await FM.storage.writeMedia(x.id, { file: src.file, kind: src.kind, rev: src.rev || 0 }); }
+        if (ok && live && live.file) { opened = false; await FM.reloadMediaTo(x.was, x.id); opened = !!FM.media.get(x.id); }
+      } catch (e) { if (opened) ok = false; }
+      if (ok && opened && same()) continue;
+      anew.forEach(function (y) { if (FM.media.get(y.id)) FM.media.remove(y.id); });
+      await Promise.all(put.map(function (id) { return FM.storage.removeMedia(id); }));
+      if (currentPid() !== pid) return null;
+      if (ok && opened && turn < 2) return ownIds(turn + 1);
+      if (FM.toast) FM.toast('Sharing did not start: ' + (!ok ? 'the file of one clip could not be copied. Free some storage, then try again' : !opened ? 'one clip could not be opened. Close and open the project, then try again' : 'the project changed while a clip was being copied. Try again'), 5000);
+      return null;
+    }
+    if (anew.length) {
+      anew.forEach(function (x) { x.l.id = x.id; });
+      const moved = anew.filter(function (x) { return x.moves && x.was; });
+      if (moved.length) {
+        const map = Object.create(null), now = function (id) { return map[id] || id; };
+        list.forEach(function (l) { if (l) map[l.id] = l.id; });
+        moved.forEach(function (x) { map[x.was] = x.id; });
+        FM.storage._moveRefs(list, map);
+        if (FM.remapCommentPins) FM.remapCommentPins(FM.scene.project, list, map);
+        FM.scene.selectedId = now(FM.scene.selectedId); FM.scene.selectedIds = (FM.scene.selectedIds || []).map(now);
+        moved.forEach(function (x) { if (FM.media.get(x.was)) FM.media.remove(x.was); });
+      }
+      if (FM.history) FM.history.forget();
+      if (FM.refreshAll) FM.refreshAll();
+    }
+    return anew.length;
+  }
+
   /* ═══ S7 · §12.4 "EVERY 10 MIN IF CHANGED" ═══════════════════════════════════════════════════════
    * While he shares, a save point every ten minutes — but only if the room has sequenced anything since
    * the last one, so a project left open overnight does not fill the ten slots with ten copies of the
@@ -1122,7 +1195,7 @@ window.FM = window.FM || {};
     if (!panel || !insp || insp.parentNode !== panel) return;
     if (!note) { note = el('div', 'collab-ro-note'); note.id = 'collab-ro-note'; note.setAttribute('role', 'status'); }
     if (note.parentNode !== panel || note.nextSibling !== insp) panel.insertBefore(note, insp);
-    const t = r === 'viewer' ? 'View only: you can watch and play it' : 'Commenter: you can leave notes, not change the edit';
+    const t = r === 'viewer' ? 'View only' : 'Comments only';
     if (note.textContent !== t) note.textContent = t;
   }
   U.applyRoleClasses = applyRoleClasses;
@@ -1241,7 +1314,6 @@ window.FM = window.FM || {};
   function hasComments() { return !!(C.comments && C.comments.installed && C.comments.installed() && C.comments.list().length); }
 
   function roleWords(r) { return r === 'viewer' ? 'a Viewer' : r === 'commenter' ? 'a Commenter' : 'an Editor'; }
-  function roleMeans(r) { for (let i = 0; i < ROLES.length; i++) if (ROLES[i][0] === r) return ROLES[i][2]; return ROLES[0][2]; }
   /* The owner changed this device's role: said, applied, and every open surface redrawn — now, not at
      the next thing the person tries (§16.3 "live role changes update these classes immediately"). */
   /* #1091: what this device may do with its copy, written on the copy's card each time the owner says it (a role, the
@@ -1289,12 +1361,6 @@ window.FM = window.FM || {};
       closeAny();
       if (C.comments) C.comments.open();
     });
-    /* By role (S7 review): a Viewer was told to "reply" and "leave a note", and the card behind the row lets
-       a Viewer do neither. */
-    const canWrite = !C.comments || !C.comments.canWrite || C.comments.canWrite();
-    b.appendChild(el('span', 'cs-add-sub', !canWrite
-      ? (n ? 'Read what people have said. Ask to be a Commenter to add your own' : 'Nothing yet. Ask to be a Commenter to add one')
-      : n ? 'Read them and reply' : 'Leave a note about the edit for everyone'));   // #967 B4 (J5-10e): no export clause — nothing here was about exporting
     return b;
   }
   /* Test seam, the same one level of indirection `FM.collab._reload()` exists for (S2's note): the
@@ -1340,18 +1406,27 @@ window.FM = window.FM || {};
     const a = arming = U.profile().then(function (p) {
       if (!p) return false;
       const pid = currentPid();
-      return takeLock(hostLock(pid)).then(function (mine) {
+      return takeLock(hostLock(pid)).then(async function (mine) {
         if (!mine) {
           FM.ask({ title: OTHER_TAB, single: true, ok: 'OK', message: 'This project is being shared from another FreeMotion tab or window. Share from there, or stop sharing there first and try again here.' });
           return false;
         }
-        if (C.session || currentPid() !== pid) { dropLock(hostLock(pid)); return false; }
+        const own = await ownIds();                      // #1371
+        if (own === null || C.session || currentPid() !== pid) { dropMine(pid); return false; }
+        const had = hasRoom(pid);
         useRoom(pid, true);
         /* queue 945: "New people join as" picked in the block before there was a room to write it to. */
         if (pendingLinkRole && hostRoom && hostRoom.settings) { hostRoom.settings.linkRole = pendingLinkRole; saveRoom(pid, hostRoom); }
         pendingLinkRole = null;
         showCode();                          // the panel is about to show it: live from the first second
         return checkpoint(pid, 'arm').then(function () {
+          /* another project opened while the save point was written: that one is not what he shared */
+          if (C.session || currentPid() !== pid) {
+            dropMine(pid);
+            /* the room made for it goes too: kept, it asked "Carry on sharing?" at the next opening of a project nobody was ever in */
+            if (!had && !(C.session && C.session.pid === pid)) { dropRoom(pid); if (hostRoomPid === pid) { hostRoom = null; hostRoomPid = null; } }
+            return false;
+          }
           /* S6: the room's own id keys the media resume parts now that there is one (§15's note). */
           C.share({ ownerInfo: { name: p.name, color: p.color }, sid: hostRoom.sid, midFloor: hostRoom.midTop || 0 });
           afterArm();
@@ -1481,7 +1556,7 @@ window.FM = window.FM || {};
     const c = mountHost(host);
     const head = el('div', 'cs-head cs-head-q');
     head.appendChild(el('h2', 'fm-ask-title', 'Share “' + projectName() + '” live'));   // #967 B4: the action is Share live
-    head.appendChild(el('div', 'cs-state', stateLine(null)));
+    head.appendChild(el('div', 'cs-state cs-said', stateLine(null)));   // cs-said: the block's bar over it says it too (styles.css, #1386 12)
     /* #967: the one-shot line — what just happened (Stop sharing from Home, a name prompt he backed out of). */
     drawNote(head);
     head.appendChild(helpButton(host));          // #1243 ST8: the steps moved behind it (were howItWorks() here)
@@ -1529,7 +1604,6 @@ window.FM = window.FM || {};
     c.appendChild(head);
     const body = el('div', 'cs-body');
     c.appendChild(body);
-    body.appendChild(el('div', 'collab-sub', 'Share this project live and edit it together, each on your own phone or computer. It stays off until you turn it on, and you can turn it off here any time.'));
     body.appendChild(joinLinkRow());
     /* The privacy line stays HERE, beside the switch it is about (turning it on here is turning on exactly that); the ? repeats it. */
     body.appendChild(privacyBlock());
@@ -1574,14 +1648,9 @@ window.FM = window.FM || {};
      whatever the body holds. On is the setting's own; off goes through Batch 1's confirm (U.confirmLabsOff), which names
      what stops and for whom, and its sentence is said where he is looking — the block's own head, or a toast when the
      card it was in closes with the switch. */
-  function offRow(host) {
+  function offRow(host, state) {   // state: 'On' or 'Off', where the page's drawing says it (Share live)
     const on = U.labsOn();
-    const s = on ? C.session : null;
-    const hint = !on ? 'Off: turn it on here, and off again any time'
-      : (s && !s.isOwner && !s.ended) ? 'On: turning it off leaves ' + hostNameOf(s) + '’s project'
-        : (s && s.isOwner) ? 'On: turning it off stops sharing every project'
-          : 'On: turn it off here any time';
-    const row = switchRow('Work with friends', hint, on, function (v) {
+    const row = switchRow('Work with friends', state || '', on, function (v) {
       if (!FM.settings || !FM.settings.set) return;
       if (v) { FM.settings.set('collabLabs', true); return; }   // → syncLabs, which redraws the block to what is true
       Promise.resolve(U.confirmLabsOff ? U.confirmLabsOff() : { ok: true, said: null }).then(function (r) {
@@ -1631,7 +1700,7 @@ window.FM = window.FM || {};
     if (!sub || !faces) return;
     friendsHelpKey();
     const s = C.session;
-    let live = false, text;
+    let live = false, text, tail = '';   // tail: what the bar's narrow tile leaves out (#1386 12)
     if (!U.labsOn()) text = 'Share live with friends';
     else if (s && s.isOwner) {
       live = true;
@@ -1642,15 +1711,16 @@ window.FM = window.FM || {};
       text = s.ended ? (C.watchOnly && C.watchOnly(s.gpid) ? 'Ended: watch only, not kept' : 'Ended: your copy stays here') : s.online === false ? 'Offline, reconnecting' : 'shared with you';   // #1091
     } else {
       const lc = cardOf(currentPid());
-      text = (lc && lc.collab) ? 'Shared by ' + hostNameFor(lc.id) + ' · not connected' : 'Not sharing · invite people';
+      if (lc && lc.collab) text = 'Shared by ' + hostNameFor(lc.id) + ' · not connected';
+      else { text = 'Not sharing'; tail = ' · invite people'; }
     }
     const people = (s && U.labsOn() && C.presence && C.presence.people) ? C.presence.people() : [];
-    const sig = JSON.stringify([live, text, people.map(function (p) { return [p.name, p.color, p.st]; })]);
+    const sig = JSON.stringify([live, text, tail, people.map(function (p) { return [p.name, p.color, p.st]; })]);
     if (sig === friendsSig && sub.firstChild) return;
     friendsSig = sig;
     sub.textContent = '';
     if (live) { sub.appendChild(el('span', 'cv-fr-live', '● Live')); sub.appendChild(document.createTextNode(' · ' + text)); }
-    else sub.textContent = text;
+    else { sub.textContent = text; if (tail) sub.appendChild(el('span', 'cv-fr-tail', tail)); }
     faces.textContent = '';
     const ini = (C.presence && C.presence.initials) ? C.presence.initials : function (n) { return (cleanName(n).charAt(0) || '?').toUpperCase(); };
     people.slice(0, 3).forEach(function (p) {
@@ -1935,9 +2005,7 @@ window.FM = window.FM || {};
     side.appendChild(jr);
     side.appendChild(shrDoor(joinLinkRow(), SHR_IC.link));
     if (hasComments()) side.appendChild(shrDoor(commentsRow(), SHR_IC.talk));
-    const off = offRow(host);
-    const hint = off.querySelector('.cs-shint');
-    if (hint) hint.textContent = U.labsOn() ? 'On' : 'Off';   // the switch's state, said once (HN: what it does is behind the ?)
+    const off = offRow(host, U.labsOn() ? 'On' : 'Off');   // the switch's state, said once (HN: what it does is behind the ?)
     c.appendChild(off);
     const foot = el('div', 'cs-foot shr-foot');
     foot.appendChild(btn('cs-done', 'Done', function () { closeAny(); }));
@@ -1975,8 +2043,8 @@ window.FM = window.FM || {};
     cols.appendChild(steps);
     cols.appendChild(side);
     body.insertBefore(cols, body.firstChild);
-    const hint = c.querySelector(':scope > .cs-offrow .cs-shint');
-    if (hint) hint.textContent = 'On';            // the switch's state (HN: what turning it off does is said when he turns it off)
+    const says = c.querySelector(':scope > .cs-offrow .cs-stext');
+    if (says && !says.querySelector('.cs-shint')) says.appendChild(el('div', 'cs-shint', 'On'));   // the switch's state (HN: what turning it off does is said when he turns it off)
     return c;
   }
 
@@ -2010,7 +2078,7 @@ window.FM = window.FM || {};
       if (host && shareStep === 'settings') { head.classList.add('cs-head-q'); head.appendChild(helpButton(host)); }   // #1255: what each switch does is behind it, in lesson 17
     } else {
       head.appendChild(el('h2', 'fm-ask-title', 'Share “' + projectName() + '” live'));
-      head.appendChild(el('div', 'cs-state', stateLine(s)));
+      head.appendChild(el('div', 'cs-state cs-said', stateLine(s)));
       if (keepNote && shareStep === 'main') head.appendChild(el('div', 'cs-keepnote', 'Keep FreeMotion open while you share'));   // #1255: once, on the opening sharing starts in (never .cs-note: that is the one-shot line)
       if (host && shareStep === 'main') { head.classList.add('cs-head-q'); head.appendChild(helpButton(host)); }   // #1243 ST8
     }
@@ -2239,7 +2307,7 @@ window.FM = window.FM || {};
     /* #1090 (hunt HIGH, decided 20 Oct from #987, his words: “there should be a colour indicator based on who left the
        note”): the Notes pad and its reminders travel to everyone in the session, Viewers included, because notes are
        what the people in a shared edit leave each other. Nothing said so; it is said where a newcomer’s role is picked. */
-    row.appendChild(el('div', 'cs-rowhint', 'Everyone who joins, viewers too, sees the whole project, including your notes and reminders.'));   // #1090's warning, kept on the card on purpose (#1255); no dashes, his rule for app text
+    row.appendChild(el('div', 'cs-rowhint', 'Viewers see your notes and reminders too'));   // #1090's warning, kept on the card on purpose (#1255); no dashes, his rule for app text
     return row;
   }
 
@@ -2301,18 +2369,12 @@ window.FM = window.FM || {};
 
     /* People */
     const ppl = sgroup('People in this project');
-    /* ⚠️ SAID AS IT IS (S7 review). "You still let each person in" is only true while the link asks him first:
-       with "Let them in", whoever an Editor hands the link to walks straight in — which is his setting, so
-       the switch says so rather than promising a knock that will not come. And with Codes only on there is
-       no link to hand anyone, so it says that too. */
-    /* #1255 (24 Nov): with the link in use this switch carried a description (what the link does with "Ask me first" and with "Let
-       them in"); it is in lesson 17, behind this step's "?", and the Editor is still told on his own panel. WHAT STAYS is the line
-       that says why the switch does nothing right now: a report on this room, not a how-to (no dash: his rule for app text). */
-    const inviteHint = C.signal.codesOnly()
-      ? 'Off while “Swap codes only” is on: there is no link to pass on. It comes back when you turn that off.'
-      : '';
-    ppl.appendChild(switchRow('Editors can invite others', inviteHint,
-      !!st.editorsInvite, function (v) { st.editorsInvite = v; saveRoom(hostRoomPid || currentPid(), hostRoom); pushSettings(); redrawShare(); }));
+    /* What this switch means with "Ask me first" and with "Let them in" is in lesson 17, behind this step's "?", and the Editor is still told on his own panel. With Swap codes only on there is no link to
+       hand to anyone: the row is dim and holds still, and says nothing (Ezra, 23 Dec, on every line that says a control does nothing: "get rid of it"). */
+    const inv = switchRow('Editors can invite others', '',
+      !!st.editorsInvite, function (v) { st.editorsInvite = v; saveRoom(hostRoomPid || currentPid(), hostRoom); pushSettings(); redrawShare(); });
+    if (C.signal.codesOnly()) { inv.classList.add('cs-srow-off'); const sw = inv.querySelector('.cs-switch'); sw.disabled = true; sw.title = 'Swap codes only is on'; }
+    ppl.appendChild(inv);
     /* D11: said honestly. The video is made on THEIR device, from a copy of the project that has to be on
        their device for the session to work at all, so this can only ask their FreeMotion to hold back. */
     /* #1091: off now also means they keep nothing — Leave deletes their copy and its clips — so "their copy is on their
@@ -2359,7 +2421,7 @@ window.FM = window.FM || {};
 
     /* Connection */
     const con = sgroup('Connection');
-    const line = el('div', 'cs-relay cs-sstatus', C.signal.codesOnly() ? 'Swap codes only: no online helpers, just the devices' : relayLine());
+    const line = el('div', 'cs-relay cs-sstatus', C.signal.codesOnly() ? 'Swap codes only' : relayLine());
     if (!C.signal.codesOnly()) { line.id = 'collab-relay-status'; if (relayWarn()) line.classList.add('warn'); }
     con.appendChild(line);
     /* B4/B5 review: under Swap codes only there is no link to be "not working" — the main view's door says so already. */
@@ -2367,7 +2429,6 @@ window.FM = window.FM || {};
     body.appendChild(con);
 
     const ev = btn('cs-navrow cs-versions-nav', 'Earlier versions…', function () { shareStep = 'versions'; redrawShare(); });
-    ev.appendChild(el('span', 'cs-add-sub', 'Save points from while you shared. Any one comes back as a new project'));
     body.appendChild(ev);
 
     /* (#1255 (24 Nov, his words on this card: "as clean and simple as possible, with no explanations at all… a question mark that takes you to the tutorial page that explains it all there"): the privacy sentence stood here too; it is behind the card's "?") */
@@ -2379,14 +2440,13 @@ window.FM = window.FM || {};
   function drawVersionsStep(body, forPid, forName) {
     const pid = forPid || currentPid();
     const pname = forName || projectName();
-    body.appendChild(el('div', 'collab-sub', 'A save point is made when you start sharing, every 10 minutes while anything changes, and when you stop. The last 10 are kept, and always the one from when you started. Bringing one back makes a NEW project. This one, and everybody’s copy of it, is not touched.'));
     const ul = el('ul', 'cs-versions');
     ul.appendChild(el('li', 'cs-vempty', 'Looking…'));
     body.appendChild(ul);
     listCheckpoints(pid).then(function (rows) {
       if (!ul.isConnected) return;
       ul.textContent = '';
-      if (!rows.length) { ul.appendChild(el('li', 'cs-vempty', 'No save points yet. They are made while you share this project.')); return; }
+      if (!rows.length) { ul.appendChild(el('li', 'cs-vempty', 'No save points yet')); return; }
       rows.forEach(function (r) {
         const li = el('li', 'cs-version');
         li.setAttribute('data-key', r.key);
@@ -2655,7 +2715,6 @@ window.FM = window.FM || {};
     const frame = el('div', 'cs-qrframe');
     frame.appendChild(cv);
     wrap.appendChild(frame);
-    wrap.appendChild(el('div', 'collab-sub', 'Point the other phone’s camera at this.'));
     const row = box.querySelector('.cs-linkrow');
     box.insertBefore(wrap, row ? row.nextSibling : null);
     onVeilTap(box, frame);
@@ -3668,19 +3727,14 @@ window.FM = window.FM || {};
     /* #967: an ended copy is nobody's room — "You're an Editor" under "Ended" was a contradiction. */
     /* #967 B4 (J5-9): the role, and what it means. */
     /* B4/B5 review: not the menu's "can only watch" here — the line under it says a Viewer can play it and export it too. */
-    if (!s.ended) head.appendChild(el('div', 'collab-sub cs-myrole', 'You’re ' + roleWords(s.role) + ': you ' + (s.role === 'viewer' ? 'can watch, not change the edit' : roleMeans(s.role)) + '.'));
+    if (!s.ended) head.appendChild(el('div', 'collab-sub cs-myrole', 'You’re ' + roleWords(s.role)));
     c.appendChild(head);
     const body = el('div', 'cs-body');
     c.appendChild(body);
     const rs = s.roomSettings || {};
     const ro = !s.ended && (s.role === 'viewer' || s.role === 'commenter');
     /* S7: what the role means, in words — and D11's export switch, said where the person will look for it. */
-    if (ro) {
-      body.appendChild(el('div', 'collab-sub cs-rolehint', (s.role === 'viewer'
-        ? 'You can play it, and watch along with anyone here. '
-        : 'You can read and add comments, and change or delete your own. ') +
-        (rs.roExport === false ? 'Exporting is turned off for viewers and commenters in this project, and leaving keeps no copy.' : 'You can export a video of it on this device.')));
-    }
+    if (ro && rs.roExport === false) body.appendChild(el('div', 'collab-sub cs-rolehint', 'Exporting is turned off here'));
     /* S5 (§19.1 "Guest panel"): who else is in, read-only, each with Follow. The names come from the
        host's roster via presence, so this is the same list the owner sees, in the same colours. */
     if (C.presence && C.presence.people) {
@@ -3731,11 +3785,11 @@ window.FM = window.FM || {};
       box.appendChild(row);
       /* Only when it is true (S7 review): with the link set to "Let them in" nobody is asked. */
       box.appendChild(el('div', 'cs-relay', rs.ask === false
-        ? 'Whoever you give the link to gets straight in, as ' + (rs.linkRole === 'viewer' ? 'a Viewer' : rs.linkRole === 'commenter' ? 'a Commenter' : 'an Editor') + '.'
-        : (s.hostName || 'The owner') + ' still says yes to each new person.'));
+        ? 'They get straight in, as ' + (rs.linkRole === 'viewer' ? 'a Viewer' : rs.linkRole === 'commenter' ? 'a Commenter' : 'an Editor') + '.'
+        : (s.hostName || 'The owner') + ' says yes to each person'));
       body.appendChild(box);
     }
-    c.appendChild(offRow(host));   // #967 batch 2: the switch that stays — for a friend it says it leaves the owner's project
+    c.appendChild(offRow(host));   // #967 batch 2: the switch that stays; what turning it off does to a friend's copy is asked before it is done
     const foot = el('div', 'cs-foot');
     foot.appendChild(btn('cs-stop', 'Leave', function () {
       /* #1091: a watch-only copy is not theirs to keep — its Leave says so and deletes it (leaveWatching). */
@@ -3899,8 +3953,8 @@ window.FM = window.FM || {};
         : 'Not connected: ' + who + '’s device isn’t reachable right now'));
     c.appendChild(el('div', 'collab-sub', ended
       ? 'This copy could not be made your own yet. The device may be full. It will not reconnect; Leave tries again.'
-      : findable ? 'This is ' + who + '’s project. Your changes are kept on this device and sent when you’re back in touch.'
-        : 'This is ' + who + '’s project. To get back in, ask ' + who + ' for the link or a new swap code. Joining again starts from ' + who + '’s copy, and what you changed here stays in this one.'));
+      : findable ? 'Your changes are kept here'
+        : 'Your changes are kept here. Ask ' + who + ' for a new link or swap code'));
     if (hasComments()) c.appendChild(commentsRow());   // #967 B5 (J4-5): the comments on a shared copy are still readable here
     c.appendChild(offRow(host));   // #967 batch 2: the switch that stays, on a shared copy too
     const foot = el('div', 'cs-foot');
@@ -3952,11 +4006,12 @@ window.FM = window.FM || {};
     /* S8 review: a browser that has no way to read a QR code — Safari on the iPhone, until jsQR's hash is
        pinned — gets no [Scan QR] (a control that can only ever refuse) and is told what does work. */
     const canScan = !C.signal.codesOnly() && !!(C.qr && C.qr.reader && (!C.qr.canRead || C.qr.canRead()));
+    /* The field says what goes in it. With Swap codes only on, that is said, and why a link is refused stands under the field when he tries one */
     jb.appendChild(el('div', 'collab-sub', C.signal.codesOnly()
-      /* #967: "tap Share" named a button a phone does not have — the owner's door is the cog's Friends (#1243 G9). */
-      ? 'Swap codes only is on: ask them to tap ' + CODE_DOOR + ', then paste the swap code they send you.'
-      : 'Paste the link they sent, or type their short code. A swap code works here too.'
+      ? 'Swap codes only is on'
+      : ''
         + (canScan ? '' : ' To use their QR code, point your camera app at it.')));
+    if (!jb.lastChild.textContent) jb.lastChild.remove();   // nothing to say, no line
     const fieldRow = el('div', 'cj-fieldrow');
     const input = el('input', 'fm-ask-input cj-code');
     input.type = 'text';
@@ -5711,8 +5766,9 @@ window.FM = window.FM || {};
     const p = U.getProfile();
     if (!p) return null;
     hostRoom = room; hostRoomPid = pid;
-    return takeLock(hostLock(pid)).then(function (mine) {
+    return takeLock(hostLock(pid)).then(async function (mine) {
       if (!mine) { if (FM.toast) FM.toast(OTHER_TAB + '. This one is not sharing', 3600); return false; }
+      if ((await ownIds()) === null) { dropMine(pid); return false; }   // #1371
       return checkpoint(pid, 'resume').then(function () { return true; });
     }).then(function (go) {
       if (!go) return null;
@@ -5721,7 +5777,7 @@ window.FM = window.FM || {};
          it was asked. Behind Home the room waits for Home to close onto the project (U.afterHomeClose). */
       const homeUp = !!(FM.home && FM.home.isOpen && FM.home.isOpen());
       if (C.session || currentPid() !== pid || !U.labsOn() || homeUp) {
-        if (!(C.session && C.session.isOwner && C.session.pid === pid)) dropLock(hostLock(pid));   // not if that session is the one holding it
+        dropMine(pid);
         return null;
       }
       /* #967 B3 review: read before afterArm takes the pause mark off — how many had joined with a long code when a switch

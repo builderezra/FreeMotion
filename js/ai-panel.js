@@ -80,13 +80,12 @@ window.FM = window.FM || {};
        the API key". This used to be the only key field in the app; it is now a door to the one in Settings → AI key. */
     keyForm = el('div', 'ai-keyform');
     keyForm.appendChild(el('div', 'ai-kf-title', 'Connect your Anthropic key'));
-    keyForm.appendChild(el('div', 'ai-kf-sub', 'Your key goes in Settings → AI key. It is used only on this device, sent only to api.anthropic.com, never logged or uploaded. Spend is on your own account.'));
     var saveBtn = el('button', 'ai-btn ai-btn-accent ai-keysettings', 'Add your key in Settings');
     saveBtn.addEventListener('click', openKeySettings);
     keyForm.appendChild(saveBtn);
     var orRow = el('div', 'ai-or');
     var demoLink = el('button', 'ai-link');   // #1255: a drawn play mark and the words (a typed triangle is a colour emoji on an iPhone)
-    (function () { var m = FM.drawnIcon && FM.drawnIcon('play'); if (m) demoLink.appendChild(m); demoLink.appendChild(document.createTextNode('Watch a demo run (no key, no spend)')); })();
+    (function () { var m = FM.drawnIcon && FM.drawnIcon('play'); if (m) demoLink.appendChild(m); demoLink.appendChild(document.createTextNode('Watch a demo run')); })();
     demoLink.addEventListener('click', function () { runDemo(); });
     var tmplLink = el('button', 'ai-link', 'Build a scene without a key');
     tmplLink.addEventListener('click', function () { buildTemplate(); });
@@ -113,7 +112,7 @@ window.FM = window.FM || {};
 
     var polishRow = el('label', 'ai-polish');
     fields.deep = el('input'); fields.deep.type = 'checkbox';
-    polishRow.appendChild(fields.deep); polishRow.appendChild(el('span', null, 'Deep polish (extra critic pass, costs a little more)'));
+    polishRow.appendChild(fields.deep); polishRow.appendChild(el('span', null, 'Deep polish'));
     compose.appendChild(polishRow);
 
     var genBtn = el('button', 'ai-btn ai-btn-accent ai-generate');   // #1255: a drawn spark and the words, no emoji
@@ -130,8 +129,6 @@ window.FM = window.FM || {};
     progress = el('div', 'ai-progress');
     rowsWrap = el('div', 'ai-rows');
     progress.appendChild(rowsWrap);
-    var foot = el('div', 'ai-foot', 'Undo removes the whole build in one step · edit any layer by hand.');
-    progress.appendChild(foot);
     doneBar = el('div', 'ai-donebar');
     progress.appendChild(doneBar);
     bodyEl.appendChild(progress);

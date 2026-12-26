@@ -168,7 +168,10 @@ window.FM = window.FM || {};
   function edgeLine(ls) { return ls.length > 1 ? 'The playhead is on the clips’ edge. Move it into a clip to cut or split.' : 'The playhead is on the clip’s edge. Move it into the clip to cut or split.'; }
   function tlSeen() { return !!timelineEl && timelineEl.clientWidth > 0 && getComputedStyle(timelineEl).visibility !== 'hidden'; }
   function sayOnEdge(ls) { if (FM.toast) FM.toast(edgeLine(ls), 2600); return false; }
-  function clipNudge(one, many, still) {
+  /* #1386 (15), #1387 (4): what a press that changed nothing says when the edge line does not (this timeline is not the one on the screen, or a video or
+     a sound has run out). A move is there already, and only a video or a sound has a source to run out of. */
+  function noSource(ls) { return ls.some(l => l.type === 'video' && !onOwnEdge(l)) ? 'No more source to extend into' : ls.length > 1 ? 'Those clips already reach the playhead' : 'That clip already reaches the playhead'; }
+  function clipNudge(one, many, still, none) {
     const targets = clipToolTargets();
     if (!targets.length) return false;
     if (still(targets) && tlSeen()) return sayOnEdge(targets);
@@ -178,7 +181,7 @@ window.FM = window.FM || {};
       if (FM.history) FM.history.commit();
       return true;
     }
-    if (FM.toast) FM.toast('No more source to extend into', 1500);
+    if (FM.toast) FM.toast((none || noSource)(targets), 1500);
     return false;
   }
   /* Many clips move as a BLOCK and every clip keeps its offset from it. Snapping them all to one start would
@@ -197,10 +200,10 @@ window.FM = window.FM || {};
            where they were, so the group's window no longer held its own contents. Locked members stay put, as they do
            there; a member that is also selected is in the set once, so it moves once. */
         const movers = new Set(ls);
-        ls.forEach(l => { if (l.type === 'group' && FM.groupDescendants) FM.groupDescendants(l.id).forEach(m => { if (m && !m.locked) movers.add(m); }); });
+        ls.forEach(l => { if (l.type === 'group' && FM.groupDescendants) FM.groupDescendants(l.id).forEach(m => { if (m && !FM.staysPut(m)) movers.add(m); }); });
         movers.forEach(l => { l.start += d; if (FM.shiftLayerKeyframes) FM.shiftLayerKeyframes(l, d); });
         return true;
-      }, blockOnEdge);
+      }, blockOnEdge, ls => ls.length > 1 ? 'Those clips are already at the playhead' : 'That clip is already at the playhead');
   }
   function clipExtendToPlayhead() {
     return clipNudge(
@@ -404,6 +407,7 @@ window.FM = window.FM || {};
      has not moved 6px since it landed" (queue 707), and under the pre-arm 10px, so a hold that survives arming keeps
      surviving the same wobble after it. */
   const KF_DRAG_SLOP = 6;
+  const TAP_SLOP = 10;   // #1383 (3): how far a finger may wander on the add row, or on a waiting track, and still have tapped it
   let trimDrag = null;
   let clipMove = null;   // dragging a clip body to reposition it in time
   function unliftClips() { if (tracksEl) tracksEl.querySelectorAll('.clip-lifted').forEach(c => c.classList.remove('clip-lifted')); }   // #1075: the lift ends with the gesture, however it ends
@@ -778,9 +782,12 @@ window.FM = window.FM || {};
      all props explicitly, so it keeps working.)
      queue 921 S0: lifted out of rebuild() unchanged. It is a DERIVED WRITE — it edits the document from
      the document — so collab has to run it before every diff, or the value would land as somebody's
-     "edit" on whichever device rebuilt its timeline first (spec §11.1). rebuild() still calls it. */
+     "edit" on whichever device rebuilt its timeline first (spec §11.1). rebuild() still calls it.
+     #1307: not for a prop with one key. There is nothing to repeat yet, and the sanitiser takes the loop off a list of one
+     (storage.js safeKfProp), so on the owner of a live project this wrote it and the check took it away on every tick, one
+     message each time. The second key makes it inherit. */
   function inheritLoopModes() {
-    FM.scene.layers.forEach(l => { if (l.loopMode && l.loopMode !== 'none') FM.animatedProps(l).forEach(p => { if (p.loopMode == null) p.loopMode = l.loopMode; }); });
+    FM.scene.layers.forEach(l => { if (l.loopMode && l.loopMode !== 'none') FM.animatedProps(l).forEach(p => { if (p.loopMode == null && p.kf.length > 1) p.loopMode = l.loopMode; }); });
   }
   /* Listeners for "the rows on screen were just rebuilt" (queue 921 S0). Returns its own unsubscribe.
      Each is isolated: a listener that throws must not take the rebuild — and therefore the timeline —
@@ -952,10 +959,23 @@ window.FM = window.FM || {};
     });
     return FM.kfClipboard.length;
   }
+  /* #1388 (8), #1389 (17): a locked clip, its grips and its diamonds do not move, and a pull on one says why, once. A mouse pulls when it has gone 5 px with the button down; a finger's
+     slide is the timeline's own scrub, so a finger pulls by resting on it as it would to pick up an unlocked one. */
+  function lockedPull(layer, e, grip, words) {   // grip: a handle, which a finger pulls at once; words: for a group kept by a locked layer in it
+    if (!FM.heldByLock || !(words || FM.heldByLock(layer))) return;
+    const tell = () => { if (words) FM.toast(words, 2200); else FM.lockedNo(layer); };
+    const x = e.clientX, y = e.clientY, pid = e.pointerId, finger = e.pointerType === 'touch' && !grip; let t = 0;
+    const far = ev => { if (ev.pointerId !== pid || Math.hypot(ev.clientX - x, ev.clientY - y) < (finger ? 8 : 5)) return; off(); if (!finger) tell(); };
+    const up = ev => { if (ev.pointerId === pid) off(); };
+    const off = () => { clearTimeout(t); window.removeEventListener('pointermove', far, true); window.removeEventListener('pointerup', up, true); window.removeEventListener('pointercancel', up, true); };
+    window.addEventListener('pointermove', far, true); window.addEventListener('pointerup', up, true); window.addEventListener('pointercancel', up, true);
+    if (finger) t = setTimeout(() => { off(); if (!pinch) tell(); }, 350);
+  }
   function pasteKfAtPlayhead() {
     if (!FM.kfClipboard || !FM.kfClipboard.length) return;
     const layer = FM.selectedLayer(FM.scene);
     if (!layer) return;
+    if (FM.lockedNo && FM.lockedNo(layer)) return;   // #1389 (17)
     /* bughunt2 #5: A KEYFRAME LIVES ON A FRAME, and the same frame is the same keyframe (queue 625 — scene.js upsertKeyframe).
        This wrote straight into the list with a millisecond round and a 1e-3 match, so pasting onto a playhead within the same
        frame as an existing key that sat off the grid (1.0125 s at 30 fps, from before 625's snap) stacked a near-duplicate on
@@ -1148,6 +1168,14 @@ window.FM = window.FM || {};
     }
   }
 
+  /* #508: WHAT COMES LATE IS DRAWN INTO ITS OWN BAR. A clip's little pictures and the shape of its sound are read once the project is open, and each of them used to have the whole timeline built
+     again, every row and the ruler, most of them while the project was still sliding in. Only the bar has changed, so only the bar is drawn, in every clip that shows this file. With the other
+     editor's timeline on the screen that one is built again, as before: it draws its own. */
+  function barsCome(m) {
+    if (!tlSeen()) { FM.timeline.rebuild(); return; }
+    tracksEl.querySelectorAll('.clip').forEach(c => { if (c._paintBar && FM.media.get(c.dataset.id) === m) c._paintBar(); });
+  }
+
   // A row of frame thumbnails along the clip bar. `frames` are ImageBitmaps; for an image clip it's
   // one frame (tiled); for video a handful of distinct frames cycled across the width.
   function drawFilmstrip(canvas, frames, m) {
@@ -1335,10 +1363,13 @@ window.FM = window.FM || {};
      0 s long, so the ruler was one mark at 0 and slots 3 s wide had nothing to be read against. The marks only: the strip's width,
      its scroll range and the scrub still go by viewDur, so there is nothing to scroll to. Whole frames that fit, less half of one:
      buildRuler rounds the last frame UP, and zoomed in, where a frame is 23 px, that mark stood past the edge and made a range. */
+  /* #1389 (10): …and over a project shorter than a second (a 5 s clip at 1000× is 0.005 s long), which left the ruler that same one mark. The strip is as
+     wide as the lane and the project together, so that is how far they run: no scroll range is made here either. */
   function rulerDur() {
-    if (!waitingTracks()) return viewDur();
+    const d = viewDur();
+    if (d >= 1 || (!d && !waitingTracks())) return d;
     const f = fps();
-    return Math.max(0, (Math.floor((laneViewW() - PAD - 1) / pxPerSec() * f) - 0.5) / f);
+    return Math.max(d, (Math.floor(((laneViewW() - PAD - 1) / pxPerSec() + d) * f) - 0.5) / f);
   }
 
   /* THE BOOKMARK LINES STOP AT THE HEAD DIVIDER (queue 429, clause 1 — the half that survived). Ezra,
@@ -1356,6 +1387,10 @@ window.FM = window.FM || {};
   function syncMarkerClip() {
     if (rulerEl && timelineEl) rulerEl.style.setProperty('--tl-clipx', Math.max(0, timelineEl.scrollLeft) + 'px');
   }
+  function markReach() {
+    const panel = document.getElementById('timeline-panel'), pb = panel ? panel.getBoundingClientRect() : null;
+    return pb ? Math.max(0, Math.round(pb.bottom - rulerEl.getBoundingClientRect().top - 7)) : 0;
+  }
   function buildRuler() {
     const dur = rulerDur(), pps = pxPerSec(), f = fps();
     // FRAME NOTCHES: a fine tick per frame (thinned so they stay >=5px apart; denser as you zoom in).
@@ -1364,6 +1399,7 @@ window.FM = window.FM || {};
     // MAJOR timecode ticks ~every 88px.
     const nice = [0.1, 0.25, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300];
     const majStep = nice.find(s => s * pps >= 88) || nice[nice.length - 1];
+    const markH = markReach();   // #508: read before the ticks go in: a box asked for after them makes the browser lay the page out once more for the same answer
     let html = '';
     const totalFrames = Math.ceil(dur * f);
     /* ONLY THE VISIBLE STRETCH (queue 101, and the rebuild cost in queue 95).
@@ -1395,13 +1431,7 @@ window.FM = window.FM || {};
        320px in the stylesheet, which is why they stopped short of the bottom at every timeline height
        except the one it was written at. Measured from the panel each time the ruler is built, which is
        every rebuild and every resize. */
-    (function () {
-      const panel = document.getElementById('timeline-panel');
-      const rb = rulerEl.getBoundingClientRect();
-      const pb = panel ? panel.getBoundingClientRect() : null;
-      const h = pb ? Math.max(0, Math.round(pb.bottom - rb.top - 7)) : 0;
-      if (h) rulerEl.style.setProperty('--tl-mark-h', h + 'px');
-    })();
+    if (markH) rulerEl.style.setProperty('--tl-mark-h', markH + 'px');
     syncMarkerClip();
     (FM.scene.project.markers || []).forEach(mk => {
       const el = document.createElement('div');
@@ -1461,6 +1491,9 @@ window.FM = window.FM || {};
     return false;
   }
 
+  /* …and in a LOCKED group, which holds what is in it closed until he unlocks it (#1389 (17)): no row, so none of a row's roads */
+  function hiddenByLock(layer) { const h = layer.parent && FM.heldAround ? FM.heldAround(layer) : null; return !!h && h !== layer; }
+
   /* ═══ DRAG ACROSS THE EYES TO HIDE A RUN OF LAYERS (queue 515) ═══════════════════════════════════
    * Ezra: "make it so if you press on the eye icon and then drag your finger down to make stuff hidden,
    * you can just keep doing that … quickly do a lot". The paint-drag every file manager and DAW has.
@@ -1490,6 +1523,7 @@ window.FM = window.FM || {};
     if (!el) return;
     el.classList.toggle('off', !visible);
     el.title = visible ? 'Hide layer' : 'Show layer';
+    el.setAttribute('aria-pressed', String(!visible));
     el.innerHTML = visible
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M6.6 6.6A18 18 0 0 0 1 12s4 8 11 8a9 9 0 0 0 5.4-1.6"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
@@ -1538,13 +1572,60 @@ window.FM = window.FM || {};
   }
   FM._eyePaintActive = function () { return !!eyePaint; };   // suite seam
 
+  /* #1389 (19), his words: "layer Hide/Show eye isn't a button, keyboard can't reach it". THE EYES ARE ONE STOP OF THE TAB KEY, the chosen layer's or,
+     with none chosen, the first on screen. From there Up and Down go from eye to eye and bring its row into sight, Home and End go to the ends, and
+     Space and Enter hide and show. While an eye has the keys they are its own: none of them plays, moves the chosen layer or moves the playhead. An eye
+     each would have been a stop for every layer, with its reorder handle, which no key can use, another. */
+  function allEyes() { return tracksEl ? [].slice.call(tracksEl.querySelectorAll('.th-eye')) : []; }
+  function eyeOf(all, id) { return all.filter(function (e) { return e.dataset.lid === id; })[0] || all[0]; }
+  function setEyeStop() {
+    const all = allEyes(), at = document.activeElement, on = all.indexOf(at) >= 0 ? at : eyeOf(all, FM.scene.selectedId);
+    all.forEach(function (e) { e.tabIndex = e === on ? 0 : -1; });
+  }
+  function goToEye(eye) {
+    if (!eye) return;
+    eye.focus({ preventScroll: true });          // the browser would count a row under the ruler as in sight
+    const row = eye.closest('.track-row').getBoundingClientRect(), top = document.getElementById('tl-rulerrow').getBoundingClientRect().bottom;
+    const foot = timelineEl.getBoundingClientRect().top + timelineEl.clientTop + timelineEl.clientHeight;
+    if (row.top < top) timelineEl.scrollTop -= top - row.top; else if (row.bottom > foot) timelineEl.scrollTop += row.bottom - foot;
+  }
+  function onEyeKey(e) {
+    if (e.metaKey || e.ctrlKey || e.altKey) return;                      // undo and the rest are the app's
+    if (FM.overlayOwnsScreen && FM.overlayOwnsScreen()) return;          // Home or a panel lies over the timeline: a layer would hide unseen
+    if (e.key === 'Tab') { e.stopPropagation(); return; }                // to the next control: from inside the timeline the app's own Tab walks the layers
+    const all = allEyes(), i = all.indexOf(this);
+    let to = null;
+    if (e.key === 'ArrowDown') to = all[i + 1];
+    else if (e.key === 'ArrowUp') to = all[i - 1];
+    else if (e.key === 'Home' && !e.shiftKey) to = all[0];
+    else if (e.key === 'End' && !e.shiftKey) to = all[all.length - 1];
+    else if (e.key === 'Enter' || e.key === ' ') { if (!e.repeat) { beginEyePaint(this, e); endEyePaint(); } }   // held down it is one press
+    else if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); e.stopPropagation();
+    goToEye(to);
+  }
+  /* A press of a mouse or a finger leaves no focus here, or the next arrow, meant for the layer, would walk the eyes and Space would hide one. A finger's
+     tap brings its focus after the release, on the eye the rebuild drew (eyeUpAt). */
+  function onEyeFocus() {
+    if ((eyePaint && eyePaint.byPointer) || performance.now() - eyeUpAt < 1000) this.blur(); else setEyeStop();
+  }
+
   /* #1017: what a row says to a screen reader: which layer it is, that it is hidden or locked, and whether it is a chosen one. A group and not a button,
      because the eye inside it is one. It takes no focus: Tab on the picture goes from layer to layer already, and a row that kept the focus after a
      click would take the arrow keys that move the layer */
   function sayHead(head, layer, chosen) {
     head.setAttribute('role', 'group');
-    head.setAttribute('aria-label', layer.name + (layer.visible ? '' : ', hidden') + (layer.locked ? ', locked' : ''));
+    const up = followed(layer);
+    head.setAttribute('aria-label', layer.name + (layer.visible ? '' : ', hidden') + (layer.locked ? ', locked' : '') + (up ? ', follows ' + (up.name || up.type) : '') + (bareMask(layer) ? ', a clipping mask with nothing below it' : ''));
     if (chosen) head.setAttribute('aria-current', 'true'); else head.removeAttribute('aria-current');
+  }
+  /* #1387 (16): a clipping mask that has lost what it cut (deleted, hidden, moved from under it) draws nothing at all, and only its row can say so.
+     Turning one on over nothing is refused already (#1385 CM1, FM.clipHasBelow) */
+  function bareMask(layer) { return layer.blendMode === 'mask-include' && !!FM.clipHasBelow && !FM.clipHasBelow(layer); }
+  /* #1387 (18): the layer this one follows (its parent), for its row's mark; not the group it is in, which the row says by standing in it */
+  function followed(layer) {
+    const p = layer.parent ? FM.scene.layers.find(l => l.id === layer.parent) : null;
+    return p && p.type !== 'group' ? p : null;
   }
   function buildHead(layer, index) {
     const head = document.createElement('div');
@@ -1558,7 +1639,9 @@ window.FM = window.FM || {};
       ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>'
       : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9.9 4.24A9.1 9.1 0 0 1 12 4c7 0 11 8 11 8a18 18 0 0 1-2.16 3.19M6.6 6.6A18 18 0 0 0 1 12s4 8 11 8a9 9 0 0 0 5.4-1.6"/><line x1="2" y1="2" x2="22" y2="22"/></svg>';
     eye.title = layer.visible ? 'Hide layer' : 'Show layer';
-    eye.setAttribute('role', 'button'); eye.setAttribute('aria-label', (layer.visible ? 'Hide ' : 'Show ') + layer.name);
+    eye.setAttribute('role', 'button'); eye.setAttribute('aria-label', 'Hide ' + layer.name); eye.setAttribute('aria-pressed', String(!layer.visible));   // one name, pressed or not: a name that changed too would say it twice
+    eye.tabIndex = -1;                                // setEyeStop gives the Tab key its one
+    eye.addEventListener('keydown', onEyeKey); eye.addEventListener('focus', onEyeFocus); eye.addEventListener('blur', setEyeStop);
     eye.dataset.lid = layer.id;                       // so a paint-drag can find which layer an eye belongs to
     eye.addEventListener('pointerdown', (e) => { e.stopPropagation(); e.preventDefault(); beginEyePaint(eye, e); });
     /* #1017: a screen reader presses a button with a click and no pointer before it. The eye had no ear for one, so the click went on to the row and chose
@@ -1589,6 +1672,20 @@ window.FM = window.FM || {};
         '<path d="M7.7 10.6V7.5a4.3 4.3 0 0 1 8.6 0v3.1" fill="none" stroke="currentColor" stroke-width="2.9" stroke-linecap="round"/>' +
         '<rect x="3.6" y="10.4" width="16.8" height="10.6" rx="2.8" fill="currentColor"/></svg>';
       thumbWrap.appendChild(lock);
+    }
+    if (bareMask(layer)) {
+      const bare = document.createElement('span');
+      bare.className = 'th-bare'; bare.textContent = '!';
+      thumbWrap.title = 'Clipping mask with nothing below it: this layer does not show';
+      thumbWrap.appendChild(bare);
+    }
+    const up = followed(layer);
+    if (up) {   // the Parent button's own drawing, small, in the preview's corner
+      const link = document.createElement('span');
+      link.className = 'th-link';
+      link.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3.25" width="6.5" height="6.5" rx="1.7"/><rect x="14.5" y="14.25" width="6.5" height="6.5" rx="1.7"/><path d="M6.25 9.75v5.75a2 2 0 0 0 2 2h6.25"/></svg>';
+      thumbWrap.title = (thumbWrap.title ? thumbWrap.title + '. ' : '') + 'Follows ' + (up.name || up.type);
+      thumbWrap.appendChild(link);
     }
 
     const name = document.createElement('span');
@@ -1825,13 +1922,15 @@ window.FM = window.FM || {};
   //  • survives a mid-drag rebuild (autosave/playback): re-acquires its rows by layer id
   function buildDragHandle(row, layer, index) {
     const h = document.createElement('button');
-    h.className = 'row-drag';
+    h.className = 'row-drag'; h.tabIndex = -1;   // no key drags it, so it is no stop on the way through the timeline (#1389)
     h.title = 'Drag to reorder (multiple if selected)';
     h.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>';
     h.addEventListener('contextmenu', e => e.preventDefault());
     h.addEventListener('pointerdown', (e) => {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (layer.locked) return;   // locked layers keep their z-order too
+      if (layer.locked) { if (!roNow()) lockedPull(layer, e, true); return; }   // locked layers keep their z-order too
+      const kept = FM.lockedInside && FM.lockedInside(layer);
+      if (kept) { if (!roNow()) lockedPull(layer, e, true, 'A layer in this group is locked: unlock ' + (kept.name || 'it') + ' first'); return; }   // …and so does a group with one in it
       if (reorderActive) return;  // a prior drop is still settling (150ms) — its deferred moveLayers would otherwise wipe this one
       e.preventDefault(); e.stopPropagation();
       try { h.setPointerCapture(e.pointerId); } catch (_) {}
@@ -1853,7 +1952,8 @@ window.FM = window.FM || {};
 
       // if the grabbed layer is inside the current multi-selection, move the whole set together
       const sel = FM.selectionIds ? FM.selectionIds() : [];
-      let groupIds = (sel.length > 1 && sel.indexOf(layer.id) >= 0) ? sel.slice() : [layer.id];
+      const stays = id => { const l = FM.layerById(FM.scene, id); return !!FM.heldByLock && (FM.heldByLock(l) || !!FM.lockedInside(l)); };   // #1389 (17): a locked one among them stays where it is
+      let groupIds = (sel.length > 1 && sel.indexOf(layer.id) >= 0) ? sel.filter(id => !stays(id)) : [layer.id];
       // a GROUP row carries its members with it — the members' array slots are what actually
       // renders (the unit draws at the bottom-most member), so moving only the group layer was a lie
       if (FM.groupDescendants) {
@@ -2326,6 +2426,10 @@ window.FM = window.FM || {};
     }
     // Video + image clips show a FILMSTRIP of frames on the bar (distinct frames for video; the
     // photo, tiled, for an image). Built lazily + cached on the media record (m.stripFrames).
+    /* #508: drawn here, and drawn again alone when its pictures or its sound's shape have come (barsCome): `bar` is what stands in the clip for them, a mark in its place until then */
+    let bar = null;
+    const show = el => { if (bar && bar.parentNode === clip) bar.replaceWith(el); else clip.appendChild(el); bar = el; };
+    clip._paintBar = () => {
     if (layer.type === 'video' || layer.type === 'image') {
       const m = FM.media.get(layer.id);
       if (m && m.el) {
@@ -2367,10 +2471,10 @@ window.FM = window.FM || {};
               stripCache.set(layer.id, { key: sKey, canvas: strip });   // bounded by sweepStripCache (#860), not by count
             } else if (m.stripFrames === undefined && !m._stripPending && !FM.playing && FM.buildClipStrip) {
               m._stripPending = true;   // build ONCE; m.stripFrames is then set (even to []) so this never re-fires
-              FM.buildClipStrip(m, 8).then(() => { m._stripPending = false; FM.timeline.rebuild(); });
+              FM.buildClipStrip(m, 8).then(() => { m._stripPending = false; barsCome(m); });
             }
           }
-          clip.appendChild(strip);
+          show(strip);
         } else if (m.file) {
           // a video with NO picture (used purely for audio) → waveform, not a black filmstrip
           if (m.waveform && m.waveform.length) {
@@ -2396,13 +2500,16 @@ window.FM = window.FM || {};
               drawWaveform(wc, m.waveform, win, wCssW);
               stripCache.set('w' + layer.id, { key: wKey, canvas: wc });   // bounded by sweepStripCache (#860)
             }
-            clip.appendChild(wc);
-          } else if (!m._wfPending && !m.waveform) {
-            FM.getWaveform(m).then(() => { FM.timeline.rebuild(); });
+            show(wc);
+          } else {
+            show(document.createComment('its sound'));
+            if (!m._wfPending && !m.waveform) FM.getWaveform(m).then(() => { barsCome(m); });
           }
         }
       }
     }
+    };
+    clip._paintBar();
     clip.addEventListener('pointerdown', (e) => {
       e.stopPropagation();
       if (e.button !== 0) return;
@@ -2490,7 +2597,7 @@ window.FM = window.FM || {};
             }, 350);
           };
           armHold();
-        }
+        } else if (!roNow()) lockedPull(layer, e);
         try { innerEl.setPointerCapture(e.pointerId); } catch (_) {}   // a released/synthetic pointerId throws NotFoundError; every other call site in this app already guards
         if (FM.playing) FM.pause();
         return;
@@ -2505,6 +2612,7 @@ window.FM = window.FM || {};
       }
       // else: NOT selected here any more. A mouse press that turns into a drag must not change the
       // selection; a press that turns out to be a plain click selects on release, below.
+      if (layer.locked && !roNow()) lockedPull(layer, e);
       if (layer.locked || roNow()) { FM.selectLayer(layer.id); return; }   // locked: selectable, never movable — so there is no drag to wait for (queue 921 S7: a Viewer's clips too)
       touchGesture();   // queue 541: a gesture that never gets stamped looks stale to rebuild() the instant it starts
       clipMove = { pid: e.pointerId, layer: layer, startX: e.clientX, origStart: layer.start, origProjDur: (FM.scene.project.duration || 0), moved: false, downTime: timeFromX(e.clientX), group: group.filter(g => !g.layer.locked), sup: snappedTargetsOf(layer) };
@@ -2586,6 +2694,7 @@ window.FM = window.FM || {};
            window pointerup that clears it for every other row. */
         if (!isTouch) { e.stopPropagation(); e.preventDefault(); }
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        if (layer.locked && !isTouch) lockedPull(layer, e);   // a finger's press goes on to the clip, which answers for its grips
         if (layer.locked || pinch) return;   // locked: no trims; pinch fingers never start a trim
         /* Expressed as "guard FINGERS", not "exempt mice". Keyed the other way round it also caught
            every pointer whose type is unset — synthetic events, and anything a browser reports oddly —
@@ -2715,6 +2824,7 @@ window.FM = window.FM || {};
     // can be dragged (move) or grabbed by an edge (trim) — the timing work of captioning done where
     // you can see it against the waveform, instead of in a pair of number fields.
     if (FM.captions && FM.captions.isTrack(layer) && !layer.locked) {
+      clip.title = layer.name;   // #1384 (5): its cues are the words on it, so its name is not drawn under them (styles.css) and is said here
       FM.captions.cues(layer).forEach((cue, ci) => {
         const seen = cueSeen(layer, cue), w = Math.max(4, (seen.e - seen.s) * pps);
         const chip = document.createElement('div');
@@ -2892,6 +3002,18 @@ window.FM = window.FM || {};
               : dotEase === 'custom' ? 'ease-custom' : 'ease-smooth';
         dot.className = 'kf-dot ' + easeClass + (entry.live ? ' kf-live' : ' kf-idle');
         dot.style.left = (PAD + tt * pps) + 'px';
+        /* #1388 (13): THE TRIM GRIP STAYS ON TOP. A chosen clip's grips stand just outside its ends, and a keyframe on its first frame lay over the left one, its wide
+           touch pad too, so the clip could not be trimmed there. A diamond within a pad's reach of an end now goes under the grip (.kf-edge), and one on the end
+           itself is drawn 8 px in, so both show (a chosen clip's name starts after it, and ends before it: .kf-last). The ones close behind it close up, so they
+           keep their order. Its time does not change, and while it is dragged it is drawn at that time. One outside the clip (only an open editor draws those)
+           stays over the grip: there is nowhere else to take hold of it. */
+        const inL = (tt - layer.start) * pps, inR = (layer.start + layer.duration - tt) * pps, IN = Math.min(8, (inL + inR) / 4);
+        if (inL > -0.5 && inR > -0.5) {
+          if (Math.min(inL, inR) < 26) dot.classList.add('kf-edge');
+          const by = inL < 2 * IN ? IN - inL / 2 : inR < 2 * IN ? inR / 2 - IN : 0;
+          if (by) dot.style.setProperty('--kf-in', by.toFixed(1) + 'px');
+          if (by < 0) clip.classList.add('kf-last');
+        }
         dot.dataset.t = tt;   // updatePlayhead reads this to light the one under the playhead
         // An inert diamond must not advertise a gesture it will refuse. It keeps its title as a
         // sign-post to the thing that WOULD make it draggable.
@@ -2901,6 +3023,7 @@ window.FM = window.FM || {};
         dot.addEventListener('pointerdown', (e) => {
           e.stopPropagation(); e.preventDefault();
           if (e.pointerType === 'mouse' && e.button !== 0) return;   // right-click is the MENU, never a drag
+          if (layer.locked && entry.live && !roNow()) lockedPull(layer, e);
           if (layer.locked || pinch) return;
           try { dot.setPointerCapture(e.pointerId); } catch (_) {}   // survive a release outside the window
           if (!entry.live) return;   // dimmed = belongs to a property you are not editing
@@ -2944,6 +3067,7 @@ window.FM = window.FM || {};
         const stackOf = () => (entry.live ? liveStackAt(tt) : [entry]);
         dot.addEventListener('dblclick', (e) => {
           e.stopPropagation();
+          if (FM.lockedNo && FM.lockedNo(layer)) return;   // #1389 (17): a double-click deleted the keyframe of a locked layer
           // this diamond's live stack only — the dimmed ones behind it survive (queue 690: X AND Y, not one of them)
           stackOf().forEach(en => deleteKeyframesAt(layer, tt, en.prop));
           FM.timeline.rebuild(); if (FM.inspector) FM.inspector.refresh(); FM.requestRender(); if (FM.history) FM.history.commit();
@@ -2997,7 +3121,7 @@ window.FM = window.FM || {};
             });
           });
           items.push({ sep: true });
-          items.push({ label: 'Copy keyframe', action: () => copyKfAt(layer, tt) });
+          items.push({ label: 'Copy keyframe', keeps: true, action: () => copyKfAt(layer, tt) });
           if (FM.kfClipboard && FM.kfClipboard.length) items.push({ label: 'Paste keyframe at playhead', action: () => pasteKfAtPlayhead() });
           // dblclick never reaches touch (the dot's pointerdown preventDefault suppresses it), so the
           // long-press menu is also the phone's route to DELETE
@@ -3006,12 +3130,13 @@ window.FM = window.FM || {};
             stackOf().forEach(en => deleteKeyframesAt(layer, tt, en.prop));   // scoped, same as double-click
             FM.timeline.rebuild(); if (FM.inspector) FM.inspector.refresh(); FM.requestRender(); if (FM.history) FM.history.commit();
           } });
+          if (FM.heldByLock && FM.heldByLock(layer)) items.forEach(it => { if (it.action && !it.keeps) it.disabled = true; });   // #1389 (17): read, not changed
           FM.contextMenu.show(mx, my, items);
         };
         dot.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); openKfMenu(e.clientX, e.clientY); });
         dot.title = 'Drag to retime · hold or right-click for easing/delete · double-click to delete';
         /* #1380 (8): an outline goes in BEFORE the clip, so the clip's name is drawn over it and not the other way round (styles.css gives the
-           two one level); a live diamond goes in after the clip and stays in front of the name. */
+           two one level, and a live diamond near an end the same); a live diamond goes in after the clip and stays in front of the name. */
         if (entry.live) lane.appendChild(dot); else lane.insertBefore(dot, clip);
       });
     }
@@ -3732,7 +3857,10 @@ window.FM = window.FM || {};
       else if (wait) openPanelMenu(e);   // #1330 EE3: nothing is chosen over an empty project, so a deselect alone would show nothing
       else if (FM.selectLayer) FM.selectLayer(null);
     };
-    row.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') open(e); });
+    row.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') open(e);
+      else if (e.key === 'Tab' && row.matches(':focus-visible')) e.stopPropagation();   // #1389: Tab brought him here, so it takes him on, to the eyes or out
+    });
     if (!line) {
       row.addEventListener('click', open);
       row.appendChild(buildAddGrip(row));      // ≡ on the right, like every other row
@@ -3769,7 +3897,7 @@ window.FM = window.FM || {};
        (the phone overrides it), so reading the variable would have put the line 16px wrong. Clips sit at
        `PAD + t * pxPerSec()` inside the lane, so the project's end is head + PAD + duration x pps.
        Read off the live head for exactly that reason. */
-    (function () {
+    row._place = function () {   // #508: called by buildTracks when every row is in (see there)
       const firstHead = tracksEl.querySelector('.track-head');
       const headW = firstHead ? firstHead.getBoundingClientRect().width : 0;
       const dur = Math.max(0, (FM.scene.project && FM.scene.project.duration) || 0);
@@ -3791,7 +3919,7 @@ window.FM = window.FM || {};
       row.style.setProperty('--ar-x0', x0.toFixed(1) + 'px');
       // never shorter than a nub: a 0s project would otherwise draw a hairline with no bar beside the ＋
       row.style.setProperty('--ar-x1', Math.max(x0 + 24, x1).toFixed(1) + 'px');
-    })();
+    };
     return row;
   }
 
@@ -4139,7 +4267,14 @@ window.FM = window.FM || {};
     if (innerEl) innerEl.classList.toggle('tl-no-groups', noGroups);
   }
 
+  /* #508: THE ADD ROW IS MEASURED ONCE, WHEN THE ROWS ARE ALL IN. Its tint ends with the project, and where that is hangs on the head column's real width: read while the rows were still going in,
+     the browser laid the half-built page out for it, and then the whole one again for the playhead. */
   function buildTracks() {
+    drawTracks();
+    const add = Array.from(tracksEl.children).filter(r => r._place)[0];
+    if (add) add._place();
+  }
+  function drawTracks() {
     sweepStripCache();   // #860: first, so every return below (an empty scene included) has swept
     tracksEl.innerHTML = '';
     applyEmptyStart();   // every rebuild, every branch — see isEmptyStart
@@ -4183,7 +4318,7 @@ window.FM = window.FM || {};
          over-explaining he asked me to stop doing. */
       if (addRowWanted()) { tracksEl.appendChild(buildAddRow()); return; }
       const empty = document.createElement('div');
-      empty.className = 'tl-empty'; empty.textContent = 'No layers yet. Import media, or add Text or Captions.';   // #1349: the Add menu has no Sample clip to point at
+      empty.className = 'tl-empty'; empty.textContent = 'No layers yet';   // #1349: the Add menu has no Sample clip to point at
       tracksEl.appendChild(empty);
       return;
     }
@@ -4194,6 +4329,7 @@ window.FM = window.FM || {};
     const gctx = liveGroupCtx();
     FM.scene.layers.forEach((layer, index) => {
       if (soloId && layer.id !== soloId) return;
+      if (hiddenByLock(layer)) return;
       if (gctx) { if (!inSubtree(layer, gctx)) return; }   // Edit Group: only the group's members, fully expanded
       else if (hiddenByCollapse(layer) && layer.id !== soloId) return;   // members of a collapsed group stay off-screen (except the phone-solo row itself)
       const row = document.createElement('div');
@@ -4230,6 +4366,7 @@ window.FM = window.FM || {};
        person can see — the eye, undo, a remote edit, the camera button itself — ends in a rebuild, so this is the one
        place their state cannot be skipped. */
     if (FM._syncViewRail) FM._syncViewRail();
+    setEyeStop();   // #1389 (19): here and not in rebuild, which is not the only one that draws the rows
   }
 
   // ---- inertial scrubbing: a flick keeps gliding after you let go, decelerating to a stop ----
@@ -5251,7 +5388,7 @@ window.FM = window.FM || {};
       // the next drag, so without this the button looks like it did nothing at all. (queue 111)
       if (sn) sn.addEventListener('click', () => {
         snapping = !snapping; sn.classList.toggle('active', snapping);
-        if (FM.toast) FM.toast(snapping ? 'Snapping on: clips and keyframes stick to edges' : 'Snapping off: clips move freely', 1500);
+        if (FM.toast) FM.toast(snapping ? 'Snapping on' : 'Snapping off', 1500);
       });
       // Cmd/Ctrl + wheel zooms the timeline — by as much as the wheel moved, so a trackpad pinch zooms as far as the
       // fingers spread and a mouse notch still steps 1.15× (queue 690, sixth hunt: see FM.wheelZoomFactor above)
@@ -5436,6 +5573,9 @@ window.FM = window.FM || {};
            so the scrub has nothing to add here. */
         if (e.target.closest('.tl-addrow--line')) return;
         onDown(e);
+        /* #1383 (3): …BUT IT IS THE BUTTON'S UNTIL THE FINGER HAS REALLY TRAVELLED. A tap that wanders is still a click (an iPhone takes 45 px for one), so a slip of 4 px opened the menu and
+           slid the timeline under it, and the lift let that run on: the playhead stood at the project's end and the new layer landed there. */
+        if (scrub && e.target.closest('.tl-addrow, .tl-wait')) scrub.onAdd = true;
       });
       // right-click ruler → add / remove a marker
       // Marker menu — ONE builder for desktop right-click AND mobile long-press (parity: both
@@ -5661,7 +5801,7 @@ window.FM = window.FM || {};
             /* bughunt2 #6: …but never a LOCKED member. The co-drag list built from the selection already drops locked
                clips (queue 823), and FM.moveClipTo leaves a locked member where it is; this expansion did not, so dragging
                a group bar slid a member he had locked, and the release shifted its keyframes with it. */
-            const expandGrp = (gid) => (FM.groupDescendants ? FM.groupDescendants(gid) : []).forEach(l => { if (!l.locked && !have.has(l.id)) { have.add(l.id); clipMove.group.push({ layer: l, origStart: l.start }); } });
+            const expandGrp = (gid) => (FM.groupDescendants ? FM.groupDescendants(gid) : []).forEach(l => { if (!FM.staysPut(l) && !have.has(l.id)) { have.add(l.id); clipMove.group.push({ layer: l, origStart: l.start }); } });
             if (clipMove.layer.type === 'group') expandGrp(clipMove.layer.id);
             clipMove.group.slice().forEach(g => { if (g.layer.type === 'group') expandGrp(g.layer.id); });
             clipMove._excl = {}; clipMove._excl[clipMove.layer.id] = 1; clipMove.group.forEach(g => { clipMove._excl[g.layer.id] = 1; });
@@ -5767,6 +5907,11 @@ window.FM = window.FM || {};
         }
         if (dragging && scrub) {
           const dx = e.clientX - scrub.startX, dy = e.clientY - scrub.startY;
+          if (scrub.onAdd && !scrub.moved) {   // begun on a button: nothing moves within a tap's reach, and past it the slide begins where the finger is, without a jump
+            if (Math.hypot(dx, dy) <= TAP_SLOP) return;
+            scrub.axis = (Math.abs(dy) > Math.abs(dx) + 4) ? 'y' : 'x'; scrub.moved = true; scrub.startX = e.clientX; scrub.startY = e.clientY;
+            return;
+          }
           // lock to an axis once the finger commits: a clearly-vertical drag pans the layer list,
           // otherwise it's a horizontal grab-scrub (the primary action, so it wins ties).
           if (!scrub.axis && (Math.abs(dx) > 5 || Math.abs(dy) > 5)) scrub.axis = (Math.abs(dy) > Math.abs(dx) + 4) ? 'y' : 'x';
@@ -5832,6 +5977,7 @@ window.FM = window.FM || {};
            placed down there would find nothing left to settle and the report would still never be written (the refuter's
            catch on the hunt's first version of this fix). */
         if ((scrub && scrub.axis === 'x' && scrub.moved) || (clipTap && clipTap.axis === 'x' && clipTap.moved)) scrubProbe.settle(); else scrubProbe.cancel();
+        if (scrub && scrub.onAdd && scrub.moved) shieldClicks(300);   // #1383 (3): a slide that began on the add row opens nothing where it ends
         dragging = false; scrub = null;
         if (clipTap) {
           const ct = clipTap; clipTap = null;
@@ -6117,6 +6263,8 @@ window.FM = window.FM || {};
       // afterwards, so its length can never be stale no matter which edit triggered the rebuild.
       if (FM.autoFitDuration) FM.autoFitDuration();
       syncWaiting(waitingTracks());   // #1330 EE3: the wider column, for the waiting tracks alone
+      /* #1389 (19): the eye that has the keys is drawn anew with its row, at his own press and at a friend's change. It is found again by its layer */
+      const eyeAt = allEyes().indexOf(document.activeElement) >= 0 ? document.activeElement.dataset.lid : null;
       // Freeze the lane width for this pass — see laneViewW. try/finally so a throw inside buildTracks
       // cannot leave a stale width latched for the rest of the session.
       _laneFrozen = 1; _laneW = 0;
@@ -6135,6 +6283,8 @@ window.FM = window.FM || {};
       let want = sTop;
       if (!soloNow && preSoloScroll !== null) { want = preSoloScroll; preSoloScroll = null; }
       if (timelineEl && timelineEl.scrollTop !== want) timelineEl.scrollTop = want;
+      /* its own row alone: with the row gone (a friend deleted the layer, its group closed) the keys go to no other eye, or the next Space hid that layer */
+      if (eyeAt) { const again = allEyes().filter(function (e) { return e.dataset.lid === eyeAt; })[0]; if (again) again.focus({ preventScroll: true }); }
       /* queue 921 S0: …and tell whoever is drawing ON TOP of these rows that they are new elements now.
          Presence paints other people's playheads and selections into the timeline, and buildTracks
          above replaced every row it had them on. Last, so a listener sees the finished rows, and only
@@ -6218,8 +6368,14 @@ window.FM = window.FM || {};
         if (blockOnEdge(targets)) { A.title = 'A: ' + edgeLine(targets); D.title = 'D: ' + edgeLine(targets); A.disabled = D.disabled = false; }
         if (allOnEdge(targets)) S.title = 'S: ' + edgeLine(targets);
       }
+      /* #1385 (20): …but it LOOKS dimmed there, as the key that has nothing to do does, and a press on it still says the line (aria-disabled, which takes the press) */
+      const edge = side !== 0 && blockOnEdge(targets), edgeS = side !== 0 && allOnEdge(targets);
       const state = side === 0 ? 'inside' : (side > 0 ? 'right' : 'left');
-      [A, S, D].forEach(b => { b.setAttribute('aria-label', b.title); b.dataset.state = state; });
+      [A, S, D].forEach(b => {
+        b.setAttribute('aria-label', b.title); b.dataset.state = state;
+        const dim = b === S ? edgeS : edge;
+        if (dim !== (b.getAttribute('aria-disabled') === 'true')) { if (dim) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
+      });
       if (rail.dataset.wired) return;   // handlers are static — bind once
       rail.dataset.wired = '1';
       [A, S, D].forEach(b => b.addEventListener('click', () => { clipKeyAction(b.dataset.key); }));

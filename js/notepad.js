@@ -113,7 +113,6 @@ window.FM = window.FM || {};
 
     const head = el('div', 'np-head');
     head.appendChild(el('div', 'np-title', 'Notes'));   // .np-head is the pad's yellow glued edge now (queue 181)
-    const hint = el('div', 'np-hint', 'Tick a note to be reminded of it when you export.');
     const body = el('div', 'np-list');
     let stale = false, staleTimer = 0, pressing = false;   // queue 987 — a friend's change waiting to be drawn (below)
 
@@ -121,7 +120,7 @@ window.FM = window.FM || {};
       stale = false; clearTimeout(staleTimer);
       body.innerHTML = '';
       const rows = list();
-      if (!rows.length) body.appendChild(el('div', 'np-empty', 'Nothing noted yet. Add a reminder for this project below.'));
+      if (!rows.length) body.appendChild(el('div', 'np-empty', 'Nothing noted yet'));
       const authored = rows.some(authorOf);   // queue 987: if any note has a face, a note without one keeps its words in line
       rows.forEach(n => {
         /* THE NOTE AS THE LIST HOLDS IT NOW (queue 987). A friend's batch can swap the note objects under an open panel
@@ -216,7 +215,7 @@ window.FM = window.FM || {};
     done.addEventListener('click', close);
     actions.appendChild(done);
 
-    card.append(head, hint, body, add, actions);
+    card.append(head, body, add, actions);
     scrim.appendChild(card);
     document.body.appendChild(scrim);
     curScrim = scrim;
@@ -231,7 +230,7 @@ window.FM = window.FM || {};
        hanging off the button first. */
     if (FM.panelSize) sizer = FM.panelSize.attach(card, {
       key: 'notes', name: 'Notes', button: notesButton,
-      parts: () => [hint, body, add, actions],
+      parts: () => [body, add, actions],
       onChange: () => body.querySelectorAll('.np-text').forEach(t => t.dispatchEvent(new Event('np-fit')))
     });
     render();

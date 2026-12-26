@@ -138,6 +138,7 @@ window.FM = window.FM || {};
     var t = FM.drawTool, c = t.cursor;
     t.snapX = t.snapY = null;
     if (!c || !t.points.length) return;
+    if (FM._magnetOn && !FM._magnetOn()) return;   // the magnet is off (queue 620; js/inspector.js has the one answer)
     var thr = 9 / Math.max(1e-6, dispScale());   // ~9 screen px of stickiness, in project units
     var bx = thr, by = thr;
     t.points.forEach(function (p) {
@@ -721,7 +722,7 @@ window.FM = window.FM || {};
        * never showed this. Points are copied out because stop() clears them. */
       var pts = t.points.slice(), fill = t.color;
       stop();
-      FM.addPathLayer(pts, { closed: true, name: 'Drawing', fill: fill });
+      FM.addPathLayer(pts, { closed: true, name: 'Custom shape', fill: fill });   // #1384 (2): its tool's name, as a sketch has
       return;
     }
     if (t.mode === 'vector') {
@@ -740,6 +741,7 @@ window.FM = window.FM || {};
     strokes = [];
     sessionLayerId = null; sessionSubs = []; histPast = []; histFuture = [];   // a new drawing starts a new layer (queue 167) and a fresh history
     erasedLayer = null; erasedAt = null; eraseDirty = false;   // queue 834: a stash belongs to ONE drawing session
+    var was = FM.drawTool.active || document.body.classList.contains('drawing');
     FM.drawTool.active = false; FM.drawTool.mode = null; FM.drawTool.points = []; drawing = false; erasing = false; FM.drawTool.erasing = false;
     FM.drawTool.cursor = null; FM.drawTool.snapX = FM.drawTool.snapY = null;
     if (octx) octx.clearRect(0, 0, overlay.width, overlay.height);
@@ -748,7 +750,7 @@ window.FM = window.FM || {};
     document.body.classList.remove('drawing');
     document.body.classList.remove('draw-vector');
     document.body.classList.remove('n-td3', 'n-td3-side'); document.body.style.removeProperty('--n-td-h');   // #1255 TL1: the TD3 panel's layout goes with the session
-    if (FM.resizeCanvas) FM.resizeCanvas();   // the stage shrinks back to its normal share of the window
+    if (was && FM.resizeCanvas) FM.resizeCanvas();   // the stage shrinks back to its normal share of the window. #508: only from a drawing: a project's card asks for this at every tap, and drew the whole project he was leaving before anything moved
     if (typeof endHook === 'function') { try { endHook(endId && FM.layerById(FM.scene, endId) ? endId : null); } catch (e) {} }
   }
 
@@ -829,8 +831,8 @@ window.FM = window.FM || {};
          undo button just add the undo and redo icons that we have in the normal menu so you can go back
          or forwards." Same paths as #btn-undo / #btn-redo in index.html, so one mark means one thing
          wherever you meet it. */
-      '<button class="db-undo" type="button" title="Undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14l-4-4 4-4"/><path d="M5 10h9a5 5 0 0 1 0 10h-3"/></svg></button>' +
-      '<button class="db-redo" type="button" title="Redo" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14l4-4-4-4"/><path d="M19 10h-9a5 5 0 0 0 0 10h3"/></svg></button>' +
+      '<button class="db-undo" type="button" title="Undo" aria-label="Undo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.64 7.97 A7 7 0 1 0 17.36 7.97"/><path d="M14.47 4.53 L19.66 6.05 L15.06 9.90 Z" fill="currentColor" stroke="none"/></svg></button>' +
+      '<button class="db-redo" type="button" title="Redo" aria-label="Redo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17.36 7.97 A7 7 0 1 1 6.64 7.97"/><path d="M9.53 4.53 L4.34 6.05 L8.94 9.90 Z" fill="currentColor" stroke="none"/></svg></button>' +
       '<button class="db-done" type="button">Done</button>' +
       '<button class="db-cancel" type="button" aria-label="Close sketching">Close</button>';   // updateBar() words it per mode (queue 834)
     document.body.appendChild(bar);
@@ -888,7 +890,7 @@ window.FM = window.FM || {};
      with the look off, or in the Simple editor (FM._fullLook is "not Simple and the look on"), nothing here is on screen.
      A computer whose picture would sit under the card (a wide project) stands the picture beside it instead (body.n-td3-side,
      the inspector card's own layout), so no stroke is ever drawn behind the panel. ═══ */
-  const TD3_COLOURS = ['#ffffff', '#14110d', '#ff5a36', '#f2c14e', '#86b8dc', '#e2509a', '#93cc9b', '#c6a6f0', '#e9a07a', '#2f6e9e', '#bdb4a8', '#5b2333'];
+  const TD3_COLOURS = ['#ffffff', '#000000', '#ff5a36', '#f2c14e', '#86b8dc', '#e2509a', '#93cc9b', '#c6a6f0', '#e9a07a', '#2f6e9e', '#bdb4a8', '#5b2333'];
   const TD3_W = { min: 1, max: 40, tick: 7 };   // the slider's range, and the ruler's 7 px a step (the M6r board's notch)
   const TD3_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">';
   const TD3_ICO = {
@@ -938,7 +940,7 @@ window.FM = window.FM || {};
     td3.vr.setAttribute('aria-valuemin', String(TD3_W.min)); td3.vr.setAttribute('aria-valuemax', String(TD3_W.max));
     td3.cl = mk('span', 'n-td-l n-td-cl', 'Colour');
     td3.sw = mk('div', 'n-td-sws', '<label class="n-td-any" aria-label="Pick any colour"><input type="color" value="#ffffff">' + TD3_ICO.plus + '</label>' +
-      TD3_COLOURS.map(function (c) { return '<button type="button" class="n-td-sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c + '"></button>'; }).join(''));
+      TD3_COLOURS.map(function (c) { return '<button type="button" class="n-td-sw" data-c="' + c + '" style="background:' + c + '" aria-label="Colour ' + c.toUpperCase() + '"></button>'; }).join(''));
     td3.b3 = mk('i', 'n-td-b3');
     // Brush or Erase: the side not chosen presses today's eraser, which clears a half-drawn stroke and redraws the bar
     td3.seg.addEventListener('click', function (e) {
@@ -1266,8 +1268,8 @@ window.FM = window.FM || {};
     bar.classList.remove('hidden');
     bar.querySelector('.db-width').style.display = mode === 'freehand' ? '' : 'none';
     updateBar();
-    /* #1255 TL1 (rule 14, no line that says how to use it): the TD3 panel names the tool itself, so its how-to toast is not raised */
-    if (FM.toast && !td3On()) FM.toast(mode === 'freehand' ? 'Sketching: draw on the canvas' : 'Custom shape: tap the canvas, or nudge with the pad and + Add point', 2800);
+    /* #1255 TL1 (rule 14, no line that says how to use it): under the look no how-to is raised, for Sketching nor for Custom shape (whose bar is not TD3's, so it asked the wrong question) */
+    if (FM.toast && !(FM._fullLook && FM._fullLook())) FM.toast(mode === 'freehand' ? 'Sketching: draw on the canvas' : 'Custom shape: tap the canvas, or nudge with the pad and + Add point', 2800);
   };
 
   FM.drawTools = {

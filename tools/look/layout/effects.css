@@ -65,15 +65,15 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
 html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat="other"] { --fxb-cc: var(--n-cat-other); }
 
 @media (max-width: 700px) {
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet { background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet > .fxb-top { gap: 8px; padding: 6px 10px 8px; background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet { --fxb-row: 55px; background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top { gap: 8px; padding: 6px 10px 8px; background: var(--n-s1); }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet :is(.fxb-close, .fxb-search-btn) { box-sizing: border-box; width: 40px; height: 40px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-disc { fill: transparent; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-cross { stroke: var(--n-t1); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode { box-sizing: border-box; height: 40px; gap: 2px; padding: 3px; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 9px; }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode-btn { min-height: 0; height: 100%; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; text-decoration: none; font-size: 14px; font-weight: 600; letter-spacing: .005em; color: var(--n-t2); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode-btn.on { background: var(--n-t1); color: var(--n-bg); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
-  html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-top .fxmode-btn.off { background: transparent; color: var(--n-t3); opacity: .55; }
+  html:root[data-ui="LOOK"][data-theme] :is(#fx-browser, #afx-browser).fxb-sheet .fxb-top .fxmode { box-sizing: border-box; height: 40px; gap: 2px; padding: 3px; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] :is(#fx-browser, #afx-browser).fxb-sheet .fxb-top .fxmode-btn { min-height: 0; height: 100%; padding: 0 6px; border: 0; border-radius: 6px; background: transparent; box-shadow: none; text-decoration: none; font-size: 14px; font-weight: 600; letter-spacing: .005em; color: var(--n-t2); }
+  html:root[data-ui="LOOK"][data-theme] :is(#fx-browser, #afx-browser).fxb-sheet .fxb-top .fxmode-btn.on { background: var(--n-t1); color: var(--n-bg); clip-path: polygon(0 0, calc(100% - 8px) 0, 100% 8px, 100% 100%, 0 100%); }
+  html:root[data-ui="LOOK"][data-theme] :is(#fx-browser, #afx-browser).fxb-sheet .fxb-top .fxmode-btn.off { background: transparent; color: var(--n-t3); opacity: .55; }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-sec-title { font-size: 11px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--n-t3); }
   html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet :is(.fxb-catview, .fxb-favview) { background: var(--n-s1); }
 
@@ -215,7 +215,6 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser.fxb-sheet .fxb-banner[data-cat
      pages, measured 4 Dec); a row as tall as its tallest tile; the star keeps its place on the picture's corner */
   /* as many across as hold the longest name whole (--tile), four at most: four from a 400 px panel, three in the 300 px one a window under 938 has; the tag wraps by word */
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-grid { --tile: 82px; grid-template-columns: repeat(auto-fill, minmax(max(var(--tile), calc((100% - 36px) / 4)), 1fr)); align-items: stretch; }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #fx-browser.fxb-b4r .fxb-tile > .fxb-needs { white-space: normal; overflow: visible; text-overflow: clip; }
 
   /* the multi-pick add bar at the panel's foot: 68 px, as the board draws it */
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open :is(#fx-browser, #afx-browser).fxb-b4r .fxb-commit { box-sizing: border-box; min-height: 68px; gap: 6px; padding: 0 16px 0 10px; background: var(--n-s1); border-top: 1px solid var(--n-line-strong); box-shadow: none; }
@@ -334,29 +333,6 @@ html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > 
 html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row > .fx-scrub-label { flex: 1 1 100%; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.15; color: var(--n-t1); }
 html:root[data-ui="LOOK"][data-theme] .fx-ed-body:has(> .fx-scrub-row.fx-m6r) > .fx-seg-row > .fx-seg { flex: 1 1 100%; min-width: 0; }
 html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:has(> .fx-swipe-wrap > .fx-ed-body > .fx-scrub-row.fx-m6r) > .fx-swipe-wrap > .fx-head > .fx-name { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 22px; font-weight: 500; line-height: 1.05; letter-spacing: -.02em; white-space: normal; }
-/* THE PHONE'S FOLD ROW (M6r-*-phone .fold; js/inspector.js fxFoldM6r builds it on a phone only): over the open effect's head, 64 px:
-   Back to over the category's name (11 px in the third ink, then 17 px in the display face) after the chevron in a 44 px button;
-   then the minis, 52 x 40 with 6 px corners, 6 px apart, a strip that scrolls sideways with no bar; one on the layer ringed 1.5 px
-   inside in the vermilion ink with an 18 px vermilion check on its corner, its top left cut. A hairline under the row. A computer
-   never shows it. */
-html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-m6r-fold { position: relative; z-index: 2; display: flex; align-items: center; gap: 8px; box-sizing: border-box; height: 64px; padding: 8px 12px 0 4px; background: var(--n-s1); border-bottom: 1px solid var(--n-line); }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-back { flex: none; display: flex; align-items: center; gap: 2px; box-sizing: border-box; height: 44px; margin: 0; padding: 0 2px 0 0; border: 0; border-radius: 9px; background: transparent; color: var(--n-t1); text-align: left; cursor: pointer; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-back > svg { flex: none; box-sizing: border-box; width: 44px; height: 44px; padding: 12px; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-back-t { display: flex; flex-direction: column; justify-content: center; gap: 2px; white-space: nowrap; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-back-t > span { font-size: 11px; font-weight: 500; line-height: 1.1; color: var(--n-t3); }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-back-t > b { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 17px; font-weight: 500; line-height: 1; color: var(--n-t1); }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-minis { flex: 1 1 auto; min-width: 0; display: flex; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-minis::-webkit-scrollbar { display: none; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini { position: relative; flex: none; box-sizing: border-box; width: 52px; height: 40px; margin: 0; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--n-s3); cursor: pointer; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fxb-thumb { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fxb-thumb > .fxb-thumb-glyph { font-size: 15px; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini.on::after { content: ''; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 1.5px var(--n-accent-ink); pointer-events: none; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fx-m6r-ck { position: absolute; right: 0; bottom: 0; z-index: 3; display: grid; place-items: center; width: 18px; height: 18px; background: var(--n-accent); color: var(--n-on-accent); clip-path: polygon(6px 0, 100% 0, 100% 100%, 0 100%); }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini > .fx-m6r-ck > svg { display: block; width: 12px; height: 12px; }
-html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini:focus-visible, html:root[data-ui="LOOK"][data-theme] .fx-m6r-fold > .fx-m6r-back:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--n-bg), 0 0 0 4px var(--n-focus); }
-@media (min-width: 701px) {
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open > .fx-m6r-fold { display: none; }
-}
 /* …on a computer, the desk card's sizes (M6r-dark-desk .cardx), rows 4 px apart inside and 6 px between */
 @media (min-width: 701px) {
   html:root[data-ui="LOOK"][data-theme] .fx-scrub-row.fx-m6r { grid-template-rows: minmax(30px, auto) 30px; row-gap: 4px; }
@@ -414,7 +390,6 @@ html:root[data-ui="LOOK"][data-theme] .fx-m6r-mini:focus-visible, html:root[data
   html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-del { right: 8px; }
   html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-spacer { display: none; }
   html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > .fx-name { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open:not(.fx-m6r3) > .fx-swipe-wrap > .fx-head:has(> .fx-m6r-eye) > :is(.fx-first-tag, .fx-dead-tag) { max-width: 100%; margin-left: 0; white-space: normal; }
 }
 
 /* #1326 a + #1325, AN OPEN EFFECT'S HEAD ON A COMPUTER (option A+C, the logger's call of 9 Dec: "It never breaks a word, keeps every
@@ -455,7 +430,6 @@ html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap >
 html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-icon-btn:has(+ .fx-del) { right: calc(4px + var(--m6r3-p)); }
 html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-del { right: 4px; }
 html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > .fx-name { flex: 1 1 100%; min-width: 0; overflow-wrap: normal; word-break: normal; }
-html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-head > :is(.fx-first-tag, .fx-dead-tag) { max-width: 100%; margin-left: 0; white-space: normal; }
 @container fx-m6r3 (min-width: 200px) {
   /* where the name's room between the chevron and Hide starts and ends, read by js/inspector.js m6r3Fit in either of the card's modes:
      2 px, the grip when there is one and the chevron; three at the pitch and the bin's 4 px */
@@ -481,13 +455,10 @@ html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap >
   html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap > .fx-ed-body > .fx-hear-row > .fx-hear:not(.on):hover { background: var(--n-s3); }
 }
 
-/* #1351 item 2 (#1325), A CLOSED EFFECT'S EYE NEVER LEAVES ITS CARD ON A COMPUTER. At 720 and 900 px the always first tag, which never
-   shrank, pushed a closed Gaussian Blur's eye past the end of its card. The eye is pinned where a row with room puts it (8 px in from
-   the head's right end, centred on it) and the head's words end 6 px before it, so nothing in the head can push it. What gives way is
-   the tag, by the card's own width (a container, fx-shut, as the open card is):
-     - under 262 px (after a grip, Gaussian and the tag's words need 260) always first is its pill without its words, 16 x 8 px in a
-       stronger tint of its own ink; js/inspector.js fxRow starts its title with the words. Does nothing here, which answers why
-       nothing is happening, keeps its words: it takes a line of its own under the name;
+/* #1351 item 2 (#1325), A CLOSED EFFECT'S EYE NEVER LEAVES ITS CARD ON A COMPUTER. The eye is pinned where a row with
+   room puts it (8 px in from the head's right end, centred on it) and the head's words end 6 px before it, so nothing in the head can push
+   it, as a tag beside the name once did (the tags went with #1423). By the card's own width (a container, fx-shut, as the open card is):
+     - under 266 px the head's words stand together at its left end;
      - under 212 px (a child of an open filter) the grip is 16 px, the gaps 4 and the eye 4 px in, so the longest word of a name still
        ends before the eye. A longer one (a name of his own) ends in an ellipsis rather than run under it.
    A mask's row and a blend's are not effects. With the look off, and on a phone, none of this matches. */
@@ -497,14 +468,9 @@ html:root[data-ui="LOOK"][data-theme] .fx-row.fx-open.fx-m6r3 > .fx-swipe-wrap >
   html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head > .fx-eye { position: absolute; top: 0; bottom: 0; right: 8px; margin: auto 0; }
   html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head > .fx-name { overflow: hidden; text-overflow: ellipsis; }
 }
-@container fx-shut (max-width: 261.98px) {
+@container fx-shut (max-width: 265.98px) {
   html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head { justify-content: flex-start; }
   html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head > .fx-spacer { display: none; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head > .fx-first-tag { width: 16px; height: 8px; margin-left: 0; padding: 0; overflow: hidden; font-size: 0; background: color-mix(in srgb, var(--n-t3) 55%, transparent); }
-  html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head:has(> .fx-dead-tag) { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 3px; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head:has(> .fx-dead-tag):has(> .fx-grip) { grid-template-columns: auto auto minmax(0, 1fr); }
-  html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head:has(> .fx-dead-tag) > :is(.fx-grip, .fx-disc) { grid-row: 1 / 3; }
-  html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head > .fx-dead-tag { grid-column: -2 / -1; justify-self: start; max-width: 100%; box-sizing: border-box; margin-left: 0; white-space: normal; }
 }
 @container fx-shut (max-width: 211.98px) {
   html:root[data-ui="LOOK"][data-theme] .fx-row:not(.fx-open, .mask-item, .be-row) > .fx-swipe-wrap > .fx-head { column-gap: 4px; padding-right: 40px; }
@@ -547,8 +513,6 @@ html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big >
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-big > .fxb-m5-no { position: absolute; left: 10px; top: 10px; z-index: 1; padding: 4px 5px 3px; border-radius: 3px; background: rgba(0, 0, 0, .55); color: #fff; font: 600 11px/1 ui-monospace, 'SF Mono', Menlo, monospace; font-variant-numeric: tabular-nums; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card > .fxb-m5-bd { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 16px; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-nm { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 26px; font-weight: 500; line-height: 1; letter-spacing: -.02em; color: var(--n-t1); }
-html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ds { font-size: 13.5px; line-height: 1.4; color: var(--n-t2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-mt { display: flex; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-acts { display: flex; gap: 8px; margin-top: 10px; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-acts > button { box-sizing: border-box; height: 46px; margin: 0; border-radius: 9px; font-size: 15px; font-weight: 700; line-height: 1; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html:root[data-ui="LOOK"][data-theme] #fx-browser > .fxb-m5-card .fxb-m5-ps { flex: 0 0 auto; padding: 0 16px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); }

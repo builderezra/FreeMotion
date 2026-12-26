@@ -285,10 +285,10 @@ window.FM = window.FM || {};
            🔒 THE RED IS UNTOUCHED AND MUST STAY — "Null being red is good" is his, from queue 416. */
         { label: 'Controller', icon: ico('<path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M12 9.5v5M9.5 12h5"/>'),
           desc: 'An invisible handle. Parent layers to it, then move it to move them all together.',
-          add: function () { FM.addNullLayer && FM.addNullLayer(); if (FM.toast) FM.toast('Controller: an invisible handle. Parent layers to it, then move it to move them all at once.', 4200); } },
+          add: function () { FM.addNullLayer && FM.addNullLayer(); } },
         { label: 'Adjustment', icon: ico('<circle cx="12" cy="12" r="8"/><path d="M4 12h16"/>'),
           desc: 'Applies its effects to everything BELOW it, so one grade can cover the whole video.',
-          add: function () { FM.addAdjustmentLayer && FM.addAdjustmentLayer(); if (FM.toast) FM.toast('Adjustment: its effects apply to every layer BELOW it. One grade over the whole video.', 4200); } },
+          add: function () { FM.addAdjustmentLayer && FM.addAdjustmentLayer(); } },
         // An EMPTY group: grouping used to require selecting two layers first, so there was no way to
         // make the container and then fill it. Drag layers onto it, or parent them to it.
         // "New group", not "Empty group" (queue 412) — his words: "Rename empty group to new group".
@@ -416,6 +416,9 @@ window.FM = window.FM || {};
          10.2, and the silhouette is traced explicitly and closed through both bottom corner arcs so the
          ground still reaches the ground. */
       '<path d="M3 17L3 18.6L8.6 14.8L12.4 17.2L15.4 15.6L21 18.6L21 17A2 2 0 0 1 19 19L5 19A2 2 0 0 1 3 17Z" fill="url(#fm-ic-hill)" stroke="none"/>'
+      /* the hills as one line, for the look, which draws this picture in lines (add.css): it ends inside the frame. The filled shape above
+         runs down the frame's sides and round its corners, and drawn as a line it stood out at both (his picture, 23 Dec 2026) */
+      + '<path class="am-hills" d="M4 17.7L8.6 14.8L12.4 17.2L15.4 15.6L20 18" fill="none" stroke="none"/>'
       + '<path d="M3 17V7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10" stroke="#7CC9EA"/>'
       + '<path d="M3 17a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2" stroke="#4ADE80"/>'), options: function () {
       var base = [
@@ -561,8 +564,7 @@ window.FM = window.FM || {};
         /* #1255: the Stacked cards, drawn, as Home's empty Templates tab draws them (was a typed mark) */
         icon: 'template',
         title: 'No templates yet',
-        lines: ['A template is a whole project saved as a starting point: its layers, effects and timing, ready to drop into whatever you are working on.',
-                'To make one: go to the home screen, open a project\u2019s \u22ef menu and choose Save as template.'] } });
+        lines: [] } });
       return out;
     } },
   ];
@@ -1216,6 +1218,12 @@ window.FM = window.FM || {};
       for (var i = 0; i < LIB_SHAPES.length; i++) if (LIB_SHAPES[i][0] === key) return LIB_SHAPES[i][1];
       return key.charAt(0).toUpperCase() + key.slice(1);
     },
+    /* the settings of the tile a shape came from, by its kind and by the name the tile gave it (a copy counts too), or null: what a reset of Customise Shape goes back to (#381; js/inspector.js, asNew). A tile without settings names the shape by its kind, and gives {} */
+    shapeTile: function (layer) {
+      var tab = TABS.filter(function (t) { return t.key === 'shape'; })[0], name = String(layer.name || '').replace(/( copy| \d+)+$/, ''), hit = null;
+      ((tab && tab.options) || []).forEach(function (o) { var f = o.add, own = f && f.shapeOpts; if (!hit && f && f.shape === layer.shape && (own ? own.name === name : name.toLowerCase() === f.shape)) hit = own || {}; });
+      return hit;
+    },
     // container: where to render. opts: { variant: 'panel' | 'sheet', onAfterAdd, onClose }
     render: function (container, opts) {
       opts = opts || {};
@@ -1595,7 +1603,7 @@ window.FM = window.FM || {};
         if (stripAlways && !opts.length) {
           var lePage = document.createElement('div'); lePage.className = 'addmenu-page';
           var le = document.createElement('div'); le.className = 'am-lib-empty';
-          le.textContent = 'Your imports show up here';
+          le.textContent = 'No imports yet';
           lePage.appendChild(le); pager.appendChild(lePage);
         }
         for (var i = 0; i < opts.length; i += perPage) {
@@ -1641,7 +1649,7 @@ window.FM = window.FM || {};
         if (a2rOn && tab.key === 'shape') {
           var shHead = document.createElement('div'); shHead.className = 'am-grp-label am-shape-head';
           var shName = document.createElement('span'); shName.className = 'am-grp-name'; shName.textContent = 'Basic shapes';
-          a2rPage = document.createElement('span'); a2rPage.className = 'am-grp-count am-page-count';
+          a2rPage = document.createElement('span'); a2rPage.className = 'am-page-count fm-sr-only';
           shHead.appendChild(shName); shHead.appendChild(a2rPage);
           bodyEl.appendChild(shHead);
         }

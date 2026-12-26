@@ -384,8 +384,10 @@ window.FM = window.FM || {};
     const thrU = SNAP_PX / k / Math.max(1e-6, Math.abs(m.w * m.sx));
     const thrV = SNAP_PX / k / Math.max(1e-6, Math.abs(m.h * m.sy));
     const others = otherPoints(l, drag.si, drag.pi);
-    const su = nearestVal(tu, others.map(q => q[0]), thrU);
-    const sv = nearestVal(tv, others.map(q => q[1]), thrV);
+    // the magnet governs these too (queue 620: "When you turn off the magnet button it should stop snapping for when you’re moving clips on the canvas too")
+    const mag = !FM._magnetOn || FM._magnetOn();   // js/inspector.js: the one answer
+    const su = mag ? nearestVal(tu, others.map(q => q[0]), thrU) : null;
+    const sv = mag ? nearestVal(tv, others.map(q => q[1]), thrV) : null;
     if ((su != null || sv != null) && (su !== snapU || sv !== snapV) && navigator.vibrate) {
       try { navigator.vibrate(6); } catch (_) {}    // a tick when it CATCHES, not every frame it holds
     }
@@ -470,7 +472,7 @@ window.FM = window.FM || {};
       wrap.appendChild(overlay);
       if (!active.embedded) {
         bar = document.createElement('div'); bar.id = 'pe-bar';
-        bar.innerHTML = '<span>Edit points: drag to move (snaps to the other points) · tap a ring to add · double-tap to delete</span>';
+        bar.innerHTML = '<span>Edit points</span>';
         const done = document.createElement('button'); done.className = 'btn btn-accent'; done.textContent = 'Done';
         done.addEventListener('click', () => FM.pointEdit.stop());
         bar.appendChild(done);

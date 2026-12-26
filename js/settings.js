@@ -355,12 +355,6 @@ window.FM = window.FM || {};
     return row;
   }
 
-  function hintRow(text) {
-    const row = el('div', 'set-row');
-    row.appendChild(el('div', 'set-hint', text));
-    return row;
-  }
-
   // A row that FORGETS something, and stays put while it does. Deliberately not actionRow:
   //   · actionRow shuts the panel before it runs, which is right for anything whose result is on the
   //     screen behind (Trim, Save…, Reset). Here the result IS this row — the count in the hint is the
@@ -422,8 +416,6 @@ window.FM = window.FM || {};
     const row = el('div', 'set-row');
     const txt = el('div', 'set-rowtext');
     txt.appendChild(el('div', 'set-label', 'Default shape colour'));
-    const hint = el('div', 'set-hint');
-    txt.appendChild(hint);
 
     const wrap = el('div', 'set-colorwrap');
     const input = el('input', 'set-color');
@@ -440,9 +432,6 @@ window.FM = window.FM || {};
       input.value = isRnd ? '#29d9bb' : state.shapeColor;   // a sensible starting point if they open it
       rnd.classList.toggle('on', isRnd);
       rnd.setAttribute('aria-pressed', isRnd ? 'true' : 'false');
-      hint.textContent = isRnd
-        ? 'Every new shape gets its own bright colour. Tap the swatch to pick one instead.'
-        : 'Every new shape starts ' + state.shapeColor + '. Shapes already on a timeline keep their colours, and saved elements and templates keep theirs.';
     };
     input.addEventListener('input', () => { state.shapeColor = String(input.value).toLowerCase(); save(); sync(); });
     rnd.addEventListener('click', () => { state.shapeColor = 'random'; save(); sync(); });
@@ -518,16 +507,15 @@ window.FM = window.FM || {};
          What is left in this panel for a project is the one thing that genuinely has nowhere else on a
          desktop: saving a .fmotion.json. On an app with no cloud copy, that file IS the backup. */
       body.appendChild(group(
-        actionRow('Save a project file', 'Downloads THIS project as a .fmotion.json to keep or send to someone. Clips over 6 MB are too big to fit and it will tell you which. For the footage as well, use Back up every project below.', 'Save…',
+        actionRow('Save a project file', '', 'Save…',
           () => press('btn-save-proj')),
       ));
       /* THE REPORTS ARE A LONG WAY DOWN IN A PROJECT (queue 785): measured at 380x800 the "Your last playback" row was
          the 16th of 19 labels, 2,121px into a 3,089px scroll. The project's own settings come first (his ask, queue 52 — its test
          holds the first row), so the row right under them says the reports exist and takes him there. */
       const jump = el('div', 'set-row set-jump');
-      const jumpHead = el('div', 'set-row-head');
+      const jumpHead = el('div', 'set-rowtext');
       jumpHead.appendChild(el('div', 'set-label', 'Reports from this device'));
-      jumpHead.appendChild(el('div', 'set-hint', 'Your last playback, export, project open, scrub and blank clip: the reports the unblock list asks you to copy.'));
       const jumpBtn = el('button', 'set-action', 'Show'); jumpBtn.type = 'button';
       jumpBtn.addEventListener('click', () => {
         const r = document.getElementById('set-reports');
@@ -567,10 +555,10 @@ window.FM = window.FM || {};
       const me = ui.getProfile();
       const kids = el('div', 'set-labs' + (state.collabLabs ? '' : ' hidden'));
       kids.appendChild(stayRow('Your name and colour',
-        me ? me.name : 'Not set yet. You are asked the first time you share or join',
+        me ? me.name : 'Not set yet',
         'Change…', () => ui.profile({ force: true }),
         (h) => { const p = ui.getProfile(); if (h && p && p.name) h.textContent = p.name; }));
-      kids.appendChild(stayRow('Join a friend’s project', 'Paste the link, short code or swap code they sent you.', 'Join…', () => ui.join()));   // #967: a link, a short code or a swap code — the field takes all three
+      kids.appendChild(stayRow('Join a friend’s project', '', 'Join…', () => ui.join()));   // #967: a link, a short code or a swap code — the field takes all three
       /* S8 (§25.5): "Test connection". Not an actionRow — that shuts the panel, and the answer IS this row. Nothing
          is tried until the button is tapped (§23); the result is one sentence per question and the numbers behind
          them in the same copyable box the Reports use, kept as `fm.lastConnReport`. */
@@ -578,7 +566,6 @@ window.FM = window.FM || {};
         const cw = el('div', 'set-row set-conn'); cw.id = 'set-conn';   // not .set-perf (#967 batch 2): the group sits above "What’s slow" now, whose checks find the first .set-perf
         const ch = el('div', 'set-rowtext');
         ch.appendChild(el('div', 'set-label', 'Test connection'));
-        ch.appendChild(el('div', 'set-hint', 'Checks whether links work on this network and whether friends elsewhere can reach you. Nothing about your projects is sent.'));
         const cb = el('div', 'set-perf-btns');
         const tb = el('button', 'set-action set-conn-go', 'Test'); tb.type = 'button';
         const cc = el('button', 'set-action', 'Copy'); cc.type = 'button';
@@ -586,12 +573,12 @@ window.FM = window.FM || {};
         const cout = el('pre', 'set-perf-out');
         let last = '';
         try { last = localStorage.getItem('fm.lastConnReport') || ''; } catch (e) {}
-        cout.textContent = last || 'Nothing yet. Tap Test.';
+        cout.textContent = last || 'Not tested yet';
         cc.disabled = !last;
         tb.addEventListener('click', () => {
           tb.disabled = true; tb.textContent = 'Testing…';
           lines.textContent = '';
-          const wait = el('li'); wait.appendChild(el('span', 'skip', '…')); wait.appendChild(el('span', null, 'Trying. This takes up to ten seconds.'));
+          const wait = el('li'); wait.appendChild(el('span', 'skip', '…')); wait.appendChild(el('span', null, 'Trying…'));
           lines.appendChild(wait);
           ui.testConnection().then(r => {
             lines.textContent = '';
@@ -622,11 +609,11 @@ window.FM = window.FM || {};
       }
       /* S6 (§19.8): Codes only. toggleRow → `apply()` → `syncLabs()`, which stops any relay already running
          the moment it goes on — the switch is a promise about sockets, not about the next session. */
-      kids.appendChild(toggleRow('Swap codes only', ui.CODES_ONLY_HINT || 'No online helpers: links and short codes stop working, and you swap codes with each person instead.', 'collabCodesOnly'));
+      kids.appendChild(toggleRow('Swap codes only', '', 'collabCodesOnly'));
       /* S5: the two §19.8 display switches. Local to this device — they change what YOU see, never what
          the others see of you. `apply()` is not needed: presence reads the setting on every draw. */
-      kids.appendChild(toggleRow('Show others’ pointers', 'Their mouse pointer and their taps, in their colour.', 'collabCursors'));
-      kids.appendChild(toggleRow('Show others’ selections', 'An outline in their colour around the layers they have selected, and a ring on those clips.', 'collabSelections'));
+      kids.appendChild(toggleRow('Show others’ pointers', '', 'collabCursors'));
+      kids.appendChild(toggleRow('Show others’ selections', '', 'collabSelections'));
       /* #967: the master switch is a real OFF — it stops every project shared from this device (collab-ui.js syncLabs),
          so turning it off while anything is shared asks first and names what stops, and the result is said HERE, on
          the row, where he is looking. */
@@ -637,7 +624,7 @@ window.FM = window.FM || {};
          line. The privacy facts are the block under it — one plain sentence, and every third party by name behind
          "What gets sent? ›" (collab-ui.js privacyBlock: the S6 review's rule, kept one tap down). */
       const labsRow = switchRow('Work with friends',
-          'Edit a project together, live, each on your own phone.',   // #921 clause 19: out of testing, so the hint stops saying so
+          '',   // #921 clause 19: out of testing, so the hint stops saying so
           () => !!state.collabLabs,
           () => {
             const flip = () => { state.collabLabs = !state.collabLabs; save(); apply(); kids.classList.toggle('hidden', !state.collabLabs); footWords(); };
@@ -693,23 +680,23 @@ window.FM = window.FM || {};
       /* #1255 clause 4: only where the iPhone's blur exists (FM.sharpTop.device); elsewhere the switch would change nothing, and a
          switch that changes nothing is worse than no row (the rule the Add menu's row keeps). */
       (FM.sharpTop && FM.sharpTop.device && FM.sharpTop.device())
-        ? toggleRow('Sharp top buttons', 'On: the top buttons sit a little lower, clear of the iPhone’s blur at the top of the screen. Off: tight to the clock, as before.', 'sharpTop')
+        ? toggleRow('Sharp top buttons', '', 'sharpTop')
         : null,
       /* #1255: the look he picked, to try on his own phone before it becomes the app (his READY, 24 Nov). A name and three
          choices, no line under it (his rule of 23 Nov: no explanations). Dark and Light are the new look's two halves. */
       lookSeg,
     ));
     body.appendChild(group(
-      toggleRow('Demo mode', 'Hides your photo and video previews (and their filenames) in the Add menu, so a screen recording never shows your camera roll.', 'demoMode'),
-      toggleRow('Show touches', 'Draws a ring where you tap. Screen recordings don’t capture taps on their own.', 'showTouches'),
+      toggleRow('Hide my photos in the Add menu', '', 'demoMode'),
+      toggleRow('Show touches', '', 'showTouches'),
       /* queue 1084: the phone's Add menu on an empty project. A phone-only row: on PC that menu is the inspector band and never
          opens, and a switch that changes nothing is worse than no row (the same rule as the desktop-only hint further down).
          One short line under it, as #990 asked of the dark-mode switch. */
       (window.matchMedia && window.matchMedia('(max-width: 700px)').matches)
-        ? toggleRow('Add menu grows from your tap', 'Off: it slides up from the bottom, as before.', 'addMenuGrow')
+        ? toggleRow('Add menu grows from your tap', '', 'addMenuGrow')
         : null,
-      toggleRow('Show system fonts', 'Off = the text font picker lists only fonts you imported.', 'systemFonts'),
-      selectRow('Default layer duration', 'How long a new photo, text, shape or drawing lasts. Video clips always use their own length.', 'layerDuration', DURATIONS, v => (v < 1 ? v + 's' : v + 's')),
+      toggleRow('Show system fonts', '', 'systemFonts'),
+      selectRow('Default layer duration', '', 'layerDuration', DURATIONS, v => (v < 1 ? v + 's' : v + 's')),
       shapeColorRow(),   // sits with layer duration: both answer "what is a NEW layer like?"
     ));
 
@@ -731,28 +718,13 @@ window.FM = window.FM || {};
         clearRow('Photos & videos',
           c => c ? c + (c === 1 ? ' file' : ' files') + ' remembered from past imports' : 'No photos or videos remembered',
           () => FM.mediaLib.counts().visual, () => FM.mediaLib.clear('visual')),
-        hintRow(n.total
-          ? 'These are the tiles in Add → Media and Add → Audio. Clearing forgets the shortcut only: a project already using a file keeps it, and the file is deleted from this device once no project needs it.'
-          : 'Files you import appear here as one-tap tiles in Add → Media and Add → Audio, so you never have to go back through the file picker for something you have already used.'),
       ));
     }
     body.appendChild(group(
       segmentRow('Playback quality', 'playbackQuality', [
         { label: 'Auto', value: 'auto' }, { label: 'Smooth', value: 'smooth' }, { label: 'Sharp', value: 'detail' },
       ]),
-      hintRow('While playing, the preview renders at a lower resolution so the playhead keeps time, then snaps back to full detail the moment you pause. Auto measures your machine and uses as much detail as it can hold. Smooth pins it low for a slow device, Sharp never trades quality (for a fast computer).'),
     ));
-    // Desktop only — the Studio grid lives behind the same (min-width: 701px) gate, so offering the
-    // choice on a phone would be a switch that does nothing.
-    if (!window.matchMedia || window.matchMedia('(min-width: 701px)').matches) {
-      body.appendChild(group(
-        /* The Classic/Studio switch is GONE (queue 249) — a third layout you could land on by accident
-           is the whole of what he reported. The hint below keeps the part that is still true and still
-           useful: what studio is, and that the band is draggable. */
-        hintRow('The editing panel sits next to the timeline, with the top bar as a rail down the far left, so adding and editing is a short trip from the clips instead of a reach to the top corner, and the canvas gets the height the top bar was using. Drag the top edge of the bottom band to trade canvas height for editing room.'),
-      ));
-    }
-
     /* ── YOUR AI KEY, IN ONE PLACE (queue 930) ───────────────────────────────────────────────────────────────────
      * Ezra: "the only way you can put in an API key is in the director menu. So basically what you should do is move it so
      * that there's a button in both pages that takes you to app settings and it takes you to a section in the app settings
@@ -823,7 +795,7 @@ window.FM = window.FM || {};
     // The old home ⋯ menu, rehomed. Both are app-level rather than project-level, so they belong
     // with the rest of the app's settings and work the same from Home or from inside a project.
     body.appendChild(group(
-      actionRow('Import a project file', 'Open a .fmotion.json backup as a project of its own. A template or element file someone sent you goes straight into Templates or Elements.', 'Import…',
+      actionRow('Import a project file', '', 'Import…',
         () => { if (FM.storage && FM.storage.importFile) FM.storage.importFile(() => { if (FM.home && FM.home.isOpen && FM.home.isOpen()) FM.home.close(); }); }),
       /* ── BACK UP EVERYTHING (queue 869) ────────────────────────────────────────────────────────
        * The row above saves ONE project, by hand, before anything goes wrong. These two are the
@@ -836,11 +808,11 @@ window.FM = window.FM || {};
        * machine. Say the word and it can become something else. */
       /* Only on an install from before the status-bar fix (queue 920) — the steps again, for whenever he is ready. */
       (FM.statusBar && FM.statusBar.staleInstall && FM.statusBar.staleInstall())
-        ? actionRow('Remove the blur at the top of the screen', 'This copy was added to your Home Screen before the fix. A fresh install fixes it: the steps, with a backup first.', 'How…', () => FM.statusBar.explain(true))
+        ? actionRow('Remove the blur at the top of the screen', '', 'How…', () => FM.statusBar.explain(true))
         : null,
-      actionRow('Back up every project', 'Writes ALL your projects into one file you keep wherever you like. Nothing is uploaded anywhere. It saves to this device like any download.', 'Back up…',
+      actionRow('Back up every project', '', 'Back up…',
         () => FM.backupEverything()),
-      actionRow('Restore from a backup', 'Adds every project from a backup file back in. It never replaces or deletes what is already here.', 'Restore…',
+      actionRow('Restore from a backup', '', 'Restore…',
         () => {
           const input = document.createElement('input');
           input.type = 'file'; input.accept = '.json,application/json'; input.style.display = 'none';
@@ -859,10 +831,7 @@ window.FM = window.FM || {};
             if (FM.toast) FM.toast('Restoring…', 3000);
             const r = await FM.storage.restoreBackup(obj, null);
             if (!r.ok) { if (FM.toast) FM.toast(r.reason || 'Nothing in that file could be restored.', 6000); return; }
-            const rd = r.drafts || 0, rp = r.restored - rd;   // queue 915 clause 8
-            let msg = 'Restored ' + rp + (rp === 1 ? ' project' : ' projects') + (rd ? ' and ' + rd + (rd === 1 ? ' draft' : ' drafts') : '') + '.';
-            if (r.failed && r.failed.length) msg += ' ' + r.failed.length + ' could not be read: ' + r.failed.slice(0, 3).join(', ') + '.';
-            if (FM.toast) FM.toast(msg, 8000);
+            if (FM.toast) FM.toast(restoreSaid(r), (r.bare && r.bare.length) || r.full ? 12000 : 8000);
             // queue 915 clause 4: FM.home.refresh did not exist, so this line did nothing and the grid stayed stale
             if (FM.home && FM.home.refresh) FM.home.refresh();
             } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
@@ -871,7 +840,7 @@ window.FM = window.FM || {};
         }),
       /* #1385 KB1: the sheet opens OVER Settings (its 230 above Settings' 220), so its Close goes back to Settings as he left it.
          Closing Settings first left nothing to go back to: Close showed whatever was under Settings, Home or the editor. */
-      actionRow('Keyboard shortcuts', 'The full list, including the ones that have no button.', 'Show',
+      actionRow('Keyboard shortcuts', '', 'Show',
         () => { if (FM.shortcuts) FM.shortcuts.toggle(); }, null, true),
     ));
 
@@ -888,7 +857,7 @@ window.FM = window.FM || {};
     if (inProject) {
       const perfWrap = el('div', 'set-row set-perf');
       const perfOut = el('pre', 'set-perf-out');
-      perfOut.textContent = 'Press Measure, then use the app normally for ten seconds.';
+      perfOut.textContent = 'Not measured yet';
       const perfBtn = el('button', 'set-action', 'Measure');
       perfBtn.type = 'button';
       const copyBtn = el('button', 'set-action', 'Copy'); copyBtn.type = 'button'; copyBtn.disabled = true;
@@ -921,7 +890,6 @@ window.FM = window.FM || {};
       if (stored) { perfOut.textContent = stored; last = stored; copyBtn.disabled = false; }
       const perfHead = el('div', 'set-rowtext');
       perfHead.appendChild(el('div', 'set-label', 'What\u2019s slow'));
-      perfHead.appendChild(el('div', 'set-hint', 'Measures the preview for ten seconds while you use the app, then gives you a block of text to send me. Nothing leaves the device on its own.'));
       const perfBtns = el('div', 'set-perf-btns');
       perfBtns.append(perfBtn, copyBtn);
       perfWrap.append(perfHead, perfBtns, perfOut);
@@ -936,7 +904,6 @@ window.FM = window.FM || {};
     repTog.type = 'button';
     const repTxt = el('span', 'set-rowtext');
     repTxt.appendChild(el('span', 'set-label', 'Reports'));
-    repTxt.appendChild(el('span', 'set-hint', 'Your last playback, export, project open, scrub and blank clip. Open this when you’re asked to copy one.'));
     repTog.append(repTxt, el('span', 'set-reports-chev'));
     const rep = el('div', 'set-reports-body');
     const repOpen = (on) => { rep.classList.toggle('hidden', !on); repTog.setAttribute('aria-expanded', on ? 'true' : 'false'); repFold.classList.toggle('open', on); };
@@ -944,7 +911,37 @@ window.FM = window.FM || {};
     repFold._open = repOpen;
     repOpen(false);
     /* #1255 clause 4: "Top of the screen test" (topTest below). A plain row here, where the rows he pastes from already live. */
-    rep.appendChild(actionRow('Top of the screen test', 'A ruler from the very top of the screen, and three ten-second tests. One screenshot of it shows where the iPhone’s blur ends and what colours it. Changes nothing by itself.', 'Open', () => topTest()));
+    rep.appendChild(actionRow('Top of the screen test', '', 'Open', () => topTest()));
+    /* #1392: how fast THIS device does the heavy effects (FM.fxSpeed, js/perf-probe.js). The last run stays, for a screenshot later. */
+    if (FM.fxSpeed) {
+      const spWrap = el('div', 'set-row set-perf'), spOut = el('pre', 'set-perf-out'), spHead = el('div', 'set-rowtext'), spBtns = el('div', 'set-perf-btns'), spPic = document.createElement('canvas');
+      spPic.className = 'set-speed-pic hidden'; spPic.setAttribute('aria-hidden', 'true');
+      const kept = () => { try { return localStorage.getItem('fm.lastFxSpeed') || ''; } catch (e) { return ''; } };
+      const show = text => {   // a row of the table has tabs in it
+        spOut.textContent = '';
+        text.split('\n').forEach((l, i) => {
+          const c = l.split('\t'); if (c.length < 2) { spOut.append((i && !(spOut.lastChild && spOut.lastChild.nodeType === 1) ? '\n' : '') + l); return; }
+          const r = el('span', 'set-speed-row'); c.forEach(x => r.appendChild(el('span', '', x))); spOut.appendChild(r);
+        });
+      };
+      show(kept() || 'Nothing yet.');
+      spHead.appendChild(el('div', 'set-label', 'Effects speed test'));
+      const spGo = el('button', 'set-action', 'Start'); spGo.type = 'button';
+      const spCopy = el('button', 'set-action', 'Copy'); spCopy.type = 'button'; spCopy.disabled = !kept();
+      spGo.addEventListener('click', async () => {
+        if (FM.fxSpeed.running) { FM.fxSpeed.stop(); return; }
+        spGo.textContent = 'Stop'; spCopy.disabled = true; spPic.classList.remove('hidden');
+        const text = await FM.fxSpeed.run(spPic, t => { if (!spOut.isConnected) FM.fxSpeed.stop(); show(t); });
+        spPic.classList.add('hidden'); spGo.textContent = 'Start';
+        if (text) { try { localStorage.setItem('fm.lastFxSpeed', text); } catch (e) {} } else show(kept() || 'Stopped.');
+        spCopy.disabled = !kept();
+      });
+      spCopy.addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(kept()); if (FM.toast) FM.toast('Copied. Paste it to me', 3000); }
+        catch (e) { try { const r = document.createRange(); r.selectNodeContents(spOut); const s = window.getSelection(); s.removeAllRanges(); s.addRange(r); if (FM.toast) FM.toast('Selected. Use Copy from the menu', 3000); } catch (e2) {} }
+      });
+      spBtns.append(spGo, spCopy); spWrap.append(spHead, spBtns, spPic, spOut); rep.appendChild(spWrap);
+    }
     /* ---- THE DEVICE REPORTS ARE HERE WHETHER OR NOT A PROJECT IS OPEN (queue 785, 5 Sep). Every readout below is a
        record the app wrote about HIS DEVICE — the last playback, export, project open, scrub, blank clip — and twelve
        open items wait on him pasting one of them. They sat inside `if (inProject)` with the Measure button, so from the
@@ -966,7 +963,7 @@ window.FM = window.FM || {};
       const expOut = el('pre', 'set-perf-out');
       let expText = '';
       try { expText = localStorage.getItem('fm.lastExportReport') || ''; } catch (e) {}
-      expOut.textContent = expText || 'Nothing yet. Export something and this will say what happened to the sound.';
+      expOut.textContent = expText || 'Nothing yet';
       const expCopy = el('button', 'set-action', 'Copy'); expCopy.type = 'button'; expCopy.disabled = !expText;
       expCopy.addEventListener('click', async () => {
         const text = expOut.textContent;
@@ -981,7 +978,6 @@ window.FM = window.FM || {};
       });
       const expHead = el('div', 'set-rowtext');
       expHead.appendChild(el('div', 'set-label', 'Your last export'));
-      expHead.appendChild(el('div', 'set-hint', 'What happened to the sound the last time you exported, including whether this browser can encode audio at all. If an export comes out silent, this is the thing to send me.'));
       const expBtns = el('div', 'set-perf-btns');
       expBtns.append(expCopy);
       expWrap.append(expHead, expBtns, expOut);
@@ -1022,7 +1018,6 @@ window.FM = window.FM || {};
         });
         const errHead = el('div', 'set-rowtext');
         errHead.appendChild(el('div', 'set-label', 'Last error'));
-        errHead.appendChild(el('div', 'set-hint', 'Something went wrong recently. This is what happened, in full. Send it to me and I can usually tell you why.'));
         const errBtns = el('div', 'set-perf-btns');
         errBtns.append(errCopy, errClear);
         errWrap.append(errHead, errBtns, errOut);
@@ -1033,7 +1028,7 @@ window.FM = window.FM || {};
       const audOut = el('pre', 'set-perf-out');
       let audText = '';
       try { audText = localStorage.getItem('fm.lastAudioReport') || ''; } catch (e) {}
-      audOut.textContent = audText || 'Nothing yet. Play something with sound in it, press stop, then come back here.';
+      audOut.textContent = audText || 'Nothing yet';
       const audCopy = el('button', 'set-action', 'Copy'); audCopy.type = 'button'; audCopy.disabled = !audText;
       audCopy.addEventListener('click', async () => {
         const text = audOut.textContent;
@@ -1048,7 +1043,6 @@ window.FM = window.FM || {};
       });
       const audHead = el('div', 'set-rowtext');
       audHead.appendChild(el('div', 'set-label', 'Your last playback'));
-      audHead.appendChild(el('div', 'set-hint', 'Whether the sound actually kept playing, and what the app saw when it did not. If audio cuts in and out on your phone, play it, press stop, then send me this.'));
       const audBtns = el('div', 'set-perf-btns');
       audBtns.append(audCopy);
       audWrap.append(audHead, audBtns, audOut);
@@ -1062,7 +1056,7 @@ window.FM = window.FM || {};
       const opOut = el('pre', 'set-perf-out');
       let opText = '';
       try { opText = localStorage.getItem('fm.lastOpenReport') || ''; } catch (e) {}
-      opOut.textContent = opText || 'Nothing yet. This fills in the next time you open a project from Home.';
+      opOut.textContent = opText || 'Nothing yet';
       const opCopy = el('button', 'set-action', 'Copy'); opCopy.type = 'button'; opCopy.disabled = !opText;
       opCopy.addEventListener('click', async () => {
         const text = opOut.textContent;
@@ -1077,7 +1071,6 @@ window.FM = window.FM || {};
       });
       const opHead = el('div', 'set-rowtext');
       opHead.appendChild(el('div', 'set-label', 'Your last project open'));
-      opHead.appendChild(el('div', 'set-hint', 'How smoothly the last project opened from Home: every frame of the slide, and which ones ran long. If opening feels janky on your phone, open one, come here, Copy, and paste it to me.'));
       const opBtns = el('div', 'set-perf-btns');
       opBtns.append(opCopy);
       opWrap.append(opHead, opBtns, opOut);
@@ -1088,7 +1081,7 @@ window.FM = window.FM || {};
       const scOut = el('pre', 'set-perf-out');
       let scText = '';
       try { scText = localStorage.getItem('fm.lastScrubReport') || ''; } catch (e) {}
-      scOut.textContent = scText || 'Nothing yet. This fills in the next time you scrub the timeline.';
+      scOut.textContent = scText || 'Nothing yet';
       const scCopy = el('button', 'set-action', 'Copy'); scCopy.type = 'button'; scCopy.disabled = !scText;
       scCopy.addEventListener('click', async () => {
         const text = scOut.textContent;
@@ -1099,7 +1092,6 @@ window.FM = window.FM || {};
       });
       const scHead = el('div', 'set-rowtext');
       scHead.appendChild(el('div', 'set-label', 'Your last scrub'));
-      scHead.appendChild(el('div', 'set-hint', 'How smoothly the last drag of the playhead ran: every frame, what was selected and which panel was open. If scrubbing feels jumpy on your phone, scrub once, come here, Copy, and paste it to me.'));
       const scBtns = el('div', 'set-perf-btns');
       scBtns.append(scCopy);
       scWrap.append(scHead, scBtns, scOut);
@@ -1110,7 +1102,7 @@ window.FM = window.FM || {};
       const bkOut = el('pre', 'set-perf-out');
       let bkText = '';
       try { bkText = localStorage.getItem('fm.lastBackReport') || ''; } catch (e) {}
-      bkOut.textContent = bkText || 'Nothing yet. Open the effects browser, go into a category, press Back, then come back here.';
+      bkOut.textContent = bkText || 'Nothing yet';
       const bkCopy = el('button', 'set-action', 'Copy'); bkCopy.type = 'button'; bkCopy.disabled = !bkText;
       bkCopy.addEventListener('click', async () => {
         const text = bkOut.textContent;
@@ -1121,7 +1113,6 @@ window.FM = window.FM || {};
       });
       const bkHead = el('div', 'set-rowtext');
       bkHead.appendChild(el('div', 'set-label', 'Your last Back from an effects category'));
-      bkHead.appendChild(el('div', 'set-hint', 'Whether pressing Back in the effects browser stalls the app while thumbnails build: how long until it could take a tap again, and how many tiles were queued. If Back ever freezes on your phone, send me this.'));
       const bkBtns = el('div', 'set-perf-btns');
       bkBtns.append(bkCopy);
       bkWrap.append(bkHead, bkBtns, bkOut);
@@ -1139,7 +1130,7 @@ window.FM = window.FM || {};
       const bcOut = el('pre', 'set-perf-out');
       let bcText = '';
       try { bcText = localStorage.getItem('fm.lastBlankClip') || ''; } catch (e) {}
-      bcOut.textContent = bcText || 'Nothing yet. This fills in if a video ever lands on the timeline with no picture.';
+      bcOut.textContent = bcText || 'Nothing yet';
       const bcCopy = el('button', 'set-action', 'Copy'); bcCopy.type = 'button'; bcCopy.disabled = !bcText;
       bcCopy.addEventListener('click', async () => {
         const text = bcOut.textContent;
@@ -1154,7 +1145,6 @@ window.FM = window.FM || {};
       });
       const bcHead = el('div', 'set-rowtext');
       bcHead.appendChild(el('div', 'set-label', 'A clip with no picture'));
-      bcHead.appendChild(el('div', 'set-hint', 'If a video sits on the timeline but shows nothing, this says what the file was and what this browser will and will not play. Send it to me and I will know which fix it needs.'));
       const bcBtns = el('div', 'set-perf-btns');
       bcBtns.append(bcCopy);
       bcWrap.append(bcHead, bcBtns, bcOut);
@@ -1340,7 +1330,7 @@ window.FM = window.FM || {};
   const IX_BY_LABEL = {
     'Save a project file': 'project', 'Reports from this device': 'project', 'What’s slow': 'project',
     'Project sorting': 'look', 'Toggle dark mode': 'look', 'Sharp top buttons': 'look', 'New look (preview)': 'look',
-    'Demo mode': 'recording', 'Show touches': 'recording',
+    'Hide my photos in the Add menu': 'recording', 'Show touches': 'recording',
     'Add menu grows from your tap': 'editing', 'Show system fonts': 'editing', 'Default layer duration': 'editing', 'Default shape colour': 'editing',
     'Songs': 'imports', 'Photos & videos': 'imports', 'Playback quality': 'playback',
     'Import a project file': 'files', 'Remove the blur at the top of the screen': 'files', 'Back up every project': 'files', 'Restore from a backup': 'files',
@@ -1384,7 +1374,7 @@ window.FM = window.FM || {};
       if (whole) { pageOf(whole).appendChild(g); return; }
       let card = null, curK = '';
       Array.prototype.slice.call(g.children).forEach(r => {
-        const lab = r.querySelector(':scope > .set-label, :scope > .set-rowtext > .set-label, :scope > .set-row-head > .set-label');
+        const lab = r.querySelector(':scope > .set-label, :scope > .set-rowtext > .set-label');
         let k = lab ? (IX_BY_LABEL[lab.textContent] || 'more') : '';
         if (!k) {
           if (!r.querySelector('button, input, select, a')) { hid.appendChild(r); return; }
@@ -1624,8 +1614,19 @@ window.FM = window.FM || {};
     return scrim;
   }
 
+  /* What a restored backup says (FM.storage.restoreBackup's answer): how many came back, which did not, and in which of them clips are missing (#1363). */
+  function restoreSaid(r) {
+    const rd = r.drafts || 0, rp = r.restored - rd;   // queue 915 clause 8
+    const some = l => l.slice(0, 3).join(', ') + (l.length > 3 ? ' and more' : ''), failed = r.failed || [], bare = r.bare || [];
+    return 'Restored ' + rp + (rp === 1 ? ' project' : ' projects') + (rd ? ' and ' + rd + (rd === 1 ? ' draft' : ' drafts') : '') + '.'
+      + (failed.length ? ' ' + failed.length + ' could not be restored: ' + some(failed) + '.' : '')
+      + (bare.length ? ' Clips are missing in ' + some(bare) + '.' : '')
+      + (r.full ? ' Storage is full: keep the file, delete a project you no longer need, then restore again.' : '');
+  }
+
   FM.settings = {
     init() { load(); apply(); },
+    _restoreSaid: restoreSaid,
     topTest: () => topTest(),   /* #1255 clause 4: the Top of the screen test card (Settings, Reports) */
     get(k) { return k ? state[k] : Object.assign({}, state); },
     set(k, v) { state[k] = v; save(); apply(); },

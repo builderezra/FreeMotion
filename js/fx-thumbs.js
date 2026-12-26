@@ -905,7 +905,6 @@ window.FM = window.FM || {};
        Progress 0) are a still 0000 that overflows the tile at the sample's 40px — two digits counting 0 → 25 across the strip
        turn the wheels at every probe moment and fit. The effect's real defaults are untouched. */
     odometer: function (layers, hero) { kf01('progress')(layers, hero); const p = hero.effects[0].params; p.digits = 2; p.to = 25; },
-    dispersion: kf01('progress'),   // progress 0.45 frozen is half a picture; sweeping it IS the effect
     // Defaults tuned for a 1080p comp fling the hero clean off a 96px frame (drift 120px/s, orbit
     // radius 80) — every probe/strip frame showed empty background, so both cached as static no-ops.
     // Scale the motion to the thumb: a visible drift / a tight on-screen orbit.
@@ -1095,6 +1094,9 @@ window.FM = window.FM || {};
        effects' rule below). Demo-only; the real defaults are untouched. */
     asciiart: function (l, h) { h.effects[0].params.cell = 8; },
     contourstrips: function (l, h) { h.effects[0].params.levels = 11; },
+    /* Dispersion (#1246 clause 7): Travel and Grain are project px set for a phone-sized frame, and the tile is 96: a 9 px piece is a tenth
+       of it and 360 px is out of it before the piece has shrunk. The same look scaled to the tile. Demo-only; the real defaults stand. */
+    dispersion: function (l, h) { kf01('progress')(l, h); const p = h.effects[0].params; p.distance = 48; p.scale = 3; },   // its Progress swept, as every dissolve's tile
     filmgrain: function (l, h) { const p = h.effects[0].params; p.amount = 100; p.size = 3; p.color = 60; p.shadows = 100; p.highlights = 100; },
     // A black shadow on a dark backdrop is a shadow you cannot see. Keep it black (that IS the
     // default look) but pull it in close and hard so it reads as an offset edge.
@@ -1397,6 +1399,22 @@ window.FM = window.FM || {};
     return { t0: anchor, t1: t1, anchor: anchor, n: (t1 - anchor < 0.15) ? 1 : FRAMES };
   }
 
+  /* WHEN AN EFFECT SHOWS MOST, inside a tile's window. A hit does nothing at its first instant (#1263), and that instant was the first frame of every strip: on a phone too slow for more
+     than one frame Earthquake's and Rumble Build's tiles were his clip, untouched. So a strip draws this moment first (the still shown while the rest is drawn, too) and the others round it. */
+  function showsAt(inst, w) {
+    const keyed = Object.values((inst && inst.params) || {}).filter(function (p) { return p && Array.isArray(p.kf) && p.kf.length && p.kf.every(function (k) { return typeof k.v === 'number'; }); });
+    let best = w.t0, top = 0;
+    if (!keyed.length) return best;
+    const most = keyed.map(function (p) { return Math.max.apply(null, p.kf.map(function (k) { return Math.abs(k.v); })) || 1; });
+    const times = [w.t0, w.t1];
+    keyed.forEach(function (p) { p.kf.forEach(function (k) { if (k.t > w.t0 && k.t < w.t1) times.push(k.t); }); });
+    times.sort(function (a, b) { return a - b; }).forEach(function (t) {
+      const v = keyed.reduce(function (s, p, i) { return s + Math.abs(FM.evalProp(p, t)) / most[i]; }, 0);
+      if (v > top + 1e-6) { top = v; best = t; }
+    });
+    return best;
+  }
+
   /* One signature over everything a layer preview READS. Content-based on purpose: undo/redo
    * rebuilds layer objects with the SAME ids, so object identity — or a _rev counter on the layer —
    * hands back the pre-undo picture, which is the exact "stale preview of something else" defect
@@ -1608,7 +1626,7 @@ window.FM = window.FM || {};
       const w0 = windowFor(layer, m.preset);
       // a filter tile on his clip is ONE still at the playhead, like the stock filter tile (#482 15.4) — never a strip
       const w = m.still ? { t0: w0.anchor, t1: w0.anchor, anchor: w0.anchor, n: 1 } : w0;
-      let scn = null;
+      let scn = null, peak = w.t0;
       if (m.apply) {
         scn = sceneApplied(layer, m.apply);
         if (!scn) return syntheticFor(m);
@@ -1620,16 +1638,19 @@ window.FM = window.FM || {};
         } catch (e) { inst = null; }
         if (!inst) return syntheticFor(m);
         scn = sceneWith(layer, inst);
+        if (m.preset) peak = showsAt(inst, w);
       }
-      j = { scene: scn, w: w, r: rasterFor(FM.scene.project), frames: [], i: 0, shown: 0 };
+      j = { scene: scn, w: w, r: rasterFor(FM.scene.project), frames: [], i: 0, shown: 0, peak: peak, p: 0 };
       jobs.set(key, j);
     }
     const t0 = now();
     do {
       const at = now();
       try {
-        lrender(j.scene, j.w.t0 + (j.w.n === 1 ? 0 : (j.i / j.w.n) * (j.w.t1 - j.w.t0)), j.r);
-        j.frames.push(lsnap(j.r));
+        /* the first frame drawn is the strongest one (showsAt), slot p of the strip once its length is known; the others fill the slots round it */
+        const t = j.i ? j.w.t0 + ((j.i <= j.p ? j.i - 1 : j.i) / j.w.n) * (j.w.t1 - j.w.t0) : j.peak;
+        lrender(j.scene, t, j.r);
+        const shot = lsnap(j.r); shot._at = t; j.frames.push(shot);
         /* ADAPTIVE STRIP LENGTH, decided by the first frame's measured cost. The nine kernels above
          * cannot be sliced any finer than one frame, and at 3840x2160 one RGB Split frame measured
          * 86ms — a ten-frame strip is ten dropped frames in a row, which is the panel stuttering
@@ -1637,7 +1658,10 @@ window.FM = window.FM || {};
          * gets a single frame: a still of your own layer beats a stutter, and it still beats the
          * stock ball it replaces. Cheap effects (the overwhelming majority — a shake strip on a 4K
          * 12-layer scene measured 2.2ms/frame) are untouched. */
-        if (j.i === 0) { const c = now() - at; j.w.n = (c <= 4) ? j.w.n : (c <= 20 ? Math.min(j.w.n, 4) : 1); }
+        if (j.i === 0) {
+          const c = now() - at; j.w.n = (c <= 4) ? j.w.n : (c <= 20 ? Math.min(j.w.n, 4) : 1);
+          j.p = Math.min(j.w.n - 1, Math.round((j.peak - j.w.t0) / Math.max(1e-6, j.w.t1 - j.w.t0) * j.w.n));
+        }
       } catch (e) {
         // A broken effect must never break the sheet — same contract as generate() above.
         jobs.delete(key);
@@ -1648,6 +1672,7 @@ window.FM = window.FM || {};
     } while (j.i < j.w.n && now() - t0 < sliceMs());
     if (j.i < j.w.n) return null;   // not done — pump() keeps it at the head of the queue
     jobs.delete(key);
+    if (j.p) j.frames.splice(j.p, 0, j.frames.shift());
     return j.frames.length > 1 ? { kind: 'anim', frames: j.frames } : { kind: 'static', frame: j.frames[0] };
   }
 
@@ -1689,6 +1714,7 @@ window.FM = window.FM || {};
   }
   function paint(cv, entry) {
     if (cv._fxPic) return;   // #1253: this tile shows its drawn picture now; a live frame landing late must not cover it
+    cv._fltBox = entry.box || null;
     /* Entries no longer all have one shape: a sample tile is a 192² square, a layer preview is the
      * .fxp-thumb box at the project's aspect. Sizing the canvas FROM THE ENTRY is what stops a
      * fallback tile being blitted 1:1 into the corner of a canvas that was sized for the other one. */
@@ -1717,29 +1743,67 @@ window.FM = window.FM || {};
    * before this one: open the first preset sheet within ~1s of the browser opening and every tile
    * mounted in that window is the same grey ball, permanently. The recipe outlives the entry. */
   const meta = new Map();
-  let queue = [], raf = 0, deferred = 0;
+  let queue = [], raf = 0;
+  /* A LOOK'S PICTURE NEVER STANDS IN A FINGER'S WAY (#1406). It is the dearest single thing in this queue now that it is drawn at the size it is shown: 60 to 100 ms on a phone four
+   * times slower than this laptop, and 78 of them, one a frame, held the Filters page at a dozen frames a second for nine seconds. Ezra, the same night: an effect "should never
+   * completely lag out a thing". So of the looks that wait the nearest to the screen is next, and one he cannot see yet waits as long as the one before it took, so whatever else
+   * moves has every second frame. While the page they stand on is scrolled, and for a breath after a touch, only what is on the screen is drawn; and where one picture costs more
+   * than two frames (a slow phone) none is, so the list moves with the finger and the pictures come when it rests.
+   * A tile that is not laid out (the sections while a search shows its matches) waits until it is, and fltEye wakes the queue then: it was drawn at once, one a frame, for nobody. */
+  let fltMoved = -1e9, fltCost = 0, fltDone = 0, fltNap = 0, fltSay = null, fltBytes = 0, fltMax = 24 * 1024 * 1024;
+  const isLook = function (key) { const m = meta.get(key); return !!m && !m.layerId && !!(m.filter || m.stack); };
+  function fltTurn() {   // which look is drawn now: its place in the queue, or -1, and then a timer comes back for it
+    const cost = fltSay == null ? fltCost : fltSay, moves = 160 - (now() - fltMoved), rest = Math.min(120, cost) - (now() - fltDone); let at = -1, best = Infinity;
+    if (moves <= 1 || cost < 34) {   // 1, not 0: the nap below may end a hair early, and the first look in line was drawn then, laid out or not
+      const W = window.innerWidth, H = window.innerHeight;
+      for (let i = 0; i < queue.length && best > 0; i++) if (isLook(queue[i])) (pendingQ.get(queue[i]) || []).forEach(function (cv) {
+        const r = cv.isConnected ? cv.getBoundingClientRect() : null, d = r && r.width > 0 ? Math.max(0, r.top - H, -r.bottom, r.left - W, -r.right) : Infinity;   // sideways too: with the look off, and in Simple, the looks lie in a row
+        if (d < best) { best = d; at = i; }
+      });
+      if (at < 0 && fltEye && document.documentElement.getBoundingClientRect().width > 0) return -1;   // none of them is laid out
+    }
+    const wait = moves > 0 ? (best > 0 ? moves : rest) : best > 0 && best < Infinity ? rest : 0;
+    if (wait > 1) { if (!fltNap) fltNap = setTimeout(function () { fltNap = 0; schedule(); }, wait); return -1; }
+    return at < 0 ? queue.findIndex(function (k) { return isLook(k) && onPage(k); }) : at;
+  }
+  /* NOBODY CAN SEE THIS TILE (queue 712). Back only removes the category view; the 41 keys it queued kept rendering one per frame into canvases that had left the page. A key whose waiters are all off
+     the page is passed over where it stands, and when nothing in the queue is on the page the ticker RESTS: mountKey's schedule() wakes it the moment a tile is mounted again. Passed over, not dropped:
+     a tile mounted a moment before its section is inserted (remountLive's race) must still get painted. (Each of them went to the back of the queue, a frame apiece: coming from Filters to the effects
+     that was seventy-eight frames before the first effect's picture. One that has been gone for five seconds is dropped: it held its whole old page in memory.) */
+  function onPage(key) { const ws = pendingQ.get(key) || []; return !ws.length || ws.some(function (cv) { return cv.isConnected; }); }
+  function turn() {   // whose picture is drawn now: the first in line that somebody can see. A look that has to wait lets the others by
+    let first = -1, other = -1, young = false; const t = now();
+    for (let i = 0; i < queue.length; i++) {
+      const key = queue[i];
+      if (!onPage(key)) {
+        const age = Math.min.apply(null, pendingQ.get(key).map(function (cv) { return t - (cv._fxAt || t); }));
+        if (age > 5000) { pendingQ.delete(key); jobs.delete(key); queue.splice(i--, 1); } else if (age < 500) young = true;   // young: its section may be put in a frame from now
+        continue;
+      }
+      if (first < 0) first = i;
+      if (!isLook(key)) { other = i; break; }
+    }
+    if (first < 0) { if (young) schedule(); return -1; }
+    if (first === other) return first;
+    const at = fltTurn(); return at < 0 ? other : at;
+  }
+  if (typeof document !== 'undefined' && document.addEventListener) {
+    document.addEventListener('scroll', function (e) { const t = e.target; if (queue.length && t && t.contains && queue.some(function (k) { return isLook(k) && (pendingQ.get(k) || []).some(function (cv) { return t.contains(cv); }); })) fltMoved = now(); }, { capture: true, passive: true });
+    document.addEventListener('pointerdown', function () { if (queue.some(isLook)) fltMoved = now(); }, { capture: true, passive: true });
+  }
   function schedule() { if (!raf && queue.length) raf = requestAnimationFrame(pump); }
   function pump() {
     raf = 0;
+    const next = turn(); if (next < 0) return;
+    if (next) queue.unshift(queue.splice(next, 1)[0]);
     const key = queue[0];
     if (key != null) {
-      /* NOBODY CAN SEE THIS TILE (queue 712). Back only removes the category view; the 41 keys it queued kept rendering
-         one per frame into canvases that had left the page. A key whose waiters are all off the page goes to the back of
-         the queue, and when a full pass finds nothing on the page the ticker RESTS — mountKey's schedule() wakes it the
-         moment a tile is mounted again, and the cache still fills for tiles someone is actually looking at. Deferred, not
-         dropped: a tile mounted a moment before its section is inserted (remountLive's race) must still get painted. */
-      const ws0 = pendingQ.get(key) || [];
-      if (ws0.length && !ws0.some(function (cv) { return cv.isConnected; })) {
-        queue.push(queue.shift()); deferred++;
-        if (deferred >= queue.length) { deferred = 0; return; }
-        schedule(); return;
-      }
-      deferred = 0;
       const m = meta.get(key);
       let entry = cache.get(key);
+      const began = now();
       artFellBack = false;
       if (!entry) entry = (m && m.layerId) ? layerStep(key, m)
-                        : (m && m.filter) ? generateFilter(m.filter)
+                        : (m && m.filter) ? generateFilter(m.filter, pendingQ.get(key))
                         : (m && m.stack) ? generateStack(key, m)
                         : (m && m.preset) ? generatePreset(m.preset)
                         : stockStep(key);   // queue 712: sliced, like layerStep — generate() is the one-call form
@@ -1747,9 +1811,10 @@ window.FM = window.FM || {};
          still PAINTED, so a tile is never blank; it is simply not remembered, and the next mount builds
          the real one. */
       const provisional = artFellBack;
+      if (isLook(key)) { fltDone = now(); fltCost = fltCost ? (2 * fltCost + fltDone - began) / 3 : fltDone - began; }
       if (entry) {
         queue.shift();
-        if (!provisional) cache.set(key, entry);
+        if (!provisional && fltKeep(key, entry)) cache.set(key, entry);
         if (m && m.layerId) remember(key, entry);
         const ws = pendingQ.get(key) || [];
         pendingQ.delete(key);
@@ -1767,22 +1832,70 @@ window.FM = window.FM || {};
     }
     schedule();
   }
+  /* ═══ A FILTER'S PICTURE IS DRAWN AT THE SIZE IT IS SHOWN (#1406) ═══════════════════════════════════════════════════════
+   * Ezra, 23 Dec: "I think the images just come across as too low quality and it just looks kind of shitty". A filter's tile was
+   * drawn on the effects' own scene, 96 units on 192 px, and shown on his phone at 390: stretched to twice its size, and a look's
+   * grain, lines, dots, blur and glow, which are lengths of his 1080 project, came out some eleven times too coarse.
+   * Now the tile's own box says both: as many pixels as the screen gives that box, and four project units to each of its css
+   * pixels, about what a 1080 project has on his canvas, so a look is seen in its tile as it lies on his clip. The photograph
+   * fills the box from its middle. Drawn once the tile is on the page (pump), and again when its box is another one (fltFit). */
+  const FLT_UNITS = 4, FLT_PHONE = { w: 130, h: 87 };   // FLT_PHONE: his phone's tile, for one that is not laid out
+  function fltBox(cvs) {
+    let b = null;
+    (cvs || []).forEach(function (cv) {
+      if (cv.isConnected && cv.clientWidth > 8 && cv.clientHeight > 8 && (!b || cv.clientWidth > b.w)) b = { w: cv.clientWidth, h: cv.clientHeight };
+    });
+    return b || FLT_PHONE;
+  }
+  // what a look with no line in FILTER_SUBJECT stands on, one he saved himself: its first ingredient's own photograph or its section's, never a car (queue 371)
+  function fltPhoto(type) {
+    const reg = FM.fxRegistry.get(type), k = PHOTO_SUBJECT[type] || SECTION_PHOTO[(reg && reg.category) || ''] || 'city';
+    return /^(huracan|mclaren|revuelto|tesla)$/.test(k) ? 'city' : k;
+  }
+  /* HOW MANY ARE KEPT. A look's picture at the size it is shown is about 400 KB, so all of them were 32 MB on his phone and four times that on a large screen, held for as long as the page lives. The first
+     24 MB stay, and since the nearest to the screen are drawn first those are the ones he meets when he opens the page; the rest are drawn again when they are wanted. What stands on the page keeps its own. */
+  function fltDrop(key) { const e = cache.get(key); if (e && e.box) fltBytes -= bytesOf(e); cache.delete(key); }
+  function fltKeep(key, e) { if (!e.box) return true; fltDrop(key); const n = bytesOf(e); if (fltBytes + n > fltMax) return false; fltBytes += n; return true; }
+  let fltWork = null, fltCtx = null;
+  function fltDraw(key, fx, cvs) {
+    const b = fltBox(cvs), k = tileScaleFor(window.devicePixelRatio), w = Math.min(800, Math.round(b.w * k)), h = Math.max(1, Math.round(w * b.h / b.w));
+    const W = b.w * FLT_UNITS, H = b.h * FLT_UNITS, S = Math.max(w, h), art = document.createElement('canvas'); art.width = w; art.height = h;
+    const g = art.getContext('2d'); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    g.translate((w - S) / 2, (h - S) / 2); photoArt(key, paintPhoto)(g, S);
+    const id = '_fxfilter_' + key, L = FM.makeLayer('image', { x: W / 2, y: H / 2, start: 0, duration: 2 }); L.id = id; L.effects = fx;
+    FM.media.set(id, { kind: 'image', el: art, width: W, height: H, duration: 0 });
+    try {
+      if (!fltWork) { fltWork = document.createElement('canvas'); fltCtx = fltWork.getContext('2d', { willReadFrequently: true }); }
+      fltWork.width = w; fltWork.height = h;   // which clears it
+      FM.renderScene(fltCtx, { project: Object.assign({}, PROJ, { width: W, height: H }), layers: [L] }, 0.001);
+      const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(fltWork, 0, 0);
+      return { kind: 'static', frame: c, box: b, units: W };
+    } finally { FM.media.remove(id); }
+  }
+  /* A tile of another shape (Simple's square one after Full's), a wider one (the phone turned), or one drawn before it was laid
+   * out, shows a picture made for another box: it is drawn anew for its own. One picture serves every tile of its look (a starred
+   * filter stands among the favourites and in its section), so all of them on the page wait for the new one. */
+  const fltEye = typeof ResizeObserver === 'function' ? new ResizeObserver(function (all) { all.forEach(function (x) { if (x.target.isConnected) fltFit(x.target); else fltEye.unobserve(x.target); }); schedule(); }) : null;
+  function fltFit(cv) {
+    const key = cv._fxType, m = key && meta.get(key), e = key && cache.get(key), b = cv._fltBox, w = cv.clientWidth, h = cv.clientHeight;   // _fltBox: the box the picture it wears was drawn for
+    const off = function (b) { return w > b.w * 1.08 || Math.abs(w / h - b.w / b.h) > 0.06; };
+    if (!b || !m || !(m.filter || m.stack) || !cv.isConnected || w < 9 || h < 9) return;
+    if (off(b)) {
+      if (e && e.box && !off(e.box)) { paint(cv, e); return; }
+      fltDrop(key); queueFor(key, cv);
+      mounted.forEach(function (r) { const o = r.deref(); if (o && o !== cv && o.isConnected && o._fxType === key) queueFor(key, o); });
+    }
+  }
   /* A FILTER's tile (queue 220). Cheaper than an effect's in the one way that matters: a filter's
    * settings are already chosen by whoever authored it, so none of the ~60 per-effect demo tweaks
-   * apply — sceneFor takes the ready-made container and skips them of its own accord.
+   * apply.
    * STATIC, not animated. Only the grain/noise ingredients in the library vary with time, and paying
-   * an animated strip for 16 tiles on a phone buys a shimmer nobody is choosing a look by.
-   * The SUBJECT comes from the first child's type, which is the same rule effects already follow,
-   * applied to the look's leading ingredient — so a colour filter gets the photo a colour effect gets
-   * rather than a shape. */
-  function generateFilter(id) {
+   * an animated strip for 16 tiles on a phone buys a shimmer nobody is choosing a look by. */
+  function generateFilter(id, cvs) {
     try {
       const box = FM.filters && FM.filters.makeInstance(id);
       if (!box || !box.effects || !box.effects.length) return fallback();
-      const pk = FILTER_SUBJECT[id];
-      const scene = sceneFor(box.effects[0].type, box, 0, pk ? 'photo:' + pk : null);
-      renderFrame(scene, 0.001);
-      return { kind: 'static', frame: snap() };
+      return fltDraw(FILTER_SUBJECT[id] || fltPhoto(box.effects[0].type), [box], cvs);
     } catch (e) {
       if (!warned['f:' + id]) { warned['f:' + id] = 1; console.warn('fx-thumbs: filter preview failed for "' + id + '"', e); }
       return fallback();
@@ -1879,10 +1992,15 @@ window.FM = window.FM || {};
     trackMounted(cv);       // see remountLive — the re-mount sweep must not depend on a CSS class
     if (m) meta.set(key, m);
     const hit = cache.get(key);
+    if (fltEye && m && (m.filter || m.stack) && !m.layerId) fltEye.observe(cv);
     if (hit) { paint(cv, hit); if (m && m.layerId) touch(key); return; }
+    queueFor(key, cv);
+  }
+  function queueFor(key, cv) {
     let ws = pendingQ.get(key);
     if (!ws) { pendingQ.set(key, ws = []); queue.push(key); }
     if (ws.indexOf(cv) < 0) ws.push(cv);
+    cv._fxAt = now();
     schedule();
   }
   // A layer preview's key and recipe, or null when this layer cannot honestly be previewed (in which
@@ -2401,7 +2519,13 @@ window.FM = window.FM || {};
       const P = pic.byType.get(cv._fxPic); if (P && picReady(P)) picShow(cv, P);   // a building one gets its still when built
     });
   }
-  function picStop() {
+  function picStop(over) {   // over(cv): only these, the ones of a menu that closes. What stands elsewhere goes on moving, and a picture still waited for there is made
+    if (over) {
+      let others = false;
+      mounted.forEach(function (ref) { const cv = ref.deref(); if (!cv || !cv._fxPic) return; if (over(cv)) { picVis.delete(cv); if (picIO) picIO.unobserve(cv); } else others = true; });
+      picMakeQ = picMakeQ.filter(function (P) { P.wait = P.wait.filter(function (cv) { return !over(cv); }); if (!P.wait.length) P.queued = false; return P.queued; });
+      if (others) { if (pic.state === 'failed') { pic.state = 'idle'; pic.loadP = null; } return; }
+    }
     if (picRaf) { cancelAnimationFrame(picRaf); picRaf = 0; }
     if (picMakeRaf) { cancelAnimationFrame(picMakeRaf); picMakeRaf = 0; }
     picMakeQ.forEach(function (P) { P.queued = false; P.wait = []; });
@@ -2468,7 +2592,7 @@ window.FM = window.FM || {};
     /* Take ownership of a tile canvas: size its backing store, paint (now if cached, else queued),
      * add class 'ready' on first paint, and keep repainting animated types until it leaves the DOM. */
     mount: function (cv, type) { mountKey(cv, type, null); },
-    /* A FILTER's tile, keyed by library id — the stock photograph, matching the effects GRID it sits beside. With `layer`
+    /* A FILTER's tile, keyed by library id — the stock photograph, drawn for the box the tile stands in (fltDraw). With `layer`
      * (only when the Filters tab's "On my clip" is on, #482 15.4) it is that clip with the filter instead; see filterLayerMeta. */
     mountFilter: function (cv, id, layer) {
       if (!id) return;
@@ -2493,14 +2617,23 @@ window.FM = window.FM || {};
     },
     /* Suite seam (#482 15.4): the tile mountFilter would paint, generated now rather than on the rAF queue — its cache key,
        whether it is his clip, and the frame. */
+    _lookCost: function (ms) { fltSay = ms == null ? null : ms; },   // suite seam: how long a look's picture is taken to need, whatever machine the suite runs on
     _filterTile: function (id, layer) {
       preloadArt(); ensureSamples();   // what mountKey does before any tile
       const m = layer ? filterLayerMeta(id, layer) : null;
-      if (!m) { const e = generateFilter(id); return { key: 'f:' + id, onClip: false, frame: e && (e.frame || (e.frames && e.frames[0])) }; }
+      if (!m) { const e = generateFilter(id); return { key: 'f:' + id, onClip: false, frame: e && (e.frame || (e.frames && e.frames[0])), box: e && e.box, units: e && e.units }; }
       const key = 'f:' + id + '@' + m.layerId + '#' + m.rev;
       let e = null;
       for (let i = 0; i < 64 && !e; i++) e = layerStep(key, m);
       return { key: key, onClip: true, frame: e && (e.frame || (e.frames && e.frames[0])), frames: e && e.frames ? e.frames.length : 1 };
+    },
+    /* Suite seam (#1263): the strip mountPreset would draw of this layer, generated now: the moment each of its frames stands at, in the strip's order. */
+    _presetTimes: function (preset, layer) {
+      preloadArt(); ensureSamples();
+      const key = 'suite:' + preset.id, m = { layerId: layer.id, rev: 0, preset: preset, fx: preset.fx };
+      let e = null; jobs.delete(key);
+      for (let i = 0; i < 64 && !e; i++) e = layerStep(key, m);
+      return (e.frames || [e.frame]).map(function (c) { return c && c._at; });
     },
     /* A PRESET's live preview. With `layer`, the tile is THAT LAYER in its scene with the preset
      * appended to its effect stack — the picture you are about to get. Without one (or when the
@@ -2587,7 +2720,7 @@ window.FM = window.FM || {};
         cvs.forEach(function (cv) { if (cv && cv._fxType) inflight.push(cv); });
       });
       FM.fxThumbs.stopAll();
-      cache.clear(); layerKeys.length = 0; layerBytes = 0;
+      cache.clear(); layerKeys.length = 0; layerBytes = 0; fltBytes = 0;
       const seen = new Set();
       els.concat(inflight).forEach(function (cv) {
         if (seen.has(cv)) return;
@@ -2598,24 +2731,29 @@ window.FM = window.FM || {};
     },
     /* What the layer-preview cache is holding. Exposed because "it is capped at 10MB" is a claim,
      * and a claim about memory that nothing can read is a claim nobody will ever check. */
-    stats: function () { return { layerEntries: layerKeys.length, layerBytes: layerBytes, cap: LAYER_CACHE_MAX, keys: cache.size }; },
+    stats: function () { return { layerEntries: layerKeys.length, layerBytes: layerBytes, cap: LAYER_CACHE_MAX, keys: cache.size, lookBytes: fltBytes, lookCap: fltMax }; },
+    _lookMax: function (n) { fltMax = n == null ? 24 * 1024 * 1024 : n; },   // suite seam
     /* The GENERATION side of the same argument (queue 110). Mounting a whole category at once left
        most tiles blank, and working out why took five probes precisely because none of this was
        readable from outside: whether the queue still held the keys, whether anything was waiting on
        them, whether the rAF loop was alive. It is readable now. */
     queueState: function () {
-      return { queued: queue.length, pending: pendingQ.size, cached: cache.size, jobs: jobs.size, rafArmed: !!raf, head: queue[0] || null };
+      return { queued: queue.length, pending: pendingQ.size, cached: cache.size, jobs: jobs.size, rafArmed: !!raf || !!fltNap, head: queue[0] || null };
     },
     /* Halt the ticker + pending generation (cache retained) — call when the browser closes. */
     /* Suite seams (queue 712): a per-tick budget, and a way to make one key cold again. */
     _sliceMs: function (v) { if (v !== undefined) sliceOverride = v; return sliceMs(); },
-    _uncache: function (key) { cache.delete(key); jobs.delete(key); },
-    stopAll: function () {
-      if (raf) { cancelAnimationFrame(raf); raf = 0; deferred = 0; }
-      queue.length = 0; pendingQ.clear(); jobs.clear();
+    _uncache: function (key) { fltDrop(key); jobs.delete(key); },
+    /* `within`: the menu that closes. What stands outside it goes on: the layer's own card keeps its tiles, and those still waiting for a picture get theirs (they stayed blank) */
+    stopAll: function (within) {
+      const over = function (cv) { return !within || !cv.isConnected || within.contains(cv); };
+      queue = queue.filter(function (key) { const ws = (pendingQ.get(key) || []).filter(function (cv) { return !over(cv); }); if (ws.length) { pendingQ.set(key, ws); return true; } pendingQ.delete(key); jobs.delete(key); return false; });
+      if (!queue.length) { pendingQ.clear(); jobs.clear(); if (raf) { cancelAnimationFrame(raf); raf = 0; } if (fltNap) { clearTimeout(fltNap); fltNap = 0; } }
+      live.forEach(function (frames, cv) { if (over(cv)) live.delete(cv); });
+      if (live.size) { picStop(within && over); return; }
       if (ticker) { clearInterval(ticker); ticker = 0; }
       live.clear();
-      picStop();
+      picStop(within && over);
     },
     /* #1253 seams (read-only except _picsStill / _picsReset, which the suite puts back): what the pictures are doing. */
     _pics: function () { return picInfo(); },

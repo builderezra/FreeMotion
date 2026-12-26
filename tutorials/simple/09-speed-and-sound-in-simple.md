@@ -2,37 +2,35 @@
 
 You'll be able to play a clip faster or slower, turn its sound down, play it backwards, take its sound out as its own bar, and fade music in and out.
 
-Before you start: a project in Simple with two clips (tutorials 01 and 02). <!-- walked 9 Oct at 380 with real touch on hunt/simple-transitions (2.3 to 2.7 on 980-p22-r3), label v17.24; shots/09-01.jpg -->
+Before you start: a project in Simple with two clips (see the lessons **Switch to Simple and back** and **Make a first video**).
 
-1. Tap the first clip so it is selected. The row of tools above Clips, Text, Sound and Overlay shows **Audio, Look, Lift off, Duplicate, Crop, Replace, More, Delete**. Slide the row sideways to reach the ones off the edge. (A picture has no **Audio**.)
-2. Tap **Audio**. The row turns into **Done, Speed, Volume, Reverse, Take sound out**.
-3. Tap **Speed**. The row turns into **Done, 0.5×, 1×, 1.5×, 2×, 3×**, a slider and the speed (1×).
-4. Tap **2×**. The line says "Clip 1 now plays at 2×", the clip's bar gets half as long (10 s becomes 5 s) and the clip after it slides up to meet it (the video goes from 0:20 to 0:15).
-5. For a speed in between, drag the slider's dot. It stops at 0.25× on the left and 4× on the right; I dragged it to 1.9× and the line said "Clip 1 now plays at 1.9×".
-6. Tap **1×** to go back to normal, then **Done**. That takes you back to the Audio row (**Done, Speed, Volume, Reverse, Take sound out**), not to the clip's tools.
-7. Tap **Volume**. The row has **Done**, a slider and a percentage (100%). Drag the slider down. I dragged it to 36% and the line said "Volume 36%". Tap **Done** to come back to the Audio row.
-8. Tap **Reverse**. The line says "Playing backwards". Tap it again to play forwards. You stay in the Audio row.
-9. Tap **Take sound out**. The line says "Sound taken out · it sits on the clip as its own track", and the tool becomes **Put sound back**. Tap that to merge it again ("Sound back in the clip").
-10. Tap **Done** once more to leave the Audio row and get the clip's own tools back.
-11. For music, tap **Sound**, then **Music from your files** and pick a song. A bar for it appears under the video and the line says "Music added · it stays where it is". Its tools are **Volume, Fade, Speed, Stay put, More, Delete**.
-12. Tap **Fade**. The row has **In** and **Out**, each with a **−** and a **+**. Tap **+** twice beside In (1.0 s) and three times beside Out (1.5 s). Each tap is half a second. (An earlier build showed **In 0.0 s** and **Out 0.0 s** side by side; the half seconds are the same.)
-13. Tap **Done**.
+1. Tap the first clip. Its tools take the bottom row's place: **Split**, **Speed**, **Volume**, **Replace** and more. Slide the row sideways to reach the ones off the edge. (A photo has no **Speed** or **Volume**.) <!-- js/simple-tools.js:668-788 trayItems; seen in pictures -->
+2. Tap **Speed**. The row shows **0.5×**, **1×**, **1.5×**, **2×** and **3×**, then a slider, with the speed and the clip's new length beside it. <!-- js/simple-tools.js:851-872 speedRow -->
+3. Tap **2×**. The clip gets half as long, and the clip after it slides up to meet it. <!-- js/spine-edit.js:2267 planSpeed -->
+4. For a speed in between, drag the slider. It goes from 0.25× to 4×. Tap **1×** for normal speed. <!-- js/simple-tools.js:859, :867-870 -->
+5. Tap the **‹** at the left end of the row to go back to the clip's tools. <!-- js/simple-tools.js:1268 backTool -->
+6. Tap **Volume** and drag the slider. 100% is the clip's own loudness, and it goes up to 1000%. **Mute** at the right end turns it off. Tap the **‹** to go back. <!-- js/simple-tools.js:873-929 volumeRow; under the look the slider is a row of bars, :902-926, seen in pictures at 390 and 1280 --> <!-- look instead: 6. Tap **Volume** and slide along the row of bars: the tallest bar is the level. 100% is the clip's own loudness, and it goes up to 1000%. **Mute** at the right end turns it off. Tap the **‹** to go back. -->
+7. Tap **Reverse** to play the clip backwards. The button stays lit while it does; tap it again to play forwards. <!-- js/simple-tools.js:762; js/spine-edit.js:2402 planReverse -->
+8. Tap **Take sound out**. The sound becomes a thin band along the bottom edge of the clip, and the tool becomes **Put sound back**. Tap that to join them again. <!-- js/simple-tools.js:758-761; js/simple-timeline.js:679-680 the band; js/spine-edit.js:2426 planTakeSound, :2441 planPutSoundBack -->
+9. Tap empty space in the timeline to let go of the clip. Slide the timeline to where the music should start, tap **Sound**, then **Music from your files**, and pick a song. Its bar appears under the clips, already selected, with its own tools: **Split**, **Volume**, **Replace**, **Fade** and more. <!-- js/simple-tools.js:395-401, :822; js/spine-edit.js:2201-2222 planAddMusic -->
+10. Tap **Fade**. The row has **In** and **Out**, each with a **−** and a **+**. Each tap is half a second: tap the **+** twice beside **In** and the song takes one second to come in. <!-- js/simple-tools.js:1200-1209 fadeRow; js/spine-edit.js:2387 planFade -->
+11. Tap the **‹**, then tap empty space to let go of the song. <!-- js/simple-tools.js:1268; js/simple-timeline.js:110-114 -->
 
-Tip: The small speaker at the left end of the clip row (**Mute clip sound**) switches the sound off for all your clips at once. Tap it again to turn it on.
+On a computer: the tools are in a row at the foot of the panel at the bottom left. Turn the mouse wheel over the row to slide it. <!-- js/simple-tools.js:296-305; seen in a picture at 1280 -->
 
-Tip: Speed changes the length of the clip, so the clips after it slide to fill the gap or move later. Volume and Fade need a clip with sound; a picture has neither. <!-- Speed moving the neighbours was walked (step 3). "A picture has neither" is Read from js/simple-tools.js trayFor (a picture gets only Replace), not walked -->
+Tip: The small speaker at the left end of the clip row (**Mute clip sound**) switches the sound off for all your clips at once. Tap it again to turn it on. <!-- js/simple-timeline.js:683-694; js/spine-edit.js:2766 planMuteClips -->
 
-If it doesn't work: a tool you cannot find is probably off the right edge of the row; slide the row sideways. Tools that slide under **More** and **Delete** are hidden by them, not pressable. <!-- CORRECTED 9 Oct (S13): an earlier version of this paragraph said a tap near Delete could press Delete. That came from my script tapping the computed centre of a tool that was hidden behind the pinned buttons; a person cannot tap what is not drawn. The pins paint a solid panel (styles.css .sm-pins). -->
+Tip: A new speed changes the clip's length, so the clips after it move with it. Volume and a fade never move anything. <!-- js/spine-edit.js:2267, :2374, :2387 -->
 
+If it doesn't work: A tool you cannot find is off the right edge of the row; slide the row sideways. A speed that is greyed would make the clip too short. If the row says "Speed changes over the clip", the speed was set to change in the Full editor: tap **Use one speed** first. <!-- js/simple-tools.js:854-861 -->
 
 ## Verification
-| step | what I did (380 px, real touch, hunt/simple-transitions, v17.24) | what happened | file:line |
-|---|---|---|---|
-| 1 | tapped clip A | 13 tools | js/simple-tools.js trayFor |
-| 3 | Speed, 2× | clipA 0+5 at 2×, clipB 5+10, project 15.005 | js/spine-edit.js planSpeed |
-| 4 | dragged the slider | 1.9×, project 15.268 | js/simple-tools.js speedRow |
-| 6 | Volume, dragged the slider | volume 0.36, line "Volume 36%" | js/simple-tools.js volumeRow |
-| 7 | Reverse | reversed true | js/spine-edit.js planReverse |
-| 8 | Take sound out, Put sound back | twin layer made, then merged | js/spine-edit.js planTakeSound |
-| 9, 10 | Sound, music, Fade + | fadeIn 1, fadeOut 1.5 | js/simple-tools.js fadeRow |
-| undo after Delete | not walked | Read only | none |
+| step | file:line (read at a3e442aad, v18.90) | how |
+|---|---|---|
+| 1 | js/simple-tools.js:668-788 | seen in pictures of Simple on a phone and at 1280 |
+| 2, 3, 4 | js/simple-tools.js:851-872; js/spine-edit.js:2267 | walked 9 Oct (v17.24): 2× and 1.9×; the new length beside it read |
+| 5 | js/simple-tools.js:1268 | read |
+| 6 | js/simple-tools.js:873-929 | the slider walked 9 Oct (v17.24); Mute and the range read; the look's row of bars seen in pictures |
+| 7, 8 | js/spine-edit.js:2402, :2426, :2441 | walked 9 Oct (v17.24); the lit button and the band read |
+| 9, 10 | js/spine-edit.js:2201-2222, :2387 | walked 9 Oct (v17.24): a fade in of 1 s |
+| If it doesn't work | js/simple-tools.js:854-861 | read, not walked |

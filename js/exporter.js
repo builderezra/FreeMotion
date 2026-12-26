@@ -2140,6 +2140,7 @@ window.FM = window.FM || {};
 
       const projCanvas = document.createElement('canvas');
       projCanvas.width = P.width; projCanvas.height = P.height;
+      projCanvas.__fmKeep = true;   // #1392: a photo that stands still is worked out once for all its frames
       const projCtx = projCanvas.getContext('2d');
       /* ⚠️ BUILT HERE, NOT WHERE THE OLD `blit` SAT. The original was a closure and read `projCanvas`
          lazily at call time, so its position above the declaration was harmless. A factory takes the
@@ -2648,6 +2649,7 @@ window.FM = window.FM || {};
 
       const projCanvas = document.createElement('canvas');
       projCanvas.width = P.width; projCanvas.height = P.height;
+      projCanvas.__fmKeep = true;   // #1392: a photo that stands still is worked out once for all its frames
       const projCtx = projCanvas.getContext('2d');
       /* queue 669: this path's own blit. Without a custom size outW/outH come straight off the project's
          aspect, so `fit` is null and the draw is a plain scale — byte-for-byte what it always was. With
@@ -2751,6 +2753,7 @@ window.FM = window.FM || {};
 
       const projCanvas = document.createElement('canvas');
       projCanvas.width = P.width; projCanvas.height = P.height;
+      projCanvas.__fmKeep = true;   // #1392: a photo that stands still is worked out once for all its frames
       const projCtx = projCanvas.getContext('2d');
       /* queue 669: this path's own blit — a plain scale without a custom size, contained and
          letterboxed with one (queue 690), exactly as in runGif. */

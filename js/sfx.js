@@ -2647,7 +2647,7 @@ window.FM = window.FM || {};
     return ch ? Object.keys(ch).map(k => ({ key: k, label: optLabel(k), c: ch[k] })) : [];
   }
   /* FINDING A SOUND. A pack sound brought its own words; these are the thirty older ones', on a table of their own so the recipes
-     stay as they are. Every word typed must be found in the name, the category or a tag. */
+     stay as they are. By name, tag and category, best first: the one rule every search box follows (FM.searchRank, js/fx-registry.js). */
   const OLD_TAGS = {
     'whoosh': ['air', 'fast', 'swoosh', 'pass', 'transition'], 'swish': ['whip', 'fast', 'whoosh', 'sword', 'transition'], 'reverse-whoosh': ['backwards', 'rewind', 'suck', 'whoosh', 'transition'],
     'impact': ['boom', 'hit', 'slam', 'cinematic', 'trailer', 'bass'], 'thud': ['hit', 'thump', 'bump', 'fall', 'heavy', 'low'], 'sub-drop': ['boom', 'bass', 'sub', 'low', 'rumble', 'trailer', 'cinematic'],
@@ -2662,9 +2662,7 @@ window.FM = window.FM || {};
   };
   SFX.forEach(s => { if (!s.tags && OLD_TAGS[s.id]) s.tags = OLD_TAGS[s.id]; });
   function searchSounds(text) {
-    const words = String(text == null ? '' : text).toLowerCase().split(/\s+/).filter(Boolean);
-    if (!words.length) return SFX.slice();
-    return SFX.filter(s => { const hay = [s.name, s.cat].concat(s.tags || []).join(' ').toLowerCase(); return words.every(w => hay.indexOf(w) >= 0); });
+    return FM.searchRank(SFX, text, s => ({ name: s.name, also: s.tags, cat: s.cat })).map(f => f.item);
   }
 
   /* ---- the panel -------------------------------------------------------------------------------

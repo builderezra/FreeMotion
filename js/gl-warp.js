@@ -45,6 +45,7 @@
     'void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }';
 
   let _cv = null, _gl = null, _tex = null, _quad = null, _dead = false;
+  const _fields = new Map();        // #1425: the tables effects bring along, by their bytes → texture
   const _progs = new Map();          // glsl body → { prog, u: {name → location} }
   const _stats = { gpu: 0, cpu: 0, compiled: 0, lost: 0, chained: 0, chains: 0, reason: '' };
 
@@ -91,7 +92,7 @@
   }
 
   function reset() {
-    _gl = null; _cv = null; _tex = null; _quad = null; _progs.clear();
+    _gl = null; _cv = null; _tex = null; _quad = null; _progs.clear(); _fields.clear();
     _fbo = null; _ping[0] = null; _ping[1] = null; _ppW = 0; _ppH = 0;
   }
 
@@ -132,6 +133,34 @@
     '}'
   ].join('\n');
 
+  /* A FIELD (#1425): a table of bytes an effect brings along, uniforms._field = { w, h, data: Uint8Array of w * h * 4 }, for what a shader cannot work out as
+     JavaScript does (Glass's random cells come from whole numbers of 32 bits). In a body fmField(vec2(column, row)) is its four bytes, each as 0 … 1. The bytes are
+     the key: the same table is handed over once, and the last three are kept. One larger than a texture may be throws, and the caller goes its own way.
+     A field may be a picture too, { w, h, cv: canvas } (Polar Displacement's map), and a table may be fractions, a Float32Array with `live` when it is filled anew for
+     each picture (Squish's columns and rows; WebGL 2 only): those are handed over each time. The sampler is highp in so many words: a sampler is lowp by default, and a
+     phone's chip may then hand back fractions cut to a few bits. */
+  function field(g, p, uni) {
+    const f = uni && uni._field; if (!f || !p.u._fieldT) return;
+    const by = f.cv || f.data; let t = _fields.get(by); g.activeTexture(g.TEXTURE1);
+    try {
+      const lay = function () {
+        if (f.cv) g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, f.cv);
+        else if (f.data instanceof Float32Array) { if (!g.RGBA32F) throw new Error('no tables of fractions here'); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA32F, f.w, f.h, 0, g.RGBA, g.FLOAT, f.data); }
+        else g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, f.w, f.h, 0, g.RGBA, g.UNSIGNED_BYTE, f.data);
+      };
+      if (t) { g.bindTexture(g.TEXTURE_2D, t); if (f.cv || f.live) lay(); }
+      else {
+        if (Math.max(f.w, f.h) > g.getParameter(g.MAX_TEXTURE_SIZE)) throw new Error('the field is larger than a texture may be');
+        while (_fields.size > 2) { const k = _fields.keys().next().value; g.deleteTexture(_fields.get(k)); _fields.delete(k); }
+        t = g.createTexture(); g.bindTexture(g.TEXTURE_2D, t);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+        g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.NEAREST); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MAG_FILTER, g.NEAREST);
+        lay(); _fields.set(by, t); _stats.fields = (_stats.fields || 0) + 1;
+      }
+      g.uniform1i(p.u._fieldT, 1); g.uniform2f(p.u._fieldR, f.w, f.h);
+    } finally { g.activeTexture(g.TEXTURE0); }
+  }
+
   function program(g, body, uNames) {
     /* \u001f (unit separator), NOT a NUL. A NUL makes grep treat the WHOLE FILE as binary and go
        silent — `grep -n "function program" js/gl-warp.js` printed nothing on a file that plainly
@@ -159,6 +188,8 @@
          pixels the CPU blends — a LINEAR texture would blend before the edge rule and disagree at every border. */
       'uniform float u_fmEdges;',
       'uniform float u_fmSmooth;',
+      'uniform highp sampler2D fmFieldT;', 'uniform vec2 fmFieldR;',
+      'vec4 fmField(vec2 c){ return texture2D(fmFieldT, (c + vec2(0.5)) / fmFieldR); }',
       decls,
       PRELUDE,
       /* One texel by INTEGER index, through the edge rule. The wrap and the mirror use floor((i + 0.5) / n), not mod(i, n):
@@ -236,7 +267,8 @@
     }
     const u = { res: g.getUniformLocation(prog, 'res'), src: g.getUniformLocation(prog, 'src'),
                 _flip: g.getUniformLocation(prog, 'u_fmChainFlip'),
-                _edges: g.getUniformLocation(prog, 'u_fmEdges'), _smooth: g.getUniformLocation(prog, 'u_fmSmooth') };   // #482 polish 10.1
+                _edges: g.getUniformLocation(prog, 'u_fmEdges'), _smooth: g.getUniformLocation(prog, 'u_fmSmooth'),
+                _fieldT: g.getUniformLocation(prog, 'fmFieldT'), _fieldR: g.getUniformLocation(prog, 'fmFieldR') };   // #482 polish 10.1
     uNames.forEach(n => { u[n] = g.getUniformLocation(prog, 'u_' + n); });
     p = { prog: prog, u: u };
     _progs.set(key, p);
@@ -326,6 +358,7 @@
         g.uniform1f(p.u._edges, (samp && samp.edges) || 0);
         g.uniform1f(p.u._smooth, (samp && samp.smooth) || 0);
         for (let i = 0; i < names.length; i++) { const v = uniforms[names[i]]; g.uniform1f(p.u[names[i]], v === true ? 1 : v === false ? 0 : v); }
+        field(g, p, uniforms);
         g.viewport(0, 0, W, H);
         g.drawArrays(g.TRIANGLES, 0, 3);
         _stats.gpu++;
@@ -348,6 +381,8 @@
        Now: ONE upload, N shader passes ping-ponging between two framebuffer textures, ONE blit.
        `passes` is [{body, uniforms, edges, smooth}, …] in APPLICATION order — passes[0] runs first.
        Returns the canvas, or null for every "cannot", and null means the caller's existing path. */
+    /* The tables and pictures effects brought along are let go with the other scratch plates (FM.releaseScratch). */
+    release: function () { if (_gl) _fields.forEach(function (t) { _gl.deleteTexture(t); }); _fields.clear(); },
     runChain: function (srcCanvas, W, H, passes) {
       if (FM._noGL) { _stats.cpu++; _stats.reason = 'disabled by FM._noGL'; return null; }
       if (!passes || passes.length < 2 || !srcCanvas || !(W > 0) || !(H > 0)) return null;
@@ -391,6 +426,7 @@
             const v = uni[names[n]];
             g.uniform1f(p.u[names[n]], v === true ? 1 : v === false ? 0 : v);
           }
+          field(g, p, uni);
           g.viewport(0, 0, W, H);
           g.drawArrays(g.TRIANGLES, 0, 3);
           if (!last) srcTex = _ping[i % 2];

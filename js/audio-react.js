@@ -344,12 +344,11 @@ window.FM = window.FM || {};
   }
   const NOT_THERE = 'not on screen during this sound';
   function secs(v) { return Math.round(v * 100) / 100 + ' s'; }
-  // what the sheets say of a target that is there for a part of the sound only: "Star starts at 1.05 s, so its keys run from 1.05 s to 2 s."
+  // what the sheets say of a target that is there for a part of the sound only: "Keys from 1.05 s to 2 s"
   function whenLine(layer, target) {
     const w = together(layer, target);
     if (!w || !(w.late || w.early)) return '';
-    const why = [w.late ? 'starts at ' + secs(w.from) : '', w.early ? 'ends at ' + secs(w.to) : ''].filter(Boolean).join(' and ');
-    return (target.name || target.type || 'Layer') + ' ' + why + ', so its keys run from ' + secs(w.from) + ' to ' + secs(w.to) + '.';
+    return 'Keys from ' + secs(w.from) + ' to ' + secs(w.to);
   }
 
   FM.closeAudioReactSheet = function (root) { closeSheet(root || document.getElementById('ar-sheet') || document.querySelector('.ar-sheet')); };
@@ -613,10 +612,6 @@ window.FM = window.FM || {};
     head.appendChild(h); head.appendChild(close);
     sheet.appendChild(head);
 
-    const sub = document.createElement('div');
-    sub.textContent = 'Drive a property from this clip’s loudness.';
-    sub.style.cssText = 'font-size:12px;color:var(--text-dim);margin-bottom:14px;';
-    sheet.appendChild(sub);
 
     // band segmented
     sheet.appendChild(fieldLabel('Band'));
@@ -1437,13 +1432,7 @@ window.FM = window.FM || {};
     const vb = document.createElement('span'); vb.textContent = fmt(val); vb.style.cssText = 'font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums;';
     top.appendChild(lb); top.appendChild(vb);
     row.appendChild(top);
-    if (hint) {
-      const hn = document.createElement('div');
-      hn.className = 'ar-hint';
-      hn.textContent = hint;
-      hn.style.cssText = 'font-size:11px;line-height:1.35;color:var(--text-faint);margin:-1px 0 5px;';
-      row.appendChild(hn);
-    }
+    if (hint) lb.title = hint;   // under a resting mouse; nothing on the page explains (#1403)
     const inp = document.createElement('input');
     inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = val;
     inp.style.cssText = 'width:100%;height:40px;accent-color:var(--accent);';

@@ -357,10 +357,11 @@ window.FM = window.FM || {};
   const HEAD_HALF = 17;
   CM.atHead = function () {
     if (!installed || !FM.timeline || !FM.timeline.timeToX) return null;
+    const pins = list().filter(function (c) { return c && !c.resolved && typeof c.t === 'number' && isFinite(c.t) && typeof c.id === 'string'; });
+    if (!pins.length) return null;   // #508: asked at every step of the playhead, and where that is on the page is a reading of the page; with no comment there is nothing to hold it against
     const hx = FM.timeline.timeToX(+FM.time || 0);
     let best = null, bd = HEAD_HALF;
-    list().forEach(function (c) {
-      if (!c || c.resolved || typeof c.t !== 'number' || !isFinite(c.t) || typeof c.id !== 'string') return;
+    pins.forEach(function (c) {
       const d = Math.abs(FM.timeline.timeToX(CM.pinTime(c)) - hx);
       if (d <= bd) { bd = d; best = c; }
     });
@@ -479,7 +480,7 @@ window.FM = window.FM || {};
     composer.textContent = '';
     composer.classList.toggle('cc-ro', !CM.canWrite());
     if (!CM.canWrite()) {
-      composer.appendChild(el('div', 'cc-note', 'You can read the comments. Ask the owner to make you a Commenter or an Editor to add one.'));
+      composer.appendChild(el('div', 'cc-note', 'Viewers can only read'));
       return;
     }
     const note = el('div', 'cc-note cc-say hidden');
@@ -573,7 +574,7 @@ window.FM = window.FM || {};
     if (title) title.textContent = open.length ? 'Comments · ' + open.length + ' open' : 'Comments';
     const keepScroll = listEl.scrollTop;
     listEl.textContent = '';
-    if (!all.length) listEl.appendChild(el('div', 'cc-empty', CM.canWrite() ? 'No comments yet. Say something about the edit below.' : 'No comments yet.'));
+    if (!all.length) listEl.appendChild(el('div', 'cc-empty', 'No comments yet.'));
     open.forEach(function (c) { listEl.appendChild(thread(c)); });
     if (done.length) {
       listEl.appendChild(btn('cc-resolved', done.length + ' resolved: ' + (showResolved ? 'hide' : 'show'), function () { showResolved = !showResolved; render(); }));

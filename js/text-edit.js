@@ -592,7 +592,7 @@ window.FM = window.FM || {};
     if (FM._colorField && FM._fillGet && FM._fillSet) {
       // Fetch the layer FRESH on each read/write — an undo/redo while the colour popover is open
       // swaps FM.scene.layers, so a captured `l` would write to a stale (detached) layer object.
-      wrap.appendChild(FM._colorField(() => { const c = layer(); return c ? FM._fillGet(c) : '#ffffff'; }, v => { const c = layer(); if (c) FM._fillSet(c, v); }));
+      wrap.appendChild(FM._colorField(() => { const c = layer(); return c ? FM._fillGet(c) : '#ffffff'; }, v => { const c = layer(); if (c) FM._fillSet(c, v); }, { keep: () => { const c = layer(); return c ? FM._fillKeep(c) : null; }, show: updateBarLabels }));
       wrap.addEventListener('input', updateBarLabels);
       wrap.addEventListener('click', () => setTimeout(updateBarLabels, 0));
     }
@@ -988,7 +988,7 @@ window.FM = window.FM || {};
      Style, Animate and Captions are today's rows (inspector.js buildTextExtras, CALLED, never copied), each sorted under its tab.
      Every drawing is a fixed string; a font's and a layer's name go in by textContent. */
   function tx2Mode() { return !!(FM._fullLook && FM._fullLook()); }   // the look on, in the Full editor (inspector.js shapeIA2rOn)
-  const TX2_SW = ['#ffffff', '#14110d', '#f2c14e', '#ff6b4a', '#e2509a', '#5aa9ff', '#48c78e'];   // TF2's colours, as drawn
+  const TX2_SW = ['#ffffff', '#000000', '#f2c14e', '#ff6b4a', '#e2509a', '#5aa9ff', '#48c78e'];   // TF2's colours, as drawn; black is Colouring & Media's own (#1389 (14))
   const TX2_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
   const TX2_ICO = {
     chev: TX2_SVG + ' class="te-chev" stroke-width="2"><path d="m7 10 5 5 5-5"/></svg>',
@@ -1316,7 +1316,7 @@ window.FM = window.FM || {};
       if (!FM._colorField || !FM._fillGet || !FM._fillSet) return;
       const wrap = elc('div', 'te-tx2-more');
       // the layer read FRESH on each read and write, as buildColorPop does: an undo swaps FM.scene.layers under an open picker
-      wrap.appendChild(FM._colorField(() => { const c = layer(); return c ? FM._fillGet(c) : '#ffffff'; }, v => { const c = layer(); if (c) FM._fillSet(c, v); }));
+      wrap.appendChild(FM._colorField(() => { const c = layer(); return c ? FM._fillGet(c) : '#ffffff'; }, v => { const c = layer(); if (c) FM._fillSet(c, v); }, { keep: () => { const c = layer(); return c ? FM._fillKeep(c) : null; }, show: updateBarLabels }));
       wrap.addEventListener('input', updateBarLabels);
       wrap.addEventListener('click', () => setTimeout(updateBarLabels, 0));
       sec.appendChild(wrap);
@@ -1455,6 +1455,7 @@ window.FM = window.FM || {};
       opts = opts || {};
       const l = FM.scene.layers.find(x => x.id === layerId);
       if (!l || l.type !== 'text') { if (FM.toast) FM.toast('Select a text layer'); return; }
+      if (FM.lockedNo && FM.lockedNo(l)) return;   // #1389 (17)
       if (active) teardown();
       if (FM.pointEdit && FM.pointEdit.isActive && FM.pointEdit.isActive()) FM.pointEdit.stop();
       if (FM.cropTool && FM.cropTool.isActive && FM.cropTool.isActive()) FM.cropTool.stop();

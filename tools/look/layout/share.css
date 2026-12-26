@@ -141,7 +141,6 @@ html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow > .shr-lea
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow > .shr-navt { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-navrow > .shr-chev { width: 18px; height: 18px; color: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-comments { border-top: 1px solid var(--n-line); }
-html:root[data-ui="LOOK"][data-theme] #shr-hl2 .shr-side > .cs-comments > .cs-add-sub { display: none; }   /* HN: what the row is for is lesson 17's */
 
 /* the switch that stays, and Done */
 html:root[data-ui="LOOK"][data-theme] #shr-hl2 > .shr-host > .cs-offrow { display: flex; flex: none; align-items: center; gap: 12px; min-height: 56px; margin: 0; padding: 0;

@@ -77,6 +77,8 @@ html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .
   box-shadow: inset 0 0 0 1px var(--n-line); color: var(--n-t1); font: 600 14px/1 var(--font-ui); letter-spacing: 0; text-transform: none; cursor: pointer;
   -webkit-tap-highlight-color: transparent; transition: background-color 120ms ease, box-shadow 120ms ease; }
 html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > span:not(.ac-frame):not(.ac-uses) { color: var(--n-t3); font: 500 11.5px/1 var(--font-ui); white-space: nowrap; }
+/* Custom is the first tile and the one chosen as the sheet opens (his words, 25 Dec), and "Auto adjusts" is 70 px wide: in 72 px it ran into the accent ring on both sides */
+html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect[data-aspect="custom"] { width: 86px; }
 /* HIS APP MARKS STAY ON EVERY TILE THAT HAS THEM (#1243 ST7, and his rule, 1255-PICKS.md row 275: logos, not text, 24 Nov; "just do
    logos without names", 9 Nov). The board did not draw them, so the tile is 80 px tall where the board's is 62, and the marks sit in
    a row of their own under the word: 12 px each, 4 px apart, in the second ink (the first on the chosen tile, as its frame). The
@@ -89,6 +91,12 @@ html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .
 html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > .ac-frame { display: block; flex: none; margin: 0 0 2px; border: 1.5px solid var(--n-t2); border-radius: 2px;
   background: transparent; color: inherit; }
 html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > .ac-frame.ac-custom { border-style: dashed; }
+/* each frame takes the tallest one’s 18 px (and the 2 px under it), so the six names stand on one line */
+html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > .ac-frame.ac-169 { margin: 3.5px 0 5.5px; }
+html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > .ac-frame.ac-11 { margin: 2px 0 4px; }
+html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > .ac-frame.ac-45 { margin: 1.5px 0 3.5px; }
+html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > .ac-frame.ac-43 { margin: 3px 0 5px; }
+html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > .ac-frame.ac-custom { margin: 2px 0 4px; }
 html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .ac-916 { width: 10px; height: 18px; }
 html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .ac-169 { width: 19px; height: 11px; }
 html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .ac-11 { width: 14px; height: 14px; }
@@ -248,6 +256,7 @@ html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 #hm-create:f
   html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips { gap: 6px; overflow: visible; -webkit-mask-image: none; mask-image: none; }
   html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips::after { display: none; }
   html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect { flex: 1 1 0; width: auto; }
+  html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect[data-aspect="custom"] { flex-grow: 1.25; width: auto; }
   html:root[data-ui="LOOK"][data-theme] #hm-dialog > .hm-dlg-card.np3 .np3-chips .hm-aspect > span:not(.ac-frame):not(.ac-uses) { font-size: 10.5px; }
 }
 

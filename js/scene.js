@@ -16,6 +16,7 @@ window.FM = window.FM || {};
     // media). The random suffix makes ids globally unique for good.
     return (prefix || 'id') + '_' + (_idc++).toString(36) + Math.floor(performance.now()).toString(36) + '_' + Math.random().toString(36).slice(2, 7);
   }
+  FM.uid = uid;   // #1371: js/collab-ui.js gives the second layer of one id its own
 
   // Per-layer timeline colors, cycled like [the reference app] (each layer gets its own clip color).
   const CLIP_COLORS = ['#2bbfa8', '#e0913f', '#df5b5b', '#9b6dff', '#46c98a', '#4d8bf0', '#e85f9e', '#d9b13f'];
@@ -77,7 +78,16 @@ window.FM = window.FM || {};
   FM.isAnimated = isAnimated;
 
   // Colour keyframes: evalProp lerps '#rrggbb' values channel-wise so fill/colour props animate.
-  function hexRGBk(c) { c = String(c || '#000000').replace('#', ''); if (c.length === 3) c = c[0] + c[0] + c[1] + c[1] + c[2] + c[2]; const n = parseInt(c, 16); return isNaN(n) ? [0, 0, 0] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+  /* #1339: the load sanitiser also keeps a colour's name, rgb(), hsl() and a hex colour with alpha (storage.js safeColor), and parseInt
+     read those as black or as the wrong channels. So all but #rgb and #rrggbb goes through FM.cssHex (compositor.js), and what it
+     cannot read is black. */
+  function hexRGBk(c) {
+    c = String(c || '#000000');
+    let h = /^#?(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(c) ? c.replace('#', '') : FM.cssHex(c, 0, '#000000').slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
   function lerpHexKf(a, b, f) {
     const A = hexRGBk(a), B = hexRGBk(b);
     const h = i => { const x = Math.max(0, Math.min(255, Math.round(A[i] + (B[i] - A[i]) * f))); return (x < 16 ? '0' : '') + x.toString(16); };

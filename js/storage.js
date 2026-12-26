@@ -20,34 +20,147 @@ window.FM = window.FM || {};
   /* ═══ #1049: A LIST THAT CANNOT BE READ IS NOT AN EMPTY LIST ═══
      Templates, elements and fonts are a list here and their files in IndexedDB, and the start-up sweep deletes a file that no list names. A list whose
      text is damaged read as [], so every file of that kind went, and the next save wrote over the damaged text. savedList answers null for one ([] is
-     nothing stored). listFor is what the app shows: [] too, after the damaged text is put aside once; and while that copy is there the sweep leaves
-     that kind alone (listedIds), because what it named is still not known. */
+     nothing stored; a text of no length is one cut to nothing). listFor is what the app shows: every entry that still reads whole, after the damaged text is put aside once; and while that copy is
+     there the sweep leaves that kind alone (listedIds), because what it named is still not known. */
   function savedList(key) {
-    try { const raw = localStorage.getItem(key), v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? v : null; } catch (e) { return null; }
+    try { const raw = localStorage.getItem(key), v = raw == null ? [] : JSON.parse(raw); return Array.isArray(v) ? v : null; } catch (e) { return null; }
   }
   function listFor(key) {
     const v = savedList(key); if (v) return v;
-    try { if (localStorage.getItem('fm.unreadable.' + key) == null) localStorage.setItem('fm.unreadable.' + key, localStorage.getItem(key)); } catch (e) {}
-    return [];
+    let raw = null;
+    try { raw = localStorage.getItem(key); putAside(key, raw); } catch (e) {}
+    if (raw == null) return [];   // the store itself does not answer
+    tellList(key, raw);
+    const first = firstOnes(raw), is = listKind(key).is || (e => e.id || e.mid);   // #1364, #1375: what still reads is still his, and the next save keeps it
+    return first.list.filter(is).concat(laterOnes(raw, first.end, is));   // (the first ones are asked too: an entry that one brace too many ends early reads, with nothing in it)
   }
   function listedIds(key) {
-    try { if (localStorage.getItem('fm.unreadable.' + key) != null) return null; } catch (e) { return null; }
+    try { if (localStorage.getItem(ASIDE + key) != null) return null; } catch (e) { return null; }
     const v = savedList(key); return v ? new Set(v.map(e => e && e.id)) : null;
   }
   /* …AND A DAMAGED LIST IS WRITTEN OVER ONLY WHEN THAT STAYS KNOWN. On a full store there is no room for the copy, and the next save put a list of one
      in the place of the damaged text: nothing said any more that names were lost, and the next start-up swept the files of all of them. The new
      list goes over the damaged text first, which makes the room; then the text itself is put aside, or one character of it when even that does not
-     fit. When nothing fits, the damaged text goes back and the save is refused. Every write of these three lists comes through here. */
-  function saveList(key, val) {
-    const aside = 'fm.unreadable.' + key;
+     fit. When nothing fits, the damaged text goes back and the save is refused. Every write of these lists comes through here.
+     #1375 (a): a list that is its own data (LISTS, `is`) cannot do with a mark. All of its text is aside first, or nothing is written.
+     `quiet`: its caller has its own words for a refusal, or never had any, so warnQuota's "autosave paused" stays out of it (#1364). */
+  function saveList(key, val, quiet) {
     let raw = null;
-    try { if (!savedList(key) && localStorage.getItem(aside) == null) raw = localStorage.getItem(key); } catch (e) { return false; }
-    if (!writeJSON(key, val)) return false;
+    try {
+      if (!savedList(key)) raw = localStorage.getItem(key);
+      if (raw != null && listKind(key).is && !listKind(key).mark) { putAside(key, raw); raw = null; }
+    } catch (e) { return false; }
+    if (quiet) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { return false; } }
+    else if (!writeJSON(key, val)) return false;
     if (raw == null) return true;
-    for (const keep of [raw, raw.slice(0, 1)]) { try { localStorage.setItem(aside, keep); return true; } catch (e) {} }
+    try { putAside(key, raw); return true; } catch (e) {}
+    try { if (localStorage.getItem(ASIDE + key) == null) localStorage.setItem(ASIDE + key, raw.slice(0, 1)); return true; } catch (e) {}
     try { localStorage.setItem(key, raw); } catch (e) {}
     return false;
   }
+  /* ═══ #1364, #1375: THE OTHER LISTS, AND WHAT HE IS TOLD ═══
+     The Media library's list, the list of projects and the lists of presets, sound presets, voices and Simple's looks were still read the old way: a damaged one counted
+     as empty, and the next save wrote over it. They come through the helpers above now. What differs between them: `name` is what the line calls it; `files`, that files in
+     IndexedDB hang on it, so a mark that names were lost has to stay; `is`, that the list IS his things (a preset is nowhere else), and what tells one of its entries from
+     something inside one: an effect in a damaged preset must not pass for a preset; `mark`, that with no room for the damaged text its other entries are saved all the same:
+     the looks are read without these helpers (mendLooks), so a damaged list left standing would show none of them and the next one he saves would be the only one. */
+  const ASIDE = 'fm.unreadable.', SEEN_KEY = 'fm.unreadableSeen', MEDIA_INDEX = 'fm.medialib';
+  const LISTS = {
+    'fm.projects': { name: 'projects' },
+    'fm.templates': { name: 'templates', files: true }, 'fm.elements': { name: 'elements', files: true }, 'fm.fonts': { name: 'fonts', files: true },
+    'fm.medialib': { name: 'imported files', files: true },
+    'fm.fxpresets': { name: 'presets', is: e => !!e.name && Array.isArray(e.effects) && !e.params }, 'fm.layerpresets': { name: 'presets', is: e => !!e.name && holds(e.data) },
+    'fm.fx.userpresets': { name: 'presets', is: e => !!e.name && !!e.fx && holds(e.params) }, 'fm.afx.userpresets': { name: 'sound presets', is: e => !!e.name && !!e.type && holds(e.params) },
+    'fm.afx.uservoices': { name: 'voices', is: e => !!e.name && Array.isArray(e.stack) }, 'fm.sm.looks': { name: 'looks', is: e => !!e.name && holds(e.adjust), mark: true },
+  };
+  function holds(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function listKind(key) { return LISTS[key] || {}; }
+  /* The damaged text goes beside its list, once: a copy that is there stays as it is (a mark of one character is no copy). Of a list that is its own data a second damaged
+     text is kept too, after the first; of any other he is told of the second one too. Throws when there is no room. */
+  function putAside(key, raw) {
+    const had = localStorage.getItem(ASIDE + key);
+    let text = raw;
+    if (raw == null || raw === had) return;
+    if (had != null && had.length > 1) { if (had.indexOf(raw) >= 0) return; text = listKind(key).is ? had + '\n' + raw : null; }
+    if (text != null) localStorage.setItem(ASIDE + key, text);
+    if (_listTold.get(key) !== raw) seenPut(key, false);   // new damage, so he has not been told of it
+  }
+  /* THE ONE LINE ABOUT IT. Said once for each damage, for all the lists found together (a toast takes the place of the one before it), and only while it is
+     still so. That he could see it is written down, once it has stood for SEEN_MS on a page that was not hidden: a later start may then take the copy away (tendLists).
+     A line whose place another one took (at a start they come within a few ms of each other) he has not seen, and the next start says it again. */
+  const _telling = new Map(), _listTold = new Map();   // list → the damaged text its line is about: on its way, and said in this window
+  let SEEN_MS = 3000, _backHome = [], _sayDue = false;   // …and the projects that were not on Home (indexCardless), in the same line
+  function seenLists() { const v = readJSON(SEEN_KEY, []); return Array.isArray(v) ? v : []; }
+  function seenPut(key, on) {
+    const was = seenLists(), now = was.filter(k => k !== key); if (on) now.push(key);
+    if (!on && now.length === was.length) return;
+    try { if (now.length) localStorage.setItem(SEEN_KEY, JSON.stringify(now)); else localStorage.removeItem(SEEN_KEY); } catch (e) {}
+  }
+  function tellList(key, raw) {
+    if (_telling.has(key) || _listTold.get(key) === raw || seenLists().indexOf(key) >= 0) return;
+    _telling.set(key, raw); saySoon();
+  }
+  function saySoon() { if (!_sayDue) { _sayDue = true; whenSeen(sayLists, true); } }
+  function listHurt(key) { try { return localStorage.getItem(ASIDE + key) != null || (localStorage.getItem(key) != null && !savedList(key)); } catch (e) { return false; } }
+  function sayLists() {
+    const due = Array.from(_telling).filter(d => listHurt(d[0])), line = [listLine(due.map(d => d[0])), backLine(_backHome)].filter(Boolean).join(' ');
+    _telling.clear(); _backHome = []; _sayDue = false;
+    if (!line || !FM.toast) return;
+    FM.toast(line, 8000);
+    due.forEach(d => _listTold.set(d[0], d[1]));
+    if (due.length) setTimeout(() => {
+      const t = document.getElementById('toast'), up = !!t && !t.classList.contains('hidden') && t.textContent === line && !pageHidden();
+      due.forEach(d => { if (_listTold.get(d[0]) !== d[1]) return; if (up) seenPut(d[0], true); else _listTold.delete(d[0]); });
+    }, SEEN_MS);
+  }
+  function backLine(names) {
+    if (!names.length) return '';
+    const said = names.slice(0, 3).map(n => '“' + cardName(n, 'Untitled') + '”'), last = names.length > 3 ? 'more' : said.length > 1 ? said.pop() : '';
+    return (names.length === 1 ? 'A project that was missing from Home is back: ' : names.length + ' projects that were missing from Home are back: ') + said.join(', ') + (last ? ' and ' + last : '') + '.';
+  }
+  function listLine(keys) {
+    const what = []; keys.forEach(k => { const n = listKind(k).name; if (n && k !== PROJ_INDEX && what.indexOf(n) < 0) what.push(n); });
+    const last = what.length > 1 ? ' and ' + what.pop() : '';
+    return [keys.indexOf(PROJ_INDEX) >= 0 ? 'Your list of projects was damaged, so it was built again from the projects.' : '',
+      what.length ? 'Your list' + (last ? 's' : '') + ' of ' + what.join(', ') + last + (last ? ' were' : ' was') + ' damaged, so some may be missing.' : ''].filter(Boolean).join(' ');
+  }
+  /* #1375 (e): THE COPY OF A DAMAGED LIST GOES, at a start after he has seen the line and once the list has been saved whole again: it kept its room for good.
+     A copy he was never told of (#1049 said nothing, or the app closed before the line was up) is told of now. */
+  function copyDone(key) { return seenLists().indexOf(key) >= 0 && localStorage.getItem(key) != null && !!savedList(key); }
+  function tendLists() {
+    Object.keys(LISTS).forEach(key => {
+      try {
+        const copy = localStorage.getItem(ASIDE + key);
+        if (copy == null) return;
+        if (!copyDone(key)) { tellList(key, copy); return; }   // (says nothing twice)
+        if (listKind(key).files) return;   // the sweep has to look first: filesAgain
+        localStorage.removeItem(ASIDE + key); seenPut(key, false);   // every entry in it that reads was in the list he saved since (listFor)
+      } catch (e) {}
+    });
+  }
+  /* …AND WHERE FILES HANG ON THE LIST, each file that no list and no project names by then (`found`, from the sweep) gets its entry back first, made from the file itself: the
+     damaged text may have named it, and with the copy simply gone the next sweep would take it. So nothing of his is left where he can neither see it nor delete it. A file
+     that does not answer, or no room for the list: the copy waits for the next start. */
+  async function filesAgain(db, key, found) {
+    try {
+      if (localStorage.getItem(ASIDE + key) == null || !copyDone(key)) return;
+      const back = [];
+      for (const f of found) if (!FM.media.get(f.id)) { const e = entryAgain(key, f.id, await idbGetMedia(db, f.key, idbGetChecked)); if (e) back.push(e); }
+      const list = savedList(key); if (!list) return;   // asked again, after the reads
+      const of = e => key === MEDIA_INDEX ? e.key : e.id, have = new Set(list.map(e => e && of(e))), more = back.filter(e => !have.has(of(e)) && have.add(of(e)));   // (two clips may share one file)
+      if (more.length && !saveList(key, list.concat(more), true)) return;
+      localStorage.removeItem(ASIDE + key); seenPut(key, false);
+    } catch (e) {}
+  }
+  function entryAgain(key, id, rec) {   // what the lost entry said, as far as the file knows it; null: nothing the app could show
+    if (!rec) return null;
+    const L = Array.isArray(rec.layers) ? realLayers(rec) : null, P = rec.project;
+    if (key === MEDIA_INDEX) return FM.mediaLib && FM.mediaLib.entryFor ? FM.mediaLib.entryFor(rec, id) : null;
+    if (key === FONT_INDEX) return rec.file ? fontCard(id, rec.file) : null;
+    if (key === TPL_INDEX) return L && P ? { id: id, name: cardName(P.name, 'Template'), width: P.width, height: P.height, duration: P.duration, thumb: null } : null;
+    return L ? { id: id, name: cardName(L[0] && L[0].name, 'Element'), count: L.length, thumb: null } : null;
+  }
+  function libKnown() { return listedIds(MEDIA_INDEX) !== null; }   // #1364: Clear and Delete ask this: while the Media library's list cannot be read, a project's file may be one of its own
   /* #1004: a stored project doc that is THERE but cannot be used — not JSON, or no `project` (every writer stores one, so a
      doc without it is damage, not a format). Pure: each reader below decides what to do about it. */
   function storedText(id) { try { return localStorage.getItem('fm.proj.' + id); } catch (e) { return null; } }
@@ -81,34 +194,116 @@ window.FM = window.FM || {};
      migrate() names) has no Home card: nothing could delete it, so the sweep stood down on every boot for ever, in silence.
      So the boot gives it a card, named from the doc when its first field is still readable, else "Unreadable project".
      Home's own Delete then removes the doc and its kept copy (remove()), and the next boot sweeps normally.
-     It never writes over an index it cannot read: replacing a damaged fm.projects is not this function's call. */
+     It never writes over an index it cannot read: replacing a damaged fm.projects is not this function's call (projectsAgain, below, is asked for that).
+     …AND SO DOES ONE THAT READS, with something in it (#1364): a list that reads but lacks projects (an older version wrote a list of one over a damaged one, or the
+     list went and the projects stayed) left them on the device, on no Home card, for good. Those he is told of by name. */
   function unreadableName(raw) {
     const m = /"project"\s*:\s*\{\s*"name"\s*:\s*("(?:[^"\\]|\\.){0,400}")/.exec(raw);
     let name = ''; if (m) { try { name = String(JSON.parse(m[1])).replace(/\s+/g, ' ').trim().slice(0, 80); } catch (e) {} }
     return name ? name + ' (unreadable)' : 'Unreadable project';
   }
-  function indexUnreadable() {
-    let idx = null;
-    try { const t = localStorage.getItem(PROJ_INDEX); idx = t ? JSON.parse(t) : []; } catch (e) { return 0; }
-    if (!Array.isArray(idx)) return 0;
+  function unreadableCard(id, raw, at) {
+    return { id: id, name: unreadableName(raw), created: at, modified: at, width: 1080, height: 1920, duration: 0, layers: 0, thumb: null, unreadable: true };
+  }
+  function indexCardless() {
+    const idx = savedList(PROJ_INDEX); if (!idx) return 0;   // a damaged list is built again with theirs in it (projectsAgain)
     const have = new Set(idx.map(p => p && p.id));
-    let added = 0;
+    const got = [];
     for (let i = 0; i < localStorage.length; i++) {
       const lk = localStorage.key(i);
       if (!lk || lk.indexOf('fm.proj.') !== 0 || have.has(lk.slice(8))) continue;
       let raw = null; try { raw = localStorage.getItem(lk); } catch (e) { continue; }
-      if (!unreadableRaw(raw)) continue;
-      const id = lk.slice(8), now = Date.now();
-      idx.unshift({ id: id, name: unreadableName(raw), created: now, modified: now, width: 1080, height: 1920, duration: 0, layers: 0, thumb: null, unreadable: true });
-      have.add(id); added++;
+      const id = lk.slice(8), d = docOf(raw);
+      if (d ? !realLayers(d).length : !raw) continue;   // nothing of his in it
+      got.push(d ? cardFromDoc(id, raw) : unreadableCard(id, raw, Date.now()));
+      have.add(id);
     }
+    got.sort(newestFirst);   // (the keys come in an order of the browser's own)
+    const added = got.length, back = got.filter(c => !c.unreadable && !c.elementDraft && !c.templateDraft).map(c => c.name);
     /* Written quietly, as the copy above is (#1005 review finding 3). Through writeJSON a full store raised warnQuota's
        "autosave paused", which is untrue here (nothing about autosave changed), and spent the one real quota warning
        (_quotaWarned) before autosave ever needed it. A card that could not be written is tried again at the next boot. */
     let wrote = false;
-    if (added) { try { localStorage.setItem(PROJ_INDEX, JSON.stringify(idx)); wrote = true; } catch (e) {} }
+    if (added) { try { localStorage.setItem(PROJ_INDEX, JSON.stringify(got.concat(idx))); wrote = true; } catch (e) {} }
+    if (wrote && back.length) { _backHome = _backHome.concat(back); saySoon(); }
     if (wrote && FM.home && FM.home.isOpen && FM.home.isOpen() && FM.home.refresh) { try { FM.home.refresh(); } catch (e) {} }
     return added;
+  }
+  /* ═══ #1364: A DAMAGED LIST OF PROJECTS IS BUILT AGAIN FROM THE PROJECTS ═══
+     Every project is a document of its own (fm.proj.<id>) and the list only says which there are. Damaged, it read as an empty one: Home showed nothing, and
+     the start itself (migrate) or the next new project wrote a list of one over it. So it is built again here, the first time anything asks for it.
+     A project keeps its card where the damaged text still holds it whole: that knows what no document does (when it was last changed, a shared copy's room, a
+     workspace that is hidden from Projects). Every other one gets a card from its document. The text itself is put aside as any list's is (saveList). */
+  /* What a damaged list still holds. oneAt: the { … } that begins at `i`, when it reads (`v`), and where it ends; strings are skipped as JSON skips them. */
+  function oneAt(raw, i) {
+    for (let j = i, deep = 0, str = false; j < raw.length; j++) {
+      const c = raw[j];
+      if (str) { if (c === '\\') j++; else if (c === '"') str = false; }
+      else if (c === '"') str = true;
+      else if (c === '{') deep++;
+      else if (c === '}' && --deep === 0) { try { return { v: JSON.parse(raw.slice(i, j + 1)), end: j + 1 }; } catch (e) { return null; } }
+    }
+    return null;
+  }
+  /* The entries up to the damage, and where it is. */
+  function firstOnes(raw) {
+    const list = []; if (raw[0] !== '[') return { list: list, end: 0 };
+    for (let i = 1;;) {
+      while (raw[i] === ',' || raw[i] <= ' ') i++;
+      const e = raw[i] === '{' ? oneAt(raw, i) : null;
+      if (!e) return { list: list, end: i };
+      list.push(e.v); i = e.end;
+    }
+  }
+  /* …and those after it: from each { on, one that reads whole and is an entry of that list (`is`, LISTS). The next is looked for past its end, so nothing inside it is taken for
+     one; inside the entry that was hit it is `is` alone that says no. */
+  function laterOnes(raw, from, is) {
+    const out = [], begins = /\{"/g; let m; begins.lastIndex = from;
+    while ((m = begins.exec(raw))) { const e = oneAt(raw, m.index); if (e && is(e.v)) { out.push(e.v); begins.lastIndex = e.end; } }
+    return out;
+  }
+  /* A project's card, found the same way, or null: without a name and a size it is no card to show. */
+  function cardIn(raw, id) {
+    const i = raw.indexOf('{"id":' + JSON.stringify(id)), e = i < 0 ? null : oneAt(raw, i), c = e && e.v;
+    return c && c.id === id && c.name && c.width ? c : null;
+  }
+  // when a project was made is in its id (newId); where it is not, now, as a new card has it
+  function madeAt(id) {
+    const m = /^p_([0-9a-z]{8})[0-9a-z]{0,5}$/.exec(id), t = m ? parseInt(m[1], 36) : 0, now = Date.now();
+    return t > 1577836800000 && t <= now ? t : now;   // 2020-01-01: before the app there was no project
+  }
+  function newestFirst(a, b) { const at = c => +c.created || +c.modified || 0; return at(b) - at(a); }
+  function cardFromDoc(id, raw) {
+    let d = null; try { d = JSON.parse(raw); } catch (e) {}
+    const at = madeAt(id);
+    if (!(d && d.project)) return unreadableCard(id, raw, at);
+    const P = d.project;
+    const c = { id: id, name: cardName(P.name, 'Untitled'), created: at, modified: at, width: P.width || 1080, height: P.height || 1920, fps: P.fps || 30, duration: P.duration || 0, layers: realLayers(d).length, thumb: null };
+    // a workspace an element or a template is edited in says so in its document as well (queue 505): it stays one, and out of Projects
+    if (P.ofElement) { c.elementDraft = true; c.ofElement = P.ofElement; }
+    if (P.ofTemplate) { c.templateDraft = true; c.ofTemplate = P.ofTemplate; }
+    if (P.fromTemplate) c.fromTemplate = P.fromTemplate;
+    return c;
+  }
+  /* Built again but not saved, for want of room: held as text while the damaged list and the projects are the same, so that no read goes through every project
+     again. Each read tries the save again. */
+  let _listHeld = null;
+  function projectsAgain() {
+    try {
+      const raw = localStorage.getItem(PROJ_INDEX), ids = [];
+      for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.indexOf('fm.proj.') === 0) ids.push(k.slice(8)); }
+      Object.keys(spareNotes() || {}).forEach(id => { if (ids.indexOf(id) < 0) ids.push(id); });   // …and one whose only text is its spare copy (#1233): without a card that would be cleared as nobody's
+      const of = ids.join('\n') + '\n' + raw;
+      if (!_listHeld || _listHeld.of !== of) {
+        const cards = ids.map(id => cardIn(raw, id) || cardFromDoc(id, storedText(id) || '{"project":{}}'));   // (opening it reads its copy, and gives the card what that says)
+        cards.sort(newestFirst);   // as every new card goes in at the front
+        _listHeld = { of: of, text: JSON.stringify(cards) };
+      }
+      const out = JSON.parse(_listHeld.text);
+      if (saveList(PROJ_INDEX, out, true)) _listHeld = null;
+      tellList(PROJ_INDEX, raw);
+      return out;
+    } catch (e) { return []; }
   }
   function curId() {
     let id = null;
@@ -429,12 +624,13 @@ window.FM = window.FM || {};
     else if (r.how === 'old') FM.storage.flushSync();   // writeScene knows what that means
     else {
       if (_kept && _kept.rev === j.rev) { _spent.set(id, _kept); _kept = null; _writeFail = 'refused'; }   // it may be gone, and nobody leaves on the strength of it. Whose it was stays known: a copy that an earlier start kept is this window's to write over all the same
-      if (++_spareFails > 1) spareTell('none', 'Storage full: autosave paused. Use ' + (FM.cogMark ? FM.cogMark() : 'the cog') + ' → App settings → Save a project file to keep your work.', 5000);   // his rule 16 (#1304): no em or en dash in a word he is shown
+      if (++_spareFails > 1 && id !== _taking) spareTell('none', 'Storage full: autosave paused. Use ' + (FM.cogMark ? FM.cogMark() : 'the cog') + ' → App settings → Save a project file to keep your work.', 5000);   // his rule 16 (#1304): no em or en dash in a word he is shown
       clearTimeout(_spareTimer);
       _spareTimer = setTimeout(() => { if (_writeFail === 'refused') FM.storage.flushSync(); }, Math.min(60000, 500 * Math.pow(2, _spareFails)));
     }
     saveAlarm();
   }
+  let _taking = null;   // #1363: the project an import has just made. With no room it goes again and the import says so: autosave is not paused
   function spareTell(what, msg, ms) { if (_told !== what && FM.toast) FM.toast(msg, ms); _told = what; }   // once, when it becomes true of this project
   function saveAlarm() { if (FM.saveAlarm) FM.saveAlarm(_writeFail === 'refused' && _spareFails > 1); }
   /* The small store has the project again: the note's entry goes now, the copy after it. A higher number than this window knew is another window's, and stays. */
@@ -775,7 +971,7 @@ window.FM = window.FM || {};
         if (r && (r.fileKey === key || r.ref === key)) return true;
       }
       const clip = Array.isArray(FM.clipboard) ? FM.clipboard : [];
-      for (let i = 0; i < clip.length; i++) { const e = clip[i]; if (e && (e.fileKey === key || e.ref === key)) return true; }
+      for (let i = 0; i < clip.length; i++) { const e = clip[i]; if (e && (e.fileKey === key || e.ref === key || e.stored === key)) return true; }
     } catch (e) { return true; }   // could not tell — keeping a record is always the safe answer
     return false;
   }
@@ -958,9 +1154,10 @@ window.FM = window.FM || {};
      it, so wait for the dismiss the home intro already waits for — same idiom, same 6s backstop for a splash
      torn down some other way. No splash (import, project switch, repeat load) → show it right away.
      Shared by the parent-loop repair and the never-saved clips (queue 690, hunt 5), which both speak at load. */
-  function sayOnceSeen(msg, ms, whenLoading) {
+  function sayOnceSeen(msg, ms, whenLoading) { whenSeen(() => { if (FM.toast) FM.toast(msg, ms); }, whenLoading); }
+  function whenSeen(say, whenLoading) {   // #1364: the same wait, for a line that is put together only as it is said (sayLists)
     let done = false;
-    const go = () => { if (done) return; done = true; if (FM.toast) FM.toast(msg, ms); };
+    const go = () => { if (done) return; done = true; say(); };
     const sp = whenLoading ? document.getElementById('splash') : null;
     if (sp && !sp.classList.contains('hidden') && !sp.classList.contains('splash-out')) {
       document.addEventListener('fm:splash-dismiss', () => setTimeout(go, 600), { once: true });
@@ -1390,7 +1587,68 @@ window.FM = window.FM || {};
      restoreReplacedMedia opens a kept file by its kind. */
   const _prevFiles = new Map();
   function prevKey(id, rev) { return 'prev:' + id + ':' + (rev || 0); }
+  /* ═══ #1412: WHAT HE COPIED IS STILL THERE AFTER THE APP WAS CLOSED ═════════════════════════════════════════════════════════════
+   * His words: "copying between projects (copy, leave project, enter new project, paste) (which we should be able to do, make sure)". It worked for as long as the app
+   * stood open: the clipboard was in memory only, and a phone closes an app that has been in the background for a while. So the last copy is one small record, `clip:last`:
+   * the layers as they were copied and, for each one with a file, the NAME of the record it stands in, never the file a second time. The sweep at the start reads those
+   * names (pruneOrphans, as for a save point), so a copied file stays with the copy that names it, also when its project is deleted in between. For a week: a big video that only an old
+   * copy keeps is room on his phone, and after that the copy goes with the next start and its files with it.
+   * The suite's pages keep none by themselves: one test's copy would stand in the next one's menus and hold the files its sweep is there to take (_clipStays, for the tests of this). */
+  const CLIP_KEY = 'clip:last', CLIP_FOR = 7 * 864e5;
+  let _clipRun = Promise.resolve(false);
+  function clipStays() { let suite = false; try { suite = localStorage.getItem('fm.test.seedProject') === '1'; } catch (e) {} return !suite || !!FM.storage._clipStays; }
+  function clipOld(c) { return !(c && typeof c.at === 'number' && Math.abs(Date.now() - c.at) < CLIP_FOR); }
+  /* every record it names: where each file stands, and where that file was put away if he has replaced it since (prevKey) */
+  function clipFiles(c) { const out = []; (c && Array.isArray(c.layers) ? c.layers : []).forEach(e => { if (e && typeof e.stored === 'string' && e.stored) out.push(e.stored, prevKey(e.stored, e.snapshot && e.snapshot.mediaRev)); }); return out; }
+  /* …for whoever deletes files: the clipboard heldByAnother asks is THIS window's, and a copy made in another window, or on the last visit and not read in yet, is only in the record. Throws when the
+     record cannot be read: what it names is not known then */
+  async function clipHeld(db) { const c = await idbGetChecked(db, CLIP_KEY); return new Set(clipOld(c) ? [] : clipFiles(c)); }
+  /* one after the other, so the last copy is the one that stays and the sweep never takes a new one for the old one. Never rejects */
+  function clipTurn(job) {
+    _clipRun = _clipRun.then(async () => { let db = null; try { db = await openDB(); return await job(db); } catch (e) { return false; } finally { try { if (db) db.close(); } catch (e) {} } });
+    return _clipRun;
+  }
   FM.storage = {
+    /* the clipboard as FM.copySelection fills it, or null: nothing is kept, and what was kept before goes. Never rejects */
+    keepClip(list) {
+      if (!clipStays()) return Promise.resolve(false);
+      const layers = (Array.isArray(list) ? list : []).filter(e => e && e.snapshot && e.snapshot.id).map(e => {
+        const o = { snapshot: e.snapshot };
+        if (e.inside) o.inside = true;
+        if (e.kind && e.stored) { o.kind = e.kind; o.stored = e.stored; if (e.ref) o.ref = e.ref; }
+        return o;
+      });
+      return clipTurn(async db => {
+        if (layers.length && await idbPut(db, CLIP_KEY, { at: Date.now(), layers: layers }, true)) return true;
+        await idbDel(db, CLIP_KEY); return !layers.length;   // no room for it: the one before it goes all the same, an older copy never comes back
+      });
+    },
+    /* the last copy, as FM.pasteClipboard takes it, or [] (nothing kept, or a record that is not whole). Its files are read when he pastes, not now. Never rejects */
+    async keptClip() {
+      if (!clipStays()) return [];
+      const c = await this.readMedia(CLIP_KEY), L = !clipOld(c) && Array.isArray(c.layers) ? c.layers : [];
+      const whole = e => !!e && typeof e === 'object' && !!e.snapshot && typeof e.snapshot === 'object' && !Array.isArray(e.snapshot) && typeof e.snapshot.id === 'string' && !!e.snapshot.id && typeof e.snapshot.type === 'string';
+      if (!L.length || !L.every(whole) || hasUnsafeSceneNesting({}, L)) return [];
+      try { sanitizeImportedLayers(L.map(e => e.snapshot)); } catch (e) { return []; }
+      return L.map(e => {
+        const o = { snapshot: e.snapshot, file: null, kind: null };
+        if (e.inside) o.inside = true;
+        if ((e.kind === 'video' || e.kind === 'image') && typeof e.stored === 'string' && e.stored) { o.kind = e.kind; o.stored = o.fileKey = e.stored; if (isLibKey(e.ref)) o.ref = e.ref; }
+        return o;
+      });
+    },
+    /* what he copied the last time is in the clipboard again, unless he has copied something already. The app's start calls it before it opens his last project, which may not open */
+    async clipBack() { const c = await this.keptClip(); if (c.length && !(FM.clipboard && FM.clipboard.length)) FM.clipboard = c; },
+    /* the file of one kept layer AS IT WAS WHEN HE COPIED IT, and the record it is in: the shared copy; its own record, if that still holds this revision and kind of file; or, replaced since, where Replace
+       media put it away. null: it is gone. (A record without a number is a template's, written before its first save.) */
+    async clipFile(e) {
+      const rev = (e.snapshot && e.snapshot.mediaRev) || 0, put = prevKey(e.stored, rev);
+      for (const key of (isLibKey(e.ref) ? [e.ref] : []).concat(e.stored, put)) {
+        const m = await this.readMedia(key);
+        if (m && m.file && (!m.kind || m.kind === e.kind) && (key !== e.stored || m.rev == null || m.rev === rev)) return { file: m.file, key: key };
+      }
+      return null;
+    },
     _writeJobs: planBlobWrites,   // queue 830 suite seam
     _hydrateSceneMedia: hydrateSceneMedia,   // queue 834 (u8) suite seam: the shared-run guard itself
     /* ⚠️ queue 829: THE FILE HE IS REPLACING MUST SURVIVE THE REPLACE. A layer's blob is keyed by the
@@ -1663,7 +1921,7 @@ window.FM = window.FM || {};
     markDirty() { _dirty = true; spareDoubt(); },   // for edit-paths that call save() directly (import)
     clearDirty() { _dirty = false; }, // for history.reset(): opening/loading a project is not an edit
 
-    async load(id, c) {   // which one, with what claim() has ready for it: open() says. At a start: the one this window had before its page was loaded again, else the one opened last
+    async load(id, c, fresh) {   // which one, with what claim() has ready for it: open() says. At a start: the one this window had before its page was loaded again, else the one opened last
       if (FM.projects) FM.projects.migrate();   // legacy single-project fm.scene → indexed project (one-time)
       /* #1233: the project's seat first, then its newest text. open() comes with both. A start opens nothing that another window has, or that needs a question first. */
       const start = !_bound, again = start && !c && window.FM_FIRST_LOAD === false, had = _seat, left = _spared ? { id: boundId, rev: lastRev, lost: _lost } : {};
@@ -1723,6 +1981,7 @@ window.FM = window.FM || {};
       // before this line existed: RangeError out of collectGroupUnits, home never opened.
       repairAndAnnounce(FM.scene.layers, true);
       { const said = laterSaid(FM.scene.layers); if (said) sayOnceSeen(said, 8000, true); }   // #1357
+      if (fresh) { scene.selectedId = null; scene.selectedIds = []; }   // #508: opened from Home, where it never kept its selection (see _open)
       FM.scene.selectedId = scene.selectedId;
       // Restore the full multi-selection (filtered to layers that still exist), not just one. (#20)
       const liveIds = new Set(FM.scene.layers.map(l => l.id));
@@ -1734,7 +1993,7 @@ window.FM = window.FM || {};
          (§0.4): homeFor is the same answer editor-mode.js uses to choose the editor this project opens in. */
       if (FM.editor && FM.editor.homeFor && FM.editor.homeFor(boundId) === 'simple') { FM.scene.selectedId = null; FM.scene.selectedIds = []; }
       await hydrateSceneMedia();
-      if (FM.resizeCanvas) FM.resizeCanvas();
+      if (fresh && FM.sizeCanvas) FM.sizeCanvas(); else if (FM.resizeCanvas) FM.resizeCanvas();   // #508: refreshAll draws it, once
       if (FM.refreshAll) FM.refreshAll();
       if (FM.seekVideosToTime) FM.seekVideosToTime();
       warmReverseCaches();
@@ -1749,7 +2008,8 @@ window.FM = window.FM || {};
         const doc = readJSON(curKey(), null);
         const db = await openDB();
         const libKeys = new Set(FM.mediaLib && FM.mediaLib.keys ? FM.mediaLib.keys() : []);   // same keep-set as remove()/pruneOrphans
-        for (const l of realLayers(doc)) { if (l.id && !libKeys.has(l.id)) await idbDel(db, l.id); }   // #1106
+        let copied = null; try { copied = await clipHeld(db); } catch (e) {}   // #1412
+        if (copied && libKnown()) for (const l of realLayers(doc)) { if (l.id && !libKeys.has(l.id) && !copied.has(l.id)) await idbDel(db, l.id); }   // #1106
         db.close();
         await spareForget(tabId());   // #1233
         localStorage.removeItem(curKey());
@@ -1757,6 +2017,11 @@ window.FM = window.FM || {};
       } catch (e) {}
     },
   };
+  /* The saved looks are read and written the old way, in a file of their own (js/spine-edit.js). Damaged, that list is put right here, as the app starts and before anything reads it:
+     the text aside, and in its place what still reads. */
+  function mendLooks() { const k = 'fm.sm.looks'; try { if (localStorage.getItem(k) != null && !savedList(k)) saveList(k, listFor(k), true); } catch (e) {} }
+  mendLooks(); FM.storage._mendLooks = mendLooks;
+  FM.storage.listFor = listFor; FM.storage.saveList = saveList; FM.storage._seenMs = ms => { const was = SEEN_MS; if (ms > 0) SEEN_MS = ms; return was; };   // #1364, #1375: the one way to read and to write a list, for the Media library's and the presets' too
 
   // ---- portable project file (.fmotion.json): scene graph + small media as base64 ----
   function fileToDataURL(file) { return new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(null); r.readAsDataURL(file); }); }
@@ -2091,9 +2356,13 @@ window.FM = window.FM || {};
     if (!kf.length) return null;
     kf.sort((a, b) => a.t - b.t);
     const out = { kf: kf };
-    if (['cycle', 'pingpong'].indexOf(p.loopMode) >= 0 && kf.length >= 2) out.loopMode = p.loopMode;
+    if (loopKept(p.loopMode, kf.length)) out.loopMode = p.loopMode;
     return out;
   }
+  /* #1399: 'none' IS AN ANSWER TOO. On a clip that loops, a setting whose Loop he turned off in the graph editor says 'none', and one that says
+     nothing takes the clip's loop at the next rebuild (inheritLoopModes, js/timeline.js). Only the two loops were kept here, and this runs on
+     every open and every undo, so the setting he had stopped started to loop again. A loop needs two keys; turning one off needs none. */
+  function loopKept(mode, keys) { return mode === 'none' || ((mode === 'cycle' || mode === 'pingpong') && keys >= 2); }
   /* bughunt5 #2 suite seam: the real function, so a test can pass a small cap (above). */
   FM.storage._safeKfProp = safeKfProp;
   /* ═══ A STABLE `uid` SURVIVES THE REBUILD (queue 921 S0, spec D16) ════════════════════════════════
@@ -2289,7 +2558,7 @@ window.FM = window.FM || {};
       /* bughunt5 #9 / #13: and the Loop menu's loopMode, on the same whitelist as safeKfProp's. The menu writes it on every
          animated prop of the layer, the mask path included, and FM.evalMaskPath now reads it. */
       const out = { kf: kf };
-      if (['cycle', 'pingpong'].indexOf(path.loopMode) >= 0 && kf.length >= 2) out.loopMode = path.loopMode;
+      if (loopKept(path.loopMode, kf.length)) out.loopMode = path.loopMode;
       return out;
     }
     return safeMaskPts(path);   // static path (possibly []); null when not an array
@@ -2894,6 +3163,7 @@ window.FM = window.FM || {};
   function sanitizeImportedLayers(layers) {
     (layers || []).forEach(l => {
       if (!l) return;
+      sanitizeKeyframes(l, 0);   // first (#1372): a speed whose keys were all broken was judged as a ramp, then emptied, and became 1 only on the next look
       sanitizeMasks(l);
       sanitizeAudioFx(l);
       sanitizeTrimRepeater(l);
@@ -2902,7 +3172,6 @@ window.FM = window.FM || {};
       sanitizeCamera(l);
       sanitizeUnsafeValues(l);
       sanitizeTiming(l);
-      sanitizeKeyframes(l, 0);
     });
   }
   function hasInvalidLayerEntries(layers) {
@@ -2972,7 +3241,7 @@ window.FM = window.FM || {};
       return ks.filter(function (k) { return typeof k === 'string' && k.indexOf(p) === 0; }).sort();
     } catch (e) { return []; }
   };
-  FM.storage.applyScene = async function (obj, importWarnings) {
+  FM.storage.applyScene = async function (obj, importWarnings, cameFonts, bare) {   // bare: takes the names of the clips that came without their footage, or whose footage found no room
     if (!obj || !obj.project || typeof obj.project !== 'object' || Array.isArray(obj.project) || !Array.isArray(obj.layers) || hasInvalidLayerEntries(obj.layers)) return false;
     if (obj.layers.length > 2000) return false;   // absurd layer count = malicious/corrupt — refuse rather than hang the render
     if (hasUnsafeSceneNesting(obj.project, obj.layers)) return false;
@@ -2995,7 +3264,7 @@ window.FM = window.FM || {};
     if (!FM.scene.selectedIds.length && FM.scene.selectedId) FM.scene.selectedIds = [FM.scene.selectedId];
     if (FM.fonts && obj.fonts) {
       let missingFonts = 0;
-      try { missingFonts = await FM.fonts.applyEmbedded(obj.fonts); }
+      try { missingFonts = await FM.fonts.applyEmbedded(obj.fonts, cameFonts); }
       catch (e) { missingFonts = 1; }
       if (missingFonts) {
         const warning = missingFonts + (missingFonts === 1 ? ' embedded font could' : ' embedded fonts could') + ' not be restored. Text may use a fallback font.';
@@ -3059,6 +3328,7 @@ window.FM = window.FM || {};
     try {
       const want = (obj.layers || []).filter(l => l && (l.type === 'video' || l.type === 'image'));
       const blank = want.filter(l => !hydratedMediaIds.has(l.id) && !unopened.has(l.id)).map(l => l.name || l.type);   // #1189: bytes that came and would not open are said below
+      if (bare) bare.push(...blank);
       if (blank.length) {
         const om = obj.omitted || [];
         const absent = om.filter(o => o.missing);
@@ -3086,6 +3356,7 @@ window.FM = window.FM || {};
         const clips = n => n + (n === 1 ? ' clip in this file' : ' clips in this file') + ' could not be opened on this device';
         const keptL = shut.filter(l => unopened.get(l.id) === true);
         const lostL = shut.filter(l => unopened.get(l.id) !== true);
+        if (bare) bare.push(...lostL.map(l => l.name || l.type));
         const notes = [];
         if (keptL.length) notes.push(clips(keptL.length) + ', and ' + (keptL.length === 1 ? 'its' : 'their') + ' footage is kept with the project: ' + names(keptL) + '.');
         if (lostL.length) notes.push(clips(lostL.length) + ', and ' + (lostL.length === 1 ? 'its' : 'their') + ' footage could not be kept here. Keep the file: ' + names(lostL) + '.');
@@ -3377,16 +3648,16 @@ window.FM = window.FM || {};
     if (FM.projects && FM.projects.confirmLeave && !(await FM.projects.confirmLeave())) {
       return { ok: false, reason: 'Nothing was restored: storage is full and your open project is not saved, so it was kept on screen.' };
     }
-    let restored = 0, drafts = 0; const failed = [];
+    let restored = 0, drafts = 0; const failed = [], bare = [], hits = _quotaHits;   // bare: the projects that came back without all of their clips
     for (let i = 0; i < obj.projects.length; i++) {
       const one = obj.projects[i];
       const nm = (one && one.project && one.project.name) || 'Untitled';
       if (onProgress) { try { onProgress(i + 1, obj.projects.length, nm); } catch (e) {} }
       /* queue 915 clause 8: a workspace comes back as the same KIND of workspace — see buildBackup */
       const draft = one && (one.draft === 'element' || one.draft === 'template') ? one.draft : null;
-      let ok = false;
-      try { ok = await FM.storage.importObject(one, null, { quiet: true, draft: draft, confirmed: true }); } catch (e) { ok = false; }
-      if (ok) { restored++; if (draft) drafts++; } else failed.push(nm);
+      let ok = false; const clips = [];
+      try { ok = await FM.storage.importObject(one, null, { quiet: true, draft: draft, confirmed: true, bare: clips }); } catch (e) { ok = false; }
+      if (ok) { restored++; if (draft) drafts++; if (clips.length) bare.push(nm); } else failed.push(nm);
     }
     if (FM.projects && tabId() !== wasOn) {
       /* queue 690: what is left is a restored copy, not his work — so back to his project, or, when he had none open (a
@@ -3394,7 +3665,10 @@ window.FM = window.FM || {};
       const back = (wasOn && FM.projects.list().some(p => p.id === wasOn)) ? wasOn : null;
       try { await FM.projects.open(back, { confirmed: true }); } catch (e) {}
     }
-    return { ok: restored > 0, restored: restored, drafts: drafts, failed: failed, total: obj.projects.length };
+    const out = { ok: restored > 0, restored: restored, drafts: drafts, failed: failed, bare: bare, full: _quotaHits !== hits, total: obj.projects.length };
+    // #1363: nothing came back because there was no room: the file is fine, and the line must not blame it
+    if (!restored && out.full) out.reason = 'Nothing was restored: storage is full. Delete a project you no longer need, then try again.';
+    return out;
     } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
   };
 
@@ -3443,27 +3717,51 @@ window.FM = window.FM || {};
       /* queue 690: false = his open project could not be saved and he chose to stay. applyScene below writes the
          file INTO whatever is open, so going on would put the import over the very work he just chose to keep. */
       if (!pid) return false;
+      _taking = made;
     }
-    const importWarnings = opts && opts.quiet ? null : [];
+    const importWarnings = [], fonts = [], bare = (opts && opts.bare) || null;   // fonts: the ids of those that came with the file. bare: for restoreBackup, which says at its end what is missing
+    /* What this call made is taken back. He is put back where he was first, so taking the project away opens nothing else; it goes also when that did not
+       work: it stayed open, and its clips went from under it. */
+    const takeBack = async () => {
+      if (made) {
+        try { await FM.projects.open(was, { confirmed: true, landing: true }); } catch (e) {}
+        try { await FM.projects.remove(made); } catch (e) {}
+      }
+      for (const id of fonts) try { await FM.fonts.remove(id); } catch (e) {}
+    };
     let ok = false;
-    try { ok = await FM.storage.applyScene(obj, importWarnings); }
+    try { ok = await FM.storage.applyScene(obj, importWarnings, fonts, bare); }
     catch (e) { if (FM.reportError) { try { FM.reportError('importing a project file', e); } catch (x) {} } }
     if (!ok) {
       /* Belt and braces: sceneFileProblem should have caught everything applyScene refuses, but if the
          two ever disagree the user must still be told rather than left in an empty project.
          #1126 (and #1001): and the project made for the file goes again. It stayed behind, empty and named after the file, and a throw inside
-         applyScene skipped even the words. He is put back where he was first, so taking it away opens nothing else. */
-      if (made) try { await FM.projects.open(was, { confirmed: true, landing: true }); await FM.projects.remove(made); } catch (e) {}
+         applyScene skipped even the words. */
+      await takeBack();
       if (FM.toast) FM.toast('That project file could not be opened.', 5000);
       return false;
     }
     if (FM.history) FM.history.reset();
-    FM.storage.markDirty(); FM.storage.save();
+    FM.storage.markDirty();
+    /* #1363: SAVED FIRST, THEN SAID. save()'s answer was never read, so with no room the card counted layers its project did not have, and “Project imported” (or
+       “Restored 5 projects”) was said over one that opens empty. The document's own write answers at once: refused, the project goes again, his comes back, and
+       the answer is false, which restoreBackup names. The clips' own line still comes after this one (#1189). A document the spare copy holds (#1233) is not refused.
+       Asked twice: the big store missing one write is not “no room”, and the project would go for it. */
+    const refused = async () => tabId() === made && !FM.storage.flushSync() && (await onlyHere());
+    if (made && (await refused()) && (await refused())) {
+      const clips = FM.scene.layers.map(l => l && l.id).filter(Boolean);   // ids applyScene minted for this file, so nothing else has them
+      await takeBack();
+      for (const id of clips) await FM.storage.removeMedia(id);
+      if (FM.toast && !(opts && opts.quiet)) FM.toast('Storage full: no room for “' + cardName(obj.project.name, 'that project') + '”, so it was not imported. Delete a project you no longer need, then try again.', 6000);
+      return false;
+    }
+    const saving = FM.storage.save();
     if (FM.projects) FM.projects.touchCurrent(true);
+    if (bare) { await saving; unlandedFiles().forEach(f => bare.push(f.name)); }   // the document fitted; a clip of it may not have
     if (FM.toast && !(opts && opts.quiet)) FM.toast(importWarnings.length ? 'Project imported. ' + importWarnings.join(' ') : 'Project imported', importWarnings.length ? 12000 : undefined);
     if (onDone) onDone();
     return true;
-    } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
+    } finally { _taking = null; FM._importing = Math.max(0, (FM._importing || 1) - 1); }
   };
 
   /* #1007: THE SIZE AT WHICH OPENING A FILE ASKS FIRST. A warning level for a phone, never a cap. Reading a project file or
@@ -3555,6 +3853,12 @@ window.FM = window.FM || {};
     const out = realLayers({ layers: JSON.parse(JSON.stringify(layers, FM.jsonReplacer)) });   // #1106
     sanitizeImportedLayers(out);
     out.forEach(l => { map[l.id] = newId('l'); l.id = map[l.id]; });
+    moveRefs(out, map);
+    return { layers: out, map };
+  }
+  /* Everything in these layers that names a layer, through `map` (old id → new one; a name that is not in it names nothing any more). Its own function
+     since #1372: a shared project gives one layer a new id where it stands (js/collab-ui.js ownIds) and hands in every other id as itself. */
+  function moveRefs(out, map) {
     out.forEach(l => { if (l.parent) l.parent = map[l.parent] || null; });
     /* queue 914.8: the SPLIT LINEAGE is a cross-layer ref too. It is a plain string shared by the halves, so an
        element inserted twice gave both copies the same one — and FM.clipAt then let a child in one copy follow a
@@ -3596,8 +3900,8 @@ window.FM = window.FM || {};
       (Array.isArray(b.captions) ? b.captions : []).forEach(waiting);
     };
     out.forEach(waiting);
-    return { layers: out, map };
   }
+  FM.storage._moveRefs = moveRefs;
   // Exposed for the regression suite: the cross-layer-ref remap is pure and worth asserting directly,
   // and the alternative — duplicating a real project to check it — writes to IndexedDB.
   FM.storage._reIdLayers = reIdLayers;
@@ -3986,7 +4290,7 @@ window.FM = window.FM || {};
   }
 
   FM.projects = {
-    list() { return readJSON(PROJ_INDEX, []); },
+    list() { return savedList(PROJ_INDEX) || projectsAgain(); },   // #1364: one that cannot be read is built again, never taken for an empty one
     /* queue 690: save the open project, and if that cannot be done and it matters, ask before leaving it.
        True = go ahead. For callers that must ask BEFORE they start moving things — Home's card tap asks here,
        ahead of the push, rather than half-way through it — and then pass { confirmed: true } to open(). */
@@ -4023,7 +4327,7 @@ window.FM = window.FM || {};
       const n = this.list().length;
       return { count: n, level: n >= 120 ? 'full' : n >= 60 ? 'busy' : 'ok' };
     },
-    saveIndex(arr) { return writeJSON(PROJ_INDEX, arr); },   // queue 748: the autosave tick needs to know
+    saveIndex(arr) { return saveList(PROJ_INDEX, arr); },   // queue 748: the autosave tick needs to know
     currentId() { return curId(); },
     /* #1004 + #1005: a stored project that is there but cannot be read. Home's Delete… asks about one in its own words and
        offers Save a copy first (home.js deleteUnreadable). A project with no doc at all is not unreadable, it is gone. */
@@ -4143,7 +4447,7 @@ window.FM = window.FM || {};
       if (FM.cropTool && FM.cropTool.isActive && FM.cropTool.isActive()) FM.cropTool.stop();
       if (FM.fillDrag && FM.fillDrag.isActive && FM.fillDrag.isActive()) FM.fillDrag.stop();   // its layer belongs to the outgoing project
       if (FM.maskTool && FM.maskTool.isActive && FM.maskTool.isActive()) FM.maskTool.stop();   // same — and it caches the path it is editing
-      if (FM.pause) FM.pause(); else FM.playing = false;   // stop WebAudio + <video> sound, not just the flag (#r4)
+      if (FM.pause) FM.pause({ unseen: true }); else FM.playing = false;   // stop WebAudio + <video> sound, not just the flag (#r4)
       if (FM.groupContext && FM.exitGroup) FM.exitGroup(true);   // the group view belongs to the outgoing project
       /* queue 690: the flush's answer is READ now. Refused, with work only on screen → ask, BEFORE anything below
          is torn down; Stay returns with the project exactly as it was. (A stale tab also fails the flush, and
@@ -4159,6 +4463,7 @@ window.FM = window.FM || {};
            join) may have opened a project meanwhile: this switch is then stale, and must not tear that one down. */
         if (tabId() !== from) return false;
       }
+      if (FM.drawTool && FM.drawTool._stop && FM.fullEditor()) FM.drawTool._stop();   // 453 on the road that has no Home in it (a project file or a backup from the cog); after the questions above: Stay keeps the drawing
       if (unsavedOnScreen()) letGo(tabId());   // #1233: he leaves it all the same, or it is being deleted
       this.touchCurrent(true);   // queue 915: a no-op picture while its media are released (makeThumb)
       /* ⚠️ THE SESSION STANDS DOWN HERE, NOT AT history.reset() BELOW (queue 921, spec §12.1 `paused`).
@@ -4190,10 +4495,12 @@ window.FM = window.FM || {};
       if (FM.viewport) FM.viewport.reset();   // fresh project → fresh view (preview pan/zoom is never saved)
       FM.scene.selectedId = null; FM.scene.selectedIds = []; FM.scene.layers = []; FM.time = 0;
       let ok = false;
-      try { ok = await FM.storage.load(id || null, c); }   // #1233: by name, the pointer above may not have fitted
+      try { ok = await FM.storage.load(id || null, c, true); }   // #1233: by name, the pointer above may not have fitted
       finally { if (_older === '') _older = workHere(); }   // …and the older text as it opened, before he has changed anything
       if (!ok) { FM.scene.project = Object.assign(FM.newScene().project, { name: (this.list().find(p => p.id === id) || {}).name || 'Untitled' }); if (FM.refreshAll) FM.refreshAll(); }
-      if (FM.selectLayer) FM.selectLayer(null);
+      /* #508: load() has just built the whole screen with nothing chosen. It used to build it for the layer he had chosen when he left, and this line then threw that away and built all of it again, in
+         the middle of the slide. What else hangs on a choice (select mode, a layer shown alone, the text editor) is rare here, and still let go this way. */
+      if (FM.selectLayer && (FM.scene.selectedId || (FM.scene.selectedIds || []).length || FM.selectMode || (FM.isolate && FM.isolate.id) || (FM.textEdit && FM.textEdit.isActive && FM.textEdit.isActive()))) FM.selectLayer(null);
       if (FM.history) FM.history.reset();
       if (FM.warnOversizeProject) FM.warnOversizeProject();
       if (FM.libEditSync) { try { FM.libEditSync(); } catch (e) {} }   // #948 fix 3: a switch from inside the editor re-reads what it is editing
@@ -4249,7 +4556,7 @@ window.FM = window.FM || {};
         return false;
       };
       if (!writeJSON('fm.proj.' + id, { project: fresh.project, layers: [], selectedId: null, selectedIds: [] })) return noRoom();
-      const idx = this.list();
+      const idx = this.list().filter(p => !(p && p.id === id));   // #1364: a list built again just now has this one already, from the document above
       /* `elementDraft` marks a project that exists only as a WORKSPACE for building an element (queue
          340). Ezra: *"When you create a new element it just creates a new project"* — and he was right,
          because it does: an element is saved from layers, so something has to hold those layers while
@@ -4345,7 +4652,7 @@ window.FM = window.FM || {};
       const done = (ok) => { FM._mediaBusy = Math.max(0, (FM._mediaBusy || 1) - 1); return ok ? nid : null; };
       // index the copy BEFORE the (slow, awaited) media copies — killing the tab mid-copy used to
       // strand an invisible doc that no home card showed and pruneOrphans then gutted
-      const idx = this.list();
+      const idx = this.list().filter(p => !(p && p.id === nid));   // #1364: as in create()
       const card = Object.assign({}, src, { id: nid, name: name, created: Date.now(), modified: Date.now(), layers: re.layers.length, thumb: null });
       /* queue 921 S8 review: A COPY IS NOBODY'S LINKED COPY. `collab` holds a room's sid, key and this device's member
          token; Duplicate on a shared copy handed all of it to a second card, and both then reconnected as the same
@@ -4407,7 +4714,7 @@ window.FM = window.FM || {};
       clampProjectDims(project);
       const gpid = newId('p');
       if (!writeJSON('fm.proj.' + gpid, { rev: 1, project: project, layers: layers, selectedId: null, selectedIds: [] })) return null;
-      const idx = this.list();
+      const idx = this.list().filter(p => !(p && p.id === gpid));   // #1364: as in create()
       const rec = {
         id: gpid, name: project.name || m.name || 'Shared project',
         created: Date.now(), modified: Date.now(),
@@ -4516,7 +4823,8 @@ window.FM = window.FM || {};
       try {
         const db = await openDB();
         const libKeys = new Set(FM.mediaLib && FM.mediaLib.keys ? FM.mediaLib.keys() : []);
-        for (const l of realLayers(doc).concat(realLayers(sp.own))) { if (l.id && !libKeys.has(l.id)) await idbDel(db, l.id); }   // #1106
+        let copied = null; try { copied = await clipHeld(db); } catch (e) {}   // #1412
+        if (copied && libKnown()) for (const l of realLayers(doc).concat(realLayers(sp.own))) { if (l.id && !libKeys.has(l.id) && !copied.has(l.id)) await idbDel(db, l.id); }   // #1106
         await delThumb(db, id);
         db.close();
       } catch (e) {}
@@ -4587,7 +4895,7 @@ window.FM = window.FM || {};
          * record it names is still reachable — and the ones belonging to THIS project are going below. */
         const elsewhere = new Set();
         sp.docs.forEach(d => realLayers(d.doc).forEach(l => { if (l.id) elsewhere.add(l.id); }));
-        let known = sp.all;   // #1049: with another project or a save point that cannot be read, what still points at these files is not known: they stay, and the start-up sweep takes them once it is
+        let known = sp.all && libKnown();   // #1049: with another project, a save point or the Media library's list (#1364) that cannot be read, what still points at these files is not known: they stay, and the start-up sweep takes them once it is
         for (let i = 0; i < localStorage.length; i++) {
           const lk = localStorage.key(i);
           if (!lk || lk.indexOf('fm.proj.') !== 0 || lk.slice(8) === id) continue;
@@ -4596,6 +4904,7 @@ window.FM = window.FM || {};
           if (unreadableDoc(lk.slice(8))) known = false;
         }
         if (id !== tabId()) ((FM.scene && FM.scene.layers) || []).forEach(l => { if (l && l.id) elsewhere.add(l.id); });   // bughunt8 #2b: the live scene is THIS tab's project
+        try { (await clipHeld(db)).forEach(lid => elsewhere.add(lid)); } catch (e) { known = false; }   // #1412: …nor one that what he copied last names
         const ckptPrefix = 'collab:ckpt:' + id + ':';
         let allKeys = [];
         try { allKeys = await idbKeysChecked(db); } catch (e) { known = false; }   // a listing that failed names no save point, and that is not "there are none"
@@ -4690,7 +4999,8 @@ window.FM = window.FM || {};
           return keep;
         };
         const keep = collectKeep();
-        if (!keep) { indexUnreadable(); return; }   // #1005: delete nothing — and an unreadable doc no card lists gets one (finding 2)
+        indexCardless();   // #1005 (finding 2), #1364: a stored project that no card lists gets one
+        if (!keep) return;   // #1005: delete nothing
         /* ⚠️ queue 921 S0: A SAVE POINT IS A REFERENCE (spec §12.4, §24). `collab:ckpt:*` holds the
            document as it was before a share started, so every layer id inside one is still reachable
            through "Earlier versions…" — and collectKeep above only reads `fm.proj.*`, which a checkpoint
@@ -4699,13 +5009,19 @@ window.FM = window.FM || {};
            pass re-collects and would otherwise have forgotten them again. */
         const ckptKeep = new Set();
         // the three index-backed prefixes, so an unreferenced pack can finally be collected
-        const packLists = () => [['tpl:', TPL_INDEX], ['elem:', ELEM_INDEX], ['font:', FONT_INDEX]].map(p => ({ head: p[0], ids: listedIds(p[1]) }));
+        const packLists = () => [['tpl:', TPL_INDEX], ['elem:', ELEM_INDEX], ['font:', FONT_INDEX]].map(p => ({ head: p[0], list: p[1], ids: listedIds(p[1]) }));
         const packOf = (lists, k) => lists.find(p => typeof k === 'string' && k.indexOf(p.head) === 0);
         const packKept = (p, k) => !p.ids || p.ids.has(k.slice(p.head.length));   // #1049: a list that cannot be read keeps every file of its kind
+        tendLists();   // #1375 (e)
         const packs = packLists();
+        /* #1364: …AND A FILE THAT NOTHING NAMES MAY BE ONE THE MEDIA LIBRARY'S LIST NAMED. While that list cannot be read (`lib` is null) none of them goes,
+           only what is never the library's. `found`: the files that stay for want of a name, under the list that may have had it (filesAgain). */
+        const lib = listedIds(MEDIA_INDEX), neverLib = k => /^(prev|libthumb|thumb|tpl|elem|font):/.test(k), found = {};
+        const stays = (list, id, key) => { (found[list] = found[list] || []).push({ id: id, key: key }); };
         const db = await openDB();
         const candidates = [];
-        for (const k of await idbKeys(db)) {
+        let all = null; try { all = await idbKeysChecked(db); } catch (e) {}   // a listing that failed is not an empty store (#1375 (e) goes by what it shows)
+        for (const k of all || []) {
           /* These prefixes used to be skipped OUTRIGHT, which is why a pack whose index write failed
              could never be reclaimed. Cross-check them against their index instead: a 'tpl:'/'elem:'/
              'font:' pack that nothing references is exactly the orphan this sweep is for. The other
@@ -4717,12 +5033,18 @@ window.FM = window.FM || {};
              record, every pack and every clip in memory. Keeping them all is the only answer that cannot blank
              a clip; collecting the truly unused ones is a later, separately reviewed step. Leaking one is the
              accepted cost. (idbDel refuses them as well; this keeps them out of the list so nothing even tries.) */
-          if (isLibKey(k)) continue;
+          if (isLibKey(k)) { if (!lib && !keep.has(k)) stays(MEDIA_INDEX, k, k); continue; }   // …though while the library's list is damaged it may have been in it
           /* queue 921 S0: NOTHING UNDER `collab:` IS EVER A CANDIDATE (spec §4.2, §12.4). Three kinds
              live there — the pre-session checkpoints, a guest's confirmed base, and part-received media —
              and none of them is named by a project doc, so this sweep would read every one as an orphan
              and delete it at the next boot: the save point, the offline recovery point and a half-arrived
              file. They are collected by their own rules (FM.collab.gc), with the knowledge to do it. */
+          if (k === CLIP_KEY) {   // #1412: the last copy, and with it every file it names
+            let c; try { c = await idbGetChecked(db, k); } catch (e) { db.close(); return; }   // …what it names is not known, so nothing is deleted this time
+            if (!clipOld(c)) clipFiles(c).forEach(id => ckptKeep.add(id));
+            else await clipTurn(async d => { if (clipOld(await idbGetChecked(d, CLIP_KEY))) await idbDel(d, CLIP_KEY); return true; });   // in its turn, and asked again: he may have copied something meanwhile
+            continue;
+          }
           if (typeof k === 'string' && k.indexOf('collab:') === 0) {
             if (k.indexOf('collab:ckpt:') === 0) {
               let point; try { point = await idbGetChecked(db, k); } catch (e) { db.close(); return; }   // #1049: what a save point names is not known, so nothing is deleted this time
@@ -4731,22 +5053,25 @@ window.FM = window.FM || {};
             continue;
           }
           const pack = packOf(packs, k);
-          if (pack) { if (!packKept(pack, k)) candidates.push(k); continue; }
+          if (pack) { if (!packKept(pack, k)) candidates.push(k); else if (!pack.ids) stays(pack.list, k.slice(pack.head.length), k); continue; }
           // project-card thumbnails are keyed 'thumb:<projectId>' — they were being treated as
           // orphans and wiped at EVERY boot; only a deleted project's thumb is really an orphan
           if (typeof k === 'string' && k.indexOf('thumb:') === 0) { if (projIds.has(k.slice(6))) continue; candidates.push(k); continue; }
-          if (!keep.has(k) && !spared.has(k)) candidates.push(k);
+          if (keep.has(k) || spared.has(k)) continue;
+          if (neverLib(k) || (lib && !lib.has(k))) candidates.push(k); else if (!lib) stays(MEDIA_INDEX, k, k);
         }
+        if (all && !FM._mediaBusy) for (const list of [TPL_INDEX, ELEM_INDEX, FONT_INDEX, MEDIA_INDEX]) await filesAgain(db, list, (found[list] || []).filter(f => !ckptKeep.has(f.id)));   // #1375 (e)
         if (candidates.length) {
           if (FM._mediaBusy) { db.close(); return; }   // something started writing mid-scan
           const spared2 = await spareKeep(false);       // …and the spare copies (#1233), before the two below: it is the one that waits
           if (!spared2) { db.close(); return; }
           const keep2 = collectKeep();                  // fresh snapshot at delete time
-          if (!keep2) { db.close(); indexUnreadable(); return; }
-          const packs2 = packLists();                   // …and the three lists again, the same way (#1049)
+          if (!keep2) { db.close(); indexCardless(); return; }
+          const packs2 = packLists(), lib2 = listedIds(MEDIA_INDEX);   // …and the lists again, the same way (#1049, #1364)
           for (const k of candidates) {
             const pack = packOf(packs2, k);
             if (pack && packKept(pack, k)) continue;    // saved since the scan
+            if (!neverLib(k) && (!lib2 || lib2.has(k))) continue;   // the library's list was damaged since the scan
             if (keep2.has(k) || spared2.has(k) || ckptKeep.has(k) || FM.media.get(k)) continue;   // referenced since the scan / by a collab save point (queue 921 S0) / live in memory
             await idbDel(db, k);
           }
@@ -5643,6 +5968,11 @@ window.FM = window.FM || {};
     const n = (file.name || '').toLowerCase();
     return /\.(ttf|otf|woff2?|ttc)$/.test(n) || /^font\//.test(file.type || '') || (file.type || '').indexOf('font') >= 0;
   }
+  function fontCard(id, file) {   // an imported font's entry, from its id and its file: the family is made of the id, so an entry made again (entryAgain) is the one his texts name
+    const family = 'FMF' + id.replace(/[^a-z0-9]/gi, '');
+    const name = String(file.name || 'Custom font').replace(/\.[^.]+$/, '').replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim() || 'Custom font';
+    return { id: id, name: name, family: family, css: family + ', sans-serif' };
+  }
   async function registerFace(family, file) {
     if (!file || !window.FontFace) return false;
     try { const ff = new FontFace(family, await file.arrayBuffer()); await ff.load(); document.fonts.add(ff);
@@ -5692,8 +6022,7 @@ window.FM = window.FM || {};
     async import(file) {
       if (!fontFileOk(file)) { if (FM.toast) FM.toast('Pick a .ttf, .otf or .woff font file'); return null; }
       const id = newId('f');
-      const family = 'FMF' + id.replace(/[^a-z0-9]/gi, '');
-      const css = family + ', sans-serif';
+      const card = fontCard(id, file), family = card.family;
       if (!await registerFace(family, file)) { if (FM.toast) FM.toast("Couldn't read that font file"); return null; }
       _fontReg.add(id);
       /* queue 915 clause 2: the font file is the font. Unread, a refused write still said "added" and
@@ -5705,8 +6034,7 @@ window.FM = window.FM || {};
         if (FM.toast) FM.toast('Storage is full. That font could not be saved');
         return null;
       }
-      const name = ((file.name || 'Custom font').replace(/\.[^.]+$/, '').replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ').trim()) || 'Custom font';
-      const idx = this.list(); idx.push({ id: id, name: name, family: family, css: css });
+      const idx = this.list(); idx.push(card);
       if (!saveList(FONT_INDEX, idx)) {   // see templates.save — a font that cannot be indexed is not imported
         _fontReg.delete(id);
         try { const db2 = await openDB(); await idbDel(db2, 'font:' + id); db2.close(); } catch (e) {}
@@ -5714,8 +6042,8 @@ window.FM = window.FM || {};
         return null;
       }
       if (FM.requestRender) FM.requestRender();
-      if (FM.toast) FM.toast('Font “' + name + '” added');
-      return { id: id, name: name, family: family, css: css };
+      if (FM.toast) FM.toast('Font “' + card.name + '” added');
+      return card;
     },
     async remove(id) {
       saveList(FONT_INDEX, this.list().filter(f => f.id !== id));
@@ -5735,7 +6063,7 @@ window.FM = window.FM || {};
     },
     // Register fonts embedded in an imported .fmotion.json so its text renders on this device too.
     // Adds only fonts the library doesn't already have, keyed by their (stable) family token.
-    async applyEmbedded(fontsObj) {
+    async applyEmbedded(fontsObj, came) {   // came: an array that gets the ids of those it added
       if (!fontsObj) return 0;
       if (typeof fontsObj !== 'object' || Array.isArray(fontsObj)) return 1;
       const haveFam = new Set(this.list().map(f => f.family));
@@ -5771,7 +6099,7 @@ window.FM = window.FM || {};
           _fontReg.delete(nid); if (!twice) failed++;
           try { const db2 = await openDB(); await idbDel(db2, 'font:' + nid); db2.close(); } catch (e) {}
           if (!twice) continue;
-        }
+        } else if (came) came.push(nid);
         haveFam.add(fd.family);
       }
       return failed;

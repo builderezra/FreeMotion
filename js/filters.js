@@ -727,7 +727,7 @@ window.FM = window.FM || {};
    * cost one dropped control, never a broken render — so an unknown type is dropped, an unknown param
    * key is dropped, and a value outside the schema's range is clamped into it.
    * Returns null when nothing of the filter survives, because an empty filter is not a look. */
-  function saneChild(def) {
+  function saneChild(def, own) {   // own: out of a filter he saved himself (fx-registry asSaved)
     if (!def || typeof def.type !== 'string' || !FM.fxRegistry) return null;
     const reg = FM.fxRegistry.get(def.type);
     if (!reg || reg.type !== def.type) return null;
@@ -748,6 +748,7 @@ window.FM = window.FM || {};
     /* …and an ingredient he switched OFF stays off (#1210). His saved look came back with it on again — an extra
        vignette or grain he had turned off. A library recipe never sets `enabled`, so it lands exactly as before. */
     if (def.enabled === false) inst.enabled = false;
+    if (own) FM.fxRegistry.asSaved(inst, def.params);
     return inst;
   }
 
@@ -794,6 +795,30 @@ window.FM = window.FM || {};
       const raw = JSON.parse(localStorage.getItem(FAVE_KEY) || '[]');
       return Array.isArray(raw) ? raw.filter(function (id) { return typeof id === 'string'; }) : [];
     } catch (e) { return []; }
+  }
+
+  /* WHAT A FILTER LOOKS LIKE, as one string (queue 581): its ingredients in their order, each switched on or off, with every setting the effect has, and the
+     filter's own finish. A setting that is not stored reads as the picture reads it: `legacy`, else the default. Not the Strength: that is how much of a filter,
+     not which one ("Reset to original look" leaves it alone for the same reason). `p` is what a Save stores (FM.effectPresets.capture), so its keys are
+     counted from its first one, wherever the clip stands. */
+  function lookOf(p) {
+    if (!p || !Array.isArray(p.effects) || !p.effects.length) return '';
+    const set = (type, had, skip) => (FM.fxRegistry.paramsOf(type) || []).filter(d => d && d.key !== skip && d.type !== 'layer').map(d => {
+      const v = had && Object.prototype.hasOwnProperty.call(had, d.key) ? had[d.key] : null;
+      return v != null ? v : d.legacy !== undefined ? d.legacy : d.follows ? null : d.default;
+    });
+    const one = k => [k.type, k.enabled === false ? 0 : 1, set(k.type, k.params), Array.isArray(k.effects) ? k.effects.map(one) : 0];
+    const tidy = v => typeof v === 'number' ? Math.round(v * 1000) / 1000 : typeof v === 'string' ? v.toLowerCase() : Array.isArray(v) ? v.map(tidy)
+      : v && typeof v === 'object' ? Object.keys(v).sort().map(k => [k, tidy(v[k])]) : v;
+    return JSON.stringify(tidy([set(p.fx, p.params, 'strength'), p.effects.map(one)]));
+  }
+  /* What a Save of this row would store. A row from before the filter had settings of its own holds none, and a preset without any is refused: it gets the
+     ones it is drawn with. */
+  function stored(box, name) {
+    if (!box || !Array.isArray(box.effects) || !box.effects.length || !FM.effectPresets || !FM.effectPresets.capture) return null;
+    const params = {}, had = box.params || {};
+    (FM.fxRegistry.paramsOf(box.type) || []).forEach(d => { const v = had[d.key] != null ? had[d.key] : d.legacy !== undefined ? d.legacy : d.follows ? null : d.default; if (v != null) params[d.key] = v; });
+    return FM.effectPresets.capture({ type: box.type, params: params, effects: box.effects }, name || 'x');
   }
 
   FM.filters = {
@@ -866,7 +891,7 @@ window.FM = window.FM || {};
       if (!def || !FM.fxRegistry) return null;
       const box = FM.fxRegistry.makeInstance(FM.FX_CONTAINER);
       if (!box) return null;
-      box.effects = (def.effects || []).map(saneChild).filter(Boolean);
+      box.effects = (def.effects || []).map(d => saneChild(d, !!def.custom)).filter(Boolean);
       if (!box.effects.length) return null;
       /* A SAVED filter lands with its own settings (#482 15.2) — only the keys the filter declares. They come out of the preset
          store, which validates every preset as it reads it (fx-presets sanePreset). A library recipe has no `params`, so it
@@ -878,6 +903,9 @@ window.FM = window.FM || {};
       if (def.custom && t0 && FM.shiftFxKeyframes) {
         Object.keys(box.params || {}).forEach(k => { const v = box.params[k]; if (FM.isAnimated(v)) v.kf.forEach(f => { if (f && typeof f === 'object') f.t = (f.t || 0) + t0; }); });
         if (def.rel === 1) FM.shiftFxKeyframes(box.effects, t0);
+      }
+      if (def.custom && Number.isFinite(atTime) && FM.effectPresets && FM.fxListAnimatedProps) {   // a hit in it lands on the clip's start and leaves no key in front of it (fx-presets fromStart)
+        Object.keys(box.params || {}).map(k => box.params[k]).filter(FM.isAnimated).concat(def.rel === 1 ? FM.fxListAnimatedProps(box.effects) : []).forEach(v => FM.effectPresets.fromStart(v.kf, t0));
       }
       box.name = def.name;      // so the row reads "Teal & Orange", not "Filter"
       /* queue 812: WHICH filter this is, not just what it is called. Without it the container carried no
@@ -896,6 +924,30 @@ window.FM = window.FM || {};
       if (!nm) return null;
       const hit = this.all().filter(f => f && String(f.name || '').trim().toLowerCase() === nm)[0];
       return hit ? hit.id : null;
+    },
+    /* WHICH FILTER A ROW IS AS IT STANDS (queue 581). His words: "When you fave a custom filter you made from pressing empty filter or if you added a filter and
+       changed it up then fave it it should go to the top of the filter section as a fave". idOfInstance says where a row came from, so a Noir he had changed
+       starred the library's Noir, and an Empty filter he had filled had nothing to star at all. This says which filter lands on this clip looking just as the
+       row does: the one it came from, else one he saved (starred from another row, or kept with "Save this effect as preset…"). null: it is one of his own that
+       is not kept yet, and keepOwn keeps it. */
+    asItStands: function (box, layer) {
+      const mine = lookOf(stored(box)); if (!mine) return null;
+      const lands = id => { const b = this.makeInstance(id, layer ? layer.start || 0 : 0); return lookOf(stored(b && layer ? FM.fxRegistry.fitToLayer(b, layer) : b)); };
+      const from = this.idOfInstance(box);
+      if (from && lands(from) === mine) return from;
+      const hit = FM.effectPresets.custom().filter(p => p && p.fx === FM.FX_CONTAINER && lookOf(p) === mine)[0];
+      return hit ? hit.id : null;
+    },
+    /* The row kept as a filter of his own, the way "Save this effect as preset…" keeps it: under Your filters on the Filters tab, ready to star. It takes the name
+       the row has, "My Noir" for a Noir he changed and "My filter" for one he built, with a number when he has that one already. Its definition, or null when
+       nothing was kept (save has said why). */
+    keepOwn: function (box) {
+      const low = s => String(s || '').trim().toLowerCase(), had = String((box && box.name) || '').trim(), taken = {};
+      this.all().concat(this.custom()).forEach(f => { taken[low(f.name)] = true; });
+      const base = (!had ? 'My filter' : this.all().some(f => low(f.name) === low(had)) ? 'My ' + had : taken[low(had)] ? had.replace(/ \d{1,2}$/, '') : had).slice(0, 36);
+      let name = base; for (let n = 2; taken[low(name)]; n++) name = base + ' ' + n;
+      const p = stored(box, name); if (!p) { if (FM.toast) FM.toast('Couldn’t keep this filter. It has nothing in it', 2200); return null; }
+      return FM.effectPresets.save(p) ? this.get(p.id) : null;
     },
   };
 })(window.FM);

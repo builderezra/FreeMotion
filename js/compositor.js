@@ -7,6 +7,21 @@ window.FM = window.FM || {};
 (function (FM) {
   'use strict';
 
+  /* #1425: EVERY CANVAS SAYS WHETHER IT IS READ BACK OFTEN. A browser that draws on the graphics chip keeps a canvas that is read back all the time off it, and Chrome guesses which those are:
+     one that says nothing leaves the chip at its second reading, and once about six have gone that way every NEW canvas that says nothing starts off the chip as well, for as long as the page
+     lives. Laying one picture on another costs twenty times as much there: after some fifty effects had been used Motion Blur took 64 ms a picture in place of 1.2, and the 3D shapes, the
+     repeaters and every effect used later went the same way; two looks through the colour picker did it to the stage itself. So nothing here leaves the guess open: a canvas that is read all
+     the time asks for it (willReadFrequently: true), and every other one says no in this one place, which they all go through. Timed on this laptop's own chip, all 241 effects as they come:
+     123 took over 33 ms a picture without it, 53 with it. To Safari and Firefox saying nothing means no, so nothing changes there. */
+  const SAYS_NO = { willReadFrequently: false }, _canvasProto = window.HTMLCanvasElement && window.HTMLCanvasElement.prototype;
+  if (_canvasProto && _canvasProto.getContext) {
+    FM._getContext = _canvasProto.getContext;
+    _canvasProto.getContext = function (kind, o) {
+      if (kind !== '2d' || (o && o.willReadFrequently !== undefined)) return FM._getContext.apply(this, arguments);
+      return FM._getContext.call(this, kind, o ? Object.assign({}, o, SAYS_NO) : SAYS_NO);
+    };
+  }
+
   /* How small a held video frame is captured (queue 125), and why it HALVES rather than scaling to a
    * flat cap. Measuring the obvious version is what saved this from being a pessimisation: capping the
    * longest side at 960 made a 2048² source cost **12.4ms — MORE than the 9.7ms of not shrinking at
@@ -92,7 +107,7 @@ window.FM = window.FM || {};
     { type: 'contrast', label: 'Contrast', param: 'amount', min: 0, max: 3, step: 0.02, def: 1.3 },
     { type: 'saturate', label: 'Saturation', param: 'amount', min: 0, max: 3, step: 0.02, def: 1.6 },
     { type: 'hue', label: 'Hue Shift', param: 'deg', min: 0, max: 360, step: 1, def: 90, unit: '°' },
-    { type: 'grayscale', label: 'Grayscale', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
+    { type: 'grayscale', label: 'Greyscale', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
     { type: 'sepia', label: 'Sepia', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
     { type: 'invert', label: 'Invert', param: 'amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
     { type: 'glow', label: 'Glow', color: true, params: [
@@ -145,7 +160,7 @@ window.FM = window.FM || {};
       { key: 'aspect', label: 'Block aspect', min: 25, max: 400, step: 5, def: 100, unit: '%' },
       { key: 'smooth', label: 'Edges', def: 0, options: [[0, 'Blocks'], [1, 'Soft']] },
     ] },
-    { type: 'posterize', label: 'Posterize', params: [
+    { type: 'posterize', label: 'Posterise', params: [
       { key: 'levels', label: 'Levels', min: 2, max: 16, step: 1, def: 5 },
       { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       /* #966 opts11 (hunt/fx11, his "more choices always better"): the steps were always hard, and only the tone or the three channels
@@ -212,7 +227,7 @@ window.FM = window.FM || {};
       { key: 'range', label: 'Affects', def: 0, options: [[0, 'All'], [1, 'Darks'], [2, 'Mids'], [3, 'Lights']], note: 'Darks lays the two colours on the shadows and leaves the lights their own colour' },
     ] },
     // ---- batch 1: per-pixel colour / texture effects (routed through drawPixelEffect) ----
-    { type: 'solarize', label: 'Solarize', params: [
+    { type: 'solarize', label: 'Solarise', params: [
       { key: 'threshold', label: 'Flips above', min: 0, max: 1, step: 0.02, def: 0.5 },
       { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.02, def: 0, percent: true },
       { key: 'mix', label: 'Mix', min: 0, max: 1, step: 0.02, def: 1, percent: true },
@@ -583,7 +598,7 @@ window.FM = window.FM || {};
       { key: 'skin', label: 'Protect skin', min: 0, max: 100, step: 1, def: 0, unit: '%' },
       { key: 'range', label: 'Affects', def: 0, options: [[0, 'All'], [1, 'Darks'], [2, 'Mids'], [3, 'Lights']], note: 'Darks maps the shadows and leaves the lights their own colour' },
     ] },
-    { type: 'colorize', label: 'Colourize', color: true, defColor: '#3aa0ff', colorLabel: 'Colour', params: [
+    { type: 'colorize', label: 'Colourise', color: true, defColor: '#3aa0ff', colorLabel: 'Colour', params: [
       { key: 'amount', label: 'Amount', min: 0, max: 1, step: 0.02, def: 1, percent: true },
       { key: 'lift', label: 'Shadow lift', min: 0, max: 100, step: 1, def: 25, unit: '%' },
       { key: 'blend', label: 'Blend', def: 0, options: [[0, 'Tone'], [1, 'Multiply'], [2, 'Screen'], [3, 'Overlay']] },
@@ -1565,7 +1580,7 @@ window.FM = window.FM || {};
     /* #966 opts4: two more cases, each button spelled the way it writes — aLtErNaTiNg (lower, upper, lower… counting letters only, so a
        space or a digit does not break the beat: the mocking caption) and sWAP cASE (every letter flipped). The four cases before them
        are untouched, and so is what a saved Change Case stores. */
-    { type: 'texttransform', label: 'Change Case', /* queue 904: was 'Per-Letter Motion', which promised animation it never does — it converts case */ param: 'mode', def: 0, options: [[0, 'UPPERCASE'], [1, 'lowercase'], [2, 'Capitalize Words'], [3, 'Sentence case'], [4, 'aLtErNaTiNg'], [5, 'sWAP cASE']] },
+    { type: 'texttransform', label: 'Change Case', /* queue 904: was 'Per-Letter Motion', which promised animation it never does — it converts case */ param: 'mode', def: 0, options: [[0, 'UPPERCASE'], [1, 'lowercase'], [2, 'Capitalise Words'], [3, 'Sentence case'], [4, 'aLtErNaTiNg'], [5, 'sWAP cASE']] },
     { type: 'timecode', label: 'Timecode', params: [
       // #482 12.4: HH:MM:SS:FF (broadcast), Frames (a frame counter) and MM:SS (minutes not wrapped at the hour) join the list
       { key: 'mode', label: 'Format', def: 0, options: [[0, 'MM:SS:FF'], [1, 'HH:MM:SS'], [2, 'SS:FF'], [3, 'Seconds'], [4, 'HH:MM:SS:FF'], [5, 'Frames'], [6, 'MM:SS']] },
@@ -1740,7 +1755,7 @@ window.FM = window.FM || {};
       { key: 'facebottom', label: 'Bottom face', layerPick: true, selfLabel: 'This layer' } ], layerOptional: true },   // optional: every face falls back to this layer, so no "Needs a setting" badge
     { type: 'box3d', label: 'Box', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 35, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'depth', label: 'Depth', min: 10, max: 200, step: 1, def: 60, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 80, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
     { type: 'cylinder3d', label: 'Cylinder', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 20, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 75, unit: '°' }, { key: 'length', label: 'Length', min: 20, max: 250, step: 1, def: 150, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 70, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
-    { type: 'sphere3d', label: 'Spherize', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 15, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.55, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
+    { type: 'sphere3d', label: 'Spherise', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 15, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.55, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
     { type: 'ellipsoid3d', label: 'Capsule', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 25, unit: '°' }, { key: 'height', label: 'Height', min: 10, max: 150, step: 1, def: 62, unit: '%' }, { key: 'depth', label: 'Depth', min: 10, max: 150, step: 1, def: 62, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.55, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
     { type: 'torus3d', label: 'Torus', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 55, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 10, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'thickness', label: 'Thickness', min: 8, max: 45, step: 1, def: 30, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
     { type: 'ring3d', label: 'Ring', params: [{ key: 'rotx', label: 'Rotate X', min: 0, max: 360, step: 1, def: 60, unit: '°' }, { key: 'roty', label: 'Rotate Y', min: 0, max: 360, step: 1, def: 8, unit: '°' }, { key: 'rotz', label: 'Rotate Z', min: 0, max: 360, step: 1, def: 0, unit: '°' }, { key: 'hole', label: 'Hole', min: 20, max: 90, step: 1, def: 62, unit: '%' }, { key: 'depth', label: 'Depth', min: 5, max: 100, step: 1, def: 35, unit: '%' }, { key: 'size', label: 'Size', min: 10, max: 200, step: 1, def: 85, unit: '%' }, { key: 'shading', label: 'Shading', min: 0, max: 1, step: 0.02, def: 0.6, percent: true }, { key: 'light', label: 'Light from', min: 0, max: 360, step: 1, def: 53, unit: '°', overriddenBy: 'shading', liveAbove: 0 } ] },
@@ -1909,9 +1924,9 @@ window.FM = window.FM || {};
          placed effect carries its own saved `amount` and keeps reading it. Only newly added ones start
          at 1.5 — which measures +140%, i.e. it reads without touching a slider, which is the ask. */
       { key: 'amount', label: 'Shutter', min: 0, max: 6, step: 0.05, def: 1.5, legacy: 1 },
-      { key: 'samples', label: 'Quality', min: 4, max: 24, step: 1, def: 10 },
-      { key: 'threshold', label: 'Threshold', min: 0, max: 0.4, step: 0.01, def: 0.05 },
-      { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.05, def: 0.5, percent: true },
+      { key: 'samples', label: 'Quality', min: 4, max: 24, step: 1, def: 10, overriddenBy: 'style', liveWhen: [0, 1] },   // Echo and Blend lay whole pictures
+      { key: 'threshold', label: 'Threshold', min: 0, max: 0.4, step: 0.01, def: 0.05, overriddenBy: 'style', liveWhen: [0, 1] },
+      { key: 'softness', label: 'Softness', min: 0, max: 1, step: 0.05, def: 0.5, percent: true, overriddenBy: 'style', liveWhen: [0, 1] },
     ] },
     /* Motion Blur (Object) — the same pass that was `layer.motionBlur`, now an ordinary stack entry so it
        can be reordered, keyframed, swiped away and put inside a Filter like everything else (queue 335).
@@ -2318,6 +2333,15 @@ window.FM = window.FM || {};
     // subject. Radial Rays is a per-pixel cosine wash; this is drawn geometry, and the TAPER is
     // what makes it read as ink rather than as light.
     { type: 'speedlines', label: 'Speed Lines', desc: 'Tapered manga impact lines driving in from the frame edge or laid side by side, with a clear space left around your subject. Ink opacity lets the picture show through; Line colours Rainbow runs them through the colours.', params: [
+      /* #1246 clause 6 (his words, 10 Nov: some effects "look bad, but that's because the actual effect looks bad"). The old picture
+         is even spokes of hard-edged triangles round a drawn circle. LOOK Strokes (new instances) is brushed ink: each stroke a wedge
+         0.4-2.5 % of the short side wide at the frame edge (mostly thin), narrowing to a point whose last 30 % fades out, so the
+         points dissolve; the inner ends are staggered, so the clear space (an oval the frame's shape, Clear zone sizing it) has a
+         ragged edge; the strokes bunch with a few wider gaps, never even spokes. Parallel is the same, coming in from both ends with
+         a clear band across the middle. Lines is the old picture, byte for byte, and what a saved Speed Lines draws. BOIL is how often
+         the lines are drawn again: a new one starts at 12 a second, a drawn film's rate; a saved one has none and stays still. At 0 the
+         strokes hold still and Spin turns them; above 0 every drawing is new lines, so there is nothing for Spin to turn and it greys. */
+      { key: 'look', label: 'Look', def: 1, legacy: 0, options: [[0, 'Lines'], [1, 'Strokes']], note: 'Strokes: brushed ink that fades to a point · Lines: sharp, even triangles' },
       { key: 'count', label: 'Lines', min: 4, max: 200, step: 1, def: 64 },
       /* #482 polish 2.5 (#966 "more customisation"). The lines could only drive in to a point, the clear zone was always a
          circle, and the ink was frozen apart from Spin. Style Parallel lays them side by side at Angle — the across-the-
@@ -2330,8 +2354,8 @@ window.FM = window.FM || {};
       { key: 'length', label: 'Length', min: 5, max: 100, step: 1, def: 55, unit: '%' },
       { key: 'width', label: 'Weight', min: 1, max: 60, step: 1, def: 12, unit: 'px' },
       { key: 'jitter', label: 'Scatter', min: 0, max: 1, step: 0.02, def: 0.5, percent: true },
-      { key: 'spin', label: 'Spin', min: -360, max: 360, step: 5, def: 0, unit: '°/s' },
-      { key: 'boil', label: 'Boil', min: 0, max: 30, step: 1, def: 0, unit: 'Hz' },
+      { key: 'spin', label: 'Spin', min: -360, max: 360, step: 5, def: 0, unit: '°/s', overriddenBy: 'look', liveWhen: 0, liveAlso: [{ by: 'boil', liveWhen: 0 }], liveAlsoText: 'Only used at Boil 0' },
+      { key: 'boil', label: 'Boil', min: 0, max: 30, step: 1, def: 12, legacy: 0, unit: 'Hz', note: 'Draws the lines again this many times a second. 0 holds them still' },
       { key: 'x', label: 'Focus X', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'y', label: 'Focus Y', min: 0, max: 100, step: 1, def: 50, unit: '%' },
       { key: 'blend', label: 'Blend', options: [[0, 'Normal'], [1, 'Add']], def: 0 },
@@ -2448,20 +2472,29 @@ window.FM = window.FM || {};
        off its own way, up to that far either side of Direction (100 % every way) — a shatter rather than a gust. The tear itself, how
        much of the layer has gone at each Progress, is Scatter's to keep: only where the pieces land moves. 0 and 0 run the old loop
        untouched (dispersion966 is it, with the two laid in). */
-    { type: 'dispersion', label: 'Dispersion', desc: 'The layer tears apart along a noise front and blows away, glowing at the leading edge. Keyframe Progress 0% → 100% and that is the whole transition. Pattern tears it another way; Scatter sends the pieces off every way.', params: [
+    { type: 'dispersion', label: 'Dispersion', desc: 'The layer breaks into pieces that come loose and blow away, each with its own bit of the picture. Keyframe Progress 0% → 100% and that is the whole transition. Pattern breaks it another way; Scatter sends the pieces off every way.', params: [
+      /* #1246 clause 7 (his words, 10 Nov): "Dispersion looks bad, but I think that's just because the effect looks bad. Like, why does it
+         have those like orange borders?" The old picture is a soft noise cut at a level with every edge of it painted ember, so half way
+         through it was a patchy layer ringed in orange. LOOK Dust (new instances) breaks the layer into small pieces, each with its own bit
+         of the picture, that come loose along a ragged front and blow away, turning and shrinking; nothing is coloured until Embers is
+         turned up. Tear is the old picture, byte for byte, and what a saved Dispersion draws. Every default that moved with it keeps its
+         old value as `legacy`: Travel 90 to 360 and Edge 35 to 41 % (pieces have to get somewhere, and more of them are in the air at
+         once), Grain 26 to 9 px (now the size of a piece), Embers 60 to 0 %, Sweep Off to Follows Direction. */
+      { key: 'look', label: 'Look', def: 1, legacy: 0, options: [[0, 'Tear'], [1, 'Dust']], note: 'Dust: breaks into pieces that blow away · Tear: soft holes with a burning edge' },
       { key: 'progress', label: 'Progress', min: 0, max: 1, step: 0.01, def: 0.45, percent: true },
       { key: 'direction', label: 'Direction', min: 0, max: 360, step: 1, def: 0, unit: '°' },
-      { key: 'distance', label: 'Travel', min: 0, max: 1200, step: 5, def: 90, unit: 'px' },
-      { key: 'scale', label: 'Grain', min: 2, max: 900, step: 1, def: 26, unit: 'px' },
-      { key: 'softness', label: 'Edge', min: 0.05, max: 1, step: 0.02, def: 0.35, percent: true },
-      { key: 'glow', label: 'Embers', min: 0, max: 1, step: 0.02, def: 0.6, percent: true },
+      { key: 'distance', label: 'Travel', min: 0, max: 1200, step: 5, def: 360, legacy: 90, unit: 'px' },
+      { key: 'scale', label: 'Grain', min: 2, max: 900, step: 1, def: 9, legacy: 26, unit: 'px' },
+      { key: 'softness', label: 'Edge', min: 0.05, max: 1, step: 0.02, def: 0.41, legacy: 0.35, percent: true },
+      { key: 'glow', label: 'Embers', min: 0, max: 1, step: 0.02, def: 0, legacy: 0.6, percent: true },
       { key: 'seed', label: 'Pattern', min: 0, max: 999, step: 1, def: 0 },
       { key: 'scatter', label: 'Scatter', min: 0, max: 100, step: 1, def: 0, unit: '%', note: 'Each piece flies off its own way, up to this far either side of Direction · 100 % every way' },
       /* #1246 U2 (and his round-4 "Dispersion" in its list of effects that look bad in themselves): the tear was noise everywhere at once,
          so it read as the layer going patchy, never as a front crossing it. SWEEP starts it at one side: the noise is biased by where a
          pixel sits, so a ragged front travels across the layer with Progress and leaves the far side whole until it gets there. Off is
-         the old noise everywhere, byte for byte. */
-      { key: 'sweep', label: 'Sweep', def: 0, options: [[0, 'Off'], [1, 'From left'], [2, 'From right'], [3, 'From top'], [4, 'From bottom']], note: 'A front that crosses the layer from one side, instead of the whole layer tearing at once' },
+         the old noise everywhere, byte for byte. Clause 7 adds FOLLOWS DIRECTION, where a new one starts: the front begins on the side the
+         pieces blow towards, whichever way that is, so nothing flies across what has not come loose yet; one saved without it stays Off. */
+      { key: 'sweep', label: 'Sweep', def: 5, legacy: 0, options: [[0, 'Off'], [1, 'From left'], [2, 'From right'], [3, 'From top'], [4, 'From bottom'], [5, 'Follows Direction']], note: 'A front that crosses the layer from one side, instead of the whole layer going at once · Follows Direction: from the side the pieces blow towards' },
     ], color: true, defColor: '#ff9a3c', colorLabel: 'Ember' },
     // VHS Tape — actual tape degradation. CRT is a DISPLAY artifact and Glitch is DIGITAL
     // corruption; neither can do the two things that say "tape": colour smearing sideways while the
@@ -3484,8 +3517,8 @@ window.FM = window.FM || {};
    * asks the question the right way round — not "is white special?" but "does adding this to what is
    * already there change the pixel?", so a hue-rotate sitting UNDER a saturate is accounted for.
    *
-   * Only layers whose content is one flat colour can be judged (text, and shapes with a plain hex
-   * fill); everything else returns null, meaning NO CLAIM. And only the per-pixel colour functions
+   * Only layers whose every colour is known can be judged (text and shapes: paintHexes below, #1384, 3; and
+   * a photo by its samples); everything else returns null, meaning NO CLAIM. And only the per-pixel colour functions
    * are testable — blur and glow read NEIGHBOURING pixels, so a single pixel can say nothing about
    * them, and claiming otherwise would be worse than staying quiet. */
   const FLAT_TESTABLE = Object.assign(Object.create(null), {
@@ -3493,7 +3526,7 @@ window.FM = window.FM || {};
   });
   const FX_LABEL = Object.assign(Object.create(null), {
     brightness: 'Brightness', contrast: 'Contrast', saturate: 'Saturation', hue: 'Hue Shift',
-    grayscale: 'Grayscale', sepia: 'Sepia', invert: 'Invert',
+    grayscale: 'Greyscale', sepia: 'Sepia', invert: 'Invert',
   });
 
   /* Exported for fx-browser's dead-effect CACHE KEY (queue 603). The colour is an INPUT to
@@ -3503,12 +3536,43 @@ window.FM = window.FM || {};
      comment beside that key already warns about for "can this layer move". */
   FM.flatColorOf = function (layer) { try { return flatColorOf(layer); } catch (e) { return null; } };
   function flatColorOf(layer) {
-    if (!layer) return null;
-    const c = layer.type === 'text' ? layer.color : (layer.type === 'shape' ? layer.fill : null);
-    if (typeof c !== 'string') return null;                       // gradient / media fill — no claim
-    const s = c.trim();
-    return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : null;
+    const p = layer && (layer.type === 'text' || layer.type === 'shape') ? paintHexes(layer) : null;
+    return p && p.length === 1 ? p[0] : null;                     // one colour, or none to name: more than one is paintHexes'
   }
+  /* ═══ EVERY COLOUR THE LAYER IS PAINTED IN (#1384, 3: "does nothing here" on a Gradient fill) ═══
+   * The proof below holds only while the effect moves NONE of the layer's colours, and it read the solid colour alone, which a layer keeps under
+   * its gradient: Greyscale was called dead on a white-to-red one, whose white it does leave alone. So here are all of them: a gradient's two
+   * ends and the blends between, the Outline's colour while it is on, and the other brushes of a drawing (a line is drawn in its own colour,
+   * whatever its fill says). The blends in eighths, not the middle alone: Contrast turns about mid grey, so on black to white it moves neither
+   * end nor the middle, and plainly moves the rest.
+   * null, no claim: a picture as the fill, a colour that is keyframed or not plain hex, and a text whose words a Word Highlight lights in its
+   * own colours. [] for a layer that paints nothing. */
+  const RAMP = 8;
+  function paintHexes(layer) {
+    const out = [], text = layer.type === 'text', shape = layer.type === 'shape';
+    let sure = true;
+    const add = c => {
+      const s = typeof c === 'string' ? c.trim() : '';
+      if (!/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s)) sure = false; else if (out.indexOf(s) < 0) out.push(s);
+    };
+    const line = shape && (layer.shape === 'line' || layer.shape === 'arc' || !!OPEN_POLY[layer.shape] || (layer.shape === 'path' && !layer.closed));   // traceShapePath's 'stroke'
+    const mode = line ? 'solid' : FM.fillModeOf(layer), g = layer.fillGradient;
+    if (mode === 'media') return null;
+    if (mode === 'gradient' && g) {
+      const c0 = g.c0 || '#ffffff', c1 = g.c1 || '#000000';       // buildGradient's own
+      add(c0); add(c1);
+      if (sure) for (let a = hexToRGB(c0.trim()), b = hexToRGB(c1.trim()), i = 1; i < RAMP; i++) add('#' + a.map((v, k) => Math.round(v + (b[k] - v) * i / RAMP).toString(16).padStart(2, '0')).join(''));
+    } else if (mode !== 'none' || text) add(text ? layer.color : layer.fill);
+    if (line && Array.isArray(layer.subStyles)) layer.subStyles.forEach(b => { if (b && typeof b.c === 'string' && b.c) add(b.c); });
+    if ((text || shape) && layer.stroke && layer.stroke.enabled) add(layer.stroke.color);
+    /* …and its Drop Shadow's, which a colour effect goes over too: Greyscale takes the red out of a red one. Not one that cannot be seen: no strength, or no blur straight behind it */
+    const sh = text || shape ? layer.shadow : null;
+    if (sh && sh.enabled && sh.alpha !== 0 && (sh.blur !== 0 || sh.dx !== 0 || sh.dy !== 0)) add(sh.color || '#000000');
+    if (text && (layer.effects || []).some(e => e && e.enabled !== false && e.type === 'wordhighlight')) return null;
+    return sure ? out : null;
+  }
+  // a clip that shows its own picture: drawLayer paints a fill over it in every other case
+  function ownPicture(layer) { const m = FM.fillModeOf(layer); return m === 'none' || (m === 'media' && !layer.fillImage); }
 
   /* ── JUDGING A PHOTOGRAPH, NOT ONLY A FLAT COLOUR (queue 859) ──────────────────────────────────
    * MEASURED 21 Sep in the running app, which is the only reason this exists: with a photo selected,
@@ -3557,10 +3621,8 @@ window.FM = window.FM || {};
   /* What colours describe this layer? One for a flat fill, a sample for a photo, null for anything
      that cannot be answered. Exported so the suite asks the real thing rather than a copy of it. */
   function probeColorsOf(layer) {
-    const flat = flatColorOf(layer);
-    if (flat) return [flat];
-    if (layer && layer.type === 'image') return sampleHexes(layer);
-    return null;
+    if (!layer || (layer.type !== 'text' && layer.type !== 'shape' && layer.type !== 'image')) return null;
+    return layer.type === 'image' && ownPicture(layer) ? sampleHexes(layer) : paintHexes(layer);
   }
   FM._fxProbeColors = function (layer) { try { return probeColorsOf(layer); } catch (e) { return null; } };
   /* fx-browser caches a badge per layer, and the colour is an INPUT to the answer — the note beside
@@ -3570,7 +3632,7 @@ window.FM = window.FM || {};
   FM._fxProbeKey = function (layer) {
     const p = FM._fxProbeColors(layer);
     if (!p || !p.length) return '-';
-    return p.length === 1 ? p[0] : ('p' + p.length + ':' + p[0] + p[p.length - 1]);
+    return p.length === 1 ? p[0] : ('p' + p.length + ':' + p.join(''));   // every one of them: each is an input to the answer
   };
 
   let _fcA = null, _fcB = null;
@@ -3593,9 +3655,10 @@ window.FM = window.FM || {};
      to hear is that the picture itself has no colour in it. Worth saying that the grey branch is not a
      guess on a photo: nothing moved across EVERY sample, and grayscale on any coloured pixel must move
      it, so a dead grayscale here proves the whole picture is already grey. */
-  function deadWhy(type, rgb, photo) {
+  function deadWhy(type, seen, photo) {
     const label = FX_LABEL[type] || type;
-    const grey = Math.abs(rgb[0] - rgb[1]) <= 2 && Math.abs(rgb[1] - rgb[2]) <= 2;
+    const all = f => seen.every(f);                               // what is said of the layer is true of every colour it has (#1384, 3)
+    const grey = all(rgb => Math.abs(rgb[0] - rgb[1]) <= 2 && Math.abs(rgb[1] - rgb[2]) <= 2);
     const it = photo ? 'this photo' : 'this layer';
     if (type === 'saturate' || type === 'hue' || type === 'grayscale') {
       if (!grey) return label + ' can’t change ' + it + ' at this value.';
@@ -3604,10 +3667,10 @@ window.FM = window.FM || {};
         : label + ' can’t change this layer: it has no colour to work on. Give the layer a colour first.';
     }
     if (type === 'brightness' || type === 'contrast') {
-      if (rgb[0] > 250 && rgb[1] > 250 && rgb[2] > 250) {
+      if (all(rgb => rgb[0] > 250 && rgb[1] > 250 && rgb[2] > 250)) {
         return label + ' is turned UP and ' + it + ' is already pure white. Drag it below 1 to see anything.';
       }
-      if (rgb[0] < 5 && rgb[1] < 5 && rgb[2] < 5) {
+      if (all(rgb => rgb[0] < 5 && rgb[1] < 5 && rgb[2] < 5)) {
         return label + ' can’t change pure black at this value. Drag it the other way.';
       }
     }
@@ -3618,9 +3681,8 @@ window.FM = window.FM || {};
    * cannot change this layer, explained. */
   FM.fxDeadOnLayer = function (inst, layer, t) {
     if (!inst || inst.enabled === false || !FLAT_TESTABLE[inst.type]) return null;
-    const hexes = probeColorsOf(layer);        // [one flat colour] · a photo's sampled colours · null
+    const hexes = probeColorsOf(layer);        // every colour it is painted in · a photo's sampled colours · null
     if (!hexes || !hexes.length) return null;
-    const hex = hexes[0];
     /* ═══ THE INSTRUMENT MUST PROVE ITSELF, EVERY CALL (queue 661) ════════════════════════════════
      * Ezra, on a phone, with a RED square selected: Brightness, Contrast, Saturation, Hue Shift,
      * **Grayscale, Sepia and Invert** all badged "no change at this value".
@@ -3651,17 +3713,17 @@ window.FM = window.FM || {};
        flat fill in the common case, because the first sample already settles it. */
     const fUnder = effectFilter({ effects: under }, time, 1);
     const fWith = effectFilter({ effects: under.concat([inst]) }, time, 1);
-    let first = null;
+    const seen = [];
     for (let h = 0; h < hexes.length; h++) {
       let before, after;
       try {
         before = throughFilter(hexes[h], fUnder);
         after = throughFilter(hexes[h], fWith);
       } catch (e) { return null; }                                 // never break a render over a hint
-      if (h === 0) first = before;
+      seen.push(before);
       for (let i = 0; i < 4; i++) if (Math.abs(before[i] - after[i]) > 1) return null;   // it does something
     }
-    return deadWhy(inst.type, first, hexes.length > 1);
+    return deadWhy(inst.type, seen, layer.type === 'image' && ownPicture(layer));
   };
 
   /* ⚠️ IS THIS EFFECT WIPED OUT BY WHAT COMES AFTER IT? (queue 603, and 579 and 593 before it.)
@@ -3673,12 +3735,12 @@ window.FM = window.FM || {};
    * every one of them the app staying silent while it worked exactly as told.
    * This asks the user's question instead: does REMOVING this effect change the FINAL picture? If not,
    * the effect is contributing nothing you can see, whatever it does mid-stack.
-   * Same flat-colour probe, same filter builder, so it inherits their limits: colour-only effects, and
+   * Same probe (every colour the layer is painted in, #1384, 3), same filter builder, so it inherits their limits: colour-only effects, and
    * a null whenever it cannot be answered honestly. */
   FM.fxOverriddenOnLayer = function (inst, layer, t) {
     if (!inst || inst.enabled === false || !FLAT_TESTABLE[inst.type]) return null;
-    const hex = flatColorOf(layer);
-    if (!hex) return null;
+    const hexes = layer.type === 'text' || layer.type === 'shape' ? paintHexes(layer) : null;
+    if (!hexes || !hexes.length) return null;
     const time = (typeof t === 'number' && isFinite(t)) ? t : 0;
     const live = (layer.effects || []).filter(e => e && e.enabled !== false && e.type !== 'penmask');   // a mask marker is not an effect that could undo anything (queue 560)
     if (live.indexOf(inst) < 0) return null;
@@ -3686,12 +3748,15 @@ window.FM = window.FM || {};
     if (live.indexOf(inst) === live.length - 1) return null;
     const without = live.filter(e => e !== inst);
     if (!without.length) return null;
-    let full, minus;
-    try {
-      full = throughFilter(hex, effectFilter({ effects: live }, time, 1));
-      minus = throughFilter(hex, effectFilter({ effects: without }, time, 1));
-    } catch (e) { return null; }                                   // never break a render over a hint
-    for (let i = 0; i < 4; i++) if (Math.abs(full[i] - minus[i]) > 1) return null;   // it still shows
+    const fFull = effectFilter({ effects: live }, time, 1), fMinus = effectFilter({ effects: without }, time, 1);
+    for (let h = 0; h < hexes.length; h++) {
+      let full, minus;
+      try {
+        full = throughFilter(hexes[h], fFull);
+        minus = throughFilter(hexes[h], fMinus);
+      } catch (e) { return null; }                                 // never break a render over a hint
+      for (let i = 0; i < 4; i++) if (Math.abs(full[i] - minus[i]) > 1) return null;   // it still shows
+    }
     const after = live.slice(live.indexOf(inst) + 1).map(e => e.type);
     return { type: inst.type, overriddenBy: after,
              why: 'This has no visible effect here: ' +
@@ -4453,7 +4518,9 @@ window.FM = window.FM || {};
   // ---- kinetic typography: per-unit (char/word/line) animated reveal ----
   function easeOutCubic(p) { return 1 - Math.pow(1 - p, 3); }
   function easeOutBack(p) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); }
-  function hexToRGB(h) { h = String(h || '#000000').replace('#', ''); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; }
+  /* #1339, an effect's half: at its keys and beyond them a keyed colour is the word it was written with (a name, rgb(), hsl(), #rgba), between them '#rrggbb'. Read as hex alone, the word was a
+     colour of its own (red was 0,238,221), so the picture jumped at the first key and at the last. What is not hex is read as js/scene.js reads it there (FM.cssHex); no colour at all is black */
+  function hexToRGB(h) { h = String(h || '#000000').replace('#', ''); if (!/^(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(h)) h = cssHex1175(/^[0-9a-f]{4}$/i.test(h) ? '#' + h : h, 0, '#000000').slice(1); if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]; return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0]; }
   /* ═══ THE COLOURING CARD'S OPACITY, FOR TEXT (queue 690, fourth hunt) ═══════════════════════════════════════════
    * fillPanel gives a text layer the same Opacity row as a shape, and the card's readout follows it (#FFFFFF 30%) —
    * but only paintFillInPath, the SHAPE fill, ever read layer.fillOpacity. Every text path set its colour and filled
@@ -4469,6 +4536,86 @@ window.FM = window.FM || {};
     const a = ctx.globalAlpha;
     ctx.globalAlpha = a * fa; ctx.fillText(str, x, y); ctx.globalAlpha = a;
   }
+  /* ═══ AN OUTLINE SET TO INSIDE IS INSIDE THE LETTERS (#1385) ═══════════════════════════════════════════════════════════
+   * A canvas strokes a letter along its edge, half the line on either side, and has no way to clip to it. Every text path drew the
+   * outline first, at twice the Size, and the letters over it — for Outside and for Inside alike, so the two were one picture.
+   * inkText is now the one place a piece of text gets its outline and its fill: the plain line, the dark caret's line, a decoding
+   * Scramble's runs, a lit Word Highlight, a turning wheel, a curve, and each unit of an Animate preset. For Outside, for Center and
+   * for no outline it makes the calls each of them made.
+   * INSIDE is made on a small plate: the letters, then the outline at twice the Size kept to where the letters are (source-atop), and
+   * the plate is laid down once, under whatever opacity, blend, clip, filter and shadow the context carries. The plate stands on the
+   * target's own pixel grid (the same transform, moved by whole pixels), so nothing is resampled and an edge is as sharp as it was.
+   * Letters that are not solid (the Colouring card's Opacity, a gradient) are cut away under the outline first and the two added, so
+   * the outline keeps its strength over faded letters, as a shape's does.
+   * Each letter is outlined along its own edge: where two overlap (a joined hand, letters pushed together) both edges show. */
+  const _inkP = [];
+  function inkPlate(k, w, h) {
+    const c = _inkP[k] || (_inkP[k] = document.createElement('canvas'));
+    if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }   // it only grows: one line asks for many sizes
+    const g = c.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    g.clearRect(0, 0, w, h);
+    return g;
+  }
+  // how far past its own pixels a draw on ctx still shows, in device px: its shadow, and the lengths in its filter (a blur, a cast shadow)
+  function inkReach(ctx) {
+    let r = Math.abs(ctx.shadowOffsetX || 0) + Math.abs(ctx.shadowOffsetY || 0) + 2 * (ctx.shadowBlur || 0);
+    String(ctx.filter || '').replace(/(-?[\d.]+)px/g, (m, v) => { r += 3 * Math.abs(parseFloat(v) || 0); return m; });
+    return Math.ceil(r);
+  }
+  function inkInside(ctx, s, x, y, fa, edge) {
+    let M = null;
+    try { M = ctx.getTransform(); } catch (e) {}
+    if (!M) return false;   // a context that cannot say where it stands: drawn as Outside, as it always was
+    // the ink's box: what the browser measures, and never less than the letters' own places and a size up and down
+    const m = ctx.measureText(s), w = m.width || 0, al = ctx.textAlign, fs = parseFloat((/([\d.]+)px/.exec(ctx.font) || [])[1]) || 96, pad = fs / 4;
+    const left = al === 'center' ? w / 2 : (al === 'right' || al === 'end') ? w : 0, most = (a, b) => (isFinite(b) && b > a ? b : a);
+    const xs = [x - most(left, m.actualBoundingBoxLeft) - pad, x + most(w - left, m.actualBoundingBoxRight) + pad];
+    const ys = [y - most(fs, m.actualBoundingBoxAscent) - pad, y + most(fs, m.actualBoundingBoxDescent) + pad];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    xs.forEach(a => ys.forEach(b => {
+      const X = M.a * a + M.c * b + M.e, Y = M.b * a + M.d * b + M.f;
+      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+    }));
+    const far = inkReach(ctx), W0 = ctx.canvas ? ctx.canvas.width : 4096, H0 = ctx.canvas ? ctx.canvas.height : 4096;
+    x0 = Math.max(Math.floor(x0) - 1, -far); y0 = Math.max(Math.floor(y0) - 1, -far);
+    const W = Math.min(Math.ceil(x1) + 1, W0 + far) - x0, H = Math.min(Math.ceil(y1) + 1, H0 + far) - y0;
+    if (!(W > 0 && H > 0)) return true;   // none of it can show
+    const plate = k => {
+      const g = inkPlate(k, W, H);
+      g.setTransform(M.a, M.b, M.c, M.d, M.e - x0, M.f - y0);
+      g.font = ctx.font; g.textAlign = ctx.textAlign; g.textBaseline = ctx.textBaseline; g.fillStyle = ctx.fillStyle;
+      if ('letterSpacing' in ctx) g.letterSpacing = ctx.letterSpacing;
+      if ('wordSpacing' in ctx) g.wordSpacing = ctx.wordSpacing;
+      return g;
+    };
+    const P = plate(0);
+    if (!(fa < 1) && typeof ctx.fillStyle === 'string' && ctx.fillStyle.charAt(0) === '#') {   // a solid colour: a canvas reads one back as #rrggbb
+      P.fillText(s, x, y);
+      P.globalCompositeOperation = 'source-atop'; edge(P);
+    } else {
+      P.globalAlpha = fa; P.fillText(s, x, y); P.globalAlpha = 1;
+      P.globalCompositeOperation = 'destination-out'; edge(P);          // the letters, less the outline's band
+      const Q = plate(1);
+      edge(Q);
+      Q.globalCompositeOperation = 'destination-in'; Q.fillStyle = '#000000'; Q.fillText(s, x, y);   // the band, inside the letters
+      P.setTransform(1, 0, 0, 1, 0, 0); P.globalCompositeOperation = 'lighter'; P.drawImage(Q.canvas, 0, 0, W, H, 0, 0, W, H);
+    }
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(P.canvas, 0, 0, W, H, x0, y0, W, H);
+    ctx.restore();
+    return true;
+  }
+  /* One piece of text at (x, y), its outline (when on) and its fill. fa: the fill's own opacity. w, pos, col: the Outline's Size,
+     Position and colour. Center strokes at the Size itself; Outside, the default, at twice it, and the letters on top hide the half inside. */
+  function inkText(ctx, s, x, y, fa, on, w, pos, col) {
+    const edge = c => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = pos === 'center' ? w : w * 2; c.strokeStyle = col; c.strokeText(s, x, y); };
+    if (on && pos === 'inside' && inkInside(ctx, s, x, y, fa, edge)) return;
+    if (on) { ctx.save(); edge(ctx); ctx.restore(); }
+    fillTextA(ctx, s, x, y, fa);
+  }
+  FM._inkText = inkText;   // suite seam
   /* A LINE WITHOUT ITS DARK CARET (#482 12.4 review). Type-On's blinking caret stays in the string on its dark beat (see
      textprogress), so the line is laid out exactly as on the lit beat; this is what to PAINT instead: the line less that
      one glyph, LEFT-aligned from where the whole line starts under the context's own alignment (the whole line's measured
@@ -4915,11 +5062,9 @@ window.FM = window.FM || {};
     const fillA = textFillAlpha(layer);                 // the Colouring card's Opacity — see fillTextA (queue 690)
     const baseAlpha = ctx.globalAlpha;                 // layer opacity already applied
     const stk = layer.stroke, sbw = stk ? (FM.evalProp(stk.width, t) || 0) : 0, scol = stk ? (FM.evalProp(stk.color, t) || '#000') : '#000', drawStroke = stk && stk.enabled && sbw > 0;
-    /* bughunt4 #5: the Outline's Position, read exactly as the still flat path reads it. Center strokes at the Size itself, Outside
-       (the default) and Inside (which a glyph cannot clip, so it stands in for Outside there too) at twice it, and the fill goes on
-       top in both, so Center shows half the band. Every stroke below used to be twice the Size whatever the Position, so Center drew
-       as Outside the moment the text had an Animate preset. Outside's width is the very number it was. */
-    const swid = ((stk && stk.position) || 'outside') === 'center' ? sbw : sbw * 2;
+    /* bughunt4 #5: the Outline's Position, read exactly as the still flat path reads it, and drawn by the same inkText (#1385). Every
+       stroke below used to be twice the Size whatever the Position, so Center drew as Outside the moment the text had an Animate preset. */
+    const spos = (stk && stk.position) || 'outside';
     const prevAlign = ctx.textAlign;
     ctx.textAlign = 'left';
     /* THE REAL GRADIENT, NOT ONE FLAT COLOUR PER LETTER (queue 690, fourth hunt). This used to paint each unit ONE
@@ -4996,31 +5141,21 @@ window.FM = window.FM || {};
        unit's own centre, and its characters are then laid out relative to it so the unit bends with the arc
        rather than sitting straight across it. For a single character this is drawArcLine's placement exactly;
        a "wave" bobs each letter at right angles to the curve rather than straight up.
-       Spacing is neutralised for measuring and added back by hand, for the reason drawArcLine gives. */
+       Where the characters stand is arcLayout's answer (#1384 (10)), the one drawArcLine and the selection box read. */
     if (curveDeg != null && Math.abs(curveDeg) > 0.5) {
       const line = lines.join(' ');
-      const prevLS = ('letterSpacing' in ctx) ? ctx.letterSpacing : null, lsp = parseFloat(prevLS) || 0;
-      const prevWS = ('wordSpacing' in ctx) ? ctx.wordSpacing : null, wsp = parseFloat(prevWS) || 0;
-      if (prevLS != null) ctx.letterSpacing = '0px';
-      if (prevWS != null) ctx.wordSpacing = '0px';
       const prevBase = ctx.textBaseline;
-      const done = () => { if (prevLS != null) ctx.letterSpacing = prevLS; if (prevWS != null) ctx.wordSpacing = prevWS; ctx.textAlign = prevAlign; ctx.textBaseline = prevBase; };
-      const chars = graphemes(line);   // whole characters, not code points — see graphemes() (queue 690)
+      const A0 = arcLayout(ctx, line, curveDeg);
+      const done = () => { if (A0) A0.restore(); ctx.textAlign = prevAlign; ctx.textBaseline = prevBase; };
+      if (!A0) { done(); return; }
+      const chars = A0.chars, cw = A0.widths, sign = A0.sign, arcAt = A0.at;
       const gskip = ghostIndex(chars, ghost);
       const gp = planGlyphs(chars, planJoin(lines, plan));   // #966 scramble layout: null unless a Scramble is decoding — what to paint at each glyph
-      const cw = chars.map(c => ctx.measureText(c).width + (c === ' ' ? wsp : 0));
-      const tw = cw.reduce((a, b) => a + b, 0) + lsp * Math.max(0, chars.length - 1);
-      if (tw <= 0) { done(); return; }
-      const aa = Math.abs(curveDeg * Math.PI / 180), R = tw / aa, sign = curveDeg >= 0 ? 1 : -1;
-      const arcAt = (sAlong) => { const a = (sAlong / tw - 0.5) * aa; return { a: a, x: R * Math.sin(a), y: sign * (R - R * Math.cos(a)) }; };
-      const cMid = []; let run = 0;
       /* 1176 leftover: a right-to-left line's characters take their places along the arc in the order it reads (bidiGlyphOrder, as
          drawArcLine does), so cMid[i] is character i's place in THAT order; each unit then sits at the middle of its characters' span
          (uL..uR below). The units, their stagger and their clocks keep the typing order. ord null: the line as it always was. */
-      const ord = bidiGlyphOrder(line, chars);
-      const mir = bidiMirrors(line, chars);   // …and a bracket at an odd level is drawn as its partner (rule L4); null: as typed
-      if (ord) ord.forEach(i => { cMid[i] = run + cw[i] / 2; run += cw[i] + lsp; });
-      else chars.forEach((c, i) => { cMid.push(run + cw[i] / 2); run += cw[i] + lsp; });
+      const cMid = A0.mid, ord = A0.ord;
+      const mir = A0.mir;   // …and a bracket at an odd level is drawn as its partner (rule L4); null: as typed
       // units as [first, last+1) character ranges, in the same order and with the same membership as the flat path
       const ranges = [];
       if (unit === 'line') { if (chars.length) ranges.push([0, chars.length]); }
@@ -5064,8 +5199,7 @@ window.FM = window.FM || {};
           /* #966 opts8: Stay upright turns the letter back by the unit's own turn, so it stands straight (its animation's spin, laid on
              the unit, still turns it); following, it takes the arc's turn at its own place, as it always did. */
           ctx.rotate(upright ? -sign * U.a : sign * (C.a - U.a));
-          if (drawStroke) { ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = swid; ctx.strokeStyle = scol; ctx.strokeText(pc, 0, 0); }
-          fillTextA(ctx, pc, 0, 0, fillA);
+          inkText(ctx, pc, 0, 0, fillA, drawStroke, sbw, spos, scol);
           ctx.restore();
         }
         ctx.restore();
@@ -5142,10 +5276,7 @@ window.FM = window.FM || {};
         if (mirU && mirU[ui]) paint = mirU[ui];   // 1176 leftover: a lone bracket at an odd level, mirrored (L4)
         if (ui === gU && (ghost.at === 'start' ? u.charAt(0) : u.slice(-1)) === ghost.ch) { paint = ghost.at === 'start' ? u.slice(1) : u.slice(0, -1); if (ghost.at === 'start') px += w - ctx.measureText(paint).width; }
         if (ui === gU && !paint) { x += w; return; }
-        const paintRuns = () => runs.forEach(r => {
-          if (drawStroke) { ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = swid; ctx.strokeStyle = scol; ctx.strokeText(r.s, -wDraw / 2 + r.x, 0); }
-          fillTextA(ctx, r.s, -wDraw / 2 + r.x, 0, fillA);
-        });
+        const paintRuns = () => runs.forEach(r => inkText(ctx, r.s, -wDraw / 2 + r.x, 0, fillA, drawStroke, sbw, spos, scol));
         ctx.save();
         ctx.globalAlpha = baseAlpha * Math.max(0, Math.min(1, alpha)) * outA;
         ctx.translate(x + wDraw / 2 + dx, yy + dy);
@@ -5158,14 +5289,10 @@ window.FM = window.FM || {};
           hlAnimPiece(ctx, hlo, ui, x, w, wDraw, (fill) => {
             ctx.fillStyle = fill;
             if (runs) { paintRuns(); return; }
-            if (drawStroke) { ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = swid; ctx.strokeStyle = scol; ctx.strokeText(paint, px, 0); }
-            fillTextA(ctx, paint, px, 0, fillA);
+            inkText(ctx, paint, px, 0, fillA, drawStroke, sbw, spos, scol);
           });
         } else if (runs) paintRuns();
-        else {
-        if (drawStroke) { ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = swid; ctx.strokeStyle = scol; ctx.strokeText(paint, px, 0); }
-        fillTextA(ctx, paint, px, 0, fillA);
-        }
+        else inkText(ctx, paint, px, 0, fillA, drawStroke, sbw, spos, scol);
         ctx.restore();
         x += w;
       });
@@ -5473,21 +5600,16 @@ window.FM = window.FM || {};
         ctx.fillStyle = fill;
         // #966 scramble layout: the layout line's place, the plan's characters (the lit boxes are measured on the layout)
         if (pl) {
-          planPaint(ctx, line, pl, 0, yy, (s, x, y) => {
-            if (drawStroke) { ctx.save(); ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = bpos === 'center' ? bw : bw * 2; ctx.strokeStyle = bcol; ctx.strokeText(s, x, y); ctx.restore(); }
-            fillTextA(ctx, s, x, y, fa);
-          });
+          planPaint(ctx, line, pl, 0, yy, (s, x, y) => inkText(ctx, s, x, y, fa, drawStroke, bw, bpos, bcol));
           return;
         }
         if (gl) {
           const pa = ctx.textAlign; ctx.textAlign = 'left';
-          if (drawStroke) { ctx.save(); ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = bpos === 'center' ? bw : bw * 2; ctx.strokeStyle = bcol; ctx.strokeText(gl.s, gl.x, yy); ctx.restore(); }
-          fillTextA(ctx, gl.s, gl.x, yy, fa);
+          inkText(ctx, gl.s, gl.x, yy, fa, drawStroke, bw, bpos, bcol);
           ctx.textAlign = pa;
           return;
         }
-        if (drawStroke) { ctx.save(); ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = bpos === 'center' ? bw : bw * 2; ctx.strokeStyle = bcol; ctx.strokeText(line, 0, yy); ctx.restore(); }
-        fillTextA(ctx, line, 0, yy, fa);
+        inkText(ctx, line, 0, yy, fa, drawStroke, bw, bpos, bcol);
       };
       const us = hl.units[li] || [];
       const o = { paint: paint, base: base, H: H, fs: fs, yy: yy, ox: 0, oy: 0, slice: null, runs: [], on: [], band: hlBand(li, lines.length, yy, lh, fs) };
@@ -5706,10 +5828,7 @@ window.FM = window.FM || {};
      path; `paint` is that path's own two lines. A line with nothing turning is drawn just as the plain path draws it. */
   function drawOdometerLines(ctx, layer, lines, lh, odo, drawStroke, bw, bpos, bcol, ghost) {
     const fa = textFillAlpha(layer), win = layer.fontSize || 96;
-    const paint = (s, x, y) => {
-      if (drawStroke) { ctx.save(); ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = bpos === 'center' ? bw : bw * 2; ctx.strokeStyle = bcol; ctx.strokeText(s, x, y); ctx.restore(); }
-      fillTextA(ctx, s, x, y, fa);
-    };
+    const paint = (s, x, y) => inkText(ctx, s, x, y, fa, drawStroke, bw, bpos, bcol);
     const rows = odometerLayout(ctx, lines, lh, odo);
     rows.forEach(row => {
       const gl = (ghost && row.li === (ghost.at === 'start' ? 0 : rows.length - 1)) ? ghostLine(ctx, row.s, ghost) : null;
@@ -5757,21 +5876,26 @@ window.FM = window.FM || {};
     });
   }
   FM._drawOdometerLines = drawOdometerLines;   // suite seam: the painter alone, on any context
+  // A Rolling digits count where no wheel can turn (a curve, an Animate preset, a lit Word Highlight) shows Plain's number: is `te` such a
+  // count, and the text state that draws it. The draw asks both, and so does a curved text's box (curvedTextBox).
+  function odoPlain(te) { return !!(te && te.odometer && typeof te.odometer.plain === 'string' && te.odometer.text === te.text); }
+  function odoToPlain(te) { return Object.assign({}, te, { text: te.odometer.plain, odometer: null }); }
   FM.textHasAnim = function (layer) { return layer.textAnim && layer.textAnim.preset && layer.textAnim.preset !== 'none'; };
 
-  // Text on a curve: lay characters along a circular arc, each rotated to the tangent.
-  function drawArcLine(ctx, line, layer, curveDeg, drawStroke, sbw, scol, ghost, pj, upright, bpos) {   // sbw/scol passed in — they used to be read from another function's scope (ReferenceError: curved text + border crashed every render)
-    // pj: planJoin of the lines, or null (#966 scramble layout)
-    // upright: Text Curve's Stay upright (#966 opts8) — each glyph keeps its place on the arc and is not turned to it
-    /* bpos (bughunt4 #5): the Outline's Position, as the still flat path has it. Center strokes at the Size, anything else (Outside,
-       the default, and an unset one) at twice it, the fill on top either way; it used to be twice the Size always, so curved text
-       drew Center as Outside. A caller that passes nothing gets the old width. */
-    const swid = bpos === 'center' ? sbw : sbw * 2;
+  /* ═══ #1384 (10), #1385 (10), #1387 (21) — WHERE A CURVED TEXT'S CHARACTERS STAND, WORKED OUT ONCE ═══════════════════════════════
+   * drawArcLine and drawAnimatedText's curve each held this sum, and the selection box held none: it took the flat line's size
+   * (FM.layerSize), so at Curve 180 the letters at both ends of “Hello world” hung far below the box that was meant to hold them, and
+   * a tap on them was a tap off the layer. The two painters and the box (FM.curvedTextBox) now read this one answer.
+   * `line` is the whole text on one line (the curve joins its lines with a space), measured on ctx's own font and spacing.
+   *   chars, widths   its characters (graphemes) and the room each takes, a space with the word spacing
+   *   mid             the middle of each, along the line
+   *   at(s)           the point of the arc `s` along the line: { a: its angle, x, y }, about the text's own centre
+   *   sign            1 an arch, -1 a bowl; a character at `s` is turned by sign * at(s).a
+   *   ord, mir        a right-to-left line's order and its mirrored brackets, or null (bidiGlyphOrder, bidiMirrors)
+   *   restore()       gives ctx its spacing back: it is left neutral, for the painters to draw one character at a time
+   * null when there is nothing to lay out (ctx has its spacing back). */
+  function arcLayout(ctx, line, curveDeg) {
     const chars = graphemes(line);   // whole characters, not code points — see graphemes() (queue 690)
-    // #482 12.4 review: Type-On's dark caret keeps its place on the arc (it is measured with the rest) and is not painted
-    const gskip = ghostIndex(chars, ghost);
-    // #966 scramble layout: `line` is the LAYOUT's, so every glyph keeps the landed text's place; gp says what to paint there
-    const gp = planGlyphs(chars, pj);
     // Glyphs are drawn one at a time, so neutralise the global letterSpacing during measurement (it
     // would otherwise add a trailing gap to every single-char measureText, inflating the radius/spacing)
     // and add the spacing back explicitly as inter-char advance. No-op when spacing is 0. (#5)
@@ -5790,7 +5914,7 @@ window.FM = window.FM || {};
     const restore = () => { if (prevLS != null) ctx.letterSpacing = prevLS; if (prevWS != null) ctx.wordSpacing = prevWS; };
     const widths = chars.map(c => ctx.measureText(c).width + (c === ' ' ? wsp : 0));
     const tw = widths.reduce((a, b) => a + b, 0) + sp * Math.max(0, chars.length - 1);
-    if (tw <= 0) { restore(); return; }
+    if (tw <= 0) { restore(); return null; }
     const ac = curveDeg * Math.PI / 180, R = tw / Math.abs(ac), sign = curveDeg >= 0 ? 1 : -1;
     /* A NEGATIVE CURVE IS A DOWNWARD ARCH, NOT A MIRROR (queue 800). The glyph angle used to be scaled by the SIGNED arc, so
        at -60° the first letter took the positive end of the arc (the right) and the last the left: the word came out
@@ -5799,31 +5923,47 @@ window.FM = window.FM || {};
        the sign belongs only to the vertical offset (which side of the chord the arc bows to) and to the rotation
        (which way the tangent leans). At a positive curve every value below is what it was, byte for byte. */
     const aa = Math.abs(ac);
-    const prevAlign = ctx.textAlign, prevBase = ctx.textBaseline;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const at = s => { const a = (s / tw - 0.5) * aa; return { a: a, x: R * Math.sin(a), y: sign * (R - R * Math.cos(a)) }; };
     /* 1176 leftover: a right-to-left line goes along the arc in the order it reads (bidiGlyphOrder): slot k, from the arc's left end,
        holds character ord[k], so the first letter typed of a Hebrew or Arabic line lands at the right end, as it is drawn flat. The
        caret, the plan and the widths stay the character's own. No right-to-left letter: ord is null and slot k holds character k. */
     const ord = bidiGlyphOrder(line, chars);
     const mir = bidiMirrors(line, chars);   // 1176 leftover (rule L4): …and a bracket at an odd level is drawn as its partner; null: as typed
+    const mid = [];
     let s = 0;
-    chars.forEach((c0, k) => {
-      const i = ord ? ord[k] : k, ch = chars[i];
-      const w = widths[i];
-      if (i === gskip) { s += w + sp; return; }
+    chars.forEach((c0, k) => { const i = ord ? ord[k] : k; mid[i] = s + widths[i] / 2; s += widths[i] + sp; });
+    return { chars: chars, widths: widths, mid: mid, at: at, sign: sign, ord: ord, mir: mir, restore: restore };
+  }
+
+  // Text on a curve: lay characters along a circular arc, each rotated to the tangent.
+  function drawArcLine(ctx, line, layer, curveDeg, drawStroke, sbw, scol, ghost, pj, upright, bpos) {   // sbw/scol passed in — they used to be read from another function's scope (ReferenceError: curved text + border crashed every render)
+    // pj: planJoin of the lines, or null (#966 scramble layout)
+    // upright: Text Curve's Stay upright (#966 opts8) — each glyph keeps its place on the arc and is not turned to it
+    /* bpos (bughunt4 #5): the Outline's Position, as the still flat path has it (inkText); it used to be twice the Size always, so
+       curved text drew Center as Outside. A caller that passes nothing gets Outside. */
+    const A = arcLayout(ctx, line, curveDeg);   // where each character stands (#1384 (10)): the box reads the same
+    if (!A) return;
+    const chars = A.chars, mir = A.mir;
+    // #482 12.4 review: Type-On's dark caret keeps its place on the arc (it is measured with the rest) and is not painted
+    const gskip = ghostIndex(chars, ghost);
+    // #966 scramble layout: `line` is the LAYOUT's, so every glyph keeps the landed text's place; gp says what to paint there
+    const gp = planGlyphs(chars, pj);
+    const prevAlign = ctx.textAlign, prevBase = ctx.textBaseline;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    chars.forEach((c0, k) => {   // slot by slot, from the arc's left end
+      const i = A.ord ? A.ord[k] : k, ch = chars[i];
+      if (i === gskip) return;
       const pc0 = gp ? gp[i] : ch, pc = (mir && mir[i] && pc0 === ch) ? mir[i] : pc0;   // 1176 leftover: a landed bracket at an odd level, mirrored (L4)
-      if (gp && !/\S/.test(pc)) { s += w + sp; return; }   // hidden (or a space): it keeps its place on the arc, nothing is painted
-      const a = ((s + w / 2) / tw - 0.5) * aa;
+      if (gp && !/\S/.test(pc)) return;   // hidden (or a space): it keeps its place on the arc, nothing is painted
+      const p = A.at(A.mid[i]);
       ctx.save();
-      ctx.translate(R * Math.sin(a), sign * (R - R * Math.cos(a)));
-      if (!upright) ctx.rotate(sign * a);
-      if (drawStroke) { ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = swid; ctx.strokeStyle = scol; ctx.strokeText(pc, 0, 0); }
-      fillTextA(ctx, pc, 0, 0, textFillAlpha(layer));   // the Colouring card's Opacity (queue 690)
+      ctx.translate(p.x, p.y);
+      if (!upright) ctx.rotate(A.sign * p.a);
+      inkText(ctx, pc, 0, 0, textFillAlpha(layer), drawStroke, sbw, bpos, scol);   // textFillAlpha: the Colouring card's Opacity (queue 690)
       ctx.restore();
-      s += w + sp;
     });
     ctx.textAlign = prevAlign; ctx.textBaseline = prevBase;
-    restore();
+    A.restore();
   }
   FM._drawArcLine = drawArcLine;   // suite seam (#966 opts8): the curved painter alone, on any context
 
@@ -5861,6 +6001,9 @@ window.FM = window.FM || {};
   // keeps the behaviors array gets the behavior delta twice (once into the plate on base 1, once in the
   // wrapper's multiply). Every plate proxy strips opacity-targeting behaviors; positional ones stay (the
   // plate bakes the full transform, which the wrapper blits 1:1).
+  // …and `__trA: null` beside it: a clip in a transition carries its share of the blend there (js/spine.js FM.transitionProxy) and
+  // FM.layerOpacity multiplies it in, so a plate that kept it had it twice. Three quarters through a crossfade a clip with one effect
+  // showed 56 % instead of 75, with two 42, and jumped in at the end (23 Dec; the '1122 · Three quarters through a crossfade' test).
   function sansOpacityBehaviors(layer) {
     const b = layer.behaviors;
     if (!b || !b.length) return b;
@@ -5888,7 +6031,7 @@ window.FM = window.FM || {};
     baseT(octx); octx.clearRect(OX, OY, PWp, PHp);
     octx.globalAlpha = 1; octx.globalCompositeOperation = 'source-over'; octx.filter = 'none';
     // 1) draw the layer content (no mask, full opacity, normal blend) into the offscreen
-    const tmp = Object.assign({}, layer, { mask: null, blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { mask: null, blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(octx, tmp, t, scene);
     // 2) composite the blurred mask shape in the layer's transformed local space — the SAME full
     // transform the content used (step 1's drawLayer), so the soft mask lines up even with skew /
@@ -6011,7 +6154,7 @@ window.FM = window.FM || {};
       const outlineFx = (layer.effects || []).filter(function (e) { return e && e._mediaOutline && e.enabled !== false; })[0] || null;
       const shadowOn = !!(layer.shadow && layer.shadow.enabled);
       // 1) draw the layer content (pen masks off, full opacity, normal blend) into the offscreen
-      const tmp = Object.assign({}, layer, { masks: marked.length ? marked : null, blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) },   // markers inside still find their masks (queue 560)
+      const tmp = Object.assign({}, layer, { masks: marked.length ? marked : null, blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) },   // markers inside still find their masks (queue 560)
         (shadowOn || outlineFx) ? { shadow: null, effects: (layer.effects || []).filter(function (e) { return e !== outlineFx; }) } : {});
       drawLayer(octx, tmp, t, scene);
       // 2) keep only pixels inside the pen-mask alpha (frame space — no layer transform)
@@ -6084,7 +6227,7 @@ window.FM = window.FM || {};
       // The Shadow is cast by what the mask leaves, not cut away with the rest (queue 690, fifth hunt — see drawPenMaskLayer).
       // The Outline needs nothing here: it is the last effect in the stack, so it already runs outside this marker.
       const shadowOn = !!(layer.shadow && layer.shadow.enabled);
-      const tmp = Object.assign({}, inner, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) }, shadowOn ? { shadow: null } : {});
+      const tmp = Object.assign({}, inner, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }, shadowOn ? { shadow: null } : {});
       const off = pmSlot(d).plate; if (off.width !== W || off.height !== H) { off.width = W; off.height = H; }
       off.__fmRS = ps; off.__fmOX = OX; off.__fmOY = OY;
       off.__fmCamExt = !!ctx.canvas.__fmCamExt;
@@ -6156,7 +6299,7 @@ window.FM = window.FM || {};
        the window behind it and not in the one around it. */
     const _ph = (mb.phase == null) ? 0 : Math.max(-100, Math.min(100, _num(mb.phase, 0))) / 100;
     const tc = _ph ? t + _ph * dt / 2 : t;
-    const _travel = layerMotionBetween(mSrc, tc - dt / 2, tc + dt / 2, scene);
+    const _travel = layerMotionBetween(mSrc, tc - dt / 2, tc + dt / 2, scene, t);
     if (!_hasMoverFx && _travel != null && _travel * plateScale(ctx) < 0.75) return false;
     const P = (scene && scene.project) || { width: ctx.canvas.width, height: ctx.canvas.height };
     const PW = P.width, PH = P.height, ps = plateScale(ctx);
@@ -6170,7 +6313,7 @@ window.FM = window.FM || {};
      * It also makes "transform blur ignores the footage" true by construction rather than by
      * comment — the content is decoded once, so a reversed or frame-blended clip can no longer
      * hand a different frame to each sub-sample. */
-    const Mt = layerCTM(mSrc, t, scene);
+    const Mt = pictureCTM(mSrc, t, scene);
     if (!Mt) return false;                                   // no DOMMatrix support → no blur, never a wrong picture
     const det = Mt.a * Mt.d - Mt.b * Mt.c;
     if (!isFinite(det) || Math.abs(det) < 1e-9) return false;   // degenerate (scale 0) — nothing to smear
@@ -6235,7 +6378,7 @@ window.FM = window.FM || {};
          is dispatched at the wrap level like motionflow — so the recursive drawLayer below would reach
          the same dispatch, find the same effect and call this function again, forever. Nulling
          `motionBlur` alone was enough while the only route in was the flag; it is not any more. */
-      const tmp = Object.assign({}, layer, { motionBlur: null, effects: (layer.effects || []).filter(e => !e || e.type !== 'objectblur'), blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+      const tmp = Object.assign({}, layer, { motionBlur: null, effects: (layer.effects || []).filter(e => !e || e.type !== 'objectblur'), blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
       // On the mover path the plate is re-rendered per sub-time inside the loop, so a single
       // rasterisation at `t` would only be thrown away.
       if (!_hasMoverFx) drawLayer(pctx, tmp, t, scene);
@@ -6297,7 +6440,7 @@ window.FM = window.FM || {};
           drawn++;
           continue;
         }
-        const Mk = layerCTM(mSrc, tau, scene);
+        const Mk = pictureCTM(mSrc, tau, scene);
         if (!Mk) continue;
         const D = new DOMMatrix([Mk.a, Mk.b, Mk.c, Mk.d, Mk.e, Mk.f]).multiply(MtInv);
         actx.save();
@@ -6393,8 +6536,7 @@ window.FM = window.FM || {};
    * wrong picture rather than an error. One function, both callers.
    */
   function postFxOrder(layer) {
-    const pp1 = (layer.effects || []).filter(e => (POSTFX[e.type] || e.type === 'vignette' || blurPlate(e)) && e.enabled !== false   // vignette: every layer since #986 C8; a Gaussian Blur off its defaults (#482 15.7)
-      && !(e.type === 'motionflow' && layer.type === '_flat'));
+    const pp1 = (layer.effects || []).filter(e => (POSTFX[e.type] || e.type === 'vignette' || blurPlate(e)) && e.enabled !== false);   // vignette: every layer since #986 C8; a Gaussian Blur off its defaults (#482 15.7)
     /* VIGNETTE COMPOSITES INNERMOST, on every layer (#986 C8) — straight after the nine CSS effects, which already
        render before everything else whatever their row. That is where a video or photo has ALWAYS drawn it (inside the
        media draw), and every film filter's look was tuned on photographs with it there: MEASURED, taking stack order
@@ -6440,8 +6582,9 @@ window.FM = window.FM || {};
       : pp0;
   }
 
-  function applyPostFx(ctx, layer, t, scene, fx) {
+  function applyPostFx(ctx, layer, t, scene, fx, own) {
     if (fx.type === 'penmask') return drawPenMaskAt(ctx, layer, t, scene, fx);   // a mask marker carries no params (queue 560)
+    if (STILL_LOOPS[fx.type] && own !== 2) return loopFx(ctx, layer, t, scene, fx, own);
     /* ⚠️ resolveFxColors, NOT the raw params (queue 686). An animated colour is an OBJECT, and the
      * effects below read colours as STRINGS — so a keyframed Tint or Duotone colour arrived as
      * `{kf:[…]}`, `hexToRGB` could make nothing of it, and the layer rendered BLACK for the whole clip.
@@ -7059,6 +7202,294 @@ window.FM = window.FM || {};
     if (fx.type === 'dropshadow') return (p.shadowonly == null ? 0 : (Math.round(FM.evalProp(p.shadowonly, t)) | 0)) !== 1;
     return !(p.position == null ? 0 : (Math.round(FM.evalProp(p.position, t)) | 0));   // Outside, the stroke kernel's 0 (absent is 0 there too)
   }
+  /* ═══ A PICTURE THAT STANDS STILL IS WORKED OUT ONCE (#1392) ═════════════════════════════════════════════════════
+   * "The new effects look good", "My iPhone lagged": Soften Skin and Oil Paint work through every pixel, and on a photo
+   * whose settings do not move they did it again for every frame and got the same picture. The plate an effect has made is
+   * kept now, and laid again for as long as nothing it was made from has changed.
+   *
+   * WHAT IT WAS MADE FROM is written down as one line (stillLine): all the layer carries, a value with keys as it stands at
+   * this moment (a photo that has slid in stands still from its last key on), the picture file, where its parents put it,
+   * the size and the corner of the plate. The same line is the same picture. What may be written down at all is listed:
+   *   STILL_FX, STILL_UNDER   the effects that look at nothing else: no clock, no chance, no frame before. One effect on the
+   *                           layer that is in neither list, and nothing is kept.
+   *   STILL_HOLD, STILL_SKIP  what a layer can carry: what its picture is drawn from, and what it is not drawn from (its name,
+   *                           its sound, where it stands in time). Anything else that is switched on, and nothing is kept.
+   * So something new is drawn every frame, as ever, until somebody puts it in a list; the '1392 · ' tests hold the lists.
+   *
+   * WHO ASKS: only a canvas that draws the same moment again and again (canvas.__fmKeep: the stage, js/app.js, and the
+   * exporter's frames). A thumbnail, an effect's tile or a test's own canvas gains nothing and takes no memory.
+   * MEMORY: a plate is taken over from the pool, never copied, and the pool gets an old one back. KEEP_MAX pixels in all; a
+   * plate this frame or the last one laid is never put out, so a frame that needs more than that keeps the ones it has.
+   * With keys the first time is only noted: a picture that moves is another one in every frame and never takes a place. */
+  const _names = o => Object.assign(Object.create(null), o);   // a list to look a name up in; nothing it was not given is in it
+  const STILL_FX = _names({ levels: 1, lensdistort: 1, compresscrunch: 1, chromakeypro: 1, hslbands: 1, solarize: 1, gamma: 1, temperature: 1, vibrance: 1,
+    sharpen: 1, dither: 1, halftone: 1, edge: 1, emboss: 1, exposure: 1, zoomblur: 1, boxblur: 1, spinblur: 1, gradientmap: 1, colorize: 1, grid: 1,
+    mosaic: 1, lensblur: 1, dots: 1, lightglow: 1, longshadow: 1, halftonelines: 1, darkglow: 1, stroke: 1, smoothedges: 1, bumpmap: 1, colorbalance: 1,
+    highlightsshadows: 1, tiltshift: 1, dropshadow: 1, chromaticaberration: 1, innerglow: 1, unsharpmask: 1, hextiles: 1, linstreaks: 1, blockdissolve: 1,
+    wipe: 1, radialwipe: 1, solidmatte: 1, mattechoker: 1, mattefringe: 1, channelremap: 1, gradientoverlay: 1, lensflare: 1, hexarray: 1, spinstreaks: 1,
+    smoothbevel: 1, zoomstreaks: 1, innerblur: 1, crosshatch: 1, bleachbypass: 1, tealorange: 1, crossprocess: 1, letterbox: 1, border: 1, softglow: 1,
+    replacecolor: 1, spotcolor: 1, spectralmap: 1, radialshadow: 1, touchup: 1, palettemap: 1, faded: 1, sketch: 1, softskin: 1, oilpaint: 1, colorwheels: 1,
+    tonecurve: 1, hslmixer: 1, shapewipe: 1, clarity: 1, bwmixer: 1, cartoon: 1, blinds: 1, lensmag: 1, splittone: 1, spillsuppressor: 1, blur: 1,
+    vignette: 1, halation: 1 });
+  const STILL_UNDER = _names({ brightness: 1, contrast: 1, saturate: 1, hue: 1, grayscale: 1, sepia: 1, invert: 1, glow: 1, rgbsplit: 1, pixelate: 1,
+    posterize: 1, mirror: 1, tint: 1, threshold: 1, duotone: 1, chromakey: 1, lumakey: 1, penmask: 1 });
+  const STILL_HOLD = _names({ transform: 1, effects: 1, parent: 1, parentMode: 1, parentWeight: 1, mask: 1, masks: 1, shadow: 1, stroke: 1, fill: 1,
+    fillMode: 1, fillOpacity: 1, fillGradient: 1, colorGrade: 1, cornerRadius: 1, crop: 1, flipH: 1, flipV: 1, mediaRev: 1,
+    shape: 1, shapeW: 1, shapeH: 1, sides: 1, points: 1, subs: 1, closed: 1, text: 1, color: 1, fontFamily: 1, fontSize: 1, bold: 1, italic: 1, align: 1,
+    letterSpacing: 1, lineHeight: 1, wrapWidth: 1, textCurve: 1, captionBg: 1, trimPath: 1, repeater: 1, _olUnit: 1, __fmNoDfc: 1 });
+  const STILL_SKIP = _names({ id: 1, type: 1, name: 1, visible: 1, locked: 1, solo: 1, start: 1, duration: 1, trimStart: 1, speed: 1, reversed: 1,
+    loopMode: 1, frameBlend: 1, blendMode: 1, volume: 1, muted: 1, fadeIn: 1, fadeOut: 1, fadeInLead: 1, fadeOutTail: 1, audioFx: 1, autoDuck: 1,
+    clipColor: 1, clipColorSet: 1, labelColor: 1, trIn: 1, sm: 1, splitOf: 1, karaokeOf: 1, twinKind: 1, twinSourceWasMuted: 1, fromPreset: 1,
+    fxTimeOffset: 1, _cueFx: 1, _wrapCache: 1, _newSize: 1, __trA: 1 });
+  const STILL_LOOPS = _names({ rgbsplit: 1, posterize: 1, tint: 1, threshold: 1, duotone: 1 });   // drawn by functions of their own (keptLoop)
+  const KEEP_MAX = 8400000;   // four frames of 1080 × 1920, 34 MB
+  const _kept = new Map(), _elNo = new WeakMap(), _keepStats = { laid: 0, made: 0 };
+  let _keepOn = false, _keepAt = 0, _elLast = 0, _doubt = 0, _askedNow = new Set(), _askedWas = _askedNow;
+  const _asleep = v => v == null || v === false || v === '' || (typeof v === 'object' && (Array.isArray(v) ? !v.length : v.enabled === false || v.preset === 'none' || !Object.keys(v).length));
+  function stillLine(layer, t, scene, np, fx) {
+    const ty = layer.type, out = [ty];
+    let ok = true, keyed = false, filters = _fcDepth;
+    if (ty === 'image') {
+      const m = FM.media.get(layer.id), el = m && m.el;
+      if (!el || m.kind !== 'image' || m.anim || m.frameCache || m._exportFrames || el.tagName !== 'IMG' || !el.complete || !(el.naturalWidth > 0)) return null;
+      let n = _elNo.get(el); if (!n) _elNo.set(el, n = ++_elLast);
+      out.push(n, m.width, m.height);
+    } else if (ty === 'text') {   // a face that is still coming draws in another one first
+      const F = document.fonts; if (!F || typeof F.check !== 'function') return null;
+      try { if (!F.check((layer.italic ? 'italic ' : '') + (layer.bold ? '700 ' : '') + (FM.evalProp(layer.fontSize, t) || 96) + 'px ' + (layer.fontFamily || 'sans-serif'), String(layer.text || '') || ' ')) return null; } catch (e) { return null; }
+      out.push(F.size, FM.fontGen || 0);   // (a file he imports again under the same name counts up fontGen)
+    } else if (ty !== 'shape') return null;
+    const val = v => {
+      if (!ok || out.length > 20000) { ok = false; return; }
+      const k = typeof v;
+      if (v == null) out.push('~');
+      else if (k === 'number' || k === 'boolean') out.push(v);
+      else if (k === 'string') out.push(v.length, v);
+      else if (k !== 'object') ok = false;
+      else if (Array.isArray(v.kf)) {   // keys: what they come to now. Only numbers and words: of whole shapes (a path’s points) evalProp makes the same words at every time
+        const q = typeof (v.kf[0] || {}).v;
+        if ((q !== 'number' && q !== 'string') || v.kf.some(z => !z || typeof z.v !== q)) ok = false; else { keyed = true; out.push('k' + v.kf.length); val(FM.evalProp(v, t)); }
+      }
+      else if (Array.isArray(v)) { out.push('[' + v.length); for (let i = 0; i < v.length; i++) val(v[i]); }
+      else if (Object.getPrototypeOf(v) !== Object.prototype) ok = false;
+      else { out.push('{'); for (const q in v) { out.push(q); val(v[q]); } out.push('}'); }
+    };
+    const fxs = list => {
+      for (let i = 0; i < list.length && ok; i++) {
+        const e = list[i]; if (!e || e.enabled === false) continue;
+        if (e.type === FM.FX_CONTAINER) { if (++filters > FC_MAX_DEPTH) { ok = false; return; } fxs(Array.isArray(e.effects) ? e.effects : []); const fin = fcFinish(e, t, false); if (fin) fxs(fin); }
+        else if (!STILL_FX[e.type] && !STILL_UNDER[e.type]) { ok = false; return; }
+        out.push('fx');
+        for (const q in e) if (q !== 'id' && q !== 'enabled' && q !== '_expanded' && q !== '_fin' && !(q === 'effects' && e.type === FM.FX_CONTAINER)) { out.push(q); val(e[q]); }
+      }
+    };
+    for (const k in layer) {
+      if (STILL_SKIP[k]) continue;
+      const v = k === 'behaviors' ? sansOpacityBehaviors(layer) : layer[k];   // a fade is laid over the plate, never drawn in it
+      if (!STILL_HOLD[k]) { if (_asleep(v) || /^src[A-Z]/.test(k)) continue; return null; }   // src…: the numbers of its file, only stamps; mediaRev says when it is another file
+      if (k === 'effects') fxs(v || []);
+      else if (k === 'transform') { for (const q in v) if (q !== 'opacity') { out.push(q); val(v[q]); } }   // a plate is drawn at full opacity and laid with the layer's
+      else if (k === 'parent') { if (v) { const M = FM.parentChainMatrix(layer, t, scene); if (!M) return null; out.push('in', M.a, M.b, M.c, M.d, M.e, M.f, M.rot); } }
+      else { out.push(k); val(v); }
+      if (!ok) return null;
+    }
+    if (layer.fillMode === 'media' || layer.crop && layer._cropEditing) return null;
+    const z = layer.transform.z != null ? FM.evalProp(layer.transform.z, t) : 0;
+    if (_camLens && (camDefocus(layer, t) > 0 || camFogAmt(layer, t) > 0)) return null;
+    if (z && _camLens) { out.push('z', _camLens.F); if (_camParallax) out.push(_camParallax.x, _camParallax.y, _camParallax.z); }
+    const P = scene && scene.project; if (!P) return null;
+    out.push('plate', np.W, np.H, np.ps, np.OX, np.OY, P.width, P.height, (layer.effects || []).indexOf(fx), FM._exporting ? 'export' : 'stage');   // an export makes its own
+    return { line: out.join('|'), keyed: keyed };
+  }
+  /* the plate of this effect on this layer: null = draw it and keep nothing; .cv = lay this one; else draw it and hand it to keepPlate */
+  function keptPlate(layer, t, scene, np, fx) {
+    if (!STILL_FX[fx.type] && !STILL_LOOPS[fx.type] && fx.type !== FM.FX_CONTAINER) return null;
+    const q = stillLine(layer, t, scene, np, fx); if (!q) return null;
+    const k = _kept.get(q.line);
+    const moves = !!_df && _df.ms > 0;
+    if (k && k.cv.width && (moves || !(k.f < 1))) { k.at = _keepAt; k.laid = true; _keepStats.laid++; return k; }
+    if (q.keyed || moves) { _askedNow.add(q.line); if (!_askedWas.has(q.line)) return null; }   // a photo pulled by hand is another picture at every step
+    q.doubt = _doubt; return q;
+  }
+  function keepPlate(q, slot, at) {   // slot: the pool's canvases of this depth; `at` names the one that holds the picture
+    const cv = slot[at], px = cv.width * cv.height; let sum = px, back = null;
+    _keepStats.made++;
+    if (_doubt !== q.doubt) return;   // drawn with something that was not ready: not the picture yet
+    const same = _kept.get(q.line); if (same) { _kept.delete(q.line); back = same.cv; }   // it was kept smaller, while it moved
+    _kept.forEach(k => { sum += k.cv.width * k.cv.height; });
+    while (sum > KEEP_MAX) {
+      let old = null, oldLine = '';
+      _kept.forEach((k, line) => { if (k.at < _keepAt - (k.laid ? 1 : 0) && (!old || (!k.laid && old.laid) || (k.laid === old.laid && k.at < old.at))) { old = k; oldLine = line; } });
+      if (!old) { if (back) { back.width = 0; back.height = 0; } return; }
+      _kept.delete(oldLine); sum -= old.cv.width * old.cv.height;
+      if (back) { back.width = 0; back.height = 0; } back = old.cv;
+    }
+    _kept.set(q.line, { cv: cv, at: _keepAt, laid: false, f: q.f, np: q.np });
+    if (cv.addEventListener) cv.addEventListener('contextlost', keepNone);   // the device took the canvas's memory back: what it held is gone
+    slot[at] = back || document.createElement('canvas');
+  }
+  function layPlate(ctx, cv, opacity, layer, np) {
+    ctx.save();
+    baseT(ctx);
+    ctx.globalAlpha = opacity;
+    ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
+    ctx.filter = 'none';
+    ctx.drawImage(cv, np.OX, np.OY, np.PWp, np.PHp);
+    ctx.restore();
+  }
+  /* Five of the oldest effects go through every pixel as well and lay one finished plate, each in a function of its own. That function draws
+     on a plate of ours here, which is laid and kept; a layer whose picture can change goes past this. True = it is drawn. */
+  const _lpPool = []; let _lpDepth = 0;
+  /* Each of the five has ONE pair of plates, and of two of one kind on a layer the inner one drew on the plate the outer was drawing on. One
+     straight under the other wiped it again (drawTint), but with a Wave between two Tints the plain layer stood behind the waved one. The
+     inner one gets a pair of its own. */
+  const _pairPool = [], _pairIn = {}, _pairOf = {
+    tint: [() => [_tiA, _tiB], (a, b) => { _tiA = a; _tiB = b; }], duotone: [() => [_duA, _duB], (a, b) => { _duA = a; _duB = b; }],
+    threshold: [() => [_thA, _thB], (a, b) => { _thA = a; _thB = b; }], posterize: [() => [_psA, _psB], (a, b) => { _psA = a; _psB = b; }],
+    rgbsplit: [() => [_rgbA, _rgbB], (a, b) => { _rgbA = a; _rgbB = b; }]
+  };
+  function withPair(type, draw) {
+    const n = _pairIn[type] = (_pairIn[type] || 0) + 1, P = _pairOf[type], was = P[0]();
+    let s = null;
+    if (n > 1) { s = _pairPool.find(q => q.type === type && q.n === n); if (!s) _pairPool.push(s = { type: type, n: n, A: null, B: null }); P[1](s.A, s.B); }
+    try { return draw(); }
+    finally { _pairIn[type] = n - 1; if (s) { [s.A, s.B] = P[0](); P[1](was[0], was[1]); } }
+  }
+  function loopFx(ctx, layer, t, scene, fx, own) {   // applyPostFx for one of the five; own: it is drawing the plate to keep
+    if ((_keepOn || _df) && !own && keptLoop(ctx, layer, t, scene, fx)) return;
+    return withPair(fx.type, () => applyPostFx(ctx, layer, t, scene, fx, 2));
+  }
+  function keptLoop(ctx, layer, t, scene, fx) {
+    const opacity = (FM.layerOpacity ? FM.layerOpacity(layer, t) : clamp01(FM.evalProp(layer.transform.opacity, t))), proj = scene && scene.project;
+    if (opacity <= 0) return true;
+    if (!proj) return false;
+    const whole = nestedPlate(ctx, proj), q = _keepOn ? keptPlate(layer, t, scene, whole, fx) : null; let np = (q && q.np) || whole;
+    if (q && q.cv) { layPlate(ctx, q.cv, opacity, layer, np); return true; }
+    const dr = draftBegin(layer, fx, whole, q); if (dr) np = dr.np;   // while it moves, a smaller plate for a heavy one
+    if (!q && !(dr && dr.f < 1)) {   // nothing to keep and nothing to save: its own way, but timed
+      if (dr) try { applyPostFx(ctx, layer, t, scene, fx, true); } finally { draftEnd(dr); }
+      return !!dr;
+    }
+    const d = _lpDepth++;
+    try {
+      const pool = dr && dr.f < 1 ? _lpPoolD : _lpPool, at = pool[d] || (pool[d] = { A: document.createElement('canvas') }), A = at.A;
+      if (A.width !== np.W || A.height !== np.H) { A.width = np.W; A.height = np.H; }
+      A.__fmRS = np.ps; A.__fmOX = np.OX; A.__fmOY = np.OY;
+      const actx = A.getContext('2d');
+      baseT(actx); actx.clearRect(np.OX, np.OY, np.PWp, np.PHp);
+      actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
+      applyPostFx(actx, Object.assign({}, layer, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene, fx, true);
+      if (dr) draftRim(actx, np, proj);
+      layPlate(ctx, A, opacity, layer, np);
+      if (q) keepPlate(q, at, 'A');
+    } finally { _lpDepth--; if (dr) draftEnd(dr); }
+    return true;
+  }
+  function keepFrame(on) {   // a frame begins on a canvas that asks for it (or not)
+    _keepOn = !!on && !FM._keepOff;
+    if (!_keepOn) return;
+    _keepAt++; _askedWas = _askedNow; _askedNow = new Set();
+    if (!(_keepAt & 63)) _kept.forEach((k, line) => { if (k.at < _keepAt - 240) { k.cv.width = 0; k.cv.height = 0; _kept.delete(line); } });
+  }
+  function keepNone() { _kept.forEach(k => { k.cv.width = 0; k.cv.height = 0; }); _kept.clear(); }
+  FM._still = { fx: STILL_FX, under: STILL_UNDER, loops: STILL_LOOPS, hold: STILL_HOLD, skip: STILL_SKIP, max: KEEP_MAX, stats: _keepStats, plates: _kept, none: keepNone, line: stillLine };   // the suite's
+
+  /* ═══ WHILE IT MOVES, A HEAVY EFFECT WORKS ON A SMALLER PICTURE (#1392) ══════════════════════════════════════════
+   * "I'm lagging like crazy", "My iPhone lagged": a clip under Soften Skin is another picture in every frame, so nothing can be
+   * kept, and one frame of it took many times what a frame may take. While the stage plays, or something is pulled over it, its
+   * canvas says how many milliseconds a frame may give to its pixel effects together (canvas.__fmDraft, js/app.js draftBudget; 0 =
+   * it stands still), and the heavy ones get a smaller plate: the same effect in the same place with fewer pixels, laid over the
+   * full size again. The moment it stops the picture is worked out whole. An export, a thumbnail or any other canvas never says so.
+   *
+   * HOW SMALL. What the heavy effects of a frame took, each without the effects drawn inside its plate, chooses one step for all of
+   * them: down at once, straight to the step that should fit; up one at a time, after DRAFT_CALM calm frames, so the picture does not
+   * pump. What an effect takes for a pixel is remembered (_dfPx), so one that comes in at a cut and was measured before is not drawn
+   * whole once more to find out. Never under DRAFT_FLOOR of the project's size, the least the playback quality had before this, nor
+   * under DRAFT_SIDE pixels.
+   * A PICTURE THAT STANDS STILL INSIDE THE MOVEMENT (a photo in a film) is worked out once and kept, so it may take DRAFT_ONCE.
+   *
+   * WHAT DOES NOT ONLY GET SOFTER. DRAFT_LATE: a pattern counted in pixels (dots, blocks, an edge one pixel wide) is another pattern on a
+   * smaller plate. It gets one only when it takes twice what a frame may give, where the whole stage would have got coarser before this
+   * (js/app.js, PLAY_TIERS). DRAFT_NEVER: an effect that keeps the frame before this one, in the size it had, would start again with every
+   * step. Both count for whatever is drawn over them too, because their plate lies inside its plate. */
+  const DRAFT_STEPS = [1, 0.8, 0.64, 0.5, 0.4, 0.32, 0.25, 0.2, 0.16], DRAFT_HEAVY = 3, DRAFT_ONCE = 90, DRAFT_FLOOR = 0.25, DRAFT_SIDE = 180, DRAFT_CALM = 30;
+  const _pfPoolD = [], _fcPoolD = [], _lpPoolD = [], _cfPoolD = [], _dfPx = new Map();   // plates of their own, so the whole ones are not resized from effect to effect
+  const DRAFT_LATE = _names({ halftone: 1, halftonelines: 1, blockdissolve: 1, dissolve: 1, grid: 1, stripes: 1, checker: 1, dots: 1, mosaic: 1, hextiles: 1,
+    hexarray: 1, asciiart: 1, pixelsort: 1, contourlines: 1, fractalridges: 1, grunge: 1, sketch: 1, edge: 1, emboss: 1, sharpen: 1, electricedges: 1,
+    iridescence: 1, voronoi: 1, glitch: 1, noise: 1, scanlines: 1, compresscrunch: 1, vhstape: 1 });
+  const DRAFT_NEVER = _names({ temporaldenoise: 1, timewarp: 1, framestutter: 1, moshbloom: 1, deflicker: 1, autograde: 1 });
+  const draftHeavy = (list, ms) => {   // from how many milliseconds on an effect of this layer may get a smaller plate
+    let h = DRAFT_HEAVY;
+    if (Array.isArray(list)) for (const e of list) if (e && e.enabled !== false) h = Math.max(h, DRAFT_NEVER[e.type] ? Infinity : DRAFT_LATE[e.type] ? 2 * ms : 0, e.effects ? draftHeavy(e.effects, ms) : 0);
+    return h;
+  };
+  const _dfStage = { ms: 0, had: 16, step: 0, spent: 0, child: 0, within: 1, over: 0, calm: 0, no: 0, fresh: 0 };
+  let _df = null;   // the stage's frame that is being drawn, null on every other canvas
+  const draftStep = (whole, ms) => { let i = 0; while (i < DRAFT_STEPS.length - 1 && whole * DRAFT_STEPS[i] * DRAFT_STEPS[i] > ms) i++; return i; };
+  function draftFrame(cv) {   // a frame begins; answers with what was going on before it, for its end
+    const was = _df;
+    if (cv.__fmDraft === undefined) { _df = null; return was; }
+    const d = _df = _dfStage, ms = FM._draftOff ? 0 : cv.__fmDraft || 0, c = d.spent, s = DRAFT_STEPS[d.step];
+    if (ms > 0) {
+      d.had = ms;   // the frames that stand still count what will get a smaller plate at the next start, by this
+      if (!(d.ms > 0)) { d.step = draftStep(c, ms); d.over = d.calm = 0; }   // the frame before this one stood still and was drawn whole
+      else if (c > ms * 1.25) {   // twice running, or far too much at once: one hiccup of the device is no reason
+        d.calm = 0;
+        if (++d.over > 1 || c > ms * 3) { d.step = Math.min(DRAFT_STEPS.length - 1, Math.max(d.step + 1, draftStep(c / (s * s), ms))); d.over = 0; }
+      } else {
+        const up = d.step ? DRAFT_STEPS[d.step - 1] / s : 0;
+        d.over = 0; d.calm = up && c * up * up < ms * 0.85 ? d.calm + 1 : 0;
+        if (d.calm >= DRAFT_CALM) { d.step--; d.calm = 0; }
+      }
+    }
+    d.ms = ms; d.spent = 0; d.child = 0; d.within = 1; d.fresh = 0; d.no++;
+    return was;
+  }
+  /* an effect begins on a plate `np`: what to draw it on (.np), .f of its size. `once` = what keptPlate gave: this picture will be kept */
+  function draftBegin(layer, fx, np, once) {
+    const d = _df; if (!d) return null;
+    const key = layer.id + '/' + (fx.id || fx.type), px = np.W * np.H / (d.within * d.within), own = _dfPx.get(key), r = own || _dfPx.get(fx.type), whole = r ? r.v * px : 0, heavy = draftHeavy(layer.effects, d.ms || d.had);
+    let f = 1;
+    if (d.ms > 0 && heavy < Infinity && !(r && whole < (own && own.small ? heavy * 0.6 : heavy))) {   // f: of the whole plate's size; the plates it is drawn in may be smaller already
+      if (once) f = Math.sqrt(DRAFT_ONCE / Math.max(whole, 1));
+      else {
+        if (!(own && own.at >= d.no - 1)) { d.fresh += whole; d.step = Math.max(d.step, draftStep(d.fresh, d.ms)); }   // new in this frame
+        f = DRAFT_STEPS[d.step];
+      }
+      f = Math.max(f, DRAFT_FLOOR * d.within / np.ps, DRAFT_SIDE * d.within / Math.min(np.W, np.H)) / d.within;
+      if (!(f < 0.95)) f = 1;
+    }
+    const q = { key: key, type: fx.type, f: f, np: np, once: !!once, px: px, heavy: heavy, child: d.child, within: d.within, t0: 0 };
+    if (f < 1) { const ps = np.ps * f, W = Math.max(1, Math.ceil(np.W * f - 1e-6)), H = Math.max(1, Math.ceil(np.H * f - 1e-6)); q.np = { ps: ps, OX: np.OX, OY: np.OY, W: W, H: H, PWp: W / ps, PHp: H / ps }; }
+    if (once) { once.f = f; once.np = q.np; } else if (d.ms > 0) FM._draft.last = f * d.within;   // for the speed test under Settings, Reports
+    d.within *= f; d.child = 0; q.t0 = performance.now();
+    return q;
+  }
+  function draftEnd(q) {
+    const d = _df; if (!d) return;
+    const all = performance.now() - q.t0, own = Math.max(0, all - d.child), k = own / (q.np.W * q.np.H);
+    d.child = q.child + all; d.within = q.within;
+    let r = _dfPx.get(q.key); if (!r) { if (_dfPx.size > 400) _dfPx.clear(); _dfPx.set(q.key, r = { v: k, at: 0, small: false }); }
+    /* a small plate takes more for a pixel than a whole one (what is done once for a frame weighs more), so it may only lower what is known;
+       and a phone's clock may know whole milliseconds only, where nought is anything up to one: it lowers it only by what is certain */
+    const sure = q.f > 0.6 ? k : (own + 1) / (q.np.W * q.np.H);
+    if (q.f > 0.6 || sure < r.v) r.v = (r.v + sure) / 2;
+    r.at = d.no; r.small = q.f < 1; _dfPx.set(q.type, { v: r.v, at: 0, small: false });
+    if (!q.once && r.v * q.px >= (q.f < 1 ? q.heavy * 0.6 : q.heavy)) d.spent += own;   // what no smaller plate can help is no reason to make the others smaller
+  }
+  /* THE RIM. A small plate's sides are rounded up to whole pixels, so what ends at the frame's edge covers its last column and row only in
+     part: the edge of the frame would be half see-through for as long as it moves, and Soften Skin would take it for the rim of a cut-out.
+     They take what their neighbours have. */
+  function draftRim(c, np, proj) {
+    if (!_df || !(_df.within < 1)) return;
+    const x = np.W > 1 && np.W - proj.width * np.ps > 1e-3, y = np.H > 1 && np.H - proj.height * np.ps > 1e-3; if (!x && !y) return;
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.filter = 'none';
+    if (x) { c.clearRect(np.W - 1, 0, 1, np.H); c.drawImage(c.canvas, np.W - 2, 0, 1, np.H, np.W - 1, 0, 1, np.H); }
+    if (y) { c.clearRect(0, np.H - 1, np.W, 1); c.drawImage(c.canvas, 0, np.H - 2, np.W, 1, 0, np.H - 1, np.W, 1); }
+    c.restore();
+  }
+  FM._draft = { steps: DRAFT_STEPS, stage: _dfStage, px: _dfPx, once: DRAFT_ONCE, floor: DRAFT_FLOOR, side: DRAFT_SIDE, calm: DRAFT_CALM, heavy: DRAFT_HEAVY, late: DRAFT_LATE, never: DRAFT_NEVER };   // the suite's
+
   const _pfPoolT = [];
   function drawPixelEffect(ctx, layer, t, scene, fx, fn) {
     const opacity = (FM.layerOpacity ? FM.layerOpacity(layer, t) : clamp01(FM.evalProp(layer.transform.opacity, t)));
@@ -7070,14 +7501,18 @@ window.FM = window.FM || {};
     // Covers what the TARGET covers, not the comp — see nestedPlate (queue 323). In a tilt plate past the frame, see tiltFollowsFx.
     const _lv = (ctx.canvas.__fmCamExt && ctx.canvas.__fmTiltExt) || 0;
     const _tf = _lv > 0 && tiltFollowsFx(fx.type) && (_lv >= 2 || tiltOutFx(fx, t));
-    const _np = nestedPlate(ctx, proj, _tf), ps = _np.ps, OX = _np.OX, OY = _np.OY;
+    let _np = nestedPlate(ctx, proj, _tf);
+    const _kp = _keepOn && !_tf ? keptPlate(layer, t, scene, _np, fx) : null;   // #1392: the picture this effect has made before
+    if (_kp && _kp.cv) return layPlate(ctx, _kp.cv, opacity, layer, _kp.np || _np);
+    const _dr = _tf ? null : draftBegin(layer, fx, _np, _kp); if (_dr) _np = _dr.np;   // #1392: while it moves, a smaller plate for a heavy one
+    const ps = _np.ps, OX = _np.OX, OY = _np.OY;
     const W = _np.W, H = _np.H, PWp = _np.PWp, PHp = _np.PHp;
     // 1176 leftover (blooms): a kernel sized by its plate that follows one (TILT_FRAME_FX) is handed the frame's shorter side, in plate px
     const _fm = (_tf && TILT_FRAME_FX[fx.type]) ? Math.min(Math.max(1, Math.round(PW * ps)), Math.max(1, Math.round(PH * ps))) : 0;
     const _fpars = q => _fm ? Object.assign({}, q, { _fmFrameMin: _fm }) : q;
     const d = _pfDepth++;
     try {
-      const _pool = _tf ? _pfPoolT : _pfPool;
+      const _pool = _tf ? _pfPoolT : _dr && _dr.f < 1 ? _pfPoolD : _pfPool;
       if (!_pool[d]) _pool[d] = { A: document.createElement('canvas'), B: document.createElement('canvas') };
       const pA = _pool[d].A, pB = _pool[d].B;
       // Only resize when the comp dims actually change — reassigning width/height every frame reallocates
@@ -7090,8 +7525,9 @@ window.FM = window.FM || {};
       const actx = pA.getContext('2d');
       baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
       actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-      const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+      const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
       drawLayer(actx, tmp, t, scene);
+      if (_dr) draftRim(actx, _np, proj);
       const bounded = !!BOUNDED_FX[fx.type];
       // #692 route 2: an admitted kernel reads back only the layer's box plus its reach, runs on that, and is put back
       // at its offset over an untouched copy of the plate. Bounded kernels keep their own path (they need the full plate
@@ -7112,13 +7548,8 @@ window.FM = window.FM || {};
           if (!bounded || bb2) fn(sub.data, rect.w, rect.h, pars, t, ps, bb2, layer, scene);   // layer, scene: the few kernels on the clip's own clock and the project's frame rate (Flash (darken)'s rhythms, #482 2.3)
           bctx.putImageData(sub, rect.x, rect.y);
         }
-        ctx.save();
-        baseT(ctx);
-        ctx.globalAlpha = opacity;
-        ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
-        ctx.filter = 'none';
-        ctx.drawImage(pB, OX, OY, PWp, PHp);
-        ctx.restore();
+        layPlate(ctx, pB, opacity, layer, _np);
+        if (_kp) keepPlate(_kp, _pool[d], 'B');
         return;
       }
       FM._cropStats.full++;
@@ -7138,16 +7569,11 @@ window.FM = window.FM || {};
          keeps HISTORY per effect — Deflicker remembers each instance's brightness from frame to frame. Without it that kernel has
          nothing to remember on and returns at its first line on every frame: a silent no-op. Every other kernel ignores it.
          Auto Grade (#966 B51, the same pile line) keeps its smoothing history per effect on this argument too. */
-      if (!bounded || bb) fn(img.data, W, H, _fpars(pxToPlate(fx, resolveFxColors(fx.params || {}, t), t, ps, fn)), t, ps, bb, layer, scene, fx);   // ps: effects sized in ABSOLUTE pixels multiply by it so a reduced plate still matches the export
+      if (!bounded || bb) fn(img.data, W, H, _fpars(pxToPlate(fx, resolveFxColors(fx.params || {}, t), t, ps, fn)), t, ps, bb, layer, scene, fx, OX, OY);   // OX, OY: the plate's own corner in project pixels (Dispersion's Dust hangs on where the layer is). ps: effects sized in ABSOLUTE pixels multiply by it so a reduced plate still matches the export
       pB.getContext('2d').putImageData(img, 0, 0);
-      ctx.save();
-      baseT(ctx);
-      ctx.globalAlpha = opacity;
-      ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
-      ctx.filter = 'none';
-      ctx.drawImage(pB, OX, OY, PWp, PHp);   // plate → project units; identical to drawImage(pB,0,0) at scale 1
-      ctx.restore();
-    } finally { _pfDepth--; }
+      layPlate(ctx, pB, opacity, layer, _np);   // plate → project units; identical to drawImage(pB,0,0) at scale 1
+      if (_kp) keepPlate(_kp, _pool[d], 'B');
+    } finally { _pfDepth--; if (_dr) draftEnd(_dr); }
   }
 
   /* ---- FILTER CONTAINER (queue 113, step 3) ---------------------------------------------------
@@ -7314,12 +7740,16 @@ window.FM = window.FM || {};
     const proj = (scene && scene.project) || { width: ctx.canvas.width, height: ctx.canvas.height };
     const PW = proj.width, PH = proj.height;
     // Covers what the TARGET covers, not the comp — see nestedPlate (queue 323).
-    const _np = nestedPlate(ctx, proj), ps = _np.ps, OX = _np.OX, OY = _np.OY;
-    const W = _np.W, H = _np.H, PWp = _np.PWp, PHp = _np.PHp;
+    let _np = nestedPlate(ctx, proj);
+    const _kp = _keepOn ? keptPlate(layer, t, scene, _np, fx) : null;   // #1392: the picture this filter has made before
+    if (_kp && _kp.cv) return layPlate(ctx, _kp.cv, opacity, layer, _kp.np || _np);
+    const _dr = draftBegin(layer, fx, _np, _kp); if (_dr) _np = _dr.np;   // #1392: while it moves, a smaller plate for a heavy one
+    const ps = _np.ps, OX = _np.OX, OY = _np.OY, W = _np.W, H = _np.H, PWp = _np.PWp, PHp = _np.PHp;
     const d = _fcDepth++;
     try {
-      if (!_fcPool[d]) _fcPool[d] = { A: document.createElement('canvas'), B: document.createElement('canvas'), M: document.createElement('canvas') };
-      const P = _fcPool[d];
+      const _pool = _dr && _dr.f < 1 ? _fcPoolD : _fcPool;
+      if (!_pool[d]) _pool[d] = { A: document.createElement('canvas'), B: document.createElement('canvas'), M: document.createElement('canvas') };
+      const P = _pool[d];
       ['A', 'B', 'M'].forEach(k => { if (P[k].width !== W || P[k].height !== H) { P[k].width = W; P[k].height = H; } });
       // Blend mode and opacity are neutralised on the plates and re-applied once on the blit, exactly
       // as drawPixelEffect does — otherwise the layer's opacity is applied twice and its blend mode
@@ -7330,9 +7760,10 @@ window.FM = window.FM || {};
         baseT(c); c.clearRect(OX, OY, PWp, PHp);
         c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.filter = 'none';
         drawLayer(c, Object.assign({}, layer, {
-          blendMode: 'normal', effects: list, behaviors: sansOpacityBehaviors(layer),
+          blendMode: 'normal', effects: list, behaviors: sansOpacityBehaviors(layer), __trA: null,
           transform: Object.assign({}, layer.transform, { opacity: 1 }),
         }), t, scene);
+        if (_dr) draftRim(c, _np, proj);
       };
       plate(P.A, rest);        // the layer as if the filter were not there
       plate(P.B, spliced);     // …and as if its children were simply part of the stack
@@ -7348,14 +7779,9 @@ window.FM = window.FM || {};
         m.globalCompositeOperation = 'lighter';     m.globalAlpha = s;     m.drawImage(PB, 0, 0);
       }
       m.globalAlpha = 1; m.globalCompositeOperation = 'source-over';
-      ctx.save();
-      baseT(ctx);
-      ctx.globalAlpha = opacity;
-      ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
-      ctx.filter = 'none';
-      ctx.drawImage(P.M, OX, OY, PWp, PHp);
-      ctx.restore();
-    } finally { _fcDepth--; }
+      layPlate(ctx, P.M, opacity, layer, _np);
+      if (_kp) keepPlate(_kp, P, 'M');
+    } finally { _fcDepth--; if (_dr) draftEnd(_dr); }
   }
 
   // Per-pixel effect functions. Each mutates the RGBA byte array in place. Read params via FM.evalProp.
@@ -8779,10 +9205,18 @@ window.FM = window.FM || {};
          sides at 0.33 and 0.67 of the way and Progress 0-0.27 and 0.7-1 did nothing to it (and a moving layer's front stayed nailed
          to the frame). Measured on the layer's own box (its visible pixels, as Venetian Blinds' Fit to Layer does) a layer that
          fills the frame gets exactly the old x / W. */
-      const dSw = Math.round(fparam(p, 'sweep', 0, t)), swB = dSw >= 1 && dSw <= 4 ? (alphaBox12(d, W, H) || { x: 0, y: 0, w: W, h: H }) : null;
+      const dust = Math.round(fparam(p, 'look', 0, t)) === 1, dSw = Math.round(fparam(p, 'sweep', 0, t)), swB = dSw >= 1 && dSw <= 5 ? ((dust ? massBox1246 : alphaBox12)(d, W, H) || { x: 0, y: 0, w: W, h: H }) : null;
       /* review X2-R2: clamped to the box, so a pixel past the far side is reached when that side is: debris blown past it can travel
          its whole Travel instead of stopping at a wall (unclamped, the front never got beyond about 0.8 box-widths out) */
-      const swAt = swB ? (x, y) => { const s = dSw === 1 ? (x - swB.x) / swB.w : dSw === 2 ? 1 - (x - swB.x) / swB.w : dSw === 3 ? (y - swB.y) / swB.h : 1 - (y - swB.y) / swB.h; return s < 0 ? 0 : (s > 1 ? 1 : s); } : null;
+      const swAt = swB ? dSw === 5 ? dispAlong1246(swB, ang) : (x, y) => { const s = dSw === 1 ? (x - swB.x) / swB.w : dSw === 2 ? 1 - (x - swB.x) / swB.w : dSw === 3 ? (y - swB.y) / swB.h : 1 - (y - swB.y) / swB.h; return s < 0 ? 0 : (s > 1 ? 1 : s); } : null;
+      if (dust) {   // #1246 clause 7: Look Dust, its pieces hung on where the layer is drawn, how big and how turned (the 8th and 9th arguments are the layer and the scene; without them, the plate's middle, upright)
+        const box = (swB && swB.whole) || alphaBox12(d, W, H); if (!box) return;   // where the layer is on this plate; nothing of it here
+        /* a flattened group's picture never moves, the group it stands for does (as drawMotionBlur's mSrc); and a plate with room round it does not start at the
+           frame's corner (the 11th and 12th: where its first pixel is, in project pixels). Without either the holes and pieces swam under a group that moves, and beside Motion Blur (Object) */
+        const L7 = arguments[7] && (arguments[7]._ofGroup || arguments[7]), sc7 = arguments[8], ask = T => pictureCTM(L7, T, sc7), at = L7 ? ask(t) : null, on = at && isFinite(at.e) && isFinite(at.f), cX = +arguments[10] || 0, cY = +arguments[11] || 0;
+        dispDust1246(d, src, W, H, s, front, soft, Math.max(0, fparam(p, 'distance', 90, t)), ang, fparam(p, 'scale', 26, t), glow, em, dSd, dSc, swAt, swB, on ? (at.e - cX) * s : W / 2, on ? (at.f - cY) * s : H / 2, on ? standing1246(ask, L7.start, L7.duration, at) : null, box);
+        return;
+      }
       if (dSd !== 0 || dSc > 0) { dispersion966(d, src, W, H, front, soft, dist, ang, inv, gw, glow, em, dSd, dSc, swAt); return; }
       for (let y = 0; y < H; y++) {
         const fy = y * inv, y0 = fy | 0, ty = fy - y0;
@@ -11211,7 +11645,7 @@ window.FM = window.FM || {};
       /* BLUR AMOUNT (queue 904): the radius was a fixed 8 with no control. A MULTIPLE of it rather than a px value, so the
          default 1× is the old radius exactly and the param is not a px key pxToPlate would have to learn about. */
       var tsAmt = fparam(p, 'blur', 1, t); tsAmt = tsAmt < 0.25 ? 0.25 : (tsAmt > 4 ? 4 : tsAmt);
-      var tsW4=W*4, tsLen=d.length, tsR=Math.max(1, Math.round(8 * tsAmt)), tsWin=tsR*2+1;
+      var tsW4=W*4, tsLen=d.length, tsR=Math.max(1, Math.round(8 * tsAmt * (_df ? _df.within : 1))), tsWin=tsR*2+1;   // #1392: a length in plate pixels, so on a small plate it is as much smaller
       /* #482 polish 14.1 (answers C45: one box pass, and the picture is sharp on a single line only). SHARP BAND keeps a band
          of the height he sets fully sharp and starts the ramp at its edges; SHAPE Radial measures the distance from a point —
          Focus X across, Focus down — instead of from a line, the round "only the subject is in focus" look; SMOOTHNESS runs
@@ -14487,6 +14921,255 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     }
   }
   FM._dispersion966 = dispersion966;   // suite seam (#966 opts7)
+  /* Sweep, Follows Direction: where (x, y) stands across the layer's box b, 0 on the side the pieces blow towards, 1 on the far one, held at
+     both (as the four fixed sides are: past the far side is reached when that side is). */
+  function dispAlong1246(b, ang) {
+    const ax = -Math.cos(ang), ay = -Math.sin(ang), lo = Math.min(0, ax * b.w) + Math.min(0, ay * b.h), span = Math.abs(ax * b.w) + Math.abs(ay * b.h);
+    return (x, y) => { const v = ((x - b.x) * ax + (y - b.y) * ay - lo) / span; return v < 0 ? 0 : (v > 1 ? 1 : v); };
+  }
+  /* HOW BIG AND HOW TURNED A LAYER IS AGAINST HOW IT STANDS, for Dust: `at` is its matrix now, ask(T) the one at T. It stands as it does for most of its clip: the middle one, by size, of five moments spread over it,
+     so neither a pop in from nothing nor a slam in from huge is taken for it. Its size and stretch there are undone, its turn is not: a layer standing still gives a plain turn (and 1, 0, 0, 1 when it is upright, to
+     the last digit), so its pieces are as wide as tall and Grain big however far it is scaled or stretched. null when it is never there to see. */
+  function standing1246(ask, start, dur, at) {
+    const st = Number(start), du = Number(dur), sm = [];
+    if (!(isFinite(st) && isFinite(du) && du > 0)) return null;
+    for (let k = 0; k <= 4; k++) { const m = ask(st + Math.min(k / 4, 0.9999) * du), D = m ? Math.abs(m.a * m.d - m.b * m.c) : 0; if (D > 4e-6 && isFinite(D)) sm.push({ m: m, D: D }); }
+    if (!sm.length) return null;
+    sm.sort((x, y) => x.D - y.D); const m = sm[sm.length >> 1].m, D = sm[sm.length >> 1].D;
+    if (m.b === 0 && m.c === 0) { const x = Math.abs(m.a), y = Math.abs(m.d); return { a: at.a / x, b: at.b / x, c: at.c / y, d: at.d / y }; }
+    const p = m.a * m.a + m.b * m.b, q = m.a * m.c + m.b * m.d, r = m.c * m.c + m.d * m.d, T = Math.sqrt(p + r + 2 * D) * D, i = (r + D) / T, j = -q / T, k = (p + D) / T;   // the stretch in m, the root of its transpose times it, turned round
+    return { a: at.a * i + at.c * j, b: at.b * i + at.d * j, c: at.a * j + at.c * k, d: at.b * j + at.d * k };
+  }
+  FM._standing1246 = standing1246;   // a suite seam
+  /* The box a layer's picture fills, for Dust's front: from the column (and the row) with 0.4 % of all its alpha before it to the one with
+     0.4 % after it, so a speck a key left far off moves neither the front nor every piece in the air with it. `whole` is the box of all of it. null when there is nothing. */
+  function massBox1246(d, W, H) {
+    const cx = genScratch('dust_c', Float64Array, W).fill(0, 0, W), ry = genScratch('dust_r', Float64Array, H); let all = 0;
+    for (let y = 0, i = 3; y < H; y++) { let r = 0; for (let x = 0; x < W; x++, i += 4) { const a = d[i]; if (a) { r += a; cx[x] += a; } } ry[y] = r; all += r; }
+    if (!all) return null;
+    const few = all * 0.004, ends = (v, n) => { let t = 0, lo = 0, hi = n - 1; while (lo < n - 1 && t + v[lo] < few) t += v[lo++]; t = 0; while (hi > lo && t + v[hi] < few) t += v[hi--]; return [lo, hi + 1 - lo]; };
+    const a = ends(cx, W), b = ends(ry, H); let x0 = 0, x1 = W, y0 = 0, y1 = H; while (!cx[x0]) x0++; while (!cx[x1 - 1]) x1--; while (!ry[y0]) y0++; while (!ry[y1 - 1]) y1--;
+    return { x: a[0], y: b[0], w: a[1], h: b[1], whole: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } };
+  }
+  /* DISPERSION, LOOK DUST (#1246 clause 7). His words (round 4, 10 Nov): "Dispersion looks bad, but I think that's just because the effect
+     looks bad. Like, why does it have those like orange borders?" The old look (Tear) thresholds a soft noise and paints the edge of every
+     hole ember, so half way through it is a patchy layer ringed in orange, and nothing ever leaves it in pieces.
+     DUST breaks the layer into pieces and blows them away. The frame is cut into uneven cells, Grain across: a grid with its points moved
+     about, each pixel belonging to its nearest point, so the pieces fit each other exactly and have straight broken sides. Each cell has a
+     moment it lets go (rn): where it stands along Sweep, uneven over three sizes of noise and a little of its own, so what is left has an
+     edge ragged from the size of a hand down to one crumb. Once the front has passed that moment the cell is a hole of its own shape, and
+     its piece, with its own bit of the picture on it, is drawn where it has got to: off along Direction, faster as it goes, carried
+     sideways by a slow swirl that pieces near each other share (so they go in wisps, not as a spray), turning, shrinking and fading over
+     Edge's worth of the front's way. Two specks break off with each piece and go further. Everything is worked out in the project's own
+     pixels from the layer's own place (ox, oy, on the plate) and drawn at the plate's scale: a small preview is the export, smaller, and a
+     layer that moves takes its holes and pieces along. So does one that grows, turns, leans or is mirrored: the grid lies along the layer's own
+     right (M.a, M.b) and down (M.c, M.d), each 1 long while the layer has the size it stands at (standing1246), and upright without an M. Where the
+     grid was upright always, a layer growing 100 to 120 % or turned 20 degrees had other holes altogether, new ones every frame. How far and
+     which way the pieces fly stays the frame's. `box` is where the layer is on the plate: only its own cells are worked out, and three more all
+     round (a piece reaches no further, and the ones beside it give it its shape), so a sticker costs a sticker's worth and not the frame's. It hangs on Progress alone, so the same moment draws the same picture whatever was
+     drawn before it.
+     d is written, src is the picture before; swAt(x, y) is where a pixel stands along Sweep (0 goes first, 1 last) across the box swB, or
+     both are null for none. */
+  function dispDust1246(d, src, W, H, s, front, life, dist, ang, grain, glow, em, seed, sc, swAt, swB, ox, oy, M, box) {
+    let mA = 1, mB = 0, mC = 0, mD = 1, grow = M ? Math.sqrt(Math.abs(M.a * M.d - M.b * M.c)) : 1;   // grow: the layer's size now, against the one it stands at
+    if (M && grow > 1e-4 && grow < 1e4) {
+      /* A cell may be 4 times as long as wide (the layer leant by 56 degrees, or twice as wide and half as tall as it stands). Past that it keeps its size and its direction and gets no thinner: leant until it is almost
+         a line, a layer had needles for pieces, each hundreds of pixels long, and a frame took minutes. */
+      const S = M.a * M.a + M.b * M.b + M.c * M.c + M.d * M.d, D = grow * grow, q = Math.sqrt(Math.max(0, S * S - 4 * D * D)), s1 = Math.sqrt((S + q) / 2), s2 = D / s1; let e = 1, f = 0;
+      if (s1 > 4 * s2) { e = (s1 * 2 - s2 / 2) * grow / q; f = (s1 / 2 - s2 * 2) * grow / q * (M.a * M.d < M.b * M.c ? -1 : 1); }
+      mA = e * M.a + f * M.d; mB = e * M.b - f * M.c; mC = e * M.c - f * M.b; mD = e * M.d + f * M.a;
+    } else grow = 1;
+    let gp = Math.min(2000, Math.max(2, isFinite(grain) ? +grain : 9));
+    /* Pieces finer than a pixel of this plate are drawn as one: a small preview has nothing to show them with. A layer smaller than it stands stops a little sooner, at some 700,000 to the plate: zoomed in ten times and
+       back out it was cut into 2.5 million of a pixel each, at 3 s a frame of 1080p. That is 1.7 of the project's pixels there and 1.8 on a preview half its size, so the two change at the same moment. */
+    const least = grow < 1 ? Math.max(0.9, Math.min(0.7 * gp * s, Math.sqrt(W * H / 7e5))) : 0.9; while (gp * s * grow < least) gp *= 2;
+    const g = gp * s, uX = g * mA, uY = g * mB, vX = g * mC, vY = g * mD, det = uX * vY - uY * vX;   // a cell's step along the layer's right, (uX, uY), and down it, (vX, vY), on the plate
+    const flat = uY === 0 && vX === 0 && uX > 0 && Math.abs(uX - vY) <= uX * 1e-9;   // the cells are squares in the plate's own rows and columns
+    /* WHICH POINT IS NEAREST is asked in the layer's own space, where the cells are squares however the layer is stretched: there the nine round a pixel are always enough, and holes and pieces stretch with the
+       picture. Two places (x, y) apart on the plate are the root of x * x * mXX + 2 * x * y * mXY + y * y * mYY from each other: the plate's own pixels (1, 0, 1) as long as the cells are squares there too. */
+    const mU = flat ? 1 : 1 / Math.abs(det), mXX = flat ? 1 : (vY * vY + uY * uY) * mU, mXY = flat ? 0 : -(vX * vY + uX * uY) * mU, mYY = flat ? 1 : (vX * vX + uX * uX) * mU;
+    const bR = box.x + box.w, bB = box.y + box.h; let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+    for (let k = 0; k < 4; k++) { const x = (k & 1 ? bR : box.x) - ox, y = (k & 2 ? bB : box.y) - oy, a = (x * vY - y * vX) / det, b = (y * uX - x * uY) / det; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); }
+    let i0 = Math.floor(a0) - 3, j0 = Math.floor(b0) - 3, i1 = Math.ceil(a1) + 3, j1 = Math.ceil(b1) + 3;
+    if (flat) { i0 = Math.max(i0, Math.floor(-ox / uX) - 1); j0 = Math.max(j0, Math.floor(-oy / vY) - 1); i1 = Math.min(i1, Math.ceil((W - ox) / uX) + 1); j1 = Math.min(j1, Math.ceil((H - oy) / vY) + 1); }   // none past the first off the plate
+    const nx = i1 - i0, ny = j1 - j0, N = nx * ny, key = Math.imul(seed + 1, 0x9E3779B1);
+    FM._dustCells1246 = N;   // a suite seam
+    if (!flat && !(N < 2 * W * H + 4096)) {   // twice as many cells as there are pixels to show them with (pieces of a pixel on a layer that leans), or numbers that are none: upright squares of the same size, once
+      if (M && (M.b !== 0 || M.c !== 0 || M.a !== M.d)) dispDust1246(d, src, W, H, s, front, life, dist, ang, grain, glow, em, seed, sc, swAt, swB, ox, oy, { a: grow, b: 0, c: 0, d: grow }, box);
+      return;
+    }
+    const hsh = (i, j, k) => {
+      let h = (Math.imul(i + 1013, 374761393) + Math.imul(j + 2017, 668265263) + Math.imul(k + 1, 2246822519) + key) | 0;
+      h = Math.imul(h ^ (h >>> 15), 2246822519); h = Math.imul(h ^ (h >>> 13), 3266489917);
+      return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+    };
+    // smooth noise, 0 to 1, on a lattice L of the project's pixels; the four corners last read are kept (cells next to each other share them)
+    const LX = new Float64Array(24).fill(NaN), LY = new Float64Array(24), LV = new Float64Array(96);
+    const vn = (x, y, L, k) => {
+      const u = x / L, v = y / L, i = Math.floor(u), j = Math.floor(v), o = k * 4; let a = u - i, b = v - j;
+      if (LX[k] !== i || LY[k] !== j) { LX[k] = i; LY[k] = j; LV[o] = hsh(i, j, k); LV[o + 1] = hsh(i + 1, j, k); LV[o + 2] = hsh(i, j + 1, k); LV[o + 3] = hsh(i + 1, j + 1, k); }
+      a = a * a * (3 - 2 * a); b = b * b * (3 - 2 * b);
+      const p = LV[o], q = LV[o + 1], r = LV[o + 2];
+      return p + (q - p) * a + (r - p) * b + (p - q - r + LV[o + 3]) * a * b;
+    };
+    const rx = genScratch('dust_x', Float32Array, N), ry = genScratch('dust_y', Float32Array, N), rn = genScratch('dust_n', Float32Array, N);   // a cell's point on the plate, and when it lets go
+    for (let v = 0, c = 0; v < ny; v++) for (let u = 0; u < nx; u++, c++) {   // cell (i, j) of the layer's own grid, i and j below 0 left of and above its place
+      const i = i0 + u, j = j0 + v, X = (i + 0.5 + (hsh(i, j, 0) - 0.5) * 0.76) * gp, Y = (j + 0.5 + (hsh(i, j, 1) - 0.5) * 0.76) * gp;
+      const n = vn(X, Y, 330, 10) * 0.46 + vn(X, Y, 118, 11) * 0.3 + vn(X, Y, 40, 12) * 0.24;
+      rx[c] = ox + X * s * mA + Y * s * mC; ry[c] = oy + X * s * mB + Y * s * mD; rn[c] = swAt ? n : (n + hsh(i, j, 2) * 0.06) / 1.06;
+    }
+    /* the noise, dealt out evenly over the cells that hold some of the layer: a small layer sits in one patch of it, which would send all of it
+       at once and leave the first half of Progress dead */
+    const there = (x, y) => x >= 0 && y >= 0 && x < W && y < H && src[((y | 0) * W + (x | 0)) * 4 + 3] > 0;
+    /* A crumb holds some of the layer when its own point does. A big piece (`fine`, Grain 14 up: asked of the grain and not of the plate's pixels, or the phone's small preview drew Grain 14 to 49 as crumbs) does
+       when any of it does, looked for every 4 project pixels (or every pixel of the plate, when those are bigger): by its point alone a layer narrower than a piece, a line of text, was held by a handful of them, other ones on the small preview than in the export. */
+    const sq = uX * uX + uY * uY + vX * vX + vY * vY, gS = Math.sqrt(Math.abs(det)), gL = Math.sqrt((sq + Math.sqrt(Math.max(0, sq * sq - 4 * det * det))) / 2);   // a cell's size on the plate, and its longer way when the layer is stretched
+    const fine = gp >= 14, look = fine ? Math.min(Math.ceil(gp / 4), Math.ceil(gL)) : 0, eX = uX / look, eY = uY / look, fX = vX / look, fY = vY / look;
+    const holds = c => {
+      if (there(rx[c], ry[c])) return true;
+      if (look) { const u = c % nx, i = i0 + u, j = j0 + (c - u) / nx, X = ox + i * uX + j * vX, Y = oy + i * uY + j * vY; for (let v = 0; v < look; v++) for (let w = 0; w < look; w++) if (there(X + (w + 0.5) * eX + (v + 0.5) * fX, Y + (w + 0.5) * eY + (v + 0.5) * fY)) return true; }
+      return false;
+    };
+    const has = genScratch('dust_k', Uint8Array, N);   // the cells that hold some of the layer
+    { const B = 1024, h = genScratch('dust_h', Float64Array, B + 1).fill(0, 0, B + 1); let k = 0;
+      for (let c = 0; c < N; c++) if ((has[c] = holds(c) ? 1 : 0)) { h[Math.min(B - 1, rn[c] * B | 0) + 1]++; k++; }
+      for (let q = 0; q < B; q++) h[q + 1] += h[q];
+      if (k) for (let c = 0; c < N; c++) { const q = Math.min(B - 1, rn[c] * B | 0); rn[c] = (h[q] + (h[q + 1] - h[q]) * Math.min(1, rn[c] * B - q)) / k; } }
+    if (swAt) {   // the front: 72 % of when a cell goes is where it stands, read at the middle of what the cell holds of the layer, so pieces as big as the layer go one by one too
+      const mid = (a, b, lo, hi) => (Math.max(a, lo) + Math.min(b, hi)) / 2; let lo = 1, hi = 0;
+      const lX = Math.min(0, uX) + Math.min(0, vX), hX = Math.max(0, uX) + Math.max(0, vX), lY = Math.min(0, uY) + Math.min(0, vY), hY = Math.max(0, uY) + Math.max(0, vY);   // the box round a cell, from its first corner
+      for (let v = 0, c = 0; v < ny; v++) for (let u = 0; u < nx; u++, c++) {
+        const i = i0 + u, j = j0 + v, X = ox + i * uX + j * vX, Y = oy + i * uY + j * vY; rn[c] = (swAt(mid(X + lX, X + hX, swB.x, swB.x + swB.w), mid(Y + lY, Y + hY, swB.y, swB.y + swB.h)) * 0.72 + rn[c] * 0.28 + hsh(i, j, 2) * 0.11) / 1.11;
+        if (has[c]) { if (rn[c] < lo) lo = rn[c]; if (rn[c] > hi) hi = rn[c]; }
+      }
+      if (hi > lo) for (let c = 0; c < N; c++) { const n = (rn[c] - lo) / (hi - lo); rn[c] = n < 0 ? 0 : (n > 1 ? 1 : n); }   // the first of the layer's own goes at 0 and the last at 1, so both ends of Progress are live
+    }
+
+    /* ---------- the holes: every cell the front has passed, cut out of the layer to its own shape, half a pixel of coverage at its sides ---------- */
+    const RIM = 0.045, at = new Int32Array(9), mX2 = 2 * mXY;   // RIM: how long before it lets go a cell glows (Embers)
+    // a stretch of row y, x0 up to x1, all of it in the square of cell (bi + 1, bj + 1)
+    const cut = (y, x0, x1, m, mg, hot) => {   // m cells in `at`, the first mg of them still there; mg 0: all gone
+      if (!mg) { for (let x = x0, q = (y * W + x0) * 4 + 3; x < x1; x++, q += 4) d[q] = 0; return; }
+      for (let x = x0, q = (y * W + x0) * 4; x < x1; x++, q += 4) {
+        if (d[q + 3] === 0) continue;
+        let b = 0, bd = Infinity, o = 0, od = Infinity;   // the nearest cell still there, the nearest gone one
+        for (let k = 0; k < m; k++) { const c = at[k], dx = x + 0.5 - rx[c], dy = y + 0.5 - ry[c], e = dx * dx * mXX + dx * dy * mX2 + dy * dy * mYY; if (k < mg) { if (e < bd) { bd = e; b = c; } } else if (e < od) { od = e; o = c; } }
+        let cov = 1;
+        if (m > mg) { const x2 = rx[o] - rx[b], y2 = ry[o] - ry[b], ax = x2 * mXX + y2 * mXY, ay = x2 * mXY + y2 * mYY; cov = 0.5 + (od - bd) / (2 * Math.sqrt(ax * ax + ay * ay)); if (cov <= 0) { d[q + 3] = 0; continue; } }   // how far this pixel is past the side the two share
+        if (hot && rn[b] - front < RIM) {               // Embers: a cell about to go is hot
+          const h = 1 - (rn[b] - front) / RIM, k = glow * h * h, w = k * k * 0.45;
+          for (let z = 0; z < 3; z++) { const e = em[z] + (255 - em[z]) * w; d[q + z] += (e - d[q + z]) * k; }
+        }
+        if (cov < 1) d[q + 3] *= cov;
+      }
+    };
+    let m = 0, mg = 0, hot = false;
+    const near = (bi, bj) => {   // the nine cells whose points can be nearest in that square: the ones still there first in the list, the gone ones after. False: the front is nowhere near
+      m = 0; hot = false;
+      for (let v = 0; v < 3; v++) for (let u = 0; u < 3; u++) { const c = (bj + v) * nx + bi + u; if (rn[c] >= front) { at[m++] = c; if (glow > 0 && rn[c] - front < RIM) hot = true; } }
+      mg = m; if (mg === 9 && !hot) return false;
+      if (mg && mg < 9) for (let v = 0; v < 3; v++) for (let u = 0; u < 3; u++) { const c = (bj + v) * nx + bi + u; if (rn[c] < front) at[m++] = c; }
+      return true;
+    };
+    if (flat) for (let bj = 0; bj < ny - 2; bj++) {
+      const y0 = Math.max(box.y, Math.ceil(oy + (j0 + bj + 1) * vY - 0.5)), y1 = Math.min(bB, Math.ceil(oy + (j0 + bj + 2) * vY - 0.5)); if (y0 >= y1) continue;
+      for (let bi = 0; bi < nx - 2; bi++) {
+        const x0 = Math.max(box.x, Math.ceil(ox + (i0 + bi + 1) * uX - 0.5)), x1 = Math.min(bR, Math.ceil(ox + (i0 + bi + 2) * uX - 0.5)); if (x0 >= x1) continue;
+        if (near(bi, bj)) for (let y = y0; y < y1; y++) cut(y, x0, x1, m, mg, hot);
+      }
+    } else {
+      const du = vY / det, dv = -uY / det;   // what one pixel to the right is, in cells along the layer's right and down
+      for (let y = box.y; y < bB; y++) {
+        const p0 = ((0.5 - ox) * vY - (y + 0.5 - oy) * vX) / det, q0 = ((y + 0.5 - oy) * uX - (0.5 - ox) * uY) / det;
+        for (let x = box.x, li = NaN, lj = NaN, is = false; x < bR;) {
+          const p = p0 + x * du, q = q0 + x * dv, i = Math.floor(p), j = Math.floor(q);
+          if (i !== li || j !== lj) { is = near(i - i0 - 1, j - j0 - 1); li = i; lj = j; }
+          const e = Math.min(du > 0 ? (i + 1 - p) / du : du < 0 ? (i - p) / du : W, dv > 0 ? (j + 1 - q) / dv : dv < 0 ? (j - q) / dv : W), x1 = Math.min(bR, x + Math.max(1, Math.ceil(e - 1e-9)));   // where this row leaves the square
+          if (is) cut(y, x, x1, m, mg, hot);
+          x = x1;
+        }
+      }
+    }
+
+    /* ---------- the pieces, laid over what is left ---------- */
+    const over = (q, r, gg, b, a) => {   // one pixel of a piece, a its strength (0 to 1), over what is there
+      const ad = d[q + 3] / 255 * (1 - a), ao = a + ad; if (ao <= 0.002) return;
+      d[q] = (r * a + d[q] * ad) / ao; d[q + 1] = (gg * a + d[q + 1] * ad) / ao; d[q + 2] = (b * a + d[q + 2] * ad) / ao; d[q + 3] = ao * 255;
+    };
+    const dot = (x, y, r, cr, cg, cb, a) => {   // a round speck, r of the plate's pixels
+      if (r < 0.62) {   // smaller than a pixel: shared between the four it lies on
+        a *= Math.min(1, Math.PI * r * r);
+        const fx = x - 0.5, fy = y - 0.5, ix = Math.floor(fx), iy = Math.floor(fy), u = fx - ix, v = fy - iy;
+        for (let k = 0; k < 4; k++) { const X = ix + (k & 1), Y = iy + (k >> 1); if (X >= 0 && Y >= 0 && X < W && Y < H) over((Y * W + X) * 4, cr, cg, cb, a * (k & 1 ? u : 1 - u) * (k >> 1 ? v : 1 - v)); }
+        return;
+      }
+      const X0 = Math.max(0, Math.floor(x - r - 0.5)), X1 = Math.min(W - 1, Math.floor(x + r + 0.5)), Y0 = Math.max(0, Math.floor(y - r - 0.5)), Y1 = Math.min(H - 1, Math.floor(y + r + 0.5));
+      for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) { const dx = X + 0.5 - x, dy = Y + 0.5 - y, e = r + 0.5 - Math.sqrt(dx * dx + dy * dy); if (e > 0) over((Y * W + X) * 4, cr, cg, cb, e < 1 ? a * e : a); }
+    };
+    const spread = sc * Math.PI, LF = 120 + dist * 0.45, sx8 = new Float64Array(8), sy8 = new Float64Array(8), sd8 = new Float64Array(8);
+    for (let row = 0, c = 0; row < ny; row++) for (let col = 0; col < nx; col++, c++) {
+      const a = (front - rn[c]) / life; if (a <= 0 || a >= 1) continue;   // a: how far through its flight, 0 just off, 1 gone
+      const i = i0 + col, j = j0 + row;
+      const cx = rx[c], cy = ry[c], inn = cx >= 0 && cy >= 0 && cx < W && cy < H, si = inn ? ((cy | 0) * W + (cx | 0)) * 4 : 0, a0 = inn ? src[si + 3] / 255 : 0;
+      if (a0 === 0 && !fine) continue;
+      const X = (cx - ox) / s, Y = (cy - oy) / s, h1 = hsh(i, j, 3), h2 = hsh(i, j, 4), h3 = hsh(i, j, 5), h4 = hsh(i, j, 6), h5 = hsh(i, j, 7);
+      const u = a * (0.4 + 0.6 * a), th = ang + (h2 * 2 - 1) * spread, ct = Math.cos(th), st = Math.sin(th), go = dist * u * (0.3 + 1.05 * h1);
+      const fx = X + ct * go * 0.6, fy = Y + st * go * 0.6, tu = dist * u * 0.55;
+      const wx = (vn(fx, fy, LF, 20) - 0.5) * 2 + (vn(fx, fy, LF * 0.36, 21) - 0.5) * 0.8, wy = (vn(fx, fy, LF, 22) - 0.5) * 2 + (vn(fx, fy, LF * 0.36, 23) - 0.5) * 0.8;
+      const x = ox + (X + ct * go + wx * tu) * s, y = oy + (Y + st * go + wy * tu) * s;
+      const k = Math.pow(1 - a, 0.35 + 1.9 * h4 * h4), al = Math.min(1, Math.pow(1 - a, 0.8) * 1.35);
+      const b1 = 1 - a, heat = glow > 0 ? glow * b1 * b1 * b1 * b1 : 0, hw = heat * heat * 0.45, e0 = em[0] + (255 - em[0]) * hw, e1 = em[1] + (255 - em[1]) * hw, e2 = em[2] + (255 - em[2]) * hw;   // Embers: hot as it leaves, soon its own colour again
+      const r0 = src[si] + (e0 - src[si]) * heat, g0 = src[si + 1] + (e1 - src[si + 1]) * heat, b0 = src[si + 2] + (e2 - src[si + 2]) * heat;
+      if (gS * k < 2.6) {   // too small for its shape: a round speck of its colour. A big piece's is all it holds, not its middle's, which can lie off the layer: on a small preview pieces of a thin line went out like lamps
+        if (!fine) dot(x, y, 0.564 * gS * k, r0, g0, b0, al * a0);
+        else if (has[c]) {
+          const X1 = ox + i * uX + j * vX, Y1 = oy + i * uY + j * vY; let mr = 0, mg1 = 0, mb = 0, ms = 0;
+          for (let v = 0; v < look; v++) for (let w = 0; w < look; w++) { const px = X1 + (w + 0.5) * eX + (v + 0.5) * fX, py = Y1 + (w + 0.5) * eY + (v + 0.5) * fY; if (px < 0 || py < 0 || px >= W || py >= H) continue; const q = ((py | 0) * W + (px | 0)) * 4, w3 = src[q + 3]; mr += src[q] * w3; mg1 += src[q + 1] * w3; mb += src[q + 2] * w3; ms += w3; }
+          if (ms > 0) { mr /= ms; mg1 /= ms; mb /= ms; dot(x, y, 0.564 * gS * k, mr + (e0 - mr) * heat, mg1 + (e1 - mg1) * heat, mb + (e2 - mb) * heat, al * ms / 255 / (look * look)); }
+          else dot(x, y, 0.564 * gS * k, r0, g0, b0, al * a0 / look);   // a hair between two of the places looked at, found by the cell's own point: about one row of them
+        }
+      }
+      else {
+        /* the piece: its cell's own shape, turned and shrunk (each side is half way to one of its eight neighbours: how far inside that
+           side a pixel is, is the side's distance less the pixel's along the side's direction), with its own bit of the picture on it */
+        const ph = (h3 * 2 - 1) * 2.4 * a, cp = Math.cos(ph), sp = Math.sin(ph); let m = 0;
+        for (let v = -1; v < 2; v++) for (let w = -1; w < 2; w++) {
+          if (!v && !w) continue; const ii = col + w, jj = row + v, inside = ii >= 0 && jj >= 0 && ii < nx && jj < ny, q = jj * nx + ii;
+          const x2 = inside ? rx[q] - cx : w * uX + v * vX, y2 = inside ? ry[q] - cy : w * uY + v * vY, dx = x2 * mXX + y2 * mXY, dy = x2 * mXY + y2 * mYY, L = Math.sqrt(dx * dx + dy * dy), ux = dx / L, uy = dy / L;
+          sx8[m] = ux * cp - uy * sp; sy8[m] = ux * sp + uy * cp; sd8[m] = (flat ? L : (x2 * dx + y2 * dy) / L) / 2 * k; m++;
+        }
+        const lit = 1 + 0.16 * Math.sqrt(a) * Math.sin(ph * 1.7 + h5 * 6.283), R = gL * 1.1 * k + 1;   // it catches the light as it turns
+        const Y0 = Math.max(0, Math.floor(y - R)), Y1 = Math.min(H - 1, Math.ceil(y + R));
+        for (let Yy = Y0; Yy <= Y1; Yy++) {
+          const dy = Yy + 0.5 - y; let lo = -R, hi = R;   // this row's stretch of the piece, and no more of the row
+          for (let z = 0; z < 8; z++) { const r = sd8[z] + 0.5 - dy * sy8[z], n = sx8[z]; if (n > 1e-6) { const e = r / n; if (e < hi) hi = e; } else if (n < -1e-6) { const e = r / n; if (e > lo) lo = e; } else if (r < 0) { hi = lo - 1; break; } }
+          const X0 = Math.max(0, Math.ceil(x + lo - 0.5)), X1 = Math.min(W - 1, Math.floor(x + hi - 0.5));
+          for (let Xx = X0; Xx <= X1; Xx++) {
+            const dx = Xx + 0.5 - x; let t = 1; for (let z = 0; z < 8; z++) { const e = sd8[z] + 0.5 - dx * sx8[z] - dy * sy8[z]; if (e < t) t = e; }
+            if (t <= 0) continue;
+            const px = cx + (dx * cp + dy * sp) / k, py = cy + (dy * cp - dx * sp) / k; let r, gg, b, aa;
+            if (fine) {
+              const ux = px - 0.5, uy = py - 0.5, ix = Math.floor(ux), iy = Math.floor(uy), fu = ux - ix, fv = uy - iy; let sr = 0, sg = 0, sb = 0, sa = 0;
+              for (let z = 0; z < 4; z++) { const xx = ix + (z & 1), yy = iy + (z >> 1); if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue; const q = (yy * W + xx) * 4, w = (z & 1 ? fu : 1 - fu) * (z >> 1 ? fv : 1 - fv) * src[q + 3]; sr += src[q] * w; sg += src[q + 1] * w; sb += src[q + 2] * w; sa += w; }
+              if (sa <= 0) continue; r = sr / sa; gg = sg / sa; b = sb / sa; aa = sa / 255;
+            } else {
+              if (px < 0 || py < 0 || px >= W || py >= H) continue;
+              const q = ((py | 0) * W + (px | 0)) * 4; if (src[q + 3] === 0) continue; r = src[q]; gg = src[q + 1]; b = src[q + 2]; aa = src[q + 3] / 255;
+            }
+            if (heat > 0) { r += (e0 - r) * heat; gg += (e1 - gg) * heat; b += (e2 - b) * heat; }
+            over((Yy * W + Xx) * 4, r * lit, gg * lit, b * lit, al * aa * t);
+          }
+        }
+      }
+      // the specks that break off with it: smaller, further, more at the mercy of the air (a piece under 4 px is one itself)
+      if (a0 > 0 && gp >= 4) for (let z = 0; z < 2; z++) {
+        const q1 = hsh(i, j, 30 + z * 4), q2 = hsh(i, j, 31 + z * 4), q3 = hsh(i, j, 32 + z * 4), q4 = hsh(i, j, 33 + z * 4), uu = a * (0.55 + 0.45 * a) * dist;
+        const t2 = ang + (q2 * 2 - 1) * (spread + 0.16), gz = uu * (0.55 + 1.25 * q1), tz = uu * 0.62;
+        dot(ox + (X + (q3 - 0.5) * gp * grow + Math.cos(t2) * gz + wx * tz) * s, oy + (Y + (q4 - 0.5) * gp * grow + Math.sin(t2) * gz + wy * tz) * s,
+          (0.55 + 0.95 * q4) * Math.min(2.6, Math.max(0.75, gp * 0.12)) * s * (1 - a * 0.55), r0, g0, b0, a0 * Math.pow(1 - a, 0.9) * 0.9);
+      }
+    }
+  }
 
   /* ═══ #966 opts8 (hunt/966-opts8): helpers behind the eighth round — Bump Map's Light colour and Shine, Mosaic's Gap shows, Edge
    * Halo's Blend and Rim on, Squircle Corners' Corners and Corner shape. (Colour Wash's Centre X / Y, Scatter Array's Copies sit and
@@ -14694,6 +15377,188 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
      fan turns through every colour once as it goes round, and the parallel panel once across. */
   function slHue966(i, n) { return 'hsl(' + ((i / (n > 0 ? n : 1)) * 360).toFixed(2) + ',100%,55%)'; }
   FM._slHue966 = slHue966;   // suite seam (#966 opts9)
+  /* SPEED LINES, LOOK STROKES (#1246 clause 6; a NEW Speed Lines — Lines, the old triangles, is what a saved one draws).
+     Each stroke is a wedge whose width AT THE FRAME EDGE is 0.4-2.5 % of the short side at Weight 12 (mostly thin: a squared
+     draw), narrowing to a point; past the edge it carries on widening, far enough that its wide end is never seen. It is drawn
+     in a unit space (x 0 at the frame edge, x 1 at the point, y in pixels across) so ONE gradient serves every stroke: solid to
+     70 % of the visible length, then an eased fade (1 - smoothstep) to nothing at the point. That ease IS the light blur along
+     the stroke: an along-the-stroke blur of a straight wedge moves its sides by a fraction of a pixel and its wide end is off the
+     frame, so all it can change is how the point dissolves; nothing ever softens across a stroke. The inner ends are staggered
+     6-36 % (with Scatter) past the clear oval — the frame's own shape, Clear zone sizing it so it crosses the diagonal where Lines'
+     circle does, Clear zone shape stretching it as it stretches Lines' oval — and Length decides how far in each one drives, so
+     the clear edge is ragged and nothing has to punch it. Spacing is a run of random gaps — mostly small, about one in twelve
+     wide, Scatter making it clumpier, never even spokes. Parallel is the same from both ends of the strokes, with a clear band
+     across them through the focus. BOIL: the redraw number is floor(Boil x the layer's own clock) and it salts every hash, so
+     preview, export and a scrub agree. Between redraws the finished plate is kept (slPlate1246: every number the drawing is made
+     from), so a held frame is the two blits Lines also ends with and nothing else. At Boil 0 there is one drawing and Spin turns it;
+     above 0 each drawing is new lines, so Spin has nothing to turn and does nothing (its row greys out). */
+  const SL_FADE1246 = [0, 1, 0.7, 1, 0.775, 0.844, 0.85, 0.5, 0.925, 0.156, 1, 0];   // stop, alpha pairs (1 - smoothstep from 0.7 to 1)
+  /* KEPT FOR A FEW AT ONCE (the review of 23 Dec): with one plate for them all, two Speed Lines on screen threw each other's drawing away on every frame. A plate is whose layer drew on it (`own`),
+     when (`at`), from which numbers (`kv`); emptied with the other scratch (FM.releaseScratch). */
+  const _slPool = [], SL_KEEP = 3, _slWant = new Float64Array(20);   // _slWant: every number the drawing asked for is made from
+  let _slUse = 0, _slCum = null, _slRainG = null, _slSalt = 0, _slExitX = false, _slEnter = 0;
+  function slH1246(n) { n = (n + _slSalt) | 0; n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); n = n ^ (n >>> 15); return (n >>> 0) / 4294967296; }
+  function slRate1246(k) { return k > 0 ? (k < 30 ? k : 30) : 0; }   // Boil 0 (and NaN): one drawing, held
+  function slPlate1246(own, t) {   // the plate that holds the drawing of _slWant (`held`), or one to make it on
+    let mine = null, top = -1, old = null;
+    for (const s of _slPool) {
+      let n = 0; for (let i = 0; i < 20; i++) if (s.kv[i] === _slWant[i]) n++;   // NaN never matches: it redraws, never reuses
+      if (s.held && n === 20) { s.at = t; s.use = ++_slUse; return s; }
+      if (s.own === own && s.at !== t && n > top) { top = n; mine = s; }   // the layer's own older drawing, the likest first; one it made for this very moment is another Speed Lines' of it
+      if (!old || s.use < old.use) old = s;
+    }
+    let s = mine || (_slPool.length < SL_KEEP ? null : old);
+    if (!s) _slPool.push(s = { C: document.createElement('canvas'), kv: new Float64Array(20) });
+    s.held = false; s.own = own; s.at = t; s.use = ++_slUse; s.kv.set(_slWant);
+    return s;
+  }
+  function slFade1246(B2, pre) {   // pre is 'rgba(r,g,b,' or 'hsla(h,100%,55%,'
+    const g = B2.createLinearGradient(0, 0, 1, 0);
+    for (let k = 0; k < SL_FADE1246.length; k += 2) g.addColorStop(SL_FADE1246[k], pre + SL_FADE1246[k + 1] + ')');
+    return g;
+  }
+  // How far along (dx,dy) from (ox,oy) the line leaves the W x H frame (-1: it never crosses it). Leaves which edge it leaves by
+  // in _slExitX (a side, x = 0 or W) and where the line comes INTO the frame in _slEnter (at or below 0 when (ox,oy) is inside).
+  function slExit1246(ox, oy, dx, dy, W, H) {
+    let t0 = -Infinity, x1 = Infinity, y1 = Infinity, a, b, q;
+    if (dx > 1e-9 || dx < -1e-9) { a = -ox / dx; b = (W - ox) / dx; if (a > b) { q = a; a = b; b = q; } if (a > t0) t0 = a; x1 = b; }
+    else if (ox < 0 || ox > W) return -1;
+    if (dy > 1e-9 || dy < -1e-9) { a = -oy / dy; b = (H - oy) / dy; if (a > b) { q = a; a = b; b = q; } if (a > t0) t0 = a; y1 = b; }
+    else if (oy < 0 || oy > H) return -1;
+    _slExitX = x1 < y1; _slEnter = t0;
+    const t1 = x1 < y1 ? x1 : y1;
+    return t1 >= t0 ? t1 : -1;
+  }
+  /* HOW FAR SPIN HAS TURNED THE STROKES by t1, in degrees, when Boil is keyframed: its own value at every moment Boil stood at 0, added up. Boil is asked 60 times a second up to its last key, and each change from
+     drawing to resting or back is found between two asks. FM.integrateProp cuts at the keys alone, and an ease that overshoots takes Boil through 0 and up again between two of them: there the turn jumped by up
+     to 79 degrees from one frame to the next. */
+  function slTurn1246(p, t0, t1) {
+    const rests = u => !(slRate1246(fparam(p, 'boil', 0, u)) > 0), spins = u => fparam(p, 'spin', 0, u), kf = p.boil.kf, over = p.boil.loopMode && p.boil.loopMode !== 'none';
+    const end = over || !kf.length ? t1 : Math.min(t1, kf[kf.length - 1].t); let sum = 0, from = t0, was = rests(t0);
+    for (let i = 1, a = t0; a < end && i <= 20000; i++) {
+      const b = Math.min(end, t0 + i / 60);
+      if (rests(b) !== was) {
+        let lo = a, hi = b; for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (rests(m) === was) lo = m; else hi = m; }
+        if (was) sum += FM.integrateProp([p.spin], from, lo, spins); from = hi; was = !was;
+      }
+      a = b;
+    }
+    return was ? sum + FM.integrateProp([p.spin], from, t1, spins) : sum;
+  }
+  function slStrokes1246(A, B, W, H, p, t, lt, count, maxR, innerR, jit, cx, cy, add, rgb, slOp, slRain, parallel, zsx, zsy, spin, ps, own) {   // ps: the plate's scale; own: whose drawing it is, the layer's id
+    // the redraw number, on the layer's own clock, 30 a second at most; a keyframed Boil is integrated exactly as Lines integrates
+    // it (the kernel's slFr), so easing it slows the redraws rather than jumping back through old ones
+    const rate = slRate1246(fparam(p, 'boil', 0, t));   // redraws a second at this moment
+    let fr = FM.isAnimated(p.boil)
+      ? FM.integrateCount(p.boil, t - lt, t, (u) => slRate1246(FM.evalProp(p.boil, u)))
+      : Math.floor(lt * rate + 1e-6);   // +1e-6: a frame AT k/12 s is redraw k, never k - 1
+    if (!isFinite(fr)) fr = 0;
+    // Spin turns a drawing that is held (Boil 0, or a keyframed Boil come down to 0), exactly as it turns Lines; while Boil draws new
+    // lines there is nothing to turn. So it turns by the seconds Boil has stood at 0, not by the clip's own: on those a Boil coming down to 0 jumped to the whole turn at once. And by the Spin of each of those
+    // moments, not this one's: one keyframed down from 180 to 0 turned back as it slowed, and stood at 0 degrees at the end
+    let turn = 0;
+    if (FM.isAnimated(p.boil)) turn = spin || FM.isAnimated(p.spin) ? slTurn1246(p, t - lt, t) * Math.PI / 180 : 0;
+    else if (!(rate > 0)) turn = FM.isAnimated(p.spin) ? FM.integrateProp([p.spin], t - lt, t, (u) => fparam(p, 'spin', 0, u)) * Math.PI / 180 : spin * lt;
+    if (!isFinite(turn)) turn = 0;
+    let lenPc = +fparam(p, 'length', 55, t); if (!isFinite(lenPc)) lenPc = 55;
+    let wPx = +fparam(p, 'width', 12, t); if (!isFinite(wPx)) wPx = 12;
+    let angD = parallel ? +fparam(p, 'angle', 0, t) : 0; if (!isFinite(angD)) angD = 0;
+    const reach = (lenPc < 5 ? 5 : (lenPc > 100 ? 100 : lenPc)) / 55;   // Length 55 (its default): about half the strokes reach the clear edge
+    const wk = (wPx < 1 ? 1 : (wPx > 60 ? 60 : wPx)) / 12;               // Weight 12 (its default): the 0.4-2.5 % of the ask
+    const n = count > 0 ? (count < 1000 ? count : 1000) : 0;             // NaN draws nothing, as it does in Lines
+    // a junk colour must not reach addColorStop (it throws there; other kernels guard hexToRGB with `|| [..]`): the default ink
+    const cr = rgb ? rgb[0] | 0 : 13, cg = rgb ? rgb[1] | 0 : 13, cb = rgb ? rgb[2] | 0 : 18;
+    const K = _slWant;
+    K[0] = W; K[1] = H; K[2] = n; K[3] = innerR; K[4] = reach; K[5] = wk; K[6] = jit; K[7] = angD; K[8] = cx; K[9] = cy; K[10] = zsx; K[11] = zsy;
+    K[12] = cr; K[13] = cg; K[14] = cb; K[15] = slRain ? 1 : 0; K[16] = parallel ? 1 : 0; K[17] = fr; K[18] = turn; K[19] = ps > 0 ? ps : 1;   // the plate's scale: which strokes are too short to draw is asked in the project's pixels
+    const kept = slPlate1246(own, t), ink = kept.C;
+    if (ink.width !== W || ink.height !== H) { ink.width = W; ink.height = H; kept.held = false; }
+    if (!kept.held) {   // `held` only once this drawing is finished: a throw half-way leaves the plate marked for drawing again
+      _slSalt = (Math.imul(fr + 1, 0x9E3779B1) ^ 0x4DE1246) | 0;   // this redraw's stream; never the Lines one
+      const B2 = ink.getContext('2d');
+      B2.setTransform(1, 0, 0, 1, 0, 0);
+      B2.globalAlpha = 1; B2.globalCompositeOperation = 'source-over'; B2.filter = 'none';
+      B2.clearRect(0, 0, W, H);
+      if (n > 0) {
+        const minS = W < H ? W : H, D = 2 * maxR;   // maxR is half the diagonal, as the kernel has it
+        // CLUMPED SPACING: a run of random gaps, most small (a squared draw), about one in twelve wide; Scatter sets how clumped,
+        // with a floor, so Scatter 0 is still uneven. _slCum[i] is the run so far; the whole run is one turn, or once across.
+        if (!_slCum || _slCum.length < n) _slCum = new Float64Array(n > 200 ? n : 200);
+        const clump = 0.35 + 0.65 * jit;
+        let sum = 0;
+        for (let i = 0; i < n; i++) {
+          const g1 = slH1246(i * 7 + 1), g2 = slH1246(i * 7 + 2);
+          let g = 0.05 + (1 - clump) + 1.6 * clump * g1 * g1;
+          if (g2 < 0.08) g += clump * (2 + 3 * g1);
+          _slCum[i] = sum; sum += g;
+        }
+        const ph = slH1246(0) * sum;   // where the run starts, a new place every redraw (index 0: i * 7 + 1..6 never makes it)
+        let ux = 0, uy = 0, vx = 0, vy = 0, v0 = 0, vs = 0, bandH = 0, ex = 0, ey = 0;
+        if (parallel) {
+          const th = angD * Math.PI / 180 + turn;
+          ux = Math.cos(th); uy = Math.sin(th); vx = -uy; vy = ux;
+          let u0 = Infinity, u1 = -Infinity, v1 = -Infinity; v0 = Infinity;
+          for (let k = 0; k < 4; k++) {   // the frame's corners, seen from the focus
+            const qx = (k & 1) ? W - cx : -cx, qy = (k & 2) ? H - cy : -cy, u = qx * ux + qy * uy, v = qx * vx + qy * vy;
+            if (u < u0) u0 = u; if (u > u1) u1 = u; if (v < v0) v0 = v; if (v > v1) v1 = v;
+          }
+          vs = (v1 - v0) / sum;
+          bandH = innerR / maxR * (u1 - u0) * 0.5 * zsx;   // the clear band's half width: Clear zone's share of the half extent along the strokes
+        } else {
+          ex = innerR * W / D * zsx; ey = innerR * H / D * zsy;   // the clear oval's half axes
+        }
+        const stag = 0.06 + 0.3 * jit, aS = Math.PI * 2 / sum, few = 2 * (ps > 0 ? ps : 1);
+        if (slRain) {
+          // Rainbow: one fade per 5 degrees of hue, made once for the page (slHue966's own saturation and lightness)
+          if (!_slRainG) { _slRainG = []; for (let j = 0; j < 72; j++) _slRainG.push(slFade1246(B2, 'hsla(' + (j * 5) + ',100%,55%,')); }
+        } else {
+          B2.fillStyle = slFade1246(B2, 'rgba(' + cr + ',' + cg + ',' + cb + ',');
+        }
+        for (let i = 0; i < n; i++) {
+          const h2 = slH1246(i * 7 + 3), h3 = slH1246(i * 7 + 4), h4 = slH1246(i * 7 + 5);
+          let ox = cx, oy = cy, dx, dy, zr, hue = 0, q = _slCum[i] + ph;
+          if (parallel) {
+            if (q >= sum) q -= sum;
+            const v = v0 + q * vs, s = slH1246(i * 7 + 6) < 0.5 ? -1 : 1;   // s: which end of the frame it drives in from
+            ox = cx + vx * v; oy = cy + vy * v; dx = ux * s; dy = uy * s; zr = bandH;
+            hue = q / sum;                                                    // Rainbow across the panel, as Lines runs it
+          } else {
+            const a = q * aS + turn;
+            dx = Math.cos(a); dy = Math.sin(a);
+            zr = (ex > 0 && ey > 0) ? 1 / Math.hypot(dx / ex, dy / ey) : 0;   // the clear oval's edge on this ray
+            hue = a / (Math.PI * 2); hue -= Math.floor(hue);                  // Rainbow round the fan by direction, as Lines' wheel sits
+          }
+          const rEdge = slExit1246(ox, oy, dx, dy, W, H);
+          if (!(rEdge > 0)) continue;                         // this line never crosses the frame on this side
+          let zin = zr * (1 + stag * h3);                     // the staggered inner end
+          if (_slEnter > zin) zin = _slEnter;                 // Parallel near a corner: the point lands on the frame, never cut off
+          const f = reach * (0.7 + 0.6 * h4);                 // how far in this one drives
+          const L = (f < 1 ? f : 1) * (rEdge - zin);          // its visible length, frame edge to point
+          if (!(L >= few)) continue;                          // too short to see (2 project pixels, so the small preview leaves out what the export does), or NaN (setTransform ignores NaN and would reuse the last one)
+          const hw = minS * (0.004 + 0.021 * h2 * h2) * 0.5 * wk;   // half its width at the frame edge
+          // past the edge far enough that the wide end's corners stay off the frame where the stroke meets the edge at a slant
+          const al = _slExitX ? Math.abs(dx) : Math.abs(dy), ac = _slExitX ? Math.abs(dy) : Math.abs(dx);
+          let ext = 2 * hw * (al > 0.05 ? ac / al : 20) + 2 * hw + 1;
+          if (ext > L) ext = L;
+          const e = ext / L, hb = hw * (1 + e);
+          if (slRain) B2.fillStyle = _slRainG[Math.round(hue * 72) % 72];
+          // the unit stroke: x 0 at the frame edge, 1 at the point; y is pixels across (the normal)
+          B2.setTransform(-dx * L, -dy * L, -dy, dx, ox + dx * rEdge, oy + dy * rEdge);
+          B2.beginPath();
+          B2.moveTo(-e, hb); B2.lineTo(-e, -hb); B2.lineTo(1, 0); B2.closePath();
+          B2.fill();
+        }
+        B2.setTransform(1, 0, 0, 1, 0, 0);
+      }
+      kept.held = true;
+    }
+    B.drawImage(A, 0, 0);                            // the picture...
+    B.save();
+    if (add) B.globalCompositeOperation = 'lighter';
+    if (slOp !== 100) B.globalAlpha = slOp / 100;    // Ink opacity, as Lines
+    B.drawImage(ink, 0, 0);                          // ...then the ink over it
+    B.restore();
+  }
   /* GLITTER'S STAR COLOUR FROM THE PICTURE: the kernel's `col`, in the colour of the pixel the star sits on. */
   function glitterCol966(r, g, b) { return a => 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; }
   /* TRAIL'S COPY TINT: the copy's own plate on a scratch plate of the same size, the Tint colour laid over what it covers at `a`
@@ -15532,7 +16397,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       function plate(skip) {
         baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
         actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-        const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => skip.indexOf(e) < 0), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+        const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => skip.indexOf(e) < 0), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
         drawLayer(actx, tmp, t, scene);
       }
       const cx = W / 2, cy = H / 2, maxR = Math.hypot(cx, cy), pr = fx.params || {};
@@ -15610,7 +16475,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       if (mapFn.needsBounds) {
         try { wbbSrc = actx.getImageData(0, 0, W, H).data; wbb = alphaBBoxExact(wbbSrc, W, H); } catch (e) { wbbSrc = null; wbb = null; }
       }
-      const pre = mapFn.prep ? mapFn.prep(W, H, cx, cy, maxR, pr, t, ps, tl, wbb) : null;
+      let pre; const ready = function () { return pre === undefined ? (pre = mapFn.prep ? mapFn.prep(W, H, cx, cy, maxR, pr, t, ps, tl, wbb) : null) : pre; };   // #1425: worked out only by who needs it (Turbulent Displace's grid took 100 ms for a picture the chip then drew)
       /* ═══ THE GPU PATH (the oldest open item, "Editing lags, and gets bad fast") ══════════════════
        * That entry's own conclusion after three months: the cost is this loop, the gap is ~50x, and no
        * further kernel tuning closes it. A kernel that carries a `.glsl` twin runs as a fragment shader
@@ -15630,14 +16495,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
          * A shader still needs those numbers. `glslPrep` is that, and it runs ONLY on this path, so the
          * CPU loop keeps exactly the shape that was measured — the finding above is not quietly undone
          * by the GPU port. */
-        const gpre = mapFn.glslPrep ? mapFn.glslPrep(W, H, cx, cy, maxR, pr, t, ps, tl, wbb) : pre;
+        const gpre = mapFn.glslPrep ? mapFn.glslPrep(W, H, cx, cy, maxR, pr, t, ps, tl, wbb) : ready();
         warped = FM.glWarp.run(wA, W, H, mapFn.glsl, gpre || {}, samp);
       }
       if (!warped) {
         const src = wbbSrc || actx.getImageData(0, 0, W, H).data;
         const bctx = wB.getContext('2d'), outImg = bctx.createImageData(W, H), o = outImg.data;
         // both 0: the loop that was here, verbatim; a null sample (Tile Grid's Gap, #482 14.5) is transparent on every path
-        warpResample(src, o, W, H, mapFn, cx, cy, maxR, pr, t, ps, pre, samp.edges, samp.smooth);
+        warpResample(src, o, W, H, mapFn, cx, cy, maxR, pr, t, ps, ready(), samp.edges, samp.smooth);
         bctx.putImageData(outImg, 0, 0);
         warped = wB;
       }
@@ -15837,7 +16702,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const tmp = Object.assign({}, layer, {
         blendMode: 'normal',
         effects: (layer.effects || []).filter(e => !(e && e.enabled !== false && keep.has(e.type) && FM.CSS_FX[e.type] && !blurPlate(e))),   // a plate blur (#482 15.7) was never in the chain
-        behaviors: sansOpacityBehaviors(layer),
+        behaviors: sansOpacityBehaviors(layer), __trA: null,
         transform: Object.assign({}, layer.transform, { opacity: 1 }),
       });
       drawLayer(actx, tmp, t, scene);
@@ -16169,6 +17034,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   }
   function sqRoom(avail, half) { return half > 1e-6 ? avail / half : Infinity; }
 
+  const SQ_GLSL = [
+    'vec2 q = xy - vec2(u_mx, u_my);',
+    'if (q.x < 0.0 || q.y < 0.0 || q.x >= u_w || q.y >= u_h) return vec2(-9.0);',
+    'vec2 c = fmField(vec2(q.x, 0.0)).xy, l = fmField(vec2(q.y, 1.0)).xy;',
+    'vec2 s = vec2(u_cx + c.x * l.y + u_mx, u_cy + l.x * c.y + u_my) - vec2(0.5);',
+    'if (s.x < 0.0 || s.y < 0.0 || s.x > res.x - 1.0 || s.y > res.y - 1.0) return vec2(-9.0);',
+    'return s;'
+  ].join('\n');
   function drawSquish(ctx, layer, t, scene, fx) {
     const opacity = (FM.layerOpacity ? FM.layerOpacity(layer, t) : clamp01(FM.evalProp(layer.transform.opacity, t)));
     if (opacity <= 0) return;
@@ -16335,7 +17208,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
         ectx.setTransform(1, 0, 0, 1, 0, 0); ectx.clearRect(0, 0, EW, EH);
         baseT(ectx);
         ectx.globalAlpha = 1; ectx.globalCompositeOperation = 'source-over'; ectx.filter = 'none';
-        const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+        const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
         drawLayer(ectx, tmp, t, scene);
         src = ectx.getImageData(0, 0, EW, EH).data;
         u32 = new Uint32Array(src.buffer, src.byteOffset, EW * EH);
@@ -16487,6 +17360,15 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       while (y0r <= y1r && MY[y0r] < Cy - Ry) y0r++;
       while (y1r >= y0r && MY[y1r] > Cy + Ry) y1r--;
 
+      /* #1425: the loop below, done by the graphics chip: the two tables over the columns and the rows are a small picture of fractions, E is the picture they are read from. */
+      let laid = null;
+      if (FM.glWarp) {
+        const n = Math.max(W, H), T = sqBuf(slot, 'gl', n * 8, Float32Array);
+        for (let i = 0, k = 0; i < W; i++, k += 4) { T[k] = MX[i] - Cx; T[k + 1] = invEyOfX[i]; }
+        for (let i = 0, k = n * 4; i < H; i++, k += 4) { T[k] = MY[i] - Cy; T[k + 1] = invExOfY[i]; }
+        laid = FM.glWarp.run(eCv, EW, EH, SQ_GLSL, { cx: Cx, cy: Cy, mx: mxp, my: myp, w: W, h: H, _field: { w: n, h: 2, data: T, live: true } }, { edges: 1, smooth: 1 });
+      }
+      if (!laid) {
       if (bCv.width !== W || bCv.height !== H) { bCv.width = W; bCv.height = H; }
       const bctx = bCv.getContext('2d'), outImg = bctx.createImageData(W, H), o = outImg.data;
       const EWm1 = EW - 1, EHm1 = EH - 1;
@@ -16518,12 +17400,13 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
         }
       }
       bctx.putImageData(outImg, 0, 0);
+      }
       ctx.save();
       baseT(ctx);
       ctx.globalAlpha = opacity;
       ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
       ctx.filter = 'none';
-      ctx.drawImage(bCv, 0, 0, PW, PH);   // plate -> project units; identical to drawImage(bCv,0,0) at ps 1
+      if (laid) ctx.drawImage(laid, mxp, myp, W, H, 0, 0, PW, PH); else ctx.drawImage(bCv, 0, 0, PW, PH);   // plate -> project units; identical to drawImage(bCv,0,0) at ps 1
       ctx.restore();
     } finally { _sqDepth--; }
   }
@@ -16553,8 +17436,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * Polar Displace 113.5 vs 108.4. The tier drops a rung, sees no gain, undoes it and LATCHES OFF, so
    * the preview ends up soft AND slow. Every export canvas is unstamped, so ps is exactly 1 there and
    * every dimension below is the number it always was. */
-  function dspSlot(W, H, ps) {
-    const d = _dspLvl;
+  function dspSlot(W, H, ps, own) {
+    const d = _dspLvl + (own ? 7 : 0);   // #1425: Polar Displacement's own (the chip reads them): Displacement Map reads its plates back at every picture
     if (!_dspPool[d]) _dspPool[d] = { A: document.createElement('canvas'), B: document.createElement('canvas'), M: document.createElement('canvas'), C: document.createElement('canvas'), q: document.createElement('canvas') };
     const s = _dspPool[d];
     if (s.A.width !== W || s.A.height !== H) { s.A.width = W; s.A.height = H; s.B.width = W; s.B.height = H; s.M.width = W; s.M.height = H; s.C.width = W; s.C.height = H; }
@@ -16609,7 +17492,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const actx = slot.A.getContext('2d');
       baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
       actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
+      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
       // the matte layer, at full opacity and with its own matte effects stripped so two cannot recurse
       const mctx = slot.M.getContext('2d');
       baseT(mctx); mctx.clearRect(OX, OY, PWp, PHp);
@@ -16689,7 +17572,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const actx = slot.A.getContext('2d');
       baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
       actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
+      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
       const mctx = slot.M.getContext('2d');
       baseT(mctx); mctx.clearRect(OX, OY, PWp, PHp);
       mctx.globalAlpha = 1; mctx.globalCompositeOperation = 'source-over'; mctx.filter = 'none';
@@ -16832,7 +17715,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       try {
         const bc = slot.B.getContext('2d'), cc = slot.C.getContext('2d');
         baseT(bc); bc.clearRect(OX, OY, PWp, PHp); bc.globalAlpha = 1; bc.globalCompositeOperation = 'source-over'; bc.filter = 'none';
-        drawLayer(bc, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) }), tt, scene);
+        drawLayer(bc, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }), tt, scene);
         baseT(cc); cc.clearRect(OX, OY, PWp, PHp); cc.globalAlpha = 1; cc.globalCompositeOperation = 'source-over'; cc.filter = 'none';
         drawLayer(cc, Object.assign({}, R, { blendMode: 'normal', effects: (R.effects || []).filter(e => e.type !== 'matchgrade'), transform: Object.assign({}, R.transform, { opacity: 1 }) }), tt, scene);
       } finally { _mgOff--; }
@@ -16884,7 +17767,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const actx = slot.A.getContext('2d');
       baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
       actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
+      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
       const mctx = slot.M.getContext('2d');
       baseT(mctx); mctx.clearRect(OX, OY, PWp, PHp);
       mctx.globalAlpha = 1; mctx.globalCompositeOperation = 'source-over'; mctx.filter = 'none';
@@ -17050,6 +17933,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   FM._displaceResample = displaceResample;   // suite seams (#482 polish 10.5)
   FM._dispFitMap = dispFitMap;
 
+  const POLAR_GLSL = [
+    'vec4 m = fmField(xy);',
+    'if (m.a <= 0.0) return xy;',
+    'vec2 d = xy - vec2(u_cx, u_cy);',
+    'float r = length(d), a = r > 0.0 ? atan(d.y, d.x) : 0.0;',
+    'r += (m.r - 0.5) * 2.0 * u_rad; a += (m.g - 0.5) * 2.0 * u_ang;',
+    'return vec2(u_cx, u_cy) + r * vec2(cos(a), sin(a));'
+  ].join('\n');
   function drawDisplaceEffect(ctx, layer, t, scene, fx, polar) {
     const opacity = (FM.layerOpacity ? FM.layerOpacity(layer, t) : clamp01(FM.evalProp(layer.transform.opacity, t)));
     if (opacity <= 0) return;
@@ -17059,7 +17950,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const _np = nestedPlate(ctx, proj), ps = _np.ps, OX = _np.OX, OY = _np.OY;
     const W = _np.W, H = _np.H, PWp = _np.PWp, PHp = _np.PHp;
     if (_dspLvl > 6) { drawLayer(ctx, Object.assign({}, layer, { effects: (layer.effects || []).filter(e => e !== fx) }), t, scene); return; }
-    const _slot = dspSlot(W, H, ps);
+    const _slot = dspSlot(W, H, ps, polar);
     const _dspA = _slot.A, _dspB = _slot.B, _dspM = _slot.M;
     _dspLvl++;
     try {
@@ -17068,14 +17959,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const actx = _dspA.getContext('2d');
     baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
-    const src = actx.getImageData(0, 0, W, H).data;
+    const readA = function () { return actx.getImageData(0, 0, W, H).data; };
     // 2) the MAP: the chosen layer rendered at full opacity (its own displace fx stripped so two maps
     // can't recurse), or — when no layer is picked — the target's OWN pixels (self-displace by luma).
     const srcId = fx.params && fx.params.source;
     const mapLayer = fxSourceAt(scene, srcId, t, layer);   // bughunt2 #8: the half of a split map on screen at t
-    let map = src;
+    let mapped = false;
     if (mapLayer && _dispDepth < 3) {
       const mctx = _dspM.getContext('2d');
       baseT(mctx); mctx.clearRect(OX, OY, PWp, PHp);
@@ -17083,8 +17974,17 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const mtmp = Object.assign({}, mapLayer, { blendMode: 'normal', effects: (mapLayer.effects || []).filter(e => e.type !== 'displacemap' && e.type !== 'polardisplace'), transform: Object.assign({}, mapLayer.transform, { opacity: 1 }) });
       _dispDepth++;
       try { drawLayer(mctx, mtmp, t, scene); } finally { _dispDepth--; }
-      map = mctx.getImageData(0, 0, W, H).data;
+      mapped = true;
     }
+    /* #1425: POLAR on the graphics chip: the same four lines for every point, with the map as a second picture. Without a chip it takes two pictures read back and an
+       arc tangent, a sine and a cosine for each point, 123 ms for a picture of 648 x 1152 on this laptop. */
+    let laid = null;
+    if (polar && FM.glWarp) {
+      const q = fx.params || {}, rv = FM.evalProp(q.radius, t), av = FM.evalProp(q.angle, t);
+      laid = FM.glWarp.run(_dspA, W, H, POLAR_GLSL, { cx: wCx(q, t, W, W / 2), cy: wCy(q, t, H, H / 2), rad: (rv == null ? 40 : rv) * ps, ang: (av == null ? 30 : av) * Math.PI / 180, _field: { w: W, h: H, cv: mapped ? _dspM : _dspA } });
+    }
+    if (!laid) {
+    const src = readA(); let map = mapped ? _dspM.getContext('2d').getImageData(0, 0, W, H).data : src;
     const bctx = _dspB.getContext('2d'), outImg = bctx.createImageData(W, H), o = outImg.data;
     const pr = fx.params || {};
     if (!polar) {
@@ -17107,22 +18007,25 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       for (let y = 0; y < H; y++) {
         for (let x = 0; x < W; x++) {
           const mi = (y * W + x) * 4;
-          const dx = x - cx, dy = y - cy; let r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
-          if (map[mi + 3] !== 0) { r += (map[mi] / 255 - 0.5) * 2 * radius; a += (map[mi + 1] / 255 - 0.5) * 2 * angAmt; }   // Red→radius, Green→angle
-          let sx = (cx + Math.cos(a) * r) | 0, sy = (cy + Math.sin(a) * r) | 0;
-          if (sx < 0) sx = 0; else if (sx >= W) sx = W - 1; if (sy < 0) sy = 0; else if (sy >= H) sy = H - 1;
+          let sx = x, sy = y;
+          if (map[mi + 3] !== 0) {   // #1425: where the map is empty nothing moves. Every point used to go through its angle and back all the same, and many came out one pixel off
+            const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) + (map[mi] / 255 - 0.5) * 2 * radius, a = Math.atan2(dy, dx) + (map[mi + 1] / 255 - 0.5) * 2 * angAmt;
+            sx = (cx + Math.cos(a) * r) | 0; sy = (cy + Math.sin(a) * r) | 0;
+            if (sx < 0) sx = 0; else if (sx >= W) sx = W - 1; if (sy < 0) sy = 0; else if (sy >= H) sy = H - 1;
+          }
           const di = (y * W + x) * 4, si = (sy * W + sx) * 4;
           o[di] = src[si]; o[di + 1] = src[si + 1]; o[di + 2] = src[si + 2]; o[di + 3] = src[si + 3];
         }
       }
     }
     bctx.putImageData(outImg, 0, 0);
+    }
     ctx.save();
     baseT(ctx);
     ctx.globalAlpha = opacity;
     ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
     ctx.filter = 'none';
-    ctx.drawImage(_dspB, OX, OY, PWp, PHp);   // plate → project units; identical to drawImage(B,0,0) at scale 1
+    ctx.drawImage(laid || _dspB, OX, OY, PWp, PHp);   // plate → project units; identical to drawImage(B,0,0) at scale 1
     ctx.restore();
     } finally { _dspLvl--; }
   }
@@ -17276,7 +18179,11 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
         bdF=bdU<bp?(bdU/bp)*0.5:0.5+((bdU-bp)/(1-bp))*0.5; }
       var bdShift=bdAmt*(bdAx===1?cy:cx)*Math.sin(bdF*Math.PI);
       return bdAx===1?[x,y-bdShift]:[x-bdShift,y]; },
-    glass: function(x,y,W,H,cx,cy,maxR,p,t,ps){ var gam = fparam(p, 'amount', 12, t); gam=gam<0?0:(gam>40?40:gam); gam*=(ps||1); /* px displacement — see the note on wave */
+    glass: function(x,y,W,H,cx,cy,maxR,p,t,ps,pre){ var C = pre || WARP_FX.glass.prep(W, H, cx, cy, maxR, p, t, ps), F = C._field;   // #1425: each cell's two random bytes, from the table
+      var k = (Math.min(F.h - 1, Math.max(0, Math.floor(y / C.gsc))) * F.w + Math.min(F.w - 1, Math.max(0, Math.floor(x / C.gsc)))) * 4;
+      return [C.ax === 2 ? x : x + (F.data[k] / 255 - 0.5) * 2 * C.gam, C.ax === 1 ? y : y + (F.data[k + 1] / 255 - 0.5) * 2 * C.gam]; },
+    _glassLegacy: function(x,y,W,H,cx,cy,maxR,p,t,ps){
+      var gam = fparam(p, 'amount', 12, t); gam=gam<0?0:(gam>40?40:gam); gam*=(ps||1); /* px displacement — see the note on wave */
       // The jitter was regenerated per INDIVIDUAL PIXEL, which is the one setting at which this reads
       // as TV static rather than as glass: real glass distorts in facets, and a facet is several pixels
       // across. SCALE hashes on a cell so the displacement is shared across one. AXIS gives the
@@ -17593,7 +18500,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
                      kaleidoscope: WARP_FX._kaleidoscopeLegacy,
                      radialrepeat: WARP_FX._radialrepeatLegacy,
                      innerpinch: WARP_FX._innerpinchLegacy,
-                     ripple: WARP_FX._rippleLegacy };
+                     ripple: WARP_FX._rippleLegacy,
+                     glass: WARP_FX._glassLegacy };   // #1425: the kernel that looked its settings up for every point
   delete WARP_FX._fractalwarpLegacy;
   delete WARP_FX._tunnelLegacy;
   delete WARP_FX._curlLegacy;
@@ -17603,6 +18511,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   delete WARP_FX._radialrepeatLegacy;
   delete WARP_FX._innerpinchLegacy;
   delete WARP_FX._rippleLegacy;
+  delete WARP_FX._glassLegacy;
   FM._warpRef = WARP_REF;
 
   FM._warpFx = WARP_FX;   // suite seam — same reason as FM._pixelFx: the kernels are module-local,
@@ -18096,6 +19005,40 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
              i15: 1 / (15 * fwS), i19: 1 / (19 * fwS), i13: 1 / (13 * fwS), i21: 1 / (21 * fwS) };
   };
 
+  /* #1425: the same sines on the graphics chip (175 ms a picture of 648 x 1152 on this laptop without it). */
+  const wFold = function (a) { return a % (2 * Math.PI); };   // a chip's sine is coarse far from nought: whole turns are taken out before they are handed over
+  WARP_FX.fractalwarp.glslPrep = function (W, H, cx, cy, maxR, p, t, ps) {
+    const u = WARP_FX.fractalwarp.prep(W, H, cx, cy, maxR, p, t, ps); u.ph = wFold(u.ph); u.ph17 = wFold(u.ph17); u.ph29 = wFold(u.ph29); return u;
+  };
+  WARP_FX.fractalwarp.glsl = [
+    'vec2 n = vec2(sin(xy.x * u_i57 + xy.y * u_i40 + u_ph), cos(xy.x * u_i47 - xy.y * u_i61 + u_ph));',
+    'if (u_det > 1.5) n += 0.6 * vec2(sin(xy.x * u_i29 - xy.y * u_i53 + u_ph17), sin(xy.x * u_i35 + xy.y * u_i27 + u_ph17));',
+    'if (u_det > 2.5) n += 0.35 * vec2(sin(xy.x * u_i15 + xy.y * u_i19 + u_ph29), cos(xy.x * u_i13 - xy.y * u_i21 + u_ph29));',
+    'return xy + n * u_amt04;'
+  ].join('\n');
+  /* #1425: GLASS. Its settings were looked up anew for every point (90 ms a picture). Each cell's two random bytes stand in a table now, kept until the size, the
+     cells or the pattern change: the chip reads it (FM.glWarp's field), and so does the loop where there is no chip. The hash is the kernel's own, whole numbers and
+     all, so a saved project looks as it did. */
+  const _glassF = [];
+  function glassField(w, h, sd) {   // a cell's bytes hang on its column, its row and the pattern: one table serves every smaller picture too, and two patterns are kept
+    const own = _glassF.find(f => f.sd === sd && f.w >= w && f.h >= h); if (own) return own;
+    const d = new Uint8Array(w * h * 4);
+    for (let gy = 0, i = 0; gy < h; gy++) for (let gx = 0; gx < w; gx++, i += 4) { let q = (gx * 374761393 + gy * 668265263 + sd * 2246822519) | 0; q = (q ^ (q >> 13)) * 1274126177; q = q ^ (q >> 16); d[i] = q & 255; d[i + 1] = (q >> 8) & 255; d[i + 3] = 255; }
+    const f = { w: w, h: h, sd: sd, data: d }, keep = _glassF.filter(o => o.sd !== sd).slice(0, 1); _glassF.length = 0; _glassF.push(f, ...keep);
+    return f;
+  }
+  WARP_FX.glass.prep = function (W, H, cx, cy, maxR, p, t, ps) {
+    let gam = fparam(p, 'amount', 12, t); gam = gam < 0 ? 0 : (gam > 40 ? 40 : gam); gam *= (ps || 1);
+    let gsc = p.scale == null ? 1 : Math.round(FM.evalProp(p.scale, t)); if (!(gsc >= 1)) gsc = 1; if (gsc > 40) gsc = 40; if (gsc > 1) gsc = Math.max(1, Math.round(gsc * (ps || 1)));
+    const ax = p.axis == null ? 0 : (Math.round(FM.evalProp(p.axis, t)) | 0), sd = p.seed == null ? 0 : (Math.round(FM.evalProp(p.seed, t)) | 0);
+    return { gam: gam, gsc: gsc, ax: ax, _field: glassField(Math.floor((W - 1) / gsc) + 1, Math.floor((H - 1) / gsc) + 1, sd) };
+  };
+  WARP_FX.glass.glsl = [
+    'vec2 d = (fmField(floor((xy + vec2(0.5)) / u_gsc)).xy - vec2(0.5)) * 2.0 * u_gam;',
+    'if (u_ax > 1.5) d.x = 0.0; else if (u_ax > 0.5) d.y = 0.0;',
+    'return xy + d;'
+  ].join('\n');
+
   WARP_FX.tunnel.prep = function (W, H, cx, cy, maxR, p, t, ps) {
     var tnA = fparam(p, 'amount', 0.5, t); if (tnA < 0) tnA = 0; if (tnA > 1) tnA = 1;
     var tnCx = wCx(p, t, W, cx), tnCy = wCy(p, t, H, cy);
@@ -18173,6 +19116,27 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     if (!FM.isAnimated(p.evolve)) return ev === 0 ? 0 : t * ev;   // the old phase, to the bit
     return FM.integrateProp(p.evolve, 0, t, (u) => { const k = FM.evalProp(p.evolve, u); return k < 0 ? 0 : (k > 5 ? 5 : k); });
   }
+  /* #1425: the noise is sines and cosines (td_noise), so the graphics chip works it out for every point, exactly, and the grid below is laid only where there is no
+     chip: 121 ms a picture as it comes, 259 at Scale 10, where the grid is as fine as the picture. */
+  WARP_FX.turbulentdisplace.glslPrep = function (W, H, cx, cy, maxR, p, t, ps, tl) {
+    let a = FM.evalProp(p.amount, t); if (a == null) a = 30; if (a < 0) a = 0; if (a > 80) a = 80;
+    let sc = FM.evalProp(p.scale, t); if (sc == null) sc = 60; if (sc < 10) sc = 10; sc = Math.max(1, sc * (ps || 1));
+    const dm = tdDomain(p, t, tl, ps), ph = tdPhase(p, t), scx = dm.st === 100 ? sc : sc * dm.st / 100, uo = dm.ox / scx, vo = dm.oy / sc, u = { a: a * (ps || 1), sc: sc, scx: scx };
+    /* Where each of the four readings of the noise begins (the drift, the evolution and the seed), as the phase of each of its four waves, whole turns taken out: a clip an
+       hour long or seed 99 stays as exact as the first second. */
+    [['A', ph - uo, -vo], ['B', -uo, -ph * 0.8 - vo], ['C', 5.2 - uo, -vo], ['D', -uo, 1.7 - vo]].forEach(function (k) {
+      u[k[0] + '1'] = wFold(k[1]); u[k[0] + '2'] = wFold(k[2] * 1.3); u[k[0] + '3'] = wFold(k[1] * 2.1 + k[2]); u[k[0] + '4'] = wFold(k[1] * 0.5 - k[2] * 1.7);
+    });
+    return u;
+  };
+  WARP_FX.turbulentdisplace.glsl = [
+    '#define TDN(q, a1, a2, a3, a4) (sin((q).x + a1) * cos((q).y * 1.3 + a2) + sin((q).x * 2.1 + (q).y + a3) * 0.5 + cos((q).x * 0.5 - (q).y * 1.7 + a4) * 0.35)',
+    'if (u_a <= 0.0) return xy;',
+    'vec2 q = vec2(xy.x / u_scx, xy.y / u_sc);',
+    'float wx = TDN(q, u_A1, u_A2, u_A3, u_A4), wy = TDN(q, u_B1, u_B2, u_B3, u_B4);',
+    'vec2 c = q + vec2(wx, wy), d = q + vec2(-wy, wx);',
+    'return xy + u_a * vec2(TDN(c, u_C1, u_C2, u_C3, u_C4), TDN(d, u_D1, u_D2, u_D3, u_D4));'
+  ].join('\n');
   WARP_FX.turbulentdisplace.prep = function (W, H, cx, cy, maxR, p, t, ps, tl) {
     let a = FM.evalProp(p.amount, t);
     if (a == null) a = 30; if (a < 0) a = 0; if (a > 80) a = 80;
@@ -18537,7 +19501,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     ec.setTransform(1, 0, 0, 1, 0, 0); ec.clearRect(0, 0, EW, EH);
     baseT(ec);
     ec.globalAlpha = 1; ec.globalCompositeOperation = 'source-over'; ec.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     _expDepth++;
     try { drawLayer(ec, tmp, t, scene); } finally { _expDepth--; }
     return { cv: _expC, mx: mx, my: my, ps: ps };
@@ -18558,7 +19522,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     ec.setTransform(1, 0, 0, 1, 0, 0); ec.clearRect(0, 0, W, H);
     baseT(ec);
     ec.globalAlpha = 1; ec.globalCompositeOperation = 'source-over'; ec.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     _expDepth++;
     try { drawLayer(ec, tmp, t, scene); } finally { _expDepth--; }
     return cv;
@@ -18607,11 +19571,15 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
        tiltFollowsFx), on plates of its own (_cfPoolT) marked with the same level; every other canvas pass keeps the frame, as before. */
     const _lv = (ctx.canvas.__fmCamExt && ctx.canvas.__fmTiltExt) || 0;
     const _tf = _lv > 0 && !!TILT_FRAME_FX[fx.type] && (_lv >= 2 || tiltOutFx(fx, t));
-    const _np = nestedPlate(ctx, proj, _tf), ps = _np.ps, OX = _np.OX, OY = _np.OY;
+    let _np = nestedPlate(ctx, proj, _tf);
+    const _kp = _keepOn && !_tf ? keptPlate(layer, t, scene, _np, fx) : null;   // #1392: the picture this effect has made before
+    if (_kp && _kp.cv) return layPlate(ctx, _kp.cv, opacity, layer, _kp.np || _np);
+    const _dr = _tf ? null : draftBegin(layer, fx, _np, _kp); if (_dr) _np = _dr.np;   // #1392: while it moves, a smaller plate for a heavy one
+    const ps = _np.ps, OX = _np.OX, OY = _np.OY;
     const W = _np.W, H = _np.H, PWp = _np.PWp, PHp = _np.PHp;
     const _d = _cfDepth++;
     try {
-    const _cfP = _tf ? _cfPoolT : _cfPool;
+    const _cfP = _tf ? _cfPoolT : _dr && _dr.f < 1 ? _cfPoolD : _cfPool;
     if (!_cfP[_d]) _cfP[_d] = { A: document.createElement('canvas'), B: document.createElement('canvas') };
     const _cfA = _cfP[_d].A, _cfB = _cfP[_d].B;
     // resize only on change — assigning .width even to the same value frees+reallocates the ~8MB
@@ -18626,8 +19594,9 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const actx = _fx2d(_cfA);   // tiles/roundcorners read this whole canvas every frame
     baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
+    if (_dr) draftRim(actx, _np, proj);
     let bbox = null;
     if (CFX_NO_BBOX[fx.type]) bbox = { x: 0, y: 0, w: W, h: H };   // fn ignores it — full frame stands in
     // roundcorners masks EXACTLY at the content edge — the fast scan's ~12px slack makes its mask
@@ -18687,7 +19656,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     ctx.filter = 'none';
     ctx.drawImage(_cfB, OX, OY, PWp, PHp);   // plate → project units; identical to drawImage(_cfB,0,0) at scale 1
     ctx.restore();
-    } finally { _cfDepth--; }
+    if (_kp) keepPlate(_kp, _cfP[_d], 'B');
+    } finally { _cfDepth--; if (_dr) draftEnd(_dr); }
   }
   // ---- 3D layer tilt (rotationX / rotationY) -------------------------------------------------------
   // Lean a FLAT layer in 3D. Render it to a clean project-res PLATE exactly as it would look flat (its
@@ -18902,8 +19872,9 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   // The margin a reach gets: 16 px, or a twentieth of its longer side
   function reachMargin(b) { return Math.max(16, 0.05 * Math.max(b.x1 - b.x0, b.y1 - b.y0)); }
   /* ═══ 1176 leftover (c) — WHERE THE GROWTH STOPS, AND WHAT IS SAID WHEN IT DOES ═══════════════════════════════════════════════
-   * A plate past the frame is a real allocation, every frame: the tilt holds two at its size (A, B) and reads one back whole
-   * (getImageData), and an effect that follows it (tiltFollowsFx) holds two more. So the growth keeps two ceilings:
+   * A plate past the frame is a real allocation, every frame: the tilt holds one at its size (A; its B was one too until #1387, 23, and is
+   * now the leant box on the target) and reads it back whole (getImageData), and an effect that follows it (tiltFollowsFx) holds two
+   * more. So the growth keeps two ceilings:
    *   · 0.6 of the frame past each side — Squish's cost ceiling, the one this file already gives a plate past the frame: the plate
    *     is then at most (1 + 2 × 0.6)² = 4.84 × the frame. For a 1080 × 1920 export that is 2376 × 4224 = 10.0 MP, 40 MB a buffer.
    *   · TILT_PLATE_MAX_PX plate pixels in all, 4096 × 4096 = 16.8 MP: the largest canvas WebKit allocates on iOS. Past it the canvas
@@ -18957,6 +19928,72 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const W = np.W + L + R, H = np.H + T + B;
     return { ps: ps, OX: np.OX - L / ps, OY: np.OY - T / ps, W: W, H: H, PWp: W / ps, PHp: H / ps };
   }
+  /* ═══ #1387 (23): A LEANT LAYER HAS NO SEAMS, AND A LEANT TEXT IS AS SHARP AS THE SIZE IT SHOWS AT ══════════════════════════════
+   * His words: “TL1: X tilt 45 draws hairline seams, text goes soft”.
+   * THE SEAMS were the leant picture's own pieces: it is drawn as 128 flat triangles, each through a clip, and a clip's edge is
+   * anti-aliased. Where two met, each covered about half of a pixel between them, and half on top of half is three quarters: a quarter
+   * of what is behind showed as a hairline along every inner edge. renderMesh's `join` lays them without one, for every kind of layer.
+   * THE SOFTNESS was the picture they are cut from. It was drawn flat at the preview's size, never more than the project's, and a lean
+   * brings its near side closer (at 45° the near edge is 1.28 × as wide), so what was drawn for one size was shown at another, one
+   * sample a pixel; and zoomed in, or on a small project on a big screen, the leant picture was enlarged once more on its way out.
+   * Now the leant picture is laid on the target's own pixels, over the box it covers there, and twice as fine, which the last step averages
+   * down: an edge in it is as smooth as the edge of a letter drawn flat. A text with nothing on it that works on a picture (tiltRedraws) is
+   * cut from a second picture: the part of the text that is seen, drawn at twice the size it shows at. (Seen nearly edge on the first
+   * picture has pixels enough, and is used.) The first, flat plate still says where the layer's pixels are and what it turns about, so
+   * nothing moves. Everything else (a photo, a clip, a shape, a group, a text with an effect that has a plate of its own) is leant from the
+   * picture it always was; and once twice as fine would be more pixels than a full HD frame has, about what the leant picture used to be
+   * whatever it showed, those are laid a pixel to a pixel. */
+  const TILT_DENSE_PX = 4 * 1080 * 1920;   // the most pixels a text's second picture, or its finer leant one, may hold: 4 × a full HD frame
+  const TILT_DENSE_SIDE = 16384;           // …and its longest side, the longest picture a phone's graphics hold: held to the pixels alone, a long line close to the eye asked for up to 17024 px in a 4K film
+  /* The box of the flat plate (bb, plate px) as it lands on a target of TW × TH, by renderMesh's own projection (F 3.2) with the pivot at
+     cx, cy and R in the target's px: { i0..i1, j0..j1: the cells of its 8 × 8 mesh that are seen, x0..x1, y0..y1: the whole target pixels
+     they cover, and one round them, mx, my: the most a plate pixel is stretched along a row and down a column of those }; null: none is. */
+  function tiltCast(bb, pv, tilt, cx, cy, R, TW, TH) {
+    const cX = Math.cos(tilt.rx), sX = Math.sin(tilt.rx), cY = Math.cos(tilt.ry), sY = Math.sin(tilt.ry), P = [];
+    for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) {
+      const x = (bb.x + bb.w * i / 8 - pv.x) / pv.R, y = (bb.y + bb.h * j / 8 - pv.y) / pv.R, z = y * sX;
+      const f = 3.2 / Math.max(0.2, 3.2 - (z * cY - x * sY));
+      P.push([cx + (x * cY + z * sY) * f * R, cy + y * cX * f * R]);
+    }
+    let o = null;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) {
+      const a = P[j * 9 + i], b = P[j * 9 + i + 1], c = P[j * 9 + i + 9], d = P[j * 9 + i + 10];
+      const x0 = Math.min(a[0], b[0], c[0], d[0]), x1 = Math.max(a[0], b[0], c[0], d[0]), y0 = Math.min(a[1], b[1], c[1], d[1]), y1 = Math.max(a[1], b[1], c[1], d[1]);
+      if (!(x1 > 0 && y1 > 0 && x0 < TW && y0 < TH)) continue;
+      const mx = Math.max(Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(d[0] - c[0], d[1] - c[1])) * 8 / bb.w;
+      const my = Math.max(Math.hypot(c[0] - a[0], c[1] - a[1]), Math.hypot(d[0] - b[0], d[1] - b[1])) * 8 / bb.h;
+      if (!o) o = { i0: i, i1: i + 1, j0: j, j1: j + 1, x0: x0, y0: y0, x1: x1, y1: y1, mx: mx, my: my };
+      else {
+        o.i0 = Math.min(o.i0, i); o.i1 = Math.max(o.i1, i + 1); o.j1 = j + 1;
+        o.x0 = Math.min(o.x0, x0); o.y0 = Math.min(o.y0, y0); o.x1 = Math.max(o.x1, x1); o.y1 = Math.max(o.y1, y1);
+        o.mx = Math.max(o.mx, mx); o.my = Math.max(o.my, my);
+      }
+    }
+    if (!o) return null;
+    o.x0 = Math.max(0, Math.floor(o.x0) - 1); o.y0 = Math.max(0, Math.floor(o.y0) - 1);
+    o.x1 = Math.min(TW, Math.ceil(o.x1) + 1); o.y1 = Math.min(TH, Math.ceil(o.y1) + 1);
+    return o;
+  }
+  /* May the layer be drawn again at a finer scale and come out the same picture, only sharper? A text that drawLayer draws straight onto
+     the canvas it is given. What goes through a plate on the way (an effect that works on a picture, a pen or a feathered mask, Motion
+     Blur, the blurs and colours on a device without ctx.filter) gets one of the project's size at most, whatever the canvas, so there is
+     nothing to win. */
+  function tiltRedraws(l, t) {
+    if (l.type !== 'text' || hasPenMask(l) || (l.mask && l.mask.enabled && (l.mask.feather || 0) > 0)) return false;
+    if ((l.motionBlur && l.motionBlur.enabled) || (FM.hasCopyBg && FM.hasCopyBg(l))) return false;
+    const q = { type: l.type, effects: l._cueFx ? (l.effects || []) : effectiveFx(l, t) };
+    if (postFxOrder(q).length || q.effects.some(e => e && e.type === 'objectblur' && e.enabled !== false)) return false;
+    return ctxFilterOK() || !cssColorOps(q, t);
+  }
+  // a pooled canvas with room for w × h, wiped, in steps of 128 px, so a lean that is moving does not make a new one every frame
+  function tiltRoom(cv, w, h) {
+    const W = Math.ceil(w / 128) * 128, H = Math.ceil(h / 128) * 128;
+    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+    const c = cv.getContext('2d');
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over'; c.filter = 'none';
+    return c;
+  }
   function draw3DTiltLayer(ctx, layer, t, scene) {
     const tilt = tilt3D(layer, t);
     if (!tilt) return;
@@ -18990,7 +20027,6 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     if (!_t3Pool[d]) _t3Pool[d] = { A: document.createElement('canvas'), B: document.createElement('canvas') };
     const _t3A = _t3Pool[d].A, _t3B = _t3Pool[d].B;
     if (_t3A.width !== W || _t3A.height !== H) { _t3A.width = W; _t3A.height = H; }   // resize only on change — dodge the ~8MB per-frame realloc
-    if (_t3B.width !== W || _t3B.height !== H) { _t3B.width = W; _t3B.height = H; }
     _t3A.__fmRS = ps; _t3A.__fmOX = OX; _t3A.__fmOY = OY;   // the nested drawLayer renders through baseT
     _t3A.__fmCamExt = !!_ext;   /* bughunt4 #3b: a grown plate is marked, so a pass nested in it with geometry of its own keeps the frame (nestedPlate) */
     /* 1176 leftover (a): …and a layer-relative kernel may follow it out (tiltFollowsFx): level 2 when the layer's own box reaches past
@@ -19003,37 +20039,47 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     // PLATE: the layer as it would look flat — tilt zeroed (so this drawLayer can't recurse back here),
     // opacity/blend neutral (re-applied at composite). Effects/masks/motion-blur/parent all bake in.
     const flatTr = Object.assign({}, layer.transform, { rotationX: 0, rotationY: 0, opacity: 1 });
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: flatTr });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: flatTr });
     drawLayer(actx, tmp, t, scene);
-    let bb = null;
+    let bb = null, s = 1;   // s: leant pixels to a target pixel, each way
     try { bb = alphaBBox(actx.getImageData(0, 0, W, H).data, W, H); } catch (e) { bb = null; }   // tainted-canvas guard
-    const bctx = _t3B.getContext('2d');
-    bctx.setTransform(1, 0, 0, 1, 0, 0); bctx.clearRect(0, 0, W, H);   // PLATE pixels — bb/renderMesh below are in them (identity at scale 1, i.e. exactly what baseT gave)
-    bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over'; bctx.filter = 'none';
-    if (bb && bb.w > 1 && bb.h > 1) {
-      const tex = extractTex(_t3A, bb);
-      // bughunt4 #3: about the anchor (a group's pivot), at the layer's own box; null keeps the old bbox centre and size below
-      const pv = tiltPivot(tmp, t, scene, ps, OX, OY, bb, tilt);
-      if (pv) {
-        // the quad is the bbox where it really is, in units of R from the pivot, so a crop at the frame edge moves nothing else
-        const qx = (bb.x - pv.x) / pv.R, qy = (bb.y - pv.y) / pv.R, qw = bb.w / pv.R, qh = bb.h / pv.R;
-        const mesh = bParam((u, v) => [qx + u * qw, qy + v * qh, 0], 8, 8);
-        renderMesh(bctx, tex, bb.w, bb.h, mesh.v, mesh.t, { cx: pv.x, cy: pv.y, R: pv.R, rx: tilt.rx, ry: tilt.ry, rz: 0, shading: 0 });
-      } else {
-        const S = Math.max(bb.w, bb.h), ax = bb.w / S, ay = bb.h / S;   // unit half-extents preserve the plate's aspect (pagecurl trick)
-        const mesh = bParam((u, v) => [(u * 2 - 1) * ax, (v * 2 - 1) * ay, 0], 8, 8);   // 8×8 flat quad, uv 0..1 (cheap; rebuilt per frame)
-        renderMesh(bctx, tex, bb.w, bb.h, mesh.v, mesh.t, { cx: bb.x + bb.w / 2, cy: bb.y + bb.h / 2, R: S / 2, rx: tilt.rx, ry: tilt.ry, rz: 0, shading: 0 });
-      }
-    } else {
-      bctx.drawImage(_t3A, 0, 0);   // nothing visible / tainted → pass the flat plate through (never blank the layer)
-    }
     ctx.save();
-    baseT(ctx);
-    if (ctx.canvas === _t3A) ctx.clearRect(OX, OY, PWp, PHp);   // paranoia: never composite over our own plate scratch
     ctx.globalAlpha = opacity;
     ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
     ctx.filter = 'none';
-    ctx.drawImage(_t3B, OX, OY, PWp, PHp);   // plate → project units; identical to drawImage(B,0,0) at scale 1
+    if (bb && bb.w > 1 && bb.h > 1) {
+      // bughunt4 #3: about the anchor (a group's pivot), at the layer's own box; with neither, the bbox's centre and half its longer side
+      const pv = tiltPivot(tmp, t, scene, ps, OX, OY, bb, tilt) || { x: bb.x + bb.w / 2, y: bb.y + bb.h / 2, R: Math.max(bb.w, bb.h) / 2 };
+      // #1387 (23): the same place on the TARGET's own pixels, which the leant picture is laid out in
+      const rs = renderScale(ctx), cx = (OX + pv.x / ps - (ctx.canvas.__fmOX || 0)) * rs, cy = (OY + pv.y / ps - (ctx.canvas.__fmOY || 0)) * rs, R = pv.R / ps * rs;
+      const c = tiltCast(bb, pv, tilt, cx, cy, R, ctx.canvas.width, ctx.canvas.height), bw = c ? c.x1 - c.x0 : 1, bh = c ? c.y1 - c.y0 : 1;   // none seen: one empty pixel, which a mask's blend still has to cut with
+      if (c) {
+        // the second picture: its pixels to a plate pixel, twice the size it shows at (the mean of the two ways a lean stretches it)
+        const fine = tiltRedraws(tmp, t), pw = bb.w * (c.i1 - c.i0) / 8, ph = bb.h * (c.j1 - c.j0) / 8;
+        const k = Math.min(2 * Math.sqrt(c.mx * c.my), Math.sqrt(TILT_DENSE_PX / (pw * ph)), (TILT_DENSE_SIDE - 128) / Math.max(pw, ph)), again = fine && k > 1.1;   // tiltRoom rounds a side up to 128
+        s = 4 * bw * bh <= (fine ? TILT_DENSE_PX : TILT_DENSE_PX / 4) ? 2 : 1;
+        // the cells it is leant from: those that are seen, or the whole box of the first, on the one 8 × 8 grid either way
+        const i0 = again ? c.i0 : 0, j0 = again ? c.j0 : 0, ni = again ? c.i1 - i0 : 8, nj = again ? c.j1 - j0 : 8;
+        const x0 = bb.x + bb.w * i0 / 8, y0 = bb.y + bb.h * j0 / 8, w = bb.w * ni / 8, h = bb.h * nj / 8;
+        let tex;
+        if (again) {
+          tex = _t3Pool[d].S || (_t3Pool[d].S = document.createElement('canvas'));
+          const sctx = tiltRoom(tex, w * k, h * k);
+          tex.__fmRS = ps * k; tex.__fmOX = OX + x0 / ps; tex.__fmOY = OY + y0 / ps;
+          tex.__fmCamExt = true; tex.__fmTiltExt = _t3A.__fmTiltExt;   // it starts anywhere, as a camera's plate does (nestedPlate)
+          baseT(sctx);
+          drawLayer(sctx, tmp, t, scene);
+        } else tex = extractTex(_t3A, bb);
+        // the quad is that part where it really is, in units of R from the pivot, so a crop at the frame edge moves nothing else
+        const mesh = bParam((u, v) => [(x0 + u * w - pv.x) / pv.R, (y0 + v * h - pv.y) / pv.R, 0], ni, nj);   // flat, uv 0..1 (cheap; rebuilt per frame)
+        renderMesh(tiltRoom(_t3B, bw * s, bh * s), tex, again ? w * k : w, again ? h * k : h, mesh.v, mesh.t, { cx: (cx - c.x0) * s, cy: (cy - c.y0) * s, R: R * s, rx: tilt.rx, ry: tilt.ry, rz: 0, shading: 0, join: true });
+      } else tiltRoom(_t3B, 1, 1);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(_t3B, 0, 0, bw * s, bh * s, c ? c.x0 : 0, c ? c.y0 : 0, bw, bh);   // onto the target's pixels: one for one, or the mean of four
+    } else {
+      baseT(ctx);
+      ctx.drawImage(_t3A, OX, OY, PWp, PHp);   // nothing visible / tainted → pass the flat plate through (never blank the layer)
+    }
     ctx.restore();
     } finally { _t3Depth--; }
   }
@@ -19045,7 +20091,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   // Crop the layer's alpha bounds out of the frame → the texture the solids wrap.
   function extractTex(src, bb) {
     if (!_cfTex) _cfTex = document.createElement('canvas');
-    _cfTex.width = bb.w; _cfTex.height = bb.h;
+    if (_cfTex.width !== bb.w || _cfTex.height !== bb.h) { _cfTex.width = bb.w; _cfTex.height = bb.h; }   // to set a size makes the canvas anew, the same size too
     const c = _cfTex.getContext('2d');
     baseT(c); c.clearRect(0, 0, bb.w, bb.h);
     c.drawImage(src, bb.x, bb.y, bb.w, bb.h, 0, 0, bb.w, bb.h);
@@ -19084,6 +20130,150 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     g.globalCompositeOperation = 'source-over';
     return _meshBlk;
   }
+  /* #1387 (23): ONE TRIANGLE OF A SHEET, LAID WITH NO SEAM TO ITS NEIGHBOURS (renderMesh's `join`: the 3D tilt, whose sheet never folds over
+     itself). The texture is mapped by the three corners exactly, so two that share an edge agree along it, and the clip is the triangle
+     grown by a whole pixel each way: whichever triangle holds a pixel's middle covers all of it. Under the clip, c of what is there goes
+     (destination-out) and c of the texture is added in its place (lighter), so the shares always make one: a solid is solid, and a
+     see-through texel where two overlap is not laid twice, which plain drawing would do. A solid's faces (a cube's, a page curl's) lie one
+     behind another and have to show through, so those are drawn as before. */
+  /* …if `lighter` adds, through the clip's half covered edge, just the half: Skia's does (Chrome's canvas and Firefox's). A canvas that stops each
+     sum at one BEFORE it weighs it by the clip leaves three quarters there, the seam again, so the canvas itself is asked, once. On one like that
+     the sheet is laid at half its strength, where a sum just comes to one, and added to itself when it is whole (renderMesh). 128 of 255 and not
+     127: a solid's alpha has to come back to 255; a colour comes back within a level. */
+  const JOIN_HALF = 128 / 255;
+  let _joinAdds = null;
+  function joinAdds() {
+    if (_joinAdds !== null) return _joinAdds;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 300;   // a very small canvas may be drawn by other means than a frame is
+    try {
+      const c = cv.getContext('2d');
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, 40, 40);
+      c.beginPath(); c.moveTo(0, 0); c.lineTo(40, 0); c.lineTo(0, 40); c.closePath(); c.clip();   // a slant, as a piece has: it cuts pixel 20, 19 in half
+      c.globalCompositeOperation = 'destination-out'; c.fillRect(0, 0, 40, 40);
+      c.globalCompositeOperation = 'lighter'; c.fillRect(0, 0, 40, 40);
+      _joinAdds = c.getImageData(20, 19, 1, 1).data[3] > 240;
+    } catch (e) { return true; }
+    cv.width = cv.height = 0;
+    return _joinAdds;
+  }
+  FM._tiltJoinAdds = function (v) { _joinAdds = v; };   // suite seam: true, false, or null to have the canvas asked again
+  function joinTriangle(dctx, T, TW, TH, a, b, c, va, vb, vc) {
+    const u0 = va[3] * TW, v0 = va[4] * TH, u1 = vb[3] * TW, v1 = vb[4] * TH, u2 = vc[3] * TW, v2 = vc[4] * TH;
+    const den = u0 * (v1 - v2) + u1 * (v2 - v0) + u2 * (v0 - v1), turn = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    if (Math.abs(den) < 1e-6 || Math.abs(turn) < 1e-6) return;   // seen edge on
+    const p = [a, b, c], way = turn > 0 ? 1 : -1, dir = [], cut = [], hex = [];
+    for (let i = 0; i < 3; i++) { const q = p[i], r = p[(i + 1) % 3], len = Math.hypot(r[0] - q[0], r[1] - q[1]); dir.push([(r[0] - q[0]) / len, (r[1] - q[1]) / len]); }
+    // each corner is cut square, a pixel out, so a sliver's point does not run far over its neighbours: tan of a quarter of the turn there
+    for (let i = 0; i < 3; i++) { const d = dir[(i + 2) % 3], e = dir[i], k = d[0] * e[0] + d[1] * e[1]; cut.push(Math.sqrt(Math.max(0, 1 - k) / 2) / (1 + Math.sqrt(Math.max(0, 1 + k) / 2))); }
+    for (let i = 0; i < 3; i++) {
+      const e = dir[i], nx = way * e[1], ny = -way * e[0], q = p[i], r = p[(i + 1) % 3], m = cut[i], n = cut[(i + 1) % 3];
+      hex.push([q[0] + nx - e[0] * m, q[1] + ny - e[1] * m], [r[0] + nx + e[0] * n, r[1] + ny + e[1] * n]);
+    }
+    const X = hex.map(q => q[0]), Y = hex.map(q => q[1]), x = Math.floor(Math.min.apply(null, X)), y = Math.floor(Math.min.apply(null, Y));
+    dctx.save();
+    dctx.beginPath();
+    hex.forEach((q, i) => { if (i) dctx.lineTo(q[0], q[1]); else dctx.moveTo(q[0], q[1]); });
+    dctx.closePath();
+    dctx.clip();
+    dctx.globalCompositeOperation = 'destination-out'; dctx.fillStyle = '#000000';
+    dctx.fillRect(x, y, Math.ceil(Math.max.apply(null, X)) - x, Math.ceil(Math.max.apply(null, Y)) - y);
+    const ma = (a[0] * (v1 - v2) + b[0] * (v2 - v0) + c[0] * (v0 - v1)) / den, mb = (a[1] * (v1 - v2) + b[1] * (v2 - v0) + c[1] * (v0 - v1)) / den;
+    const mc = (a[0] * (u2 - u1) + b[0] * (u0 - u2) + c[0] * (u1 - u0)) / den, md = (a[1] * (u2 - u1) + b[1] * (u0 - u2) + c[1] * (u1 - u0)) / den;
+    dctx.globalCompositeOperation = 'lighter';
+    if (!joinAdds()) dctx.globalAlpha = JOIN_HALF;
+    dctx.transform(ma, mb, mc, md, a[0] - ma * u0 - mc * v0, a[1] - mb * u0 - md * v0);
+    dctx.drawImage(T, 0, 0);
+    dctx.restore();
+  }
+  /* EVERY TRIANGLE IN ONE GO, ON THE GRAPHICS CHIP (#1425, js/gl-color.js FM.glMesh); false: the caller cuts them out one by one, as it always did. The same triangles in the same places and in the same order, as light as
+     there. A page curl took over 1300 drawings for one picture, a sphere over 600, on an iPhone three times that, because its canvas cannot shade; now a picture is one drawing.
+     WHERE TWO MEET. Two that lie side by side, the picture going on from the one to the other, share their line and nothing else: no seam shows, a see-through picture is not laid twice along it, and the light goes over from
+     the one to the other within the pixel. Where the picture does not go on (two faces of a cube) the one laid later ends softly over the other, which goes on beneath it for as much as shows through. A side nothing goes on
+     from, or one the surface turns back at, ends softly over whatever is there; the one behind it ends half a pixel sooner, or two soft sides would add up to a hard one. A round shape is seen edge on where it ends: there
+     the triangles beside the last one lie within that one pixel too, and end along the same line.
+     A picture on a face that is turned away keeps its true perspective: cut out one by one, a line across a cube's face breaks at every triangle.
+     o.turn: a page that rolls that way (a corner's sixth number says how far round it lies) is lit at every point by the way it faces there, and not triangle by triangle. */
+  let _meshF = new Float32Array(0);
+  function meshOnChip(dctx, tex, verts, tris, o, order, P0, shadeOf, lamp) {
+    if (!FM.glMesh || FM._noGL || dctx.globalCompositeOperation !== 'source-over') return false;
+    const S = meshBeside(o.net, o.grid), P = S.id ? P0.map((p, i) => P0[S.id[i]]) : P0, n = tris.length, at = new Int32Array(n).fill(-1), src = new Int8Array(n), lit = new Float32Array(n), thin = new Uint8Array(n), texs = [tex], one = t => { const i = texs.indexOf(t); return i < 0 ? texs.push(t) - 1 : i; };
+    const PLAIN = -1000, OVER = -2000; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let k = 0; k < n; k++) {
+      const i = order[k], q = tris[i], a = P[q[0]], b = P[q[1]], c = P[q[2]], wind = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+      if (wind < 0 && o.back === 2) continue;   // its back is see-through
+      at[i] = k; if (!(Math.abs(wind) > 1e-4)) { thin[i] = 1; continue; }   // seen edge on: nothing to lay, but its neighbours end there
+      const ft = o.faceTex && o.faceTex[Math.floor(i / o.trisPerFace)]; src[i] = wind < 0 && o.back === 3 && o.backTex ? one(o.backTex) : ft ? one(ft) : 0;
+      lit[i] = wind < 0 && o.back === 1 ? PLAIN : o.turn ? 1 : shadeOf(q);
+      x0 = Math.min(x0, a[0], b[0], c[0]); x1 = Math.max(x1, a[0], b[0], c[0]); y0 = Math.min(y0, a[1], b[1], c[1]); y1 = Math.max(y1, a[1], b[1], c[1]);
+    }
+    x0 = Math.max(0, Math.floor(x0) - 1); y0 = Math.max(0, Math.floor(y0) - 1); x1 = Math.min(dctx.canvas.width, Math.ceil(x1) + 1); y1 = Math.min(dctx.canvas.height, Math.ceil(y1) + 1);
+    if (!(x1 > x0 && y1 > y0)) return true;   // all of it lies outside
+    // how each side ends: 0 it is shared, 1 softly, 2 it goes on beneath, 3 softly, half a pixel sooner; A: a side as a line, a point of it and the way into its triangle; off: how far inside of side p a corner lies
+    const how = new Uint8Array(n * 3), A = new Float32Array(n * 12), edge = new Int32Array(n).fill(-1), slot = new Uint8Array(n), walk = [], off = (p, v) => (v[0] - A[p * 4]) * A[p * 4 + 2] + (v[1] - A[p * 4 + 1]) * A[p * 4 + 3];
+    for (let i = 0; i < n; i++) {
+      if (at[i] < 0 || thin[i]) continue; const q = tris[i];
+      for (let e = 0; e < 3; e++) {
+        const a = P[q[e]], b = P[q[(e + 1) % 3]], c = P[q[(e + 2) % 3]], dx = b[0] - a[0], dy = b[1] - a[1], len = (Math.hypot(dx, dy) || 1) * ((c[0] - a[0]) * -dy + (c[1] - a[1]) * dx < 0 ? -1 : 1), p = i * 3 + e, j = S.of[p], last = j < 0 || at[i] > at[j];
+        A[p * 4] = a[0]; A[p * 4 + 1] = a[1]; A[p * 4 + 2] = -dy / len; A[p * 4 + 3] = dx / len;
+        if (j < 0 || at[j] < 0) how[p] = 1; else if (thin[j] || off(p, P[S.far[p]]) > 0) how[p] = last ? 1 : 3;   // (thin: a cube seen straight on, its front and its back end at one line)
+        else how[p] = src[i] === src[j] && (lit[i] < 0 ? lit[j] < 0 : lit[j] >= 0 && S.on[p]) ? 0 : last ? 1 : 2;
+      }
+    }
+    // from every side where something ends, step by step, to the triangles beside it that come within the pixel. edge: that side; slot: in place of which of its own a triangle ends there
+    for (let p = 0; p < n * 3; p++) if (how[p] & 1) walk.push((p / 3) | 0, p);
+    for (let k = 0; k < walk.length; k += 2) for (let i = walk[k], p = walk[k + 1], q = tris[i], e = 0; e < 3; e++) {
+      if (how[i * 3 + e] || Math.min(off(p, P[q[e]]), off(p, P[q[(e + 1) % 3]])) >= 0.5) continue;
+      const j = S.of[i * 3 + e], v = tris[j].map(c => P[c]), a = p * 4, g = tris[(p / 3) | 0], b = P[g[(p % 3 + 1) % 3]], dx = b[0] - A[a], dy = b[1] - A[a + 1], len = Math.hypot(dx, dy) || 1, along = ((v[0][0] + v[1][0] + v[2][0]) / 3 - A[a]) * dx / len + ((v[0][1] + v[1][1] + v[2][1]) / 3 - A[a + 1]) * dy / len;
+      if (edge[j] >= 0 || along < -1 || along > len + 1 || v.some(c => off(p, c) < -0.01)) continue;   // has one, lies farther along, or partly beyond that line: the outline bends there
+      if ([0, 4, 8].some(o => how[j * 3 + o / 4] & 1 && A[j * 12 + o + 2] * A[a + 2] + A[j * 12 + o + 3] * A[a + 3] > 0.7)) continue;   // it ends there itself
+      edge[j] = p; slot[j] = S.of[j * 3] === i ? 0 : S.of[j * 3 + 1] === i ? 1 : 2; walk.push(j, p);
+    }
+    if (_meshF.length < n * 48 + 252) _meshF = new Float32Array(n * 48 + 252);
+    let D = _meshF, w = 0, run = null; const runs = [], X = [0, 0, 0], Y = [0, 0, 0], lx = [0, 0, 0], ly = [0, 0, 0], nx = [0, 0, 0], ny = [0, 0, 0], add = [0, 0, 0], by = [0, 0, 0];   // by: how light the one beyond each side is, NaN: as light as this one, OVER: that one is laid over it
+    const put = (x, y, v, l, far) => { D[w++] = x - x0; D[w++] = y - y0; D[w++] = v[3]; D[w++] = v[4]; D[w++] = l; for (let e = 0; e < 3; e++) D[w++] = (x - lx[e]) * nx[e] + (y - ly[e]) * ny[e] + add[e]; for (let e = 0; e < 3; e++) D[w++] = by[e] === by[e] ? by[e] : l; D[w++] = far; };
+    for (let k = 0; k < n; k++) {
+      const i = order[k]; if (at[i] < 0 || thin[i]) continue; const q = tris[i], from = w, V = [verts[q[0]], verts[q[1]], verts[q[2]]], L = V.map(v => o.turn && lit[i] >= 0 ? v[5] : lit[i]), Z = [P[q[0]][2], P[q[1]][2], P[q[2]][2]];
+      if (w + 252 > D.length) { D = new Float32Array(D.length * 2); D.set(_meshF); _meshF = D; }
+      for (let e = 0; e < 3; e++) {
+        const p = i * 3 + e, g = edge[i] >= 0 && slot[i] === e ? edge[i] : p; X[e] = P[q[e]][0]; Y[e] = P[q[e]][1];
+        lx[e] = A[g * 4]; ly[e] = A[g * 4 + 1]; nx[e] = A[g * 4 + 2]; ny[e] = A[g * 4 + 3]; add[e] = how[g] === 1 ? 0.5 : how[g] === 3 ? -0.5 : 9;
+        by[e] = g !== p ? NaN : how[p] === 2 ? OVER : how[p] === 0 && lit[i] >= 0 && !o.turn ? lit[S.of[p]] : NaN;
+      }
+      for (let e = 0; e < 3; e++) put(X[e], Y[e], V[e], L[e], Z[e]);
+      for (let e = 0; e < 3; e++) if (how[i * 3 + e] === 1 || how[i * 3 + e] === 2) {   // the pixel beyond that side
+        const b = (e + 1) % 3, ax = X[e] - nx[e], ay = Y[e] - ny[e], bx = X[b] - nx[e], cy = Y[b] - ny[e];
+        put(X[e], Y[e], V[e], L[e], Z[e]); put(X[b], Y[b], V[b], L[b], Z[b]); put(bx, cy, V[b], L[b], Z[b]); put(X[e], Y[e], V[e], L[e], Z[e]); put(bx, cy, V[b], L[b], Z[b]); put(ax, ay, V[e], L[e], Z[e]);
+      }
+      if (run && run[0] === src[i]) run[2] += (w - from) / 12; else runs.push(run = [src[i], from / 12, (w - from) / 12]);
+    }
+    let ink = [1, 1, 1, 1];
+    if (o.back === 1) {   // the canvas reads a colour, whatever it is written as
+      dctx.save(); dctx.fillStyle = '#ffffff'; dctx.fillStyle = o.backColor; const s = String(dctx.fillStyle); dctx.restore();
+      const m = s[0] === '#' ? [1, 3, 5].map(p => parseInt(s.slice(p, p + 2), 16)).concat(1) : (s.match(/[\d.]+/g) || []).map(Number); if (m.length === 4 && m.every(isFinite)) ink = [m[0] / 255, m[1] / 255, m[2] / 255, m[3]];
+    }
+    const s = o.shading * 0.75, bend = o.turn ? [1 - s, s, -(o.turn.x * lamp[0] + o.turn.y * lamp[1]), lamp[2]] : [-1, 0, 0, 0];
+    const bw = x1 - x0, bh = y1 - y0, out = FM.glMesh.draw(bw, bh, D, w / 12, runs, texs, ink, bend); if (!out) return false;
+    dctx.drawImage(out, 0, 0, bw, bh, x0, y0, bw, bh); return true;
+  }
+  /* For each side of each triangle the triangle that goes on from it (of: -1 when there is none, or more than one), that one's corner which does not lie on it (far), and whether the picture goes on there too (on). Corners in
+     one place are one corner (id): a sphere's seam, its poles, the faces of a cube. Kept with the mesh; every grid of one kind has the same (a card is a new mesh in each frame). */
+  const _gridBeside = Object.create(null);
+  function meshBeside(mesh, grid) {
+    if (grid && _gridBeside[grid]) return _gridBeside[grid]; if (mesh.beside) return mesh.beside;
+    const V = mesh.v, T = mesh.t, id = new Int32Array(V.length), seen = new Map(), sides = new Map(), of = new Int32Array(T.length * 3).fill(-1), far = new Int32Array(T.length * 3), on = new Uint8Array(T.length * 3);
+    for (let i = 0; i < V.length; i++) { const v = V[i], k = grid ? i : (Math.round((v[0] + 8) * 4096) * 131072 + Math.round((v[1] + 8) * 4096)) * 131072 + Math.round((v[2] + 8) * 4096); let p = seen.get(k); if (p === undefined) seen.set(k, p = i); id[i] = p; }
+    for (let i = 0; i < T.length; i++) {
+      const q = T[i], a = [id[q[0]], id[q[1]], id[q[2]]]; if (a[0] === a[1] || a[1] === a[2] || a[2] === a[0]) continue;   // a pole's: it has no area
+      for (let e = 0; e < 3; e++) { const m = a[e], n = a[(e + 1) % 3], k = Math.min(m, n) * V.length + Math.max(m, n), l = sides.get(k); if (l) l.push(i * 3 + e); else sides.set(k, [i * 3 + e]); }
+    }
+    const ends = p => { const t = (p / 3) | 0, e = p % 3, a = T[t][e], b = T[t][(e + 1) % 3]; return id[a] < id[b] ? [V[a], V[b]] : [V[b], V[a]]; }, alike = (a, b) => Math.abs(a[3] - b[3]) + Math.abs(a[4] - b[4]) < 0.06;   // a sphere's pole is the whole upper edge of the picture, from triangle to triangle one step on
+    sides.forEach(l => {
+      if (l.length !== 2) return; const p = l[0], r = l[1], i = (p / 3) | 0, j = (r / 3) | 0, a = ends(p), b = ends(r);
+      of[p] = j; of[r] = i; far[p] = T[j][(r % 3 + 2) % 3]; far[r] = T[i][(p % 3 + 2) % 3]; on[p] = on[r] = alike(a[0], b[0]) && alike(a[1], b[1]) ? 1 : 0;
+    });
+    const out = { of: of, far: far, on: on, id: grid ? null : id }; if (grid) _gridBeside[grid] = out; else mesh.beside = out;
+    return out;
+  }
   // ---- tiny fixed-function mesh pipeline ----
   // verts: [x,y,z,u,v] in unit space (|xyz| ≲ 1, uv 0..1), tris: index triples.
   // Euler-rotates, projects with weak perspective, painter-sorts, then draws each triangle as an
@@ -19105,7 +20295,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       w = x * cZ - y * sZ; y = x * sZ + y * cZ; x = w;          // rotate Z
       RX3[i] = x; RY3[i] = y; RZ[i] = z;
       const f = ortho ? 1 : F / Math.max(0.2, F - z);           // z+ toward viewer
-      P[i] = [o.cx + x * f * o.R, o.cy + y * f * o.R];
+      P[i] = [o.cx + x * f * o.R, o.cy + y * f * o.R, 1 / f];
     }
     const order = [];
     for (let i = 0; i < tris.length; i++) order.push(i);
@@ -19139,16 +20329,25 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     }
     // #986 batch 2: the face shading below is a ctx.filter; where that does nothing it is composited instead (source-over only)
     const shadeOK = ctxFilterOK() || dctx.globalCompositeOperation !== 'source-over';
+    const shadeOf = tr => {   // flat double-sided Lambert from the rotated face normal
+      const e1x = RX3[tr[1]] - RX3[tr[0]], e1y = RY3[tr[1]] - RY3[tr[0]], e1z = RZ[tr[1]] - RZ[tr[0]];
+      const e2x = RX3[tr[2]] - RX3[tr[0]], e2y = RY3[tr[2]] - RY3[tr[0]], e2z = RZ[tr[2]] - RZ[tr[0]];
+      const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x, nl = Math.hypot(nx, ny, nz) || 1;
+      return (1 - o.shading) + o.shading * (0.25 + 0.75 * Math.abs((nx * Lx + ny * Ly + nz * Lz) / nl));
+    };
+    if (o.net && meshOnChip(dctx, tex, verts, tris, o, order, P, shadeOf, [Lx, Ly, Lz])) return;   // #1425
     let blk = null;
     for (let k = 0; k < order.length; k++) {
       const tr = tris[order[k]];
       const a = P[tr[0]], b = P[tr[1]], c = P[tr[2]];
       const gx = (a[0] + b[0] + c[0]) / 3, gy = (a[1] + b[1] + c[1]) / 3;
+      if (o.join) { joinTriangle(dctx, tex, tw, th, a, b, c, verts[tr[0]], verts[tr[1]], verts[tr[2]]); continue; }   // #1387 (23)
       // inflate ~0.4px outward from the centroid to hide hairline seams between triangles
-      const pts = [a, b, c].map(pp => {
+      const pts = o.turn ? [a, b, c] : [a, b, c].map(pp => {
         const dx = pp[0] - gx, dy = pp[1] - gy, len = Math.hypot(dx, dy) || 1;
         return [pp[0] + dx / len * 0.4, pp[1] + dy / len * 0.4];
       });
+      const rim = o.turn ? rimOf(a, b, c) : pts, trace = () => { dctx.beginPath(); rim.forEach((p, i) => { if (i) dctx.lineTo(p[0], p[1]); else dctx.moveTo(p[0], p[1]); }); dctx.closePath(); };
       /* THE FAR SIDE (#482 polish 14.7, Card Flip's Back). o.back 1 (a colour) or 2 (nothing) replaces a triangle seen from
          behind — wound the other way on screen from how the mesh lays it out (clockwise, y down) — instead of the mirrored
          texture double-sided drawing shows. Absent (every solid, the page curl, the 3D tilt) nothing here runs. */
@@ -19163,7 +20362,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
         if (wind < 0) {
           if (o.back === 2) continue;
           dctx.save();
-          dctx.beginPath(); dctx.moveTo(pts[0][0], pts[0][1]); dctx.lineTo(pts[1][0], pts[1][1]); dctx.lineTo(pts[2][0], pts[2][1]); dctx.closePath();
+          trace();
           dctx.fillStyle = '#ffffff'; dctx.fillStyle = o.backColor; dctx.fill();
           dctx.restore();
           continue;
@@ -19180,17 +20379,9 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const md = (y0 * (u2 - u1) + y1 * (u0 - u2) + y2 * (u1 - u0)) / den;
       const me = x0 - ma * u0 - mc * v0;
       const mf = y0 - mb * u0 - md * v0;
-      // flat double-sided Lambert from the rotated face normal
-      const e1x = RX3[tr[1]] - RX3[tr[0]], e1y = RY3[tr[1]] - RY3[tr[0]], e1z = RZ[tr[1]] - RZ[tr[0]];
-      const e2x = RX3[tr[2]] - RX3[tr[0]], e2y = RY3[tr[2]] - RY3[tr[0]], e2z = RZ[tr[2]] - RZ[tr[0]];
-      let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
-      const nl = Math.hypot(nx, ny, nz) || 1;
-      const lam = Math.abs((nx * Lx + ny * Ly + nz * Lz) / nl);
-      const shade = (1 - o.shading) + o.shading * (0.25 + 0.75 * lam);
+      const shade = shadeOf(tr);
       dctx.save();
-      dctx.beginPath();
-      dctx.moveTo(pts[0][0], pts[0][1]); dctx.lineTo(pts[1][0], pts[1][1]); dctx.lineTo(pts[2][0], pts[2][1]);
-      dctx.closePath();
+      trace();
       dctx.clip();
       dctx.transform(ma, mb, mc, md, me, mf);
       // shade baked into this face's own pixels (a source-atop fill would also darken farther
@@ -19215,6 +20406,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       dctx.drawImage(T, 0, 0);
       dctx.restore();
     }
+    if (o.join && !joinAdds()) { dctx.save(); dctx.setTransform(1, 0, 0, 1, 0, 0); dctx.globalCompositeOperation = 'lighter'; dctx.drawImage(dctx.canvas, 0, 0); dctx.restore(); }   // laid at half its strength (joinTriangle), so twice
   }
 
   // ---- mesh builders (memoized per effect type on a geometry signature) ----
@@ -19386,22 +20578,26 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     }
     return { v: V, t: T };
   }
-  // page curl: a plane that rolls around a cylinder whose front line sweeps across the layer
+  /* page curl: a plane that rolls around a cylinder whose front line sweeps across the layer. In strips across the way it rolls (#1425): all of a strip lies at one place of the roll, so the roll is round, its light even and
+     its outline straight, whichever way it goes; a square net of 26 by 26, three times the triangles, had teeth there. A corner's sixth number is how far round the roll it lies, as an angle: under 0 still flat, over half
+     a turn flat again. */
+  // a triangle with each of its sides 0.4 px further out and its corners cut off: a strip is long and thin, and away from its middle its long sides would hardly move
+  const rimOf = (...p) => p.flatMap((a, i) => { const b = p[(i + 1) % 3], c = p[(i + 2) % 3], dx = b[0] - a[0], dy = b[1] - a[1], k = ((c[1] - a[1]) * dx - (c[0] - a[0]) * dy > 0 ? -0.4 : 0.4) / (Math.hypot(dx, dy) || 1); return [[a[0] - dy * k, a[1] + dx * k], [b[0] - dy * k, b[1] + dx * k]]; });
   function bCurl(ax, ay, amount, angRad, radius) {
-    const dx = Math.cos(angRad), dy = Math.sin(angRad);
-    const m = Math.abs(ax * dx) + Math.abs(ay * dy);
-    const front = m * (1 - 2 * amount);
-    return bParam(function (u, v) {
-      const x = (u * 2 - 1) * ax, y = (v * 2 - 1) * ay;
-      const s = x * dx + y * dy - front;
-      if (s <= 0) return [x, y, 0];
-      const per = -x * dy + y * dx;
-      const a = s / radius;
-      let along, z;
-      if (a <= Math.PI) { along = front + radius * Math.sin(a); z = radius * (1 - Math.cos(a)); }
-      else { along = front - (s - Math.PI * radius); z = 2 * radius; }
-      return [along * dx - per * dy, along * dy + per * dx, z];
-    }, 26, 26);
+    const dx = Math.cos(angRad), dy = Math.sin(angRad), m = Math.abs(ax * dx) + Math.abs(ay * dy), front = m * (1 - 2 * amount), V = [], T = [], N = 32, M = 6;
+    const ends = [ax * dx + ay * dy, ax * dx - ay * dy, ay * dy - ax * dx, -ax * dx - ay * dy], cuts = ends.slice();   // the page's four corners, and 32 steps round the roll as far as there is page to roll
+    for (let i = 0; i <= N; i++) { const s = front + Math.PI * radius * i / N; if (Math.abs(s) < m && ends.every(e => Math.abs(e - s) > 1e-3)) cuts.push(s); }
+    cuts.sort((a, b) => a - b).forEach((s, k) => {
+      if (k && s - cuts[k - 1] < 1e-6) return;
+      let lo = -9, hi = 9;   // from one side of the page to the other along that line
+      if (Math.abs(dy) > 1e-6) { const p = (s * dx - ax) / dy, q = (s * dx + ax) / dy; lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q)); }
+      if (Math.abs(dx) > 1e-6) { const p = (-ay - s * dy) / dx, q = (ay - s * dy) / dx; lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q)); }
+      if (hi < lo) lo = hi = (lo + hi) / 2;
+      const a = (s - front) / radius, along = a <= 0 ? s : a <= Math.PI ? front + radius * Math.sin(a) : 2 * front + Math.PI * radius - s, z = radius * (1 - Math.cos(Math.max(0, Math.min(Math.PI, a))));
+      for (let j = 0; j <= M; j++) { const per = lo + (hi - lo) * j / M; V.push([along * dx - per * dy, along * dy + per * dx, z, ((s * dx - per * dy) / ax + 1) / 2, ((s * dy + per * dx) / ay + 1) / 2, a]); }
+    });
+    for (let q = 0; q + M + 2 < V.length; q++) if (q % (M + 1) < M) T.push([q, q + M + 2, q + 1], [q, q + M + 1, q + M + 2]);
+    return { v: V, t: T, turn: { x: dx, y: dy } };
   }
 
   // ---- the CANVAS_FX catalog ----
@@ -19471,6 +20667,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       rx, ry, rz, shading, light: p.light == null ? null : fparam(p, 'light', 53, t), F: F,
     };
     if (faceOpts && faceOpts.faceTex) { mo.faceTex = faceOpts.faceTex; mo.trisPerFace = faceOpts.trisPerFace; }   // #1246 U11 (absent: the old call, key for key)
+    mo.net = mesh;
     renderMesh(B, tex, bb.w, bb.h, mesh.v, mesh.t, mo);
   }
   // ---- Motion Blur (Content) — TEMPORAL blur driven by what moves INSIDE the plate ----
@@ -19479,14 +20676,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   // familiar style) · 1 Directional Smear (global vector, masked) · 2 Echo Trails (long exposure feedback)
   // · 3 Frame Blend (temporal smoothing — rescues low-fps clips). Works during forward playback,
   // frame-stepping and export; a backwards seek or a >0.35s jump just shows the frame unblurred.
-  let _mfSa = null, _mfSb = null, _mfW1 = null, _mfMask = null, _mfMov = null;
+  let _mfSa = null, _mfSb = null;
   const _mflow = {};   // layerId -> { cv (prev plate), t, at, acc (echo feedback) }
   // Temporal state carries PREVIEW history — an export starting at the playhead would blur against (or
   // inherit an echo trail from) frames the user merely previewed, making the first exported frame depend
   // on what was on screen beforehand. The exporter calls this right after setting FM._exporting.
   // …and Deflicker's brightness history (#966 B53, a PIXEL_FX kernel with its own store: dfReset, beside it near FM._FX_TABLES)
   // …and Auto Grade's smoothed grade (#966 B51, a PIXEL_FX kernel with its own store: agReset, beside it near FM._FX_TABLES)
-  FM.resetMotionFlowCache = function () { for (const k in _mflow) delete _mflow[k]; dfReset(); agReset(); };
+  FM.resetMotionFlowCache = function () { for (const k in _mflow) delete _mflow[k]; for (const k in _foot) { footDrop(_foot[k]); delete _foot[k]; } dfReset(); agReset(); };
   /* ═══ bughunt8 #9: THE TILT PLATES ARE GIVEN BACK WHEN AN EXPORT ENDS AND WHEN THE PROJECT CHANGES ═══════════════════════════════
    * draw3DTiltLayer's pair (_t3Pool) and the three pools of the passes that follow a tilt plate past the frame (_pfPoolT,
    * _wpPoolT, _cfPoolT) are sized to the last plate drawn through them and were never released: one export frame of a 1080 × 1920
@@ -19500,7 +20697,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   FM.releaseTiltPools = function () {
     if (_t3Depth || _pfDepth || _wpDepth || _cfDepth) return false;
     _tiltPools().forEach(pool => {
-      pool.forEach(s => { if (s) ['A', 'B', 'M'].forEach(k => { const c = s[k]; if (c) { c.width = 0; c.height = 0; } }); });   // M: Card Flip's other layer (#1246 U10)
+      pool.forEach(s => { if (s) ['A', 'B', 'M', 'S'].forEach(k => { const c = s[k]; if (c) { c.width = 0; c.height = 0; } }); });   // M: Card Flip's other layer (#1246 U10); S: the tilt's second picture (#1387, 23)
       pool.length = 0;
     });
     [_dbP, _dbQ].concat(_cubeTex).forEach(c => { if (c) { c.width = 0; c.height = 0; } });   // #1246 U5: a long Directional Blur's grown plates, the same reason; U11: the Cube's face crops
@@ -19520,13 +20717,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
    * them all, at the moments a picture is not waiting: an export's end and a project switch (js/exporter.js, js/storage.js), soon after
    * the effects sheet closes (js/fx-browser.js), and when the app is put away, where the system counts what each page holds.
    * NOTHING DRAWN CHANGES: every one of them is sized and wiped (or wholly written) by its effect before it is read, which is why the
-   * plate's size may change between two frames at all; _grCanvas, kept with the picture it was made from, goes with that memory.
+   * plate's size may change between two frames at all; _grCanvas, kept with the picture it was made from, goes with that memory, and
+   * _slPool, which holds Speed Lines' strokes between two redraws, is emptied: they are drawn again.
    * What an effect remembers ON PURPOSE is not here: the previous frames of _mflow, the film of Grain, the sprites, a text's measure.
    * Never mid-render: with any depth counter up nothing is touched, and it answers false. */
   let _gA = null, _gB = null;   // Liquid Glass's two plates: its kernel is a closure of its own, and kept in there nothing else could reach them
-  const _scratchPools = () => [_pmPool, _mbPool, _pfPool, _fcPool, _wpPool, _sqPool, _dspPool, _cfPool, _expPool, _dfPool, _miPool, _pxPool, _fbPool, _olPool, _adjFcPool, _mgPool];
+  const _scratchPools = () => [_pmPool, _mbPool, _lpPoolD, _cfPoolD, _pfPool, _pfPoolD, _fcPool, _fcPoolD, _lpPool, _pairPool, _wpPool, _sqPool, _dspPool, _cfPool, _expPool, _dfPool, _miPool, _pxPool, _fbPool, _olPool, _adjFcPool, _mgPool, _slPool, _inkP, _footPool, _footCv];
   const _scratchOnes = () => [_adjBlendCv, _adjCssOut, _adjCv, _adjEdge, _adjTmp, _bbScan, _blendMaskCv, _camAcc, _camCv, _cbA, _cbNorm, _cbZ, _cfTex, _cfTexB, _cropA, _cropB, _dnA, _dnB, _dnC, _dnM,
-    _duA, _duB, _e1Cm, _e1Cs, _echoT, _fbCanvas, _fogA, _gA, _gB, _grCanvas, _halC, _lwA, _lwB, _manualCv, _maskCv, _mbcA, _mbcB, _meshBlk, _mfMask, _mfMov, _mfW1, _nbA, _nbS, _psA, _psB, _reC,
+    _duA, _duB, _e1Cm, _e1Cs, _echoT, _fbCanvas, _fogA, _gA, _gB, _grCanvas, _halC, _lwA, _lwB, _manualCv, _maskCv, _meshBlk, _nbA, _nbS, _psA, _psB, _reC,
     _rgbA, _rgbB, _slC, _thA, _thB, _tiA, _tiB, _tileC, _trTint966, _wxMask];
   const _isCv = c => !!c && typeof c.getContext === 'function';
   const _eachScratch = fn => {
@@ -19534,13 +20732,20 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       if (_isCv(s)) fn(s); else if (s) Object.keys(s).forEach(k => { if (_isCv(s[k])) fn(s[k]); });
     }));
     _scratchOnes().forEach(c => { if (_isCv(c)) fn(c); });
+    _kept.forEach(k => fn(k.cv));   // #1392
   };
-  const _drawing = () => !!(_pmDepth || _mbDepth || _pfDepth || _fcDepth || _wpDepth || _sqDepth || _cfDepth || _expDepth || _t3Depth || _dfDepth || _miDepth || _pxDepth || _fbDepth || _olDepth);
+  const _drawing = () => !!(_pmDepth || _mbDepth || _pfDepth || _fcDepth || _lpDepth || _wpDepth || _sqDepth || _cfDepth || _expDepth || _t3Depth || _dfDepth || _miDepth || _pxDepth || _fbDepth || _olDepth || _footDepth);
   FM.releaseScratch = function () {
     if (_drawing()) return false;
+    for (const k in _genBufs) delete _genBufs[k];   // genScratch's: a Dust at 1080p keeps 6 MB there, at 4K 25
     _ssBufs = _opBufs = null;   // #1392: Soften Skin's Smooth planes and Oil Paint's, kept between frames (ssScratch, opScratch)
     _eachScratch(c => { if (c.width || c.height) { c.width = 0; c.height = 0; } });
     _scratchPools().forEach(pool => { pool.length = 0; });
+    keepNone();   // #1392: and the pictures kept
+    for (const k in _foot) footPlates(_foot[k], '');   // #1425: Echo's trails and Blend's last pictures
+    _glassF.length = 0; if (FM.glWarp && FM.glWarp.release) FM.glWarp.release();
+    if (FM.glFlow) FM.glFlow.release();   // #1425
+    if (FM.glMesh) FM.glMesh.release(); _meshF = new Float32Array(0);   // #1425
     _grLast = null;   // gradeCanvas answers with _grCanvas as it stands while this says it still holds that picture
     _cpuBlurA = _cpuBlurC = _cpuBlurLine = _fxScratch = _lnRaw = _sfCov = _sfAcc = _hsA = _hsB = _hsLn = _ccY = _ccB = _ccR = null;
     _w966M = _w966L = _hx966S = _ctP = _ctLn = _ctA = _ctB = _ctY = _ctE = _ctF = _dmbTmp = _dmbOut = _dmbPrev = _fnGrid = _asS = _asG = _asTC = _asTA = null;
@@ -19564,7 +20769,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   FM._dirBlurPoolPixels = function () { let n = 0; [_dbP, _dbQ, _edgePad, _dbT].forEach(c => { if (c) n += (c.width || 0) * (c.height || 0); }); return n; };
   FM._tiltPoolPixels = function () {
     let n = 0;
-    _tiltPools().forEach(pool => pool.forEach(s => { if (s) ['A', 'B', 'M'].forEach(k => { const c = s[k]; if (c) n += (c.width || 0) * (c.height || 0); }); }));
+    _tiltPools().forEach(pool => pool.forEach(s => { if (s) ['A', 'B', 'M', 'S'].forEach(k => { const c = s[k]; if (c) n += (c.width || 0) * (c.height || 0); }); }));
     return n;
   };
   function _mfRec(id, W, H) {
@@ -19595,57 +20800,54 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     for (let i = 0, j = 0; j < g.length; i += 4, j++) g[j] = (0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]) * (d[i + 3] / 255);
     return g;
   }
-  // Coarse block-matched flow field: 8px blocks at ~160px wide, search ±5. Returns per-block
-  // velocity (block moved BY (vx,vy) since the previous frame) + normalized frame-diff per block.
-  function _mfField(prevCv, curCv, W, H, thr) {
-    const FW = 160, FH = Math.max(16, Math.round(H * 160 / W)), BS = 8, R = 5;
-    const gp = _mfGrayOf(prevCv, FW, FH, false), gc = _mfGrayOf(curCv, FW, FH, true);
-    const gw = Math.floor(FW / BS), gh = Math.floor(FH / BS), n = gw * gh;
+  /* THE MATCHING, on two small grey pictures of w × h (gp the one before, gc this one): where each piece of 8 × 8 came from. Tried in 312 places a piece; a place is given up as soon as its sum has passed the best one, or
+     the one the piece beside it came from (#1425: nearly everywhere after a row or two of the eight; the answer is the same to the last bit). */
+  function _mfMatch(gp, gc, FW, FH, thr) {
+    const BS = 8, gw = Math.floor(FW / BS), gh = Math.floor(FH / BS), n = gw * gh;
     const vx = new Float32Array(n), vy = new Float32Array(n), df = new Float32Array(n), res = new Float32Array(n);   // res: the change left after the best match (r5, Datamosh's cut test)
-    const sadOf = g => (ox, oy, px, py) => {   // cur block at (ox,oy) vs block (px,py) of g, the previous frame
+    const sad = (ox, oy, px, py, top) => {   // this picture's piece at (ox, oy) against the one at (px, py) of the picture before
       let s = 0;
-      for (let y = 0; y < BS; y++) {
-        const cy = oy + y, py2 = py + y;
-        if (py2 < 0 || py2 >= FH) { s += BS * 40; continue; }
-        const cRow = cy * FW, pRow = py2 * FW;
-        for (let x = 0; x < BS; x++) {
-          const px2 = px + x;
-          s += (px2 < 0 || px2 >= FW) ? 40 : Math.abs(gc[cRow + ox + x] - g[pRow + px2]);
-        }
+      if (px >= 0 && py >= 0 && px + BS <= FW && py + BS <= FH) {
+        for (let y = 0; y < BS && s < top; y++) { const c = (oy + y) * FW + ox, p = (py + y) * FW + px; for (let x = 0; x < BS; x++) s += Math.abs(gc[c + x] - gp[p + x]); }
+        return s;
+      }
+      for (let y = 0; y < BS && s < top; y++) {
+        const py2 = py + y; if (py2 < 0 || py2 >= FH) { s += BS * 40; continue; }
+        const c = (oy + y) * FW + ox, p = py2 * FW;
+        for (let x = 0; x < BS; x++) { const px2 = px + x; s += (px2 < 0 || px2 >= FW) ? 40 : Math.abs(gc[c + x] - gp[p + px2]); }
       }
       return s;
     };
-    const sad = sadOf(gp);
-    const thrSad = thr * 255 * BS * BS;   // block considered static below this diff
+    const thrSad = thr * 255 * BS * BS;   // a piece that changed less than this stands still
+    let ldx = 0, ldy = 0;
     for (let by = 0; by < gh; by++) for (let bx = 0; bx < gw; bx++) {
       const i = by * gw + bx, ox = bx * BS, oy = by * BS;
-      const d0 = sad(ox, oy, ox, oy);
+      const d0 = sad(ox, oy, ox, oy, Infinity);
       df[i] = d0 / (255 * BS * BS); res[i] = df[i];
-      if (d0 <= thrSad) continue;   // unchanged block → no motion
-      // A near-uniform block has nothing to track: a VACATED region (object just left) would
-      // otherwise "match" any same-coloured area and claim a bogus vector (occlusion artifact).
+      if (d0 <= thrSad) continue;
+      // A near-uniform block has nothing to track: a VACATED region (object just left) would otherwise "match" any same-coloured area and claim a bogus vector (occlusion artifact).
       let mean = 0, dev = 0;
       for (let y2 = 0; y2 < BS; y2++) { const r2 = (oy + y2) * FW + ox; for (let x2 = 0; x2 < BS; x2++) mean += gc[r2 + x2]; }
       mean /= BS * BS;
       for (let y2 = 0; y2 < BS; y2++) { const r2 = (oy + y2) * FW + ox; for (let x2 = 0; x2 < BS; x2++) dev += Math.abs(gc[r2 + x2] - mean); }
       if (dev / (BS * BS) < 5) continue;
-      // Two-stage search: coarse step 3 over ±24 flow px (~16% of the frame width PER FRAME — a
-      // hard sword-swing still lands inside), then a ±2 fine pass around the best coarse hit.
+      // Two-stage search: coarse step 3 over ±24 flow px (~16% of the frame width PER FRAME, so a hard sword-swing still lands inside), then a ±2 fine pass around the best coarse hit.
       let best = d0, bdx = 0, bdy = 0;
+      const near = ldx || ldy ? sad(ox, oy, ox + ldx, oy + ldy, best) * 1.000001 + 1e-6 : Infinity;   // where the last piece came from: one of the places tried below, so nothing worse than it can win
       for (let dy = -24; dy <= 24; dy += 3) for (let dx = -24; dx <= 24; dx += 3) {
         if (!dx && !dy) continue;
-        const s = sad(ox, oy, ox + dx, oy + dy);
+        const s = sad(ox, oy, ox + dx, oy + dy, best < near ? best : near);
         if (s < best) { best = s; bdx = dx; bdy = dy; }
       }
       const cbx = bdx, cby = bdy;
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         if (!dx && !dy) continue;
-        const s = sad(ox, oy, ox + cbx + dx, oy + cby + dy);
+        const s = sad(ox, oy, ox + cbx + dx, oy + cby + dy, best);
         if (s < best) { best = s; bdx = cbx + dx; bdy = cby + dy; }
       }
       res[i] = best / (255 * BS * BS);
       // only accept a genuinely better match — otherwise it's appearance change, not motion
-      if (best < d0 * 0.75) { vx[i] = -bdx; vy[i] = -bdy; }   // block CAME FROM (dx,dy) → moved by −(dx,dy)
+      if (best < d0 * 0.75) { vx[i] = -bdx; vy[i] = -bdy; ldx = cbx; ldy = cby; }   // block CAME FROM (dx,dy) → moved by −(dx,dy)
     }
     // 3×3 pass: direction from the box AVERAGE (kills speckle), magnitude from the neighbourhood
     // MAX. A plain average dilutes a small fast object to a fraction of its true motion AND stops
@@ -19665,6 +20867,11 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       if (al > 1e-3 && mmax > 0.3) { sx[i] = (ax / al) * mmax; sy[i] = (ay / al) * mmax; }
     }
     return { vx: sx, vy: sy, df: df, res: res, gp: gp, gc: gc, thr: thr, gw: gw, gh: gh, FW: FW, FH: FH, BS: BS };
+  }
+  // …on two plates of any size: Coarse block-matched flow field, 8px blocks at ~160px wide. Per-block velocity (block moved BY (vx,vy) since the previous frame) + normalized frame-diff per block. (Datamosh)
+  function _mfField(prevCv, curCv, W, H, thr) {
+    const FW = 160, FH = Math.max(16, Math.round(H * 160 / W));
+    return _mfMatch(_mfGrayOf(prevCv, FW, FH, false), _mfGrayOf(curCv, FW, FH, true), FW, FH, thr);
   }
 
   // The emitter's WORLD position at time bt: the layer's own x/y (behavior-resolved) carried through its
@@ -20382,6 +21589,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const zkRaw = p.aspect == null ? 100 : FM.evalProp(p.aspect, t);
       const zk = isFinite(zkRaw) ? Math.max(25, Math.min(400, zkRaw)) / 100 : 1;
       const oval = zk !== 1, zsx = oval ? Math.sqrt(zk) : 1, zsy = oval ? 1 / zsx : 1;
+      /* #1246 clause 6: LOOK. Strokes (new instances) is slStrokes1246's; without the key (every saved Speed Lines) it is Lines, the code below, untouched. */
+      if (Math.round(fparam(p, 'look', 0, t)) === 1) { slStrokes1246(A, B, W, H, p, t, lt, count, maxR, innerR, jit, cx, cy, add, rgb, slOp, slRain, parallel, zsx, zsy, spin, ps, layer ? layer.id : ''); return; }
       // The ink is built on its OWN surface, because the clear zone has to erase ink without
       // erasing the picture — a destination-out punch straight into B would knock a hole in the
       // layer. Its own plate also lets Add mean "additive against the picture", which is what a
@@ -20736,188 +21945,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       B.drawImage(rec.cv, 0, 0);
       if (blend > 0) { B.globalAlpha = blend; B.drawImage(A, 0, 0); B.globalAlpha = 1; }
     },
-    // ---- Motion Blur (Content) ----
-    motionflow: function (A, B, W, H, bb, p, t, tl, layer) {
-      // Onion-skin ghosts render this same layer at t±0.2s, which drags the per-layer time record
-      // backwards and forwards until it resets on every paint — with onion skin on, the blur never
-      // ran at all. Pass the ghost frames through BEFORE any record is touched.
-      if (FM._mfGhost) { B.drawImage(A, 0, 0); return; }
-      const id = (layer && layer.id) || '_anon';
-      const rec = _mfRec(id, W, H);
-      const style = Math.round(FM.evalProp(p.style, t) || 0);
-      const amount = p.amount == null ? 1 : Math.max(0, FM.evalProp(p.amount, t));
-      const samples = Math.max(4, Math.min(24, Math.round(p.samples == null ? 10 : FM.evalProp(p.samples, t))));
-      const thr = Math.max(0.005, p.threshold == null ? 0.05 : FM.evalProp(p.threshold, t));
-      const soft = Math.max(0, Math.min(1, p.softness == null ? 0.5 : FM.evalProp(p.softness, t)));
-      // Two-slot plate cache: `cv` is the frame before this one, `prev` the one before that.
-      // ADVANCE (t moved forward) → blur against cv, then rotate the slots. REPAINT (same t —
-      // paused param tweaks, inspector refreshes) → blur against prev so the effect stays VISIBLE
-      // while you adjust it instead of collapsing to a sharp frame. Anything else (backwards seek,
-      // big jump) → reset and show sharp for one frame.
-      const advance = rec.t >= 0 && t > rec.t + 1e-4 && (t - rec.t) <= 0.35;
-      const repaint = rec.t >= 0 && Math.abs(t - rec.t) <= 1e-4 && rec.prev && (rec.t - rec.tPrev) <= 0.35;
-      const ref = advance ? rec.cv : (repaint ? rec.prev : null);
-      const rotate = () => {   // cv→prev, A→cv (reuses the spare canvas — no per-frame allocation)
-        let spare = rec.prev;
-        if (!spare) spare = document.createElement('canvas');
-        if (spare.width !== W || spare.height !== H) { spare.width = W; spare.height = H; }
-        rec.prev = rec.cv; rec.cv = spare;
-        const c = rec.cv.getContext('2d'); c.clearRect(0, 0, W, H); c.drawImage(A, 0, 0);
-        rec.tPrev = rec.t; rec.t = t; rec.at = performance.now();
-      };
-      const reset = () => {
-        const c = rec.cv.getContext('2d'); c.clearRect(0, 0, W, H); c.drawImage(A, 0, 0);
-        rec.t = t; rec.tPrev = -1; rec.prev = null; rec.at = performance.now();
-        rec.accSeeded = false;   // the trail is gone with the history it was built from
-      };
-      const done = () => { if (advance) rotate(); };   // repaint leaves the slots untouched
-      if (amount <= 0.001 || (!ref && style !== 2)) {
-        B.drawImage(A, 0, 0);
-        if (advance) rotate(); else if (!repaint) reset();
-        return;
-      }
-
-      if (style === 3) {   // FRAME BLEND — temporal smoothing (low-fps rescue)
-        B.drawImage(A, 0, 0);
-        B.save(); B.globalAlpha = Math.min(0.85, amount * 0.45); B.drawImage(ref, 0, 0); B.restore();
-        done(); return;
-      }
-      if (style === 2) {   // ECHO TRAILS — long-exposure feedback
-        if (!rec.acc) { rec.acc = document.createElement('canvas'); rec.acc.width = W; rec.acc.height = H; rec.accSeeded = false; }
-        const ac = rec.acc.getContext('2d');
-        // accSeeded: switching Style to Echo while PAUSED created an empty accumulator and the repaint
-        // shortcut below handed that blank canvas straight out — the layer vanished until you scrubbed.
-        // An unseeded accumulator falls through to the !advance branch, which seeds it from A and shows
-        // the sharp frame.
-        if (repaint && rec.accSeeded) { B.drawImage(rec.acc, 0, 0); return; }   // same frame — the trail is already merged
-        if (!advance) { ac.clearRect(0, 0, W, H); ac.drawImage(A, 0, 0); rec.accSeeded = true; B.drawImage(A, 0, 0); reset(); return; }
-        const persist = Math.min(0.96, 0.35 + amount * 0.3);
-        ac.save(); ac.globalCompositeOperation = 'destination-in'; ac.fillStyle = 'rgba(0,0,0,' + persist + ')'; ac.fillRect(0, 0, W, H); ac.restore();
-        // merge with LIGHTEN (per-channel max, the familiar echo style) — an opaque new frame would otherwise
-        // paint its background right over the trail and hide it
-        ac.save(); ac.globalCompositeOperation = 'lighten'; ac.drawImage(A, 0, 0); ac.restore();
-        rec.accSeeded = true;
-        B.drawImage(rec.acc, 0, 0);
-        done(); return;
-      }
-
-      /* Debug hook (queue 578): is `ref` actually a DIFFERENT frame from `A`? Two probes disagreed about
-       * whether this kernel sees motion, and the difference between "the effect is broken" and "my probe
-       * handed it the same frame twice" is exactly this comparison. Cheap: 1 in ~4000 pixels. */
-      try {
-        const _dw = 40, _dh = Math.max(1, Math.round(40 * H / W));
-        if (!FM._mfDbgA) { FM._mfDbgA = document.createElement('canvas'); FM._mfDbgB = document.createElement('canvas'); }
-        const _ca = FM._mfDbgA, _cb = FM._mfDbgB;
-        if (_ca.width !== _dw) { _ca.width = _cb.width = _dw; _ca.height = _cb.height = _dh; }
-        const _xa = _ca.getContext('2d'), _xb = _cb.getContext('2d');
-        _xa.clearRect(0, 0, _dw, _dh); _xa.drawImage(A, 0, 0, _dw, _dh);
-        _xb.clearRect(0, 0, _dw, _dh); _xb.drawImage(ref, 0, 0, _dw, _dh);
-        const _da = _xa.getImageData(0, 0, _dw, _dh).data, _db = _xb.getImageData(0, 0, _dw, _dh).data;
-        let _diff = 0, _max = 0;
-        for (let i = 0; i < _da.length; i += 4) {
-          const d0 = Math.abs(_da[i] - _db[i]);
-          if (d0 > 8) _diff++;
-          if (d0 > _max) _max = d0;
-        }
-        FM._mfRefVsA = { differingPx: _diff, of: _da.length / 4, maxDelta: _max, identical: _diff === 0, mode: advance ? 'advance' : (repaint ? 'repaint' : 'none') };
-      } catch (e) { FM._mfRefVsA = { err: String(e).slice(0, 60) }; }
-      const F = _mfField(ref, A, W, H, thr);
-      FM._mfLastField = F;   // debug hook (harmless in prod)
-      if (style === 1) {   // DIRECTIONAL SMEAR — one dominant vector, moving areas only
-        let gx = 0, gy = 0, wsum = 0;
-        for (let i = 0; i < F.vx.length; i++) { const m = Math.hypot(F.vx[i], F.vy[i]); if (m > 0.3) { gx += F.vx[i] * m; gy += F.vy[i] * m; wsum += m; } }
-        if (wsum < 0.5) { B.drawImage(A, 0, 0); done(); return; }
-        gx = (gx / wsum) * (W / F.FW) * amount; gy = (gy / wsum) * (W / F.FW) * amount;
-        if (Math.hypot(gx, gy) < 1.2) { B.drawImage(A, 0, 0); done(); return; }
-        if (!_mfMask) _mfMask = document.createElement('canvas');
-        _mfMask.width = F.gw; _mfMask.height = F.gh;
-        const mc = _mfMask.getContext('2d');
-        const md = mc.createImageData(F.gw, F.gh);
-        for (let i = 0; i < F.df.length; i++) {
-          const a = Math.max(0, Math.min(1, (F.df[i] - thr) / (thr * (0.5 + soft) + 0.03)));
-          md.data[i * 4] = md.data[i * 4 + 1] = md.data[i * 4 + 2] = 255; md.data[i * 4 + 3] = Math.round(a * 255);
-        }
-        mc.putImageData(md, 0, 0);
-        if (!_mfMov) _mfMov = document.createElement('canvas');
-        // Guarded: assigning .width even to the SAME value frees and reallocates the backing store,
-        // and this runs every frame. Same rule every other scratch canvas here already follows.
-        if (_mfMov.width !== W || _mfMov.height !== H) { _mfMov.width = W; _mfMov.height = H; }
-        const vc = _mfMov.getContext('2d');
-        vc.clearRect(0, 0, W, H); vc.drawImage(A, 0, 0);
-        vc.save(); vc.globalCompositeOperation = 'destination-in';
-        if (ctxFilterOK()) {
-          vc.imageSmoothingEnabled = true; vc.filter = 'blur(' + Math.round(4 + soft * 10) + 'px)';
-          vc.drawImage(_mfMask, 0, 0, W, H);
-        } else { vc.imageSmoothingEnabled = true; drawBlurredNoFilter(vc, _mfMask, Math.round(4 + soft * 10), 0, 0, W, H); }   // #986 C24: the mask lost its feather
-        vc.restore();
-        /* ⚠️ REVERTED v13.42 — v13.40 replaced these three lines with a destination-out punch-out of the
-         * moving region, on the theory that a motion blur must REPLACE the object rather than veil it.
-         * The theory may well be right. The EVIDENCE for it was not: the 110 -> 117 px improvement was
-         * measured with a probe whose offscreen walk ran while the app's own rAF render was painting the
-         * SAME layer at a stale `FM.time`, which reset this kernel's frame cache on every step.
-         * Re-measured with `FM.setTime(t)` on each step so the app clock tracks the walk — the honest
-         * regime, since playback has exactly one renderer and it is always in step:
-         *     pre-fix   none 110  Smear 111 (+1)   Echo 135
-         *     post-fix  none 108  Smear 110 (+2)   Echo 135
-         * The punch-out bought ONE pixel, i.e. nothing, so it is out again rather than left in as extra
-         * machinery on the strength of a measurement that turned out to be invalid.
-         * ⚠️ **578 clause 2 is therefore still OPEN and still real** — Smear genuinely does almost
-         * nothing at its default (+1 px on a subject moving 12.7 px/frame). Echo, by contrast, works:
-         * 135 vs 110. Whatever the fix is, it is not this, and the next attempt must be measured with a
-         * synced clock from the start. */
-        B.drawImage(A, 0, 0);   // sharp base, smear layered over it
-        B.save(); B.globalAlpha = Math.min(0.5, 1.6 / samples);
-        for (let k = 0; k < samples; k++) { const f = k / (samples - 1) - 0.5; B.drawImage(_mfMov, gx * f, gy * f); }
-        B.restore();
-        done(); return;
-      }
-
-      // STYLE 0: PIXEL MOTION — per-pixel blur along the local flow vector, at a capped working res
-      const WW = Math.min(FM._exporting ? 720 : 480, W), WH = Math.max(2, Math.round(H * WW / W));
-      if (!_mfW1) _mfW1 = document.createElement('canvas');
-      if (_mfW1.width !== WW || _mfW1.height !== WH) { _mfW1.width = WW; _mfW1.height = WH; }
-      const wc = _mfW1.getContext('2d', { willReadFrequently: true });
-      wc.clearRect(0, 0, WW, WH); wc.drawImage(A, 0, 0, WW, WH);
-      const img = wc.getImageData(0, 0, WW, WH), d = img.data, src = d.slice();
-      const bScale = F.FW / WW, vScale = (WW / F.FW) * amount;
-      for (let y = 0; y < WH; y++) {
-        const byv = Math.min(F.gh - 1, (y * bScale / F.BS) | 0), row = y * WW;
-        for (let x = 0; x < WW; x++) {
-          const bi = byv * F.gw + Math.min(F.gw - 1, (x * bScale / F.BS) | 0);
-          const mvx = F.vx[bi] * vScale, mvy = F.vy[bi] * vScale;
-          const len = Math.hypot(mvx, mvy);
-          const o = (row + x) * 4;
-          // A static pixel is ERASED from the working canvas, not left alone. This canvas is at 480px
-          // and gets stretched back over the whole frame, so "leave it" meant "keep the downscaled
-          // version" — the old comment claiming it stayed razor sharp was simply false, and it is why
-          // the effect softened parts of the picture that never moved. Punched out here, the sharp
-          // full-resolution frame drawn underneath shows through instead.
-          if (len < 0.8) { d[o + 3] = 0; continue; }
-          let r = 0, g = 0, b = 0, a = 0, wsum = 0;
-          for (let k = 0; k < samples; k++) {
-            const f = k / (samples - 1) - 0.5;
-            let sx2 = Math.round(x + mvx * f), sy2 = Math.round(y + mvy * f);
-            sx2 = sx2 < 0 ? 0 : sx2 >= WW ? WW - 1 : sx2; sy2 = sy2 < 0 ? 0 : sy2 >= WH ? WH - 1 : sy2;
-            const si = (sy2 * WW + sx2) * 4;
-            // Weight each tap's COLOUR by its own alpha. Averaging straight (un-premultiplied) RGBA
-            // let every transparent tap contribute (0,0,0) and dragged edges toward black — the dark
-            // fringe around moving text.
-            const wa = src[si + 3];
-            r += src[si] * wa; g += src[si + 1] * wa; b += src[si + 2] * wa; a += wa; wsum += wa;
-          }
-          const inv = wsum > 0 ? 1 / wsum : 0;
-          d[o] = r * inv; d[o + 1] = g * inv; d[o + 2] = b * inv;
-          // Ramp the blurred layer in over the first bit of movement so the boundary between the
-          // sharp base and the smear is a gradient, not a hard step along the flow-block grid.
-          d[o + 3] = (a / samples) * Math.min(1, (len - 0.8) / 1.2);
-        }
-      }
-      wc.putImageData(img, 0, 0);
-      B.drawImage(A, 0, 0);            // the sharp, full-resolution frame — style 1 already did this
-      B.imageSmoothingEnabled = true;
-      B.drawImage(_mfW1, 0, 0, W, H);   // only the moving parts survive in here, over the top
-      done();
-    },
+    motionflow: function (A, B) { B.drawImage(A, 0, 0); },   // Motion Blur (Footage) is drawn by drawContentMotionBlur, which drawLayer calls itself (#1425)
 
     // ---- 3D solids ----
     cube3d: function (A, B, W, H, bb, p, t, tl, layer, ps, expand) {
@@ -21038,7 +22066,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const S = Math.max(bb.w, bb.h), ax = bb.w / S, ay = bb.h / S;
       const tex = extractTex(A, bb);
       const mesh = bCurl(ax, ay, amount, ang, radius);   // amount animates → rebuilt per frame (cheap)
-      const mo = { cx: bb.x + bb.w / 2, cy: bb.y + bb.h / 2, R: S / 2, rx: 0, ry: 0, rz: 0, shading, light: p.light == null ? null : fparam(p, 'light', 53, t) };
+      const mo = { cx: bb.x + bb.w / 2, cy: bb.y + bb.h / 2, R: S / 2, rx: 0, ry: 0, rz: 0, shading, light: p.light == null ? null : fparam(p, 'light', 53, t), net: mesh, turn: mesh.turn };
       /* #966 opts10: BACK — Solid colour (1) or Transparent (2) hands renderMesh its far-side choice (Card Flip's, #482 14.7: a triangle
          seen from behind filled with the Back colour, or left out); Mirror (0, and absent) adds nothing, so the call is the old call. */
       const bk10 = Math.round(fparam(p, 'back', 0, t));
@@ -21115,7 +22143,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
             return [(X * ca + s) * hw, (Y * ca + s) * hh, (Y - X) / Math.SQRT2 * sa * zs]; }, 8, 8);
         } else card = bParam((u, v) => [x0 + (x1 - x0) * u, y0 + (y1 - y0) * v, 0], 8, 8);   // the hinge is the origin, so it stays put
         renderMesh(B, tex, bb.w, bb.h, card.v, card.t, { cx: px, cy: py, R: R, rx: diag ? 0 : (m !== 0 ? rad : 0), ry: diag ? 0 : (m !== 1 ? rad : 0), rz: 0, shading: 0,
-          F: solidF(p, t), back: bk, backColor: typeof p.color === 'string' ? p.color : '#ffffff', backTex: bTex });
+          F: solidF(p, t), back: bk, backColor: typeof p.color === 'string' ? p.color : '#ffffff', backTex: bTex, net: card, grid: 'card' });
         return;
       }
       B.save();
@@ -22337,7 +23365,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
     // render the layer with the rgbsplit effect removed (full opacity, normal blend) — keeps other fx/mask/blur
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'rgbsplit'), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'rgbsplit'), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
     if (dd <= 0 && gsh === 0) { ctx.save(); baseT(ctx); ctx.globalAlpha = opacity; ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over'; ctx.filter = 'none'; ctx.drawImage(_rgbA, OX, OY, PWp, PHp); ctx.restore(); return; }
     const src = actx.getImageData(0, 0, W, H).data;
@@ -22405,7 +23433,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const actx = _psA.getContext('2d');
     baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'posterize'), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'posterize'), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
     const img = actx.getImageData(0, 0, W, H), d = img.data;
     posterizePixels(d, q, (fx && fx.params) || {}, t);
@@ -22449,7 +23477,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     if (ext) { a.setTransform(1, 0, 0, 1, 0, 0); a.clearRect(0, 0, FW, FH); }
     baseT(a); a.clearRect(0, 0, W, H);
     a.globalAlpha = 1; a.globalCompositeOperation = 'source-over'; a.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     _fogBusy = true;                                   // the plate's own draw must not re-enter here
     try { drawLayer(a, tmp, t, scene); } finally { _fogBusy = false; }
     a.save(); a.setTransform(1, 0, 0, 1, 0, 0);
@@ -22493,7 +23521,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
          and blurred with the layer it came out lighter — MEASURED 0.25–0.36 of the look off the real filter, where the
          same layer without a shadow sits at 0.03 (#986 batch 2 review). */
       drawLayer(a, Object.assign({}, layer, {
-        __fmNoDfc: 1, blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), shadow: null,
+        __fmNoDfc: 1, blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, shadow: null,
         transform: Object.assign({}, layer.transform, { opacity: 1 }),
       }), t, scene);
       ctx.save();
@@ -22525,7 +23553,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const actx = _tiA.getContext('2d');
     baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'tint'), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'tint'), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
     const img = actx.getImageData(0, 0, W, H), d = img.data;
     tintPixels(d, am, C, (fx && fx.params) || {}, t);
@@ -22560,10 +23588,10 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const actx = _thA.getContext('2d');
     baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'threshold'), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'threshold'), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
     const img = actx.getImageData(0, 0, W, H), d = img.data;
-    thresholdPixels(d, cut, (fx && fx.params) || {}, t);
+    thresholdPixels(d, cut, resolveFxColors((fx && fx.params) || {}, t), t);   // #686 (23 Dec): the caller resolves its own copy and hands over the EFFECT, so Below or Above with keyframes was still an object here, and drew black
     _thB.getContext('2d').putImageData(img, 0, 0);
     ctx.save();
     baseT(ctx);
@@ -22595,7 +23623,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const actx = _duA.getContext('2d');
     baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'duotone'), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'duotone'), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
     const img = actx.getImageData(0, 0, W, H), d = img.data;
     duotonePixels(d, am, A, B, (fx && fx.params) || {}, t);
@@ -22877,7 +23905,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     baseT(actx); actx.clearRect(OX, OY, _np.PWp, _np.PHp);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
     const sx = v => (v - OX) * ps, sy = v => (v - OY) * ps, sl = v => v * ps;   // project → plate pixels
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'mirror'), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'mirror'), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
     ctx.save();
     baseT(ctx);
@@ -22970,7 +23998,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const actx = _pxA.getContext('2d');
     baseT(actx); actx.clearRect(OX, OY, W, H);
     actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'pixelate'), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+    const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => fx ? e !== fx : e.type !== 'pixelate'), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
     drawLayer(actx, tmp, t, scene);
     ctx.save();
     baseT(ctx);
@@ -23294,6 +24322,14 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     return c.getTransform();
   }
   FM._layerCTM = layerCTM;   // exposed for the motion-blur tests
+  /* WHERE THE PICTURE OF `layer` IS AT TIME tau. A group is drawn by its members, each through the group's own place (applyParentChain), and there it turns, grows and leans about its own middle (#630). layerCTM of
+     the group itself knows of no middle: it has it turn about the project's corner. Motion Blur (Object), which smears a flattened group along the group's own movement (#687), took that, so a group that turned
+     was smeared sideways, all of it: one with its middle at (700, 1100), turning 90 degrees a second, by 34 px at the middle, which stands still. Anything that asks where a group's picture goes asks here. */
+  function pictureCTM(layer, tau, scene) {
+    const S = scene || FM.scene, m = layer && layer.type === 'group' && S && (S.layers || []).some(l => l && l.id === layer.id) ? FM.parentChainMatrix({ id: layer.id + ':picture', parent: layer.id }, tau, S) : null;
+    return m ? new DOMMatrix([m.a, m.b, m.c, m.d, m.e, m.f]) : layerCTM(layer, tau, scene);
+  }
+  FM._pictureCTM = pictureCTM;   // a suite seam
   /* ═══ bughunt4 #1b — THE PARENT CHAIN AS THE ONE MATRIX THE RENDERER DRAWS IT WITH, FOR THE EDITOR ═══════════════════════
    * bughunt4 #1 (cedde93f) made applyParentChain compose each parent as the full affine a single layer applies: its flip, its
    * unlinked Width / Height, its skew, its depth and its own link mode, a group's about its pivot. The editor's maths kept a
@@ -23429,17 +24465,19 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
 
   // How far does the layer's own outline travel between two times, in project px? Corner distance,
   // not centre distance — a pure rotation or a scale moves no centre at all but smears plenty.
-  function layerMotionBetween(layer, t0, t1, scene) {
-    const A = layerCTM(layer, t0, scene), B = layerCTM(layer, t1, scene);
+  function layerMotionBetween(layer, t0, t1, scene, at) {   // at: the moment whose picture is smeared, for a group's box
+    const A = pictureCTM(layer, t0, scene), B = pictureCTM(layer, t1, scene);
     if (!A || !B) return null;
-    const sz = (FM.layerSize ? FM.layerSize(layer) : { w: 100, h: 100 });
+    // a group's outline is its members' box, in their own space (FM.layerSize knows of no group and answers 100 x 100, so a big group that turned had almost no travel, and two or three slices of blur)
+    const gb = layer.type === 'group' && FM.groupBoundsLocal ? FM.groupBoundsLocal(layer, scene || FM.scene, at == null ? (t0 + t1) / 2 : at) || FM.groupRestBoundsLocal(layer, scene || FM.scene) : null;
+    const sz = gb ? { w: gb.maxX - gb.minX, h: gb.maxY - gb.minY } : (FM.layerSize ? FM.layerSize(layer) : { w: 100, h: 100 });
     const tr = layer.transform || {};
     const ax = anchorX(tr);
     const ay = anchorY(tr);
     const w = sz.w || 0, h = sz.h || 0;
     let worst = 0;
     for (let i = 0; i < 4; i++) {
-      const lx = ((i & 1) ? 1 - ax : -ax) * w, ly = ((i & 2) ? 1 - ay : -ay) * h;
+      const lx = gb ? gb.minX + ((i & 1) ? w : 0) : ((i & 1) ? 1 - ax : -ax) * w, ly = gb ? gb.minY + ((i & 2) ? h : 0) : ((i & 2) ? 1 - ay : -ay) * h;
       const ax0 = A.a * lx + A.c * ly + A.e, ay0 = A.b * lx + A.d * ly + A.f;
       const bx0 = B.a * lx + B.c * ly + B.e, by0 = B.b * lx + B.d * ly + B.f;
       const d = Math.hypot(bx0 - ax0, by0 - ay0);
@@ -24472,57 +25510,368 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
   }
 
   let _blendMaskCv = null;
-  // Content-space motion blur: render the layer at a NEUTRAL transform (centered, no rotation/scale/
-  // skew/parent), run the optical-flow blur in that transform-free space, then composite with the
-  // layer's REAL transform. Result: internal motion (a swinging sword, playing footage) blurs;
-  // moving/zooming the whole layer to reframe it does NOT.
-  let _mbcA = null, _mbcB = null;
+  /* ═══ MOTION BLUR (FOOTAGE), MADE LIGHT AND TRUE (#1425) ═══════════════════════════════════════════════════════════════════════════
+   * His words: it "just completely demolishes any hopes and dreams I may have of wanting the app to not be Lagi", and "effect should
+   * never completely lag out a thing but it also … should be a compromised effects that isn't as good as it could be".
+   * WHAT IT DID, in every frame: the layer drawn at the project's full size whatever the stage's (so a smaller stage made nothing
+   * cheaper), that plate and the last one copied whole off the graphics chip to be shrunk to 160 px, both once more for a note nobody
+   * read, and ten full plates laid over each other or 480 px worked out point by point. The plate held the clip fitted into 92 % of a
+   * frame: one wider than the frame was drawn up to three times smaller and blown up again, soft all over, also where nothing moved. And
+   * the way it found was mostly wrong (footFlow), so what moved was smeared to some side, in squares.
+   * NOW: its plate is the one every effect has (nestedPlate: the frame, at the stage's size), so what stands still is the very picture
+   * the clip has without the effect. It is shrunk on the chip, by halves, to 160 px on its short side, and only that small picture is
+   * read. The small pictures of the last frames are remembered, not made again; they have one size whatever the stage has, so a stage
+   * that gets smaller while it plays no longer costs the frame its blur. Moving, scaling or turning the clip never smears it: when it
+   * lies elsewhere than it did, the small picture before is laid where the clip lies now (footThere), and what is left is what moved
+   * inside it. Then footFlow and footPoints say how each point moved, and one pass on the chip lays the blur at full size
+   * (js/gl-color.js FM.glFlow); a device without one gets footRounds.
+   * A frame is held against the picture ONE FRAME OF THE PROJECT before it, on the stage as in a file, not against the last one drawn: a
+   * screen of 60 pictures a second, and a file of 60, show each picture of a film of 30 twice, and every second one came out sharp. When
+   * the stage or the file is slower than the film, the blur is as long as one frame of the film moves. And a picture that did not change
+   * keeps the blur it had for a moment (FOOT_HOLD), or as long as the one before it was shown: a drawn film shows each for two or three
+   * frames, and flickered between blurred and sharp. So the frame he pauses on keeps it too. */
+  const FOOT_W = 160, FOOT_HOLD = 0.054, FOOT_FAR = 0.35, FOOT_RING = 6, FOOT_SLACK = 0.3;
+  const _footPool = [], _footCv = [];   // by depth: A the layer without this effect, S and T footRounds' pair · the small ones: 0/1 grey, 2 its stencil, 6 on the halves
+  let _footDepth = 0;
+  const _foot = {};   // layer / effect -> what it remembers: h the small pictures (s a spare one, n how many there were), p the last two held against each other, Q the last movement (of picture nQ, at tQ, where the content lay as vQ says), tN since when the picture is shown and len how long the one before it was, a b e o the plates of Blend and Echo
+  function footCanvas(i, w, h) {
+    const c = _footCv[i] || (_footCv[i] = document.createElement('canvas'));
+    if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+    return c;
+  }
+  // what one remembers goes, its plates at once: Safari holds on to a canvas nobody uses for a good while
+  function footPlates(r, but) { for (const k of 'abeo') if (r[k] && but.indexOf(k) < 0) { r[k].cv.width = r[k].cv.height = 1; r[k] = null; } }
+  function footDrop(r) { footPlates(r, ''); r.h.length = 0; r.p = r.Q = null; }
+  function footRec(id) {
+    let r = _foot[id];
+    if (!r) {
+      const k = Object.keys(_foot);
+      if (k.length > 40) { const o = k.reduce((o, q) => _foot[q].at < _foot[o].at ? q : o); footDrop(_foot[o]); delete _foot[o]; }
+      r = _foot[id] = { h: [], s: null, n: 0, p: null, Q: null, tQ: 0, nQ: 0, k: 1, tN: 0, len: 0, at: 0, a: null, b: null, e: null, o: null };
+    }
+    r.at = performance.now();
+    return r;
+  }
+  // ways from one place to another, as [a, b, c, d, e, f] of setTransform: the way back (null for a layer with no size) · p after q
+  function footBack(q) {
+    const det = q[0] * q[3] - q[1] * q[2]; if (!(Math.abs(det) > 1e-12)) return null;
+    return [q[3] / det, -q[1] / det, -q[2] / det, q[0] / det, (q[2] * q[5] - q[3] * q[4]) / det, (q[1] * q[4] - q[0] * q[5]) / det];
+  }
+  const footThen = (p, q) => [p[0] * q[0] + p[2] * q[1], p[1] * q[0] + p[3] * q[1], p[0] * q[2] + p[2] * q[3], p[1] * q[2] + p[3] * q[3], p[0] * q[4] + p[2] * q[5] + p[4], p[1] * q[4] + p[3] * q[5] + p[5]];
+  // the plate, w × h small px of it: how light each is, then, as many again, its colour (FOOT_TONE). By halves first: one jump from 1080 to 160 px reads one point in seven, and that noise looks like movement. The last small canvas is an ordinary one, on the chip; only it is copied to where it can be read
+  function footShrink(A, W, H, w, h, into) {
+    let src = A, sw = W, sh = H;
+    for (let i = 0; i < 5 && sw > 2 * w && sh > 2 * h; i++) {
+      const cv = footCanvas(6 + i, Math.ceil(sw / 2), Math.ceil(sh / 2)), g = cv.getContext('2d');
+      g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = true; g.drawImage(src, 0, 0, sw, sh, 0, 0, sw / 2, sh / 2);
+      src = cv; sw /= 2; sh /= 2;
+    }
+    const G = footCanvas(0, w, h), g = G.getContext('2d'); g.globalCompositeOperation = 'copy'; g.imageSmoothingEnabled = true; g.drawImage(src, 0, 0, sw, sh, 0, 0, w, h);
+    const r = _fx2d(footCanvas(1, w, h)); r.globalCompositeOperation = 'copy'; r.drawImage(G, 0, 0);
+    const p = r.getImageData(0, 0, w, h).data, n = w * h, o = into && into.length === n * 2 ? into : new Float32Array(n * 2);
+    for (let i = 0, j = 0; j < n; i += 4, j++) { const a = p[i + 3] / 255; o[j] = a ? (0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]) * a : 0; o[n + j] = a ? (0.5 * p[i] - 0.2 * p[i + 1] - 0.3 * p[i + 2] + 128) * a : 0; }
+    return o;
+  }
+  /* Of a red ball on a green wall that is just as light the greys see nothing. So there are two pictures of each: g, how light it is, and c, its colour; FOOT_TONE says how the chip gets the same from red, green, blue
+     and alpha. Two pictures are held against each other in that of the two in which clearly more has changed. */
+  const FOOT_TONE = { g: [0.299, 0.587, 0.114, 0], c: [0.5, -0.2, -0.3, 128 / 255] };
+  function footSees(was, now) {
+    if (was.g.length !== now.g.length) return 'g'; let g = 0, c = 0;
+    for (let i = 0; i < now.g.length; i++) { g += Math.abs(now.g[i] - was.g[i]); c += Math.abs(now.c[i] - was.c[i]); }
+    return c > 2.5 * g ? 'c' : 'g';
+  }
+  /* The small picture `was` (its g or its c: k; v the content's way to the small px in it) laid where the clip lies in `now` (here: that way), or itself when the clip has not gone anywhere (less than a twentieth of a small px in every
+     corner), or null. What it did not hold is unknown: it gets what is there now, which says that nothing moved. */
+  function footThere(was, now, k, here) {
+    const i = footBack(here); if (!i) return null; const T = footThen(was.v, i), w = now.w, h = now.h, W = was.w, H = was.h;
+    if (W === w && H === h && [[0, 0], [w, 0], [0, h], [w, h]].every(c => Math.abs(T[0] * c[0] + T[2] * c[1] + T[4] - c[0]) < 0.05 && Math.abs(T[1] * c[0] + T[3] * c[1] + T[5] - c[1]) < 0.05)) return was[k];
+    const g = was[k], N = now[k], o = new Float32Array(w * h);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const X = T[0] * (x + 0.5) + T[2] * (y + 0.5) + T[4] - 0.5, Y = T[1] * (x + 0.5) + T[3] * (y + 0.5) + T[5] - 0.5, a = Math.floor(X), b = Math.floor(Y);
+      if (!(a >= 0 && b >= 0 && a + 1 < W && b + 1 < H)) { o[i] = N[i]; continue; }
+      const fx = X - a, fy = Y - b, p = b * W + a; o[i] = (g[p] * (1 - fx) + g[p + 1] * fx) * (1 - fy) + (g[p + W] * (1 - fx) + g[p + W + 1] * fx) * fy;
+    }
+    return o;
+  }
+  /* WHERE EACH PIECE OF THE PICTURE CAME FROM (#1425). The old search (_mfMatch, which Datamosh keeps) tried every piece alone in 312 whole places of the 160 px picture: of a ball that flies 46 px a frame over a lively
+     ground it said that twelve pieces of 700 move, to the wrong side. Here from coarse to fine: on a picture an eighth the size a step of 24 is one of 3; each finer picture starts from what was
+     found around it on the coarser one and from what the pieces before it found, and looks one point around. The last step is by parts of a point. A small thing that flies fast is too small to
+     be seen on the coarse ones: a piece that fits nowhere is looked for by itself, 24 points around, on the picture half the size (at most FOOT_LOST a frame), and its neighbours ask it.
+     gp, gc: w × h grey, the picture before and this one. Gives vectors on a net of 8 points: the piece at (x, y) was at (x − vx, y − vy). was: the last answer, one more place to try.
+     know: whether there is anything in the piece that could tell (one flat colour fits everywhere). */
+  const FOOT_LOST = 40;
+  function footHalf(g, w, h) {
+    const W = w >> 1, H = h >> 1, o = new Float32Array(W * H);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0, a = y * 2 * w, b = a + w; x < W; x++, i++, a += 2, b += 2) o[i] = (g[a] + g[a + 1] + g[b] + g[b + 1]) / 4;
+    return o;
+  }
+  // how badly the piece round (cx, cy), 2r wide, fits the picture before at a step of (dx, dy) whole points; gives up past top. What would have come from outside the picture says nothing either way.
+  function footSad(gc, gp, w, h, cx, cy, r, dx, dy, top) {
+    const ax = cx - r > 0 ? cx - r : 0, bx = cx + r < w ? cx + r : w, ay = cy - r > 0 ? cy - r : 0, by = cy + r < h ? cy + r : h, x0 = dx > ax ? dx : ax, x1 = w + dx < bx ? w + dx : bx, y0 = dy > ay ? dy : ay, y1 = h + dy < by ? h + dy : by, n = (x1 - x0) * (y1 - y0), all = (bx - ax) * (by - ay);
+    if (x1 <= x0 || y1 <= y0 || n < all * 0.4) return Infinity;
+    const k = all / n, lim = top / k; let s = 0;
+    for (let y = y0; y < y1 && s < lim; y++) for (let x = x0, c = y * w + x0, p = (y - dy) * w - dx + x0; x < x1; x++, c++, p++) s += Math.abs(gc[c] - gp[p]);
+    return s * k;
+  }
+  function footFlow(gp, gc, w, h, was) {
+    const P = [[gp, gc, w, h]]; while (P.length < 4 && Math.min(P[P.length - 1][2], P[P.length - 1][3]) >= 32) { const l = P[P.length - 1]; P.push([footHalf(l[0], l[2], l[3]), footHalf(l[1], l[2], l[3]), l[2] >> 1, l[3] >> 1]); }
+    let U = null, V = null, E = null, gw = 0, gh = 0, a, b, W, H, r, cx, cy, best, bx, by, nt; const tx = new Int16Array(48), ty = new Int16Array(48);
+    const put = (dx, dy) => {   // one more place for the piece at hand, unless it was tried
+      for (let k = 0; k < nt; k++) if (tx[k] === dx && ty[k] === dy) return; if (nt < 48) { tx[nt] = dx; ty[nt++] = dy; }
+      const s = footSad(b, a, W, H, cx, cy, r, dx, dy, best); if (s < best) { best = s; bx = dx; by = dy; }
+    };
+    const around = () => { const hx = bx, hy = by; put(hx - 1, hy); put(hx + 1, hy); put(hx, hy - 1); put(hx, hy + 1); if (bx !== hx || by !== hy) { put(bx - 1, by); put(bx + 1, by); put(bx, by - 1); put(bx, by + 1); } };
+    for (let L = P.length - 1; L >= 0; L--) {
+      a = P[L][0]; b = P[L][1]; W = P[L][2]; H = P[L][3]; r = L ? 4 : 6;
+      const st = L ? 4 : 8, nw = Math.max(1, Math.round(W / st)), nh = Math.max(1, Math.round(H / st)), n = nw * nh, u = new Float32Array(n), v = new Float32Array(n), e = new Float32Array(n), area = 4 * r * r; let lost = 0;
+      for (let j = 0, i = 0; j < nh; j++) for (let q = 0; q < nw; q++, i++) {
+        cx = Math.round((q + 0.5) * W / nw); cy = Math.round((j + 0.5) * H / nh); best = Infinity; bx = by = nt = 0;
+        const x0 = Math.max(0, Math.min(gw - 1, Math.round((q + 0.5) * gw / nw - 0.5))), y0 = Math.max(0, Math.min(gh - 1, Math.round((j + 0.5) * gh / nh - 0.5))), from = (x, y) => put(Math.round(U[y * gw + x] * 2), Math.round(V[y * gw + x] * 2));   // what the coarser picture says there, twice as far here
+        if (U) from(x0, y0); put(0, 0);
+        if (best > area * 0.5) {
+          if (U) for (let y = Math.max(0, y0 - 1); y <= y0 + 1 && y < gh; y++) for (let x = Math.max(0, x0 - 1); x <= x0 + 1 && x < gw; x++) from(x, y);
+          if (q) put(Math.round(u[i - 1]), Math.round(v[i - 1])); if (j) { put(Math.round(u[i - nw]), Math.round(v[i - nw])); if (q < nw - 1) put(Math.round(u[i - nw + 1]), Math.round(v[i - nw + 1])); }
+          if (!L && was && was.vx.length === n) put(Math.round(was.vx[i]), Math.round(was.vy[i]));
+          around();
+          if (!L && P[1] && best > area * 8 && lost < FOOT_LOST) {
+            lost++; const c = best, l = P[1]; let t = Infinity, mx = 0, my = 0;
+            for (let dy = -12; dy <= 12; dy++) for (let dx = -12; dx <= 12; dx++) { const s = footSad(l[1], l[0], l[2], l[3], cx >> 1, cy >> 1, r >> 1, dx, dy, t); if (s < t) { t = s; mx = dx; my = dy; } }
+            const wx = bx, wy = by; nt = 0; put(2 * mx, 2 * my); if (best < c) { nt = 0; around(); if (best > c * 0.5) { best = c; bx = wx; by = wy; } }   // only a place that fits far better: any lively piece finds one that fits a little better
+          }
+        }
+        u[i] = bx; v[i] = by; e[i] = best / area;
+        if (!L && (bx || by)) {   // the last part of a point, from how the fit falls off to either side
+          const l = footSad(b, a, W, H, cx, cy, r, bx - 1, by, Infinity), m = footSad(b, a, W, H, cx, cy, r, bx + 1, by, Infinity), o = footSad(b, a, W, H, cx, cy, r, bx, by - 1, Infinity), p = footSad(b, a, W, H, cx, cy, r, bx, by + 1, Infinity), dx = l + m - 2 * best, dy = o + p - 2 * best;
+          if (isFinite(dx) && dx > 1e-3) u[i] += Math.max(-0.5, Math.min(0.5, (l - m) / (2 * dx))); if (isFinite(dy) && dy > 1e-3) v[i] += Math.max(-0.5, Math.min(0.5, (o - p) / (2 * dy)));
+        }
+      }
+      U = u; V = v; E = e; gw = nw; gh = nh;
+    }
+    /* A piece that fits badly (it came in from outside, or was behind something) says what the well fitting ones around it say, the middle one of them, unless that fits it far worse still (a small thing on its own) */
+    // a piece of one flat colour fits everywhere: what it says is only what it was asked first. Only what lies in it counts, not what begins at its rim: one that held the first sliver of a thin bar found a place for that sliver, and told the pieces around it
+    const know = new Uint8Array(gw * gh);
+    for (let j = 0, i = 0; j < gh; j++) for (let q = 0; q < gw; q++, i++) {
+      const X = Math.round((q + 0.5) * w / gw), Y = Math.round((j + 0.5) * h / gh), some = 48 * r * r; let s = 0;
+      for (let y = Math.max(1, Y - r + 1), y1 = Math.min(h, Y + r) - 1; y < y1 && s <= some; y++) for (let x = Math.max(1, X - r + 1), x1 = Math.min(w, X + r) - 1, k = y * w + x; x < x1; x++, k++) { const p = gc[k + 1] - gc[k - 1], o = gc[k + w] - gc[k - w]; s += p * p + o * o; }
+      if (s > some) know[i] = 1;
+    }
+    const X = U.slice(), Y = V.slice(), lx = [], ly = [], le = [], mid = l => { l.sort((p, q) => p - q); return l[l.length >> 1]; };
+    for (let j = 0, i = 0; j < gh; j++) for (let q = 0; q < gw; q++, i++) {
+      if (!(E[i] > 6)) continue; lx.length = ly.length = le.length = 0;
+      for (let y = Math.max(0, j - 2); y <= j + 2 && y < gh; y++) for (let x = Math.max(0, q - 2); x <= q + 2 && x < gw; x++) { const k = y * gw + x; if (E[k] < E[i] * 0.6) { lx.push(U[k]); ly.push(V[k]); } }
+      if (lx.length < 4) continue; const mx = mid(lx), my = mid(ly), area = 4 * r * r, there = footSad(gc, gp, w, h, Math.round((q + 0.5) * w / gw), Math.round((j + 0.5) * h / gh), r, Math.round(mx), Math.round(my), Infinity) / area;
+      if (!(E[i] < 20 && E[i] < there * 0.5 && isFinite(there))) { X[i] = mx; Y[i] = my; }
+    }
+    return { vx: X, vy: Y, fit: E, know: know, gw: gw, gh: gh };
+  }
+  /* FROM THE NET TO THE POINTS (#1425): what the pass on the chip asks (js/gl-color.js FM.glFlow). own: how each point of the small picture moves (a piece at the rim of a thing holds the thing and the ground behind it, so
+     where the pieces around a point disagree, the point takes the one that fits it), in the third byte whether it lies in front, in the fourth how light it is. near: for each piece the longest movement that may pass over something there. Both in
+     bytes, 128 = none, as parts of `most`, the longest there is.
+     A piece counts as moving when it changed by more than Threshold and fits clearly better where it is said to come from; so does one with too little in it to tell (a wall, the sky) that goes the way of such a piece beside it
+     and fits there no worse than where it is; and a piece with nothing in it at all goes with the nearest that has something. slack: when the layer itself moved between the two pictures, a change that such a share of the piece's own slopes explains is only that it was drawn on other points.
+     WHO IS IN FRONT: of two things that meet, the one that holds less of the picture's edge (what lies behind goes on past the edge). Someone who stands while the ground goes by keeps a sharp outline, a ball that flies past a
+     wall is soft over the wall: without this both would be smeared. And what fits nowhere has just come into sight: it belongs to what lies behind. */
+  function footPoints(gp, gc, w, h, F, thr, amount, slack) {
+    const gw = F.gw, gh = F.gh, n = gw * gh, vx = new Float32Array(n), vy = new Float32Array(n), kx = gw / w, ky = gh / h, r = 6; let most = 0, sx = 0, sy = 0, sum = 0;
+    const on = new Float32Array(n), may = new Uint8Array(n), go = [], was = new Float32Array(n), ax = F.vx.slice(), ay = F.vy.slice();
+    for (let j = 0, i = 0; j < gh; j++) for (let q = 0; q < gw; q++, i++) {
+      const m = Math.hypot(F.vx[i], F.vy[i]); if (m < 0.3 && F.know[i]) continue;
+      const cx = Math.round((q + 0.5) / kx), cy = Math.round((j + 0.5) / ky), x0 = Math.max(0, cx - r), x1 = Math.min(w, cx + r), y0 = Math.max(0, cy - r), y1 = Math.min(h, cy + r), area = (x1 - x0) * (y1 - y0); let d = 0, g = 0;
+      for (let y = y0; y < y1; y++) for (let x = x0, k = y * w + x0; x < x1; x++, k++) { d += Math.abs(gc[k] - gp[k]); if (slack) g += Math.abs(gc[k + (x + 1 < w ? 1 : 0)] - gc[k]) + Math.abs(gc[k + (y + 1 < h ? w : 0)] - gc[k]); }
+      d = Math.max(0, d - g * slack) / area; was[i] = d; if (!F.know[i]) continue; const ramp = Math.min(1, (m - 0.3) / 0.6);
+      if (d > thr * 255 && F.fit[i] < d * 0.75) { on[i] = ramp; go.push(i); } else if (F.fit[i] <= d + 1 && d >= (slack ? 1 : 0)) may[i] = 1;
+    }
+    const beside = (i, fn) => { const x = i % gw; if (x) fn(i - 1); if (x < gw - 1) fn(i + 1); if (i >= gw) fn(i - gw); if (i + gw < n) fn(i + gw); };
+    for (let a = 0; a < go.length; a++) { const i = go[a]; beside(i, k => { if (may[k] && Math.abs(F.vx[k] - F.vx[i]) + Math.abs(F.vy[k] - F.vy[i]) < 1.5) { may[k] = 0; on[k] = Math.min(1, Math.max(0, Math.hypot(F.vx[k], F.vy[k]) - 0.3) / 0.6); go.push(k); } }); }
+    /* A cut, a flash, a fade: everything changes and nothing goes anywhere, so every piece finds some place that suits it a little and no two beside each other the same one (a third of them agree; in a pan, a zoom or a turn nine in ten do) */
+    let pairs = 0, same = 0; for (let i = 0; i < n; i++) if (on[i]) for (const k of [(i + 1) % gw ? i + 1 : n, i + gw]) if (k < n && on[k]) { pairs++; if (Math.hypot(F.vx[k] - F.vx[i], F.vy[k] - F.vy[i]) < 1 + 0.15 * Math.hypot(F.vx[i], F.vy[i])) same++; }
+    if (go.length > n * 0.12 && same < pairs * 0.55) return null;
+    /* A piece with nothing in it goes the way of the nearest that has something, moving or not, as far as that one's smear reaches and if it fits there no worse than where it is: on both sides of a drawn thing's outline
+       one flat colour gives way to another, and that is right however the flat parts are said to go. */
+    const near1 = [], hop = new Int16Array(n).fill(-1); for (let i = 0; i < n; i++) if (F.know[i]) { hop[i] = 0; near1.push(i); }
+    for (let a = 0; a < near1.length; a++) { const i = near1[a]; beside(i, k => {
+      if (hop[k] >= 0) return; hop[k] = hop[i] + 1; near1.push(k); if (!on[i] || hop[k] * 8 > Math.hypot(ax[i], ay[i]) * amount / 2 + 12) return;
+      if (footSad(gc, gp, w, h, Math.round((k % gw + 0.5) / kx), Math.round((Math.floor(k / gw) + 0.5) / ky), r, Math.round(ax[i]), Math.round(ay[i]), Infinity) / (4 * r * r) <= was[k] + 1) { ax[k] = ax[i]; ay[k] = ay[i]; on[k] = on[i]; }
+    }); }
+    for (let i = 0; i < n; i++) if (on[i]) { vx[i] = ax[i] * on[i]; vy[i] = ay[i] * on[i]; const l = Math.hypot(vx[i], vy[i]); most = Math.max(most, l); sx += vx[i] * l; sy += vy[i] * l; sum += l; }
+    if (!(most > 0.2)) return null; sx /= sum; sy /= sum;   // the way most of it goes, the long ones counting more
+    // what goes together is one thing; up: how far in front it lies, -1 … 1
+    const of = new Int16Array(n), up = [], mark = () => {
+      of.fill(-1); up.length = 0; for (let i = 0; i < n; i++) if (of[i] < 0) { const c = up.length, st = [i]; up.push(0); of[i] = c; while (st.length) { const p = st.pop(); beside(p, k => { if (of[k] < 0 && Math.abs(vx[k] - vx[p]) + Math.abs(vy[k] - vy[p]) < 1.2) { of[k] = c; st.push(k); } }); } }
+      for (let q = 0; q < gw; q++) { up[of[q]]++; up[of[n - 1 - q]]++; } for (let j = 0; j < gh; j++) { up[of[j * gw]]++; up[of[j * gw + gw - 1]]++; }
+      const top = Math.max(1, ...up); for (let c = 0; c < up.length; c++) up[c] = 1 - 2 * up[c] / top;
+    };
+    mark(); let mended = 0;
+    for (let j = 0, i = 0; j < gh; j++) for (let q = 0; q < gw; q++, i++) if (F.fit[i] > 8) {
+      let l = up[of[i]], c = -1, u = 0, v = 0, m = 0; for (let y = Math.max(0, j - 2); y <= j + 2 && y < gh; y++) for (let x = Math.max(0, q - 2); x <= q + 2 && x < gw; x++) { const k = y * gw + x; if (F.fit[k] > 6 || up[of[k]] > l) continue; if (of[k] !== c && up[of[k]] < l) { l = up[of[k]]; c = of[k]; u = v = m = 0; } if (of[k] === c) { u += vx[k]; v += vy[k]; m++; } }
+      if (m > 1) { vx[i] = u / m; vy[i] = v / m; mended++; }
+    }
+    if (mended) mark();
+    const own = new Uint8Array(w * h * 4), near = new Uint8Array(n * 4), sc = 127 / most, lab = new Int16Array(w * h);
+    const fit = (x, y, dx, dy) => {
+      const X = x - dx, Y = y - dy, i = y * w + x, o = Y * w + X - i;   // o: how far the same point lies off in the picture before
+      if (x > 0 && y > 0 && x < w - 1 && y < h - 1 && X > 0 && Y > 0 && X < w - 1 && Y < h - 1) { let s = 0; for (let k = i - w - 1; k <= i + w - 1; k += w) s += Math.abs(gc[k] - gp[k + o]) + Math.abs(gc[k + 1] - gp[k + 1 + o]) + Math.abs(gc[k + 2] - gp[k + 2 + o]); return s / 9; }
+      let s = 0, c = 0; for (let b = y - 1; b <= y + 1; b++) for (let a = x - 1; a <= x + 1; a++) { if (a < 0 || b < 0 || a >= w || b >= h) continue; const p = a - dx, q = b - dy; c++; s += p < 0 || q < 0 || p >= w || q >= h ? 24 : Math.abs(gc[b * w + a] - gp[q * w + p]); } return s / c;
+    };
+    const X0 = new Int16Array(w), X1 = new Int16Array(w), FX = new Float64Array(w); for (let x = 0; x < w; x++) { const X = Math.max(0, Math.min(gw - 1, (x + 0.5) * kx - 0.5)); X0[x] = Math.floor(X); X1[x] = Math.min(gw - 1, X0[x] + 1); FX[x] = X - X0[x]; }
+    for (let y = 0, i = 0; y < h; y++) {
+      const Y = Math.max(0, Math.min(gh - 1, (y + 0.5) * ky - 0.5)), j0 = Math.floor(Y), j1 = Math.min(gh - 1, j0 + 1), fy = Y - j0;
+      for (let x = 0; x < w; x++, i++) {
+        const i0 = X0[x], i1 = X1[x], fx = FX[x], a = j0 * gw + i0, b = j0 * gw + i1, c = j1 * gw + i0, d = j1 * gw + i1; let u = 0, v = 0, k = fy < 0.5 ? (fx < 0.5 ? a : b) : (fx < 0.5 ? c : d);
+        if (of[a] === of[b] && of[c] === of[d] && of[a] === of[c]) { if (vx[a] || vy[a] || vx[b] || vy[b] || vx[c] || vy[c] || vx[d] || vy[d]) { u = (vx[a] * (1 - fx) + vx[b] * fx) * (1 - fy) + (vx[c] * (1 - fx) + vx[d] * fx) * fy; v = (vy[a] * (1 - fx) + vy[b] * fx) * (1 - fy) + (vy[c] * (1 - fx) + vy[d] * fx) * fy; } }
+        else {
+          const at = k; let best = fit(x, y, Math.round(vx[at]), Math.round(vy[at])) * 0.75 - 1; if (best > 0) for (const e of [a, b, c, d]) if (e !== at) { const s = fit(x, y, Math.round(vx[e]), Math.round(vy[e])); if (s < best) { best = s; k = e; } }
+          if (best > 10) for (const e of [a, b, c, d]) if (up[of[e]] < up[of[k]]) k = e;
+          u = vx[k]; v = vy[k];
+        }
+        lab[i] = k; const o = i * 4; if (u || v) { own[o] = 128 + Math.round(u * sc); own[o + 1] = 128 + Math.round(v * sc); } else own[o] = own[o + 1] = 128; own[o + 3] = gc[i];
+      }
+    }
+    for (let i = 0; i < lab.length; i++) own[i * 4 + 2] = 128 + Math.round(up[of[lab[i]]] * 127);
+    const nx = new Float32Array(n), ny = new Float32Array(n), ln = new Float32Array(n), low = new Float32Array(n), one = new Int16Array(n);   // low: the lowest that lies in or beside a piece; one: the thing it all belongs to, or none
+    for (let j = 0, i = 0; j < gh; j++) for (let q = 0; q < gw; q++, i++) { let l = up[of[i]], c = of[i]; for (let y = Math.max(0, j - 1); y <= j + 1 && y < gh; y++) for (let x = Math.max(0, q - 1); x <= q + 1 && x < gw; x++) { const k = of[y * gw + x]; if (k !== c) c = -1; if (up[k] < l) l = up[k]; } low[i] = l; one[i] = c; }
+    for (let j = 0, i = 0; j < gh; j++) for (let q = 0; q < gw; q++, i++) {   // each moving piece says so to all it may pass over
+      const l = Math.hypot(vx[i], vy[i]); if (l < 0.2) continue; const reach = l * amount / 2 + 12, ex = vx[i] / l, ey = vy[i] / l, qx = Math.ceil(reach * kx), qy = Math.ceil(reach * ky), hi = up[of[i]] + 0.35;
+      for (let b = Math.max(0, j - qy); b <= j + qy && b < gh; b++) for (let a = Math.max(0, q - qx); a <= q + qx && a < gw; a++) {
+        const k = b * gw + a; if (ln[k] >= l || one[k] === of[i] || low[k] > hi) continue; const dx = (a - q) / kx, dy = (b - j) / ky; if (Math.abs(dx * ex + dy * ey) <= reach && Math.abs(dx * ey - dy * ex) <= 12) { ln[k] = l; nx[k] = vx[i]; ny[k] = vy[i]; }
+      }
+    }
+    for (let i = 0; i < n; i++) { near[i * 4] = 128 + Math.round(nx[i] * sc); near[i * 4 + 1] = 128 + Math.round(ny[i] * sc); near[i * 4 + 3] = 255; }
+    return { own: own, near: near, w: w, h: h, gw: gw, gh: gh, most: most, sx: sx, sy: sy };
+  }
+  /* How the picture `now` moved since `was`: what the chip asks, or null when nothing did. One picture has one number (n) however often it is drawn, and the answer for two of them is worked out once: a film of 30 on a
+     screen of 60 pictures a second is looked at 30 times, not 60. here: where the content lay then, as the clip is set now. far: how long the smear is, in movements from the one to the other. */
+  function footMoved(rec, was, now, here, thr, far) {
+    const key = was.n + ' ' + now.n, say = thr + ' ' + far; let p = rec.p;
+    if (!p || p.key !== key) {
+      const k = footSees(was, now), gp = footThere(was, now, k, here); if (!gp) return null;
+      const q = { key: key, k: k, gp: gp === was[k] ? null : gp, slack: gp !== was[k] ? FOOT_SLACK : 0, F: null, Q: null, say: '' };   // drawn on other points: a difference its own slopes explain is no movement
+      q.F = footFlow(gp, now[k], now.w, now.h, p && p.F); p = rec.p = q;
+    }
+    if (p.say !== say) { p.Q = footPoints(p.gp || was[p.k], now[p.k], now.w, now.h, p.F, thr, far, p.slack); if (p.Q) p.Q.tone = FOOT_TONE[p.k]; p.say = say; }
+    return p.Q;
+  }
+  // The small picture to hold this one against: the one a frame of the project away (the nearest no nearer than ¾ of one, else the farthest there is)
+  function footRef(h, t, one) {
+    let far = null, near = null;
+    for (const e of h) { const d = Math.abs(t - e.t); if (d <= 1e-4 || d > FOOT_FAR) continue; if (d >= one * 0.75) { if (!far || d < Math.abs(t - far.t)) far = e; } else if (!near || d > Math.abs(t - near.t)) near = e; }
+    return far || near;
+  }
+  const footRoom = (P, k, w, h) => {   // a canvas at least this big; it grows by steps and is not made anew for every box
+    const c = P[k] || (P[k] = document.createElement('canvas'));
+    if (c.width < w || c.height < h || c.width * c.height > 6 * w * h + 65536) { c.width = Math.ceil(w / 64) * 64; c.height = Math.ceil(h / 64) * 64; }
+    return c;
+  };
+  /* WITHOUT THE CHIP: what moves, cut out by its points, along the one way most of it goes, (dx, dy) on the plate, and laid over the picture on A. In rounds: each lays it over itself moved by twice as much as the last, so
+     six rounds are 64 copies for the price of twelve. Then four copies of that over a shorter way: a shutter that takes its time to open and to shut (Softness; open: half of the one and half of the other). */
+  function footRounds(A, W, H, Q, dx, dy, keep, open, P) {
+    const len = Math.hypot(dx, dy); if (!(len > 0.35)) return;
+    const K = footCanvas(2, Q.w, Q.h), kc = K.getContext('2d'), img = kc.createImageData(Q.w, Q.h), kx = W / Q.w, ky = H / Q.h; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let y = 0, o = 0; y < Q.h; y++) for (let x = 0; x < Q.w; x++, o += 4) {
+      const m = Math.max(Math.abs(Q.own[o] - 128), Math.abs(Q.own[o + 1] - 128)); if (m < 4) continue; img.data[o + 3] = Math.min(255, m * 4);
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1);
+    }
+    kc.putImageData(img, 0, 0);
+    x0 = Math.max(0, Math.floor((x0 - 1) * kx)); y0 = Math.max(0, Math.floor((y0 - 1) * ky)); x1 = Math.min(W, Math.ceil((x1 + 1) * kx)); y1 = Math.min(H, Math.ceil((y1 + 1) * ky)); const bw = x1 - x0, bh = y1 - y0; if (!(bw > 0 && bh > 0)) return;
+    const mx = Math.ceil(Math.abs(dx) * (open[0] + open[1])) + 2, my = Math.ceil(Math.abs(dy) * (open[0] + open[1])) + 2, rw = bw + 2 * mx, rh = bh + 2 * my;   // room for it to leave the box on either side
+    const on = (c, op, a) => { const g = c.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = op; g.globalAlpha = a; g.imageSmoothingEnabled = true; return g; };
+    const steps = []; for (const o of open) if (len * o * 2 > 0.35) { const n = Math.max(1, Math.min(steps.length ? 2 : 6, Math.ceil(Math.log2(Math.max(2, len * o * 2 / 1.5))))); for (let j = 0; j < n; j++) steps.push(o / (1 << n) * (1 << j)); }   // half of each round's way, as a part of (dx, dy); each copy stands for its share of the time
+    const smear = (a, b, lay) => {
+      let S = footRoom(P, a, rw, rh), T = footRoom(P, b, rw, rh); lay(S);
+      for (const k of steps) { on(T, 'copy', 0.5).drawImage(S, 0, 0, rw, rh, -dx * k, -dy * k, rw, rh); on(T, 'lighter', 0.5).drawImage(S, 0, 0, rw, rh, dx * k, dy * k, rw, rh); const c = S; S = T; T = c; }
+      return S;
+    };
+    // the stencil goes the same way: as much of the picture as the smear covers is taken away before it is added, or the sharp thing would show from under it wherever the layer is see-through
+    const M = smear('M', 'N', S => on(S, 'copy', 1).drawImage(K, 0, 0, Q.w, Q.h, mx - x0, my - y0, W, H));
+    const S = smear('S', 'T', S => { on(S, 'copy', 1).drawImage(A, x0, y0, bw, bh, mx, my, bw, bh); on(S, 'destination-in', 1).drawImage(K, 0, 0, Q.w, Q.h, mx - x0, my - y0, W, H); });
+    const g = A.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1 - keep; g.filter = 'none';
+    g.globalCompositeOperation = 'destination-out'; g.drawImage(M, 0, 0, rw, rh, x0 - mx, y0 - my, rw, rh); g.globalCompositeOperation = 'lighter'; g.drawImage(S, 0, 0, rw, rh, x0 - mx, y0 - my, rw, rh); g.restore();
+  }
+  // a plate of an earlier frame, drawn where its content is now (point for point when neither the clip nor the stage has changed). q: the content's way to the plate's px
+  const footStill = (u, v) => u.every((x, i) => Math.abs(x - v[i]) < (i < 4 ? 1e-7 : 0.02));
+  function footLay(g, s, q) {
+    if (footStill(s.q, q)) g.setTransform(1, 0, 0, 1, 0, 0);
+    else { const i = footBack(s.q); if (!i) return; const m = footThen(q, i); g.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]); }
+    g.imageSmoothingEnabled = true; g.drawImage(s.cv, 0, 0); g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+  const footCopy = (s, A, q, t) => {   // A kept as a plate of its own
+    s = s || { cv: document.createElement('canvas') };
+    if (s.cv.width !== A.width || s.cv.height !== A.height) { s.cv.width = A.width; s.cv.height = A.height; }
+    const g = s.cv.getContext('2d'); g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.drawImage(A, 0, 0); s.q = q; s.t = t; return s;
+  };
+  // BLEND: the picture one frame before, over this one
+  function footBlend(A, q, at, rec, amount, t, one) {
+    const ok = s => !!s && Math.abs(t - s.t) > 1e-4 && Math.abs(t - s.t) <= FOOT_FAR, far = !!rec.a && Math.abs(t - rec.a.t) >= one * 0.75, ref = far && ok(rec.a) ? rec.a : ok(rec.b) ? rec.b : null;
+    if (!rec.a || far) { const old = rec.b; rec.b = rec.a; rec.a = footCopy(old, A, q, t); } else if (Math.abs(t - rec.a.t) <= 1e-4) footCopy(rec.a, A, q, t);
+    if (!ref) return;
+    const g = A.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = Math.min(0.85, amount * 0.45); g.globalCompositeOperation = 'source-over'; g.filter = 'none'; footLay(g, ref, at(ref.t)); g.restore();
+  }
+  /* ECHO: the lightest of what has been here, fading by a part with each frame of the project (a new picture laid over the trail would hide it). Two plates: e all there was up to
+     the last frame of the project and with it, o the trail behind that one, for when the same moment is drawn once more (he changes the clip while it rests, or the stage grows
+     sharp again). A picture between two frames of the project shows the trail as it is and keeps nothing: a file of 60 laid the trail of a clip that moves over the stage twice as
+     often as the stage did, and each time it got softer. */
+  function footEcho(A, q, at, rec, amount, t, one) {
+    const e = rec.e, d = e ? t - e.t : -1, same = Math.abs(d) <= 1e-4, near = d > 1e-4 && d < one * 0.75, on = d >= one * 0.75 && d <= FOOT_FAR;
+    if (on) { rec.e = rec.o; rec.o = e; } else if (!same && !near) footPlates(rec, 'e');
+    const o = near ? e : same || on ? rec.o : null;
+    if (o) { const g = A.getContext('2d'); g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = near ? 1 : Math.pow(Math.min(0.96, 0.35 + amount * 0.3), (t - o.t) / one); g.globalCompositeOperation = 'lighten'; g.filter = 'none'; footLay(g, o, at(o.t)); g.restore(); }
+    if (!near) rec.e = footCopy(rec.e, A, q, t);
+  }
+  // What is shown for the plate A (the layer without this effect): A itself, with its blur on it where there is no chip, or another picture of its size
+  function footBlur(A, np, layer, t, scene, fx, fps, P, depth) {
+    if (FM._mfGhost) return A;   // the onion skin and the "changes nothing" probe draw other frames: what is remembered stays as it is
+    const p = fx.params || {}, num = (k, d) => { const v = p[k] == null ? d : FM.evalProp(p[k], t); return isFinite(v) ? v : d; };
+    const style = Math.round(num('style', 0)), amount = Math.max(0, num('amount', 1)), samples = Math.max(4, Math.min(24, Math.round(num('samples', 10)))), thr = Math.max(0.005, num('threshold', 0.05));
+    const soft = clamp01(num('softness', 0.5)) * Math.PI / 4, open = [Math.cos(soft) / 2, Math.sin(soft) / 2];   // Softness: how long the shutter takes to open and to shut, for a smear that is as wide in the middle of it all the same
+    const rec = footRec(((layer && layer.id) || '_anon') + '/' + depth), ps = np.ps, one = 1 / fps;   // by depth: two of them on one layer lie in each other
+    /* A group is one picture of its members, each where the group has taken it: the group's own way over the stage is movement in that picture and is smeared with the rest (#687: "neither version of motion blur works on groups
+       when I have them move"), unless Motion Blur (Object) does that already. So what it is held against lies where the group had it THEN, as the group is set NOW: dragged by hand it is not smeared. */
+    const own = layer._ofGroup, goes = own && !(own.effects || []).some(e => e && e.type === 'objectblur' && e.enabled !== false);
+    const way = tau => { const M = own ? pictureCTM(own, tau, scene) : layerCTM(layer, tau, scene); return M && [M.a * ps, M.b * ps, M.c * ps, M.d * ps, (M.e - np.OX) * ps, (M.f - np.OY) * ps]; };   // the content's way to the plate
+    const q = amount > 0.001 ? way(t) : null, at = tau => (goes && way(tau)) || q;
+    if (!q || !footBack(q)) { footDrop(rec); return A; }
+    footPlates(rec, style === 2 ? 'eo' : style === 3 ? 'ab' : '');
+    if (style === 3) { footBlend(A, q, at, rec, amount, t, one); return A; }
+    if (style === 2) { footEcho(A, q, at, rec, amount, t, one); return A; }
+    const s = Math.min(1, FOOT_W / Math.min(np.W, np.H), FOOT_W * 1.8 / Math.max(np.W, np.H)), w = Math.max(16, Math.round(np.W * s)), h = Math.max(16, Math.round(np.H * s)), H = rec.h, last = H[H.length - 1];
+    if (last && Math.abs(last.t - t) > FOOT_FAR) { H.length = 0; rec.Q = null; }   // he went somewhere else
+    const small = [w / np.W, 0, 0, h / np.H, 0, 0], o = footShrink(A, np.W, np.H, w, h, rec.s), g = o.subarray(0, w * h), c = o.subarray(w * h), v = footThen(small, q);
+    const twin = H.find(x => x.ps === ps && x.w === w && x.h === h && x.v.every((y, i) => Math.abs(y - v[i]) < 1e-3) && o.every((y, i) => y === x.o[i])), n = twin ? twin.n : ++rec.n;
+    let e = H.find(x => Math.abs(x.t - t) <= 1e-4); if (!e) { e = { t: t, o: H.length >= FOOT_RING ? H.shift().o : null }; H.push(e); } rec.s = e.o; Object.assign(e, { o: o, g: g, c: c, w: w, h: h, v: v, ps: ps, n: n });
+    if (rec.nQ !== n) { const l = t - rec.tN; rec.len = l > 0 && l < 0.2 ? l : 0; rec.tN = t; }
+    const ref = footRef(H, t, one), d = ref ? t - ref.t : 0, k = ref ? Math.sign(d) * Math.max(0.05, Math.min(1.34, one / Math.abs(d))) : 1, now = ref && ref.n !== n ? footMoved(rec, ref, e, footThen(small, at(ref.t)), thr, amount * Math.abs(k) * 2 * (open[0] + open[1])) : null;
+    // nothing found: the movement it had, when it is the same picture still, or the same moment and only its look has changed. The first picture after a cut has none
+    if (now) { rec.Q = now; rec.tQ = t; rec.k = k; rec.vQ = v; } else if (!(rec.Q && (rec.nQ === n ? Math.abs(t - rec.tQ) <= Math.max(FOOT_HOLD, rec.len * 1.6) : Math.abs(t - rec.tQ) <= 1e-4 && footStill(rec.vQ, v)))) return A;
+    rec.nQ = n;
+    const Q = rec.Q, px = np.W / Q.w * amount * rec.k, py = np.H / Q.h * amount * rec.k, keep = style === 1 ? Math.pow(1 - Math.min(0.5, 1.6 / samples), samples) : 0;   // Smear: the sharp picture shows through as much as it did under Quality's copies
+    const out = FM.glFlow && FM.glFlow.draw(A, np.W, np.H, { Q: Q, x: px * Q.most, y: py * Q.most, keep: keep, gap: 30 / samples, open: open });
+    if (out) return out;
+    footRounds(A, np.W, np.H, Q, Q.sx * px, Q.sy * py, keep, open, P); return A;
+  }
   function drawContentMotionBlur(ctx, layer, t, scene, fx) {
     const opacity = (FM.layerOpacity ? FM.layerOpacity(layer, t) : clamp01(FM.evalProp(layer.transform.opacity, t)));
     if (opacity <= 0) return;
-    const P = (scene && scene.project) || { width: ctx.canvas.width, height: ctx.canvas.height };
-    const W = P.width, H = P.height;
-    const sz = (FM.layerSize ? FM.layerSize(layer) : { w: W, h: H });
-    const ax = anchorX(layer.transform);
-    const ay = anchorY(layer.transform);
-    const nscale = Math.min(1, (W * 0.92) / Math.max(1, sz.w), (H * 0.92) / Math.max(1, sz.h));   // fit content into the plate (constant per clip → transform-independent flow)
-    if (!_mbcA) _mbcA = document.createElement('canvas');
-    if (_mbcA.width !== W || _mbcA.height !== H) { _mbcA.width = W; _mbcA.height = H; }
-    const actx = _mbcA.getContext('2d');
-    baseT(actx); actx.clearRect(0, 0, W, H);
-    actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-    const feathered = layer.mask && layer.mask.enabled && (layer.mask.feather || 0) > 0;
-    const ntr = Object.assign({}, layer.transform, { x: W / 2, y: H / 2, scale: nscale, scaleX: 1, scaleY: 1, rotation: 0, skewX: 0, skewY: 0, z: 0, anchorX: 0.5, anchorY: 0.5, opacity: 1 });
-    // feathered mask stays on the proxy (applied in content space → keeps its soft edge); a hard mask
-    // is clipped crisply at composite instead.
-    // behaviors: null — this proxy renders in NEUTRAL space and the real composite re-applies the full
-    // applyLayerTransform (behaviors included), so keeping them here applied every positional behavior
-    // TWICE (same reason wiggle is nulled).
-    // …and `objectblur` by TYPE alongside the identity filter on `fx`: today the object blur is dropped
-    // here by `motionBlur: null`, and after the migration that key is empty on a migrated layer, so a
-    // clip carrying BOTH blurs would smear twice on this path only (queue 335).
-    const proxy = Object.assign({}, layer, { transform: ntr, parent: null, flipH: false, flipV: false, wiggle: null, behaviors: null, motionBlur: null, mask: feathered ? layer.mask : null, shadow: null, blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx && !(e && e.type === 'objectblur')) });
-    drawLayer(actx, proxy, t, scene);
-    if (!_mbcB) _mbcB = document.createElement('canvas');
-    if (_mbcB.width !== W || _mbcB.height !== H) { _mbcB.width = W; _mbcB.height = H; }
-    const bctx = _mbcB.getContext('2d');
-    baseT(bctx); bctx.clearRect(0, 0, W, H);
-    bctx.globalAlpha = 1; bctx.globalCompositeOperation = 'source-over'; bctx.filter = 'none';
-    try { CANVAS_FX.motionflow(_mbcA, bctx, W, H, { x: 0, y: 0, w: W, h: H }, fx.params || {}, t, FM.fxLocalTime(layer, t), layer); }
-    catch (e) { bctx.drawImage(_mbcA, 0, 0); }
-    ctx.save();
-    ctx.globalAlpha = opacity;
-    ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
-    ctx.filter = 'none';
-    applyShadow(ctx, layer, t, renderScale(ctx));   // device-space offsets/blur — see renderScale
-    applyLayerTransform(ctx, layer, t, scene);
-    if (!feathered) applyMaskClip(ctx, layer);   // feathered mask already baked into the content plate
-    ctx.scale(1 / nscale, 1 / nscale);
-    // proxy centres the content (anchor 0.5) so it always fits; shift so the REAL anchor point maps
-    // to the origin, matching the normal draw for any anchor.
-    try { ctx.drawImage(_mbcB, -W / 2 - (ax - 0.5) * sz.w * nscale, -H / 2 - (ay - 0.5) * sz.h * nscale); } catch (e) {}
-    ctx.restore();
+    const proj = (scene && scene.project) || { width: ctx.canvas.width, height: ctx.canvas.height }, np = nestedPlate(ctx, proj, true), d = _footDepth++, P = _footPool[d] || (_footPool[d] = { A: document.createElement('canvas'), S: null, T: null }), A = P.A;
+    try {
+      if (A.width !== np.W || A.height !== np.H) { A.width = np.W; A.height = np.H; }
+      A.__fmRS = np.ps; A.__fmOX = np.OX; A.__fmOY = np.OY; A.__fmCamExt = !!ctx.canvas.__fmCamExt;   // it has no middle or edge of its own: it goes along with a camera that looks past the frame, and what is nested in it still gets the frame
+      const g = A.getContext('2d'); baseT(g); g.clearRect(np.OX, np.OY, np.PWp, np.PHp); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.filter = 'none';
+      const feathered = layer.mask && layer.mask.enabled && (layer.mask.feather || 0) > 0;   // a soft mask is drawn with the layer; a hard one cuts the smear too, below
+      // …and `objectblur` by TYPE beside the identity filter on `fx`: a clip with both blurs has had that one already, or it declined (queue 335)
+      drawLayer(g, Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx && !(e && e.type === 'objectblur')), motionBlur: null, behaviors: sansOpacityBehaviors(layer), __trA: null, shadow: null, mask: feathered ? layer.mask : null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
+      const show = footBlur(A, np, layer, t, scene, fx, proj.fps > 0 ? proj.fps : 30, P, d);
+      ctx.save();
+      ctx.globalAlpha = opacity;
+      ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
+      ctx.filter = 'none';
+      applyShadow(ctx, layer, t, renderScale(ctx));   // device-space offsets/blur — see renderScale
+      if (!feathered && layer.mask && layer.mask.enabled) { applyLayerTransform(ctx, layer, t, scene); applyMaskClip(ctx, layer); }   // the cut stays when the transform goes
+      baseT(ctx);
+      ctx.drawImage(show, np.OX, np.OY, np.PWp, np.PHp);
+      ctx.restore();
+    } finally { _footDepth--; }
   }
+  FM._foot = { flow: footFlow, points: footPoints, ref: footRef, match: _mfMatch, recs: _foot, hold: FOOT_HOLD };   // suite seams (#1425)
   // Copy Background (any layer type): fill the layer's FOOTPRINT — a shape's outline, a text layer's
   // glyphs, or a media/other layer's bounds — with a pixel-aligned copy of the backdrop below it.
   // The layer's own effects (set on ctx before this runs) then grade/blur that copy = a maskable,
@@ -24840,7 +26189,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
       // THIS fx removed from the copy: that is what stops the nested render re-entering here, and it
       // lets the rest of the stack (post-effects, motion blur, masks, tilt) bake into the plate.
-      const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+      const tmp = Object.assign({}, layer, { blendMode: 'normal', effects: (layer.effects || []).filter(e => e !== fx), behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
       drawLayer(actx, tmp, t, scene);
       FM._fbPlates++;   // the whole cost of this effect is here; the tests assert the cheap path never reaches it
       const core = { ok: false, x: 0, y: 0, w: 0, h: 0 };
@@ -25209,23 +26558,46 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const blended = (BLEND[layer.blendMode] || 'source-over') !== 'source-over';
     return opacity < 1 || blended || (shadowOn && !pill);
   }
-  function drawOutlinedUnit(ctx, layer, t, scene, opacity) {
+  function unitPlate(ctx, d) {   // an empty plate on the target's own pixel grid
     const cw = ctx.canvas.width, ch = ctx.canvas.height;
+    if (!_olPool[d]) _olPool[d] = document.createElement('canvas');
+    const F = _olPool[d];
+    if (F.width !== cw || F.height !== ch) { F.width = cw; F.height = ch; }   // cleared below
+    F.__fmRS = ctx.canvas.__fmRS; F.__fmOX = ctx.canvas.__fmOX; F.__fmOY = ctx.canvas.__fmOY;   // the TARGET's grid, so the layer rasterises exactly as it would have on it
+    F.__fmCamExt = !!ctx.canvas.__fmCamExt;
+    F.__fmTiltExt = ctx.canvas.__fmTiltExt || 0;   // 1176 leftover (tiltFollowsFx)
+    const pc = F.getContext('2d');
+    pc.setTransform(1, 0, 0, 1, 0, 0);
+    pc.globalAlpha = 1; pc.globalCompositeOperation = 'source-over'; pc.filter = 'none';
+    pc.clearRect(0, 0, cw, ch);
+    baseT(pc);
+    return pc;
+  }
+  /* #1122: IN A CROSSFADE A CLIP IS LAID AS ONE PICTURE. A Glow and a layer's own Shadow are drawn under the clip by the very call that draws the
+   * clip, so at half its share they shone through it: a photo with a black shadow went dark in the middle of the fade, one with a glow went bright.
+   * Such a clip is drawn whole first, as it looks alone, and that picture is laid with its share. Outside a crossfade nothing changes: a layer he has
+   * made see-through himself keeps the look it has. */
+  const underItself = layer => !!(layer.shadow && layer.shadow.enabled) || (Array.isArray(layer.effects) && layer.effects.some(e => e && e.type === 'glow' && e.enabled !== false));
+  function drawSharedWhole(ctx, layer, t, scene) {
+    const d = _olDepth++;
+    try {
+      const pc = unitPlate(ctx, d);
+      drawLayer(pc, Object.assign({}, layer, { blendMode: 'normal', __trA: null }), t, scene);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = clamp01(layer.__trA);
+      ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
+      ctx.filter = 'none';
+      ctx.drawImage(pc.canvas, 0, 0);
+      ctx.restore();
+    } finally { _olDepth--; }
+  }
+  function drawOutlinedUnit(ctx, layer, t, scene, opacity) {
     const pill = layer.type === 'text' && !!layer.captionBg;
     const d = _olDepth++;
     try {
-      if (!_olPool[d]) _olPool[d] = document.createElement('canvas');
-      const F = _olPool[d];
-      if (F.width !== cw || F.height !== ch) { F.width = cw; F.height = ch; }   // cleared below
-      F.__fmRS = ctx.canvas.__fmRS; F.__fmOX = ctx.canvas.__fmOX; F.__fmOY = ctx.canvas.__fmOY;   // the TARGET's grid, so the layer rasterises exactly as it would have on it
-      F.__fmCamExt = !!ctx.canvas.__fmCamExt;
-      F.__fmTiltExt = ctx.canvas.__fmTiltExt || 0;   // 1176 leftover (tiltFollowsFx)
-      const pc = F.getContext('2d');
-      pc.setTransform(1, 0, 0, 1, 0, 0);
-      pc.globalAlpha = 1; pc.globalCompositeOperation = 'source-over'; pc.filter = 'none';
-      pc.clearRect(0, 0, cw, ch);
-      baseT(pc);
-      const tmp = Object.assign({}, layer, { _olUnit: 1, blendMode: 'normal', shadow: pill ? layer.shadow : null, behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) });
+      const pc = unitPlate(ctx, d);
+      const tmp = Object.assign({}, layer, { _olUnit: 1, blendMode: 'normal', shadow: pill ? layer.shadow : null, behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) });
       drawLayer(pc, tmp, t, scene);
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);   // plate and target share the grid
@@ -25233,7 +26605,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       ctx.globalCompositeOperation = BLEND[layer.blendMode] || 'source-over';
       ctx.filter = 'none';
       if (!pill) applyShadow(ctx, layer, t, renderScale(ctx));   // device-space, the same numbers the single draw used
-      ctx.drawImage(F, 0, 0);
+      ctx.drawImage(pc.canvas, 0, 0);
       ctx.restore();
     } finally { _olDepth--; }
   }
@@ -25394,13 +26766,13 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
          movement and bailed anyway. Excluding it made that harmless instead of visible.
          Both halves are fixed together, and either alone would be inert: the proxy now carries
          `_ofGroup`, so drawMotionBlur asks the GROUP how it moved, and the gate no longer refuses to
-         ask. `motionflow` on the next line keeps its exclusion — Motion Blur (Content) blurs what moves
-         INSIDE the picture, and a flattened plate has no inside. */
+         ask. `motionflow` below has had groups since #1425: what moves in a group's picture is its
+         members, and the group with them (footBlur). */
       if (scene && _ob) { if (drawMotionBlur(ctx, layer, t, scene, _ob.params || {})) return; }
       // Motion Blur (Content): blur ONLY what moves INSIDE the layer, never the layer's own transform.
       // Render the content at a neutral transform, blur it there, then composite with the REAL
       // transform — so panning/zooming/rotating the clip to reframe it never smears the picture.
-      if (outer && outer.type === 'motionflow' && layer.type !== '_flat') { drawContentMotionBlur(ctx, layer, t, scene, outer); return; }
+      if (outer && outer.type === 'motionflow') { drawContentMotionBlur(ctx, layer, t, scene, outer); return; }
       if (pp.length) { applyPostFx(ctx, layer, t, scene, outer); return; }
     }
     // Motion blur wraps the whole layer (averaged sub-frames). It declines when the layer is not
@@ -25424,6 +26796,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
 
     // An outline and a fill are TWO draws; opacity, Shadow and blend belong to the pair (queue 690, fifth hunt). Ahead of
     // fog and the GPU colour path, so each of those works on the whole outlined layer and the Shadow is cast by the result.
+    if (scene && layer.__trA != null && layer.__trA < 1 && underItself(layer)) { drawSharedWhole(ctx, layer, t, scene); return; }   // #1122
     if (scene && outlinedUnitWanted(layer, t, opacity)) { drawOutlinedUnit(ctx, layer, t, scene, opacity); return; }
 
     // Fog rides its own plate, so it has to precede every other branch below — the wash must land on
@@ -25451,7 +26824,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
      * as it always did. Guarded on ctxFilterOK first so a healthy device never even builds the op list. */
     if (!ctxFilterOK() && FM.glColor) {
       const _ops = cssColorOps(layer, t);
-      if (_ops && drawCssFxOnGPU(ctx, layer, t, scene, _ops)) return;
+      if (_ops) { if (drawCssFxOnGPU(ctx, layer, t, scene, _ops)) return; _doubt++; }   // #1392: drawn without its colours this once, so not the picture to keep
     }
     ctx.save();
     ctx.globalAlpha = opacity;
@@ -25526,9 +26899,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
          Rolling digits count (od.plain, set only by Number Roll) shows Plain's number there instead. Odometer Roll carries no plain. */
       /* (review X1-R2: on EVERY frame, not only while a wheel turns: the resting string has a figure space for the sign's place and a
          U+2212 minus, Plain has neither, so switching between them on whole-number frames made a curved count twitch.) */
-      const _odoPlain = te => !!(te && te.odometer && typeof te.odometer.plain === 'string' && te.odometer.text === te.text);
-      const _toPlain = te => Object.assign({}, te, { text: te.odometer.plain, odometer: null });
-      if (_odoPlain(_tEff) && (FM.textHasAnim(layer) || Math.abs(_tEff.curve != null ? _tEff.curve : (layer.textCurve || 0)) > 0.5)) _tEff = _toPlain(_tEff);
+      if (odoPlain(_tEff) && (FM.textHasAnim(layer) || Math.abs(_tEff.curve != null ? _tEff.curve : (layer.textCurve || 0)) > 0.5)) _tEff = odoToPlain(_tEff);
       textSrc = _tEff.text;
       if (textSpacingOK().letter) ctx.letterSpacing = _tEff.letterSpacing + 'px';
       if (textSpacingOK().word) ctx.wordSpacing = (_tEff.wordSpacing || 0) + 'px';
@@ -25542,8 +26913,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       let _hl = (_tEff && _tEff.highlight) ? { H: _tEff.highlight, units: hlUnits(layer, t, _tPlan.lines, _tEff.highlight) } : null;
       /* (review X1-R3: a LIT Word Highlight paints the still lines and cannot turn a wheel either, so a Rolling digits count under it
          shows Plain's number, laid out and lit again from that string. Unlit, the wheels draw as before.) */
-      if (_hl && _odoPlain(_tEff) && _hl.units.some(us => us.some(u => u.on))) {
-        _tEff = _toPlain(_tEff); textSrc = _tEff.text; _tPlan = textPlanLines(ctx, layer, _tEff);
+      if (_hl && odoPlain(_tEff) && _hl.units.some(us => us.some(u => u.on))) {
+        _tEff = odoToPlain(_tEff); textSrc = _tEff.text; _tPlan = textPlanLines(ctx, layer, _tEff);
         _hl = { H: _tEff.highlight, units: hlUnits(layer, t, _tPlan.lines, _tEff.highlight) };
       }
       const lines = _tPlan.lines, _plan = _tPlan.plan;
@@ -25602,31 +26973,17 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
           const pl = _plan && _plan[i];
           // #966 scramble layout: the landed line's place, the plan's characters, in runs (planPaint)
           if (pl) {
-            planPaint(ctx, line, pl, 0, yy, (s, x, y) => {
-              if (drawStroke) { ctx.save(); ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = bpos === 'center' ? bw : bw * 2; ctx.strokeStyle = bcol; ctx.strokeText(s, x, y); ctx.restore(); }
-              fillTextA(ctx, s, x, y, textFillAlpha(layer));
-            });
+            planPaint(ctx, line, pl, 0, yy, (s, x, y) => inkText(ctx, s, x, y, textFillAlpha(layer), drawStroke, bw, bpos, bcol));
             return;
           }
           const gl = (ghost && i === (ghost.at === 'start' ? 0 : lines.length - 1)) ? ghostLine(ctx, line, ghost) : null;
           if (gl) {   // the caret's line on its dark beat: the rest, where it stands when the caret is lit
             const pa = ctx.textAlign; ctx.textAlign = 'left';
-            if (drawStroke) { ctx.save(); ctx.lineJoin = 'round'; ctx.miterLimit = 2; ctx.lineWidth = bpos === 'center' ? bw : bw * 2; ctx.strokeStyle = bcol; ctx.strokeText(gl.s, gl.x, yy); ctx.restore(); }
-            fillTextA(ctx, gl.s, gl.x, yy, textFillAlpha(layer));
+            inkText(ctx, gl.s, gl.x, yy, textFillAlpha(layer), drawStroke, bw, bpos, bcol);
             ctx.textAlign = pa;
             return;
           }
-          if (drawStroke) {
-            // strokeText centres on the glyph edge (half hidden by the fill on top). Outside/inside →
-            // double the width so the visible outline ≈ bw; center → native width. (Inside on glyphs
-            // isn't clippable, so it approximates outside — flagged in the inspector as Phase A.)
-            ctx.save();
-            ctx.lineJoin = 'round'; ctx.miterLimit = 2;
-            ctx.lineWidth = bpos === 'center' ? bw : bw * 2; ctx.strokeStyle = bcol;
-            ctx.strokeText(line, 0, yy);
-            ctx.restore();
-          }
-          fillTextA(ctx, line, 0, yy, textFillAlpha(layer));   // the Colouring card's Opacity (queue 690)
+          inkText(ctx, line, 0, yy, textFillAlpha(layer), drawStroke, bw, bpos, bcol);   // textFillAlpha: the Colouring card's Opacity (queue 690)
         });
       }
     } else if (layer.type === 'shape') {
@@ -26666,7 +28023,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const s = []; for (let i = 0; i < k; i++) s.push(new Make(n));
     return s;
   }
-  FM._keptFxPlanes = () => ({ softskin: _ssBufs, oilpaint: _opBufs });   // suite seam (#1392): the kept planes, to see them reused and to fill them with junk
+  FM._keptFxPlanes = () => ({ softskin: _ssBufs, oilpaint: _opBufs, generators: Object.keys(_genBufs).length ? _genBufs : null });   // suite seam (#1392): the kept planes, to see them reused and to fill them with junk
   function oilBox(a, W, H, r, tmp, acc) {   // three box passes in place, the edge repeated: about a Gaussian of r. The columns are run a row at a time (memory order)
     const q = 1 / (2 * r + 1);
     if (!acc) acc = new Float64Array(W);   // #1392: the strokes hand in their kept one (wholly written below before it is read)
@@ -29872,7 +31229,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       const actx = slot.A.getContext('2d');
       baseT(actx); actx.clearRect(OX, OY, PWp, PHp);
       actx.globalAlpha = 1; actx.globalCompositeOperation = 'source-over'; actx.filter = 'none';
-      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
+      drawLayer(actx, Object.assign({}, clean, { blendMode: 'normal', behaviors: sansOpacityBehaviors(layer), __trA: null, transform: Object.assign({}, layer.transform, { opacity: 1 }) }), t, scene);
       // the map layer at full opacity, its own Gradient Wipes stripped so two cannot recurse; no map: this layer's own pixels
       let mctx = null;
       if (mapLayer) {
@@ -30839,6 +32196,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     } catch (e) { /* no canvas to ask: the default */ }
     return def;
   }
+  FM.cssHex = cssHex1175;   // #1339: js/scene.js blends two colour keys with it
   // Rainbow: the hue h (0..1) at full saturation and 62 % lightness, as '#rrggbb'
   function bkHue(h) {
     const L = 0.62, C = (1 - Math.abs(2 * L - 1)), hp = (h * 6) % 6, X = C * (1 - Math.abs(hp % 2 - 1)), m = L - C / 2;
@@ -32441,17 +33799,39 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
      frames — no flicker at either edge"), which is the test that exists precisely to catch a one-frame
      slip. So the export keeps the clean half-open rule and the FILE is unchanged; only the playhead you
      can park on an exact boundary gets the last instant. */
+  /* …AND ONLY WHAT IS SEEN COUNTS (queues 549, 626, 627 and 631 again, 23 Dec). A song, a controller, an adjustment, the camera and a group's own row draw nothing
+     of their own, yet each of them under a clip's end was "something live", so with music under it the end of a clip was black. And a project's length is rounded
+     to a thousandth (FM.autoFitDuration), so a clip at 1.4 times ended 0.4 ms before the end of its project, which was black too: an end up to a thousandth before t
+     is t. ONE RULE for the picture, the jump keys (js/app.js notBlank), where a film is sought, and the saved frame. */
+  const END_ROUND = 1e-3 + 1e-6;
+  function seenIn(ls) {   // the test each of these layers is put to: can it be on the picture at all?
+    const solo = ls.some(l => l && l.solo);
+    return l => {
+      if (!l || l.visible === false || l.type === 'camera' || l.type === 'adjustment' || l.type === 'null' || l.type === 'audio') return false;
+      if (l.type === 'group') return !!(FM.fillBehindFx && FM.fillBehindFx(l));   // a group's row is its members', save one whose effect paints behind them
+      if ((FM.soundOnly && FM.soundOnly(l)) || (l.parent && FM.groupHidden && FM.groupHidden(l))) return false;
+      if (!solo || l.solo) return true;
+      for (let p = l.parent && ls.find(q => q && q.id === l.parent), n = 0; p && n++ < 64; p = p.parent && ls.find(q => q && q.id === p.parent)) if (p.solo) return true;
+      return false;
+    };
+  }
+  FM.pictureAt = function (scene, t) {
+    const ls = (scene && scene.layers) || [], seen = seenIn(ls);
+    return ls.some(l => { const s0 = (l && l.start) || 0; return seen(l) && t >= s0 - 1e-6 && t < s0 + (l.duration || 0) - 1e-6; });
+  };
   function endInstantTime(scene, t) {
-    const ls = (scene && scene.layers) || [];
-    let endsHere = false;
+    const ls = (scene && scene.layers) || [], past = l => t - (l.start || 0) - (l.duration || 0), endsAt = l => (l.duration || 0) > 0 && past(l) > -1e-6 && past(l) < END_ROUND;
+    if (!ls.some(l => l && endsAt(l))) return t;       // asked for every frame that is drawn, and nearly always done here
+    const seen = seenIn(ls);
+    let end = null;
     for (let i = 0; i < ls.length; i++) {
       const l = ls[i];
-      if (!l || l.visible === false) continue;
+      if (!seen(l)) continue;
       const s0 = l.start || 0, e0 = s0 + (l.duration || 0);
-      if (t >= s0 && t < e0) return t;                 // something is live — leave the cut alone
-      if (!endsHere && Math.abs(t - e0) < 1e-6 && (l.duration || 0) > 0) endsHere = true;
+      if (t >= s0 && t < e0) return t;                 // something is seen — leave the cut alone
+      if (endsAt(l) && (end === null || e0 > end)) end = e0;
     }
-    return endsHere ? t - 1e-4 : t;
+    return end === null ? t : Math.min(t, end) - 1e-4;
   }
   FM._endInstantTime = endInstantTime;   // suite seam: the real rule, not a copy of it
 
@@ -32475,6 +33855,8 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       if (reordered.length === scene.layers.length) scene = Object.assign({}, scene, { layers: reordered });
     }
     const P = scene.project;
+    const _keepWas = _keepOn; keepFrame(ctx.canvas.__fmKeep);   // #1392: only the stage and the exporter ask for it, never a comp drawn inside
+    const _dfWas = draftFrame(ctx.canvas);   // #1392: and only the stage draws a heavy effect smaller while it moves
     const _frameIdxWas = _frameIdx;   // #1219: this frame's id index (frameLayer), opened for the scene drawn; a comp drawn inside keeps its own
     _frameIdx = { layers: scene.layers, idx: undefined };
     // Supersample factor for THIS target: how many canvas pixels exist per project pixel. Export and
@@ -32726,6 +34108,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     _camLens = null;
     _bgRelay = _bgRelayWas;
     _frameIdx = _frameIdxWas;
+    _keepOn = _keepWas; _df = _dfWas;
     if (cam) {
       const cx = P.width / 2, cy = P.height / 2;
       /* Behavior-resolved (same as the parallax stash above — the two MUST agree or depth layers shear
@@ -33059,6 +34442,63 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     const a = layer.align || 'center';
     return a === 'left' ? w / 2 : a === 'right' ? -w / 2 : 0;
   };
+  /* ═══ #1384 (10), #1385 (10), #1387 (21) — A CURVED TEXT'S BOX IS ROUND ITS LETTERS, WHERE THE CURVE PUTS THEM ═══════════════════════
+   * What was wrong. FM.layerSize answers for the text laid out straight, and the selection box, its handles, the tap and a group's box
+   * took that for a curved text too. At Curve 60 the letters at both ends stood out under the box; at 180 the word was a half circle
+   * hanging from the middle of a flat band half as wide again as it, and a tap on its first or last letter let go of the layer.
+   * FM.curvedTextBox(layer, t, scene) is null for everything but a text drawn on a curve at `t`, and its callers then keep the numbers
+   * they had. For one it is { w, h, ax, ay }: the rectangle round every letter's cell (its own width, one line of 1.15 em tall, turned
+   * as the letter is, or upright where it stands upright), read from arcLayout, the layout the letters are drawn from, on the words,
+   * the spacing and the curve the text has at `t`. ax, ay say where the layer's x / y falls in it, as a fraction of its size (a curve
+   * hangs to one side of it), so a caller reads them where it read the layer's anchor. There is no alignment shift: a curve is laid
+   * out about its own middle whatever the alignment. The layer's own Flip is not in it, as it is not in FM.layerSize.
+   * Where an effect changes the words (Type-On part of the way, a count), the box holds them as they show and as they were typed: it
+   * stands still while they are typed out, as a straight text's does.
+   * FM.layerSize stays the straight line's. The draw moves a text by it when its anchor is off centre, and the anchor placer with it,
+   * so a saved curved text with a moved anchor would be drawn somewhere else. */
+  const _arcBoxMemo = new Map();   // layer.id → its last answer and what that was read from (as _textSizeMemo: a selected text asks on every render)
+  FM.curvedTextBox = function (layer, t, scene) {
+    if (!layer || layer.type !== 'text') return null;
+    const fx = effectiveFx(layer, t);   // what the draw runs: its own effects, a caption's, one being previewed
+    if (!(Math.abs(layer.textCurve || 0) > 0.5) && !fx.some(e => e && e.enabled !== false && e.type === 'textcurve')) return null;
+    const src = (layer.captions && layer.captions.length) ? (FM.activeCaption(layer, t) || '') : (layer.text || '');
+    let te = FM.applyTextEffects(fx === layer.effects ? layer : Object.assign({}, layer, { effects: fx }), src, (layer.letterSpacing || 0), t, scene || FM.scene);
+    const curve = te.curve != null ? te.curve : (layer.textCurve || 0);
+    if (!(Math.abs(curve) > 0.5)) return null;
+    if (odoPlain(te)) te = odoToPlain(te);
+    const sz = FM.layerSize(layer), c = measureCtx(), ls0 = c.letterSpacing, ws0 = c.wordSpacing, fs = layer.fontSize || 96;
+    c.font = (layer.italic ? 'italic ' : '') + (layer.bold ? '700 ' : '') + fs + 'px ' + (layer.fontFamily || 'sans-serif');
+    if (textSpacingOK().letter) c.letterSpacing = te.letterSpacing + 'px';
+    if (textSpacingOK().word) c.wordSpacing = (te.wordSpacing || 0) + 'px';
+    try {
+      const words = [textPlanLines(c, layer, te).lines.join(' ')], typed = te.text !== src ? FM.textLines(c, layer, src).join(' ') : words[0], up = te.curveUpright === true;
+      if (typed !== words[0]) words.push(typed);
+      const key = [c.font, c.letterSpacing || '', c.wordSpacing || '', FM.fontGen || 0, curve, up ? 1 : 0].concat(words).join('\u001f');
+      let b = layer.id != null ? _arcBoxMemo.get(layer.id) : null;
+      if (!b || b.key !== key) {
+        b = { key: key, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+        words.forEach(line => {
+          const A = arcLayout(c, line, curve);
+          if (!A) return;
+          A.chars.forEach((ch, i) => {
+            if (!/\S/.test(ch)) return;   // a space is room between letters, not a letter
+            const p = A.at(A.mid[i]), hw = A.widths[i] / 2, hh = fs * 1.15 / 2, r = up ? 0 : p.a, cr = Math.abs(Math.cos(r)), sr = Math.abs(Math.sin(r));
+            const ex = hw * cr + hh * sr, ey = hw * sr + hh * cr;
+            b.x0 = Math.min(b.x0, p.x - ex); b.x1 = Math.max(b.x1, p.x + ex);
+            b.y0 = Math.min(b.y0, p.y - ey); b.y1 = Math.max(b.y1, p.y + ey);
+          });
+          A.restore();
+        });
+        if (layer.id != null) {
+          if (_arcBoxMemo.size >= 64 && !_arcBoxMemo.has(layer.id)) _arcBoxMemo.clear();
+          _arcBoxMemo.set(layer.id, b);
+        }
+      }
+      if (!(b.x1 >= b.x0)) return null;   // no letter at all: a caption track between two captions, a text not typed yet
+      const tr = layer.transform || {}, w = Math.max(1, b.x1 - b.x0), h = Math.max(1, b.y1 - b.y0);
+      return { w: w, h: h, ax: -(b.x0 + (0.5 - anchorX(tr)) * sz.w) / w, ay: -(b.y0 + (0.5 - anchorY(tr)) * sz.h) / h };
+    } finally { c.letterSpacing = ls0; c.wordSpacing = ws0; }   // the measuring context is shared: FM.layerSize leaves the word spacing to whoever had it
+  };
   // One member's extent in its group's child space: size `sz` at scale `sc`, its x/y already offset by any nested group's x/y
   // (since 1176 leftover, M carries the nested groups with a transform of their own: see below).
   /* bughunt4 #10b: …and as the member is DRAWN, which applyLayerTransform does with its unlinked Width / Height (scaleX / scaleY, on
@@ -33115,28 +34555,32 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     return m;
   }
   function groupMemberSpan(l, sz, sc, x, y, t, M, scene, upright) {
-    const tr = l.transform || {}, ax = anchorX(tr), ay = anchorY(tr);
+    /* #1384 (10): a curved text's share is the box round its letters (FM.curvedTextBox), as its own box is. Not `upright`: the picture
+       keeps the box it was drawn with (bughunt8 #5) */
+    const cb = upright ? null : FM.curvedTextBox(l, t, scene);
+    if (cb) sz = cb;
+    const tr = l.transform || {}, ax = cb ? cb.ax : anchorX(tr), ay = cb ? cb.ay : anchorY(tr), shift = w => cb ? 0 : FM.textAlignShift(l, w);
     const sx = tr.scaleX != null ? FM.evalProp(tr.scaleX, t) : 1, sy = tr.scaleY != null ? FM.evalProp(tr.scaleY, t) : 1;
     // 1176 leftover: the member's own turn, skew and depth, and M, the nested groups' matrix (nestedGroupMatrix) or null
     const rot = (tr.rotation != null ? FM.evalProp(tr.rotation, t) : 0) || 0, kx = (tr.skewX != null ? FM.evalProp(tr.skewX, t) : 0) || 0;
     const ky = (tr.skewY != null ? FM.evalProp(tr.skewY, t) : 0) || 0, zz = (tr.z != null ? FM.evalProp(tr.z, t) : 0) || 0;
     // bughunt8 #5: `upright` (the render box, FM.groupRestBoundsLocal's third argument) always takes the upright sums below
-    if (!upright && (M || rot || kx || ky || zz)) return groupMemberHull(l, sz, sc * (isFinite(sx) ? sx : 1), sc * (isFinite(sy) ? sy : 1), ax, ay, x, y, rot, kx, ky, zz, M, scene);
-    const w = sz.w * sc * (isFinite(sx) ? sx : 1), h = sz.h * sc * (isFinite(sy) ? sy : 1), sh = FM.textAlignShift(l, w);
+    if (!upright && (M || rot || kx || ky || zz)) return groupMemberHull(l, sz, sc * (isFinite(sx) ? sx : 1), sc * (isFinite(sy) ? sy : 1), ax, ay, x, y, rot, kx, ky, zz, M, scene, shift(sz.w));
+    const w = sz.w * sc * (isFinite(sx) ? sx : 1), h = sz.h * sc * (isFinite(sy) ? sy : 1), sh = shift(w);
     let x0 = x - w * ax + sh, x1 = x + w * (1 - ax) + sh, y0 = y - h * ay, y1 = y + h * (1 - ay);
     if (l.flipH) { const a = 2 * x - x1; x1 = 2 * x - x0; x0 = a; }
     if (l.flipV) { const a = 2 * y - y1; y1 = 2 * y - y0; y0 = a; }
     return { x0: Math.min(x0, x1), x1: Math.max(x0, x1), y0: Math.min(y0, y1), y1: Math.max(y0, y1) };
   }
-  /* …the member's box corners (its content box about its x / y: the anchor and the alignment shift) through applyLayerTransform's
+  /* …the member's box corners (its content box about its x / y: the anchor and the alignment shift, shU) through applyLayerTransform's
      order (mirror, skew, Width / Height × scale (Sx, Sy) × depth, turn, then x / y) and M, and the hull of the four. */
-  function groupMemberHull(l, sz, Sx, Sy, ax, ay, x, y, rot, kx, ky, zz, M, scene) {
+  function groupMemberHull(l, sz, Sx, Sy, ax, ay, x, y, rot, kx, ky, zz, M, scene, shU) {
     let pz = 1;
     if (zz) {
       const P = (scene && scene.project) || {}, F = (_camLens && _camLens.F) || Math.max(1, (P.height || 1080) * 2);
       pz = F / Math.max(F * 0.05, F + zz);
     }
-    const shU = FM.textAlignShift(l, sz.w), fx = l.flipH ? -1 : 1, fy = l.flipV ? -1 : 1;
+    const fx = l.flipH ? -1 : 1, fy = l.flipV ? -1 : 1;
     const cr = Math.cos(rot * Math.PI / 180), sr = Math.sin(rot * Math.PI / 180);
     const tx = kx ? Math.tan(kx * Math.PI / 180) : 0, ty = ky ? Math.tan(ky * Math.PI / 180) : 0;
     const us = [-sz.w * ax + shU, sz.w * (1 - ax) + shU], vs = [-sz.h * ay, sz.h * (1 - ay)];
@@ -33433,6 +34877,15 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
     return true;
   };
 
+  /* #508: THE LOOK'S FACE, ASKED FOR ONCE PER LOOK. A page asked for a style must first work out every style that has changed since it was last asked, and a row's chip is drawn in the middle of
+     building the rows: with the look on, every line of words in a project cost its opening a whole reading of the page, 25 ms on a computer and 100 on a slow phone. The face is one value of the
+     look's stylesheet, so it is kept by the look's name (an empty answer, the sheet not in yet, is asked for again). '' with the look off. */
+  const lookFaces = {};
+  FM.lookFace = function () {
+    const ui = document.documentElement.getAttribute('data-ui'); if (!ui) return '';
+    return lookFaces[ui] || (lookFaces[ui] = getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim());
+  };
+
   FM.renderThumb = function (layer, canvas) {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
@@ -33457,7 +34910,7 @@ var eeAdd=eeMag*eeAmt*eeFlick*3.6; if(eeAdd<=0)continue; if(eeAdd>1)eeAdd=1; var
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       /* #1255 HF4: under the new look the T is the look's face (--font-ui, Newsreader: his pick, Newsreader for everything); with
          the look off the sans-serif it always was */
-      const face = document.documentElement.getAttribute('data-ui') ? getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim() : '';
+      const face = FM.lookFace();
       ctx.font = 'bold ' + Math.round(H * 0.56) + 'px ' + (face || 'sans-serif');
       ctx.fillText('T', W / 2, H / 2 + 1);
       // drawn before that face had loaded, the chip draws again once it has, if it still shows this layer

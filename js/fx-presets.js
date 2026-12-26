@@ -14,21 +14,30 @@ window.FM = window.FM || {};
   const KEY = 'fm.fx.userpresets', MAX_PRESETS = 120, MAX_KF = 240;
 
   // ---- shipped presets (edit THIS array to ship presets to every install) ----
+  /* A HIT IS NOTHING UNTIL IT LANDS, AND NOTHING ONCE IT IS OVER (#1263). A keyed value holds its first key before it, so a hit whose first key is its
+     peak was at full force from the start of the clip: it starts with a key of 0 one frame ahead, and the peak's own key is on Hold (an easing is read
+     off the key a move arrives at), so the value steps on the frame the playhead stands on. And a plain number has no before or after: Twist and Zoom
+     punch are keyed with Amount, or the picture goes on turning and zooming when the shaking has stopped. */
   FM.EFFECT_PRESETS = [
     // — Shake (the flagship set) —
     { id: 's-beatslam', fx: 'shake', name: 'Beat Slam', desc: 'One violent hit that dies fast. Park the playhead on the beat', dur: 0.45,
-      params: { amount: { kf: [{ t: 0, v: 700, e: 'easeOut' }, { t: 0.45, v: 0, e: 'linear' }] }, speed: 16, twist: 25, zoom: 40, jitter: 1, smear: 0.7, direction: 0 } },
+      params: { amount: { kf: [{ t: -0.0333, v: 0, e: 'linear' }, { t: 0, v: 700, e: 'hold' }, { t: 0.45, v: 0, e: 'linear' }] },
+        twist: { kf: [{ t: -0.0333, v: 0, e: 'linear' }, { t: 0, v: 25, e: 'hold' }, { t: 0.45, v: 0, e: 'linear' }] },
+        zoom: { kf: [{ t: -0.0333, v: 0, e: 'linear' }, { t: 0, v: 40, e: 'hold' }, { t: 0.45, v: 0, e: 'linear' }] }, speed: 16, jitter: 1, smear: 0.7, direction: 0 } },
     { id: 's-quake', fx: 'shake', name: 'Earthquake', desc: 'Rolls in, rattles, settles', dur: 3,
-      params: { amount: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 0.6, v: 520, e: 'linear' }, { t: 2.2, v: 380, e: 'easeOut' }, { t: 3, v: 0, e: 'linear' }] }, speed: 9, twist: 30, zoom: 18, jitter: 0.55, smear: 0.4, direction: 0 } },
+      params: { amount: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 0.6, v: 520, e: 'linear' }, { t: 2.2, v: 380, e: 'easeOut' }, { t: 3, v: 0, e: 'linear' }] },
+        twist: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 0.6, v: 30, e: 'linear' }, { t: 2.2, v: 22, e: 'easeOut' }, { t: 3, v: 0, e: 'linear' }] },
+        zoom: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 0.6, v: 18, e: 'linear' }, { t: 2.2, v: 13, e: 'easeOut' }, { t: 3, v: 0, e: 'linear' }] }, speed: 9, jitter: 0.55, smear: 0.4, direction: 0 } },
     { id: 's-handheld', fx: 'shake', name: 'Handheld Cam', desc: 'Subtle constant drift, documentary feel', dur: 0,
       params: { amount: 26, speed: 2.2, twist: 1.5, zoom: 0, jitter: 0.1, smear: 0, direction: 0 } },
     { id: 's-hypex', fx: 'shake', name: 'Hype Shake X', desc: 'Fast hard horizontal rattle', dur: 0,
       params: { amount: 300, speed: 22, twist: 0, zoom: 10, jitter: 0.9, smear: 0.5, direction: 1 } },
     { id: 's-rumble', fx: 'shake', name: 'Rumble Build', desc: 'Riser: grows to a peak, cut it at the drop', dur: 1.8,
-      params: { amount: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 1.8, v: 640, e: 'linear' }] }, zoom: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 1.8, v: 45, e: 'linear' }] }, speed: 13, twist: 12, jitter: 0.8, smear: 0.55, direction: 0 } },
+      params: { amount: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 1.8, v: 640, e: 'linear' }] }, zoom: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 1.8, v: 45, e: 'linear' }] },
+        twist: { kf: [{ t: 0, v: 0, e: 'easeIn' }, { t: 1.8, v: 12, e: 'linear' }] }, speed: 13, jitter: 0.8, smear: 0.55, direction: 0 } },
     // — impact & reveal classics —
     { id: 'p-zoomhit', fx: 'zoomblur', name: 'Zoom Hit', desc: 'Radial blur punch that clears instantly', dur: 0.35,
-      params: { amount: { kf: [{ t: 0, v: 0.85, e: 'easeOut' }, { t: 0.35, v: 0, e: 'linear' }] } } },
+      params: { amount: { kf: [{ t: -0.0333, v: 0, e: 'linear' }, { t: 0, v: 0.85, e: 'hold' }, { t: 0.35, v: 0, e: 'linear' }] } } },
     { id: 'p-glitchpop', fx: 'rgbsplit', name: 'Glitch Pop', desc: 'Two stutter bursts of channel split', dur: 0.76,
       params: { amount: { kf: [{ t: 0, v: 0, e: 'linear' }, { t: 0.08, v: 26, e: 'linear' }, { t: 0.16, v: 4, e: 'linear' }, { t: 0.24, v: 18, e: 'linear' }, { t: 0.32, v: 0, e: 'linear' }, { t: 0.6, v: 0, e: 'linear' }, { t: 0.68, v: 30, e: 'linear' }, { t: 0.76, v: 0, e: 'linear' }] } } },
     { id: 'p-focuspull', fx: 'blur', name: 'Focus Pull', desc: 'Starts soft, snaps sharp', dur: 0.9,
@@ -72,6 +81,31 @@ window.FM = window.FM || {};
   let _why = '';      // why the last sanePreset() returned null
   let _note = '';     // what save() last put on screen (so callers don't toast over it)
   let _trimmedId = ''; // id of the preset capture() trimmed, for the save() that follows
+  /* THE STILL FRAME A HIT STARTS FROM (the shipped hits, above) stands one frame ahead of it, so a preset's keys may begin a little before 0. A saved hit is
+     counted from the hit and not from that frame: it is what he put on the beat, and it has to land there again (#1263, the review of v18.95).
+     On, off and on again, all on Hold, is no hit but a strobe: it is counted from its first key, or it loses the dark it begins with. */
+  const AHEAD = -0.1;
+  function beginsAt(kf) {
+    const a = kf[0], b = kf[1], c = kf[2];
+    if (a && b && a.v === 0 && b.e === 'hold' && !(c && c.e === 'hold') && b.t - a.t <= 0.05) return b.t;
+    return kf.reduce((m, k) => (k && Number.isFinite(k.t) ? Math.min(m, k.t) : m), Infinity);
+  }
+  /* a hit put on at the very start of a clip was given no still frame (fromStart); saved, it gets it back, or it would be at full force from the start of any clip he puts it into the middle of.
+     Only the one the preset begins with, at 0: a second effect of a saved filter that starts later holds its value up to there, and that is his. And never past the most keys a preset keeps: the last would go. */
+  function stillFrame(kf) {
+    const a = kf[0], b = kf[1];
+    if (a && b && a.t === 0 && kf.length < MAX_KF && a.e === 'hold' && b.e !== 'hold' && a.v !== 0 && kf[kf.length - 1].v === 0) kf.unshift({ t: Math.round((a.t - 0.0333) * 10000) / 10000, v: 0, e: 'linear' });
+  }
+  /* No key hangs out in front of the clip it lands on, where nothing can reach it: it goes when the next one stands on the first frame the clip is drawn on, and else it moves to the clip's start.
+     THE FIRST FRAME, NOT THE START: a clip can begin between two frames, after a video of an odd length. The still frame moved to its start stood less than half a frame before the hit, and a key is
+     found by the first within half a frame (js/scene.js): Amount changed on the beat went into the still frame and snapped back, and the diamond took the wrong key away. For the same reason one saved
+     where a frame is shorter stands a whole frame of THIS project ahead: up to a key on Hold the value is the one before it, so nothing is drawn differently. */
+  function fromStart(kf, from) {
+    const F = 2 * FM._halfFrame(), first = Math.ceil(from / F - 1e-4) * F;
+    if (kf.length > 1 && kf[1].e === 'hold' && kf[1].t - kf[0].t < F - 1e-6) kf[0].t = kf[1].t - F;
+    while (kf.length > 1 && kf[0].t < from && kf[1].t <= first + 1e-4) kf.shift();
+    if (kf.length > 1 && kf[0].t < from) kf[0].t = from;
+  }
   function saneKf(raw, kind) {   // kind: the param's registry type — a 'color' param keyframes STRINGS (queue 721)
     if (!Array.isArray(raw) || !raw.length) return null;
     // Over-long lists used to return null, which DROPPED the param, which could make sanePreset
@@ -86,7 +120,7 @@ window.FM = window.FM || {};
          default colour, under a "Saved" toast. Accept '#rrggbb' / '#rrggbbaa' on a colour param; numbers elsewhere. */
       const vOk = !!k && typeof k === 'object' && (Number.isFinite(k.v) || (kind === 'color' && typeof k.v === 'string' && /^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(k.v)));
       if (!k || typeof k !== 'object' || !Number.isFinite(k.t) || !vOk) return null;
-      const c = { t: Math.min(600, Math.max(0, k.t)), v: k.v, e: (typeof k.e === 'string' && EASE_OK[k.e]) ? k.e : 'linear' };
+      const c = { t: Math.min(600, Math.max(AHEAD, k.t)), v: k.v, e: (typeof k.e === 'string' && EASE_OK[k.e]) ? k.e : 'linear' };
       if (Array.isArray(k.bez) && k.bez.length === 4 && k.bez.every(Number.isFinite)) c.bez = k.bez.slice(0, 4);
       /* ⚠️ `ez` — the parameterised easing the graph editor writes (Bounce, Elastic, Steps…). js/scene.js
          gives it priority OVER `bez` and `e`, so dropping it does not degrade gracefully: the keyframe
@@ -149,10 +183,11 @@ window.FM = window.FM || {};
          * the clamped last value. The layer-level loop writes this field onto every animated prop, so it
          * is not an exotic setting — anyone who has ever set a clip to loop has it.
          * Whitelisted rather than copied, because this function's whole job is that nothing arbitrary
-         * from a saved file reaches the compositor; 'none' is the default and is not worth storing. */
+         * from a saved file reaches the compositor. 'none' too: it is a Loop he turned off for this one setting (#1399), and
+         * without it the clip the preset lands on would loop it again. */
         if (kf) {
           const o = { kf: kf };
-          if (v.loopMode === 'cycle' || v.loopMode === 'pingpong') o.loopMode = v.loopMode;
+          if (v.loopMode === 'cycle' || v.loopMode === 'pingpong' || v.loopMode === 'none') o.loopMode = v.loopMode;
           params[key] = o;
         }
       }
@@ -175,8 +210,7 @@ window.FM = window.FM || {};
 
   function readCustom() {
     try {
-      const a = JSON.parse(localStorage.getItem(KEY) || '[]');
-      return Array.isArray(a) ? a.map(sanePreset).filter(Boolean) : [];
+      return readRaw().map(sanePreset).filter(Boolean);
     } catch (e) { return []; }
   }
   // Returns whether the write actually landed. It used to swallow the failure and return undefined,
@@ -188,11 +222,12 @@ window.FM = window.FM || {};
      deleted from disk by saving or removing a DIFFERENT preset. The list on disk is rewritten from the raw array;
      entries that do not validate are carried through opaque and unshown, never dropped. */
   function readRaw() {
-    try { const a = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    return FM.storage.listFor(KEY);   // #1375 (a): storage.js's list helpers (#1049): a damaged list counted as empty, and the next save wrote over it
   }
-  function writeCustom(arr) {
-    try { localStorage.setItem(KEY, JSON.stringify(arr)); return true; }
-    catch (e) { if (FM.toast) FM.toast('Storage full. Preset not saved', 3200); return false; }
+  function writeCustom(arr, what) {
+    if (FM.storage.saveList(KEY, arr, true)) return true;
+    if (FM.toast) FM.toast('Storage full. Preset not ' + (what || 'saved'), 3200);
+    return false;
   }
 
   FM.effectPresets = {
@@ -219,7 +254,7 @@ window.FM = window.FM || {};
         const c = JSON.parse(JSON.stringify(v === undefined ? null : v));
         if (c === null) return;
         params[p.key] = c; any = true;
-        if (c && typeof c === 'object' && Array.isArray(c.kf)) c.kf.forEach(k => { if (Number.isFinite(k.t)) { minT = Math.min(minT, k.t); maxT = Math.max(maxT, k.t); } });
+        if (c && typeof c === 'object' && Array.isArray(c.kf)) { minT = Math.min(minT, beginsAt(c.kf)); c.kf.forEach(k => { if (Number.isFinite(k.t)) maxT = Math.max(maxT, k.t); }); }
       });
       /* ⚠️ A FILTER IS ITS CHILDREN, AND THIS USED TO THROW THEM AWAY — queue 581.
          `capture` walks `reg.params` and stores those, which is right for an ordinary effect and
@@ -243,14 +278,14 @@ window.FM = window.FM || {};
          the preset says so with `rel: 1`: one saved before this has absolute children, and shifting those would move
          them a second time, so a preset without the mark lands its children exactly as before. */
       const kidProps = (kids && FM.fxListAnimatedProps) ? FM.fxListAnimatedProps(kids) : [];
-      kidProps.forEach(c => c.kf.forEach(k => { if (k && Number.isFinite(k.t)) { minT = Math.min(minT, k.t); maxT = Math.max(maxT, k.t); } }));
+      kidProps.forEach(c => { minT = Math.min(minT, beginsAt(c.kf)); c.kf.forEach(k => { if (k && Number.isFinite(k.t)) maxT = Math.max(maxT, k.t); }); });
       if (!Number.isFinite(minT)) minT = 0;   // no animated params → static preset
       const r4 = v => Math.round(v * 10000) / 10000;   // 8.5−8.2 leaves float dirt (0.2999…) in every rebased time
       Object.keys(params).forEach(key => {
         const c = params[key];
-        if (c && typeof c === 'object' && Array.isArray(c.kf)) c.kf.forEach(k => { k.t = r4(Math.max(0, (k.t || 0) - minT)); });
+        if (c && typeof c === 'object' && Array.isArray(c.kf)) { c.kf.forEach(k => { k.t = r4(Math.max(AHEAD, (k.t || 0) - minT)); }); stillFrame(c.kf); }
       });
-      kidProps.forEach(c => c.kf.forEach(k => { if (k && typeof k === 'object') k.t = r4(Math.max(0, (k.t || 0) - minT)); }));
+      kidProps.forEach(c => { c.kf.forEach(k => { if (k && typeof k === 'object') k.t = r4(Math.max(AHEAD, (k.t || 0) - minT)); }); stillFrame(c.kf); });
       _clamped = 0;
       const out = sanePreset({
         id: 'u' + Math.random().toString(36).slice(2, 9),
@@ -295,12 +330,14 @@ window.FM = window.FM || {};
     /* What save() already put on screen, '' if nothing — so a caller's own "Saved" toast doesn't
        paint over the more specific message this one just showed. */
     lastNote: function () { return _note; },
-    remove: function (id) { writeCustom(readRaw().filter(p => !(p && p.id === id))); },   // queue 721: raw, see readRaw
+    remove: function (id) { writeCustom(readRaw().filter(p => !(p && p.id === id)), 'deleted'); },   // queue 721: raw, see readRaw
     _storageKey: KEY,   // suite seam (queue 721): the test reads the raw list back
+    fromStart: fromStart,   // js/filters.js lands a saved filter's keys by the same rule
 
     /* Preset → ONE normal effect instance. Starts from registry defaults (forward-compat: params the
-     * preset predates get their schema defaults), overlays the preset, shifts kf to atTime. */
-    makeInstance: function (preset, atTime) {
+     * preset predates get their schema defaults), overlays the preset, shifts kf to atTime. `from` is where the clip starts, when the caller
+     * knows (fromStart, above). */
+    makeInstance: function (preset, atTime, from) {
       const inst = FM.fxRegistry.makeInstance(preset.fx); if (!inst) return null;
       /* The instance starts from the registry's own defaults, but every param below is copied out of
          localStorage — so the finished object is only as trustworthy as that store (queue 218). It
@@ -309,9 +346,13 @@ window.FM = window.FM || {};
       Object.keys(preset.params).forEach(key => {
         if (!(key in inst.params)) return;
         const v = JSON.parse(JSON.stringify(preset.params[key]));
-        if (v && typeof v === 'object' && Array.isArray(v.kf)) v.kf.forEach(k => { k.t = (k.t || 0) + t0; });
+        if (v && typeof v === 'object' && Array.isArray(v.kf)) {
+          v.kf.forEach(k => { k.t = (k.t || 0) + t0; });
+          fromStart(v.kf, from);
+        }
         inst.params[key] = v;
       });
+      if (!FM.EFFECT_PRESETS.some(p => p === preset || p.id === preset.id)) FM.fxRegistry.asSaved(inst, preset.params);   // his own: drawn as it was when he saved it
       /* …and a container's CHILDREN come back too (queue 581). Without this the preset restores an
          empty filter — it lands, it is named correctly, and it does nothing to the picture.
          Assigned BEFORE the sanitiser below rather than after, deliberately: that call validates the
@@ -325,7 +366,7 @@ window.FM = window.FM || {};
          drops them. Asking it is correct, and asking a not-yet-populated instance is circular. */
       if (Array.isArray(preset.effects) && preset.effects.length) {
         inst.effects = JSON.parse(JSON.stringify(preset.effects));
-        if (preset.rel === 1 && FM.shiftFxKeyframes) FM.shiftFxKeyframes(inst.effects, t0);   // re-anchored with the container's (#1210)
+        if (preset.rel === 1 && FM.shiftFxKeyframes) { FM.shiftFxKeyframes(inst.effects, t0); FM.fxListAnimatedProps(inst.effects).forEach(p => fromStart(p.kf, from)); }   // re-anchored with the container's (#1210)
         if (FM.reconcileMaskMarkers) FM.reconcileMaskMarkers(inst);   // a preset's mask markers point at masks the target may not have (queue 560)
         /* A saved FILTER lands named and identified (queue 986, hunt C9), exactly as FM.filters.makeInstance lands it from
            its tile: the row reads the name he typed, not "Filter", and `fid` is what the row's ⋯ stars. */

@@ -214,8 +214,25 @@ window.FM = window.FM || {};
       const dur = layer.duration > 0 ? layer.duration : DEFAULT_CUE;
       layer.captions = [{ start: 0, end: Math.min(DEFAULT_CUE, dur), text: layer.text || '' }];
       layer.text = '';
-      C.giveWrap(layer);   // a caption is a spoken sentence: it wraps inside the frame (queue 690, seventh hunt)
+      C.settle(layer);   // a caption is a spoken sentence: it stands and wraps inside the frame (#1384 (6); queue 690, seventh hunt)
       return layer.captions;
+    },
+
+    /* #1384 (6): A TEXT THAT BECOMES CAPTIONS TAKES A CAPTION'S SIZE AND PLACE, what Add → Captions gives (js/app.js addCaptionLayer). It kept its own, so a
+     * title of 460 became captions of 460: "Text" broke into "Tex" and "t", and the longer cues ran off the frame. So: a twenty-second of the frame's height
+     * at most, as it is SEEN (a layer drawn at 2x holds half the number); its own size where that is smaller; the middle of the frame, 82 % of the way down. Its
+     * font, colour, weight and side stay, and so does a column he set. A place he keyframed stays too (the moves are his work), and so does the place of a
+     * layer that moves with another one: that place is its parent's. */
+    SIZE_DIV: 22, DOWN: 0.82,
+    settle(layer) {
+      if (!layer || layer.type !== 'text') return;
+      const P = (FM.scene && FM.scene.project) || {}, W = P.width > 0 ? P.width : 1080, H = P.height > 0 ? P.height : 1920;
+      const tr = layer.transform || (layer.transform = {}), s = Math.abs(Number(FM.evalProp ? FM.evalProp(tr.scale, FM.time || 0) : tr.scale)) || 1, k = s > 0.05 ? s : 1;
+      const most = Math.max(1, Math.round(H / C.SIZE_DIV / k));
+      if (!(Number(layer.fontSize) <= most)) layer.fontSize = most;
+      const his = v => !!(FM.isAnimated && FM.isAnimated(v));
+      if (!layer.parent) { if (!his(tr.x)) tr.x = W / 2; if (!his(tr.y)) tr.y = Math.round(H * C.DOWN); }
+      C.giveWrap(layer);
     },
 
     /* A CAPTION WRAPS INSIDE THE FRAME (queue 690, seventh hunt). A caption track is a text layer, and a text layer only
@@ -399,7 +416,7 @@ window.FM = window.FM || {};
       capLayer.duration = fit.duration;
       capLayer.captions = cues;
       capLayer.text = '';
-      if (!wasTrack) C.giveWrap(capLayer);   // a plain layer just became a caption track (queue 690, seventh hunt)
+      if (!wasTrack) C.settle(capLayer);   // a plain layer just became a caption track (#1384 (6); queue 690, seventh hunt)
       C.normalize(capLayer);
       return { count: cues.length, stats: res.stats };
     },

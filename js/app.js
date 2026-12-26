@@ -142,6 +142,7 @@ window.FM = window.FM || {};
       const fr = FM.adjNeedsFrame(FM.scene), sig = fr ? 'f' + fr.maxScale : '';
       if (sig !== _frameSig) { _frameSig = sig; FM.refreshPreviewScale(); }
     }
+    canvas.__fmDraft = draftBudget();   // #1392: how long this frame may work on its pixel effects, 0 = as long as they take
     try { FM.renderScene(ctx, FM.scene, FM._endInstantTime ? FM._endInstantTime(FM.scene, FM.time) : FM.time); }
     finally { FM._typingCue = null; }
     if (FM.onionSkin && !FM.playing) drawOnionSkin(_scrubHeld);   // #768 H7: held back while the timeline is scrubbed
@@ -162,7 +163,7 @@ window.FM = window.FM || {};
     requestAnimationFrame(() => {
       renderQueued = false;
       const _t0 = performance.now();
-      render();
+      _asked = true; try { render(); } finally { _asked = false; }
       const ms = performance.now() - _t0;
       _queuedMs += ms;
       noteMotion(ms);
@@ -204,7 +205,7 @@ window.FM = window.FM || {};
     return { tier: _playTier, tiers: PLAY_TIERS.length, factor: PLAY_TIERS[Math.min(PLAY_TIERS.length - 1, _playTier)],
              renderAvg: _renderAvg, gapAvg: _gapAvg, locked: !!_locked, lockAt: _lockAt, dropFrom: _dropFrom,
              climbFrom: _climbFrom, climbLockAt: _climbLockAt, bandHits: _bandHits,
-             cooldown: _tierCooldown, ctx: _costCtx, inMotion: !!_inMotion,
+             cooldown: _tierCooldown, ctx: _costCtx, inMotion: !!_inMotion || !!(canvas && canvas.__fmDraft),   // #1392: a small picture stands
              canvasPx: (typeof canvas !== 'undefined' && canvas) ? canvas.width * canvas.height : 0 };
   };
   /* A NEW PROJECT STARTS THE LADDER AGAIN (queue 690, hunt f). Everything the ladder has learned — the
@@ -264,6 +265,18 @@ window.FM = window.FM || {};
   const MOTION_FRAMES = 3, MOTION_GAP = 500, MOTION_IDLE = 700;
   let _inMotion = false, _mFrames = 0, _mLast = 0, _mIdle = null, _movingCls = false;   // _movingCls: #768 H1, body.fm-moving
   let _pacedFrom = 0, _pacedUntil = 0;   // the wait the effects sheet's preview chose, see noteMotion
+  /* #1392: WHILE THE PICTURE MOVES A FRAME MAY GIVE ITS PIXEL EFFECTS THIS MANY MILLISECONDS TOGETHER (js/compositor.js draftFrame gives
+     the heavy ones a smaller plate until they fit); 0 = it stands still, and every effect is worked out whole. Half of what a frame may
+     take while it plays; less under a finger, which should be answered at once; more in the effects sheet's preview, which waits
+     between its frames anyway. The second frame of a drag counts already when the first one took long: three whole ones, as
+     MOTION_FRAMES asks for, are seconds on a phone. "Detail" under Playback quality keeps every pixel, as it always did. */
+  let _mSlow = false, _asked = false;   // _asked: this frame comes from requestRender; one that is drawn at once is read at once, maybe
+  function draftBudget() {
+    const now = performance.now();
+    if (!FM.playing && !_inMotion && !(_asked && _mSlow && _mFrames > 0 && now - _mLast < MOTION_GAP)) return 0;
+    if (((FM.settings && FM.settings.get('playbackQuality')) || 'auto') === 'detail') return 0;
+    return FM.playing ? costBudgetMs() / 2 : now - _pacedUntil < MOTION_GAP ? 40 : 12;
+  }
   /* js/fx-browser.js says how long it is about to wait before its next preview frame. A wait that continues one which has
      just ended (the sheet waiting again for a repaint that landed in it) extends that window rather than starting one. */
   FM._pacedWait = function (ms) {
@@ -289,7 +302,7 @@ window.FM = window.FM || {};
        the last render's end to this one's end, which contains this render. A frame dearer than MOTION_GAP never counted as motion,
        so the heavy scene, the one that needs relief, was scrubbed and dragged at full size and the ladder was never asked. */
     if (now - ms - _mLast - waited > MOTION_GAP) _mFrames = 0;
-    _mLast = now;
+    _mLast = now; _mSlow = ms > 40;
     _mFrames++;
     if (!_inMotion && _mFrames >= MOTION_FRAMES) { _inMotion = true; resizeCanvas(); }
     /* The gap between CONSECUTIVE renders is a real frame interval and is handed to the ladder as the
@@ -302,7 +315,7 @@ window.FM = window.FM || {};
       _mFrames = 0;
       if (_movingCls) { _movingCls = false; document.body.classList.remove('fm-moving'); }   // #768 H1: the cards run again
       _scrubHeld = false; _scrubLast = 0;                    // #768 H7: the scrub has stopped
-      if (_inMotion) { _inMotion = false; resizeCanvas(); }   // stopped → repaint sharp
+      if (_inMotion || (canvas.__fmDraft && !FM.playing)) { _inMotion = false; resizeCanvas(); }   // stopped → repaint sharp
       if (_ghostsHeld && !FM.playing) render();               // #768 H7: …with the onion-skin ghosts the scrub held back (resizeCanvas's own render may already have)
     }, MOTION_IDLE);
   }
@@ -785,6 +798,7 @@ window.FM = window.FM || {};
 
   FM.previewCropInfo = function () { const c = previewCrop(); return c ? { crop: c, backing: canvas.width + '×' + canvas.height, scale: canvas.__fmRS } : null; };
   FM.resizeCanvas = resizeCanvas;
+  FM.sizeCanvas = function () { sizeCanvas(); syncDrawOverlay(); };   // #508: the same without the picture, for one who draws it next (js/storage.js load)
   // Zoom changed → the comp now covers a different number of device pixels, so re-rasterise for it.
   // Debounced: a pinch fires continuously, and reallocating a multi-megapixel backing store on every
   // move would stutter. The CSS transform keeps the view live in between.
@@ -938,6 +952,11 @@ window.FM = window.FM || {};
 
   function updateDropHint() {
     dropHint.classList.toggle('hidden', FM.scene.layers.length > 0);
+    hintWords();
+  }
+  /* #957 (his words: "get rid of the text"; and on 23 Dec: no explanations anywhere). In the full editor the empty project says nothing on a computer either: the clapper stands alone, as on a phone. */
+  function hintWords() {
+    const pc = dropHint && dropHint.querySelector('.dh-pc'); if (pc) pc.classList.toggle('hidden', FM.fullEditor());
   }
 
   /* ═══ THE CLAPPER'S OPTIONS, ALL LIVE, ONE AT RANDOM (queue 974) ═══════════════════════════════════════════════
@@ -1126,6 +1145,7 @@ window.FM = window.FM || {};
 
   FM.syncSelectionChrome = function () {
     const n = FM.selectionIds ? FM.selectionIds().length : 0;
+    hintWords();   // #957: a switch between the editors comes through here, whichever of the two it goes to
     if (FM._syncViewRail) FM._syncViewRail();   // the Layers button's greyed state follows the selection (queue 926)
     if (n === 0 && FM.selectMode) FM.selectMode = false;   // select-mode ends when the selection empties
     const selOwns = !!FM.selectMode || n >= 2;             // the SELECTION owns the bar, not the project
@@ -1171,9 +1191,81 @@ window.FM = window.FM || {};
   // reverts to the project name when nothing is selected; the delete button appears only with a
   // selection. Called from refreshAll AND selectLayer so it tracks every selection change.
   // ===== Layer actions (top-bar ⋯ menu when a clip is selected) =====
+  /* ═══ ONE LOCK RULE (#1388 (8), #1389 (17); #1387 (1) had the menu's Flip, Fit and Reset). His words: "locked layer still shows scale/rotate handles, Delete live, side cards
+     edit it (Width 929.4 to 600); lock only stops canvas/timeline drag". ═══ No road changes a locked layer until he unlocks it, and a press that would have says so, once.
+     Every road asks here: true = refused, and he has been told. What only looks at a layer or names it stays open: its card (read, not changed: js/inspector.js lockPage),
+     a copy of it, its eye, its name, its colour tag and its place in a group.
+     Simple is not asked: it says "That clip is locked" and offers to do it anyway (js/spine-edit.js). */
+  FM.heldByLock = function (layer) { return !!(layer && layer.locked) && FM.fullEditor(); };
+  FM.lockedNo = function (layer, more) {
+    if (!FM.heldByLock(layer)) return false;
+    if (FM.toast) FM.toast('Layer is locked' + (more || ''), 1600);
+    return true;
+  };
+  /* A LOCKED GROUP HOLDS WHAT IS IN IT: it is not opened (FM.enterGroup), no layer in it is chosen by itself (FM.selectLayer), and a road that reaches layers he has not picked one by one
+     (all of them, all clips, the assistant) asks here and leaves them out. Gives the layer whose lock holds this one, or null: itself, or the outermost locked group around it, the one he can reach.
+     A layer that follows another one is in that one's group (FM.groupHidden reads it so), but a lock on the one it follows holds that one alone. */
+  FM.heldAround = function (layer) {
+    const seen = new Set(); let held = null;
+    for (let l = layer; l && !seen.has(l.id);) {
+      if ((l === layer || l.type === 'group') && FM.heldByLock(l)) held = l;
+      seen.add(l.id); l = l.parent ? FM.layerById(FM.scene, l.parent) : null;
+    }
+    return held;
+  };
+  /* …and the first locked layer in an open group, which keeps the whole group where it is (FM.deleteRefused, the row's grip) */
+  FM.lockedInside = l => (l && l.type === 'group' ? FM.scene.layers.find(m => FM.heldByLock(m) && FM.isAncestor(FM.scene, l.id, m.id)) : null) || null;
+  /* …for a road that takes a group's layers along: this one stays where it is, locked itself or in a locked group of its own */
+  FM.staysPut = l => !!l && (!!l.locked || !!FM.heldAround(l));
+  /* …and may a layer be hung on this one? On a locked layer, yes, which is not changed by it; into a locked group, no */
+  FM.maySteer = l => { const h = FM.heldAround(l); return !h || (h === l && l.type !== 'group'); };
+  /* Lock and Unlock, from the layer's menu and from its card. What is open on it ends first, its work kept (its crop box, its words, the browser that adds to it) */
+  FM.setLocked = function (layer, on) {
+    if (!layer || !!layer.locked === !!on) return;
+    if (on) {
+      if (FM.endLayerTools) FM.endLayerTools();
+      if (!(FM.fxSheetExit && FM.fxSheetExit()) && FM.fxBrowser && FM.fxBrowser.close) FM.fxBrowser.close();
+      if (FM.audioFxBrowser && FM.audioFxBrowser.close) FM.audioFxBrowser.close();
+    }
+    layer.locked = !!on;
+    if (FM.timeline) FM.timeline.rebuild();
+    if (FM.inspector) FM.inspector.refresh();
+    if (FM.canvasEdit) FM.canvasEdit.update();
+    if (FM.history) FM.history.commit();
+  };
+  /* A LOCK CAN COME BY ANOTHER ROAD than his own press: an undo, a friend in a live session, Ask & edit. Then what is open on a layer it holds ends, as on that press, the group he is in is left, and a layer
+     chosen in a group gives way to the group that holds it, as a press on it does (FM.selectLayer). For once the new layers are in: the words' editor reads them first, so that its last word changes nothing. */
+  FM.yieldToLock = function () {
+    const by = id => { const l = id ? FM.layerById(FM.scene, id) : null; return l ? FM.heldAround(l) : null; };
+    const T = FM.textEdit; if (T && T.isActive && T.isActive() && by(T.layerId()) && T.resync) T.resync();
+    FM.scene.layers.filter(l => by(l.id)).forEach(l => FM.cancelGesturesOn(l.id));
+    if (FM.groupContext && by(FM.groupContext) && FM.exitGroup) FM.exitGroup(true);
+    const ids = FM.selectionIds(), to = [];
+    ids.forEach(id => { const h = by(id), x = h ? h.id : id; if (to.indexOf(x) < 0) to.push(x); });
+    if (to.join() === ids.join()) return;
+    const h = by(FM.scene.selectedId); if (h) FM.scene.selectedId = h.id;
+    FM.scene.selectedIds = to;
+  };
+  /* Before the Delete key or a bin deletes: true = nothing may go, and he has been told. Of several chosen the locked ones are let go and the rest may go; a group with a locked layer
+     in it stays whole, and so does a layer that a locked one follows: it would be hung anew. FM.deleteSelected and FM.deleteLayer ask nothing themselves: the tools, a friend's change and Simple's own delete call them. */
+  FM.deleteRefused = function () {
+    const ids = FM.selectionIds(), at = id => FM.layerById(FM.scene, id);
+    const inside = FM.lockedInside, tail = l => (l && l.type !== 'group' ? FM.scene.layers.find(m => m.parent === l.id && FM.heldByLock(m)) : null) || null;
+    const stay = ids.filter(id => FM.heldAround(at(id)) || inside(at(id)) || tail(at(id)));
+    if (!stay.length) return false;
+    const go = ids.filter(id => stay.indexOf(id) < 0), say = (m, ms) => { if (FM.toast) FM.toast(m, ms); };
+    if (go.length) {
+      FM.scene.selectedIds = go; FM.scene.selectedId = go[0];
+      const t = stay.length === 1 && !FM.heldAround(at(stay[0])) && tail(at(stay[0]));
+      say(t ? '“' + (at(stay[0]).name || 'A layer') + '” stayed: a locked layer follows it' : stay.length > 1 ? stay.length + ' locked layers stayed' : 'The locked layer stayed', 2200);
+      return false;
+    }
+    const one = stay.length === 1 && at(stay[0]), m = one && !FM.heldByLock(one) && inside(one), f = one && !FM.heldAround(one) && tail(one);
+    say(f ? '“' + (f.name || 'A layer') + '” follows this layer and is locked: unlock it first' : m ? 'A layer in this group is locked: unlock ' + (m.name || 'it') + ' first' : one ? 'Layer is locked: unlock it first' : 'These layers are locked: unlock them first', 2200);
+    return true;
+  };
   FM.fitLayer = function (layer, mode) {   // 'fit' | 'fill' | 'stretch' to the composition area
-    // #1387 (1): a locked layer refuses, as Move to Playhead does, and leaves no undo step
-    if (layer && layer.locked) { if (FM.toast) FM.toast('Clip is locked', 1400); return; }
+    if (FM.lockedNo(layer)) return;   // #1387 (1): …and leaves no undo step
     const P = FM.scene.project;
     const sz = FM.layerSize ? FM.layerSize(layer) : { w: 100, h: 100 };
     if (!sz.w || !sz.h) return;
@@ -1194,7 +1286,7 @@ window.FM = window.FM || {};
     if (FM.history) FM.history.commit();
   };
   FM.flipLayer = function (layer, axis) {   // mirror without touching scale keyframes
-    if (layer && layer.locked) { if (FM.toast) FM.toast('Clip is locked', 1400); return; }   // #1387 (1)
+    if (FM.lockedNo(layer)) return;   // #1387 (1)
     // bughunt4 #1: a group mirrors its members about its pivot now, so the pivot is pinned first, as for a scale or a turn
     if (layer && layer.type === 'group' && FM.settleGroupPivot) FM.settleGroupPivot(layer, FM.scene, FM.time);
     if (axis === 'h') layer.flipH = !layer.flipH; else layer.flipV = !layer.flipV;
@@ -1277,11 +1369,12 @@ window.FM = window.FM || {};
     return false;
   };
   FM.toggleClippingMask = function (layer) {   // this layer clips everything below to its silhouette
+    if (FM.lockedNo(layer)) return;
     const on = layer.blendMode !== 'mask-include';
     if (on && !FM.clipHasBelow(layer)) { if (FM.toast) FM.toast(FM.CLIP_NOTHING_BELOW); return; }   // #1385 CM1: stays off, no step
     layer.blendMode = on ? 'mask-include' : 'normal';
     FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit();
-    if (FM.toast) FM.toast(layer.blendMode === 'mask-include' ? 'Clipping mask ON: layers below show only inside this layer' : 'Clipping mask off');
+    if (FM.toast) FM.toast(layer.blendMode === 'mask-include' ? 'Clipping mask on' : 'Clipping mask off');
   };
   FM.setLayerLabel = function (layer, hex) {   // ⋯ menu swatch strip: a colour TAG on the layer header (not the fill). null clears it.
     if (hex == null) delete layer.labelColor; else layer.labelColor = hex;
@@ -1293,9 +1386,10 @@ window.FM = window.FM || {};
   // the layer you can see rather than one of three things called "Copy Copy 2" — which is exactly
   // what [the reference app]'s panel does in the screenshot Ezra sent.
   FM.openParentPicker = function (layer, x, y, at) {
+    if (FM.lockedNo(FM.heldAround(layer))) return;   // linked or unlinked, it would move with something else
     const mkThumb = (L) => { const cv = document.createElement('canvas'); cv.className = 'ctx-thumb'; cv.width = 38; cv.height = 24; if (FM.renderThumb) { try { FM.renderThumb(L, cv); } catch (e) {} } return cv; };
     const mkGlyph = (g, name) => { const s = document.createElement('span'); s.className = 'ctx-thumb ctx-thumb-glyph'; const d = name && FM.drawnIcon ? FM.drawnIcon(name) : null; if (d) { s.appendChild(d); s.setAttribute('data-em', name); } else s.textContent = g; return s; };   // #1255 EM2: the EM sheet's drawing where one is named
-    const cands = FM.scene.layers.filter(l => l.id !== layer.id && l.type !== 'camera' && !(FM.isAncestor && FM.isAncestor(FM.scene, layer.id, l.id)));
+    const cands = FM.scene.layers.filter(l => l.id !== layer.id && l.type !== 'camera' && FM.maySteer(l) && !(FM.isAncestor && FM.isAncestor(FM.scene, layer.id, l.id)));
     // Through FM.relinkParent (queue 690, third hunt): linking and unlinking keep the layer where he sees it.
     const link = (id, said, ms) => { const note = FM.relinkParent(layer, id); FM.refreshAll(); if (FM.history) FM.history.commit(); if (FM.toast) FM.toast(note ? said + '. ' + note : said, note ? 5000 : ms); };
     const items = [{ label: 'None', checked: !layer.parent, iconEl: mkGlyph('⊘', 'none'), action: () => link(null, 'Parent removed', 1200) }, { sep: true }];   // #1255 EM2: the drawn tick and None's drawn mark
@@ -1304,10 +1398,16 @@ window.FM = window.FM || {};
     if (FM.contextMenu) FM.contextMenu.show(Math.max(8, x), y, items, at);   // #1255 D1: at = { from, opener } hangs it from its button under the new look
   };
 
+  /* is there a layer the chosen one could follow (the picker's own candidates: no camera), or does it follow one already? */
+  function canParent() {
+    const s = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
+    return !!s && (!!s.parent || FM.scene.layers.some(l => l.id !== s.id && l.type !== 'camera' && FM.maySteer(l) && !(FM.isAncestor && FM.isAncestor(FM.scene, s.id, l.id))));
+  }
+  FM.canParent = canParent;
   function syncTopBar() {
     const sel = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
     const pn = document.getElementById('proj-name');
-    if (pn && document.activeElement !== pn) { pn.value = sel ? (sel.name || '') : (FM.scene.project.name || 'Untitled'); pn.title = sel ? 'Layer name' : 'Project name'; }
+    if (pn && document.activeElement !== pn) { pn.value = sel ? (sel.name || '') : ((FM.scene.project.name || '').trim() || 'Untitled'); pn.title = sel ? 'Layer name' : 'Project name'; }
     /* Queue 146 — Ezra: "on pc get rid of the project name editor thats at the top, its already at the
      * bottom." He is right that it is a duplicate, and it is worth being precise about WHEN, because
      * this field is dual-purpose: with a layer selected it renames THAT LAYER, and only with nothing
@@ -1335,7 +1435,7 @@ window.FM = window.FM || {};
     const held = !!(FM.inspector && FM.inspector._full && FM.inspector._full.holds && FM.inspector._full.holds(sel));
     const pns = document.getElementById('proj-name-s');
     if (pns && !held && document.activeElement !== pns) {
-      pns.value = sel ? (sel.name || '') : (FM.scene.project.name || 'Untitled');
+      pns.value = sel ? (sel.name || '') : ((FM.scene.project.name || '').trim() || 'Untitled');
       pns.title = sel ? 'Layer name' : 'Project name';
       pns.setAttribute('aria-label', pns.title);
     }
@@ -1347,7 +1447,17 @@ window.FM = window.FM || {};
     const delBtn = document.getElementById('btn-del-layer');
     if (delBtn && !pcOwns) delBtn.style.display = sel ? '' : 'none';
     const parBtn = document.getElementById('btn-parent');
-    if (parBtn) { if (!pcOwns) parBtn.style.display = sel ? '' : 'none'; parBtn.classList.toggle('active', !!(sel && sel.parent)); }
+    /* #1388 (9), #1387 (18): Parent is there only when there is something to hang the layer on (or it hangs already), on a phone as on a computer, and it is pressed
+       while the layer has a parent, which it then names */
+    const mPar = document.getElementById('m-dup'), up = sel && sel.parent ? FM.layerById(FM.scene, sel.parent) : null;
+    if (parBtn && !pcOwns) parBtn.style.display = canParent() ? '' : 'none';
+    if (mPar) mPar.style.display = !sel || canParent() ? '' : 'none';   // with nothing chosen the stylesheet hides it
+    [parBtn, mPar].forEach(b => {
+      if (!b) return;
+      b.classList.toggle('active', !!up); b.setAttribute('aria-pressed', up ? 'true' : 'false');
+      b.title = up ? 'Parent: this layer follows ' + (up.name || up.type) : 'Parent: link this layer to another layer';
+      if (b === mPar) b.setAttribute('aria-label', up ? 'Parent: this layer follows ' + (up.name || up.type) : 'Parent this layer to another');
+    });
     // Group appears at 2+, not at 1 — FM.groupSelection needs two members, and an always-visible
     // button that does nothing most of the time is how a control stops being believed. The phone's
     // #m-group holds its slot with `visibility` instead, because there the bin sits beside it and must
@@ -1464,13 +1574,18 @@ window.FM = window.FM || {};
     return FM.frameSeekTarget ? FM.frameSeekTarget(local, m.duration)
                               : Math.min(Math.max(local, 0), Math.max(0, (m.duration || 0) - 0.001));
   }
+  /* THE FRAME THE RESTING PICTURE IS OF: on the end of a clip with nothing after it, that clip's last one (FM._endInstantTime, queue 549). The picture is drawn a hair
+     before the end, but a film has to be sought for the last FRAME before it: sought by the playhead, which there is past the clip, it was not sought at all, so a jump to
+     the end showed, and saved, whatever frame it happened to stand on (queue 631); and a hair before the end is already the first frame that is cut away (FM.frameSeekTarget). */
+  function gridFrame(t) { const fps = (FM.scene.project && FM.scene.project.fps) || 30, k = Math.floor(t * fps + Math.min(1e-3, fps * 5e-5)) / fps; return Math.abs(t - k) < 1e-6 ? t : k; }
+  function restingFrame(t) { const at = FM._endInstantTime ? FM._endInstantTime(FM.scene, t) : t; return at < t ? gridFrame(at) : t; }
   FM.playheadSeekTarget = function (m) {
     if (!m || !FM.scene || !FM.media || !FM.layerLocalTime) return null;
     const layers = FM.scene.layers || [];
     for (let i = 0; i < layers.length; i++) {
       const l = layers[i];
       if (!l || l.type !== 'video' || FM.media.get(l.id) !== m) continue;
-      const local = FM.layerLocalTime(l, FM.time);
+      const local = FM.layerLocalTime(l, FM.playing ? FM.time : restingFrame(FM.time));
       if (local != null) return seekTargetFor(m, local);
     }
     return null;
@@ -1535,7 +1650,7 @@ window.FM = window.FM || {};
      the half-frame guard below is exact; a playing element stops wherever its own clock was, so an element
      10 ms short of the target would pass that guard while still showing the frame before it. */
   FM.seekVideosToTime = function (opts) {
-    const exact = !!(opts && opts.exact);
+    const exact = !!(opts && opts.exact), at = FM.playing ? FM.time : restingFrame(FM.time);
     FM.scene.layers.forEach(layer => {
       if (layer.type !== 'video') return;
       const m = FM.media.get(layer.id);
@@ -1548,7 +1663,7 @@ window.FM = window.FM || {};
          and stopPreview already carries a comment about it happening. */
       if (!m || !m.el) return;
       if (FM.seekBusy && FM.seekBusy(m)) return;   // a frame-cache build owns this element's seeks (see FM.seekBusy)
-      const local = FM.layerLocalTime(layer, FM.time);
+      const local = FM.layerLocalTime(layer, at);
       if (local == null) return;
       if (layer.reversed && FM.frameCacheHas(m.frameCache, local)) return; // the cache renders this synchronously (#1234: if it was made for this moment)
       /* INSIDE THE FRAME, NOT ONTO ITS EDGE (queue 690, fifth hunt). HUNT-d gave the export and the frame
@@ -1755,12 +1870,13 @@ window.FM = window.FM || {};
       modalSession = null;
       if (back && back.isConnected && back.getClientRects().length && !back.closest('[inert]')) back.focus({ preventScroll: true });
     }
-    modalSession = { dialog, close };
+    modalSession = { dialog, close, back };
     watch.observe(dialog, { attributes: true, attributeFilter: ['class'] });
     lifts.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
     document.addEventListener('keydown', trap, true);
     focusFirst();
   };
+  FM.modalFocus.held = () => modalSession && { dialog: modalSession.dialog, back: modalSession.back };   // the dialog that has the keyboard, for a card that comes up over it and gives it back
 
   let toastFrame = 0, toastSpoken = '', toastSpokenAt = 0;
   /* The optional THIRD argument makes a toast tappable. Added for the "playback is struggling"
@@ -1884,6 +2000,7 @@ window.FM = window.FM || {};
     }
     window.addEventListener('error', function (e) {
       if (e && e.target && e.target !== window && !(e.error)) return;   // a resource (img/script/video) load error, not a script error — those have their own reports
+      if (e && !e.error && /^ResizeObserver loop /.test(e.message || '')) return;   // the browser's own note that a box is measured again in the next frame: nothing went wrong, and it stood where his last real error should
       save('an uncaught error at ' + ((e && e.filename) || '?').replace(/^.*\//, '') + ':' + ((e && e.lineno) || '?'), (e && e.error) || new Error((e && e.message) || 'unknown'));
     });
     window.addEventListener('unhandledrejection', function (e) {
@@ -3459,7 +3576,7 @@ window.FM = window.FM || {};
     if (was) _framesSoon = setTimeout(() => { if (FM.scene === scene && clips() === was && !FM.playing && !(FM.home && FM.home.isOpen && FM.home.isOpen())) FM.makeFrames(); }, 1500);
   };
 
-  FM.pause = function () {
+  FM.pause = function (o) {
     const wasPlaying = FM.playing;   // read before it is cleared: only a stop from PLAYBACK has to move the picture (below)
     _lastPlayPaint = 0;   // a resume must not read the pause as a frame interval (queue 202)
     _startWait = null;            // never let a stale wait outlive the pass that created it
@@ -3467,7 +3584,7 @@ window.FM = window.FM || {};
     _playGen++;                 // cancels any requestPlay still waiting on a decode (see _playGen)
     CLK.on = false;                                             // the transport clock stops with the transport
     if (rafId) cancelAnimationFrame(rafId);
-    FM.time = FM.snapFrame ? FM.snapFrame(FM.time) : FM.time;   // land ON a frame, never between two
+    FM.time = FM.snapFrame ? Math.min(FM.snapFrame(FM.time), Math.max(FM.time, FM.scene.project.duration || 0)) : FM.time;   // land ON a frame, never between two, and never past the end (a clip at 1.4 times ends between two)
     if (FM.inspector && FM.inspector.syncKeyframeNames) FM.inspector.syncKeyframeNames();
     if (FM.audioPlay) FM.audioPlay.stop();
     if (wasPlaying) FM.makeFramesSoon();   // #1237: what the next Play would wait for
@@ -3483,7 +3600,7 @@ window.FM = window.FM || {};
     document.body.classList.remove('fm-playing');
     // Stopped = you're looking at a frame, so put every pixel back. This is the visible "it sharpens
     // when you pause" moment, and it's the whole reason dropping quality during motion is acceptable.
-    resizeCanvas();
+    if (wasPlaying || !(o && o.unseen)) resizeCanvas();   // #508, `unseen`: this project is being left, and its picture is not drawn whole once more for nobody to see
     // Review play: any stop (button, space, end-of-timeline) returns the playhead to where review
     // started, so previewing never loses your working position.
     if (FM._reviewing) {
@@ -3534,22 +3651,18 @@ window.FM = window.FM || {};
      SCOPED, exactly as he wrote it — *"when in the effects menu"*. This is NOT a blanket tap-to-pause on
      the canvas: outside that menu a canvas tap selects and drags layers, and turning every one of those
      into a pause would break the editor.
-     ⚠️ CAPTURE PHASE, AND IT NEVER STOPS PROPAGATION. The entry's own warning: pausing has to COEXIST
-     with what the tap already does, not replace it. Capture means it runs before canvas-edit's
-     startMove regardless of z-order; not stopping propagation means the selection or drag still
-     happens. The tap does both things, which is what he asked for — he said pause, not "and stop
-     selecting".
+     ⚠️ ONE TAP DOES ONE THING. Since queue 401 a tap outside the menu shuts it (deselectOnEmptyTap, below), and
+     this ran beside that: a tap while the transport played paused AND shut the menu, and a tap while the menu
+     played the layer by its own loop, which is what it does from the moment it opens, only shut it, so the
+     pause he asked for was never seen. Now that one place asks here first: something plays → it stops, the
+     glyph blooms and the menu stays; nothing plays, or nothing in the picture can move → the tap shuts the
+     menu, as he asked in queue 401.
      ⚠️ Only while PLAYING. A tap on a paused canvas that bloomed a pause glyph would be a lie. */
   (function () {
-    /* ⚠️ BOUND ON THE DOCUMENT, NOT ON THE CANVAS OR ITS WRAPPER — and this cost two wrong attempts,
-       so it is worth writing down. Holding a reference to #preview did not work: measured, a capture
-       listener registered on that element saw ZERO taps once the effects browser had been opened and
-       playback started. Re-binding to #canvas-wrap did not work either, for the same reason. Something
-       in that path rebuilds the canvas area, so ANY listener held on a node from load time is on a
-       corpse by the time this feature is used — and this feature ONLY runs in that state, so it was
-       broken in exactly the situation it exists for.
-       A document-level capture listener cannot go stale. The `closest` check keeps the scope exactly
-       where he put it: taps on the canvas area, not on the sheet below it. */
+    /* ⚠️ ASKED FROM THE DOCUMENT'S LISTENER, NOT FROM ONE ON THE CANVAS OR ITS WRAPPER — and this cost two wrong
+       attempts, so it is worth writing down: something on the way into the menu rebuilds the canvas area, so a
+       listener held on a node from load time is on a corpse by the time this is used. The `closest` check keeps
+       the scope exactly where he put it: taps on the canvas area, not on the sheet below it. */
     const fx = document.getElementById('pause-fx');
     /* Re-tapping mid-fade has to RESTART the bloom, not be swallowed by the animation still running —
        "it cannot be left stuck on screen if you tap again mid-fade". Removing the class and forcing a
@@ -3561,19 +3674,21 @@ window.FM = window.FM || {};
       fx.classList.add('on');
     };
     const fxMenuOpen = () => {
+      if (FM.fxSheetOpen && FM.fxSheetOpen()) return true;   // either browser: the audio effects' is a menu too (queue 810)
       const root = document.getElementById('fx-browser');
       if (!root) return false;
       if (root.classList.contains('hidden')) return false;
       return getComputedStyle(root).display !== 'none';
     };
     FM._fxMenuOpen = fxMenuOpen;    // suite seam: the real condition, not a copy of it
-    document.addEventListener('pointerdown', (e) => {
-      if (!FM.playing || !fxMenuOpen()) return;
-      const t = e.target;
-      if (!t || !t.closest || !t.closest('#canvas-wrap')) return;   // the canvas area only — not the sheet
-      FM.pause();
+    /* a press at T while a menu is open: true when it stopped something, and the menu then stays */
+    FM.fxTapPause = function (t) {
+      if (!t || !t.closest || !t.closest('#canvas-wrap') || !fxMenuOpen()) return false;   // the canvas area only — not the sheet
+      const ran = FM.playing; if (ran) FM.pause();   // …and the menu's own loop with it: a Play that was still waiting for its frames when the menu opened runs beside it
+      if (!(FM.fxBrowser && FM.fxBrowser.pauseLoop && FM.fxBrowser.pauseLoop()) && !ran) return false;
       FM.flashPause();
-    }, true);
+      return true;
+    };
   })();
 
   // Review play (▶ at the far right of the transport): preview from the current frame, then snap back
@@ -3864,11 +3979,12 @@ window.FM = window.FM || {};
        carries `sizePicked` (js/home.js createFromDialog) — he named its shape and size, so his first clip is
        fitted INTO that canvas below like any later clip, instead of silently replacing it. Every other empty
        project (Custom, which says Auto adjusts, and the ones the app makes itself) still takes the file's size. */
-    if (first && rec.width && rec.height && !P.sizePicked) {
+    /* New project opens on Custom (his 25 Dec words), so this is what most projects do now, and many begin with the song: a sound has no shape,
+       so the first PICTURE sets the size, with nothing there but sounds. */
+    if (rec.width && rec.height && !P.sizePicked && !scene.layers.some(l => !(FM.soundOnly && FM.soundOnly(l)))) {
       const fit = FM.fitProjectSize(rec.width, rec.height);
       P.width = fit.w; P.height = fit.h;
-      // Say so rather than quietly disagreeing with the file — a capped project is a real choice the
-      // app made on his behalf, and Canvas settings is where to undo it.
+      if (fit.capped && FM.toast) { FM.toast('Canvas set to ' + fit.w + ' × ' + fit.h); fit.capped = false; }   // a file larger than 4K: the size it was given, and no more (every phone photo comes this way now). So the sentence below is never said; its line goes with the next release of the Simple editor
       if (fit.capped && FM.toast) FM.toast('Project set to ' + fit.w + '\u00d7' + fit.h + ' — ' + rec.width + '\u00d7' + rec.height + ' is bigger than any preset. Change it in ' + (FM.cogMark ? FM.cogMark() : 'Settings') + ' → Canvas.', 4600);   // #1255 S71b: the drawn cog under the look
       resizeCanvas();
     }
@@ -3997,6 +4113,18 @@ window.FM = window.FM || {};
     FM.scene.selectedIds = [layer.id];
     refreshAll();
     if (FM.history) FM.history.commit();
+  };
+
+  /* WHERE A NEW LAYER OF ITS KIND STANDS (#381, 25 Dec), for the hold on the Position / Scale card and for Reset Transform in the layer's menu. Each had numbers of its own: the card put every layer but a
+     group into the top left corner; the menu threw a group half a frame aside and a caption track into the middle; and both blew a photo up to its own pixels. The middle of the picture as he sees it (a
+     layer that hangs on another counts in that one's space, by the chain the renderer draws it with), a caption track low, a photo or a clip fitted in; a group is made at 0, 0, about its members. */
+  FM.newPlace = function (layer) {
+    if (layer.type === 'group') return { x: 0, y: 0, scale: 1 };
+    const P = FM.scene.project, M = layer.parent && FM.parentChainMatrix ? FM.parentChainMatrix(layer, FM.time) : null, det = M ? M.a * M.d - M.b * M.c : 0;
+    const pic = /^(image|video)$/.test(layer.type) ? FM.media.get(layer.id) : null, fit = pic && pic.width > 0 && pic.height > 0 ? Math.min(P.width / pic.width, P.height / pic.height) : 1;   // as FM.addMediaLayer fits it
+    let x = P.width / 2, y = Array.isArray(layer.captions) ? Math.round(P.height * 0.82) : P.height / 2;
+    if (Math.abs(det) > 1e-12) { const dx = x - M.e, dy = y - M.f; x = (M.d * dx - M.c * dy) / det; y = (M.a * dy - M.b * dx) / det; }
+    return { x: x, y: y, scale: fit };
   };
 
   // Vector shape layer (any FM.traceShapePath kind, fill + stroke) — first-class graphics.
@@ -4244,7 +4372,7 @@ window.FM = window.FM || {};
                                               : [(p[0] - minX) / w, (p[1] - minY) / h]));
     const P = FM.scene.project;
     const layer = FM.makeLayer('shape', {
-      name: opt.name || 'Drawing', shape: 'path',
+      name: opt.name || 'Custom shape', shape: 'path',
       x: minX + w / 2, y: minY + h / 2,
       shapeW: Math.round(w), shapeH: Math.round(h),
       start: FM.time, duration: FM.defaultLayerDuration(),   // appears at the playhead
@@ -4296,7 +4424,7 @@ window.FM = window.FM || {};
   }
   FM.alignLayers = function (mode) {
     const P = FM.scene.project, layers = alignTargets();
-    if (!layers.length) return;
+    if (!layers.length) { FM.lockedNo(FM.selectedLayer(FM.scene)); return; }
     layers.forEach(layer => {
       const sz = FM.layerSize(layer), sc = FM.evalProp(layer.transform.scale, FM.time) || 1;
       const hw = sz.w * sc / 2, hh = sz.h * sc / 2;
@@ -4311,7 +4439,7 @@ window.FM = window.FM || {};
   };
   FM.distributeLayers = function (axis) {
     const key = axis === 'h' ? 'x' : 'y', layers = alignTargets();
-    if (layers.length < 3) return;
+    if (layers.length < 3) { FM.selectionIds().some(id => FM.lockedNo(FM.layerById(FM.scene, id))); return; }   // …too few that may move
     const items = layers.map(l => ({ l, p: FM.evalProp(l.transform[key], FM.time) })).sort((a, b) => a.p - b.p);
     const first = items[0].p, last = items[items.length - 1].p, step = (last - first) / (items.length - 1);
     items.forEach((it, i) => { if (i === 0 || i === items.length - 1) return; setAxis(it.l, key, Math.round(first + step * i)); });
@@ -4329,6 +4457,9 @@ window.FM = window.FM || {};
     FM.scene.selectedIds = [layer.id];
     refreshAll();
     if (FM.history) FM.history.commit();
+    /* #1387 clause 9, his words: "after Add a camera, View options card stays open and covers timeline row". On a phone under the look View options is a card hanging over the timeline's top:
+       a camera made from it comes like any new layer, its row in view and its panel up, so the card goes. (The look off, and a computer: a rail beside the picture, which covers no row.) */
+    if (FM.setSideBar && FM._fullLook && FM._fullLook() && matchMedia('(max-width: 700px)').matches) FM.setSideBar(document.getElementById('view-bar'), document.getElementById('btn-amfit'), false);
   };
 
   // Adjustment layer: an effect layer that grades/filters everything beneath it.
@@ -4382,6 +4513,8 @@ window.FM = window.FM || {};
   };
 
   FM.selectLayer = function (id) {
+    const kept = id ? FM.heldAround(FM.layerById(FM.scene, id)) : null;
+    if (kept) id = kept.id;   // #1389 (17): for a layer in a locked group (a comment's pin, the assistant) its group is chosen
     FM.selectMode = false;   // single-select anywhere (canvas/clip/head) exits multi-select mode (#r8)
     // Selecting a DIFFERENT layer must close the crop tool — it has no rAF loop and never self-closes,
     // so it stayed bound to the old layer (composited uncropped) while the inspector showed the new one.
@@ -4421,7 +4554,7 @@ window.FM = window.FM || {};
   // Delete" inside a group deleted every layer in the document rather than the group's contents.
   FM.selectAll = function () {
     const pool = FM.groupContext ? FM.groupDescendants(FM.groupContext) : FM.scene.layers;
-    const ids = pool.map(l => l.id);
+    const ids = pool.filter(l => { const h = FM.heldAround(l); return !h || h === l; }).map(l => l.id);   // #1389 (17): a locked group is chosen, not what is in it
     FM.scene.selectedIds = ids;
     FM.scene.selectedId = ids.length ? ids[0] : null;
     FM.refreshAll();   // FM.* so the multi-select chrome (Group button, sel-multi class, top bar) syncs
@@ -4430,6 +4563,7 @@ window.FM = window.FM || {};
   // Shift/Cmd-click: add or remove a layer from the selection set.
   FM.toggleSelect = function (id, silent) {
     let ids = FM.selectionIds().slice();
+    const kept = FM.heldAround(FM.layerById(FM.scene, id)); if (kept) id = kept.id;   // as FM.selectLayer: for a layer in a locked group, its group
     if (ids.includes(id)) { ids = ids.filter(x => x !== id); FM.scene.selectedId = ids.length ? ids[ids.length - 1] : null; }
     else { ids.push(id); FM.scene.selectedId = id; }
     FM.scene.selectedIds = ids;
@@ -4573,6 +4707,10 @@ window.FM = window.FM || {};
     if (FM.fillDrag && FM.fillDrag.isActive && FM.fillDrag.isActive()) FM.fillDrag.stop();
     if (FM.textEdit && FM.textEdit.isActive && FM.textEdit.isActive()) FM.textEdit.stop();
     if (FM.touchupTool && FM.touchupTool.isOpen && FM.touchupTool.isOpen()) FM.touchupTool.close();
+    if (FM.tracker && FM.tracker.isPicking && FM.tracker.isPicking()) FM.tracker.cancel();   // …as deleteLayer does: Auto-track's box and bar stayed over a clip that was gone
+    /* …and what else can stand over one of them: on a computer the look's three columns leave the bin live beside the effects browser, which stayed up over nothing */
+    [FM.maskTool, FM.motionPath, FM.graphEditor].forEach(T => { if (T && T.isActive && T.isActive() && T.layerId && sel.indexOf(T.layerId()) >= 0) T.stop(); });
+    if (FM.fxBrowser && FM.fxBrowser.isOpen && FM.fxBrowser.isOpen() && FM.fxBrowser.layerId && sel.indexOf(FM.fxBrowser.layerId()) >= 0) FM.fxBrowser.close();
     // Cascade groups → their members (mirror deleteLayer) — deleting a group row must not leave its
     // members behind pointing at a dead parent id.
     const set = new Set(sel);
@@ -4612,6 +4750,7 @@ window.FM = window.FM || {};
     if (FM.pointEdit && FM.pointEdit.isActive && FM.pointEdit.isActive()) FM.pointEdit.stop();
     if (FM.cropTool && FM.cropTool.isActive && FM.cropTool.isActive()) FM.cropTool.stop();
     if (FM.fillDrag && FM.fillDrag.isActive && FM.fillDrag.isActive()) FM.fillDrag.stop();
+    if (FM.graphEditor && FM.graphEditor.isActive && FM.graphEditor.isActive() && FM.graphEditor.layerId() === id) FM.graphEditor.stop();   // a point of its curve in the hand: Undo brings the layer back with the curve it had
     if (FM.textEdit && FM.textEdit.isActive && FM.textEdit.isActive() && FM.textEdit.layerId() === id) FM.textEdit.stop();   // don't leave a dead text editor over a deleted layer
     /* …AND THE EFFECTS BROWSER, for exactly the same reason (queue 905, found by hammering under #860).
      * Every tool above is stopped when the layer under it disappears; this one was the sixth to arrive
@@ -4680,7 +4819,7 @@ window.FM = window.FM || {};
     FM.insertLayer(g);
     FM.selectLayer(g.id);
     // …and the toast says the same words as the tile that made it (queue 412).
-    if (FM.toast) FM.toast('New group. Parent layers to it, or drag them under it', 2400);
+    if (FM.toast) FM.toast('New group', 1600);
     if (FM.history) FM.history.commit();
     return g;
   };
@@ -5065,7 +5204,9 @@ window.FM = window.FM || {};
 
   FM.ungroup = function (id) {
     const g = FM.scene.layers.find(l => l.id === id);
-    if (!g || g.type !== 'group') return;
+    if (!g || g.type !== 'group' || FM.lockedNo(FM.heldAround(g))) return;
+    const kept = FM.lockedInside(g);   // on the way out its layers get their places anew: a locked one keeps the group together, as it keeps it from being deleted
+    if (kept) { if (FM.toast) FM.toast('A layer in this group is locked: unlock ' + (kept.name || 'it') + ' first', 2200); return; }
     if (FM.groupContext === id) FM.exitGroup(true);
     const dropped = dropUnfoldable(g);                      // bughunt4 #1: BEFORE the bake plans, so it carries exactly the rest
     const bake = bakeGroupTransform(g);                     // BEFORE the members are re-parented
@@ -5108,7 +5249,7 @@ window.FM = window.FM || {};
   }
   FM.enterGroup = function (id) {
     const g = FM.scene.layers.find(l => l.id === id && l.type === 'group');
-    if (!g) return;
+    if (!g || FM.lockedNo(FM.heldAround(g))) return;   // #1389 (17): what is in a locked group is changed only from inside it
     FM.selectMode = false;
     FM.groupContext = id;
     FM.selectLayer(null);
@@ -5144,11 +5285,16 @@ window.FM = window.FM || {};
    * final fraction of a second rounds INTO the blank instant — so simply dragging the playhead to the
    * end lands exactly there. This is the same boundary that produced #626 and #627; those were fixed
    * where the app JUMPS, and this is the other half the entry named: where it EXPORTS an end.
-   * A frame past the end is clamped back to the last real one. Anything else is untouched, so a
-   * genuinely empty moment mid-timeline still saves as empty — which is the truth about that moment. */
+   * A frame past the end is clamped back to the last real one, and on a clip's end before a gap, where the
+   * picture shows that clip's last frame (queue 549), that frame is saved: the file was black. Anything else is
+   * untouched, so a genuinely empty moment mid-timeline still saves as empty — which is the truth about that moment. */
   FM.frameExportTime = function (t) {
     const P = FM.scene.project, fps = P.fps || 30;
-    if (!(t >= P.duration)) return t;
+    if (!(t >= P.duration)) {
+      /* Simple hands over the picture's own instant, a hair before that end (1e-4, FM._endInstantTime): asked again at the end itself it gives the same frame. Any other moment is saved as it is, between two frames too */
+      const r = restingFrame(t), e = t + 1e-4;
+      return r < t || !(FM._endInstantTime && FM._endInstantTime(FM.scene, e) < e) ? r : restingFrame(e);
+    }
     return Math.max(0, P.duration - 1 / fps);
   };
 
@@ -5424,6 +5570,8 @@ window.FM = window.FM || {};
     }
   }
 
+  FM.reloadMediaTo = reloadMediaTo;   // #1371: js/collab-ui.js, for a layer given an id of its own
+
   /* EVERY CROSS-LAYER REFERENCE A COPY CARRIES, REMAPPED IN ONE PLACE (bug hunt, 21 Aug).
    * This rule existed twice — inside duplicateLayer for a group's own subtree, and in paste — and a
    * MULTI-LAYER duplicate had neither, because it duplicates one layer at a time and each pass only
@@ -5587,7 +5735,7 @@ window.FM = window.FM || {};
     if (FM.toast && made.length) FM.toast('Duplicated ' + made.length + (made.length === 1 ? ' layer' : ' layers'), 1600);
   });
 
-  // ---- copy / paste layers (in-memory clipboard; survives across the session) ----
+  // ---- copy / paste layers (the clipboard is in memory; the last copy is kept beside it and comes back with the app: storage.js keepClip, #1412) ----
   FM.clipboard = [];
   FM.copySelection = function (opts) {
     const ids = FM.selectionIds ? FM.selectionIds() : (FM.scene.selectedId ? [FM.scene.selectedId] : []);
@@ -5612,10 +5760,13 @@ window.FM = window.FM || {};
     FM.clipboard = ordered.map(layer => {
       const rec = FM.media.get(layer.id);
       const entry = { snapshot: JSON.parse(JSON.stringify(layer)), file: (rec && rec.file) ? rec.file : null, kind: rec ? rec.kind : null };
-      if (rec && rec.file) carryStoredFile(rec, entry);   // queue 915 phase B: the paste stays a pointer, and the record stays while the clipboard holds its file
+      if (rec && rec.file) { carryStoredFile(rec, entry); entry.stored = layer.id; }   // queue 915 phase B: the paste stays a pointer, and the record stays while the clipboard holds its file. #1412: `stored` is the layer's OWN record, by which the copy finds the file on the next visit; fileKey may name a template's pack, or the clip this one was duplicated from
       if (inside.has(layer.id)) entry.inside = true;
       return entry;
     });
+    /* #1412: and it is still there when the app opens again. Not a guest's copy out of a friend's project: that is for this visit, as it always was, and what was kept before goes, so nothing older than the
+       last copy ever comes back. */
+    if (FM.storage && FM.storage.keepClip) FM.storage.keepClip(FM.collab && FM.collab.isGuest && FM.collab.isGuest() ? null : FM.clipboard);
     /* #1388 (10): Copy said nothing, so he could not tell it had worked. Counted as Paste counts them (a group's members ride
        along uncounted); clips when ⌘C came from the timeline, layers anywhere else. #1394: the Simple editor says clips throughout. */
     const n = FM.clipboard.filter(e => !e.inside).length || FM.clipboard.length;
@@ -5663,6 +5814,7 @@ window.FM = window.FM || {};
     const _dflt = FM.groupContext ? 0 : (FM.clampAddAt ? FM.clampAddAt() : 0);
     let insertAt = (typeof insertIndex === 'number' && insertIndex >= 0) ? Math.min(insertIndex, FM.scene.layers.length) : _dflt;
     const batchIds = new Set(copies.map(c => c.copy.id));
+    let gone = 0;   // #1412: files of a copy from an earlier visit that are no longer on the device
     const scene0 = FM.scene, project0 = FM.scene.project;   // bughunt5 #8: what an Undo replaces (see the check after the load below)
     for (const { copy, entry } of copies) {
       // Remap parent: a parent copied in the same batch → its new clone; else keep if still present, else drop.
@@ -5706,14 +5858,16 @@ window.FM = window.FM || {};
         if (idMap[copy.karaokeOf]) copy.karaokeOf = idMap[copy.karaokeOf];
         else if (!FM.layerById(FM.scene, copy.karaokeOf)) copy.karaokeOf = null;
       }
-      if (entry.file && entry.kind && entry.kind !== 'text') {
+      if ((entry.file || entry.stored) && entry.kind && entry.kind !== 'text') {
         let nrec = null;
         /* 1176 leftover: A NEW BUILD WAITS WHILE A PASTED COPY OPENS ITS FILE. Each copy goes in after its own load, so a build landing
            in one saved the copies already in and reloaded: the rest never arrived, and the clipboard lives in memory only, so there was
            nothing left to paste them from. Counted in FM._importing, which index.html's fmSwBusy reads, until the finally. */
         FM._importing = (FM._importing || 0) + 1;
         try {
-          if (entry.kind === 'video') nrec = await FM.loadVideoFile(entry.file);
+          if (!entry.file) { const had = await FM.storage.clipFile(entry); if (had) { entry.file = had.file; entry.fileKey = had.key; } else gone++; }   // #1412: a copy from an earlier visit reads its file now
+          if (!entry.file) nrec = null;
+          else if (entry.kind === 'video') nrec = await FM.loadVideoFile(entry.file);
           else if (entry.kind === 'image') nrec = await FM.loadImageFile(entry.file);
         } catch (e) { nrec = null; } finally { FM._importing = Math.max(0, (FM._importing || 1) - 1); }
         if (nrec) {
@@ -5747,6 +5901,7 @@ window.FM = window.FM || {};
     FM.seekVideosToTime();
     if (FM.history) FM.history.commit();
     if (FM.storage && FM.storage.save) FM.storage.save();   // persist pasted layers' media blobs immediately
+    if (gone && FM.toast) FM.toast(gone === 1 ? 'The file of one clip is gone' : 'The files of ' + gone + ' clips are gone');
   });
 
   // ---- replace a layer's media, keeping its transform / keyframes / timing / effects ----
@@ -6102,7 +6257,7 @@ window.FM = window.FM || {};
      * Members' keyframes are in absolute project time, so they shift with their clip exactly the way
      * moveLayerToPlayhead shifts them. */
     const movers = [layer];
-    if (layer.type === 'group' && FM.groupDescendants) FM.groupDescendants(layer.id).forEach(m => { if (m && !m.locked) movers.push(m); });
+    if (layer.type === 'group' && FM.groupDescendants) FM.groupDescendants(layer.id).forEach(m => { if (m && !FM.staysPut(m)) movers.push(m); });
     movers.forEach(l => {
       l.start = l.start + d;
       if (FM.shiftLayerKeyframes) FM.shiftLayerKeyframes(l, d);
@@ -6464,7 +6619,7 @@ window.FM = window.FM || {};
   FM.moveLayerToPlayhead = function (id) {
     const layer = FM.layerById(FM.scene, id);
     if (!layer) return;
-    if (layer.locked) { if (FM.toast) FM.toast('Clip is locked', 1400); return; }
+    if (layer.locked) { if (!FM.lockedNo(layer) && FM.toast) FM.toast('Clip is locked', 1400); return; }
     const t = FM.time || 0;
     const selIds = FM.selectionIds ? FM.selectionIds() : [];
     const primaries = (selIds.length > 1 && selIds.indexOf(layer.id) >= 0)
@@ -6582,10 +6737,10 @@ window.FM = window.FM || {};
        Horizontally, Create Clipping Mask, Media Info); the entries that read as a sentence (Reset transform, Save selection as
        element…, Ask & edit…, Layer colour tag and the rest) now read the same way: each word a capital, and a short joining word
        (to, as, at) small after the first. The suite reads every entry for it. */
-    const items = [];
+    const items = [], lk = !!layer.locked;   // greyed below: whatever would change it (one lock rule, above)
     // cross-layer keyframe paste: the keyframe menu needs an existing diamond to long-press, so a
     // layer with NO keyframes had no touch path — this gives every platform the same entry
-    if (FM.kfClipboard && FM.kfClipboard.length && FM.pasteKfAtPlayhead) items.push({ label: 'Paste Keyframes at Playhead', action: () => FM.pasteKfAtPlayhead() });
+    if (FM.kfClipboard && FM.kfClipboard.length && FM.pasteKfAtPlayhead) items.push({ label: 'Paste Keyframes at Playhead', disabled: lk, action: () => FM.pasteKfAtPlayhead() });
     /* #1249, HIS WORDS (10 Nov): "in the three dot menu, you have a button for replace media, get rid of that. And then also
        there's a button sharpen for upscale. Which we don't need that as well, because sharpen is an effect… the onion skin
        thing in the three dot menu is not necessary as well, because we have that in the three dot the view options menu…
@@ -6597,12 +6752,12 @@ window.FM = window.FM || {};
                                     words put it back, and he knows it as a view option.
        What stays is about the layer itself: Lock, Reset transform, Reverse and Reset speed, then grouping and saves. */
     items.push(...[
-      { label: layer.locked ? 'Unlock' : 'Lock', action: () => { layer.locked = !layer.locked; FM.timeline.rebuild(); if (FM.history) FM.history.commit(); } },   // one rebuild — layersPanel.refresh() IS rebuild() (see FM.layersPanel)
+      { label: layer.locked ? 'Unlock' : 'Lock', action: () => FM.setLocked(layer, !layer.locked) },   // one rebuild — layersPanel.refresh() IS rebuild() (see FM.layersPanel)
       /* #1387 (1, 2): greyed and refused on a locked layer; it puts back the whole transform (Stretch's own X and Y scales and a
          flip too) and leaves opacity alone, which has its own card. */
-      { label: 'Reset Transform', pic: true, disabled: !!layer.locked, action: () => {
-        if (layer.locked) { if (FM.toast) FM.toast('Clip is locked', 1400); return; }
-        const P = FM.scene.project, tr = layer.transform; tr.x = Math.round(P.width / 2); tr.y = Math.round(P.height / 2); tr.scale = 1; tr.rotation = 0;
+      { label: 'Reset Transform', pic: true, disabled: lk, action: () => {
+        if (FM.lockedNo(layer)) return;
+        const tr = Object.assign(layer.transform, FM.newPlace(layer)); tr.rotation = 0;
         if (tr.scaleX != null) tr.scaleX = 1;
         if (tr.scaleY != null) tr.scaleY = 1;
         // #1387 (2), its review: depth, tilt, skew and the anchor go back too (the inspector's own defaults), only where the layer has them
@@ -6612,7 +6767,7 @@ window.FM = window.FM || {};
         FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.canvasEdit) FM.canvasEdit.update(); if (FM.history) FM.history.commit(); } },
     ].filter(it => !it.pic || !(FM.soundOnly && FM.soundOnly(layer))));   // #1380 (1): a sound has no place or size to put back, and the opacity of 1 it wrote brought back the hidden picture of one made by Extract Audio
     if (layer.type === 'video') {
-      items.push({ label: layer.reversed ? 'Un-reverse' : 'Reverse', action: async () => {
+      items.push({ label: layer.reversed ? 'Un-reverse' : 'Reverse', disabled: lk, action: async () => {
         layer.reversed = !layer.reversed;
         /* ⚠️ ITS OWN STEP BEFORE THE LONG FRAME BUILD (#1211), as the Speed panel's checkbox and swapInMedia commit.
            The commit used to come AFTER the await, so an Undo pressed while "Preparing frames… N%" was up found no Reverse on
@@ -6625,7 +6780,7 @@ window.FM = window.FM || {};
         if (FM.reconcileAudio) FM.reconcileAudio();   // same reason as the Speed panel's checkbox — see there
       } });
       if (FM.isAnimated(layer.speed) || Math.abs((layer.speed || 1) - 1) > 1e-3) {   // ramped speed is an object — offer reset for it too
-        items.push({ label: 'Reset Speed (1×)', action: () => {
+        items.push({ label: 'Reset Speed (1×)', disabled: lk, action: () => {
           /* THE ONE-TAP WAY BACK MUST DO WHAT THE SLIDER DOES (queue 690, fourth hunt). This set speed 1 and the new
              length and nothing else — older than queue 68 and missed when #68 taught the Speed slider and the two
              speed-to-playhead buttons to carry the animation with the clip ("changing all the key frames
@@ -6646,9 +6801,9 @@ window.FM = window.FM || {};
     // grouping + reusable saves (selCount is declared at the top of this function)
     items.push({ sep: true });
     if (layer.type === 'group') {
-      items.push({ label: 'Edit Group', action: () => FM.enterGroup(layer.id) });
-      items.push({ label: layer.maskGroup ? 'Masking: ON. Make Normal Group' : 'Use as Masking Group', action: () => { layer.maskGroup = !layer.maskGroup; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit(); } });
-      items.push({ label: 'Ungroup', action: () => FM.ungroup(layer.id) });
+      items.push({ label: 'Edit Group', disabled: lk, action: () => FM.enterGroup(layer.id) });
+      items.push({ label: layer.maskGroup ? 'Masking: ON. Make Normal Group' : 'Use as Masking Group', disabled: lk, action: () => { layer.maskGroup = !layer.maskGroup; FM.requestRender(); if (FM.inspector) FM.inspector.refresh(); if (FM.history) FM.history.commit(); } });
+      items.push({ label: 'Ungroup', disabled: lk, action: () => FM.ungroup(layer.id) });
     }
     if (selCount >= 2) {
       items.push({ label: 'Group Selection', action: () => FM.groupSelection() });
@@ -6678,7 +6833,7 @@ window.FM = window.FM || {};
      * The panel keeps it — this is a second door, not a move. Open paths only, same condition as the
      * panel's, because trimming or extending a CLOSED path is not what "draw more" means. */
     if (layer.type === 'shape' && layer.shape === 'path' && !layer.closed && FM.startDraw) {
-      items.push({ label: '✎  Draw More', action: () => FM.startDraw('freehand', { layerId: layer.id }) });
+      items.push({ label: '✎  Draw More', disabled: lk, action: () => FM.startDraw('freehand', { layerId: layer.id }) });
     }
     items.push({ label: 'Save Selection as Element…', action: () => FM.saveElementPrompt && FM.saveElementPrompt() });
     // the layer extras (Flip/Fit/Clipping Mask/Outline/Extract Audio/Media Info/colour tag) used to
@@ -6697,7 +6852,7 @@ window.FM = window.FM || {};
     if (!layer) { if (FM.toast) FM.toast('Select a layer first'); return; }
     const name = prompt('Preset name:', layer.name + ' look');
     if (!name || !name.trim()) return;
-    if (FM.layerPresets.save(name.trim(), layer) && FM.toast) FM.toast('Preset saved. Apply it from any layer’s Presets section');
+    if (FM.layerPresets.save(name.trim(), layer) && FM.toast) FM.toast('Preset saved');
   };
   // Save the current selection as a reusable ELEMENT (insertable from Add → Object/Element).
   FM.saveElementPrompt = async function () {
@@ -6713,7 +6868,7 @@ window.FM = window.FM || {};
     const name = prompt('Element name:', layers.length === 1 ? layers[0].name : layers.length + ' layers');
     if (!name || !name.trim()) return;
     const ok = await FM.elements.save(name.trim(), layers);
-    if (FM.toast) FM.toast(ok ? 'Element saved. Find it under Add → Elements, or the Elements tab on Home' : 'Could not save element');
+    if (FM.toast) FM.toast(ok ? 'Element saved' : 'Could not save element');
   };
 
   /* ---------- layers live in the timeline now; this is a thin alias ---------- */
@@ -7333,8 +7488,19 @@ window.FM = window.FM || {};
     if (FM._expPop) { FM._expPop(); FM._expPop = null; }   // or the card keeps `position: fixed` and the button stays lifted
     document.getElementById('export-dialog').classList.add('hidden');
     FM.modalFocus(document.getElementById('export-dialog'), null);
+    FM._exportHome();
     if (FM.exportCard) FM.exportCard.closed();   // queue 985: its open list and More options fold away
   }
+  /* The keyboard back on Export. The close gives it to the button that opened it; with the phone turned in between, that button is not on screen any more (the computer's layout has its own), so it goes to the
+     one that is. Not while anything still covers the editor (one of Export's own, Home, Settings): the button is under it. */
+  FM._exportHome = function () {
+    if (['export-dialog', 'export-overlay', 'export-ready'].some(id => { const n = document.getElementById(id); return n && !n.classList.contains('hidden'); })) return;
+    if (FM.overlayOwnsScreen && FM.overlayOwnsScreen()) return;
+    const a = document.activeElement;
+    if (a && a !== document.body && a.getClientRects().length) return;
+    const b = ['btn-export', 'm-export'].map(id => document.getElementById(id)).filter(n => n && n.getClientRects().length && !n.closest('[inert]'))[0];
+    if (b) b.focus({ preventScroll: true });
+  };
 
   // Format picker → button label + transparent toggle + GIF note. MP4 can't carry alpha, so the
   // transparent checkbox is only available (and only shown) for GIF / PNG frames.
@@ -7421,7 +7587,7 @@ window.FM = window.FM || {};
         if (isFinite(lf) && isFinite(lt) && lt > lf) return { from: lf, to: lt };
         // Fall through to the whole project rather than export a nonsense span.
       }
-      say('No region marked. Press [ and ] or use the ⋯ menu to mark one; exporting whole project', 2600);
+      say('No region marked: exporting the whole project', 2600);
     }
     return { from: null, to: null };
   }
@@ -7567,26 +7733,32 @@ window.FM = window.FM || {};
    * Let go when the Export ready card comes up, not only at the end: the render is over by then, and a
    * finished card waiting for his tap must not keep his screen lit for as long as he is away. */
   let expWake = null;          // the held lock, or a { pending } marker while the request is in flight
-  let expWakeWanted = false;   // true from the render starting until the file is ready
+  let expWakeFor = 0;          // how many exports want it, each from its start until its file is ready: a sound can still be mixed while a video is made
   function expWakeTake() {
-    if (!expWakeWanted || expWake || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    if (!expWakeFor || expWake || !navigator.wakeLock || document.visibilityState !== 'visible') return;
     let p;
     try { p = navigator.wakeLock.request('screen'); } catch (e) { return; }
     const mark = { pending: true };
     expWake = mark;
     Promise.resolve(p).then(function (l) {
       // Let go (or replaced) while the request was in flight — hand this one straight back.
-      if (expWake !== mark || !expWakeWanted) { if (expWake === mark) expWake = null; try { l.release(); } catch (e) {} return; }
+      if (expWake !== mark || !expWakeFor) { if (expWake === mark) expWake = null; try { l.release(); } catch (e) {} return; }
       expWake = l;
       try { l.addEventListener('release', function () { if (expWake === l) expWake = null; }); } catch (e) {}
     }, function () { if (expWake === mark) expWake = null; });
   }
-  function expWakeHold() { expWakeWanted = true; expWakeTake(); }
-  function expWakeDrop() {
-    expWakeWanted = false;
-    const l = expWake;
-    expWake = null;
-    if (l && typeof l.release === 'function') { try { l.release(); } catch (e) {} }
+  /* held for one export; what it returns says that one is over, and the last one lets the screen sleep again (a video that ended let it go for a sound still being mixed, the logger's review of #1348, 23 Dec) */
+  function expWakeHold() {
+    let mine = true;
+    expWakeFor++; expWakeTake();
+    return function () {
+      if (!mine) return;
+      mine = false;
+      if (--expWakeFor > 0) return;
+      const l = expWake;
+      expWake = null;
+      if (l && typeof l.release === 'function') { try { l.release(); } catch (e) {} }
+    };
   }
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') expWakeTake(); });
 
@@ -7596,7 +7768,8 @@ window.FM = window.FM || {};
     sx = (sx && sx.fmSimple === true) ? sx : null;
     if (!sx) expPrefsSave();   // whatever you just chose becomes the default everywhere, including a new project
     const opener = exportOpener || document.activeElement;
-    const readyCard = out => showExportReady(out, opener);   // #1022: whatever was made, its card gives the focus back to what opened Export
+    let wakeOff = () => {};   // this export's hold on the screen: over when its file is ready (a card waiting for his tap must not keep it on, queue 690), or when it ends without one
+    const readyCard = out => { wakeOff(); return FM._showExportReady(out, opener); };   // #1022: whatever was made, its card gives the focus back to what opened Export
     hideExportDialog();
     /* An audio-effect audition is not the transport, so the FM.pause() below never reaches it — stop it
        here, for EVERY format (queue 916, clause 2). The exporter's own entry points do the same; this one
@@ -7640,9 +7813,9 @@ window.FM = window.FM || {};
        * save, and there is no per-layer control left in the UI to clear it. */
       const _soloT = expSoloId ? FM.layerById(FM.scene, expSoloId) : null;
       const _soloR = _soloT ? exportSoloPrep(_soloT) : null;
-      expWakeHold();   // the mix of a long project is minutes of work on a phone too (queue 690)
-      try { await runAudioOnlyExport({ onReady: out => FM._showExportReady(out, opener) }); }
-      finally { expWakeDrop(); if (_soloR) { exportSoloRestore(_soloR); FM.requestRender(); } }
+      wakeOff = expWakeHold();   // the mix of a long project is minutes of work on a phone too (queue 690)
+      try { await runAudioOnlyExport({ onReady: readyCard }); }
+      finally { wakeOff(); if (_soloR) { exportSoloRestore(_soloR); FM.requestRender(); } }
       return;
     }
     /* Custom size hands the exporter explicit dimensions; every other rung is a uniform scale of the
@@ -7687,9 +7860,13 @@ window.FM = window.FM || {};
     };
     exportStatus('Preparing…', 0);
     overlay.classList.remove('hidden');
-    FM.modalFocus(overlay, opener);
+    /* A sound's card that waits for its answer keeps the keyboard: the progress of a retry comes up under it, and the card hands the keyboard down as it closes (finish, below). Taken here, the card on top went
+       dead and neither of the two ever ended. */
+    const waits = document.getElementById('export-ready');
+    if (!waits || waits.classList.contains('hidden')) FM.modalFocus(overlay, opener);
+    const away = () => { overlay.classList.add('hidden'); FM.modalFocus(overlay, null); FM._exportHome(); };
     // Taken here, still inside the tap on Export, and let go in the finally below (queue 690) — see expWakeTake.
-    expWakeHold();
+    wakeOff = expWakeHold();
     if (FM.playing) FM.pause();
     /* #860 hunt #6 (review F1): A STILL STILL DECODING ITS GIF COPIES (snapshotNow) FINISHES FIRST, before this export solos a layer or
        prepares its own copies, so the two never draw over each other's. The overlay's Cancel, tapped while it waits, ends this export
@@ -7700,7 +7877,7 @@ window.FM = window.FM || {};
       FM._exportCancel = false;
       bar.style.width = '0%'; exportStatus('Saving the frame first…', 0);
       while (stillRun && !FM._exportCancel) await Promise.race([stillRun.then(null, () => {}), new Promise(r => setTimeout(r, 100))]);
-      if (FM._exportCancel) { overlay.classList.add('hidden'); expWakeDrop(); return; }
+      if (FM._exportCancel) { away(); wakeOff(); return; }
     }
     // 'Hide other layers' — temporarily solo the selected clip (solo already isolates picture AND
     // audio at render/export/preview). Restored in finally even on error/cancel; no history commit.
@@ -7752,9 +7929,9 @@ window.FM = window.FM || {};
                                 onReady: readyCard });
       }
       // Every format ends on its ready card, which says what was made and where memory kept anything back.
-      overlay.classList.add('hidden');
+      away();
     } catch (e) {
-      overlay.classList.add('hidden');
+      away();
       if (e.message === 'NO_WEBCODECS') alert('Export needs the WebCodecs video encoder. Please open FreeMotion in Google Chrome.');
       /* queue 671: the encoder exists but supports none of the H.264 profiles we can write. Named
          rather than left to throw at configure(), where the message named the symptom and not this. */
@@ -7775,7 +7952,7 @@ window.FM = window.FM || {};
          blit is not defined" — a variable name he can do nothing with and cannot copy. */
       else FM.reportError('exporting a video', e, 'The export stopped before it finished, and the file was not made.\n\nWorth trying: a shorter range, a lower resolution, or closing other tabs. Most export failures are the browser running out of memory.');
     } finally {
-      expWakeDrop();   // on a finished file, a Cancel and a failure alike — a lock that outlived the export would keep his screen on for nothing
+      wakeOff();   // on a finished file, a Cancel and a failure alike — a lock that outlived the export would keep his screen on for nothing
       if (soloRestore) { exportSoloRestore(soloRestore); FM.requestRender(); }
       bar.style.width = '0%';
       FM.seekVideosToTime();
@@ -7808,6 +7985,9 @@ window.FM = window.FM || {};
     if (rung) sel.value = rung.value;
     else if (sel && cw && ch && [].some.call(sel.options, o => o.value === 'custom')) { sel.value = 'custom'; cw.value = t.fitW; ch.value = t.fitH; }
     else { alert(say + '\n\nPick a smaller size and export again.'); return; }
+    /* the choices say the size it goes out at now: on a computer they stay in sight beside the export (#1348). One turn for what redraws
+       after the card (its chips, the line under the frame), while the settings are still up: the export puts them away again */
+    if (FM.exportCard) { FM.exportCard.sync(); if (FM.exportCard.retry) FM.exportCard.retry(); await null; }
     return runExport();
   }
 
@@ -7841,14 +8021,25 @@ window.FM = window.FM || {};
    * where landing the file in Photos matters most.
    *
    * Returns a promise the exporter awaits, so `finally` (which frees the export frame caches and drops
-   * the crash-resume data) does not run until the file has been handed over or deliberately discarded. */
+   * the crash-resume data) does not run until the file has been handed over or deliberately discarded.
+   *
+   * ONE FILE AT A TIME (the logger's review of #1348, 23 Dec). A sound is made with the editor open, so a video he starts beside it can be ready while the sound's card still waits for its answer. The video then
+   * wrote its own name and its own two buttons onto that card: Discard threw both files away, and Save opened two share sheets at once, of which an iPhone refuses the second; with the first dismissed the card was
+   * gone and one export never ended. The second file waits, its own progress reading Ready under the card, and its card comes in the moment the first is answered. */
+  const readyNext = [];   // the finished files that wait for the card
+  let readyUnder = null;   // the dialog the first card came up over, and what opened that: it has the keyboard again once the last card is answered
   function showExportReady(out, opener) {
     return new Promise(function (resolve) {
       const overlay = document.getElementById('export-ready');
       const prog = document.getElementById('export-overlay');
       if (!overlay) { out.save().then(resolve, resolve); return; }   // no card in this document — behave as before
-      if (prog) prog.classList.add('hidden');
-      expWakeDrop();   // the render is over — a card waiting for his tap must not hold the screen on (queue 690)
+      if (!overlay.classList.contains('hidden')) {
+        readyNext.push(function () { showExportReady(out, opener).then(resolve); });
+        const said = document.getElementById('export-status-visual');
+        if (said && !out.audioOnly) said.textContent = 'Ready';
+        return;
+      }
+      if (prog && !out.audioOnly) prog.classList.add('hidden');   // a sound has no progress of its own: one that is up is a video's, started while the sound was being made
 
       const poster = document.getElementById('xr-poster');
       if (poster && out.poster) {
@@ -7931,7 +8122,18 @@ window.FM = window.FM || {};
         discardBtn.removeEventListener('click', onDiscard);
         overlay.classList.add('hidden');
         FM.modalFocus(overlay, null);
+        /* what he opened while a sound was being made is still up under this card (the settings, or a video's progress), and one card at a time owns the keyboard: it goes back to that one, not to
+           the editor behind it (the logger's review of #1348) */
+        const was = readyUnder, there = was && was.dialog.isConnected && !was.dialog.classList.contains('hidden') && was.dialog.getClientRects().length ? was.dialog : null;
+        const under = ['export-overlay', 'export-dialog'].map(id => document.getElementById(id)).filter(n => n && !n.classList.contains('hidden'))[0] || there;
+        if (!readyNext.length) {
+          readyUnder = null;
+          if (under) FM.modalFocus(under, (under === there ? was.back : opener) || undefined);
+          else FM._exportHome();
+        }
         resolve();
+        const next = readyNext.shift();
+        if (next) Promise.resolve().then(next);   // a turn later: what dresses the card (js/export-card.js) has to see this one go, or the next came up with this one's line about a WAV, and in the video's frame
       }
       function onSave() {
         // Disabled while the sheet is up: a second tap would open a second share sheet for the same
@@ -7954,8 +8156,12 @@ window.FM = window.FM || {};
       saveBtn.disabled = false;
       saveBtn.addEventListener('click', onSave);
       discardBtn.addEventListener('click', onDiscard);
+      const held = FM.modalFocus.held ? FM.modalFocus.held() : null;
+      if (held && !readyUnder && !held.dialog.classList.contains('hidden')) readyUnder = held;
+      /* a sound can be ready while he is on Home or in Settings: he goes back to what he was on, not to the editor's Export button underneath */
+      const on = out.audioOnly && FM.overlayOwnsScreen && FM.overlayOwnsScreen() ? document.activeElement : null;
       overlay.classList.remove('hidden');
-      FM.modalFocus(overlay, opener || document.activeElement);
+      FM.modalFocus(overlay, on || opener || document.activeElement);
       saveBtn.focus();
     });
   }
@@ -8369,6 +8575,7 @@ window.FM = window.FM || {};
   function init() {
     if (FM.settings) FM.settings.init();   // preferences first — layer durations and demo mode read them straight away
     canvas = document.getElementById('preview');
+    canvas.__fmKeep = true;   // #1392: it draws the same moment again and again, so a picture that stands still is worked out once (js/compositor.js, stillLine)
     ctx = canvas.getContext('2d');
     readoutEl = document.getElementById('time-readout');
     dropHint = document.getElementById('drop-hint');
@@ -8502,6 +8709,7 @@ window.FM = window.FM || {};
     if (FM.drawTools) FM.drawTools.init();   // freehand / vector drawing overlay + toolbar
     refreshAll();
     if (FM.history) FM.history.reset();
+    if (FM.storage && FM.storage.clipBack) FM.storage.clipBack();   // #1412: what he copied the last time is there to paste, whether his last project opens or not
     if (FM.storage) FM.storage.load().then(restored => {
       if (restored && FM.history) FM.history.reset();
       if (FM.home) {
@@ -8692,7 +8900,7 @@ window.FM = window.FM || {};
      * itself follows. */
     if (onionBtn) onionBtn.addEventListener('click', () => {
       FM.onionSkin = !FM.onionSkin; onionBtn.classList.toggle('active', FM.onionSkin); render();
-      if (FM.toast) FM.toast(FM.onionSkin ? 'Onion skin on: ghosting the frames either side' : 'Onion skin off', 1500);
+      if (FM.toast) FM.toast(FM.onionSkin ? 'Onion skin on' : 'Onion skin off', 1500);
     });
     const snapBtn = document.getElementById('btn-snapshot');
     if (snapBtn) snapBtn.addEventListener('click', () => FM.snapshotPNG());
@@ -8735,8 +8943,8 @@ window.FM = window.FM || {};
          video path with no picture, and what Extract Audio makes is a copy of the clip with its picture hidden, so both passed for a clip here. The app's
          own question is asked (FM.soundOnly, js/canvas-edit.js, which says whether a layer gets a box on the picture): a clip with a picture keeps them all. */
       const snd = !!(FM.soundOnly && FM.soundOnly(sel));
+      const lk = !!sel.locked;   // #1387 (1): greyed on a locked layer; flipLayer and fitLayer refuse it too
       if (!snd) {
-        const lk = !!sel.locked;   // #1387 (1): greyed on a locked layer; flipLayer and fitLayer refuse it too
         items.push({ label: 'Flip Horizontally', checked: !!sel.flipH, disabled: lk, action: () => FM.flipLayer(sel, 'h') });   // #1255 EM2: checked draws the tick
         items.push({ label: 'Flip Vertically', checked: !!sel.flipV, disabled: lk, action: () => FM.flipLayer(sel, 'v') });
         if (sel.type !== 'group' && sel.type !== 'null') {
@@ -8746,7 +8954,7 @@ window.FM = window.FM || {};
         }
       }
       // …on a sound only while one made a mask before this is still one, so it can be taken off
-      if (!snd || sel.blendMode === 'mask-include') items.push({ label: 'Create Clipping Mask', checked: sel.blendMode === 'mask-include', action: () => FM.toggleClippingMask(sel) });
+      if (!snd || sel.blendMode === 'mask-include') items.push({ label: 'Create Clipping Mask', checked: sel.blendMode === 'mask-include', disabled: lk, action: () => FM.toggleClippingMask(sel) });
       /* ⚠️ "COMING SOON", AND REWORDED, ON HIS INSTRUCTION (queue 534). Ezra explained what [the reference app]
          's own button actually does, and it is not what ours does: *"in [the reference app] every shape has
          very thought out edit points you can grab and change before even pressing the edit points
@@ -8763,15 +8971,10 @@ window.FM = window.FM || {};
          described something we are not doing. */
       if (sel.type === 'shape' && sel.shape !== 'path') {
         items.push({ label: 'Flatten to One Outline: Coming Soon', action: () => {
-          /* Names the effect EXACTLY as the menu lists it. The first draft of this line said "the
-             Outline effect" — there is no effect by that name; the one that draws an outline is called
-             **Stroke Colour**, which is precisely why he could not find it and asked for the behaviour
-             to be put in the effects menu when it was already there. A pointer to a name that does not
-             exist is worse than no pointer. */
-          if (FM.toast) FM.toast('Coming soon. It will flatten a shape’s edit points into one outline. For the LOOK now, add the “Stroke Colour” effect.', 4600);
+          if (FM.toast) FM.toast('Coming soon', 1600);
         } });
       }
-      if (sel.type === 'video' && !snd) items.push({ label: 'Extract Audio', action: () => FM.extractAudio(sel) });   // #1380 (1): a sound is its own already
+      if (sel.type === 'video' && !snd) items.push({ label: 'Extract Audio', disabled: lk, action: () => FM.extractAudio(sel) });   // #1380 (1): a sound is its own already
       /* #1384 (7): MEDIA INFO ONLY FOR A LAYER THAT HAS MEDIA. His words: ""Media Info" on text is near-empty." A text (and a shape) has no
          file, so all it could say was the clip's length; a video, a picture, a GIF and a sound have a record with their size, length and file */
       if (FM.media && FM.media.get && FM.media.get(sel.id)) items.push({ label: 'Media Info', action: () => FM.mediaInfoToast(sel) });
@@ -8995,7 +9198,7 @@ window.FM = window.FM || {};
           const wasReviewing = FM._reviewing;
           FM.reviewPlay();                                    // toggles: starts review, or stops if already reviewing
           FM.syncReviewButton();
-          if (FM.toast) FM.toast(FM._reviewing ? 'Review play: playhead returns here on stop' : (wasReviewing ? 'Review stopped' : ''), 1400);
+          if (FM.toast) FM.toast(FM._reviewing ? 'Review play' : (wasReviewing ? 'Review stopped' : ''), 1400);
         }, 550);
       });
       amFitBtn.addEventListener('pointermove', (e) => { if (vbDown && Math.hypot(e.clientX - vbDown.x, e.clientY - vbDown.y) > 8) { clearTimeout(vbLp); vbLp = null; } });
@@ -9493,7 +9696,7 @@ window.FM = window.FM || {};
     const total = (FM.scene && FM.scene.layers) ? FM.scene.layers.length : 0;
     const show = (id, on) => { const b = document.getElementById(id); if (b) b.style.display = on ? '' : 'none'; };
     show('btn-del-layer', n >= 1);
-    show('btn-parent', n >= 1 && total >= 2);
+    show('btn-parent', n >= 1 && total >= 2 && (!FM.canParent || FM.canParent()));   // #1388 (9): the one rule, syncTopBar's
     show('btn-more-layer', n >= 1);   // queue 233 — the full clip menu had no button on PC at all
     /* The group's own ground (queue 242) has to leave with its buttons: hidden children still leave the
      * wrapper's padding and background behind, which is an empty 10px pill sitting in the row. */
@@ -9587,6 +9790,57 @@ window.FM = window.FM || {};
     /* queue 970 review: the stage just changed height with no window resize of its own, so whatever follows the band
        (the ⚙ pop-up, the fx sheet, the selection outline, the preview's scale) is told here, through the divider's door. */
     if (wasBand !== band && FM.tlBandResized) { try { FM.tlBandResized(); } catch (e) {} }
+  }
+  /* #1384 (24), #1389 (4) and (20): EVERY FIELD THAT NAMES A LAYER OR THE PROJECT. What he types is the name as he types it, less the spaces at its ends. A field left
+     empty, or holding only spaces, names nothing: the name it had when he went in comes back, in the field and on what it names, at Enter and when he leaves, and no undo
+     step is made of it. It names what it named when he went in, although another layer is chosen before the field has let go. who(): what the field names now, a layerNamer
+     or a projectNamer ({ get, set }); after(): whatever follows what the field shows. */
+  function nameField(field, who, after) {
+    let own = null, was = '';
+    const start = () => { own = who(); was = own ? String(own.get() || '') : ''; };
+    const show = () => { if (after) after(); };
+    const settle = () => {
+      if (!own) return;
+      const now = own.get();
+      if (now === null) { own = null; return; }   // the layer has gone (an undo, a friend)
+      if (!field.value.trim() && was.trim() && now !== was) own.set(was);
+      field.value = String(own.get() || '') || own.none; was = String(own.get() || '');
+      show();
+    };
+    field.addEventListener('focus', start);
+    field.addEventListener('input', () => {
+      if (!own || document.activeElement !== field) start();
+      const v = field.value.trim();
+      if (own && v && own.get() !== null && own.get() !== v) own.set(v);
+      show();
+    });
+    field.addEventListener('change', () => { settle(); if (document.activeElement !== field) own = null; if (FM.history) FM.history.commit(); });
+    field.addEventListener('blur', () => {   // and it shows what it names now: another layer may have been chosen meanwhile
+      settle(); own = null;
+      const now = field.readOnly ? null : who();
+      if (now) field.value = String(now.get() || '') || now.none;
+      if (FM.syncTopBar) FM.syncTopBar();
+    });
+  }
+  /* a layer's name, by its id (an undo puts new objects in); null where there is no such layer, and none to begin with where none is chosen */
+  function layerNamer(L, after) {
+    if (!L) return null;
+    const id = L.id, find = () => FM.layerById(FM.scene, id);
+    return { none: '', get: () => { const l = find(); return l ? l.name || '' : null; }, set: v => { const l = find(); if (!l) return; l.name = v; if (after) after(); if (FM.timeline) FM.timeline.rebuild(); } };
+  }
+  /* the project's, said to its other fields; null once another project is open */
+  function projectNamer(field) {
+    const open = () => (FM.projects && FM.projects.currentId ? FM.projects.currentId() : null), id = open();
+    return { none: 'Untitled', get: () => open() === id ? FM.scene.project.name || '' : null, set: v => { if (open() !== id) return; FM.scene.project.name = v; projectNameSay(field); } };
+  }
+  FM.nameField = nameField; FM.layerNamer = layerNamer; FM.projectNamer = projectNamer;   // the phone's two are js/mobile.js's
+  /* the project's name typed in one of its fields, said to the others: the phone's, and the two that hold a layer's name while one is chosen */
+  function projectNameSay(from) {
+    const v = FM.scene.project.name, sel = FM.selectedLayer ? FM.selectedLayer(FM.scene) : null;
+    ['proj-name-m'].concat(sel ? [] : ['proj-name', 'proj-name-s']).forEach(id => {
+      const e = document.getElementById(id);
+      if (e && e !== from && document.activeElement !== e) e.value = v;
+    });
   }
   /* Re-decided on a window resize, and by a ResizeObserver on the row (the panel changes width without one — the PC text
      editor folds the inspector away, #519; measured at 760 with two selected: .t-snug .t-small .t-fold → .t-snug while
@@ -9919,11 +10173,7 @@ window.FM = window.FM || {};
      * frame shows NOTHING and the frame before it shows something, so a boundary with content on it is
      * left alone and the only journeys it changes are the ones that were going to show him black. */
     const frameOf = () => 1 / ((FM.scene.project && FM.scene.project.fps) || 30);
-    const somethingAt = (t) => (FM.scene.layers || []).some(l => {
-      if (!l || l.type === 'camera' || l.visible === false) return false;
-      const s0 = l.start || 0, e0 = s0 + (l.duration || 0);
-      return t >= s0 - 1e-6 && t < e0 - 1e-6;
-    });
+    const somethingAt = (t) => FM.pictureAt(FM.scene, t);   // …and only what is seen is something: over a song the end of a clip was black again (js/compositor.js)
     const notBlank = (t) => {
       if (!(t > 0) || somethingAt(t)) return t;
       const back = Math.max(0, t - frameOf());
@@ -9936,7 +10186,7 @@ window.FM = window.FM || {};
     };
     const jumpFwd = () => {
       const t = FM.time, eps = 1e-3;
-      const next = FM.timelineSnapPoints().find(p => p > t + eps);
+      const next = FM.timelineSnapPoints().find(p => notBlank(p) > t + eps);   // where it would LAND: a clip's end before a gap lands a frame inside it, so from there the same end was "next" for ever
       FM.pause(); FM.setTime(notBlank(next != null ? next : FM.scene.project.duration));
     };
     // Seam for the suite: the rule is what matters, and it is testable without the transport buttons.
@@ -10021,12 +10271,7 @@ window.FM = window.FM || {};
     const pn = document.getElementById('proj-name');
     if (pn) {
       pn.value = FM.scene.project.name || 'Untitled';
-      pn.addEventListener('input', () => {
-        const sel = FM.selectedLayer(FM.scene);   // typing renames the SELECTED layer, else the project
-        if (sel) { sel.name = pn.value; if (FM.timeline) FM.timeline.rebuild(); }
-        else FM.scene.project.name = pn.value;
-      });
-      pn.addEventListener('change', () => { if (FM.history) FM.history.commit(); });
+      nameField(pn, () => layerNamer(FM.selectedLayer(FM.scene)) || projectNamer(pn));   // typing renames the SELECTED layer, else the project
     }
     /* The inspector/Add panel header field (v6.13), and since v7.80 the ONLY name field on desktop
      * (queue 231). It writes whichever name it is currently SHOWING — the selected layer's, or the
@@ -10034,20 +10279,13 @@ window.FM = window.FM || {};
     const pns = document.getElementById('proj-name-s');
     if (pns) {
       pns.value = FM.scene.project.name || 'Untitled';
-      pns.addEventListener('input', () => {
-        const sel = FM.selectedLayer(FM.scene);
-        if (sel) { sel.name = pns.value; if (FM.timeline) FM.timeline.rebuild(); return; }
-        FM.scene.project.name = pns.value;
-        const pnm = document.getElementById('proj-name-m');
-        if (pnm && document.activeElement !== pnm) pnm.value = pns.value;
-        if (pn && document.activeElement !== pn) pn.value = pns.value;
-      });
-      pns.addEventListener('change', () => { if (FM.history) FM.history.commit(); });
+      nameField(pns, () => layerNamer(FM.selectedLayer(FM.scene)) || projectNamer(pns));
     }
     // Top-bar delete: removes the selected layer(s). Sits next to ⋯ / Export (the inspector's own
     // delete/duplicate/thumbnail header row was removed — those live on the timeline / top bar now).
     const btnDelLayer = document.getElementById('btn-del-layer');
     if (btnDelLayer) btnDelLayer.addEventListener('click', () => {
+      if (FM.deleteRefused()) return;
       const ids = FM.selectionIds ? FM.selectionIds() : [];
       if (ids.length > 1 && FM.deleteSelected) FM.deleteSelected();
       else if (FM.scene.selectedId) FM.deleteLayer(FM.scene.selectedId);
@@ -10131,7 +10369,7 @@ window.FM = window.FM || {};
         /* #1271, his words (30 Nov): the big-canvas box "is very large and ai feeling, make it short and sweet". So it is one quiet
            line where the box was (index.html gives it the page's own quiet note, .export-note), with no figures: the Size row under
            it says the size. It shows on the same condition as before. */
-        if (tooBig) ovr.textContent = 'Very large canvas, so it may lag. Try a smaller size.';
+        if (tooBig) ovr.textContent = 'Very large: it may lag';
       }
       // Only offer to move the work when there IS work — on a new project the row is just a question
       // about nothing, and the dialog is already long on a phone.
@@ -10829,6 +11067,7 @@ window.FM = window.FM || {};
           }
         }
         FM.scene.project.width = s.w; FM.scene.project.height = s.h;
+        if (s.w !== P0w || s.h !== P0h) FM.scene.project.sizePicked = true;   // a size he picks here stands, as one picked in New project does: the first clip no longer replaces it (FM.addMediaLayer)
         FM.scene.project.fps = s.fps;
         FM.scene.project.background = cvBg === 'none' ? null : cvBg;   // null = transparent
         resizeCanvas(); refreshAll();
@@ -10957,9 +11196,19 @@ window.FM = window.FM || {};
         if (sw) { fitBox.setAttribute('role', 'switch'); fitRow.appendChild(fitSw); } else { fitBox.removeAttribute('role'); fitSw.remove(); }
       };
       if (fitBox) fitBox.addEventListener('change', fitSync);
+      /* #1389 (7): THE MENU IS READ IN THE ORDER IT IS DRAWN. FC3 draws the switch's block over Friends (cog.css, `order`), and in the page it stood after
+         it, so Tab and a screen reader met Friends first. While FC3 is on it stands before Friends; anywhere else it is put back in front of App settings.
+         It is found by its place (a group that is neither Friends nor App settings), and what holds the focus keeps it. */
+      const fc3Order = on => {
+        const fr = document.getElementById('cv-friends'), app = document.getElementById('cv-app'), at = document.activeElement;
+        const ed = Array.prototype.find.call(cvDialog.children, k => k.getAttribute('role') === 'group' && k !== fr && k !== app), next = on ? fr : app;
+        if (!ed || !next || ed.nextElementSibling === next) return;
+        cvDialog.insertBefore(ed, next);
+        if (at && at !== document.activeElement && ed.contains(at)) { try { at.focus({ preventScroll: true }); } catch (e) {} }
+      };
       const fc3Sync = () => {
         const open = !cvDialog.classList.contains('hidden'), on = fc3On();
-        fitSync();
+        fitSync(); fc3Order(on);
         cvDialog.classList.toggle('fc3', on);
         document.body.classList.toggle('fc3-up', on && open);
         fc3ChipsOn(on && open);
@@ -11288,6 +11537,7 @@ window.FM = window.FM || {};
           _nudged = true;
         } else if (e.code === 'ArrowRight') { e.preventDefault(); FM.pause(); FM.setTime(FM.time + 1 / (FM.scene.project.fps || 30)); }
         else if (e.code === 'ArrowLeft') { e.preventDefault(); FM.pause(); FM.setTime(FM.time - 1 / (FM.scene.project.fps || 30)); }
+        else FM.lockedNo(FM.selectedLayer(FM.scene));   // ↑ or ↓
       }
       else if (e.code === 'Comma') { e.preventDefault(); FM.pause(); FM.setTime(FM.time - 1 / (FM.scene.project.fps || 30)); }
       else if (e.code === 'Period') { e.preventDefault(); FM.pause(); FM.setTime(FM.time + 1 / (FM.scene.project.fps || 30)); }
@@ -11330,7 +11580,8 @@ window.FM = window.FM || {};
           while (pid && hops++ < 64) { const p = FM.layerById(FM.scene, pid); if (!p) return false; if (p.type === 'group' && p.collapsed) return true; pid = p.parent; }
           return false;
         };
-        const ls = FM.scene.layers.filter(l => inGroup ? inGroup.has(l.id) : !folded(l));
+        const held = l => { const h = FM.heldAround(l); return !!h && h !== l; };   // in a locked group: shut, as the timeline has it
+        const ls = FM.scene.layers.filter(l => !held(l) && (inGroup ? inGroup.has(l.id) : !folded(l)));
         if (ls.length) { const i = ls.findIndex(l => l.id === FM.scene.selectedId); const n = ((i < 0 ? 0 : i + (e.shiftKey ? -1 : 1)) + ls.length) % ls.length; FM.selectLayer(ls[n].id); }
       }
       else if ((e.code === 'Equal' || e.code === 'NumpadAdd') && FM.timeline.zoomBy) { e.preventDefault(); FM.timeline.zoomBy(1.5); }
@@ -11368,6 +11619,7 @@ window.FM = window.FM || {};
         e.preventDefault();
         if (FM.contextMenu && FM.contextMenu.isOpen && FM.contextMenu.isOpen()) { FM.contextMenu.hide(); return; }
         if (FM.notepad && FM.notepad.escape && FM.notepad.escape()) return;   // Notes, or its "Before you export" card (= Back)
+        { const xr = document.getElementById('export-ready'); if (xr && !xr.classList.contains('hidden')) return; }   // a finished file: Save and Discard are its two ways out, and nothing under its card answers for it
         { const xd = document.getElementById('export-dialog'); if (xd && !xd.classList.contains('hidden')) { hideExportDialog(); return; } }
         { const cd = document.getElementById('canvas-dialog'); if (cd && !cd.classList.contains('hidden')) { const c = document.getElementById('cv-cancel'); if (c) c.click(); else cd.classList.add('hidden'); return; } }
         if (FM.shortcuts && FM.shortcuts.isOpen()) { FM.shortcuts.hide(); return; }
@@ -11399,7 +11651,7 @@ window.FM = window.FM || {};
         e.preventDefault(); if (e.repeat) return;
         if (FM.timeline && FM.timeline.clipKey) FM.timeline.clipKey(e.code === 'KeyA' ? 'a' : e.code === 'KeyS' ? 's' : 'd');
       }
-      else if (e.code === 'Backspace' || e.code === 'Delete') { e.preventDefault(); FM.deleteSelected(); }
+      else if (e.code === 'Backspace' || e.code === 'Delete') { e.preventDefault(); if (!FM.deleteRefused()) FM.deleteSelected(); }
     });
     window.addEventListener('keyup', e => {
       if (_nudged && e.code.indexOf('Arrow') === 0) { _nudged = false; if (FM.history) FM.history.commit(); }
@@ -11437,15 +11689,19 @@ window.FM = window.FM || {};
        as above, each ended by its own way out. A crop or a touch-up he has changed is not in the history yet, so its own Done keeps it;
        the words, a mask and Edit Points keep theirs as they close. Then the ones that own a card and not the canvas: Sketching, Audio
        react and the sound pads. */
-    FM.settleTools = function () {
-      const on = (o, m) => !!(o && typeof o[m] === 'function' && o[m]()), run = f => { try { f(); } catch (e) {} };
+    const run = f => { try { f(); } catch (e) {} };
+    FM.endLayerTools = function () {   // the first half: the ones that stand on one layer (Lock ends these, FM.setLocked)
+      const on = (o, m) => !!(o && typeof o[m] === 'function' && o[m]());
       const done = bar => { const b = document.querySelector(bar); if (b) b.click(); };
       if (on(FM.cropTool, 'isActive')) run(() => (FM.cropTool.changed() ? done('#crop-bar .cb-done') : FM.cropTool.stop()));
       if (on(FM.touchupTool, 'isOpen')) run(() => (FM.touchupTool.changed() ? done('#touchup-bar .cb-done') : FM.touchupTool.close()));
       [[FM.textEdit, 'isActive', 'stop'], [FM.maskTool, 'isActive', 'stop'], [FM.pointEdit, 'isActive', 'stop'], [FM.motionPath, 'isActive', 'stop'],
-        [FM.tracker, 'isPicking', 'cancel'], [FM.eyedropper, 'isActive', 'stop'], [FM.fillDrag, 'isActive', 'stop']].forEach(t => { if (on(t[0], t[1])) run(() => t[0][t[2]]()); });
+        [FM.tracker, 'isPicking', 'cancel'], [FM.eyedropper, 'isActive', 'stop'], [FM.fillDrag, 'isActive', 'stop'], [FM.graphEditor, 'isActive', 'stop']].forEach(t => { if (on(t[0], t[1])) run(() => t[0][t[2]]()); });
       if (FM.drawTool && FM.drawTool.active && FM.drawTools) run(() => (FM.drawTool.mode === 'vector' && FM.drawTool.points.length >= 3 ? done('#draw-bar .db-done') : FM.drawTools.stop()));
       run(() => FM.closeAudioReactSheet());
+    };
+    FM.settleTools = function () {
+      FM.endLayerTools();
       run(() => FM.sfx.close());
     };
 
@@ -11518,6 +11774,8 @@ window.FM = window.FM || {};
         // of this exit, so a tap away kept it up over a layer it was no longer editing.
         const fxbOpen = FM.fxSheetOpen ? FM.fxSheetOpen() : null;
         if (fxbOpen && !(e.target && fxbOpen.contains(e.target))) {
+          /* queue 538: a tap on the picture stops what plays in the menu, and the menu stays; a second finger beside the first is no tap of its own */
+          if (e.isPrimary === false || FM.fxTapPause(e.target)) { armed = false; keepAtDown = true; e.stopPropagation(); return; }
           if (FM.fxSheetExit) FM.fxSheetExit();
           else if (FM.fxBrowser && FM.fxBrowser.close) FM.fxBrowser.close();
           armed = false; keepAtDown = true;

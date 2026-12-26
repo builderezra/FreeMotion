@@ -137,7 +137,8 @@ html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="shape
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="shape"] .addmenu-ic svg circle { stroke: var(--n-tab-ci) !important; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg :is([fill="url(#fm-ic-sky)"], path:not([fill])) { fill: none !important; stroke: var(--n-tab-frame) !important; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg circle { fill: none !important; stroke: var(--n-tab-sun) !important; }
-html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg [fill="url(#fm-ic-hill)"] { fill: none !important; stroke: var(--n-tab-hill) !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg [fill="url(#fm-ic-hill)"] { fill: none !important; stroke: none !important; }
+html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="media"] .addmenu-ic svg .am-hills { stroke: var(--n-tab-hill) !important; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="audio"] .addmenu-ic :is(svg, svg *) { stroke: var(--n-tab-au) !important; color: var(--n-tab-au) !important; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab[data-key="template"] .addmenu-ic :is(svg, svg *) { stroke: var(--n-tab-tpl) !important; color: var(--n-tab-tpl) !important; }
 html:root[data-ui="LOOK"][data-theme] .addmenu--a2r .addmenu-tab:not(.active) .addmenu-ic { opacity: .92; }

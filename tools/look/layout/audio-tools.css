@@ -36,7 +36,6 @@ html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-head { box-sizing: border-
 html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-title { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; font-family: var(--font-ui, system-ui, sans-serif); font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: -.01em; color: var(--n-t1); white-space: nowrap; }
 html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-count { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--n-t3); font-variant-numeric: tabular-nums; }
 html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-find { box-sizing: border-box; display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 12px; background: var(--n-s2); border: 1px solid var(--n-line); border-radius: 9px; color: var(--n-t3); }
-html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-find:focus-within { border-color: var(--n-accent-ink); }
 html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-find > .msx-ic { width: 18px; height: 18px; }
 html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-q { flex: 1 1 auto; box-sizing: border-box; min-width: 0; height: 100%; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; outline: 0; box-shadow: none; font-family: inherit; font-size: 14.5px; color: var(--n-t1); -webkit-appearance: none; appearance: none; -webkit-user-select: text; user-select: text; }
 html:root[data-ui="LOOK"][data-theme] #msx-sheet .msx-q::placeholder { color: var(--n-t3); opacity: 1; }

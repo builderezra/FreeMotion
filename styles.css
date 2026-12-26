@@ -471,6 +471,13 @@ body {
    not collide; they only begin to overlap on a layer smaller than that, which was already true at 38. */
 .sb-handle::before, .sb-rot::before { content: ""; position: absolute; inset: -17px; }
 
+/* #1388 (8), #1389 (17): a locked layer is outlined and marked, with nothing on it to pull */
+#select-box.sb-locked > .sb-handle.sb-handle { display: none; }   /* twice: a text's two side bars are shown by a rule as strong as one */
+.sb-lock { display: none; position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; box-sizing: border-box; padding: 3px; border-radius: 6px; background: rgba(8,12,17,.72); color: #fff; pointer-events: none; scale: var(--vz, 1); transform-origin: 100% 0; }
+.sb-lock > svg { display: block; width: 100%; height: 100%; }
+#select-box.sb-locked > .sb-lock { display: block; }
+#select-box.sb-locked.sb-small > .sb-lock { top: -10px; right: -10px; transform-origin: 50% 50%; }
+
 /* ===== Move & Transform panel ([the reference app] mode-rail editor) ===== */
 .mt-panel { display: flex; gap: 9px; align-items: stretch; padding: 6px 2px 10px; }
 .mt-rail { display: flex; flex-direction: column; gap: 9px; justify-content: center; }
@@ -482,6 +489,7 @@ body {
 /* Playhead sits ON an existing keyframe → amber (var(--kf)), same signal as every other kf button:
    pressing now DELETES that keyframe. Otherwise pressing adds one. */
 .mt-kf.here { color: var(--kf); background: rgba(255,206,74,.16); border-color: var(--kf); }
+.mt-kf.half { color: var(--kf); background: linear-gradient(90deg, rgba(255,206,74,.3) 50%, transparent 50%); border-color: var(--kf); }   /* #1389 (5): one of its two tracks has a keyframe here */
 .mt-center { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .mt-values { display: flex; gap: 8px; align-items: flex-start; justify-content: center; }
 .mt-vbox { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; }
@@ -531,17 +539,10 @@ body {
 /* 2D move trackpad */
 .mt-trackpad { flex: 1; position: relative; border-radius: 12px; background: var(--panel-2); display: flex; align-items: center; justify-content: center; min-height: 124px; touch-action: none; cursor: grab; overflow: hidden; }
 .mt-trackpad:active { cursor: grabbing; }
-/* Inset like the pad's own corner brackets, and centred (queue 917 finding 12). The hint had no padding
-   and text-align:start, so on a phone — where "Swipe here to move layer · snaps to centre, edges &
-   earlier keyframes" wraps — every line started hard against the pad's left edge, 12px outside the
-   brackets that frame it. */
-.mt-trackpad-hint { color: #56657c; font-size: 13px; pointer-events: none; padding: 0 16px; text-align: center; }
 /* #1255: A SWIPE PAD'S DRAWN FOUR-WAY MARK (FM.PAD_MARK, js/draw-tool.js), where its sentence stood ("There shouldn't be any explanations
-   like that"). The Move pad's own line is empty at rest and takes no room; it names a snap while one holds, and the mark steps aside
-   for those words. The pen bar's pad is tall (104 px) and takes the same mark; the mask bar's is a 40 px strip and takes a smaller one. */
+   like that"). It stays while a snap holds: the pad's own rule across it says so (below), and no words come up under his finger (#1403).
+   The pen bar's pad is tall (104 px) and takes the same mark; the mask bar's is a 40 px strip and takes a smaller one. */
 .pad-mark { width: 28px; height: 28px; flex: none; color: #56657c; pointer-events: none; }
-.mt-trackpad-hint:empty { display: none; }
-.mt-trackpad.snap-x .pad-mark, .mt-trackpad.snap-y .pad-mark { display: none; }
 .mk-pad .pad-mark { width: 20px; height: 20px; color: var(--text-faint); }
 /* #1255: THE APP'S OWN DRAWN ICONS (FM.ICON, js/drawn-x.js), where a typed character stood that a phone draws as a colour emoji (the play
    triangle, the two-way arrow, the cog). One em square in the text's own colour unless its place sizes it; never a pointer target, so
@@ -568,13 +569,12 @@ body {
 .mt-trackpad::before { left: 12px; top: 12px; border-right: 0; border-bottom: 0; border-radius: 6px 0 0 0; }
 .mt-trackpad::after { right: 12px; bottom: 12px; border-left: 0; border-top: 0; border-radius: 0 0 6px 0; }
 /* Snap indicator: the axis that locked draws its rule across the pad, and the pad picks up the accent
-   so a lock is unmistakable at a glance. The hint text names the target (see showPadSnap). */
+   so a lock is unmistakable at a glance (see showPadSnap). */
 .mt-pad-rule { position: absolute; background: var(--accent); opacity: 0; transition: opacity .1s; pointer-events: none; }
 .mt-pad-rule.v { left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%); }
 .mt-pad-rule.h { top: 50%; left: 0; right: 0; height: 2px; transform: translateY(-50%); }
 .mt-trackpad.snap-x .mt-pad-rule.v, .mt-trackpad.snap-y .mt-pad-rule.h { opacity: 1; }
 .mt-trackpad.snap-x, .mt-trackpad.snap-y { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.mt-trackpad.snap-x .mt-trackpad-hint, .mt-trackpad.snap-y .mt-trackpad-hint { color: var(--accent); font-weight: 600; }
 /* rotation dial */
 .mt-dial { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 124px; }
 .mt-dial-ring { position: relative; width: 140px; height: 140px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel-2); touch-action: none; cursor: pointer; }
@@ -640,7 +640,7 @@ body {
 /* FAMILY rail (v5.47) — above the presets, the way [the reference app] nests them: pick the KIND of graph first, then
    which of its presets. Labelled, because this rail changes what the whole editor is and three
    unlabelled squiggles would not say that. */
-.es-fams { max-width: 300px; }
+.es-fams { max-width: 340px; }
 .es-fam {
   width: auto; min-width: 0; height: 40px; border-radius: 10px; border: 1px solid var(--line);
   background: var(--panel-2); display: flex; flex-direction: column; align-items: center;
@@ -648,6 +648,10 @@ body {
 }
 .es-fam-lbl { font-size: 9.5px; line-height: 1; letter-spacing: .2px; }
 .es-fam.on { border-color: var(--accent); background: rgba(41,217,187,.18); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(41,217,187,.5); }
+/* #1404: Overshoot, a name to press beside the kinds of curve: on, the graph has room past its two lines */
+.es-over { min-width: 0; height: 40px; padding: 3px 2px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); color: var(--text-dim); font-size: 11px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.es-over.on { border-color: var(--accent); background: rgba(41,217,187,.18); color: var(--accent); box-shadow: inset 0 0 0 1px rgba(41,217,187,.5); }
+.es-over.dim { opacity: .4; }
 .es-car-label { min-width: 0; width: 100%; text-align: center; color: #b8c4d6; font-size: 12px; line-height: 1.25; overflow-wrap: anywhere; }
 /* 36px, not 34: it is a tap target. The rework that shrank it to 34 was caught by a verifier who
    noticed the change's own >=36px assertion was scoped to .es-preset/.es-fam only — so the ONE
@@ -697,7 +701,6 @@ body {
 /* Reduce noise (#966 B24): its settings open under its button. min-width 0 so a slider row can never push the card wider */
 .vol-noise { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 10px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 9px; }
 .vol-noise[hidden] { display: none; }
-.vol-noise-note { font-size: 12px; line-height: 1.4; color: var(--text-dim); }
 .vol-noise .vol-tool-btn:disabled { opacity: .5; cursor: default; }
 /* Auto-duck (#966 B25): its settings open under its button. min-width 0 so a slider row or a long clip name in "Duck under"
    can never push the card wider; the select is a finger's height */
@@ -705,7 +708,6 @@ body {
 .vol-duck[hidden] { display: none; }
 .vol-duck .prop-row { min-width: 0; }
 .vol-duck select { min-height: 36px; max-width: 100%; text-overflow: ellipsis; }
-.vol-duck-note { font-size: 12px; line-height: 1.4; color: var(--text-dim); }
 .vol-duck .vol-tool-btn:disabled { opacity: .5; cursor: default; }
 .vol-mute { width: 38px; height: 38px; flex: none; display: inline-flex; align-items: center; justify-content: center; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; color: #b8c4d6; cursor: pointer; }
 .vol-mute svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; }
@@ -1275,10 +1277,14 @@ body.fm-moving .am-glint i, body.fm-playing .am-glint i, body.fm-moving .addmenu
    group therefore shrank to its text and sat bunched between the round X and the round search button,
    with dead gaps either side. That bunching IS the "weird position"; both complaints are one rule. */
 .fxb-top .fxmode { flex: 1; min-width: 0; margin: 0; }
-/* AND IT STAYS PUT WHILE THE LIST SCROLLS (queue 605, his third clause): "when you swipe down that
-   should stay at the top ... so you have to scroll back up to see". Sticky rather than fixed, so it
-   keeps its place in the sheet's flow and cannot overlap the content beneath it. */
-#fx-browser.fxb-sheet .fxb-top { position: sticky; top: 0; z-index: 3; background: var(--panel); }
+/* AND ON A PHONE IT GOES UP WITH THE LIST (queue 605, his third clause): "when you swipe down that should stay at the top and not
+   be pinned, so you have to scroll back up to see". js/fx-browser.js (rowRides) puts the row in the list; here it lies over a strip
+   the list keeps free at its start. ONE height for the two, so they cannot drift apart; a look that draws it taller says so. */
+:is(#fx-browser, #afx-browser).fxb-sheet { --fxb-row: 53px; }
+:is(#fx-browser, #afx-browser).fxb-sheet .fxb-top { background: var(--panel); border-radius: inherit; }   /* the sheet's own top corners, which its square ground covered */
+:is(#fx-browser, #afx-browser).fxb-rides > .fxb-scroll { position: relative; border-radius: inherit; }   /* what goes up under the sheet's edge is cut by its round corners */
+:is(#fx-browser, #afx-browser).fxb-rides > .fxb-scroll::before { content: ''; display: block; flex: none; height: var(--fxb-row); }
+:is(#fx-browser, #afx-browser).fxb-rides > .fxb-scroll > .fxb-top { position: absolute; top: 0; left: 0; right: 0; box-sizing: border-box; height: var(--fxb-row); }
 .fxmode-btn { flex: 1; min-width: 0; min-height: 40px; padding: 9px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; color: var(--text-dim); font-size: 12.5px; cursor: pointer; }
 .fxmode-btn:hover { background: var(--panel-3); color: var(--text); }
 .fxmode-btn.on { background: var(--accent); border-color: var(--accent); color: #06231d; }
@@ -1776,16 +1782,6 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
   cursor: default;
   pointer-events: none;
 }
-/* ⚠️ THE "this control cannot do anything here" VARIANT (queue 595). Amber, matching the effects
-   stack's `.fx-dead-tag` and the browser's "does nothing here" (#572) — the app now says this in three
-   places and one colour for one meaning is the whole point of reusing it. It is deliberately NOT red:
-   nothing is broken and nothing has gone wrong; he is simply being told what to do next. */
-.insp-hint.insp-hint-warn {
-  color: #d9a05b;
-  background: color-mix(in srgb, #d9a05b 10%, transparent);
-  border: 1px solid color-mix(in srgb, #d9a05b 28%, transparent);
-  border-radius: 10px; padding: 9px 11px;
-}
 /* Colour & Fill → Gradient/Media "Position" row: the ◆ animates the offset, Centre puts it back.
    min-height 34px keeps Centre a real touch target on a phone — it is a control, not a caption. */
 .fill-pos { margin-top: 2px; }
@@ -1876,7 +1872,7 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
 .swatch-chip:hover { transform: scale(1.15); border-color: var(--accent); }
 .color-field { display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; }
 .color-field input[type=color] { flex: 0 0 auto; }
-.color-field .hex-input { flex: 1; min-width: 0; text-transform: lowercase; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .3px; }
+.color-field .hex-input { flex: 1; min-width: 0; text-transform: uppercase; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .3px; }
 .seg { display: flex; gap: 5px; flex: 1; min-width: 0; }
 .seg-btn { flex: 1; padding: 7px 0; background: var(--panel-2); border: 1px solid var(--line); border-radius: 6px; color: var(--text-dim); cursor: pointer; font-size: 12.5px; }
 .seg-btn:hover { background: var(--panel-3); color: var(--text); }
@@ -1897,8 +1893,7 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
 .fx-desc { font-size: 11.5px; color: var(--text-dim); line-height: 1.5; margin: 2px 0 10px; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line-soft); border-radius: var(--radius-sm); }
 /* The .fxp-desc row in the effect browser can now carry a real sentence, so let it wrap. */
 .fxp-desc { white-space: normal; }
-/* The hold-an-effect sheet leads with what it does and the words it answers to. */
-.fxb-desc { width: min(680px, 94vw); margin: 0 0 8px; padding: 10px 12px; background: var(--panel, #10141d); border: 1px solid var(--line); border-radius: 12px; color: var(--text-dim); font-size: 12.5px; line-height: 1.5; }
+/* The hold-an-effect sheet leads with the words it answers to. */
 .fxb-tags { width: min(680px, 94vw); display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
 .fxb-tag { padding: 3px 9px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-faint); font-size: 11px; letter-spacing: .2px; }
 .chk-row { display: flex; align-items: center; gap: 9px; margin: 9px 0; color: var(--text-dim); cursor: pointer; }
@@ -2069,37 +2064,9 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
 .fx-tog-note { font-size: 11px; line-height: 1.4; color: var(--text-dim); padding-left: 30px; }
 .fx-tog:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
 
-/* A slider currently overridden by that tick box: dimmed, non-interactive, and labelled so it
-   never just looks broken. */
-.fx-scrub-row.fx-overridden, .fx-seg-row.fx-overridden { opacity: .38; pointer-events: none; position: relative; }   /* option rows too (queue 904) */
-.fx-scrub-row.fx-overridden .fx-ovr-tag, .fx-seg-row.fx-overridden .fx-ovr-tag { pointer-events: none; font-size: 10px; letter-spacing: .04em;
-  text-transform: uppercase; color: var(--text-dim); border: 1px solid var(--line); border-radius: 99px;
-  padding: 1px 7px; margin-left: 8px; white-space: nowrap; align-self: center; }
-/* AN OPTION ROW LETS ITS "Only used when…" PILL WRAP ONTO A LINE OF ITS OWN (queue 904). The row was one flex line
-   with no wrap, so the pill — nowrap, ~200px — took the buttons' width: at 380px the two options were squeezed into a
-   stacked column and the pill ran off the right edge. Seen in a screenshot; the test only knew the row was greyed and
-   could not be pressed, both true — it now checks the pill sits under the buttons. A forced line break (::after) was
-   tried too and measured to change nothing even at 1280, where the panel is still narrow, so it is not here. */
-.fx-seg-row.fx-overridden { flex-wrap: wrap; }
-.fx-seg-row.fx-overridden .fx-ovr-tag { margin-left: 0; }
-/* …AND NO PILL CAN RUN PAST ITS ROW (#482 2.3 review). A pill wider than the row sat on a line of its own and ran off the
-   panel — Flash (darken)'s Hold dark pill ended at 414 px in a row ending at 366 on the phone. It may wrap now, inside the
-   row; one that fits is laid out exactly as before (a flex line breaks on the pill's full width either way). */
-.fx-scrub-row.fx-overridden .fx-ovr-tag, .fx-seg-row.fx-overridden .fx-ovr-tag { white-space: normal; max-width: calc(100% - 8px); box-sizing: border-box; }
-/* …AND A COLOUR ROW (#482 5.6): Gradient Map's Midtones does nothing while Colours is Two. Same dim, lock and pill as a
-   slider. Diamond, name, swatch and hex box stay exactly where the live rows have them, and the pill goes on a line of its
-   own under them: the ::after is a zero-height full-width break ordered between the two. */
-.kf-color-row.fx-overridden { opacity: .38; pointer-events: none; position: relative; }
-.kf-color-row.fx-overridden::after { content: ''; order: 1; flex: 0 0 100%; height: 0; }
-.kf-color-row.fx-overridden .fx-ovr-tag { order: 2; pointer-events: none; font-size: 10px; letter-spacing: .04em; text-transform: uppercase;
-  color: var(--text-dim); border: 1px solid var(--line); border-radius: 99px; padding: 1px 7px; white-space: normal;
-  max-width: calc(100% - 8px); box-sizing: border-box; }
-/* …AND A NOTE THAT HAS TO WRAP IS A ROUNDED BOX, NEVER A BROKEN PILL (#1175, the logger's call on the 11 Dec pictures). At 99px the
-   corners of a two-line note met in the middle of each end: a stadium whose round ends cut into its words (ASCII Art's Picture
-   brightness at 390). The corner is half of ONE line's height now, half a line plus the 1 px padding and the 1 px edge (the half
-   pixel over keeps the ends whole): on one line the corners still meet, exactly the pill as before, and on two or more the note is
-   a box with round corners, its lines from the left. A browser without the lh unit keeps the 99px above. */
-.fx-scrub-row.fx-overridden .fx-ovr-tag, .fx-seg-row.fx-overridden .fx-ovr-tag, .kf-color-row.fx-overridden .fx-ovr-tag { border-radius: calc(.5lh + 2.5px); text-align: left; }
+/* A slider, an option row or a colour row that another setting has switched off: dimmed and locked, laid out exactly as it is when it is live, and nothing written on it (Ezra, 23 Dec). Why is
+   in .fx-ovr-tag, for a screen reader only (.fm-sr-only). */
+.fx-scrub-row.fx-overridden, .fx-seg-row.fx-overridden, .kf-color-row.fx-overridden { opacity: .38; pointer-events: none; position: relative; }
 
 /* WRAPS, so an option row can never put a button somewhere you cannot reach.
    Measured at 375px before this: Channel Remap's row was 686px wide and FIVE of its eight options sat
@@ -2214,7 +2181,7 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
    builds .fxb-pager/.fxb-page/.fxb-dots for audio effects and reuses these exact class names. Deleting
    the rules would have left the audio browser's pages with no flex parent, so `flex: 0 0 100%` goes
    inert and Recents plus every favourites chunk stack into one long vertical column. */
-#afx-browser .fxb-pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+#afx-browser .fxb-pager { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
 #afx-browser .fxb-pager::-webkit-scrollbar { display: none; }
 #afx-browser .fxb-page { flex: 0 0 100%; scroll-snap-align: start; }
 .fxb-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
@@ -2416,7 +2383,6 @@ body.text-editing { overflow: hidden; }   /* curb iOS's auto-scroll when the key
 .fxp-desc { font-size: 11.5px; color: var(--text-dim); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; }
 /* Said only when the thumbs below are NOT of your own layer, so the sheet never quietly shows a
    stock ball while implying it is your footage. */
-.fxp-note { font-size: 11.5px; color: var(--text-dim); line-height: 1.35; padding: 0 2px 2px; }
 .fxp-del { flex: none; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; border-radius: 8px; color: var(--text-dim); font-size: 13px; }
 .fxp-del:active { color: #ff5e6e; background: var(--panel-3); }
 /* Drawn, not typed — see the note in inspector.js. A glyph's ink sits where the font puts it;
@@ -2643,7 +2609,7 @@ html:not([data-home="light"]):not(.splash-on):has(#home-screen:not(.hidden)) { b
 #key-rail button:hover { border-color: var(--accent); color: var(--accent); }
 #key-rail button:active { transform: translateY(1px); border-bottom-width: 1px; }
 #key-rail #key-s { border-color: var(--accent); color: var(--accent); }   /* the one acting AT the line wears the accent, as the split did */
-#key-rail button[disabled] { opacity: .35; cursor: default; }
+#key-rail button:is([disabled], [aria-disabled="true"]) { opacity: .35; cursor: default; }
 @media (max-width: 700px) { #key-rail { display: none !important; } }
 /* one home per platform: the rail is desktop-only, the inspector's nudge copy is phone-only */
 @media (min-width: 701px) { .qr-btn.qr-nudge { display: none; } }
@@ -3173,13 +3139,13 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
 /* Ticks are LINES only (no numbers) — major a touch taller than the per-frame notches. */
 .tick { position: absolute; top: 0; height: 10px; border-left: 1px solid var(--line); }
 .notch { position: absolute; top: 0; height: 6px; width: 0; border-left: 1px solid var(--line-soft); opacity: .5; pointer-events: none; }
-.tl-marker { position: absolute; top: 0; width: 0; height: 0; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--kf); z-index: 3; }
+.tl-marker { position: absolute; top: 0; width: 0; height: 0; margin-left: -5px; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid var(--kf); z-index: 3; will-change: transform; }
 /* ⚠️ ALL THE WAY DOWN (queue 536 clause 4). Ezra: *"book marks are weird because they show up on the
    timeline but don't reach the bottom"*. The line was a HARDCODED 320px — right for whatever the
    timeline happened to be the day it was written, and wrong at every other height, which is exactly what
    he is describing. It is measured now and published as --tl-mark-h by the ruler build; the 320 stays
    only as the fallback for the frame before the first measurement. */
-.tl-marker::after { content: ""; position: absolute; left: -0.5px; top: 7px; width: 1px; height: var(--tl-mark-h, 320px); background: rgba(255,206,74,.35); }
+.tl-marker::after { content: ""; position: absolute; left: -0.5px; top: 0; width: 1px; height: calc(var(--tl-mark-h, 320px) + 7px); background: rgba(255,206,74,.35); }
 /* BENCHMARKS STOP AT THE LANE — they must not paint over the left icon column (queue 608). Ezra, more
    than once: "make the benchmarks not show up on the left side ... once it goes past the icon section
    with the little eyes they're gone". Markers live in #tl-ruler at PAD + t*pps, so scrolling right
@@ -3201,7 +3167,7 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
 #tl-ruler { clip-path: inset(0 0 -600px var(--tl-clipx, 0px)); }
 /* the pinned thumbnail-frame marker: smaller + accent-coloured, so it reads as distinct from benchmarks */
 .tl-marker.thumb { margin-left: -3px; border-left-width: 3px; border-right-width: 3px; border-top: 5px solid var(--accent); z-index: 4; }
-.tl-marker.thumb::after { left: -0.5px; height: 9px; background: rgba(41,217,187,.55); }   /* SHORT stub, not a full-height line — it's a pin, not a benchmark ruler line */
+.tl-marker.thumb::after { left: -0.5px; height: 16px; background: rgba(41,217,187,.55); }   /* SHORT stub, not a full-height line — it's a pin, not a benchmark ruler line */
 /* ROOM UNDER THE LAST ROW (queue 409 clauses 2-4). Ezra: "there should be some space at the bottom just
    to push up the last layer and not have it at the dead bottom, only if you're at the bottom of the screen
    tho" — and, crucially: "if you try to drag something from the dead bottom rn it just makes you close the
@@ -3283,7 +3249,8 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
 .th-eye { flex: 0 0 auto; display: flex; align-items: center; line-height: 1; cursor: pointer; opacity: .85; user-select: none; color: var(--text-dim); position: relative; }
 .th-eye::after { content: ""; position: absolute; inset: -11px -8px; }
 .th-eye svg { width: 15px; height: 15px; display: block; }
-.th-eye:hover { opacity: 1; }
+.th-eye:hover, .th-eye:focus-visible { opacity: 1; }
+.th-eye:focus-visible { outline: 2px solid var(--n-focus, var(--accent)); outline-offset: 1px; border-radius: 3px; }   /* #1389 (19): the keyboard stands on it */
 .th-eye.off { opacity: .45; }
 .th-thumb { width: 30px; height: 19px; flex: 0 0 auto; border-radius: 4px; background: #000; }
 /* #117 — LOCKED layers. The wrapper exists only to give the padlock something to sit on; it must
@@ -3305,6 +3272,11 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
   z-index: 1;
 }
 .th-lock svg { width: 100%; height: 100%; display: block; }
+/* #1387 (18): a layer that follows another (its parent) says so in its preview's corner */
+.th-link { position: absolute; right: 1px; bottom: 1px; width: 12px; height: 12px; padding: 1px; box-sizing: border-box; border-radius: 3px; background: rgba(6,10,14,.72); color: #fff; pointer-events: none; line-height: 0; z-index: 1; }
+.th-link svg { width: 100%; height: 100%; display: block; }
+/* #1387 (16): the mark of a clipping mask with nothing below it: the other corner */
+.th-bare { position: absolute; left: 1px; bottom: 1px; width: 12px; height: 12px; box-sizing: border-box; border-radius: 3px; background: #ffb020; color: #201400; font: 800 10px/12px var(--font-ui, system-ui, sans-serif); text-align: center; pointer-events: none; z-index: 1; }
 /* (No .th-solo rules: the per-layer Solo 'S' button was removed at Ezra's request in v1.75, 69563ae.
    The dead styling outlived it by a year and repeatedly read as "the button is missing, restore it" —
    it was written up twice as a high-severity regression. Soloing still exists where he wanted it: the
@@ -3345,6 +3317,7 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
 .clip-grip:hover { background: rgba(255,255,255,.3); }
 /* chevron arrows — only shown on the SELECTED clip's grips (white caps), sitting just OUTSIDE each clip edge */
 .clip.sel .clip-grip { background: #fff; width: 13px; }
+.clip.sel > .clip-grip { z-index: 6; }   /* #1388 (13): over the diamonds at the clip's ends (.kf-edge, 5), under the ruler's row (7) and the row's head (8) */
 .clip.sel .clip-grip.left { left: -13px; border-radius: 7px 0 0 7px; }
 .clip.sel .clip-grip.right { right: -13px; border-radius: 0 7px 7px 0; }
 .clip.sel .clip-grip::after { content: ''; width: 5px; height: 5px; border-top: 2px solid #1b1f27; border-right: 2px solid #1b1f27; }
@@ -3373,7 +3346,7 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
 /* #1380 (8): the name of the chosen clip is drawn OVER its hollow diamonds. An outline only says where a key is and takes no touch, so where the two
    cross the name is the one to read; a live diamond, the one being worked on, stays in front of the name (js/timeline.js, the order they go in).
    Not on a captions track, whose cues lie over its name. */
-.clip.sel > .clip-label:not(:has(~ .cap-cue)) { z-index: 6; }
+.clip.sel > .clip-label:not(:has(~ .cap-cue)) { z-index: 5; }   /* .kf-idle's and .kf-edge's level: the row's order decides, and the grip (6) is over all three */
 /* #1380 (7 and 8): the name, then the speed, on one line. When the two do not fit, the speed goes to a second line and this box shows only the first:
    the name wins, with its three dots if it needs them, and the speed is still in the clip's settings. */
 .clip-label.has-speed { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; column-gap: 6px; height: 16px; line-height: 16px; }
@@ -3426,7 +3399,7 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
      control with a name on it, and it is the shape every other list in this app already uses. */
   body.sel-multi .align-big .quick-row { flex: 1; min-height: 0; flex-direction: column; padding-bottom: 4px; }
   body.sel-multi .align-big .qr-btn {
-    height: auto; max-height: 150px; gap: 12px; justify-content: flex-start;
+    height: auto; gap: 12px; justify-content: flex-start;
     padding: 0 16px; font-size: 13.5px; color: var(--text);
   }
   body.sel-multi .align-big .qr-btn svg { width: 24px; height: 24px; flex: 0 0 auto; }
@@ -3438,6 +3411,13 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
      clipped "Chain down" by a few pixels — measured, not guessed. */
   body.sel-multi .align-big .align-chainpair .qr-btn { flex: 1; min-width: 0; padding: 0 10px; gap: 8px; font-size: 12.5px; }
   body.sel-multi .align-big .align-chainpair .qr-cap { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* #1388 (4): they stopped at 150 px each, so a tall window kept a bare band of 330 px under them. They fill the section now, as he asked, and where that makes them tall the mark is bigger and
+     stands over its word in the middle of the button. */
+  body.sel-multi .align-row { container: align-row / size; }
+  @container align-row (min-height: 380px) {
+    body.sel-multi .align-big .qr-btn, body.sel-multi .align-big .align-chainpair .qr-btn { flex-direction: column; justify-content: center; gap: 10px; padding: 0 10px; font-size: 15px; }
+    body.sel-multi .align-big .qr-btn svg { width: 34px; height: 34px; }
+  }
 }
 /* On a phone the row is a horizontal icon strip and the pair is not a sub-group of anything — contents
    drops the wrapper out of the layout entirely so the four buttons space themselves as siblings. */
@@ -3512,6 +3492,10 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
    clipped anyway — and with a mark to draw, clipping it would have cut the chevron. */
 .cap-cue-grip { position: absolute; top: 0; bottom: 0; width: 12px; cursor: ew-resize; touch-action: none; z-index: 4; }
 .cap-cue-grip.l { left: 0; } .cap-cue-grip.r { right: 0; }
+/* #1384 (5): a cue's words start after its left arrow and end before its right one, and the clip's own name does not show through its cues: they are its words, and
+   the name is what the clip says when the mouse rests on it (js/timeline.js) */
+.cap-cue--wide > .cap-cue-lbl { padding: 0 13px; }
+.clip:has(> .cap-cue) > .clip-label { display: none; }
 .cap-cue-grip::before {
   content: ''; position: absolute; top: 50%; width: 5px; height: 5px;
   border-top: 1.6px solid #fff; border-right: 1.6px solid #fff;
@@ -3687,6 +3671,11 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
    13px was the centre of a clip that no longer has that height — measured 2.5px high on the PC clip (32px in a 42px row). The
    lane is the row's height and the clip is centred in it, so half the lane IS the clip's centre line, at every row height. */
 .kf-dot::after { content: ''; position: absolute; inset: -12px; }   /* invisible ~35px touch pad — the 11px diamond alone is untappable on a phone */
+/* #1388 (13): one on the clip's own first or last frame is drawn inside it, beside the grip (js/timeline.js gives --kf-in), clear of the clip's name, and it never
+   lies over the grip. One outside the clip does: it has nowhere else to be taken */
+.kf-dot:not(.kf-dragging) { margin-left: var(--kf-in, 0px); }
+.kf-dot.kf-live.kf-edge:not(.kf-dragging) { z-index: 5; }
+.clip.sel.kf-last > .clip-label { right: 17px; }
 .kf-dot.ease-linear { background: #ffffff; }      /* linear */
 .kf-dot.ease-smooth { background: var(--accent); } /* ease in/out */
 .kf-dot.ease-back { background: var(--kf); }       /* overshoot / anticipate */
@@ -3705,6 +3694,7 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
    rules above by order, and the border keeps the easing colour so the shape of the animation is
    still legible at a glance. */
 .kf-dot.kf-idle {
+  z-index: 5;
   background: none;
   border: 1.5px solid currentColor;
   opacity: .78;
@@ -3828,6 +3818,7 @@ html.fm-classic-sb #timeline:has(.tl-addrow--empty)::-webkit-scrollbar { display
 /* The small block is always on top: Friends leads while it is the bar. ORDER, not a DOM move — re-inserting the card
    would replay its hinge and lose its scroll. */
 #canvas-dialog.cv-pair:not(.cv-fr-big) > #cv-friends { order: -1; }
+@media (max-width: 700px) { #canvas-dialog.cv-pair.cv-fr-big > #cv-friends { order: -1; } }   /* #1383 (10): on a phone the block he opens grows where it stands, not under Canvas */
 /* The bars' look. No `display` here: each state below sets its own, so no rule's order decides what shows. */
 #canvas-dialog.cv-pair .cv-mini { align-items: center; gap: 12px; height: 64px; padding: 11px 12px 11px 14px; cursor: pointer; flex: none; }
 .cv-mini-ico { width: 38px; height: 38px; border-radius: 50%; flex: none; display: grid; place-items: center;
@@ -3909,7 +3900,9 @@ body:where(:has(> #fx-browser:not(.hidden)), :has(> #afx-browser:not(.hidden))) 
  * Same card, same language as the export dialog it follows — it is the last step of the same job, not
  * a new screen. The poster is the point of it: it is the only place in the app that shows you what you
  * actually made before you commit it anywhere. */
-#export-ready { position: fixed; inset: 0; z-index: 101; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.65); backdrop-filter: blur(3px); }
+/* Over Home (200), Settings (220) and Shortcuts (230), under a question (3200): a sound is made with the editor open, so he can be on any of them when it is ready. Under Home the card could not be seen while it
+   held the whole app still (the logger's reading of #1348, 23 Dec). */
+#export-ready { position: fixed; inset: 0; z-index: 3150; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.65); backdrop-filter: blur(3px); }
 #export-ready.hidden { display: none; }
 .xr-preview {
   /* A fixed 16:9-ish letterbox so a tall 9:16 export and a wide 16:9 one give the card the same shape —
@@ -4118,6 +4111,7 @@ body:where(:has(> #fx-browser:not(.hidden)), :has(> #afx-browser:not(.hidden))) 
 .xa-kind svg { width: 23px; height: 23px; flex: none; }
 .xa-kind:hover { color: var(--text); }
 .xa-kind.on { background: var(--accent); border-color: var(--accent); color: #06231d; }
+.xa-kind[aria-disabled="true"] { opacity: .45; cursor: default; }   /* #1388 (18): Sound, where there is nothing to hear; a press on it says so */
 .xa-kind:focus-visible, .xa-row:focus-visible, .xa-opt:focus-visible, .xa-more:focus-visible, .xa-set:focus-visible, .xa-sw:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .xa-note { font-size: 12px; color: var(--text-dim); line-height: 1.4; margin: 8px 2px 0; }
 .xa-rows { margin-top: 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); overflow: hidden; }
@@ -4151,7 +4145,6 @@ body:where(:has(> #fx-browser:not(.hidden)), :has(> #afx-browser:not(.hidden))) 
   background: var(--accent-soft); color: var(--accent); font-size: 10.5px; font-weight: 700; white-space: nowrap;
 }
 .xa-rec svg { width: 10px; height: 10px; }
-.xa-lnote { display: block; padding: 6px 13px 4px 42px; font-size: 11.5px; color: var(--text-faint); }
 /* The exact boxes (#exp-custom-field / #exp-custom-fps), under the row they belong to. They are .field rows from the old
    dialog, so its one-column grid is undone here. */
 #export-dialog .xa-rows .field.xa-sub {
@@ -4270,7 +4263,7 @@ body:where(:has(> #fx-browser:not(.hidden)), :has(> #afx-browser:not(.hidden))) 
    `border-top`, and with the footer drifting (see above) the two 1px lines landed on and off each other
    as you scrolled. One border, one line. */
 .shortcuts-card .shortcuts-foot .btn {
-  position: static; flex: 1 1 0; margin: 0; padding: 11px 14px;
+  position: static; flex: 1 1 0; justify-content: center; margin: 0; padding: 11px 14px;
   border: 1px solid var(--line); border-radius: 10px;
   background: var(--panel-3); text-align: center;
 }
@@ -4490,8 +4483,7 @@ body.home-open #toast { z-index: 205; }
      Filters tab (:has its search row), so no other panel in this sheet can ever be lowered by it. The tab row and the search
      ride the top edge, so the move reads as one panel rising. */
   #inspector-panel.open.insp-flt:has(.flt-top) { transform: translateY(var(--insp-drop, 0px)); transition: transform 280ms cubic-bezier(.2, .8, .2, 1), box-shadow .22s ease; }
-  #inspector-panel.insp-flt .fxmode { position: sticky; top: 0; z-index: 3; background: var(--panel); }
-  #inspector-panel.insp-flt .flt-top { position: sticky; top: var(--flt-tabs-h, 40px); z-index: 3; background: var(--panel); }
+  #inspector-panel.insp-flt .fxmode { position: sticky; top: 0; z-index: 4; background: var(--panel); }
   /* review R3: the lowered sheet's box runs --insp-drop past the screen's bottom edge, so the sticky Add bar rides that much higher
      (keeping it on screen, in step with the rise) and the list keeps that much room at its end, so its last rows can still be
      reached while it is small. --insp-drop-max is the full drop (js/mobile.js fltApply), constant either way, so growing never
@@ -4776,7 +4768,6 @@ body.home-open #toast { z-index: 205; }
 .ai-keyform.on, .ai-compose.on, .ai-progress.on { display: flex; }
 
 .ai-kf-title { font-weight: 700; font-size: 14px; }
-.ai-kf-sub { color: var(--text-dim); font-size: 12px; line-height: 1.5; }
 .ai-input {
   background: var(--bg); border: 1px solid var(--line); color: var(--text);
   border-radius: 8px; padding: 10px 12px; font-size: 13px; font-family: ui-monospace, Menlo, monospace;
@@ -4854,7 +4845,6 @@ body.home-open #toast { z-index: 205; }
 .ai-thumb img { width: auto; max-width: 100%; max-height: 150px; border-radius: 7px; border: 1px solid var(--line); display: block; background: #000; }
 .ai-thumb span { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: .6px; font-weight: 700; }
 .ai-error { font-size: 12.5px; color: #ef9a9a; background: rgba(223,91,91,.1); border: 1px solid rgba(223,91,91,.3); border-radius: 8px; padding: 10px 12px; line-height: 1.5; }
-.ai-foot { font-size: 11px; color: var(--text-faint); line-height: 1.5; padding: 10px 4px 4px; border-top: 1px solid var(--line-soft); margin-top: 6px; }
 .ai-donebar { display: flex; flex-direction: column; gap: 10px; }
 .ai-summary { font-size: 13px; font-weight: 600; color: var(--good); }
 .ai-refine { display: flex; gap: 8px; }
@@ -5214,6 +5204,10 @@ body.home-open #toast { z-index: 205; }
     overscroll-behavior: contain; padding-bottom: max(18px, env(safe-area-inset-bottom));
   }
   #add-sheet.open { transform: translateY(0); }
+  /* 424 for this sheet too (25 Dec): it waits under the screen like the layer's page, and its shadow lay over the foot of every phone screen, 36 px of
+     it, over an open page as well. On its way down it keeps it. It outweighs the glass's own shadow too. */
+  #add-sheet { transition-property: transform, box-shadow; }   /* beside the line above, which the release's own check of the Full editor reads word for word */
+  #add-sheet:not(.open):not(.closing) { box-shadow: none; }
   #add-sheet.closing { pointer-events: none; }   /* queue 773: on its way down — see mobile.js closeAdd */
   .sheet-grab {
     display: flex; align-items: center; justify-content: center;
@@ -5295,11 +5289,11 @@ body.home-open #toast { z-index: 205; }
 #fx-browser.fxb-in-inspector .fxb-top { gap: 6px; padding: 9px 8px; }
 #fx-browser.fxb-in-inspector .fxb-close,
 #fx-browser.fxb-in-inspector .fxb-search-btn { width: 36px; height: 36px; }
-#fx-browser.fxb-in-inspector .fxb-top .fxmode { flex: 1; min-width: 0; margin: 0; gap: 4px; }
+:is(#fx-browser, #afx-browser).fxb-in-inspector .fxb-top .fxmode { flex: 1; min-width: 0; margin: 0; gap: 4px; }
 /* 38px to match the X and the search circle either side of them — and the suite holds a 36px floor on
    anything you tap, which a 34px pill broke. The header already sizes to a 38px control, so keeping
    the toggle at the same height costs nothing. */
-#fx-browser.fxb-in-inspector .fxb-top .fxmode-btn { min-height: 38px; padding: 7px 4px; font-size: 11.5px; border-radius: 8px; }
+:is(#fx-browser, #afx-browser).fxb-in-inspector .fxb-top .fxmode-btn { min-height: 38px; padding: 7px 4px; font-size: 11.5px; border-radius: 8px; }
 /* Featured: 150px cards ate 43% of the column's width each. 112 keeps two-and-a-bit in view, which is
    what tells you the row scrolls. */
 #fx-browser.fxb-in-inspector .fxb-card { flex: 0 0 112px; }
@@ -5449,8 +5443,6 @@ html:not([data-ui]) #fx-browser.fxb-in-inspector .fxb-grid { grid-template-colum
 .hm-clear-disc { fill: var(--text-dim); }
 .hm-clear-x { fill: none; stroke: var(--panel); stroke-width: 2; stroke-linecap: round; }
 #hm-search-clear:active .hm-clear-disc { opacity: .7; }
-.hm-search-hint { max-width: 700px; margin: 0 auto; font-size: 11.5px; color: var(--text-dim); padding: 6px 4px 0; line-height: 1.4; }   /* --text-dim, not --text-faint: at 11px the faint tone is ~3:1 and this line is the ONLY place the date syntax is taught */
-.hm-search-hint.hidden { display: none; }
 /* Pill tabs */
 /* The tab row belongs to the SAME column as everything under it (v5.48, from the layout sweep). It
    was a full-bleed flex row, so on a 1440 desktop the first pill sat at x=18 while the search field,
@@ -6336,7 +6328,7 @@ body.group-editing #add-fab { display: none; }   /* adding layers happens at pro
 .track-head { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 
 /* ---- Add-menu horizontal paging (swipe sideways) ---- */
-.addmenu-pager { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.addmenu-pager { display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 .addmenu-pager::-webkit-scrollbar { display: none; }
 .addmenu-page { flex: 0 0 100%; scroll-snap-align: start; box-sizing: border-box; }
 .addmenu-page .addmenu-grid { grid-template-columns: repeat(3, 1fr); }
@@ -6674,7 +6666,7 @@ body.drawing #canvas-wrap { max-width: 96%; max-height: 100%; }
 .ctx-swatch { width: 26px; height: 26px; border-radius: 7px; border: 1px solid rgba(255,255,255,.14); cursor: pointer; padding: 0; }
 .ctx-swatch:hover { transform: scale(1.12); }
 .ctx-swatch-none { background: var(--panel-2); color: var(--text-faint); font-size: 13px; line-height: 1; }
-#btn-parent.active { color: var(--accent); }
+#btn-parent.active, #m-dup.active { color: var(--accent); }
 
 /* Layer colour tag (track-head left stripe) */
 /* colour-tag marker — absolute inside the (already position:sticky) track head so it never affects
@@ -6999,8 +6991,9 @@ html:not([data-ui]) .afxb-voice-tile > .afxb-pic > svg { display: block; width: 
 
 /* ---- Camera Options: the three sub-screens (Camera View / Focus Blur / Fog) ---- */
 .cam-rail { display: flex; gap: 8px; margin: 0 0 12px; }
-.cam-tab { flex: 1; height: 46px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-dim); cursor: pointer; }
-.cam-tab svg { width: 22px; height: 22px; }
+.cam-tab { flex: 1; min-width: 0; height: 50px; padding: 0 2px; display: flex; flex-direction: column; gap: 2px; align-items: center; justify-content: center; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); color: var(--text-dim); cursor: pointer; }
+.cam-tab svg { width: 20px; height: 20px; flex: none; }
+.cam-tab-nm { font-size: 11px; line-height: 14px; font-weight: 600; white-space: nowrap; }   /* #1386 (10) */
 .cam-tab:hover { color: var(--text); border-color: var(--accent-dim, var(--line)); }
 .cam-tab.on { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 /* #1255: the camera panel's "?" beside the tab's name (the cog's Friends block's own .cs-help, #1243 ST8), and the lesson it shows in the panel */
@@ -7250,12 +7243,6 @@ html:not([data-ui]) .afxb-voice-tile > .afxb-pic > svg { display: block; width: 
 .elb-empty-mark { width: 54px; height: 54px; color: var(--accent, #4ea8ff); opacity: .5; }
 .elb-empty-mark svg { width: 100%; height: 100%; display: block; }
 .elb-empty-title { font-size: 17px; font-weight: 700; color: var(--text); }
-.elb-empty-sub { font-size: 13px; line-height: 1.45; color: var(--text-dim, #9aa7b8); max-width: 34ch; }
-.elb-ways { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 420px; margin-top: 6px; }
-.elb-way { display: flex; align-items: flex-start; gap: 10px; text-align: left; padding: 11px 13px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 12px; }
-.elb-way-n { flex: none; width: 20px; height: 20px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-             font-size: 11px; font-weight: 700; color: var(--bg, #0b0e14); background: var(--accent, #4ea8ff); }
-.elb-way-t { font-size: 12.5px; line-height: 1.45; color: var(--text-dim, #9aa7b8); }
 .elb-empty-go { margin-top: 8px; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--accent, #4ea8ff); cursor: pointer;
                 background: color-mix(in srgb, var(--accent, #4ea8ff) 18%, transparent); color: var(--text); font-size: 13.5px; font-weight: 650; }
 .elb-empty-go:hover { background: color-mix(in srgb, var(--accent, #4ea8ff) 28%, transparent); }
@@ -8418,7 +8405,6 @@ body.fm-pushing #toast { z-index: 213; }
 .np-head { display: flex; align-items: center; justify-content: space-between; gap: 10px;
   background: #ffcf47; padding: 13px 16px 12px; border-bottom: 1px solid #e8bd33; }
 .np-title { font-weight: 800; font-size: 16px; color: #3a2f05; letter-spacing: .2px; }
-.np-hint { font-size: 12px; color: #7a6f52; padding: 10px 16px 2px; margin: 0; }
 .np-list { display: flex; flex-direction: column; overflow-y: auto; min-height: 0; padding: 6px 12px 2px; }
 .np-empty { color: #9a8f74; font-size: 13px; padding: 16px 4px; }
 /* Ruled paper: one feint line per row, drawn as the row's own bottom border rather than a background
@@ -8640,33 +8626,6 @@ input[type=range].sfx-range::-moz-range-thumb { width: 24px; height: 24px; borde
 .fx-add-kid { margin-top: 2px; font-size: 12px; padding: 7px 10px; opacity: 0.9; }
 .fx-add-filter { margin-top: 6px; }
 
-/* "always first" — the nine CSS-filter effects, whose position in the stack cannot change the picture
-   (see FM.CSS_FX). Quiet by design: it is a fact about the effect, not a warning. */
-.fx-first-tag {
-  font-size: 10px; line-height: 1; letter-spacing: 0.02em;
-  padding: 3px 6px; border-radius: 999px; white-space: nowrap;
-  color: var(--muted, #8fa3b0);
-  background: color-mix(in srgb, var(--muted, #8fa3b0) 14%, transparent);
-  margin-left: 6px; flex: 0 0 auto;
-}
-
-/* "does nothing here" (queue 180) — the same pill as "always first", deliberately, because they are
-   the same KIND of thing: a quiet note about the effect rather than a control. The colour is the
-   difference. "always first" is muted, because it is trivia; this one is warm, because it is the
-   answer to "why is nothing happening", and a reader scanning the stack should be able to find it
-   without reading. Not red: nothing is broken and nothing needs fixing — the layer just has no
-   colour yet. Shown only when the app has MEASURED that it cannot do anything.
-   Deliberately NOT --kf (#ffce4a): that yellow means "this property is keyframed" everywhere else in
-   the inspector, and borrowing it here would have this pill read as an animation marker on the one
-   row where the whole point is that nothing is happening. A duller amber, its own meaning. */
-.fx-dead-tag {
-  font-size: 10px; line-height: 1; letter-spacing: 0.02em;
-  padding: 3px 6px; border-radius: 999px; white-space: nowrap;
-  color: #d9a05b;
-  background: color-mix(in srgb, #d9a05b 16%, transparent);
-  margin-left: 6px; flex: 0 0 auto; cursor: help;
-}
-
 /* The filters shortcut at the top of Colouring (queue 113). Distinct from the plain "+ Add Effect"
    buttons — it leads somewhere rather than adding one thing — but still quiet enough not to compete
    with the fill selector directly under it. */
@@ -8682,6 +8641,11 @@ input[type=range].sfx-range::-moz-range-thumb { width: 24px; height: 24px; borde
 /* On the Colouring header row (queue 714): a small pill on the right of "‹ Colouring", not a full-width row.
    .fx-add-btn's width:100% / margin-top:10px / padding:13px are all for the body version; every one is undone
    here. The row is min-height 40px so the pill stays a thumb-sized target on the phone. */
+/* #1389 (17): a locked layer's page: Locked and Unlock in its title row (js/inspector.js lockPage) */
+.insp-lock { flex: none; display: flex; align-items: center; gap: 6px; margin: 0 14px 0 auto; color: var(--muted, #8fa3b0); font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+.insp-lock > svg { flex: none; display: block; width: 15px; height: 15px; }
+.insp-lock > .insp-lock-b { flex: none; min-height: 34px; margin-left: 4px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; }
+#inspector.insp-held > .cat-body { opacity: .62; }
 .cat-head-row .insp-filter-shortcut { width: auto; flex: none; margin: 0 14px 0 0; padding: 7px 12px; min-height: 34px; font-size: 12.5px; border-radius: 9px; white-space: nowrap; }
 .cat-head-row { min-height: 40px; }
 
@@ -8787,12 +8751,6 @@ input[type=range].sfx-range::-moz-range-thumb { width: 24px; height: 24px; borde
    its picture 12px lower, as it always had. */
 .fxb-section.fm-rail { --rail-arrow-y: 36px; --rail-arrow-x: -8px; }
 .fxb-featured > .fxb-card { display: flex; flex-direction: column; }
-/* #1281 (hunt LOW; the logger's call, 4 Dec): a New card's note (Needs a setting, layer never moves) goes UNDER its name, as on
-   every category tile, so it never pushes that card's name below its neighbours' (12 to 20 px in the #1276 pictures). Every card
-   is a column (above), so the note is moved by its order: each picture at the card's top, each name straight under it, every name
-   on one line across the row, in every look. Its text and colours are its own (.fxb-needs); only its place and its gaps are set. */
-.fxb-featured > .fxb-card > .fxb-needs { order: 1; margin: -5px 0 0; padding: 0 10px 8px; }
-#fx-browser.fxb-in-inspector .fxb-featured > .fxb-card > .fxb-needs { margin-top: -3px; padding: 0 8px 7px; }
 .flt-tile {
   position: relative; background: var(--panel-2); border: 1px solid var(--line);
   border-radius: 11px; padding: 0 0 7px; overflow: hidden; cursor: pointer;
@@ -9767,8 +9725,16 @@ svg.cog-turn { animation: cog-turn 280ms cubic-bezier(.2, .8, .3, 1); }
 /* "What's slow" (queue 202). A report, not a dashboard — the job is getting numbers off HIS phone
    and into a message, so it is monospaced text and a Copy button, and it wraps rather than scrolls
    sideways on a 375px screen. */
-.set-perf, .set-conn { flex-direction: column; align-items: stretch; gap: 8px; }   /* .set-conn: Test connection keeps the look without the class (#967 batch 2) */
+/* its name at the left and its buttons at the right, as every other row of the page has them, and what was found under both */
+.set-perf, .set-conn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; }   /* .set-conn: Test connection keeps the look without the class (#967 batch 2) */
+.set-perf > .set-perf-out, .set-conn > .set-perf-out, .set-conn > .set-conn-lines { grid-column: 1 / -1; min-width: 0; }
+.set-perf > .set-speed-pic { grid-column: 1 / -1; justify-self: center; }
+.set-conn-lines:empty { display: none; }
 .set-perf-btns { display: flex; gap: 8px; }
+.set-speed-pic { align-self: center; width: 108px; height: 192px; border-radius: 6px; }   /* #1392: the picture the effects speed test is drawing */
+.set-speed-row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 3.4em); text-align: right; font-variant-numeric: tabular-nums; }
+.set-speed-row:first-of-type { margin-top: .7em; }
+.set-speed-row > :first-child { text-align: left; }
 /* #967 batch 2 — a group with a heading (the first: "Work with friends", moved up from the bottom), and the seven reports
    folded into one row at the bottom (his pick A). The toggle is a real button wearing a row's look. */
 .set-grouptitle { padding: 12px 0 2px; font-size: 12px; font-weight: 800; letter-spacing: .6px; text-transform: uppercase; color: var(--accent); }
@@ -9884,7 +9850,7 @@ svg.cog-turn { animation: cog-turn 280ms cubic-bezier(.2, .8, .3, 1); }
   background: none;
 }
 .tl-addrow::before {
-  content: ""; position: absolute; top: -1px; bottom: -1px;
+  content: ""; position: absolute; top: -1px; bottom: -1px; box-sizing: border-box;   /* its dashes INSIDE its width, or it ends their two pixels past the last clip (queue 592 again: "yes it's overshooting, why don't you check for urself") */
   /* MINUS THE BORDER (queue 592 — his "slightly", measured at exactly 1px). --ar-x0/--ar-x1 are published from the row's
      OUTER left (x1 = headW + PAD + duration·pxPerSec, the same origin the clips use), but this pseudo-element is positioned
      inside the row's 1px border, so its right edge landed at row.left + 1 + x1: one pixel past the last clip. Two earlier
@@ -10227,9 +10193,6 @@ svg.cog-turn { animation: cog-turn 280ms cubic-bezier(.2, .8, .3, 1); }
 .tl-addrow--line:hover .tl-addrow-inner,
 .tl-addrow--line:focus-visible .tl-addrow-inner,
 .tl-addrow--line.tl-addrow-dragging .tl-addrow-inner { opacity: 1; }
-@media (prefers-reduced-motion: no-preference) {
-  .tl-addrow--line { transition: height .12s ease-out, background .12s, box-shadow .12s; }
-}
 /* THE HOVER HINT ON PC (queue 307, clauses 2 and 3). *"when you're hovering over it the three lines of
    the right sho[w] up but you don't need to grab it from the three lines. It's just there to demonstrate
    that you can move it and also maybe just make it through the three lines extend out a bit longer and
@@ -10263,6 +10226,9 @@ svg.cog-turn { animation: cog-turn 280ms cubic-bezier(.2, .8, .3, 1); }
 .tl-addrow:hover .tl-addrow-label, .tl-addrow:focus-visible .tl-addrow-label { color: var(--text); }
 @media (prefers-reduced-motion: no-preference) {
   .tl-addrow { transition: border-color .15s, box-shadow .15s; }
+  /* the computer's line opens from 7 to 24 px in 120 ms (queue 294: "it will let go a bit bigger to signify click on it"). This stood with the
+     line's own rules above, where the rule before this one, exactly as strong and further down, took it away: the line jumped open (#1255 rule 9) */
+  .tl-addrow.tl-addrow--line { transition: height .12s ease-out, background .12s, box-shadow .12s; }
 }
 
 /* ---- The panel reacts to the cursor (queue 286) -----------------------------------------------
@@ -10762,18 +10728,6 @@ body:has(#el-browser:not(.hidden)) #opt-bar { display: none; }
 .tth-notches.tth-offgrid .tth-mark.in { background: repeating-linear-gradient(to bottom, #ff5d9e 0 2px, transparent 2px 4px); }
 .tth-notches.tth-offgrid .tth-mark.out { background: repeating-linear-gradient(to bottom, #3ddc84 0 2px, transparent 2px 4px); }
 
-/* The measured "this effect changes nothing here" line (queue 477). Deliberately quiet: an explanation,
-   not a warning. Amber rather than red — nothing is broken, the effect simply has nothing to act on, and
-   a red line would teach him to distrust a working effect. */
-.fx-noop-hint {
-  color: rgba(255, 196, 120, .92);
-  background: rgba(255, 176, 74, .07);
-  border: 1px solid rgba(255, 176, 74, .18);
-  border-radius: 8px;
-  padding: 7px 9px;
-  line-height: 1.35;
-}
-
 /* Queue 215 — the "this export will be silent" pre-flight warning in the export dialog. Deliberately
    a persistent block in the card rather than a toast: a toast about a render you have not started yet
    is gone by the time you press the button. */
@@ -10800,21 +10754,6 @@ body:has(#el-browser:not(.hidden)) #opt-bar { display: none; }
 /* The canvas card's height cap now comes from the shared `.export-card` rule (queue 494), which was
    added for the export dialog and covers this one too — the note added for queue 490 is what made this
    card need it. Kept as a comment rather than a duplicate rule so the reason survives. */
-
-/* "Needs a setting" on the four effects that render nothing at their own defaults (queue 529).
-   Faint and small on purpose: it is a footnote on a tile, not a warning — the effect is not broken,
-   it just cannot guess the colour/grade/band you meant. See NEEDS_INPUT in js/fx-browser.js. */
-.fxb-needs {
-  display: block; font-size: 9.5px; line-height: 1.2; margin-top: 1px;
-  color: var(--kf); opacity: .85; letter-spacing: .01em;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
-}
-/* ⚠️ SAME SLOT, DIFFERENT COLOUR — queue 572, and the colour carries the difference in MEANING.
-   "Needs a setting" is yellow because it is a to-do: give it a value and it works. "does nothing here"
-   is not a to-do — nothing you type will make Brightness move pure white — so it takes the amber the
-   effects STACK already uses for exactly this sentence (`.fx-dead-tag`, #d9a05b). Two words in one slot
-   that mean opposite things would be worse than no label. */
-.fxb-needs.fxb-dead { color: #d9a05b; opacity: .9; }
 
 /* THE PAUSE BLOOM (queue 538). Ezra: "make it so if you tap the canvas when in the effects menu it
    pauses the playback, make it have a nice pause animation and a little pause button appears briefly
@@ -11190,7 +11129,6 @@ body.group-editing .track-head.in-group { padding-left: 8px; }
 /* HOME. The search field and its hint rise like a tab change restages the cards (hm-rise at the restage
    speed), the hint a beat behind. The new-project scrim blooms at the settings scrim's .24s. */
 #hm-searchbar .hm-search-wrap { animation: hm-rise .22s cubic-bezier(.22, .9, .32, 1) backwards; }
-#hm-searchbar .hm-search-hint { animation: hm-rise .22s cubic-bezier(.22, .9, .32, 1) 40ms backwards; }
 #hm-dialog, #fm-ask { animation: hm-bloom .24s ease backwards; }
 
 /* INSIDE THE INSPECTOR — both layouts. The classes are added by js/inspector.js ONLY on the rebuild
@@ -11282,7 +11220,7 @@ body.group-editing .track-head.in-group { padding-left: 8px; }
    moving (see #loading-dot). */
 @media (prefers-reduced-motion: reduce) {
   #toast.toast-in, #draw-bar, #pe-bar, #crop-bar, #mask-bar, #mpath-bar, #touchup-bar, #trk-bar,
-  #hm-searchbar .hm-search-wrap, #hm-searchbar .hm-search-hint, #hm-dialog, .hm-dlg-card, #fm-ask, .fm-ask-card, #hm-selbar,
+  #hm-searchbar .hm-search-wrap, #hm-dialog, .hm-dlg-card, #fm-ask, .fm-ask-card, #hm-selbar,
   .insp-drop-in, .be-picker,
   .fxb-catview:not(.fxb-favview), #tpl-fill, #tpl-fill > *,
   .np-card, .np-card:not(.pop-card), #canvas-dialog, #export-dialog, #export-overlay, #export-ready, #shortcuts-overlay,
@@ -11535,8 +11473,6 @@ body.group-editing .track-head.in-group { padding-left: 8px; }
    tap did add. Blue says something different is here, which is true.
    The accent is the same blue the head already uses when it is over nothing at all, which is the point
    — the thumbnail pin is not a benchmark, so the head has no benchmark news to report. */
-#tl-centerline.on-thumb::before,
-#tl-centerline.thumb-hover::before { border-top-color: var(--accent, #29d9bb); }
 #tl-centerline.on-thumb #tl-headtap::after {
   background: var(--accent, #29d9bb);
   box-shadow: 0 0 0 2px #eaf0f8, 0 0 9px rgba(41, 217, 187, .55);
@@ -11544,8 +11480,12 @@ body.group-editing .track-head.in-group { padding-left: 8px; }
 /* ⚠️ THE COLLAR IS RE-STATED IN EVERY ONE OF THESE, and the file warns about it a few rules up: the
    `box-shadow` here REPLACES rather than adds, so a rule that forgets `0 0 0 2px #eaf0f8` pops the ring
    off the knob. Checked against the yellow twin rather than written from memory. */
-#tl-centerline.thumb-hover #tl-headtap:hover::after {
-  box-shadow: 0 0 0 2px #eaf0f8, 0 0 8px rgba(41, 217, 187, .5), inset 0 0 0 3px var(--accent, #29d9bb);
+/* …AND POINTING AT THE PIN TURNS THE WHOLE PLAYHEAD (his "fully blue"; 23 Dec). Nothing changed at all until then: the one rule
+   here asked for the mouse on the pin and on the knob at once, the other painted the triangle that #568 took away. The line and the
+   collar that joins the knob to it take the accent together, as they take the yellow over a benchmark (.mark-hover, #586). */
+#tl-centerline.thumb-hover { border-left-color: var(--accent, #29d9bb); box-shadow: 0 0 6px rgba(41, 217, 187, .5); }
+#tl-centerline.thumb-hover #tl-headtap::after {
+  box-shadow: 0 0 0 2px var(--accent, #29d9bb), 0 0 9px rgba(41, 217, 187, .45), inset 0 0 0 3px var(--accent, #29d9bb);
 }
 #time-readout.on-thumb, #time-readout.thumb-hover { color: var(--accent, #29d9bb); }
 
@@ -11761,6 +11701,10 @@ body.group-editing .track-head.in-group { padding-left: 8px; }
 /* The Share panel (§19.1). */
 .cs-head { flex: none; }
 .cs-head .fm-ask-title { margin-bottom: 4px; overflow-wrap: anywhere; }
+/* #1386 (12), his words: "Not sharing shown twice, column wraps". An open Friends block keeps its bar, and the bar says how the sharing stands: the page under it does not say it again.
+   As a tile beside an open block the bar has 146 px, one line for the state alone */
+#canvas-dialog.cv-bars > #cv-friends > #cv-fr-body > .cs-head > .cs-said { display: none; }
+#canvas-dialog.cv-bars.cv-side:not(.cv-none):not(.cv-fr-big) .cv-fr-tail { display: none; }
 .cs-state { font-size: 12.5px; color: var(--text-dim); margin-bottom: 12px; }
 .cs-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; margin: 0 -4px; padding: 0 4px 4px; }
 .cs-people { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 2px; }
@@ -11778,11 +11722,9 @@ body.group-editing .track-head.in-group { padding-left: 8px; }
   border: 1px dashed var(--line); background: var(--panel-2); color: var(--text);
   font-size: 14.5px; font-weight: 700; cursor: pointer;
 }
-.cs-add-sub { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--text-dim); }
 /* #967 batch 2 (J5-8): with every relay unreachable the code swap is the way in, so it is the lit button (collab-ui.js
    paintRelayDoors) — Copy link's own accent, and a solid edge. */
 .cs-add.accent { background: var(--accent); border: 1px solid var(--accent); color: #0b0e14; }
-.cs-add.accent .cs-add-sub { color: rgba(11, 14, 20, .72); }
 .cs-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin: 14px 0 0; }
 .cs-rowlabel { font-size: 13px; color: var(--text-dim); flex: 1 1 140px; min-width: 0; }
 .cs-seg { display: flex; flex: 0 0 auto; border: 1px solid var(--line); border-radius: 9px; overflow: hidden; }
@@ -12430,7 +12372,6 @@ body.collab-ro #btn-split, body.collab-ro #vb-camera { display: none !important;
   border: 1px dashed var(--line); background: var(--panel-2); color: var(--text);
   font-size: 14.5px; font-weight: 700; cursor: pointer;
 }
-.cs-navrow .cs-add-sub { display: block; margin-top: 3px; font-size: 11.5px; font-weight: 500; color: var(--text-dim); }
 .cs-body > .cs-comments { margin: 0 0 14px; }
 .cs-joinrow { margin-top: 12px; }
 
@@ -12449,6 +12390,7 @@ body.collab-ro #btn-split, body.collab-ro #vb-camera { display: none !important;
 .cs-slabel { font-size: 14px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .cs-shint { font-size: 11.5px; line-height: 1.4; color: var(--text-dim); margin-top: 2px; overflow-wrap: anywhere; }
 .cs-switch { flex: 0 0 auto; }
+.cs-srow-off > * { opacity: .4; }
 .cs-sstatus { margin-top: 8px; }
 .cs-slink { display: block; padding: 8px 0 9px; border: 0; background: transparent; color: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; text-align: left; }
 .cs-body > .cs-versions-nav { margin: 0 0 4px; }
@@ -12662,9 +12604,9 @@ body.collab-card-open #toast:not(.toast-tap) { pointer-events: none; }
    key column or bigger type only makes every line wrap more — measured in the design review, BIG shortcuts showed
    FEWER rows than small. On a phone BIG keeps small's layout exactly and just gains the height. */
 @media (min-width: 701px) {
+  .np-card.pb-card.pb-big { width: min(var(--pb-w), 80vw); height: min(var(--pb-h), 80vh); height: min(var(--pb-h), 80dvh); }   /* #1387 (22): a fifth of the window stays in sight round them */
   .np-card.pb-big .np-list { padding: 8px 18px 4px; }
   .np-card.pb-big .np-title { font-size: 18px; }
-  .np-card.pb-big .np-hint { font-size: 13px; padding: 12px 22px 4px; }
   .np-card.pb-big .np-text { font-size: 16px; line-height: 1.5; }
   .np-card.pb-big .np-add { margin: 10px 20px 0; }
   .np-card.pb-big .np-actions { padding: 14px 20px 18px; }
@@ -12693,10 +12635,11 @@ body.collab-card-open #toast:not(.toast-tap) { pointer-events: none; }
   touch-action: none; -webkit-tap-highlight-color: transparent; outline: none; }
 .pb-card[data-pb-corner="tl"] > .pb-grip { left: 0; cursor: nwse-resize; }
 .pb-card[data-pb-corner="tr"] > .pb-grip { right: 0; cursor: nesw-resize; }
-.np-card .pb-grip { color: rgba(58, 47, 5, .5); }   /* on the notepad's yellow band */
+/* on the notepad's yellow band, in the paper's own dark ink. Three classes: the new looks draw every grip white for their dark cards, and on this one it could not be seen (#1387) */
+.np-card.pb-card > .pb-grip { color: rgba(58, 47, 5, .78); }
 html[data-home="light"] body.home-open .shortcuts-card .pb-grip { color: rgba(16, 30, 52, .45); }
 .pb-grip:hover, .pb-grip:focus-visible, .pb-card.pb-dragging .pb-grip { color: rgba(255, 255, 255, .95); }
-.np-card .pb-grip:hover, .np-card .pb-grip:focus-visible, .np-card.pb-dragging .pb-grip { color: #3a2f05; }
+.np-card.pb-card > .pb-grip:hover, .np-card.pb-card > .pb-grip:focus-visible, .np-scrim .np-card.pb-card.pb-dragging > .pb-grip { color: #3a2f05; }
 html[data-home="light"] body.home-open .shortcuts-card .pb-grip:hover { color: rgba(16, 30, 52, .9); }
 /* the title steps clear of a top-left grip (PC), so the grip never sits on the word */
 .np-card[data-pb-corner="tl"] .np-head { padding-left: 32px; }
@@ -12749,7 +12692,6 @@ html[data-home="light"] body.home-open .shortcuts-card .pb-grip:hover { color: r
   [data-pb-corner="tl"] > .pb-grip .pb-arc { left: 5px; }
   [data-pb-corner="tr"] > .pb-grip .pb-arc { right: 5px; }
   .pb-grip { color: rgba(255, 255, 255, .62); }
-  .np-card .pb-grip { color: rgba(58, 47, 5, .62); }
 }
 /* While a drag is on, the resize cursor stays whatever the pointer passes over. */
 html[data-pb-cursor="nwse"], html[data-pb-cursor="nwse"] * { cursor: nwse-resize !important; }

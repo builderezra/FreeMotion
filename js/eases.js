@@ -100,16 +100,23 @@ window.FM = window.FM || {};
    * A point's `at` returns graph coordinates (x is 0..1 along the segment, y is in eased-value space
    * where 0 is the start keyframe and 1 the end). `drag` takes the same coordinates back and returns
    * a NEW parameter bag. Points that live on a rail return the rail in `rail` so the editor can draw
-   * the dashed line the handle slides along — that is what tells you a handle only moves one way. */
+   * the dashed line the handle slides along — that is what tells you a handle only moves one way.
+   * `drag` UNDOES `at` (#1404, his "the graphing section is Hella buggy"): a finger on a point that has not moved
+   * changes nothing, and a moving one keeps the point under it on the axis it has. Five of the ten did neither: a
+   * touch on Bounce's took Damping from 0.5 to 0.15. ~/fm-builder/graph-1404/handles.js measures it. */
 
   const BOUNCE = {
     key: 'bounce', label: 'Bounce', defaults: { n: 3, d: 0.5 },
     fn: fBounce,
     points: [
-      // The first trough: how far down it dips is the damping, how early it happens is the count.
+      /* The first swing past the end: how high it goes is the damping, how early it comes is the count. There, at x = 1/n, the
+         curve is 1 + (1 - 1/n)^(4d), so the finger's height gives d back exactly. One bounce has no swing to pull: d stays. */
       { key: 'trough',
         at: p => { const x = 1 / Math.max(1, clamp(p.n, 1, 8)); return { x: x, y: fBounce(x, p) }; },
-        drag: (p, x, y) => ({ n: clamp(Math.round(1 / Math.max(0.08, x)), 1, 8), d: clamp(0.15 + (1 - clamp(y, -0.5, 1)) * 1.6, 0.15, 3) }) },
+        drag: (p, x, y) => {
+          const n = clamp(Math.round(1 / Math.max(0.08, x)), 1, 8);
+          return { n: n, d: n < 2 ? clamp(p.d, 0.15, 3) : clamp(Math.log(clamp(y - 1, 1e-4, 0.9999)) / (4 * Math.log(1 - 1 / n)), 0.15, 3) };
+        } },
     ],
   };
 
@@ -119,12 +126,12 @@ window.FM = window.FM || {};
     points: [
       // Amplitude rides a rail across the top — it only has one axis of meaning.
       { key: 'amp', rail: 'h',
-        at: p => ({ x: clamp(p.a / 2, 0.04, 1), y: 1.18 }),
+        at: p => ({ x: clamp(p.a / 2, 0.025, 1), y: 1.18 }),
         drag: (p, x) => Object.assign({}, p, { a: clamp(x * 2, 0.05, 2) }) },
       // Period hangs off the curve on a stalk: drag it sideways to stretch the ringing.
       { key: 'period', stalk: true,
-        at: p => ({ x: 0.5, y: fElastic(0.5, p) - 0.28 }),
-        drag: (p, x) => Object.assign({}, p, { p: clamp(1 + x * 7, 1, 8) }) },
+        at: p => ({ x: 0.06 + (clamp(p.p, 1, 8) - 1) / 7 * 0.88, y: 0.45 }),
+        drag: (p, x) => Object.assign({}, p, { p: clamp(1 + (x - 0.06) / 0.88 * 7, 1, 8) }) },
     ],
   };
 
@@ -132,9 +139,10 @@ window.FM = window.FM || {};
     key: 'cyclic', label: 'Cyclic', defaults: { c: 3, a: 0.35 },
     fn: fCyclic,
     points: [
-      { key: 'amp', stalk: true,
-        at: p => ({ x: 0.08, y: 1.15 }),
-        drag: (p, x, y) => Object.assign({}, p, { a: clamp(y - 0.15, 0, 1.2) }) },
+      // The top of the first wave: there the ramp is 1/(4c) high and the sine adds its whole size.
+      { key: 'amp', rail: 'v',
+        at: p => { const x = 0.25 / Math.max(1, Math.round(p.c)); return { x: x, y: x + clamp(p.a, 0, 1.2) }; },
+        drag: (p, x, y) => Object.assign({}, p, { a: clamp(y - 0.25 / Math.max(1, Math.round(p.c)), 0, 1.2) }) },
       { key: 'cycles', rail: 'h',
         at: p => ({ x: clamp(Math.max(1, Math.round(p.c)) / 8, 0.06, 1), y: -0.15 }),
         drag: (p, x) => Object.assign({}, p, { c: clamp(Math.round(x * 8), 1, 8) }) },
@@ -149,9 +157,10 @@ window.FM = window.FM || {};
       { key: 'amp', rail: 'v',
         at: p => ({ x: 0.04, y: clamp(p.a, 0, 1.2) }),
         drag: (p, x, y) => Object.assign({}, p, { a: clamp(y, 0, 1.2) }) },
-      { key: 'jag',
-        at: p => ({ x: 0.5, y: fRandom(0.5, p) }),
-        drag: (p, x) => Object.assign({}, p, { j: clamp(Math.round(2 + x * 30), 2, 32) }) },
+      // How fine it is, on the bottom rail, where Cyclic has its count.
+      { key: 'jag', rail: 'h',
+        at: p => ({ x: 0.06 + (clamp(Math.round(p.j), 2, 32) - 2) / 30 * 0.88, y: -0.15 }),
+        drag: (p, x) => Object.assign({}, p, { j: clamp(Math.round(2 + (x - 0.06) / 0.88 * 30), 2, 32) }) },
     ],
   };
 
@@ -173,9 +182,10 @@ window.FM = window.FM || {};
       { key: 'count', rail: 'h',
         at: p => ({ x: clamp(Math.max(2, Math.round(p.n)) / 12, 0.08, 1), y: 0 }),
         drag: (p, x) => Object.assign({}, p, { n: clamp(Math.round(x * 12), 2, 12) }) },
-      { key: 'wobble', stalk: true,
-        at: p => ({ x: 0.06, y: 1.1 }),
-        drag: (p, x, y) => Object.assign({}, p, { w: clamp(y - 0.1, 0, 1) }) },
+      // The size of the wobble on the left rail, where Random has its size.
+      { key: 'wobble', rail: 'v',
+        at: p => ({ x: 0.04, y: clamp(p.w, 0, 1) }),
+        drag: (p, x, y) => Object.assign({}, p, { w: clamp(y, 0, 1) }) },
     ],
   };
 

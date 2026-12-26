@@ -61,7 +61,7 @@ window.FM = window.FM || {};
       state.layer = layer; state.canvas = canvas; state.knob = knob;
       placeKnob();
       canvas.addEventListener('pointerdown', e => { e.preventDefault(); dragging = true; fromEvent(e); });
-      const reset = document.createElement('button'); reset.className = 'btn'; reset.textContent = 'Reset color'; reset.style.marginTop = '10px';
+      const reset = document.createElement('button'); reset.className = 'btn'; reset.textContent = 'Reset colour'; reset.style.marginTop = '10px';
       reset.addEventListener('click', () => { layer.colorGrade.hue = 0; layer.colorGrade.sat = 1; placeKnob(); FM.requestRender(); if (FM.history) FM.history.commit(); });
       container.appendChild(reset);
     },

@@ -1089,9 +1089,9 @@ window.FM = window.FM || {};
     }
 
     /* §8.4: turn any local in-flight change into a pending or held path BEFORE remote values land. */
-    function flushBefore() {
+    function flushBefore(scope) {
       if (A.flushPendingCommit) { try { A.flushPendingCommit(); } catch (e) {} }
-      pushLocal('hot');
+      pushLocal(scope || 'hot');
     }
 
     /* ═══ MESSAGES ══════════════════════════════════════════════════════════════════════════════ */
@@ -1588,12 +1588,17 @@ window.FM = window.FM || {};
     }
 
     function onSnap(snap) {
+      const linked = S.online;
       /* #1296: a guest's later copy of the room is cleaned as the join's copy was (cleanRoomDoc), BEFORE anything below reads it. One
          that cannot be cleaned is not taken: base, live, the epoch and the seq stay as they are. */
       if (!isOwner) {
         const cleanD = cleanRoomDoc(snap && snap.D);
         if (cleanD === null) { S.stats.refusedIn = (S.stats.refusedIn || 0) + 1; return; }
         snap = Object.assign({}, snap, { D: cleanD });
+        /* #1372: …and what this person did since the last tick is taken in first, as before a batch. A batch touches what it names; the copy is compared
+           with the whole screen, so a change no tick had seen yet read as the room's old value and was put back. Hence 'full': not the layers in hand
+           only. Never for the owner, whose base IS the room: there it would hand back everything that waited for a job of his to end. */
+        flushBefore('full');
       }
       queueGapSeq = null;
       const mine = Object.create(null);
@@ -1640,7 +1645,7 @@ window.FM = window.FM || {};
       keepIds = null;
       if (A.afterApply) A.afterApply(sum);
       if (A.autosave && !offProject()) { try { A.autosave(); } catch (e) {} }
-      catchupCopySeen = roomHeard = true;
+      if (S.online === linked) catchupCopySeen = roomHeard = true;   // a link that died in the flush above has the room still to hear (#1109)
       replayOutstanding();
       persistSoon();
       S.stats.snaps = (S.stats.snaps || 0) + 1;

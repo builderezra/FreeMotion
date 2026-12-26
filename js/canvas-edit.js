@@ -182,6 +182,14 @@ window.FM = window.FM || {};
   function alignShift(layer, w) {
     return FM.textAlignShift(layer, w);
   }
+  /* #1384 (10), #1385 (10), #1387 (21): A CURVED TEXT is boxed, and tapped, round its letters where the curve puts them
+     (FM.curvedTextBox: { w, h, ax, ay } from the layout the letters are drawn from), not as the straight line it would be. null for every
+     other layer, and the box and the tap then read the layer's size and anchor exactly as before. The curve hangs to one side of the
+     layer's x / y, so a flipped text's box goes to the other side with it. */
+  function curvedBox(layer, t) {
+    const c = FM.curvedTextBox ? FM.curvedTextBox(layer, t, FM.scene) : null;
+    return c && { w: c.w, h: c.h, ax: layer.flipH ? 1 - c.ax : c.ax, ay: layer.flipV ? 1 - c.ay : c.ay };
+  }
 
   /* Accumulated PARENT transform of a layer: where its parent space sits in the plate. Without this, a parented layer's hit
      region / selection box / drag mapping all sat at its raw local coords — detached from where the compositor drew it.
@@ -253,10 +261,11 @@ window.FM = window.FM || {};
     const det = (1 - tanX * tanY) || 1e-6;
     const rx = (sx - tanX * sy) / det;
     const ry = (sy - tanY * sx) / det;
-    const s = layerSize(layer);
-    const ax = (typeof tr.anchorX === 'number') ? tr.anchorX : 0.5;
-    const ay = (typeof tr.anchorY === 'number') ? tr.anchorY : 0.5;
-    const shx = alignShift(layer, s.w);
+    const cb = curvedBox(layer, t);   // #1384 (10)
+    const s = cb || layerSize(layer);
+    const ax = cb ? cb.ax : (typeof tr.anchorX === 'number') ? tr.anchorX : 0.5;
+    const ay = cb ? cb.ay : (typeof tr.anchorY === 'number') ? tr.anchorY : 0.5;
+    const shx = cb ? 0 : alignShift(layer, s.w);
     return rx >= -s.w * ax + shx && rx <= s.w * (1 - ax) + shx && ry >= -s.h * ay && ry <= s.h * (1 - ay);
   }
 
@@ -670,7 +679,14 @@ window.FM = window.FM || {};
       FM.viewport.apply();
       return;
     }
-    if (drag.mode === 'move' && drag.layer.locked) return;   // locked layer: press may tap-deselect, never move
+    if ((drag.mode === 'move' || drag.mode === 'campan') && drag.layer.locked) {   // locked layer: press may tap-deselect, never move
+      /* #1388 (8), his words: "drag fails with no message". Far enough to be a drag, it says why, once, and its lift is not a tap */
+      if (!drag.told) {
+        const q = eventToFrame(e), ds = dispScale();
+        if (Math.hypot((q.x - drag.startF.x) * ds, (q.y - drag.startF.y) * ds) >= 4 && FM.lockedNo) drag.told = FM.lockedNo(drag.layer);
+      }
+      return;
+    }
     /* queue 921 S7 (§16.3): a Viewer's or Commenter's press is a LOCKED press — it may still tap-deselect,
        and the view still pans and pinches, but nothing on the canvas moves. After the selection handling
        on purpose (the tap still resolves in onUp). A courtesy: the host refuses the edit anyway. */
@@ -800,6 +816,7 @@ window.FM = window.FM || {};
     const d = drag;
     drag = null;
     showGuides(null, null);
+    if (d.told) return;   // a drag of a locked layer: nothing moved, and it was no tap
     if (!d.moved) {
       // stationary tap (≤ threshold) — resolve the selection intent now that we know it wasn't a drag
       if (d.mode === 'viewpan') {
@@ -854,7 +871,7 @@ window.FM = window.FM || {};
       }
       return;
     }
-    if (sel.type !== 'camera') return;   // a layer is selected → only the camera steers, leave the page alone
+    if (sel.type !== 'camera' || sel.locked) return;   // a layer is selected → only the camera steers (an unlocked one), leave the page alone
     e.preventDefault();
     const P = FM.scene.project, cx = P.width / 2, cy = P.height / 2, pc = eventToFrame(e);   // a FRAME point: the sums below are about where it shows
     const zoom = FM.evalProp(sel.transform.scale, FM.time) || 1;
@@ -907,7 +924,8 @@ window.FM = window.FM || {};
    *   ax, ay      the anchor as a fraction of w/h, so the top-left is cx − w·ax, cy − h·ay
    *   rot         degrees; skewX / skewY degrees with scaleX / scaleY, which the shear needs
    *   shift       the text-alignment translate, applied LAST in the CSS chain (see below)
-   *   anchorX/Y   where the pivot DOT goes, and hasPivot says whether there is one to show
+   *   curved      the layer is a text drawn on a curve, boxed round its letters (curvedBox above, #1384 (10))
+   *   anchorX/Y  where the pivot DOT goes, and hasPivot says whether there is one to show
    * Returns null when there is nothing to outline (no layer, a camera, a sound — see soundOnly above — or not visible at t). */
   function boxFor(layer, t) {
     if (!layer || layer.type === 'camera' || soundOnly(layer) || !FM.isLayerVisibleAt(layer, t)) return null;   // camera pans globally — no box; a sound has no picture (SU1 #17)
@@ -937,15 +955,16 @@ window.FM = window.FM || {};
       if (w.sim || layer.type === 'group') { rot += w.rot * 180 / Math.PI; sc *= w.s; }
       else general = w;
     }
-    const s = layerSize(layer), ds = localScale();
+    const cb = curvedBox(layer, t);   // #1384 (10): a curved text is boxed round its letters; null for every other layer
+    const s = cb || layerSize(layer), ds = localScale();
     // Match the compositor's effective non-uniform scale + skew so the box and its corner handles hug
     // the rendered layer (was a uniform-scale, skew-less box that drifted off stretched/skewed layers). (#9,#12)
     let scX = sc * (tr.scaleX != null ? FM.evalProp(tr.scaleX, t) : 1);
     let scY = sc * (tr.scaleY != null ? FM.evalProp(tr.scaleY, t) : 1);
     let skX = tr.skewX != null ? FM.evalProp(tr.skewX, t) : 0;
     let skY = tr.skewY != null ? FM.evalProp(tr.skewY, t) : 0;
-    let ax = (typeof tr.anchorX === 'number') ? tr.anchorX : 0.5;
-    let ay = (typeof tr.anchorY === 'number') ? tr.anchorY : 0.5;
+    let ax = cb ? cb.ax : (typeof tr.anchorX === 'number') ? tr.anchorX : 0.5;
+    let ay = cb ? cb.ay : (typeof tr.anchorY === 'number') ? tr.anchorY : 0.5;
     /* ═══ bughunt4 #1b — A MEMBER OF A FLIPPED, STRETCHED OR SKEWED GROUP IS BOXED WHERE IT IS DRAWN ═══════════════════════
      * Under a parent that only turns and scales, the box is the layer's own turn + the parent's, its own scale × the parent's,
      * its own skew — the lines above, unchanged. A flip, an unlinked Width / Height or a skew on a parent (bughunt4 #1 made
@@ -1002,7 +1021,8 @@ window.FM = window.FM || {};
       cx: bcx * ds, cy: bcy * ds, w: bw, h: bh, ax: ax, ay: ay,
       rot: rot, skewX: skX, skewY: skY, scaleX: scX, scaleY: scY,
       /* bughunt4 #1b: a mirrored box takes the shift to the other side */
-      shift: (mirrored ? -1 : 1) * alignShift(layer, bw),
+      shift: cb ? 0 : (mirrored ? -1 : 1) * alignShift(layer, bw),
+      curved: !!cb,
       anchorX: apx * ds, anchorY: apy * ds, hasPivot: !!gpiv,
     };
   }
@@ -1018,7 +1038,15 @@ window.FM = window.FM || {};
     if (!g) { box.style.display = 'none'; if (anchorDot) anchorDot.style.display = 'none'; return; }
     box.style.display = 'block';
     // The wrap handles are text-only — on a shape or a video there is no column for them to set.
-    box.classList.toggle('sb-has-wrap', layer.type === 'text');
+    // #1384 (10): nor on a text drawn on a curve, which is one line whatever the column: they would sit on its box and do nothing
+    box.classList.toggle('sb-has-wrap', layer.type === 'text' && !g.curved);
+    if (layer.type === 'text' && box._wraps !== (+layer.wrapWidth > 0)) {   // #1384 (23): a text on one row has no wrapping to turn off
+      box._wraps = +layer.wrapWidth > 0;
+      box.querySelectorAll('.sb-wrap').forEach(h => { h.title = 'Drag to set where the text wraps' + (box._wraps ? '. Double-click to turn wrapping off' : ''); });
+    }
+    /* #1388 (8), #1389 (17): a locked layer keeps its outline and has a small lock where its handles would be: they did nothing (startHandle) */
+    box.classList.toggle('sb-locked', !!layer.locked);
+    box.classList.toggle('sb-small', g.w < 56 || g.h < 56);
     box.style.width = g.w + 'px';
     box.style.height = g.h + 'px';
     // transform.x/y is the ANCHOR point; the compositor draws content at -w*anchorX / -h*anchorY from it
@@ -1128,19 +1156,42 @@ window.FM = window.FM || {};
     if (!stage) return;
     const vp = FM.viewport || {}, cr = _cvRect;
     const key = (g && cr) ? [g.cx, g.cy, g.w, g.h, g.ax, g.ay, g.rot, g.skewX, g.skewY, g.scaleX, g.scaleY, g.shift,
-      vp.x, vp.y, vp.scale, cr.left, cr.top, cr.width, cr.height, window.innerWidth, window.innerHeight].join(',') : '';
+      vp.x, vp.y, vp.scale, cr.left, cr.top, cr.width, cr.height, window.innerWidth, window.innerHeight, box.className, document.body.classList.contains('text-editing')].join(',') : '';
     if (key && key === _knobKey) return;
     _knobKey = '';
     rotKnob.classList.remove('sb-rot-below', 'sb-rot-in');
+    const wraps = box.querySelectorAll('.sb-wrap'); wraps.forEach(h => { h.style.left = h.style.right = h.style.top = ''; });
     const sr = stage.getBoundingClientRect(), kr = rotKnob.getBoundingClientRect(), br = box.getBoundingClientRect();
     if (!(sr.width > 0) || !(kr.width > 0)) return;
     _knobKey = key;   // #768 H4: measured, so these inputs give this answer again
     const M = 8;   // the dot's own radius plus a little: the whole dot on the stage, not its centre scraping the edge
     const seen = (x, y) => x >= sr.left + M && x <= sr.right - M && y >= sr.top + M && y <= sr.bottom - M;
+    if (wraps.length === 2) placeWraps(wraps, br, seen);
     const kx = kr.left + kr.width / 2, ky = kr.top + kr.height / 2;
     if (seen(kx, ky)) return;
     const cx = br.left + br.width / 2, cy = br.top + br.height / 2;
     rotKnob.classList.add(seen(2 * cx - kx, 2 * cy - ky) ? 'sb-rot-below' : 'sb-rot-in');
+  }
+
+  /* #1384 (23): THE SAME FOR A TEXT'S TWO WRAP HANDLES. They stand at the box's sides, and a text wider than the picture has its sides off the stage: there was nothing to
+     take hold of. A handle past the stage's edge comes in along the box to where the box crosses it (along the box's middle, where the handles' own line is off the stage
+     too). The column a drag sets is the finger's distance from the text's middle, so a handle taken there sets the column that ends there. `u`: 0 at the left handle, 1 at
+     the right one, the same share of the way on the screen and in the box, however it is turned or skewed. */
+  function placeWraps(hs, br, seen) {
+    const mid = r => [r.left + r.width / 2, r.top + r.height / 2], a = hs[0].getBoundingClientRect(), b = hs[1].getBoundingClientRect();
+    if (!(a.width > 0 && b.width > 0)) return;   // none are drawn: no text, a locked one, or its words are being typed
+    const A = mid(a), B = mid(b), C = mid(br);
+    if (seen(A[0], A[1]) && seen(B[0], B[1])) return;
+    const N = 400, from = [A[0], A[1]], step = [(B[0] - A[0]) / N, (B[1] - A[1]) / N];
+    const ends = o => { let lo = -1, hi = -1; for (let i = 0; i <= N; i++) if (seen(o[0] + i * step[0], o[1] + i * step[1])) { if (lo < 0) lo = i; hi = i; } return lo < 0 || hi - lo < 2 ? null : [lo / N, hi / N]; };
+    let line = ends(from), down = false;
+    if (!line) { line = ends([from[0] + C[0] - (A[0] + B[0]) / 2, from[1] + C[1] - (A[1] + B[1]) / 2]); down = true; }
+    if (!line) return;
+    const x0 = hs[0].offsetLeft, x1 = hs[1].offsetLeft;
+    hs.forEach((h, i) => {
+      if (i ? line[1] < 1 : line[0] > 0) { h.style.left = (x0 + line[i] * (x1 - x0)).toFixed(2) + 'px'; h.style.right = 'auto'; }
+      if (down) h.style.top = (box.offsetHeight / 2 - h.offsetHeight / 2).toFixed(2) + 'px';
+    });
   }
 
   // Show the alignment guide lines from OUTSIDE a canvas drag (used by Move & Transform when its X/Y
@@ -1155,6 +1206,7 @@ window.FM = window.FM || {};
   FM.canvasEdit = {
     _parentXform: parentXform,   // queue 832 suite seam: the walk the outline, the handles and the hit test all use
     boxFor: boxFor,              // queue 921 S0: the selection box's geometry, without the DOM — see boxFor
+    _hitTest: hitTest,           // #1384 (10) suite seam: is this point, in the frame's own pixels, on the layer at t?
     /* ═══ END A CANVAS DRAG THAT IS NO LONGER ABOUT ANYTHING (queue 921 S0, spec §8.7) ═══════════════
      * When somebody else deletes the layer under your finger, the drag has to stop where it is: left
      * running, its next pointermove writes a transform onto a layer that has gone, and pointerup
@@ -1197,7 +1249,7 @@ window.FM = window.FM || {};
       ['w', 'e'].forEach(pos => {
         const h = document.createElement('div');
         h.className = 'sb-handle sb-wrap sb-' + pos;
-        h.title = 'Drag to set where the text wraps. Double-click to turn wrapping off';
+        h.title = 'Drag to set where the text wraps';   // …and, once it wraps, how to stop it (update)
         h.addEventListener('pointerdown', startHandle('wrap'));
         // A wrap you can only ever tighten is a trap: once you have dragged one and made a few more
         // edits, undo is no longer a way back to "no wrapping at all".
@@ -1217,6 +1269,10 @@ window.FM = window.FM || {};
       rotH.addEventListener('pointerdown', startHandle('rotate'));
       box.appendChild(rotH);
       rotKnob = rotH;
+      const lockMark = document.createElement('div');
+      lockMark.className = 'sb-lock';
+      lockMark.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7.7 10.6V7.5a4.3 4.3 0 0 1 8.6 0v3.1" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><rect x="4.4" y="10.6" width="15.2" height="10" rx="2.6" fill="currentColor"/></svg>';
+      box.appendChild(lockMark);
       wrap.appendChild(box);
       guideV = document.createElement('div'); guideV.className = 'snap-guide v'; guideV.style.display = 'none';
       guideH = document.createElement('div'); guideH.className = 'snap-guide h'; guideH.style.display = 'none';

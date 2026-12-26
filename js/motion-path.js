@@ -82,20 +82,22 @@ window.FM = window.FM || {};
 
   /* #1385 E1: a press that would change nothing reads dimmed (class dim, aria-disabled, as the view bar's limits do): Smooth path
      below three points on both axes, Straighten when no point has a handle. The old bar and the look's row alike. Written only
-     when it changes, since draw() runs every frame. */
-  function dimBtn(b, off) {
+     when it changes, since draw() runs every frame.
+     #1389 (1): and it says why, as its title and, pressed, in a toast (pathAct): it can still be pointed at and reached with Tab. */
+  const WHY_NOT = { smooth: 'Smooth path needs 3 points', straight: 'Straighten needs a curved path' };
+  function dimBtn(b, off, why) {
     if (!b || b.classList.contains('dim') === off) return;
     b.classList.toggle('dim', off);
-    if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+    if (off) { b.setAttribute('aria-disabled', 'true'); b.title = why; } else { b.removeAttribute('aria-disabled'); b.removeAttribute('title'); }
     b.style.opacity = off ? '.38' : '';
   }
   function syncPathBtns(l) {
     const n = key => (axisKf(l, key) || []).length;
     const noSmooth = n('x') < 3 && n('y') < 3;
     const noStraight = !['x', 'y'].some(key => (axisKf(l, key) || []).some(k => k.ti !== undefined || k.to !== undefined));
-    if (bar) { dimBtn(bar.querySelector('.mp-smooth'), noSmooth); dimBtn(bar.querySelector('.mp-straight'), noStraight); }
-    if (MP.sm && MP.sm.isConnected) dimBtn(MP.sm, noSmooth);
-    if (MP.st && MP.st.isConnected) dimBtn(MP.st, noStraight);
+    if (bar) { dimBtn(bar.querySelector('.mp-smooth'), noSmooth, WHY_NOT.smooth); dimBtn(bar.querySelector('.mp-straight'), noStraight, WHY_NOT.straight); }
+    if (MP.sm && MP.sm.isConnected) dimBtn(MP.sm, noSmooth, WHY_NOT.smooth);
+    if (MP.st && MP.st.isConnected) dimBtn(MP.st, noStraight, WHY_NOT.straight);
   }
 
   /* ---------- drawing ---------- */
@@ -252,17 +254,22 @@ window.FM = window.FM || {};
     b.style.cssText = 'min-height:40px;min-width:40px;flex:0 0 auto;white-space:nowrap;border:1px solid var(--line);background:var(--panel-2);color:var(--text);border-radius:999px;padding:8px 16px;font-size:13px;cursor:pointer;';
     return b;
   }
+  function pathAct(b, act, why) {   // #1385 E1: a step only when it changed something
+    const l = layer(); if (!l) return;
+    if (act(l)) { if (FM.history) FM.history.commit(); } else if (b.classList.contains('dim') && FM.toast) FM.toast(why);
+    FM.requestRender(); draw();
+  }
   function buildBar() {
     if (!bar) return;
     bar.innerHTML = '';
     if (FM.smoothPathTangents) {
       const sm = mkBtn('Smooth path', 'mp-smooth');
-      sm.addEventListener('click', () => { const l = layer(); if (!l) return; if (FM.smoothPathTangents(l) && FM.history) FM.history.commit(); FM.requestRender(); draw(); });   // #1385 E1: a step only when it changed something
+      sm.addEventListener('click', () => pathAct(sm, FM.smoothPathTangents, WHY_NOT.smooth));
       bar.appendChild(sm);
     }
     if (FM.clearPathTangents) {
       const st = mkBtn('Straighten', 'mp-straight');
-      st.addEventListener('click', () => { const l = layer(); if (!l) return; if (FM.clearPathTangents(l) && FM.history) FM.history.commit(); FM.requestRender(); draw(); });   // #1385 E1
+      st.addEventListener('click', () => pathAct(st, FM.clearPathTangents, WHY_NOT.straight));
       bar.appendChild(st);
     }
     const done = mkBtn('Done', 'mp-done');
@@ -326,12 +333,9 @@ window.FM = window.FM || {};
       const hasPosBehavior = (l.behaviors || []).some(b => b && b.enabled !== false && (b.prop === 'x' || b.prop === 'y'));
       const zOff = l.transform.z != null && Math.abs(FM.evalProp(l.transform.z, FM.time) || 0) > 1e-6;
       const camOn = FM.scene.layers.some(c => c.type === 'camera' && c.visible !== false);
-      if (FM.toolRow && FM.toolRow.on()) {   // #1255 TL2: under the new look no line on how to use it and no dash (rules 14 and 16); the state stays
-        if (FM.toast && (hasPosBehavior || zOff || camOn)) FM.toast('Editing the keyframe path. Behaviors, Z-depth and the camera move the layer on top of it', 3000);
-        return;
-      }
+      if (FM.toolRow && FM.toolRow.on()) return;   // #1255 TL2: under the new look no line at all (rule 14; Ezra, 23 Dec)
       if (FM.toast) {
-        if (hasPosBehavior || zOff || camOn) FM.toast('Editing the keyframe path. Behaviors, Z-depth and the camera move the layer on top of it', 3000);
+        if (hasPosBehavior || zOff || camOn) FM.toast('Editing the keyframe path. Behaviours, Z-depth and the camera move the layer on top of it', 3000);
         else FM.toast('Drag dots to move keyframes · tap a dot for its handles', 2200);
       }
     },

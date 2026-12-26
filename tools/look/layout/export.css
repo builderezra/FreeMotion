@@ -46,7 +46,9 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-head { dis
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-sum { min-width: 0; }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res[hidden] { display: flex; }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res { align-items: center; min-width: 0; color: var(--n-t1); font-family: var(--font-ui); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-only { margin: 8px 0 0; background: color-mix(in srgb, var(--n-warn) 16%, transparent); color: var(--n-warn); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-only { margin: 0 0 12px; padding: 5px 9px 1px 8px; background: color-mix(in srgb, var(--n-warn) 16%, transparent); color: var(--n-warn); }
+/* (the look's face stands 2 to 3 px over the middle of its line: the pill's air is under its top, so its words and its drawing are level in it) */
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-only > svg { margin-top: -1px; }
 /* the five kinds in one well; the chosen one a soft chip with the strong hairline */
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kinds { gap: 3px; padding: 3px; border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s2); }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind { height: 54px; gap: 5px; border: 0; border-radius: 9px; background: transparent; box-shadow: none; color: var(--n-t2); font-family: var(--font-ui); font-size: 12px; font-weight: 500; line-height: 1; }
@@ -75,7 +77,7 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-row .c { c
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-list { border: 1px solid var(--n-line); border-radius: 12px; background: var(--n-s2); }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt { color: var(--n-t1); font-family: var(--font-ui); }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt .n { color: var(--n-t2); }
-html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt .t2, html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-lnote { color: var(--n-t3); }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt .t2 { color: var(--n-t3); }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rad { border-color: var(--n-line-strong); }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt.on .xa-rad { border-color: var(--n-t1); background: radial-gradient(circle, var(--n-t1) 0 4px, transparent 4.5px); }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rec { background: var(--n-accent-soft); color: var(--n-accent-ink); }
@@ -90,15 +92,12 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows .fiel
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-sw { border-color: var(--n-line-strong); background: var(--n-s3); }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] :is(.xa-sw[aria-checked="true"], .xa-row[aria-checked="true"] .xa-sw-i) { border-color: var(--n-accent); background: var(--n-accent); }
 /* More options: just the words (rule 15); "1 on" stays, in the warning amber */
-html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-more-s { display: none; }
 /* rule 14 (the logger's X5 and round 3): state, results and errors stay; judgements about an option go; the facts are in the one
    result line. The open lists' small lines are trimmed by js/export-card.js (each keeps only its pixels or its rate, a greyed choice
-   says its state); here the lines that go whole: the Part list's footnote, the line under each name in More options and its
-   Technical details line. See-through's line stays (it says what the option makes, or, greyed, Only for GIF and Frames). A choice's
+   says its state); here the line under a name in More options goes whole. See-through's line stays (it says what the option makes, or, greyed, Only for GIF and Frames). A choice's
    line left empty by the trim takes no room. */
-html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-lnote { display: none; }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-mrow .s { display: none; }
-html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-m-alpha-s { display: block; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-m-alpha-s:not(:empty) { display: block; }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-tech { display: none; }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt .t2:empty { display: none; }
 /* the Part row's state in its short form (js/export-card.js writes it as a name and a length: Whole video · 0:19, Your marks · 0:06,
@@ -131,7 +130,7 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 15V4.5M7.5 9 12 4.5 16.5 9'/%3E%3Cpath d='M5 13.5v5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-5'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go .xa-go-s { display: none; }
 html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:disabled { opacity: .45; }
-html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:focus-visible { outline: 2px solid var(--n-on-accent); outline-offset: -5px; }   /* inside: the cut corner's clip-path takes a ring outside it away */
 
 /* ---------- MXD2 on a phone: the sheet in the timeline's place ---------- */
 @media (max-width: 700px) {
@@ -163,6 +162,17 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-res { position: sticky; top: 0; z-index: 2; box-sizing: border-box; min-height: 50px;
     margin: -6px -14px 0; padding: 6px 64px 0 18px; background: var(--n-s1); }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-body { flex: 1 0 auto; margin-top: 10px; }
+  /* #1388 (18): the amber line about the sound stands in the band, under the result and left of the close button (the logger, 23 Dec): nothing below it moves when a file turns out to hold
+     no sound, and More options keeps its place. The boxes around it give way (display: contents), so it is stuck in the body's own box and stays with the band when the sheet is scrolled.
+     Its place is counted from the band's foot, 22 px up, so a result of two lines has it under both, scrolled too (--xa-rh is how tall the band is: js/export-card.js, headTall). */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-body :is(.xa-left, .xa-head, .xa-sum) { display: contents; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-mute { position: sticky; top: calc(var(--xa-rh, 50px) - 22px); z-index: 3; display: flex; box-sizing: border-box; width: fit-content; max-width: calc(100% - 50px); height: 21px; margin: -32px 0 11px 4px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-mute-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* …and with Only one layer picked as well, whose own amber line stands before it in the card: the sound's goes first, so one is in the band and the other keeps its place under it */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-body:has(#xa-only:not(.hidden) ~ #xa-mute:not(.hidden)) { display: flex; flex-direction: column; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-only:not(.hidden) ~ #xa-mute:not(.hidden) { order: -1; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #xa-only:not(.hidden):has(~ #xa-mute:not(.hidden)) { align-self: flex-start; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-card:has(#xa-mute:not(.hidden)) > .xa-res { align-items: flex-start; padding-top: 5px; padding-bottom: 24px; }
   /* Size, Smoothness, Quality and Part as 2 x 2 tiles; an open list (or an exact box) takes the sheet's width under its row of tiles */
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; gap: 8px; margin-top: 10px;
     border: 0; border-radius: 0; background: none; overflow: visible; }
@@ -191,20 +201,21 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:
 /* ---------- MXD2 on a computer: a panel docked on the right, the full height of the window ---------- */
 @media (min-width: 701px) {
   html:root[data-ui="LOOK"][data-theme] { --xd-w: min(460px, 46vw); }
-  /* the editor gives up the panel's width while it is docked and on through the export it starts (as the phone's grid above) */
-  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app,
-  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) > #app { width: calc(100% - var(--ipf-w, 0px) - var(--xd-w)); }
+  /* the editor gives up the panel's width while it is docked and on through the export it starts (as the phone's grid above).
+     #1348 PX1: not under the export's own screen (body[data-n-px1], below), which covers the editor and leaves it laid out as it was */
+  html:root[data-ui="LOOK"][data-theme] > body:not([data-n-px1]):has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app,
+  html:root[data-ui="LOOK"][data-theme] > body:not([data-n-px1]):has(> #export-overlay[data-n-full]:not(.hidden)) > #app { width: calc(100% - var(--ipf-w, 0px) - var(--xd-w)); }
   /* the playhead keeps the window's middle, and with the panel's width gone from the right that middle falls on the play row's far keys, which hang in a band under the row
      then: the line begins under that band, as it does beside a panel on the left (styles.css, .tl-in-lanes), so its knob lies on none of them (#1366) */
-  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) #transport.t-band ~ #tl-centerline,
-  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) #transport.t-band ~ #tl-centerline { top: calc(var(--tl-top, 40px) + 40px); }
+  html:root[data-ui="LOOK"][data-theme] > body:not([data-n-px1]):has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) #transport.t-band ~ #tl-centerline,
+  html:root[data-ui="LOOK"][data-theme] > body:not([data-n-px1]):has(> #export-overlay[data-n-full]:not(.hidden)) #transport.t-band ~ #tl-centerline { top: calc(var(--tl-top, 40px) + 40px); }
   /* and the picture stands beside the inspector's column, as it stands beside the full-height panel when a layer is chosen (S70,
      js/inspector.js): with nothing chosen the Add card rises over the stage's lower left (its row's align-self: end), and a stage
      narrowed by the panel would centre the picture under that card (the run phase's pictures, 1280 x 800 and 1440 x 900). The
      stage keeps its whole width, so its ground still runs over that column to the window's left edge as the boards draw it, and
      only what it centres moves clear of the column (a stage in a column of its own left the page's colour above the card) */
-  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app > #main > #stage,
-  html:root[data-ui="LOOK"][data-theme] > body:has(> #export-overlay[data-n-full]:not(.hidden)) > #app > #main > #stage { box-sizing: border-box; padding-left: var(--insp-w, 0px); }
+  html:root[data-ui="LOOK"][data-theme] > body:not([data-n-px1]):has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) > #app > #main > #stage,
+  html:root[data-ui="LOOK"][data-theme] > body:not([data-n-px1]):has(> #export-overlay[data-n-full]:not(.hidden)) > #app > #main > #stage { box-sizing: border-box; padding-left: var(--insp-w, 0px); }
   html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden):not([data-n-fall])) #btn-export { visibility: hidden; }
   html:root[data-ui="LOOK"][data-theme] > body:has(> #export-dialog[data-n-full]:not(.hidden)) > .pop-tail { display: none; }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] { align-items: stretch; justify-content: flex-end; padding: 0; }
@@ -246,15 +257,20 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; margin: 0; color: var(--n-t2); background: transparent;
     font-family: var(--font-ui); font-size: 13.5px; font-weight: 500; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
     transition: background-color 140ms ease-out, color 140ms ease-out, border-color 140ms ease-out; }
-  /* 11 px a side, so the five Size chips are one row wherever the panel is its full 460 px, from 1000 px wide (the logger on
+  /* the look's face stands 3 px over the middle of its line, so 5 px of a chip's height lie over its word and none under it; the star, which has no line, is lifted back */
+  /* 11 px a side (8 in the 460 px column, at this file's end), so the five Size chips are one row wherever the panel has its full width, from 1000 px wide (the logger on
      d42a4ca81, C: at 13 Exact size… went to a row of its own); the type is never shrunk for it, and a narrower panel wraps whole chips */
-  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch { height: 34px; padding: 0 11px; border: 1px solid var(--n-line); border-radius: 999px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch { height: 34px; padding: 5px 11px 0; border: 1px solid var(--n-line); border-radius: 999px; }
   /* equal shares of the row, never narrower than a word: on a narrow panel a long row wraps rather than cutting a value */
-  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-seg > .xa-ch { flex: 1 1 0; min-width: max-content; height: 36px; padding: 0 6px; border: 0; border-radius: 7px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-seg > .xa-ch { flex: 1 1 0; min-width: max-content; height: 36px; padding: 5px 6px 0; border: 0; border-radius: 7px; }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch.on { background: var(--n-s3); color: var(--n-t1); font-weight: 600; }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch.on { border-color: var(--n-line-strong); }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-seg > .xa-ch.on { box-shadow: inset 0 0 0 1px var(--n-line-strong); }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch:disabled { opacity: .45; cursor: default; }
+  /* #1388 (17): the recommended choice carries the star the phone's list marks it with, and a greyed chip's reason stands under its row */
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch > svg { flex: none; width: 11px; height: 11px; margin: -5px 5px 0 -1px; color: var(--n-accent-ink); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-why[hidden]:not(:empty) { display: grid; gap: 4px; }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-why { margin-top: -2px; color: var(--n-t3); font-family: var(--font-ui); font-size: 13px; font-weight: 400; line-height: 1.35; }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch:focus-visible { outline: 2px solid var(--n-focus); outline-offset: -2px; }
   /* More options, a plain row */
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more { min-height: 52px; margin: 0; padding: 0 4px 0 0; border: 0; border-bottom: 1px solid var(--n-line); border-radius: 0; background: none; font-size: 14.5px; }
@@ -265,7 +281,7 @@ html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] #exp-go.xa-go:
 }
 @media (min-width: 701px) and (hover: hover) and (pointer: fine) {
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-x:hover { background: var(--n-hov); color: var(--n-t1); }
-  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind:not(.on):hover { background: var(--n-hov); color: var(--n-t1); }
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-kind:not(.on):not([aria-disabled="true"]):hover { background: var(--n-hov); color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-inl > .xa-ch:not(.on):not(:disabled):hover { background: var(--n-hov); color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch:not(.on):not(:disabled):hover { border-color: var(--n-line-strong); }
   html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-more:hover, html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-opt:not(:disabled):hover { background: var(--n-hov); }
@@ -365,6 +381,7 @@ html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] :is(#xr-discard
 html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-discard { border: 1px solid var(--n-danger); background: transparent; color: var(--n-danger); font-weight: 600; }
 html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-save { min-width: 120px; border: 0; background: var(--n-accent); color: var(--n-on-accent); font-weight: 700; clip-path: polygon(0 0, calc(100% - 11px) 0, 100% 11px, 100% 100%, 0 100%); }
 html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] :is(#xr-discard, #xr-save):focus-visible { outline: 2px solid var(--n-focus); outline-offset: 2px; }
+html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-save:focus-visible { outline-color: var(--n-on-accent); outline-offset: -5px; }   /* inside its cut corner, as the Export key's */
 @media (min-width: 701px) and (hover: hover) and (pointer: fine) {
   html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-discard:hover { background: color-mix(in srgb, var(--n-danger) 10%, transparent); }
   html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] #xr-save:not(:disabled):hover { filter: brightness(1.08); }
@@ -387,3 +404,176 @@ html:root[data-ui="LOOK"][data-theme] #export-ready[data-n-full] :is(#xr-discard
 }
 @keyframes xs-n-fall { from { transform: none; } to { transform: translateY(100%); } }
 @keyframes xs-n-undock { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(24px); } }
+
+/* ---------- #1348 PX1: on a computer, Export is a screen of its own ----------
+   HIS WORDS (11 Dec 2026 about 14:44): "I feel like it should just like open up a new menu that's separate, so it's not heaps of stuff
+   on screen where it's like just the export menu on screen, because you can't even touch any of the other stuff anyway" and "this is all
+   about pc ver btw". Boards menus2/PX1-dark-desk, PX1-light-desk, PX1-run-dark-desk, and PX2-dark-desk's one column for a window 701 to
+   959 px wide held upright; the logger's plan (plans/1348-px1) wins where they differ.
+   The sheet's dialog over the whole window, opaque: a 64 px header in the chrome (Back, a divider, Export, the project's name), the video
+   big on the stage colour at the left with the facts of what will be made under it, and the card as MXD2 draws it in a column at the
+   right (520 px from 1100 px wide, the dock's own --xd-w under it, the strong hairline on its left), its settings scrolling and its
+   footer pinned: About 24 MB at the left, the Export key 244 px at the right. The dock's close button and its result line are not drawn
+   here (Back, and the line under the frame, say them). js/export-card.js works out the frame's box and where the words under it go (the
+   --px1-* numbers on body) and keeps the state in body[data-n-px1]: set; run (the export: the settings at .42 and inert, the progress's
+   own words under the frame, the frame filling, Cancel in the Export key's place); ready (the finished card's words under the frame, no
+   poster, Discard and Save in the footer); out (the move out). The editor under it is never laid out again (the dock's narrowing above
+   is not applied on this screen), so Back finds it exactly as it was. Only on a computer: everything here is inside min-width 701 px. */
+@media (min-width: 701px) {
+  /* what a phone held sideways keeps for its notch, its clock and its home line (none on a computer): the header, the columns and the keys stand clear of it, their grounds run under it */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] { --px1-it: env(safe-area-inset-top, 0px); --px1-ib: env(safe-area-inset-bottom, 0px); --px1-il: env(safe-area-inset-left, 0px); --px1-ir: env(safe-area-inset-right, 0px); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog { display: grid; grid-template-columns: minmax(0, 1fr) var(--px1-rw, 520px); grid-template-rows: calc(64px + var(--px1-it, 0px)) minmax(0, 1fr);
+    align-items: stretch; justify-items: stretch; justify-content: stretch; padding: 0; background: var(--n-stage); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* through the export and its finished card, and for the move out, the screen stays though runExport put the dialog away (it is inert
+     under their own modal focus); nothing on it takes a press while it goes */
+  html:root[data-ui="LOOK"][data-theme] > body:is([data-n-px1="run"], [data-n-px1="ready"], [data-n-px1="out"]) > #export-dialog.hidden { display: grid !important; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="out"] > #export-dialog,
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="out"] > #export-dialog *,
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-fall] * { pointer-events: none !important; }
+  /* the top bar's Export key, lifted over the sheet by js/popfrom.js, stays hidden while the screen goes back too (the dock lets it
+     back at its fall's start, where the editor shows at once; here the screen covers the editor until its fade is over) */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1]:has(> #export-dialog[data-n-full]:not(.hidden)) #btn-export { visibility: hidden; }
+  /* a message said while the screen is up is seen over it (the toast is under every dialog, and this one covers the editor): the
+     Part refused (Select a clip first, then export) as it bounces back to the settings, a saved frame as the screen goes. As weak as
+     the toast's own rule, so every sheet that already lifts it higher still does */
+  :where(html:root[data-ui="LOOK"][data-theme] > body[data-n-px1]) > #toast { z-index: 102; }
+  /* the ground under the whole screen: a press beside PX2's column lands on it, never on the dialog itself (the sheet's tap outside) */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog > .px1-ground { grid-area: 1 / 1 / -1 / -1; display: block; }
+
+  /* the header: Back (a 22 px chevron at 1.9 and the word, 600 15 px, 44 px tall, padding 0 14 0 8, radius 10), a 1 x 22 px divider,
+     Export (600 18 px) and the project's name (400 14 px in the third ink, set as text) */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog > .px1-head { grid-area: 1 / 1 / 2 / -1; display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-width: 0; height: calc(64px + var(--px1-it, 0px));
+    padding: var(--px1-it, 0px) calc(24px + var(--px1-ir, 0px)) 0 calc(12px + var(--px1-il, 0px)); border-bottom: 1px solid var(--n-line); background: var(--n-s1); color: var(--n-t1); font-family: var(--font-ui); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-back { display: flex; align-items: center; gap: 6px; flex: none; box-sizing: border-box; height: 44px; margin: 0; padding: 0 14px 0 8px;
+    border: 0; border-radius: 10px; background: transparent; box-shadow: none; color: var(--n-t1); font-family: var(--font-ui); font-size: 15px; font-weight: 600; line-height: 1; cursor: pointer;
+    transition: background-color 140ms ease-out, color 140ms ease-out; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-back > svg { flex: none; width: 22px; height: 22px; stroke-width: 1.9px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-back:focus-visible { outline: 2px solid var(--n-focus); outline-offset: -2px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-back[aria-disabled="true"] { color: var(--n-t3); cursor: default; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-sep { flex: none; width: 1px; height: 22px; background: var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-ttl { flex: none; margin-left: 6px; color: var(--n-t1); font-size: 18px; font-weight: 600; line-height: 1; letter-spacing: -.01em; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-name { min-width: 0; overflow: hidden; color: var(--n-t3); font-size: 14px; font-weight: 400; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+
+  /* the left: the video, big, on the stage colour; the frame and the row under it stand where js/export-card.js worked them out */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog > .px1-left { grid-area: 2 / 1 / 3 / 2; display: block; position: relative; min-width: 0; min-height: 0; background: var(--n-stage); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-frame { position: fixed; left: var(--px1-fx); top: var(--px1-fy); width: var(--px1-fw); height: var(--px1-fh); overflow: hidden;
+    background: var(--n-stage); box-shadow: var(--n-frame-shadow); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-frame > canvas { display: block; width: 100%; height: 100%; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-frame > :is(.px1-veil, .px1-fill) { display: none; position: absolute; left: 0; right: 0; pointer-events: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-row { position: fixed; left: var(--px1-ux); top: var(--px1-uy); display: flex; align-items: center; justify-content: center; gap: 14px;
+    box-sizing: border-box; width: var(--px1-uw); height: 44px; }
+  /* the facts of what will be made, 14 px tabular, the first in bold */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-res { min-width: 0; color: var(--n-t2); font-family: var(--font-ui); font-size: 14px; font-weight: 400; line-height: 1.2;
+    font-variant-numeric: tabular-nums; text-align: center; overflow-wrap: anywhere; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-res b { color: var(--n-t1); font-weight: 600; }
+  /* the frame keeps its size and its place through every state; while it exports and when it is ready it is lifted 28 px
+     (--px1-lift, js/export-card.js) by a transform only, so the picture is never laid out or drawn again at another size. One move when
+     that lift comes or goes, and when the frame's box changes (the window, or #1294's notes needing more room); none when less motion is
+     asked for */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-frame { transform: translateY(calc(var(--px1-lift, 0px) * -1));
+    transition: transform 240ms cubic-bezier(.22, .8, .3, 1), left 240ms cubic-bezier(.22, .8, .3, 1), top 240ms cubic-bezier(.22, .8, .3, 1), width 240ms cubic-bezier(.22, .8, .3, 1), height 240ms cubic-bezier(.22, .8, .3, 1); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-row,
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > :is(#export-overlay, #export-ready)[data-n-full] .export-card { transition: left 240ms cubic-bezier(.22, .8, .3, 1), top 240ms cubic-bezier(.22, .8, .3, 1), width 240ms cubic-bezier(.22, .8, .3, 1); }
+
+  /* the right: MXD2's computer card as it is, 22 32 0 round its settings, which scroll in the column when the window is short */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .export-card.xa-card { grid-area: 2 / 2 / 3 / 3; width: auto; height: auto; min-width: 0; min-height: 0;
+    grid-template-rows: 0 minmax(0, 1fr) auto; border-left: 1px solid var(--n-line-strong); animation: none; transform: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] :is(.xa-ttl, .xa-res, .xa-x) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .xa-body { padding: 22px calc(32px + var(--px1-ir, 0px)) 0 32px; border-top: 0; }
+  /* the footer, pinned: a hairline on top, 16 32 22; About 24 MB at the left, whole, and the Export key 244 px at the right (less where the
+     column is too narrow for both, as on a phone held sideways); the silent-export warning, when there is one, across both over them */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .export-card.xa-card > .dialog-actions.xa-foot { display: grid; grid-template-columns: 1fr minmax(0, 244px); align-items: center;
+    column-gap: 16px; padding: 16px calc(32px + var(--px1-ir, 0px)) max(22px, var(--px1-ib, 0px)) 32px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .xa-foot > #exp-noaudio-warn { grid-column: 1 / -1; margin: 0 0 12px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .xa-foot > .px1-size { grid-column: 1; display: block; color: var(--n-t2); font-family: var(--font-ui); font-size: 14px;
+    font-weight: 400; line-height: 1.2; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .xa-foot > .px1-size b { color: var(--n-t1); font-weight: 600; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .xa-foot > .px1-size.px1-none { visibility: hidden; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog[data-n-full] .xa-foot > #exp-go { grid-column: 2; }
+
+  /* ----- while it exports, and when it is ready: the settings rest at .42 (inert under the progress's modal focus), the row under the
+     frame gives its place to the progress or the finished card's words, and the Export key's place to Cancel or Save ----- */
+  html:root[data-ui="LOOK"][data-theme] > body:is([data-n-px1="run"], [data-n-px1="ready"]) > #export-dialog .xa-card .xa-body { opacity: .42; }
+  html:root[data-ui="LOOK"][data-theme] > body:is([data-n-px1="run"], [data-n-px1="ready"]) > #export-dialog .px1-row,
+  html:root[data-ui="LOOK"][data-theme] > body:is([data-n-px1="run"], [data-n-px1="ready"]) > #export-dialog #exp-go { visibility: hidden; }
+  /* ready: the estimate goes */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-dialog .xa-foot > .px1-size { visibility: hidden; }
+  /* your frame fills: a veil (the stage colour at 38 %) over the part not yet made, the made part rising from the bottom (the accent at
+     30 %) under a 2 px accent line, to the percent the bar carries (--px1-pct, js/export-card.js) */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-dialog .px1-frame > .px1-veil { display: block; top: 0; bottom: calc(var(--px1-pct, 0) * 1%); background: color-mix(in srgb, var(--n-stage) 38%, transparent); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-dialog .px1-frame > .px1-fill { display: block; bottom: 0; box-sizing: border-box; height: calc(var(--px1-pct, 0) * 1%);
+    border-top: 2px solid var(--n-accent); background: color-mix(in srgb, var(--n-accent) 30%, transparent); }
+  /* the progress: today's element over the screen with no ground of its own (it still owns the screen, so a key never reaches the
+     editor); its words in one column under the frame, 520 px or the column's width, one block of 100 px: the percent 56 px in the
+     display font (line-height 1) with its % at 30 px in the second ink, 12, the 6 px bar, 10, and ONE 16 px line, never a stack, where
+     #1293's counts and the stage words take turns (the stage words only while there are no counts). #1294's notes, when there are any,
+     go under that line, and only they make the block taller */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] { z-index: 101; display: block; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] .export-card { position: fixed; left: var(--px1-ux); top: var(--px1-uy); display: flex; flex-direction: column; align-items: center;
+    gap: 0; box-sizing: border-box; width: var(--px1-uw); height: auto; min-height: 0; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; animation: none; transform: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] :is(.xp-pic, .export-title, .xp-esc) { display: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] .xp-pct { order: 1; flex: none; box-sizing: border-box; height: 56px; margin: 0; color: var(--n-t1); font-family: var(--font-display);
+    font-size: 56px; font-weight: 500; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] .xp-pct > .xp-pc { margin-left: 2px; color: var(--n-t2); font-size: 30px; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] .progress { order: 2; flex: none; align-self: stretch; box-sizing: border-box; height: 6px; margin: 12px 0 0; border-radius: 999px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] #export-bar { border-radius: 999px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] :is(.xp-cnt, .xp-stat) { order: 3; flex: none; align-self: stretch; box-sizing: border-box; height: 16px; margin: 10px 0 0; padding: 0;
+    line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] .xp-stat { text-align: center; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] .xp-cnt.xp-none,
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] .export-card:has(> .xp-cnt:not(.xp-none)) > .xp-stat { display: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] #export-note:not(.hidden) { order: 4; flex: none; align-self: stretch; margin: 10px 0 0; text-align: center; }
+  /* Cancel (244 x 50, the strong hairline) exactly in the Export key's place (js/export-card.js measures it); Esc still presses it */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="run"] > #export-overlay[data-n-full] #export-cancel { position: fixed; right: var(--px1-fr, 32px); bottom: var(--px1-fb, 22px); box-sizing: border-box;
+    width: var(--px1-gw, 244px); min-width: 0; height: 50px; margin: 0; padding: 0 18px; font-size: 15px; }
+  /* the finished card: its words under the frame where the percent was, in the same 100 px (Export ready 22, 6, the file's name on one
+     line 20, 6, its facts with the tick in lines of 18, two of them at most for any ordinary file), no poster (the frame above is the
+     picture), and Discard then Save (244 px, the accent) in the footer's place */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] { display: block; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .export-card { position: fixed; left: var(--px1-ux); top: var(--px1-uy); display: flex; flex-direction: column; align-items: center;
+    gap: 0; box-sizing: border-box; width: var(--px1-uw); max-width: none; max-height: none; margin: 0; padding: 0; overflow: visible; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: center;
+    animation: none; transform: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .xr-preview { display: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .export-title { flex: none; margin: 0; font-size: 18px; line-height: 22px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .xr-name { flex: none; box-sizing: border-box; max-width: 100%; margin: 6px 0 0; font-size: 15px; line-height: 20px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .xr-meta { flex: none; max-width: 100%; margin: 6px 0 0; font-size: 13px; line-height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .xr-res { flex: none; margin: 6px 0 0; line-height: 18px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .xr-res:empty { display: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] .export-card > .dialog-actions { position: fixed; right: var(--px1-fr, 32px); bottom: var(--px1-fb, 22px); display: flex;
+    align-items: center; justify-content: flex-end; gap: 12px; box-sizing: border-box; width: var(--px1-aw, auto); margin: 0; padding: 0; background: none; box-shadow: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] :is(#xr-discard, #xr-save) { flex: none; height: 50px; font-size: 15px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1="ready"] > #export-ready[data-n-full] #xr-save { flex: 0 1 var(--px1-gw, 244px); width: auto; min-width: 0; }   /* Save gives way, so Discard never reaches past the column */
+
+  /* ----- PX2's arrangement for a window 701 to 959 px wide held upright (body[data-n-px1-col]): one column at most 560 px wide, centred
+     on the page's ground; on top the frame small with its facts beside it (the length bold, then size and rate), the settings under it
+     and the footer pinned. The progress and the finished card's words go under the small frame (the band grows to hold them). ----- */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog { grid-template-columns: minmax(0, 1fr) min(560px, 100%) minmax(0, 1fr); grid-template-rows: calc(64px + var(--px1-it, 0px)) auto minmax(0, 1fr); background: var(--n-bg); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog > .px1-left { grid-area: 2 / 2 / 3 / 3; display: flex; align-items: center; gap: 20px; box-sizing: border-box;
+    padding: 20px 32px; border: solid var(--n-line); border-width: 0 1px 1px; background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col]:is([data-n-px1="run"], [data-n-px1="ready"]) > #export-dialog > .px1-left { padding-bottom: calc(40px + var(--px1-uh, 0px)); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog > .px1-left > .px1-frame { position: relative; left: auto; top: auto; flex: none; align-self: flex-start; transition: none; }   /* one size here: no move, so the facts beside it are measured at their own width */
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog > .px1-left > .px1-row { position: static; flex: 1 1 auto; justify-content: flex-start; width: auto; height: auto; min-width: 0; visibility: visible; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog .px1-res { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; text-align: left; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog .px1-res > .px1-r1 { color: var(--n-t1); font-size: 22px; font-weight: 600; line-height: 1; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog .px1-res > .px1-dot { display: none; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog[data-n-full] .export-card.xa-card { grid-area: 3 / 2 / 4 / 3; border-right: 1px solid var(--n-line); border-left-color: var(--n-line); }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog[data-n-full] .xa-body { padding: 16px 32px 0; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1][data-n-px1-col] > #export-dialog[data-n-full] .xa-kind { height: 54px; }
+}
+/* the 460 px column, under 1100 px wide: the star of the recommended size (#1388 17) took 15 px of its row and sent Exact size… to a second one; 8 px a side there and the five are one row again */
+@media (min-width: 701px) and (max-width: 1099.98px) {
+  html:root[data-ui="LOOK"][data-theme] #export-dialog[data-n-full] .xa-chips > .xa-ch { padding: 5px 8px 0; }
+}
+/* a narrow window with its two columns, as a phone held sideways: 20 px a side in the settings, so the choices, the size and the Export key keep their room (PX2's one column keeps its 32) */
+@media (min-width: 701px) and (max-width: 899.98px) {
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1]:not([data-n-px1-col]) > #export-dialog[data-n-full] .xa-body { padding: 16px calc(20px + var(--px1-ir, 0px)) 0 20px; }
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1]:not([data-n-px1-col]) > #export-dialog[data-n-full] .export-card.xa-card > .dialog-actions.xa-foot { column-gap: 12px; padding: 12px calc(20px + var(--px1-ir, 0px)) max(14px, var(--px1-ib, 0px)) 20px; }
+}
+@media (min-width: 701px) and (hover: hover) and (pointer: fine) {
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog .px1-back:not([aria-disabled="true"]):hover { background: var(--n-hov); }
+}
+@media (min-width: 701px) and (prefers-reduced-motion: reduce) {
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > #export-dialog :is(.px1-frame, .px1-row),
+  html:root[data-ui="LOOK"][data-theme] > body[data-n-px1] > :is(#export-overlay, #export-ready)[data-n-full] .export-card { transition: none; }
+}

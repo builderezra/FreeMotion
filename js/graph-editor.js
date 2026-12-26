@@ -51,105 +51,218 @@ window.FM = window.FM || {};
   const LEGACY_LABELS = { hold: 'Hold (step)', bounce: 'Bounce', elastic: 'Elastic' };
   // Non-bezier named eases (bounce/elastic) — drawn by sampling FM.EASES, not as a draggable bezier.
   const CURVE_EASES = ['bounce', 'elastic'];
-  const PAD = 26;
-  let canvas = null, presetWrap = null, hint = null, loopBtn = null, carLabel = null, famWrap = null;
+  let canvas = null, presetWrap = null, hint = null, loopBtn = null, carLabel = null, famWrap = null, overBtn = null, wrapEl = null;
   let copyBtn = null, pasteBtn = null;
   let cur = { layer: null, mode: 'all', keys: [], kfs: [] };   // kfs = end-keyframes to edit together
-  let dragHandle = null;
 
   function bezOf(kf) { if (kf.bez) return kf.bez.slice(); const p = FM.EASE_PRESETS[kf.e] || FM.EASE_PRESETS.easeInOut; return p.slice(); }
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v), r3 = v => Math.round(v * 1000) / 1000;
+  const look = () => !!(FM.newLook && FM.newLook.on && FM.newLook.on());
+  const calm = () => { try { return document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return true; } };
 
-  /* #1385 G1: the height the graph last drew, which a drag reads back through (toGraph), and that height held still while a handle
-     is dragged, so the finger and the handle stay together instead of the view refitting under the finger. */
-  let view = { lo: 0, hi: 1 }, frozen = null;
-  // lo/hi are the VALUE range the box maps to; they default to the plain 0..1 the bezier editor has
-  // always used, so every existing caller is unchanged.
-  function grid(ctx, W, H, lo, hi) {
+  /* ═══ HOW THE GRAPH IS DRAWN (#1404) ═══════════════════════════════════════════════════════════════
+     Ezra, 23 Dec: *"the graphing section is Hella buggy"*. One of the reasons was the picture itself: it was 320 x 320 whatever
+     the screen, soft on a phone that packs three dots into a point and on the computer's card. Under the look it is as many
+     pixels as it stands on, and its sizes are css px times the screen's density (k); with the look off it is today's 320 x 320.
+     One frame, one kind of end and one kind of point for all three kinds of curve, so Bezier, Bounce and Steps read alike. */
+  let pts = [];               // where the points he can drag were drawn, in canvas px
+  let view = { lo: 0, hi: 1 };   // the heights the graph last showed
+  let drag = null;            // the point he holds: { id, i, mouse, x0, y0, at, view, sx, sy, on, cv, kept }
+  let hot = -1;               // the point under the mouse
+  let caught = null;          // 0 or 1 while a dragged point is held by that line
+  let glide = null;           // { t0, from: { bez, lo, hi } } while one curve turns into another
+  let shown = null;           // what was drawn last, for a glide to start from
+  let pictures = 0;           // how often the graph was drawn, for the suite
+  let inkOf = null;           // the look's own colours, read once per sync() and not per picture
+  let laid = false;           // the look's page gives the graph a size of its own (sizes)
+
+  function tint(hex, a) { const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || ''); return m ? 'rgba(' + [1, 2, 3].map(i => parseInt(m[i], 16)).join(',') + ',' + a + ')' : hex; }
+  function readInk() {
+    laid = false; if (!look()) { inkOf = null; return; }
+    const own = canvas ? getComputedStyle(canvas) : null; laid = !!own && String(own.getPropertyValue('--es-laid')).trim() === '1';
+    const cs = getComputedStyle(document.documentElement), light = document.documentElement.getAttribute('data-ui') === 'light', v = (n, d) => { const s = String(cs.getPropertyValue(n) || '').trim(); return /^#[0-9a-f]{6}$/i.test(s) ? s : d; };
+    const t1 = v('--n-t1', light ? '#1e1a15' : '#f5f0e8'), s1 = v('--n-s1', light ? '#fffcf6' : '#1b1a18'), acc = v('--n-accent', light ? '#c63c1b' : '#ff5a36');
+    inkOf = { ground: null, band: tint(t1, .05), grid: tint(t1, .09), rule: tint(t1, .24), caught: tint(t1, .75), stalk: tint(t1, .5), curve: acc, hold: acc, knob: t1, end: v('--n-key', light ? '#b07d00' : '#f2c14e'), rail: tint(t1, .4), lead: tint(t1, .5),
+      ez: t1, ezHeld: t1, ezEdge: null, ring: tint(t1, .4), tag: s1, tagLine: v('--n-line-strong', light ? '#c3b6a2' : '#4a453f'), tagInk: t1, face: (own && own.fontFamily) || 'serif' };
+  }
+  const TODAY = () => ({ ground: __glC('#0c1016'), band: 'rgba(0,0,0,0)', grid: __glC('rgba(255,255,255,.06)'), rule: __glC('rgba(255,255,255,.18)'), caught: __glC('#7d8ca5'), stalk: __glC('rgba(41,217,187,.4)'), curve: __glC('#29d9bb'), hold: __glC('#7d8ca5'),
+    knob: __glC('#fff'), end: __glC('#29d9bb'), rail: __glC('rgba(255,205,84,.55)'), lead: __glC('rgba(255,205,84,.75)'), ez: __glC('#ffcd54'), ezHeld: __glC('#fff'), ezEdge: __glC('rgba(10,14,20,.8)') });
+  function sizes() {
+    const neu = look(), d = neu ? clamp(window.devicePixelRatio || 1, 1, 4) : 1, w = canvas.clientWidth > 8 ? canvas.clientWidth : 320, h = canvas.clientHeight > 8 ? canvas.clientHeight : 320;
+    /* laid: the look's page gives the graph its size (its css says so, --es-laid) and the picture has exactly that many pixels; elsewhere the canvas is laid by its own pixels, so those stay 320 */
+    const W = Math.round((laid ? w : 320) * d), H = Math.round((laid ? h : 320) * d), k = neu ? W / w : 1;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+    if (neu && !inkOf) readInk();
+    return neu ? { neu: neu, W: W, H: H, k: k, pad: Math.round((w < 230 ? 16 : w < 300 ? 20 : 29) * k), r: 6.25 * k, end: 5.75 * k, line: 2.25 * k, stalk: 1.4 * k, hair: Math.max(1, Math.round(k)), c: inkOf }
+      : { neu: neu, W: W, H: H, k: 1, pad: 26, r: 9, end: 4, line: 3, stalk: 1.5, hair: 1, c: TODAY() };
+  }
+  /* The ground, the grid and the two lines a move stands between. Past them is the overshoot's room, a shade away from the move's own. */
+  function frame(ctx, M, lo, hi) {
     if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi - lo < 1e-6) { lo = 0; hi = 1; }
-    view = { lo: lo, hi: hi };
+    const W = M.W, H = M.H, p = M.pad, c = M.c, past = lo < -0.02 || hi > 1.02;
+    const gx = x => p + x * (W - 2 * p), gy = y => (H - p) - ((y - lo) / (hi - lo)) * (H - 2 * p), at = v => Math.round(v) + (M.hair % 2 ? .5 : 0);
+    const hair = (x0, y0, x1, y1) => { ctx.beginPath(); ctx.moveTo(at(x0), at(y0)); ctx.lineTo(at(x1), at(y1)); ctx.stroke(); };
+    view = { lo: lo, hi: hi }; pts = []; pictures++;
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = __glC('#0c1016'); ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = __glC('rgba(255,255,255,.06)'); ctx.lineWidth = 1;
-    const gx = x => PAD + x * (W - 2 * PAD);
-    const gy = y => (H - PAD) - ((y - lo) / (hi - lo)) * (H - 2 * PAD);
-    for (let i = 0; i <= 4; i++) {
-      ctx.beginPath(); ctx.moveTo(gx(i / 4), gy(lo)); ctx.lineTo(gx(i / 4), gy(hi)); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(gx(0), gy(lo + (hi - lo) * i / 4)); ctx.lineTo(gx(1), gy(lo + (hi - lo) * i / 4)); ctx.stroke();
-    }
-    // The keyframe band — where 0 and 1 actually are — stays marked even when the view is zoomed out
-    // to hold an overshoot, or there is no way to read how far past the ends the curve goes.
-    if (lo < -0.02 || hi > 1.02) {
-      ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = __glC('rgba(255,255,255,.18)');
-      [0, 1].forEach(v => { ctx.beginPath(); ctx.moveTo(gx(0), gy(v)); ctx.lineTo(gx(1), gy(v)); ctx.stroke(); });
-      ctx.restore();
-    }
+    if (c.ground) { ctx.fillStyle = c.ground; ctx.fillRect(0, 0, W, H); }
+    if (past) { ctx.fillStyle = c.band; ctx.fillRect(gx(0), gy(1), gx(1) - gx(0), gy(0) - gy(1)); }
+    ctx.lineWidth = M.hair; ctx.strokeStyle = c.grid;
+    for (let i = 1; i <= 4; i++) { hair(gx(i / 4), gy(lo), gx(i / 4), gy(hi)); if (i < 4) hair(gx(0), gy(i / 4), gx(1), gy(i / 4)); }
+    ctx.strokeStyle = c.rule; hair(gx(0), gy(lo), gx(0), gy(hi));
+    [0, 1].forEach(v => { ctx.strokeStyle = caught === v ? c.caught : past || !v ? c.rule : c.grid; hair(gx(0), gy(v), gx(1), gy(v)); });
     return { gx: gx, gy: gy, lo: lo, hi: hi };
   }
-  /* #1385 G1: the bezier graph fits its height to the curve AND both handles, as drawEzCurve does. It always drew 0..1, so
-     Overshoot's peak and Anticipate's dip were cut at the edge and their handles (1.56, -0.56) were drawn far off the canvas.
-     Nothing outside 0..1 keeps today's plain 0..1. */
-  function bezRange(bez) {
-    let lo = 0, hi = 1;
-    const take = y => { if (Number.isFinite(y)) { if (y < lo) lo = y; if (y > hi) hi = y; } };
-    for (let i = 0; i <= 64; i++) take(FM.bezierAt(bez[0], bez[1], bez[2], bez[3], i / 64));
-    take(bez[1]); take(bez[3]);
-    if (lo >= 0 && hi <= 1) return { lo: 0, hi: 1 };
-    const pad = (hi - lo) * 0.08 || 0.08;
-    return { lo: lo - pad, hi: hi + pad };
-  }
-  function drawBez(ctx, W, H, bez) {
-    const rg = frozen || bezRange(bez);
-    const g = grid(ctx, W, H, rg.lo, rg.hi), gx = g.gx, gy = g.gy;
-    ctx.strokeStyle = __glC('rgba(41,217,187,.4)'); ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(gx(0), gy(0)); ctx.lineTo(gx(bez[0]), gy(bez[1])); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(gx(1), gy(1)); ctx.lineTo(gx(bez[2]), gy(bez[3])); ctx.stroke();
-    ctx.strokeStyle = __glC('#29d9bb'); ctx.lineWidth = 3; ctx.beginPath();
-    for (let i = 0; i <= 64; i++) { const x = i / 64, y = FM.bezierAt(bez[0], bez[1], bez[2], bez[3], x); const px = gx(x), py = gy(y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+  function trace(ctx, M, g, fn, n, color) {
+    let on = false; ctx.strokeStyle = color; ctx.lineWidth = M.line; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+    for (let i = 0; i <= n; i++) { const y = fn(i / n); if (!Number.isFinite(y)) continue; const px = g.gx(i / n), py = g.gy(y); if (on) ctx.lineTo(px, py); else { ctx.moveTo(px, py); on = true; } }
     ctx.stroke();
-    ctx.fillStyle = __glC('#29d9bb');
-    [[0, 0], [1, 1]].forEach(p => { ctx.beginPath(); ctx.arc(gx(p[0]), gy(p[1]), 4, 0, 7); ctx.fill(); });
-    ctx.fillStyle = __glC('#fff');
-    [[bez[0], bez[1]], [bez[2], bez[3]]].forEach(p => { ctx.beginPath(); ctx.arc(gx(p[0]), gy(p[1]), 9, 0, 7); ctx.fill(); });
   }
-  function drawHold(ctx, W, H) {
-    const g = grid(ctx, W, H), gx = g.gx, gy = g.gy;
-    ctx.strokeStyle = __glC('#7d8ca5'); ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(gx(0), gy(0)); ctx.lineTo(gx(1), gy(0)); ctx.lineTo(gx(1), gy(1)); ctx.stroke();
-    ctx.fillStyle = __glC('#fff'); [[0, 0], [1, 1]].forEach(p => { ctx.beginPath(); ctx.arc(gx(p[0]), gy(p[1]), 4, 0, 7); ctx.fill(); });
+  function ends(ctx, M, g, color) {
+    ctx.fillStyle = color;
+    [[0, 0], [1, 1]].forEach(p => {
+      const x = g.gx(p[0]), y = g.gy(p[1]), d = M.end; ctx.beginPath();
+      if (M.neu) { ctx.moveTo(x, y - d); ctx.lineTo(x + d, y); ctx.lineTo(x, y + d); ctx.lineTo(x - d, y); ctx.closePath(); } else ctx.arc(x, y, d, 0, 7);   // the keyframes themselves: the timeline's diamonds
+      ctx.fill();
+    });
   }
-  // Sample a non-bezier ease (bounce/elastic) straight from FM.EASES — no draggable handles, just the curve.
-  function drawEaseCurve(ctx, W, H, fn) {
-    const g = grid(ctx, W, H), gx = g.gx, gy = g.gy;
-    ctx.strokeStyle = __glC('#29d9bb'); ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.beginPath();
-    for (let i = 0; i <= 96; i++) { const x = i / 96, y = Math.max(-0.3, Math.min(1.45, fn(x))); const px = gx(x), py = gy(y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
-    ctx.stroke();
-    ctx.fillStyle = __glC('#29d9bb'); [[0, 0], [1, 1]].forEach(p => { ctx.beginPath(); ctx.arc(gx(p[0]), gy(p[1]), 4, 0, 7); ctx.fill(); });
+  function leg(ctx, x0, y0, x1, y1, color, w, dash) { ctx.save(); if (dash) ctx.setLineDash(dash); ctx.strokeStyle = color; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); ctx.restore(); }
+  function knob(ctx, M, i, x, y, fill, edge) {
+    if (M.neu) { ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(x, y, M.r + 2.25 * M.k, 0, 7); ctx.fill(); ctx.restore(); }   // a breath of ground round it, as the board draws it
+    ctx.beginPath(); ctx.arc(x, y, M.r, 0, 7); ctx.fillStyle = fill; ctx.fill();
+    if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = 1.5; ctx.stroke(); }
+    if (M.neu && (drag ? drag.i === i : hot === i)) { ctx.beginPath(); ctx.arc(x, y, M.r + 4 * M.k, 0, 7); ctx.strokeStyle = M.c.ring; ctx.lineWidth = 1.5 * M.k; ctx.stroke(); }
+    pts[i] = { x: x, y: y };
   }
+  function tag(ctx, M, x, y, words) {   // a point's two numbers beside it, for the mouse only (IE2 on a computer): a finger would cover them
+    const k = M.k, c = M.c; ctx.font = '600 ' + 12 * k + 'px ' + c.face;
+    const w = ctx.measureText(words).width + 14 * k, h = 22 * k, m = ctx.measureText('0'), up = (m.actualBoundingBoxAscent || 8 * k) - (m.actualBoundingBoxDescent || 0);
+    const l = clamp(x - w - 8 * k, 5 * k, M.W - w - 5 * k), t = y + 12 * k + h > M.H - 5 * k ? y - 12 * k - h : y + 12 * k;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(l, t, w, h, 6 * k); else ctx.rect(l, t, w, h);
+    ctx.fillStyle = c.tag; ctx.fill(); ctx.strokeStyle = c.tagLine; ctx.lineWidth = M.hair; ctx.stroke();
+    ctx.fillStyle = c.tagInk; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(words, l + 7 * k, t + (h + up) / 2);
+  }
+  function drawBez(ctx, M, b, v) {
+    const g = frame(ctx, M, v.lo, v.hi), gx = g.gx, gy = g.gy, c = M.c;
+    leg(ctx, gx(0), gy(0), gx(b[0]), gy(b[1]), c.stalk, M.stalk); leg(ctx, gx(1), gy(1), gx(b[2]), gy(b[3]), c.stalk, M.stalk);
+    ctx.strokeStyle = c.curve; ctx.lineWidth = M.line; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(gx(0), gy(0)); ctx.bezierCurveTo(gx(b[0]), gy(b[1]), gx(b[2]), gy(b[3]), gx(1), gy(1)); ctx.stroke();   // the curve itself, not 64 pieces of it
+    ends(ctx, M, g, c.end);
+    knob(ctx, M, 0, gx(b[0]), gy(b[1]), c.knob); knob(ctx, M, 1, gx(b[2]), gy(b[3]), c.knob);
+    const i = drag ? (drag.mouse ? drag.i : -1) : hot;
+    if (M.neu && i >= 0) tag(ctx, M, pts[i].x, pts[i].y, b[i * 2].toFixed(2) + ', ' + b[i * 2 + 1].toFixed(2));
+  }
+  function drawHold(ctx, M) {
+    const g = frame(ctx, M, 0, 1), gx = g.gx, gy = g.gy;
+    ctx.strokeStyle = M.c.hold; ctx.lineWidth = M.line; ctx.lineJoin = 'round'; ctx.beginPath(); ctx.moveTo(gx(0), gy(0)); ctx.lineTo(gx(1), gy(0)); ctx.lineTo(gx(1), gy(1)); ctx.stroke();
+    ends(ctx, M, g, M.neu ? M.c.end : M.c.knob);
+  }
+  /* The heights that hold a curve that is worked out and not drawn by hand: 0 to 1, or as far as it and its points go. */
+  function fitOf(fn, ys) {
+    let lo = 0, hi = 1; const take = y => { if (Number.isFinite(y)) { if (y < lo) lo = y; if (y > hi) hi = y; } };
+    for (let i = 0; i <= 160; i++) take(fn(i / 160));
+    (ys || []).forEach(take);
+    if (lo >= -1e-6 && hi <= 1 + 1e-6) return { lo: 0, hi: 1 };
+    const pad = (hi - lo) * 0.08; return { lo: lo - pad, hi: hi + pad };
+  }
+  function drawNamed(ctx, M, fn) {   // a Bounce or an Elastic of an older project: a curve without points
+    const v = fitOf(fn), g = frame(ctx, M, v.lo, v.hi); trace(ctx, M, g, fn, 200, M.c.curve); ends(ctx, M, g, M.c.end);
+  }
+  /* A Bounce or a Steps preset. Its points stand where the preset says (js/eases.js `at`), so what he sees and what a drag reads can
+     never disagree. While he holds one, the heights stay as they were when he took it, only open further when the point needs it and do not close again under the finger;
+     when he lets go they settle on the new curve in a short glide. */
+  function drawEz(ctx, M, P, prm) {
+    const at = (P.points || []).map(pt => pt.at(prm)), fn = x => P.fn(x, prm), fit = fitOf(fn, at.map(a => a.y));
+    let v = fit;
+    if (drag && at[drag.i]) v = opened(at[drag.i].y, at[drag.i].y);
+    else if (glide) { const f = part(); v = { lo: mix(glide.from.lo, fit.lo, f), hi: mix(glide.from.hi, fit.hi, f) }; if (f >= 1) glide = null; }
+    const g = frame(ctx, M, v.lo, v.hi), gx = g.gx, gy = g.gy, c = M.c;
+    trace(ctx, M, g, fn, Math.max(160, Math.round(M.W / M.k * 1.5)), c.curve);
+    ends(ctx, M, g, c.end);
+    (P.points || []).forEach((pt, i) => {
+      const a = at[i], px = gx(clamp(a.x, 0, 1)), py = gy(a.y);
+      if (pt.rail === 'h') leg(ctx, gx(0), py, gx(1), py, c.rail, 1.2 * M.k, [4 * M.k, 4 * M.k]);
+      else if (pt.rail) leg(ctx, px, gy(Math.max(v.lo, 0)), px, gy(Math.min(v.hi, 1.3)), c.rail, 1.2 * M.k, [4 * M.k, 4 * M.k]);
+      else if (pt.stalk) leg(ctx, px, py, px, gy(P.fn(clamp(a.x, 0, 1), prm)), c.lead, 1.6 * M.k);   // a short leader back to the curve, so a point floating off it still reads as attached
+      knob(ctx, M, i, px, py, drag && drag.i === i ? c.ezHeld : c.ez, c.ezEdge);
+    });
+    shown = { bez: null, lo: v.lo, hi: v.hi };
+  }
+  function opened(lo, hi) { const w = drag.view; return (drag.view = { lo: Math.min(w.lo, lo), hi: Math.max(w.hi, hi) }); }   // the heights under a held point: wider, never narrower
+  const mix = (a, b, f) => a + (b - a) * f;
+  function part() { const t = clamp((performance.now() - glide.t0) / 170, 0, 1); return 1 - Math.pow(1 - t, 3); }
+  /* One curve turns into the next in a sixth of a second instead of jumping: a named curve picked, a graph pasted, Overshoot on or off. */
+  function glideFrom(was) {
+    glide = null; if (!was || !canvas || !canvas.isConnected || !look() || calm() || typeof requestAnimationFrame !== 'function') return;
+    glide = { t0: performance.now(), from: was }; const step = () => { if (!glide) return; draw(); if (glide) requestAnimationFrame(step); }; requestAnimationFrame(step);
+  }
+  function draw() {
+    if (!canvas || !cur.kfs.length) return;
+    const M = sizes(), ctx = canvas.getContext('2d'), P = curPresetDef(), prm = curParams();
+    if (P && prm) { drawEz(ctx, M, P, prm); return; }
+    if (curIsHold()) { glide = null; shown = null; drawHold(ctx, M); return; }
+    if (curIsCurve()) { glide = null; shown = null; drawNamed(ctx, M, FM.EASES[cur.kfs[0].e]); return; }
+    let b = bezOf(cur.kfs[0]), v = bezView(b);
+    if (drag) v = opened(v.lo, v.hi);
+    else if (glide) {
+      const f = part(), w = glide.from; v = { lo: mix(w.lo, v.lo, f), hi: mix(w.hi, v.hi, f) };
+      if (w.bez) b = b.map((n, i) => mix(w.bez[i], n, f));
+      if (f >= 1) glide = null;
+    }
+    drawBez(ctx, M, b, v); shown = { bez: b, lo: v.lo, hi: v.hi };
+  }
+  let queued = 0;
+  function queueDraw() { if (!queued) queued = requestAnimationFrame(() => { queued = 0; draw(); }); }   // one picture a frame, however many times a finger reports
+
+  /* ═══ OVERSHOOT (#1404) ════════════════════════════════════════════════════════════════════════════
+     Ezra: *"there's no way for you to enable overshoot where you can make the graph go over so that when it gets to the end it
+     bounces back … It should be something you can easily enable or disable and the layout should enable you to easily be able to
+     drag the points to where you need them to be"*. Off: a point stops at the two lines. On: there is room above and under them, the
+     same room for every curve, and both points go anywhere in it. It lights by itself for a curve that already goes over. Switched
+     off it takes such a curve back between the lines, in one undo step, and switched on again it gives it back. */
+  const OVER = { lo: -0.6, hi: 1.6, min: -1.5, max: 2.5 };
+  let overOn = false, overAt = '', overMem = null;
+  function overKept() { try { return localStorage.getItem('fm.easeOver') === '1'; } catch (e) { return false; } }
+  function goesOver(kf) { if (!kf || kf.ez || kf.e === 'hold' || (!kf.bez && CURVE_EASES.indexOf(kf.e) >= 0)) return false; const b = bezOf(kf); return b[1] < -1e-6 || b[1] > 1 + 1e-6 || b[3] < -1e-6 || b[3] > 1 + 1e-6; }
+  function canOver() { return !!cur.kfs.length && !curPresetDef() && !curIsHold() && !curIsCurve(); }
+  function bezView(b) { return overOn ? { lo: Math.min(OVER.lo, b[1], b[3]), hi: Math.max(OVER.hi, b[1], b[3]) } : { lo: 0, hi: 1 }; }
+  function setOver(on) {
+    if (noKeys() || !canOver()) return;
+    done(); const was = shown; let changed = false;
+    if (!on) {
+      overMem = cur.kfs.filter(goesOver).map(kf => ({ kf: kf, e: kf.e, bez: kf.bez ? kf.bez.slice() : null, now: null }));
+      overMem.forEach(m => { const b = bezOf(m.kf); b[1] = clamp(b[1], 0, 1); b[3] = clamp(b[3], 0, 1); m.kf.bez = b; m.kf.e = 'custom'; m.now = b.join(); changed = true; });
+    } else if (overMem && overMem.length && overMem.every(m => cur.kfs.indexOf(m.kf) >= 0 && m.kf.e === 'custom' && m.kf.bez && m.kf.bez.join() === m.now && !m.kf.ez)) {
+      overMem.forEach(m => { m.kf.e = m.e; if (m.bez) m.kf.bez = m.bez; else delete m.kf.bez; changed = true; }); overMem = null;
+    }
+    overOn = on; try { localStorage.setItem('fm.easeOver', on ? '1' : '0'); } catch (e) {}
+    if (changed) FM.requestRender();
+    redraw(); glideFrom(was);
+    if (changed && FM.history) FM.history.commit();
+  }
+
   // Mini preview for a PARAMETERISED preset's button — the same fn the graph uses, at its defaults,
   // so a preset's icon is always a true miniature of what picking it will give you.
+  function glyphBox(cv, ink) {   // the canvas made ready: how much bigger than 30 x 22 it is, and where 0 and 1 stand
+    const neu = look(), s = neu ? Math.min(4, Math.max(2, Math.ceil(window.devicePixelRatio || 1))) : 1, ctx = cv.getContext('2d');
+    if (cv.width !== 30 * s) { cv.width = 30 * s; cv.height = 22 * s; }
+    const W = cv.width, H = cv.height, p = 4 * s, gx = x => p + x * (W - 2 * p), gy = y => (H - p) - y * (H - 2 * p);
+    ctx.clearRect(0, 0, W, H); ctx.strokeStyle = ink || __glC('#c2cee0'); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (neu) { ctx.save(); ctx.globalAlpha = .28; ctx.lineWidth = s; [0, 1].forEach(v => { ctx.beginPath(); ctx.moveTo(gx(0) - s, gy(v)); ctx.lineTo(gx(1) + s, gy(v)); ctx.stroke(); }); ctx.restore(); }
+    ctx.lineWidth = 2 * s; return { ctx: ctx, gx: gx, gy: gy };
+  }
   function drawEzGlyph(cv, P, ink) {   // `ink`: a colour to draw in instead of the glyph's own (#1255 IE2, the kinds of curve)
-    const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, pd = 4;
-    ctx.clearRect(0, 0, W, H);
-    const gx = x => pd + x * (W - 2 * pd), gy = y => (H - pd) - y * (H - 2 * pd);
-    ctx.strokeStyle = ink || __glC('#c2cee0'); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-    ctx.beginPath();
-    for (let i = 0; i <= 48; i++) {
-      const x = i / 48, y = Math.max(-0.25, Math.min(1.25, P.fn(x, P.defaults)));
-      const px = gx(x), py = gy(y);
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
+    const g = glyphBox(cv, ink), ctx = g.ctx; ctx.beginPath();
+    for (let i = 0; i <= 60; i++) { const x = i / 60, y = clamp(P.fn(x, P.defaults), -0.25, 1.25), px = g.gx(x), py = g.gy(y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
     ctx.stroke();
   }
 
   // Mini preview for a preset glyph button.
   function drawGlyph(cv, key, ink) {   // `ink`: as drawEzGlyph's
-    const ctx = cv.getContext('2d'), W = cv.width, H = cv.height, p = 4;
-    ctx.clearRect(0, 0, W, H);
-    const gx = x => p + x * (W - 2 * p), gy = y => (H - p) - y * (H - 2 * p);
-    ctx.strokeStyle = ink || __glC('#c2cee0'); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.beginPath();
+    const g = glyphBox(cv, ink), ctx = g.ctx, gx = g.gx, gy = g.gy; ctx.beginPath();
     if (key === 'hold') { ctx.moveTo(gx(0), gy(0)); ctx.lineTo(gx(1), gy(0)); ctx.lineTo(gx(1), gy(1)); }
-    else if (CURVE_EASES.indexOf(key) >= 0 && FM.EASES && FM.EASES[key]) { const fn = FM.EASES[key]; for (let i = 0; i <= 32; i++) { const x = i / 32, y = Math.max(-0.2, Math.min(1.2, fn(x))); const px = gx(x), py = gy(y); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } }
-    else { const b = FM.EASE_PRESETS[key]; for (let i = 0; i <= 24; i++) { const x = i / 24, y = FM.bezierAt(b[0], b[1], b[2], b[3], x); const px = gx(x), py = gy(Math.max(-0.2, Math.min(1.2, y))); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); } }
+    else {
+      const b = FM.EASE_PRESETS[key], fn = CURVE_EASES.indexOf(key) >= 0 && FM.EASES && FM.EASES[key] ? FM.EASES[key] : x => FM.bezierAt(b[0], b[1], b[2], b[3], x);
+      for (let i = 0; i <= 40; i++) { const x = i / 40, px = gx(x), py = gy(clamp(fn(x), -0.2, 1.2)); if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py); }
+    }
     ctx.stroke();
   }
 
@@ -203,9 +316,6 @@ window.FM = window.FM || {};
    * family, which keeps its two draggable handles exactly as before. The editor knows nothing about
    * any individual preset: it asks the preset where its points SIT and hands a drag straight back to
    * it (see js/eases.js), so adding a preset never touches this file. */
-  let ezPts = [];        // control points in screen px, rebuilt every draw, used for hit-testing
-  let ezDrag = -1;       // index into ezPts while one is held
-
   function curEz() { return cur.kfs.length ? cur.kfs[0].ez : null; }
   function curFamKey() {
     const z = curEz();
@@ -220,8 +330,9 @@ window.FM = window.FM || {};
   function curParams() { const z = curEz(), P = curPresetDef(); return P ? Object.assign({}, P.defaults, z.p || {}) : null; }
 
   function applyEzPreset(famKey, presetKey) {
-    if (!cur.kfs.length) return;   // #1385 E1: no keyframes, no curve to change, so no write and no undo step
+    if (noKeys()) return;   // #1385 E1: no keyframes, no curve to change, so no write and no undo step
     const P = FM.easePreset(famKey, presetKey); if (!P) return;
+    done(); overMem = null;
     cur.kfs.forEach(kf => {
       kf.ez = { fam: famKey, preset: presetKey, p: Object.assign({}, P.defaults) };
       delete kf.bez;
@@ -230,70 +341,16 @@ window.FM = window.FM || {};
       // losing its easing on a round trip.
       kf.e = 'easeInOut';
     });
-    FM.requestRender(); redraw(); if (FM.history) FM.history.commit();
+    glide = null; FM.requestRender(); redraw(); if (FM.history) FM.history.commit();
   }
   function applyFamily(famKey) {
-    if (!cur.kfs.length) return;   // #1385 E1
+    if (noKeys()) return;   // #1385 E1
     const F = FM.easeFamily(famKey); if (!F) return;
+    done();
     if (F.bez) { cur.kfs.forEach(kf => { delete kf.ez; }); applyPreset('easeInOut'); return; }
     applyEzPreset(famKey, F.presets[0].key);
   }
-  function setEzParams(np) {
-    cur.kfs.forEach(kf => { if (kf.ez) kf.ez.p = Object.assign({}, np); });
-    FM.requestRender(); redraw();
-  }
-
-  // Draw a parameterised curve and its grab points. Rails and stalks are drawn first so the circles
-  // sit on top of them, and every point's position comes from the preset's own `at`, so what you see
-  // and what a drag reads can never disagree.
-  function drawEzCurve(ctx, W, H, P, prm) {
-    // AUTO-FIT the vertical range to the curve AND its handles. These families overshoot hard on
-    // purpose — a bounce at its defaults peaks near 1.9, elastic near 3.7 — so a graph pinned to 0..1
-    // draws a line that leaves the top of the box and takes its grab points with it, which is exactly
-    // what the first build of this did. The 0..1 band still gets its gridlines, so you can see how far
-    // past the keyframes the curve is actually going.
-    let lo = 0, hi = 1;
-    for (let i = 0; i <= 160; i++) { const y = P.fn(i / 160, prm); if (Number.isFinite(y)) { if (y < lo) lo = y; if (y > hi) hi = y; } }
-    (P.points || []).forEach(pt => { const a = pt.at(prm); if (Number.isFinite(a.y)) { if (a.y < lo) lo = a.y; if (a.y > hi) hi = a.y; } });
-    const pad = (hi - lo) * 0.08 || 0.08;
-    lo -= pad; hi += pad;
-    if (frozen) { lo = frozen.lo; hi = frozen.hi; }   // #1385 G1: held still while one of its points is dragged
-    const g = grid(ctx, W, H, lo, hi), gx = g.gx, gy = g.gy;
-    ctx.strokeStyle = __glC('#29d9bb'); ctx.lineWidth = 3; ctx.lineJoin = 'round'; ctx.beginPath();
-    for (let i = 0; i <= 160; i++) {
-      const x = i / 160, y = P.fn(x, prm);
-      const px = gx(x), py = gy(y);
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-    }
-    ctx.stroke();
-    ctx.fillStyle = __glC('#29d9bb');
-    [[0, 0], [1, 1]].forEach(q => { ctx.beginPath(); ctx.arc(gx(q[0]), gy(q[1]), 4, 0, 7); ctx.fill(); });
-
-    ezPts = [];
-    (P.points || []).forEach((pt, i) => {
-      const at = pt.at(prm);
-      const px = gx(Math.max(0, Math.min(1, at.x))), py = gy(at.y);
-      ctx.save();
-      if (pt.rail) {
-        ctx.setLineDash([4, 4]); ctx.strokeStyle = __glC('rgba(255,205,84,.55)'); ctx.lineWidth = 1.2;
-        ctx.beginPath();
-        if (pt.rail === 'h') { ctx.moveTo(gx(0), py); ctx.lineTo(gx(1), py); }
-        else { ctx.moveTo(px, gy(0)); ctx.lineTo(px, gy(1.3)); }
-        ctx.stroke();
-      } else if (pt.stalk) {
-        // a short leader back to the curve, so a point floating off it still reads as attached
-        const onY = gy(P.fn(Math.max(0, Math.min(1, at.x)), prm));
-        ctx.strokeStyle = __glC('rgba(255,205,84,.75)'); ctx.lineWidth = 1.6;
-        ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(px, onY); ctx.stroke();
-      }
-      ctx.restore();
-      ctx.beginPath(); ctx.arc(px, py, 9, 0, 7);
-      ctx.fillStyle = (ezDrag === i) ? __glC('#fff') : __glC('#ffcd54');
-      ctx.fill();
-      ctx.strokeStyle = __glC('rgba(10,14,20,.8)'); ctx.lineWidth = 1.5; ctx.stroke();
-      ezPts.push({ px: px, py: py });
-    });
-  }
+  function setEzParams(np) { cur.kfs.forEach(kf => { if (kf.ez) kf.ez.p = Object.assign({}, np); }); }
 
   // Fill the inner rail with the ACTIVE family's presets. Rebuilt rather than shown/hidden, because
   // the two families hold different numbers of presets and a stale button would still be clickable.
@@ -306,7 +363,7 @@ window.FM = window.FM || {};
     if (!F || F.bez) {
       PRESETS.forEach(pr => {
         const b = document.createElement('button'); b.className = 'es-preset'; b._key = pr.key; b.title = pr.label;
-        const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; b.appendChild(cv); drawGlyph(cv, pr.key);
+        const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; b.appendChild(cv); drawGlyph(cv, pr.key); b._glyph = ink => drawGlyph(cv, pr.key, ink);
         b.addEventListener('click', () => applyPreset(pr.key));
         presetWrap.appendChild(b);
       });
@@ -314,7 +371,7 @@ window.FM = window.FM || {};
     }
     F.presets.forEach(P => {
       const b = document.createElement('button'); b.className = 'es-preset'; b._key = P.key; b.title = P.label;
-      const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; b.appendChild(cv); drawEzGlyph(cv, P);
+      const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; b.appendChild(cv); drawEzGlyph(cv, P); b._glyph = ink => drawEzGlyph(cv, P, ink);
       b.addEventListener('click', () => applyEzPreset(famKey, P.key));
       presetWrap.appendChild(b);
     });
@@ -323,7 +380,7 @@ window.FM = window.FM || {};
     // and it is the reason the Steps rail is where curFamKey() sends a held keyframe.
     if (famKey === 'steps') {
       const b = document.createElement('button'); b.className = 'es-preset'; b._key = 'hold'; b.title = LEGACY_LABELS.hold;
-      const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; b.appendChild(cv); drawGlyph(cv, 'hold');
+      const cv = document.createElement('canvas'); cv.width = 30; cv.height = 22; b.appendChild(cv); drawGlyph(cv, 'hold'); b._glyph = ink => drawGlyph(cv, 'hold', ink);
       b.addEventListener('click', () => applyPreset('hold'));
       presetWrap.appendChild(b);
     }
@@ -388,7 +445,7 @@ window.FM = window.FM || {};
   /* `ez` goes, as applyPreset, applyEzPreset and graphClip.applyTo already clear the other mode (#1208): in Move mode X and
      Y keyed at different times share the graph, the canvas draws only kfs[0], and a Bounce left on the other channel's key kept
      bouncing — evalProp reads `ez` first — while the graph showed his Cubic Bezier. */
-  function applyBez(bez) { cur.kfs.forEach(kf => { kf.bez = bez.slice(); kf.e = 'custom'; delete kf.ez; }); FM.requestRender(); redraw(); }
+  function applyBez(bez) { cur.kfs.forEach(kf => { kf.bez = bez.slice(); kf.e = 'custom'; delete kf.ez; }); }
   function applyPreset(key) {
     // Store only the named easing (delete any custom bez). evalProp + bezOf both resolve a named
     // ease from kf.e, and every "is a preset active?" read site checks for the ABSENCE of kf.bez —
@@ -396,9 +453,10 @@ window.FM = window.FM || {};
     // `ez` goes too: picking Hold off the Steps rail while a Steps preset is live has to actually
     // land on Hold, and curPresetDef() reads `ez` first — leaving it behind meant the click drew
     // the old parameterised curve back over the step.
-    if (!cur.kfs.length) return;   // #1385 E1
+    if (noKeys()) return;   // #1385 E1
+    done(); overMem = null; const was = shown;
     cur.kfs.forEach(kf => { kf.e = key; delete kf.bez; delete kf.ez; });
-    FM.requestRender(); redraw(); if (FM.history) FM.history.commit();
+    FM.requestRender(); redraw(); glideFrom(was); if (FM.history) FM.history.commit();
   }
   function curIsHold() { return cur.kfs.length && cur.kfs[0].e === 'hold'; }
   function curIsCurve() { return cur.kfs.length && !cur.kfs[0].bez && CURVE_EASES.indexOf(cur.kfs[0].e) >= 0; }
@@ -415,7 +473,7 @@ window.FM = window.FM || {};
       if (!_inkWait) _inkWait = requestAnimationFrame(() => { _inkWait = 0; if (famWrap && famWrap.isConnected) inkFams(); });
       return;
     }
-    [].forEach.call(famWrap.children, b => {
+    [].concat([].slice.call(famWrap.children), presetWrap ? [].slice.call(presetWrap.children) : []).forEach(b => {
       if (!b._glyph) return;
       const ink = getComputedStyle(b.querySelector('.es-fam-lbl') || b).color;
       if (ink && ink !== b._ink) { b._ink = ink; b._glyph(ink); }
@@ -423,70 +481,152 @@ window.FM = window.FM || {};
   }
 
   /* #1385 E1: with no keyframes the kinds of curve and the presets have nothing to change, so they read dimmed and say so
-     (they already did nothing; the presets alone were faded) */
+     (they already did nothing; the presets alone were faded).
+     #1389 (11): and Loop. The words over the graph's empty place say what is missing and where the ◆ is (on the page behind this one), and a press of anything dimmed says it once more. */
   function dimRails(off) {
-    if (famWrap) famWrap.style.opacity = off ? '.4' : '';
-    [famWrap, presetWrap].forEach(w => {
-      if (w) [].forEach.call(w.children, b => { b.classList.toggle('dim', off); if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); });
-    });
+    dimOne(overBtn, off); if (overBtn) overBtn.style.opacity = off && overBtn.parentNode === famWrap ? '1' : '';   // that row is faded whole
+    [famWrap, loopBtn, copyBtn, pasteBtn].forEach(b => { if (b) b.style.opacity = off ? '.4' : ''; });
+    [famWrap, presetWrap].forEach(w => { if (w) [].forEach.call(w.children, b => dimOne(b, off)); });
+    [loopBtn, copyBtn, pasteBtn].forEach(b => dimOne(b, off));   // Copy and Paste say it in their own words
   }
-  function redraw() {
+  function dimOne(b, off) { if (!b) return; b.classList.toggle('dim', off); if (off) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled'); }
+  function howTo() {
+    const one = !!cur.get && (cur._propKeys || []).some(k => FM.isAnimated(cur.get(k)));
+    return one ? 'One keyframe so far. Go back, tap ◆ at another moment, then shape the change between the two here.' : 'No keyframes yet. Go back, tap ◆ at two moments, then shape the change between them here.';
+  }
+  function noKeys() {   // true: nothing to change, and he has been told
+    if (cur.kfs.length) return false;
+    if (FM.toast) FM.toast(howTo());
+    return true;
+  }
+  /* …and the Full editor says only what is missing (Ezra, 23 Dec: no explanations); the Simple editor keeps its sentence until a release of its own. */
+  const howToSentence = howTo;
+  howTo = () => { const s = howToSentence(); return !FM.fullEditor() ? s : /^One/.test(s) ? 'Needs a second keyframe' : 'Needs two keyframes'; };
+  /* THE NAMED CURVE THIS KEYFRAME IS, WHOEVER WROTE IT (#1404): the timeline's own menu writes a curve's numbers beside its name, and the
+     list here lit nothing for it, so one curve had two names in two places. */
+  function namedKey(kf) {
+    if (!kf || kf.ez) return null;
+    if (!kf.bez) return kf.e || 'linear';
+    const p = PRESETS.filter(q => FM.EASE_PRESETS[q.key].every((v, i) => Math.abs(v - kf.bez[i]) < 0.005))[0]; return p ? p.key : null;
+  }
+  const LOOPS = { none: 'Loop: off', cycle: 'Loop: cycle', pingpong: 'Loop: ping-pong' };   // the timeline menu's own words
+  function drawn(inner) { return '<svg class="es-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>'; }
+  function loopFace(m) { return m === 'pingpong' ? (look() ? drawn('<path d="M4.5 9h15M16 5.5L19.5 9M19.5 15h-15M8 18.500L4.5 15"/>') : '&#8644;') : (look() && FM.REPEAT_ICO ? drawn(FM.REPEAT_ICO) : '&#8635;'); }
+  function redraw() { sync(); if (canvas && !cur.kfs.length) { if (overBtn) { overBtn.classList.remove('on'); overBtn.setAttribute('aria-checked', 'false'); } overRoom(false); } draw(); }
+  let said = '';   // what sync() last wrote, so a drag and a playing clip do not write it again
+  const markOf = () => cur.kfs.map(kf => [kf.e, kf.bez ? kf.bez.join() : '', kf.ez ? JSON.stringify(kf.ez) : ''].join('|')).join('/') + '#' + (cur.get && cur.keys.length ? (cur.get(cur.keys[0]) || {}).loopMode || 'none' : '');
+  function sync() {
     if (!canvas) return;
-    if (!cur.kfs.length) { hint.style.display = ''; canvas.style.display = 'none'; presetWrap.style.opacity = '.4'; dimRails(true); if (carLabel) carLabel.textContent = ''; return; }
+    readInk(); said = markOf();
+    if (!cur.kfs.length) { hint.textContent = howTo(); hint.style.display = ''; canvas.style.display = 'none'; presetWrap.style.opacity = '.4'; dimRails(true); if (carLabel) carLabel.textContent = ''; return; }
     hint.style.display = 'none'; canvas.style.display = ''; presetWrap.style.opacity = '1'; dimRails(false);
-    const Pdef = curPresetDef(), prm = curParams();
-    if (Pdef && prm) drawEzCurve(canvas.getContext('2d'), canvas.width, canvas.height, Pdef, prm);
-    else if (curIsHold()) { ezPts = []; drawHold(canvas.getContext('2d'), canvas.width, canvas.height); }
-    else if (curIsCurve()) { ezPts = []; drawEaseCurve(canvas.getContext('2d'), canvas.width, canvas.height, FM.EASES[cur.kfs[0].e]); }
-    else { ezPts = []; drawBez(canvas.getContext('2d'), canvas.width, canvas.height, bezOf(cur.kfs[0])); }
+    if (cur.kfs.some(goesOver)) overOn = true;   // Overshoot and Anticipate need the room, so the switch lights with them; X and Y can share a graph and only one of them go over
+    const Pdef = curPresetDef();
 
     // the two rails: which FAMILY is on, and which of its presets
     const famKey = curFamKey();
-    if (famWrap) [].forEach.call(famWrap.children, b => b.classList.toggle('on', b._key === famKey));
-    inkFams();
+    if (famWrap) [].forEach.call(famWrap.children, b => { if (b._key) b.classList.toggle('on', b._key === famKey); });
     buildPresetRail(famKey);
-    const activeKey = Pdef ? Pdef.key : (curIsHold() ? 'hold' : (cur.kfs[0].bez ? null : cur.kfs[0].e));
+    const activeKey = Pdef ? Pdef.key : (curIsHold() ? 'hold' : namedKey(cur.kfs[0]));
     [].forEach.call(presetWrap.children, b => b.classList.toggle('on', b._key === activeKey));
+    inkFams();
     // LEGACY_LABELS before PRESETS: hold/bounce/elastic are no longer on the bezier rail, so without
-    // it a keyframe carrying one of those strings read "Cubic Bezier Easing" — a plain lie about a
-    // curve the editor was drawing correctly right beside the label.
-    if (carLabel) carLabel.textContent = Pdef ? Pdef.label
-      : (cur.kfs[0].bez ? 'Cubic Bezier Easing'
-        : (LEGACY_LABELS[cur.kfs[0].e] || (PRESETS.find(p => p.key === cur.kfs[0].e) || {}).label || 'Cubic Bezier Easing'));
+    // it a keyframe carrying one of those strings read as a curve drawn by hand.
+    if (carLabel) carLabel.textContent = Pdef ? Pdef.label : LEGACY_LABELS[activeKey] || (PRESETS.find(p => p.key === activeKey) || {}).label || 'Custom';
     /* #1255 S70 (the logger's check of aae1bdbe, fold-in 10): the curve's name rides on the graph too (data-name), where IE-REC desk
        draws it, inside the graph's top-left; only the look's inspector card shows it there (tools/look/layout/inspector.css) */
     if (carLabel && canvas && canvas.parentNode && canvas.parentNode.dataset) canvas.parentNode.dataset.name = carLabel.textContent;
-    if (loopBtn) { const fp = cur.get && cur.keys.length ? cur.get(cur.keys[0]) : null; const lm = fp && fp.loopMode; loopBtn.classList.toggle('on', !!lm && lm !== 'none'); loopBtn.title = 'Loop: ' + (lm || 'none'); }
+    if (loopBtn) {
+      const fp = cur.get && cur.keys.length ? cur.get(cur.keys[0]) : null, lm = (fp && fp.loopMode) || 'none', t = LOOPS[lm] || LOOPS.none;
+      loopBtn.classList.toggle('on', lm !== 'none'); loopBtn.title = t; loopBtn.setAttribute('aria-label', t);
+      if (loopBtn._face !== lm) { loopBtn._face = lm; loopBtn.innerHTML = loopFace(lm); }   // there and back has a picture of its own: it looked like Loop pressed twice
+    }
+    if (overBtn) { const can = canOver(); dimOne(overBtn, !can); overBtn.classList.toggle('on', can && overOn); overBtn.setAttribute('aria-checked', can && overOn ? 'true' : 'false'); }
+    overRoom(canOver() && overOn);
+  }
+  function overRoom(on) {   // the graph stands taller while there is room past its lines (the look's css); a phone's sheet is then laid again
+    if (!wrapEl || wrapEl.classList.contains('es-over-on') === on) return;
+    wrapEl.classList.toggle('es-over-on', on);
+    if (wrapEl.isConnected && FM._hugSeam && FM._hugSeam.redock) FM._hugSeam.redock();
   }
 
-  /* #1385 G1: y is read back through the height the graph DREW (view, held still during a drag), not through 0..1: on a fitted
-     graph a drag did not follow the finger, and the first drag on Overshoot's handle snapped it to 1.4. It is clamped to the
-     canvas's own edges, so a dragged handle never leaves the picture; the view refits to it when the finger lifts. */
-  function toGraph(e) {
-    const r = canvas.getBoundingClientRect(), W = canvas.width, H = canvas.height;
-    const px = (e.clientX - r.left) * (W / r.width), py = (e.clientY - r.top) * (H / r.height);
-    const span = view.hi - view.lo, edge = PAD / (H - 2 * PAD) * span;
-    const y = view.lo + ((H - PAD) - py) / (H - 2 * PAD) * span;
-    return { x: Math.max(0, Math.min(1, (px - PAD) / (W - 2 * PAD))), y: Math.max(view.lo - edge, Math.min(view.hi + edge, y)) };
+  /* ═══ A POINT IS HELD (#1404) ═════════════════════════════════════════════════════════════════════════
+     A press takes the nearest point, from anywhere on the graph, and moves NOTHING; the point then goes as far as the finger goes, and
+     from where it stood. (It jumped under the finger, which hid it; a press that shook by a pixel changed the curve.) One finger holds
+     one point: a second one neither moves it nor lets it go. While it is held the clip may play on without another pair of keyframes
+     coming under the finger. The two lines catch it softly, unless the magnet is off (#620).
+     A HOLD ENDS IN ONE OF TWO WAYS. He lets go, or presses something else on the page (done): what he drew stays, one step to undo.
+     Or it is taken from him (cancelDrag): a call, an undo, the page left, a layer locked or deleted under it. Then the curve is put back
+     as it was and there is no step: a curve half drawn is nobody's. (It stayed as it was at that moment, and after an undo the finger
+     that was still down went on writing into the curve that had just come back.) */
+  function perPx() { const w = canvas.clientWidth, h = canvas.clientHeight; return { x: w > 0 ? canvas.width / w : 1, y: h > 0 ? canvas.height / h : 1 }; }   // the canvas's pixels to one of the page's
+  function nearest(e, reach) {
+    const r = canvas.getBoundingClientRect(), s = perPx(), mx = (e.clientX - r.left - (canvas.clientLeft || 0)) * s.x, my = (e.clientY - r.top - (canvas.clientTop || 0)) * s.y;
+    let best = -1, bd = reach * Math.max(s.x, s.y);
+    pts.forEach((q, i) => { const d = Math.hypot(q.x - mx, q.y - my); if (d <= bd) { bd = d; best = i; } });
+    return best;
   }
-  window.addEventListener('pointermove', e => {
-    if (ezDrag >= 0) {
-      const P = curPresetDef(), prm = curParams();
-      if (!P || !prm) { ezDrag = -1; return; }
-      const g = toGraph(e);
-      const np = P.points[ezDrag].drag(prm, g.x, g.y);
-      setEzParams(Object.assign({}, prm, np));
-      return;
+  function take(e) {
+    if (!cur.kfs.length || e.button > 0) return;
+    if (drag && drag.cv === canvas && (!e.isPrimary || (e.pointerId !== drag.id && gripped()))) { e.preventDefault(); return; }   // a second finger, or a finger while the mouse holds it
+    if (drag) letGo();   // the first finger of a new touch: the old one ended without a word
+    glide = null; draw();
+    const i = nearest(e, 1e6); if (i < 0) return;   // Hold, and a Bounce of an older project, have no points
+    e.preventDefault();
+    const M = sizes(), s = perPx(), P = curPresetDef(), b = P ? null : bezOf(cur.kfs[0]), a = P ? P.points[i].at(curParams()) : null;
+    drag = { id: e.pointerId, i: i, mouse: e.pointerType === 'mouse', x0: e.clientX, y0: e.clientY, at: P ? { x: a.x, y: a.y } : { x: b[i * 2], y: b[i * 2 + 1] }, view: { lo: view.lo, hi: view.hi },
+      sx: s.x / (M.W - 2 * M.pad), sy: (view.hi - view.lo) * s.y / (M.H - 2 * M.pad), on: false, cv: canvas,
+      kept: cur.kfs.map(kf => ({ kf: kf, e: kf.e, bez: kf.bez ? kf.bez.slice() : null, ez: kf.ez ? JSON.parse(JSON.stringify(kf.ez)) : null })) };
+    try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
+    canvas.style.cursor = 'grabbing'; draw();
+  }
+  function gripped() { try { return canvas.hasPointerCapture(drag.id); } catch (er) { return false; } }
+  function live(kf) { return (cur._propKeys || []).some(k => { let p = null; try { p = cur.get(k); } catch (er) {} return !!(p && p.kf && p.kf.indexOf(kf) >= 0); }); }   // still one of the layer's own: an undo or a friend's edit puts others in their place, or takes the whole setting away
+  function holds() { return drag.cv === canvas && canvas.isConnected && drag.kept.every(m => cur.kfs.indexOf(m.kf) >= 0 && live(m.kf)); }
+  function done() { if (drag) letGo(); }
+  function cancelDrag() {
+    if (!drag) return;
+    const was = drag; drag = null; caught = null; hot = -1; glide = null; if (canvas) canvas.style.cursor = '';
+    if (was.on) {
+      was.kept.forEach(m => { const kf = m.kf; if (m.e === undefined) delete kf.e; else kf.e = m.e; if (m.bez) kf.bez = m.bez; else delete kf.bez; if (m.ez) kf.ez = m.ez; else delete kf.ez; });
+      FM.requestRender();
     }
-    if (dragHandle === null || !cur.kfs.length || !canvas) return;
-    const g = toGraph(e); const bez = bezOf(cur.kfs[0]); bez[dragHandle * 2] = g.x; bez[dragHandle * 2 + 1] = g.y; applyBez(bez);
-  });
-  function endDrag() {
-    if (ezDrag >= 0) { ezDrag = -1; frozen = null; redraw(); if (FM.history) FM.history.commit(); }
-    if (dragHandle !== null) { dragHandle = null; frozen = null; redraw(); if (FM.history) FM.history.commit(); }   // #1385 G1: refit to where the handle landed
+    if (was.late) pickNow();
+    if (canvas && canvas.isConnected) redraw();
   }
-  window.addEventListener('pointerup', endDrag);
-  window.addEventListener('pointercancel', endDrag);   // an OS-cancelled touch must not leave the NEXT touch silently rewriting the curve
+  function moveTo(e) {
+    if (!drag) { if (canvas && e.target === canvas && e.pointerType === 'mouse' && cur.kfs.length) { const i = nearest(e, 16); if (i !== hot) { hot = i; canvas.style.cursor = i < 0 ? '' : 'grab'; draw(); } } return; }
+    if (e.pointerId !== drag.id) return;
+    if (!holds()) { cancelDrag(); return; }
+    if (drag.mouse && e.buttons === 0) { letGo(); return; }   // let go where this page never heard of it: over another window, in another tab
+    let dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.on) {
+      const d = Math.hypot(dx, dy), slop = drag.mouse ? 1.5 : 4; if (d < slop) return;
+      drag.on = true; overMem = null; drag.x0 += dx / d * slop; drag.y0 += dy / d * slop; dx = e.clientX - drag.x0; dy = e.clientY - drag.y0;
+    }
+    const x = clamp(drag.at.x + dx * drag.sx, 0, 1); let y = drag.at.y - dy * drag.sy;
+    const P = curPresetDef(), prm = curParams();
+    if (P && prm) { if (!P.points[drag.i]) { cancelDrag(); return; } setEzParams(Object.assign({}, prm, P.points[drag.i].drag(prm, x, y))); }
+    else {
+      if (!cur.kfs.length) return;
+      y = overOn ? clamp(y, OVER.min, OVER.max) : clamp(y, 0, 1); caught = null;
+      if (overOn && (!FM._magnetOn || FM._magnetOn())) [0, 1].forEach(l => { if (Math.abs(y - l) < 5 * drag.sy) { y = l; caught = l; } });
+      const b = bezOf(cur.kfs[0]); b[drag.i * 2] = r3(x); b[drag.i * 2 + 1] = r3(y); applyBez(b);
+    }
+    FM.requestRender(); queueDraw();
+    const kf = cur.kfs[0]; if (drag.name !== (drag.name = String(namedKey(kf)))) sync();   // the list and the name beside the graph, only when they change
+  }
+  function letGo(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    if (!holds()) { cancelDrag(); return; }
+    const was = drag; drag = null; caught = null; if (!was.mouse) hot = -1; if (canvas) canvas.style.cursor = hot < 0 ? '' : 'grab';
+    if (was.on && FM.history) FM.history.commit();
+    const from = shown; if (was.late) pickNow();
+    redraw(); if (was.on && from && shown && (Math.abs(from.lo - shown.lo) > 1e-6 || Math.abs(from.hi - shown.hi) > 1e-6)) glideFrom(from);   // the heights settle on the new curve
+  }
+  window.addEventListener('pointermove', moveTo);
+  window.addEventListener('pointerup', letGo);
+  window.addEventListener('pointercancel', e => { if (drag && e.pointerId === drag.id) cancelDrag(); });   // an OS-cancelled touch must not leave the NEXT touch silently rewriting the curve
 
   /* ═══ THE TENTH TOOL §8.7 ASKS FOR (queue 921 S0, review fix) ═════════════════════════════════════
    * FM.cancelGesturesOn lets go of every tool that has a grip on one layer when somebody else takes it
@@ -495,43 +635,37 @@ window.FM = window.FM || {};
    * clears them, so a held easing handle kept writing kf.bez through the window pointermove above, and
    * the release ran history.commit() — which is a diff — for a layer he had just been denied or that
    * had just been deleted.
-   * stop() deliberately does NOT commit: the gesture is being taken away, not finished. */
+   * stop() deliberately does NOT commit: the gesture is being taken away, not finished, so the curve goes back (cancelDrag). */
   FM.graphEditor = {
-    isActive: function () { return dragHandle !== null || ezDrag >= 0; },
+    isActive: function () { return drag !== null; },
+    left: function () { if (drag && !(canvas && canvas.isConnected)) cancelDrag(); },   // the page is gone and no finger has moved since: what is half drawn must not ride along in the next step
     layerId: function () { return (cur && cur.layer && cur.layer.id) || null; },
-    stop: function () { dragHandle = null; ezDrag = -1; frozen = null; redraw(); },
+    stop: function () { if (drag) { cancelDrag(); return; } caught = null; hot = -1; glide = null; if (canvas) canvas.style.cursor = ''; redraw(); },
+    _state: function () { return { drag: drag && { i: drag.i, on: drag.on }, over: overOn, view: { lo: view.lo, hi: view.hi }, pts: pts.map(p => ({ x: p.x, y: p.y })), hot: hot, caught: caught, gliding: !!glide, pictures: pictures }; },   // for the suite
   };
 
+  let ro = null;
   // Build the editor as an INLINE element (no full-screen overlay) so it sits in the same Move &
   // Transform bottom-sheet, exactly like [the reference app]. The inspector renders this as a sub-view and
   // owns the "‹ Position / Scale" back button.
   function buildEditorDom() {
-    const wrap = document.createElement('div'); wrap.className = 'es-inline';
+    /* The page is drawn again while he holds a point (a picture that arrived, a clip that came to its end): the same keyframes go on under the same finger in the new graph; other ones (an undo, another
+       layer, another setting) end the hold */
+    if (drag) {
+      if (drag.kept.every(m => live(m.kf))) { const mine = drag.kept.map(m => m.kf); if (mine.length !== cur.kfs.length || mine.some((kf, i) => kf !== cur.kfs[i])) { cur.kfs = mine; drag.late = true; } }
+      else cancelDrag();
+    }
+    const wrap = wrapEl = document.createElement('div'); wrap.className = 'es-inline';
 
     const main = document.createElement('div'); main.className = 'es-main';
     const gwrap = document.createElement('div'); gwrap.className = 'es-graph';
-    canvas = document.createElement('canvas'); canvas.className = 'es-canvas'; canvas.width = 320; canvas.height = 320;
-    hint = document.createElement('div'); hint.className = 'es-hint'; hint.textContent = 'Animate this property (tap ◆), add a second keyframe, then shape its easing here.'; hint.style.display = 'none';
-    canvas.addEventListener('pointerdown', e => {
-      if (!cur.kfs.length) return;
-      // A parameterised preset owns the canvas: grab the nearest of ITS points, within a real finger
-      // radius. Falling through to the bezier branch here would rewrite kf.bez on a bounce keyframe
-      // and silently drop it back to the Bezier family mid-drag.
-      if (curPresetDef()) {
-        if (!ezPts.length) return;
-        const r = canvas.getBoundingClientRect(), sx = canvas.width / r.width, sy = canvas.height / r.height;
-        const mx = (e.clientX - r.left) * sx, my = (e.clientY - r.top) * sy;
-        let best = -1, bd = 34 * Math.max(sx, sy);
-        ezPts.forEach((q, i) => { const d = Math.hypot(q.px - mx, q.py - my); if (d < bd) { bd = d; best = i; } });
-        if (best >= 0) { frozen = { lo: view.lo, hi: view.hi }; ezDrag = best; redraw(); e.preventDefault(); }   // #1385 G1: the drawn height, held
-        return;
-      }
-      if (curIsHold() || curIsCurve()) return;
-      const g = toGraph(e); const bez = bezOf(cur.kfs[0]);
-      dragHandle = Math.hypot(g.x - bez[0], g.y - bez[1]) <= Math.hypot(g.x - bez[2], g.y - bez[3]) ? 0 : 1;
-      frozen = { lo: view.lo, hi: view.hi };   // #1385 G1
-      e.preventDefault();
-    });
+    canvas = document.createElement('canvas'); canvas.className = 'es-canvas'; canvas.width = 320; canvas.height = 320; if (drag) { drag.cv = canvas; canvas.style.cursor = 'grabbing'; }
+    hint = document.createElement('div'); hint.className = 'es-hint'; hint.style.display = 'none';
+    canvas.addEventListener('pointerdown', take);
+    canvas.addEventListener('pointerleave', () => { if (!drag && hot >= 0) { hot = -1; canvas.style.cursor = ''; draw(); } });
+    hot = -1; glide = null; shown = null;
+    if (ro) ro.disconnect(); ro = null;
+    if (look() && typeof ResizeObserver === 'function') { const cv = canvas; ro = new ResizeObserver(() => { if (cv === canvas && cv.isConnected) { readInk(); draw(); } }); ro.observe(cv); }   // laid out, turned, or taller for the overshoot: drawn again at its real size
     gwrap.append(canvas, hint);
 
     presetWrap = document.createElement('div'); presetWrap.className = 'es-presets';
@@ -550,9 +684,12 @@ window.FM = window.FM || {};
       b._glyph = ink => { if (F.bez) drawGlyph(cv, 'easeInOut', ink); else drawEzGlyph(cv, F.presets[0], ink); };
       b._glyph();
       b.appendChild(Object.assign(document.createElement('span'), { className: 'es-fam-lbl', textContent: F.label }));
-      b.addEventListener('click', () => { if (curFamKey() !== F.key) applyFamily(F.key); });
+      b.addEventListener('click', () => { if (!cur.kfs.length || curFamKey() !== F.key) applyFamily(F.key); });   // dimmed, each of them says how to make the first keyframe
       famWrap.appendChild(b);
     });
+    /* Overshoot: a name to press, lit while it is on. Under the look it stands beside the kinds of curve; with the look off it is their fourth button. */
+    overBtn = document.createElement('button'); overBtn.className = 'es-over'; overBtn.textContent = 'Overshoot'; overBtn.title = 'Overshoot'; overBtn.setAttribute('role', 'switch');
+    overBtn.addEventListener('click', () => setOver(!overOn));
     // The pager arrows are gone: every preset of the active family is on screen at once now, so a
     // one-at-a-time stepper was a second, slower way to do what the rail already does.
     // The name and the loop toggle sit BESIDE the graph, not in a row under it. Measured: as their own
@@ -560,7 +697,7 @@ window.FM = window.FM || {};
     // half of everything the graph had left (31px). Beside it they cost nothing: the graph is square,
     // so on every panel this app has there is spare WIDTH next to it and never spare height.
     const side = document.createElement('div'); side.className = 'es-side';
-    carLabel = document.createElement('div'); carLabel.className = 'es-car-label'; carLabel.textContent = 'Cubic Bezier Easing';
+    carLabel = document.createElement('div'); carLabel.className = 'es-car-label';
     /* #1255 S70 (the logger's check of 2d759f4d, must 2): under the new look the three head buttons are DRAWN, as IE-REC draws them,
        not font characters (copy's character drew nothing at all: an empty square on the card, a gap on the phone). The loop is the
        app's one repeat sign (FM.REPEAT_ICO, js/inspector.js, which the toggles' Loop draws too); copy two overlapping rounded squares;
@@ -568,11 +705,13 @@ window.FM = window.FM || {};
     const neuLook = !!(FM.newLook && FM.newLook.on && FM.newLook.on());
     const drawn = function (inner) { return '<svg class="es-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>'; };
     loopBtn = document.createElement('button'); loopBtn.className = 'es-loop'; loopBtn.innerHTML = neuLook && FM.REPEAT_ICO ? drawn(FM.REPEAT_ICO) : '&#8635;'; loopBtn.title = 'Loop';
+    loopBtn._face = 'none'; loopBtn.innerHTML = loopFace('none'); loopBtn.title = LOOPS.none;
     loopBtn.addEventListener('click', () => {
       // Compute the next loop mode ONCE from the button's source-of-truth (keys[0], which redraw
       // also reads) and apply that same mode to every animated prop, so they stay in lockstep with
       // the highlight instead of drifting apart when they started mismatched. (#18)
-      if (!cur.kfs.length) return;   // #1385 E1: nothing animated to loop, so no undo step
+      if (noKeys()) return;   // #1385 E1: nothing animated to loop, so no undo step
+      done();
       const order = ['none', 'cycle', 'pingpong'];
       const first = cur.get(cur.keys[0]);
       const next = order[(order.indexOf((first && first.loopMode) || 'none') + 1) % order.length];
@@ -605,6 +744,7 @@ window.FM = window.FM || {};
       const g = FM.graphClip.read(cur.kfs[0]);
       if (!g) { if (FM.toast) FM.toast('Nothing to copy from this graph'); return; }
       FM.graphClip.set(g);
+      if (FM.fullEditor()) { if (FM.toast) FM.toast('Graph copied'); } else   // the Simple editor's own words below
       if (FM.toast) FM.toast(saysNew() ? 'Graph copied: open another graph and paste' : 'Graph copied — open another one and paste');
       syncClipUI();
     });
@@ -616,11 +756,13 @@ window.FM = window.FM || {};
       const g = FM.graphClip.get();
       /* SAYS WHY when there is nothing to paste. An inert button is the silence this repo keeps
          finding at the bottom of "it doesn't work" reports (#603, #618, #619). */
+      if (!g && FM.fullEditor()) { if (FM.toast) FM.toast('No graph copied yet'); return; }
       if (!g) { if (FM.toast) FM.toast(saysNew() ? 'No graph copied yet: press Copy on a graph first' : 'No graph copied yet — press ⧉ on a graph first'); return; }
       if (!cur.kfs.length) { if (FM.toast) FM.toast('This property has no keyframes to paste onto'); return; }
+      done(); overMem = null; const was = shown;
       cur.kfs.forEach(kf => FM.graphClip.applyTo(kf, g));
       _railFam = null;                       // the family may have changed, so the rail must rebuild
-      FM.requestRender(); redraw();
+      FM.requestRender(); redraw(); glideFrom(was);
       if (FM.history) FM.history.commit();
       if (FM.toast) FM.toast('Graph pasted');
     });
@@ -636,16 +778,20 @@ window.FM = window.FM || {};
     // The two rails now sit UNDER the graph as single rows (see .es-fams/.es-presets in styles.css).
     // Beside it they were a 351px-tall column in a panel that is 290px on a phone, which is why every
     // attempt to shrink this editor by trimming buttons ended with one parked below the fold.
-    wrap.append(main, famWrap, presetWrap);
+    const beside = neuLook && (window.innerWidth <= 700 || FM.fullEditor());   // Simple's pages on a computer keep today's rows
+    if (beside) wrap.append(main, famWrap, overBtn, presetWrap); else { famWrap.appendChild(overBtn); wrap.append(main, famWrap, presetWrap); }
     return wrap;
   }
 
+  function pickNow() { const p = pickKfs(cur.get, cur._propKeys); cur.keys = p.keys; cur.kfs = p.kfs; }
+  function overFor() { const k = ((cur.layer && cur.layer.id) || '') + '|' + cur.mode + '|' + (cur._propKeys || []).join() + '|' + cur.at; if (k !== overAt) { overAt = k; overOn = overKept(); overMem = null; } }   // the same graph built again keeps its room
+
   // Returns the inline editor DOM for `layer`'s active transform mode, ready to drop into the inspector.
   FM.buildEasingEditor = function (layer, mode) {
-    cur.layer = layer; cur.mode = mode || 'all';
+    cur.layer = layer; cur.mode = mode || 'all'; cur.at = '';
     cur.get = k => layer.transform[k];
     cur._propKeys = MODE_PROPS[cur.mode] || MODE_PROPS.all;
-    const picked = pickKfs(cur.get, cur._propKeys); cur.keys = picked.keys; cur.kfs = picked.kfs;
+    pickNow(); overFor();
     const dom = buildEditorDom();
     redraw();
     return dom;
@@ -655,17 +801,19 @@ window.FM = window.FM || {};
   // timeline is scrubbed while the editor is open, so it edits the CURRENT segment, not a stale one.
   FM.refreshEasing = function () {
     if (!canvas || !cur.get || !cur._propKeys || !document.contains(canvas)) return;
-    const picked = pickKfs(cur.get, cur._propKeys); cur.keys = picked.keys; cur.kfs = picked.kfs;
-    redraw();
+    if (drag) { drag.late = true; return; }   // his finger holds a point of THIS pair: a clip that plays on must not put another under it
+    const was = cur.kfs; pickNow();
+    if (was.length === cur.kfs.length && was.every((kf, i) => kf === cur.kfs[i]) && markOf() === said) return;   // nothing new to say: a playing clip asks sixty times a second
+    glide = null; redraw();
   };
 
   // Generic variant: edit the easing of ANY animatable prop (e.g. layer.volume). getProp(k) returns
-  // the prop object for each key in propKeys.
-  FM.buildEasingEditorFor = function (layer, getProp, propKeys, label) {
-    cur.layer = layer; cur.mode = label || 'prop';
+  // the prop object for each key in propKeys. `at`: which effect the setting belongs to, for two of them carry settings of one name.
+  FM.buildEasingEditorFor = function (layer, getProp, propKeys, label, at) {
+    cur.layer = layer; cur.mode = label || 'prop'; cur.at = at == null ? '' : String(at);
     cur.get = getProp;
     cur._propKeys = propKeys;
-    const picked = pickKfs(getProp, propKeys); cur.keys = picked.keys; cur.kfs = picked.kfs;
+    pickNow(); overFor();
     const dom = buildEditorDom();
     redraw();
     return dom;

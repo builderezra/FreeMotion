@@ -712,7 +712,7 @@ window.FM = window.FM || {};
        (watchPlace in show, taken down in hide). */
 
     document.addEventListener('keydown', function (e) {
-      if (e.key !== 'Escape' || !panelEl.classList.contains('open')) return;
+      if (e.key !== 'Escape' || !panelEl.classList.contains('open') || panelEl.inert) return;   // out of reach under a dialog (FM.modalFocus): the key is the dialog's
       e.stopPropagation();
       hide();
     });

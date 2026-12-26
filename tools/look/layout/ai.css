@@ -254,7 +254,6 @@ html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumbs { gap: 12px;
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumb { flex: none; align-items: flex-start; gap: 6px; }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumb img { max-height: 130px; border: 0; border-radius: 6px; box-shadow: var(--n-frame-shadow); }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-thumb span { color: var(--n-t3); font-family: var(--font-ui); font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; }
-html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-foot { display: none; }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-note { padding: 2px 6px; color: var(--n-t3); font-family: var(--font-ui); font-size: 12.5px; line-height: 1.4; }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-error { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--n-danger) 45%, transparent); border-radius: 9px;
   background: color-mix(in srgb, var(--n-danger) 10%, transparent); color: var(--n-danger); font-family: var(--font-ui); font-size: 13px; line-height: 1.45; }
@@ -272,7 +271,6 @@ html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-btn.ai-btn-accent {
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-doneactions .ai-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-cancel { color: var(--n-t2); }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-kf-title { color: var(--n-t1); font-family: var(--font-ui); font-size: 17px; font-weight: 600; line-height: 1.25; }
-html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-kf-sub { color: var(--n-t2); font-family: var(--font-ui); font-size: 13px; line-height: 1.45; }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-or { border-top: 1px solid var(--n-line); }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-link { min-height: 36px; color: var(--n-t1); font-family: var(--font-ui); font-size: 13.5px; font-weight: 600; text-decoration: none; }
 html:root[data-ui="LOOK"][data-theme] #ai-panel.aid-mad2 .ai-link:hover { text-decoration: none; }

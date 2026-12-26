@@ -21,11 +21,8 @@ window.FM = window.FM || {};
 
   let root, grid, searchInput, empty, needle = '';
 
-  function list() {
-    const all = (FM.elements && FM.elements.list) ? (FM.elements.list() || []) : [];
-    if (!needle) return all;
-    return all.filter(e => (e.name || '').toLowerCase().indexOf(needle) >= 0);
-  }
+  const find = all => FM.searchRank(all, needle, e => ({ name: e.name })).map(f => f.item);   // by name, best first: the one rule every search box follows (js/fx-registry.js, #1384, 8)
+  function list() { return find((FM.elements && FM.elements.list) ? (FM.elements.list() || []) : []); }
 
   async function insert(e) {
     close();
@@ -75,8 +72,9 @@ window.FM = window.FM || {};
      selection as element", and that item was removed from the Add menu (see the note in addmenu.js:216:
      it acts on a selection and that menu only ever opens when nothing is selected). So the one
      instruction in the room pointed at a door that is not there any more.
-     What it is now: the mark this feature already uses, a heading, the TWO routes that actually exist,
-     and — when there is a selection to act on — the button that does it, right here. */
+     What it is now: the mark this feature already uses, a heading, and — when there is a selection to act
+     on — the button that does it, right here. (Two numbered routes stood under the heading until 23 Dec 2026:
+     "we don't need to put explanations on everything".) */
   function emptyState() {
     const wrap = el('div', 'elb-empty');
     // The four-square mark from the Add menu's Custom elements tile, so the empty screen is recognisably
@@ -87,13 +85,6 @@ window.FM = window.FM || {};
       + '<rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M17.5 14v7M14 17.5h7"/></svg>';   // static markup, no user data
     wrap.appendChild(mark);
     wrap.appendChild(el('div', 'elb-empty-title', 'No elements yet'));
-    wrap.appendChild(el('div', 'elb-empty-sub', 'An element is a piece you build once and drop into any project: a title, a logo lockup, a lower third.'));
-
-    const ways = el('div', 'elb-ways');
-    const way = (n, text) => { const r = el('div', 'elb-way'); r.appendChild(el('span', 'elb-way-n', n)); r.appendChild(el('span', 'elb-way-t', text)); return r; };
-    ways.appendChild(way('1', 'In a project: select the layers, then ⋯ → Save Selection as Element.'));   // #1384 (7): the entry's own words, Title Case as the menu reads
-    ways.appendChild(way('2', 'On the home screen: Elements → + → a shape under Blank. Build it, then go back Home. It saves itself as an element.'));   // #948 fix 2; #1243 H3 made the shapes the buttons
-    wrap.appendChild(ways);
 
     /* The button appears only when there is something for it to save. A permanently present control
        whose only behaviour is a toast telling you why it did nothing is the "lazy" this is fixing. */
@@ -194,6 +185,6 @@ window.FM = window.FM || {};
     },
     close: close,
     // exposed for the suite: the filter is the whole point of the browser
-    _match(all, q) { needle = (q || '').trim().toLowerCase(); return (all || []).filter(e => (e.name || '').toLowerCase().indexOf(needle) >= 0); },
+    _match(all, q) { needle = (q || '').trim().toLowerCase(); return find(all || []); },
   };
 })(window.FM);

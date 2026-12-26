@@ -192,6 +192,7 @@ window.FM = window.FM || {};
     document.body.classList.remove('cropping');
     document.body.classList.remove('n-tc2'); tc2 = null; shape = 'free';   // #1255 TL1: the TC2 panel goes with the tool
     window.removeEventListener('resize', onResize);
+    const wrap = document.getElementById('canvas-wrap'); if (wrap) wrap.removeEventListener('fm-viewport', onResize);
   }
   function onResize() { if (active) redraw(); }
 
@@ -207,13 +208,14 @@ window.FM = window.FM || {};
      let it go. Today's three buttons keep their handlers; the new parts carry `hidden` and only the look's rules
      (tools/look/layout/sketch-crop-mask.css, under body.n-tc2) show them, so with the look off, or in the Simple editor's Crop,
      nothing here is on screen and the box is free as before. ═══ */
-  const TC2_SHAPES = [['free', 'Free', 0, 18, 18], ['orig', 'Original', -1, 16, 20], ['1:1', '1:1', 1, 18, 18], ['4:5', '4:5', 4 / 5, 16, 20], ['9:16', '9:16', 9 / 16, 13, 22], ['16:9', '16:9', 16 / 9, 24, 14]];
+  const TC2_SHAPES = [['free', 'Free', 0, 18, 18], ['orig', 'Original', -1, 20, 16], ['1:1', '1:1', 1, 18, 18], ['4:5', '4:5', 4 / 5, 16, 20], ['9:16', '9:16', 9 / 16, 13, 22], ['16:9', '16:9', 16 / 9, 24, 14]];
   let shape = 'free';   // the chosen shape's key; 'free' with the look off, always
   let tc2 = null;       // the panel's own parts, made with each bar
-  function tc2Ico(s) {   // a box of the shape, the icon set's 1.6 stroke; Free's dashed
+  function tc2Ico(s) {   // a box of the shape, the icon set's 1.6 stroke; Free's dashed; Original's a picture (as a bare box it was the drawing of 4:5 over again)
     const w = s[3], h = s[4], x = (26 - w) / 2, y = (24 - h) / 2;
     return '<svg viewBox="0 0 26 24" width="26" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2"' + (s[0] === 'free' ? ' stroke-dasharray="3 2.4"' : '') + '/></svg>';
+      '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="2"' + (s[0] === 'free' ? ' stroke-dasharray="3 2.4"' : '') + '/>' +
+      (s[0] === 'orig' ? '<circle cx="8.8" cy="9.2" r="1.7" fill="currentColor" stroke="none"/><path d="M3.6 17l5-4.4 3.6 3 4.4-4.6 5.8 5.4"/>' : '') + '</svg>';
   }
   function tc2Arm(l) {
     shape = 'free'; tc2 = null;
@@ -355,7 +357,7 @@ window.FM = window.FM || {};
       // FM.projectToOverlay for a long time, both zoom-aware, and the pointer comes in through FM.eventToProject — so the reason
       // the old line gave ("a zoomed viewport double-scales it") stopped being true. queue 742 removed the byte-identical line
       // from the mask tool for the same reason; this is the sibling it missed. Zoom in, open this, and the zoom he set stays.
-      // ⚠️ js/touchup-tool.js keeps ITS reset on purpose — that overlay is not zoom-aware yet.
+      // (js/touchup-tool.js kept its reset until its box could follow the zoom, queue 561.)
       const l = FM.scene.layers.find(x => x.id === layerId);
       const m = l && FM.media ? FM.media.get(l.id) : null;
       if (!l || !m || !m.width || !m.height) { if (FM.toast) FM.toast('Nothing to crop'); return; }
@@ -375,6 +377,7 @@ window.FM = window.FM || {};
       window.addEventListener('pointerup', onUp, true);
       window.addEventListener('pointercancel', onUp, true);   // OS-cancelled crop-box drag ends the drag cleanly
       window.addEventListener('resize', onResize);
+      wrap.addEventListener('fm-viewport', onResize);   // +, − and Fit while it is open: the box was left where it stood in the old crop until a handle was pulled (queue 561)
       bar = document.createElement('div'); bar.id = 'crop-bar';
       /* its three buttons and nothing else (his words, 23 Nov: "There shouldn't be any explanations like that. We have tutorials for a
          reason"): the bar said "Drag to crop" all the while the tool was open, and every start raised "Drag a crop box on the video" */

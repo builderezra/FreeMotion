@@ -99,6 +99,7 @@
     return { left: b.left + x, top: b.top + y, width: b.width, height: b.height };
   }
   function mid(r) { return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }
+  function wide() { return window.matchMedia('(min-width: 701px)').matches; }   // the card hangs from its button there
 
   /* THE GRIP'S MARK — the arc (queue 927). Three looks were carried while he chose; he picked A, 26 Sep (*"3 - a"*), and the
      grip lines and the expand chip were deleted with the choice. */
@@ -160,7 +161,7 @@
     function refresh() {
       let c = 'tr';
       const btn = opts.button && opts.button();
-      if (btn && card.classList.contains('pop-card')) {
+      if (btn && card.classList.contains('pop-card') && wide()) {   // turned upright, the card is the phone's sheet and keeps the class (js/popfrom.js)
         const r = btn.getBoundingClientRect();
         if (r.left + r.width / 2 > window.innerWidth / 2) c = 'tl';
       }
@@ -402,7 +403,7 @@
          slides in UNDER it rather than landing on top of it.
          Only while popfrom still owns the button: if it has already torn down (the card went some other way), a late
          lift would leave the button floating over whatever opens next — which the design renders caught. */
-      if (br && card.classList.contains('pop-card')) lift = setTimeout(function () { if (card.isConnected && card._popPlace) btn.classList.add('pop-src'); }, P1);
+      if (br && card.classList.contains('pop-card') && wide()) lift = setTimeout(function () { if (card.isConnected && card._popPlace) btn.classList.add('pop-src'); }, P1);
       const host = card.parentElement;
       if (host) {
         const bg = getComputedStyle(host).backgroundColor;

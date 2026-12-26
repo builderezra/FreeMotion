@@ -52,11 +52,18 @@ window.FM = window.FM || {};
     FM.requestRender();
   }
 
-  // pointer event → comp percent (the overlay sits exactly over the preview canvas: comp (0,0) →
-  // rect top-left, comp (W,H) → rect bottom-right)
-  function evtPct(e) {
-    const r = preview().getBoundingClientRect();
-    return { x: clamp((e.clientX - r.left) / (r.width || 1) * 100, 0, 100), y: clamp((e.clientY - r.top) / (r.height || 1) * 100, 0, 100) };
+  /* THE BOX AND THE FINGER AT ANY ZOOM (queue 561: "Zooming in the project bugs out the edit points and probably other stuff"). Past 1.35x the preview canvas holds only
+     the part of the frame he looks at (js/app.js previewCrop), and this took the canvas for the whole frame: at 200 % the box was drawn beside what it takes out, and a
+     pull wrote a place he never touched. So the box goes to the screen by FM.projectToOverlay, as every other overlay's does, and the finger comes back by the same crop.
+     With the whole frame on the canvas both are what they were. */
+  function onScreen() {   // the box in px of the preview's box on screen
+    const cv = preview(), P = FM.scene.project, a = FM.projectToOverlay(cv, box.x / 100 * P.width, box.y / 100 * P.height), z = FM.projectToOverlay(cv, (box.x + box.w) / 100 * P.width, (box.y + box.h) / 100 * P.height);
+    return { x: a.x, y: a.y, w: z.x - a.x, h: z.y - a.y };
+  }
+  function evtPct(e) {   // pointer event → percent of the frame
+    const cv = preview(), r = cv.getBoundingClientRect(), P = FM.scene.project, sc = cv.__fmRS || 1;
+    const x = (cv.__fmOX || 0) + (e.clientX - r.left) / (r.width || 1) * cv.width / sc, y = (cv.__fmOY || 0) + (e.clientY - r.top) / (r.height || 1) * cv.height / sc;
+    return { x: clamp(x / P.width * 100, 0, 100), y: clamp(y / P.height * 100, 0, 100) };
   }
 
   const HANDLES = [['nw', 0, 0], ['n', .5, 0], ['ne', 1, 0], ['e', 1, .5], ['se', 1, 1], ['s', .5, 1], ['sw', 0, 1], ['w', 0, .5]];
@@ -68,13 +75,12 @@ window.FM = window.FM || {};
        one, and this overlay, laid by it, was moved a second time by the move's own transform; it is laid by the canvas's LAYOUT box the
        move hands over (FM._hugSeam.canvasRect, as js/canvas-edit.js FM.placeOverlayOnCanvas). No move in flight: today's reading. */
     const r = (FM._hugSeam && FM._hugSeam.canvasRect && FM._hugSeam.canvasRect()) || cv.getBoundingClientRect(), wr = overlay.parentElement.getBoundingClientRect();
-    overlay.style.left = (r.left - wr.left) + 'px'; overlay.style.top = (r.top - wr.top) + 'px';
-    overlay.style.width = r.width + 'px'; overlay.style.height = r.height + 'px';
+    FM.placeOverlayOnCanvas(overlay, cv);   // that same box, with the zoom of #canvas-wrap taken out of its numbers again: the zoom he set stays while the box is open (queue 561)
     /* #966 opts11: the region the kernel paints out is the box, or the oval inside it, turned by Angle about its centre (+ clockwise),
        read as the kernel reads them, and in the signature, so a keyed Angle repaints as the playhead moves */
     const fp = active.fx.params, ov = (fp.shape == null ? 0 : (Math.round(FM.evalProp(fp.shape, FM.time)) | 0)) === 1;
     let an = fp.angle == null ? 0 : +FM.evalProp(fp.angle, FM.time); if (!isFinite(an)) an = 0;
-    const sig = [box.x, box.y, box.w, box.h, r.width, r.height, ov, an].join(',');
+    const b = onScreen(), sig = [b.x, b.y, b.w, b.h, r.width, r.height, ov, an].join(',');   // where it stands on screen, so a pan at one zoom repaints it too
     if (sig === lastSig) return;   // rAF loop only needs to reposition unless something moved
     lastSig = sig;
     const dpr = window.devicePixelRatio || 1, W = Math.max(1, Math.round(r.width * dpr)), H = Math.max(1, Math.round(r.height * dpr));
@@ -82,7 +88,7 @@ window.FM = window.FM || {};
     const g = overlay.getContext('2d');
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
     g.clearRect(0, 0, r.width, r.height);
-    const bx = box.x / 100 * r.width, by = box.y / 100 * r.height, bw = box.w / 100 * r.width, bh = box.h / 100 * r.height;
+    const bx = b.x, by = b.y, bw = b.w, bh = b.h;
     if (tuLook(g, r, bx, by, bw, bh, ov, an)) return;   // #1255 TL2: TU2's drawing (below)
     // dim everything, then punch a hole where the box is
     g.fillStyle = 'rgba(6,9,14,.62)'; g.fillRect(0, 0, r.width, r.height);
@@ -102,7 +108,7 @@ window.FM = window.FM || {};
   function hitHandle(e) {
     const cv = preview(), r = cv.getBoundingClientRect();
     const px = e.clientX - r.left, py = e.clientY - r.top;
-    const bx = box.x / 100 * r.width, by = box.y / 100 * r.height, bw = box.w / 100 * r.width, bh = box.h / 100 * r.height;
+    const b = onScreen(), bx = b.x, by = b.y, bw = b.w, bh = b.h;
     let best = null, bd = 18;   // generous touch threshold (display px)
     HANDLES.forEach(h => { const d = Math.hypot(bx + h[1] * bw - px, by + h[2] * bh - py); if (d < bd) { bd = d; best = h[0]; } });
     return best;
@@ -185,7 +191,7 @@ window.FM = window.FM || {};
     changed() { return !!(active && box && box0) && ['x', 'y', 'w', 'h'].some(k => Math.abs(box[k] - box0[k]) > 1e-6); },
     layerId() { return active ? active.layerId : null; },   // queue 921 S0: for FM.cancelGesturesOn
     open(layerId, fxRef) {
-      if (FM.viewport && !FM.viewport.isDefault()) FM.viewport.reset();   // overlay lays out in screen px — a zoomed viewport double-scales it
+      // no reset of the zoom any more (queue 561, onScreen above): zoom in, open this, and the zoom he set stays, as in the mask tool (queue 742) and Free crop (queue 837)
       if (active) FM.touchupTool.close();
       const l = FM.scene.layers.find(x => x.id === layerId);
       if (!l || !fxRef || !fxRef.params) return;

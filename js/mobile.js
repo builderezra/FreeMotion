@@ -141,6 +141,9 @@ window.FM = window.FM || {};
         // #1255 M6r: the effect ruler's hit layer sits BESIDE .fx-scrub (a sibling in its grid cell), so the list below misses it and a
         // drag that turns downward for the fine rate was taken by the sheet (and a flick deselected): it keeps its own drag too.
         if (!onGrab && e.target.closest && e.target.closest('.fx-m6r-hit')) return;
+        /* …AND SO DOES ANY CONTROL THAT SAYS IT DOES (23 Dec): `touch-action: none` tells the browser that every move on it is the control's own, and the sheet takes it at its word. The new look's Volume fader and Speed
+           dial came after the list below and were not in it: a finger that pushed the fader down, to make a clip softer, pulled the sheet down instead, and a quick one closed it and let go of the layer. */
+        for (var own = onGrab ? null : e.target; own && own !== panel && own.nodeType === 1; own = own.parentElement) if (getComputedStyle(own).touchAction === 'none') return;
         if (!onGrab && e.target.closest && e.target.closest('.mt-trackpad, .mt-dial-ring, .mt-scrub, .mt-vbox-val, .fx-scrub, .fx-grip, .es-canvas, .ge-canvas, .cw-canvas, input, textarea, select')) return;
         active = true; claimed = false; pid = e.pointerId; grabbed = !!onGrab; downEl = e.target;
         startY = lastY = e.clientY; startX = e.clientX; lastT = e.timeStamp; vy = 0;
@@ -288,8 +291,8 @@ window.FM = window.FM || {};
         syncSheet();
         pageNew = false;
         /* near the foot the page can be too short for that place until its choice rows have their lines, right after the build (FM.evenSeg):
-           asked once more then, unless something has moved the sheet since */
-        var got = insp.scrollTop;
+           asked once more then, unless something has moved the sheet since. #508: read only while a place is kept: asked right after a page is built, it has the whole page worked out for it */
+        var got = keep ? insp.scrollTop : 0;
         if (keep && got < at) Promise.resolve().then(function () { if (insp.scrollTop === got) insp.scrollTop = at; });
         return r;
       };
@@ -317,13 +320,7 @@ window.FM = window.FM || {};
     function curLayer() { return FM.selectedLayer ? FM.selectedLayer(FM.scene) : null; }
     function syncClipName() { var L = curLayer(); if (clipNameM && L && document.activeElement !== clipNameM) clipNameM.value = L.name || ''; }
     if (clipNameM) {
-      clipNameM.addEventListener('input', function () {
-        var L = curLayer(); if (!L) return;
-        L.name = clipNameM.value;
-        if (FM.layersPanel) FM.layersPanel.refresh();
-        if (FM.timeline) FM.timeline.rebuild();
-      });
-      clipNameM.addEventListener('change', function () { if (FM.history) FM.history.commit(); });
+      FM.nameField(clipNameM, function () { return FM.layerNamer(curLayer(), function () { if (FM.layersPanel) FM.layersPanel.refresh(); }); });   // js/app.js
     }
     // PARENTING, not duplicate. This slot came from a screenshot Ezra sent of [the reference app]'s top
     // bar; the icon there opens a parent picker (a list of every layer you can attach to, each with
@@ -343,6 +340,7 @@ window.FM = window.FM || {};
       FM.contextMenu.show(Math.max(8, r.right - 230), r.bottom + 6, FM.layerMenuItems(L), { from: r, opener: mMore });   // #1255 D1
     });
     if (mDel) mDel.addEventListener('click', function () {
+      if (FM.deleteRefused && FM.deleteRefused()) return;   // #1388 (8): a locked layer stays
       var ids = FM.selectionIds ? FM.selectionIds() : [];
       if (ids.length > 1 && FM.deleteSelected) { FM.deleteSelected(); return; }   // select-mode: delete the whole set
       var L = curLayer(); if (L && FM.deleteLayer) FM.deleteLayer(L.id);
@@ -847,12 +845,10 @@ window.FM = window.FM || {};
 
     // project name field (mirrors the desktop #proj-name + FM.scene.project.name)
     var pnM = document.getElementById('proj-name-m');
-    var pnD = document.getElementById('proj-name');
     function syncProjName() { if (pnM && document.activeElement !== pnM) pnM.value = (FM.scene.project.name || 'Untitled'); }
     if (pnM) {
       syncProjName();
-      pnM.addEventListener('input', function () { FM.scene.project.name = pnM.value; if (pnD) pnD.value = pnM.value; });
-      pnM.addEventListener('change', function () { if (FM.history) FM.history.commit(); });
+      FM.nameField(pnM, function () { return FM.projectNamer(pnM); });   // js/app.js: said to the computer's fields too
     }
     if (typeof FM.refreshAll === 'function') {   // keep it synced on load / undo / restore
       var origRefresh = FM.refreshAll;

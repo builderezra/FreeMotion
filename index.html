@@ -36,7 +36,7 @@
      holds this value, so a new release plays it once even in a session that already saw the last one (a resumed app, the
      update chip), and a reload of the same build stays silent. It sits in <head> because the splash script runs before the
      version label (.ver) is parsed. A test pins it equal to that label: a release bumps BOTH. -->
-<meta name="fm-build" content="v18.94">
+<meta name="fm-build" content="v18.96">
 <!-- THE EFFECT PICTURES' MANIFEST, UNDER ITS OWN KEY (#1253 clause 5): the first ten hex of fx-pics/manifest.json's sha256 written
      as a thirteen-digit number, the ?v= js/fx-thumbs.js fetches it under when an effects menu first opens (nothing fetches it from
      here), and the key sw.js checks its bytes against. A number, like a buster's, so the release tools' bump mask takes a re-stamp
@@ -59,7 +59,7 @@
      Kept inline and FIRST so the earliest possible paint is already the right colour; the themed rule
      in styles.css takes over immediately after and lets classic/glass each set their own. -->
 <style>html,body{background:#060c0f}html[data-ui="light"],html[data-ui="light"] body{background:#f3eee5}html[data-ui="cutline"],html[data-ui="cutline"] body{background:#121110}</style>
-<link rel="stylesheet" href="styles.css?v=820">
+<link rel="stylesheet" href="styles.css?v=821">
 <link rel="stylesheet" href="theme-glass.css?v=71">   <!-- additive; only applies under html[data-theme="glass"] (Settings → Appearance) -->
 <!-- SHARP TOP (#1255 clause 4, REOPENED 21 Nov). His words: "some fade overlapping the buttons is still there", and on v18.48
      with nothing open, "Fade still there". It is iOS 26's own blur at the top of the screen (UIKit's scroll pocket), which a page
@@ -142,7 +142,7 @@
     'use strict';
     var FM = window.FM = window.FM || {};
     var de = document.documentElement;
-    var FILES = { cutline: 'theme-cutline.css?v=c544742604', light: 'theme-light.css?v=c09c5c8b89' };   /* each stamped with its own bytes by tools/look/build.py */
+    var FILES = { cutline: 'theme-cutline.css?v=df8dcd87e5', light: 'theme-light.css?v=e15d1ca0dc' };   /* each stamped with its own bytes by tools/look/build.py */
     var BAR = { cutline: '#121110', light: '#fffcf6' };                              /* the browser's own bar (theme-color) under each look */
     function wanted() {
       var q = /[?&]ui=(cutline|light|now)(?![\w-])/.exec(window.location.search || '');
@@ -2216,7 +2216,7 @@
            where every app puts back, at the size of a real control rather than an icon, and the
            accessible name lives on aria-label so nothing is lost by dropping the text node. -->
       <button id="btn-back" class="icon-btn tb-back" title="Back to projects" aria-label="Back to projects"><svg viewBox="0 0 24 24" class="ico" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.5l-7.5 7.5 7.5 7.5"/></svg></button>
-      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" id="ver" title="Tap to force-update to the very latest build">v18.94</span></div>
+      <div class="brand"><span class="brand-name"><svg class="fm-ic brand-mark" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" d="M8.5 5.8v12.4a.8.8 0 0 0 1.2.7l9.9-6.2a.8.8 0 0 0 0-1.4L9.7 5.1a.8.8 0 0 0-1.2.7z"/></svg>FreeMotion</span> <span class="ver" id="ver" title="Tap to force-update to the very latest build">v18.96</span></div>
       <div class="top-actions">
         <!-- Undo/Redo moved to the centred transport row ([the reference app] keeps them by the play button, not the top bar). -->
         <!-- Generate + Import (and Text/Captions/etc.) live in the inspector's ADD menu (shown when nothing
@@ -2441,7 +2441,7 @@
         <button id="key-s" type="button" data-key="s"><svg class="ico ico-trim" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="6" r="2.5"/><circle cx="7" cy="18" r="2.5"/><path d="M9 7.5L20 16M9 16.5L20 8"/></svg><svg class="ico ico-alt" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16" stroke-width="2.5"/><rect x="10" y="8" width="10" height="8" rx="1.5" fill="currentColor" fill-opacity=".25"/><path d="M10 12H5" stroke-dasharray="2 2"/></svg><kbd>S</kbd></button>
         <button id="key-d" type="button" data-key="d"><svg class="ico ico-trim" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="8" height="8" rx="1.5" fill="currentColor" fill-opacity=".25"/><path d="M13 4v16" stroke-width="2.5"/><rect x="14" y="8" width="7" height="8" rx="1.5" stroke-dasharray="2 2" opacity=".6"/></svg><svg class="ico ico-alt" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 4v16" stroke-width="2.5"/><path d="M4 12h12"/><path d="M12 8l4 4-4 4"/><rect x="3" y="8" width="7" height="8" rx="1.5" fill="currentColor" fill-opacity=".25"/></svg><kbd>D</kbd></button>
       </div>
-      <div id="inspector"><div class="empty">Select a layer to edit it.</div></div>
+      <div id="inspector"><div class="empty">Nothing selected</div></div>
     </aside>
 
     <footer id="timeline-panel">
@@ -2675,7 +2675,6 @@
         <input id="hm-search-input" type="text" aria-label="Search projects by name or date" placeholder="Search a name or a date…" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
         <button id="hm-search-clear" aria-label="Clear search"><svg viewBox="0 0 22 22" width="22" height="22" aria-hidden="true"><circle class="hm-clear-disc" cx="11" cy="11" r="11"/><path class="hm-clear-x" d="M7.6 7.6l6.8 6.8M14.4 7.6l-6.8 6.8"/></svg></button>
       </div>
-      <div class="hm-search-hint">Vague is fine: “yesterday”, “last week”, “2 aug”, “august”, or part of a name.</div>
     </div>
     <div class="hm-tabs">
       <button class="hm-tab active" data-tab="projects"><svg class="hm-tab-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 10 12 3l8.5 7v10h-6v-6h-5v6h-6z"/></svg><span class="hm-tab-label">Projects</span></button>
@@ -2700,14 +2699,14 @@
           <input id="hm-new-name" type="text" placeholder="Project name" spellcheck="false">
           <div class="hm-fld-label">Aspect ratio</div>
           <div class="hm-aspects">
-            <button class="hm-aspect active" data-aspect="9:16"><span class="ac-frame ac-916"></span>9:16<span>Phone</span></button>
+            <button class="hm-aspect active" data-aspect="custom"><span class="ac-frame ac-custom"></span>Custom<span>Auto adjusts</span></button>
+            <button class="hm-aspect" data-aspect="9:16"><span class="ac-frame ac-916"></span>9:16<span>Phone</span></button>
             <button class="hm-aspect" data-aspect="16:9"><span class="ac-frame ac-169"></span>16:9<span>Wide</span></button>
-            <button class="hm-aspect" data-aspect="1:1"><span class="ac-frame ac-11"></span>1:1<span>Square</span></button>
           </div>
           <div class="hm-aspects">
+            <button class="hm-aspect" data-aspect="1:1"><span class="ac-frame ac-11"></span>1:1<span>Square</span></button>
             <button class="hm-aspect" data-aspect="4:5"><span class="ac-frame ac-45"></span>4:5<span>Post</span></button>
             <button class="hm-aspect" data-aspect="4:3"><span class="ac-frame ac-43"></span>4:3<span>Classic</span></button>
-            <button class="hm-aspect" data-aspect="custom"><span class="ac-frame ac-custom"></span>Custom<span>Auto adjusts</span></button>
           </div>
           <label class="hm-fld" id="hm-new-res-row"><span>Resolution</span>
             <select id="hm-new-res">
@@ -2845,6 +2844,8 @@
               <div class="xa-big" id="xa-big">Video</div>
               <div class="xa-small" id="xa-small"></div>
               <div class="xa-only hidden" id="xa-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5" opacity=".45"/></svg><span id="xa-only-t"></span></div>
+              <!-- #1388 (18): nothing to hear in this project (or in the one layer), said before the file is made -->
+              <div class="xa-only hidden" id="xa-mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 8.8H3v6.4h3.5L11 19z"/><path d="m15.5 9.5 5 5m0-5-5 5"/></svg><span id="xa-mute-t"></span></div>
             </div>
           </div>
         </div>
@@ -2907,18 +2908,18 @@
           </div>
           <!-- Everything expert, one tap away. It says "1 on" (2 on…) when something in it is set, so a one-layer export
                is never silent. -->
-          <button type="button" class="xa-more" id="xa-more" aria-expanded="false" aria-controls="xa-morebody"><span class="k">More options<small id="xa-more-s"></small></span><span class="xa-on1 hidden" id="xa-on1"></span><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>
+          <button type="button" class="xa-more" id="xa-more" aria-expanded="false" aria-controls="xa-morebody"><span class="k">More options</span><span class="xa-on1 hidden" id="xa-on1"></span><span class="c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span></button>
           <div class="xa-morebody hidden" id="xa-morebody">
             <!-- A PICKER, NOT A TICK (queue 174). Ezra: "make it say export just this layer, and also make it so when you
                  press it, it isn't a tick but it's a button and it lets you select what layer." The button carries the
                  choice itself, so a layer can be picked without selecting it first. -->
-            <div class="xa-mrow" id="xa-m-solo"><div><div class="k">Only one layer</div><div class="s">Picture and sound of just that layer</div></div>
+            <div class="xa-mrow" id="xa-m-solo"><div><div class="k">Only one layer</div></div>
               <button type="button" id="exp-solo-btn" class="btn xa-pick">All layers</button></div>
             <div class="xa-mrow" id="xa-m-alpha"><div><div class="k">See-through background</div><div class="s" id="xa-m-alpha-s"></div></div>
               <button type="button" class="xa-sw" id="xa-alpha-sw" role="switch" aria-checked="false" aria-label="See-through background"></button></div>
-            <div class="xa-mrow" id="xa-m-size"><div><div class="k">Exact size</div><div class="s">Any width × height, fitted in, never cropped</div></div>
+            <div class="xa-mrow" id="xa-m-size"><div><div class="k">Exact size</div></div>
               <button type="button" class="xa-set" id="xa-m-size-b">Set…</button></div>
-            <div class="xa-mrow" id="xa-m-fps"><div><div class="k">Exact fps</div><div class="s">Any rate from 1 to 120</div></div>
+            <div class="xa-mrow" id="xa-m-fps"><div><div class="k">Exact fps</div></div>
               <button type="button" class="xa-set" id="xa-m-fps-b">Set…</button></div>
             <div class="xa-tech" id="xa-tech"></div>
           </div>
@@ -3129,100 +3130,100 @@
   <i class="fm-edge" data-edge="home-light-reframe-ask" aria-hidden="true"></i>
 
   <script src="vendor/mp4-muxer.js?v=9"></script>
-  <script src="js/perf-probe.js?v=18"></script>
+  <script src="js/perf-probe.js?v=19"></script>
   <script src="js/drawn-x.js?v=4"></script>
   <script src="js/variant.js?v=3"></script>   <!-- queue 974: every animation with options plays one AT RANDOM (FM.variant); before timeline/home/app -->
-  <script src="js/settings.js?v=71"></script>
+  <script src="js/settings.js?v=72"></script>
   <!-- queue 921 stage S1: constants only, and nothing in it runs at load (see the file header). The
        rest of the collab modules are pure libraries and sit at the end of the list. -->
-  <script src="js/collab-core.js?v=73"></script>
+  <script src="js/collab-core.js?v=74"></script>
   <script src="js/screen.js?v=1"></script>
-  <script src="js/scene.js?v=141"></script>
+  <script src="js/scene.js?v=142"></script>
   <script src="js/spine-words.js?v=31"></script>   <!-- Simple mode P1: every word the Simple editor shows (DESIGN.md §8.9) -->
   <script src="js/spine.js?v=15"></script>         <!-- Simple mode P1: FM.spine, the read side — after scene.js, before compositor/storage -->
   <script src="js/spine-edit.js?v=27"></script>    <!-- Simple mode P2: FM.spine.edit, the runner and the commands — after spine.js -->
-  <script src="js/eases.js?v=5"></script>
+  <script src="js/eases.js?v=6"></script>
   <script src="js/masks.js?v=9"></script>
   <script src="js/behaviors.js?v=10"></script>
   <script src="js/media.js?v=63"></script>
   <script src="js/blend-modes.js?v=3"></script>
-  <script src="js/blend-pictures.js?v=1"></script>   <!-- #1333: FM.blendPictures, the pictures and the words on the Mixing page under the new look -->
-  <script src="js/gl-warp.js?v=5"></script>
-  <script src="js/gl-color.js?v=7"></script>
-  <script src="js/compositor.js?v=281"></script>
-  <script src="js/fx-registry.js?v=50"></script>
-  <script src="js/filters.js?v=26"></script>
-  <script src="js/fx-presets.js?v=16"></script>
-  <script src="js/fx-thumbs.js?v=68"></script>
-  <script src="js/timeline.js?v=287"></script>
+  <script src="js/blend-pictures.js?v=2"></script>   <!-- #1333: FM.blendPictures, the pictures and the words on the Mixing page under the new look -->
+  <script src="js/gl-warp.js?v=6"></script>
+  <script src="js/gl-color.js?v=8"></script>
+  <script src="js/compositor.js?v=282"></script>
+  <script src="js/fx-registry.js?v=51"></script>
+  <script src="js/filters.js?v=27"></script>
+  <script src="js/fx-presets.js?v=17"></script>
+  <script src="js/fx-thumbs.js?v=69"></script>
+  <script src="js/timeline.js?v=288"></script>
   <script src="js/simple-timeline.js?v=20"></script>   <!-- Simple mode P1: FM.simpleTimeline, read-only; after timeline.js -->
   <script src="js/tilefit.js?v=1"></script>
   <script src="js/rail-arrows.js?v=2"></script>   <!-- queue 976/977: ‹ › for a mouse on sideways rows; before inspector.js and both browsers -->
-  <script src="js/addmenu.js?v=99"></script>
-  <script src="js/inspector.js?v=473"></script>
+  <script src="js/addmenu.js?v=100"></script>
+  <script src="js/inspector.js?v=474"></script>
   <script src="js/simple-tools.js?v=29"></script>   <!-- Simple mode P2.2: FM.simpleTools, the tray row and the project tools (D10) — after inspector.js -->
-  <script src="js/fx-browser.js?v=123"></script>
-  <script src="js/elements-browser.js?v=9"></script>
-  <script src="js/color-wheel.js?v=54"></script>
-  <script src="js/canvas-edit.js?v=139"></script>
-  <script src="js/panelsize.js?v=2"></script>   <!-- queue 927: Notes and Shortcuts/tips grow BIG from a grab corner; before both panels -->
-  <script src="js/notepad.js?v=12"></script>
-  <script src="js/popfrom.js?v=11"></script>
-  <script src="js/export-card.js?v=9"></script>   <!-- queue 985: the Export card, option A — a view over the export dialog's own controls -->
-  <script src="js/draw-tool.js?v=48"></script>
-  <script src="js/point-edit.js?v=27"></script>
-  <script src="js/crop-tool.js?v=17"></script>
+  <script src="js/fx-browser.js?v=124"></script>
+  <script src="js/elements-browser.js?v=10"></script>
+  <script src="js/color-wheel.js?v=55"></script>
+  <script src="js/canvas-edit.js?v=140"></script>
+  <script src="js/panelsize.js?v=3"></script>   <!-- queue 927: Notes and Shortcuts/tips grow BIG from a grab corner; before both panels -->
+  <script src="js/notepad.js?v=13"></script>
+  <script src="js/popfrom.js?v=12"></script>
+  <script src="js/export-card.js?v=10"></script>   <!-- queue 985: the Export card, option A — a view over the export dialog's own controls -->
+  <script src="js/draw-tool.js?v=49"></script>
+  <script src="js/point-edit.js?v=28"></script>
+  <script src="js/crop-tool.js?v=18"></script>
   <script src="js/fill-drag.js?v=4"></script>
-  <script src="js/mask-tool.js?v=16"></script>
-  <script src="js/motion-path.js?v=14"></script>
-  <script src="js/touchup-tool.js?v=10"></script>
+  <script src="js/mask-tool.js?v=17"></script>
+  <script src="js/motion-path.js?v=15"></script>
+  <script src="js/touchup-tool.js?v=11"></script>
   <script src="js/eyedropper.js?v=3"></script>
-  <script src="js/text-edit.js?v=34"></script>
+  <script src="js/text-edit.js?v=35"></script>
   <script src="js/tracker.js?v=17"></script>
   <script src="js/frames.js?v=28"></script>
-  <script src="js/audio-fx.js?v=27"></script>
+  <script src="js/audio-fx.js?v=28"></script>
   <script src="js/audio-play.js?v=71"></script>
   <script src="js/audio-fx-live.js?v=18"></script>
-  <script src="js/audio-fx-browser.js?v=24"></script>
-  <script src="js/history.js?v=47"></script>
-  <script src="js/storage.js?v=100"></script>
-  <script src="js/export-resume.js?v=11"></script>
-  <script src="js/medialib.js?v=14"></script>
+  <script src="js/audio-fx-browser.js?v=25"></script>
+  <script src="js/history.js?v=48"></script>
+  <script src="js/storage.js?v=101"></script>
+  <script src="js/export-resume.js?v=12"></script>
+  <script src="js/medialib.js?v=15"></script>
   <script src="js/template-fill.js?v=8"></script>
   <script src="js/home-arrow.js?v=7"></script>   <!-- queue 936: the drawn arrow from the empty Projects screen to the + -->
   <script src="js/tutorials.js?v=7"></script>   <!-- #1082: the lessons in Home's Tutorials tab -->
-  <script src="js/home.js?v=225"></script>
-  <script src="js/graph-editor.js?v=28"></script>
+  <script src="js/home.js?v=226"></script>
+  <script src="js/graph-editor.js?v=29"></script>
   <script src="js/gif-encode.js?v=1"></script>
   <script src="js/zip-write.js?v=1"></script>
-  <script src="js/exporter.js?v=150"></script>
+  <script src="js/exporter.js?v=151"></script>
   <script src="js/sample.js?v=12"></script>
   <script src="js/contextmenu.js?v=56"></script>
   <script src="js/ask.js?v=7"></script>
   <script src="js/shortcuts.js?v=89"></script>
   <script src="js/captions-vad.js?v=1"></script>
-  <script src="js/captions.js?v=68"></script>
+  <script src="js/captions.js?v=69"></script>
   <script src="js/audio-health.js?v=8"></script>
   <script src="js/editor-mode.js?v=13"></script>   <!-- Simple mode P1: FM.editor — the one door the cog uses, the guard, per-device memory; before app.js -->
   <script src="js/editor-morph.js?v=2"></script>   <!-- Simple mode P3: FM.editorMorph — the switch morph (D11 B), played as the cog closes -->
-  <script src="js/app.js?v=549"></script>
+  <script src="js/app.js?v=550"></script>
   <script src="js/audio-tools.js?v=13"></script>
   <script src="js/noise-reduction.js?v=4"></script>   <!-- #966 B24 Reduce noise: after audio-tools.js (FM.layerAudioBuffer, FM.audioBufferToWav) -->
   <script src="js/auto-duck.js?v=2"></script>   <!-- #966 B25 Auto-duck: the music's volume keyframes under speech; the Volume card (inspector.js) reads FM.autoDuck when it draws -->
   <script src="js/loading.js?v=3"></script>
-  <script src="js/sfx.js?v=33"></script>
-  <script src="js/voice-rec.js?v=15"></script>
-  <script src="js/audio-react.js?v=19"></script>
-  <script src="js/mobile.js?v=70"></script>
-  <script src="js/ai-manifest.js?v=14"></script>
-  <script src="js/ai-ops.js?v=25"></script>
+  <script src="js/sfx.js?v=34"></script>
+  <script src="js/voice-rec.js?v=16"></script>
+  <script src="js/audio-react.js?v=20"></script>
+  <script src="js/mobile.js?v=71"></script>
+  <script src="js/ai-manifest.js?v=15"></script>
+  <script src="js/ai-ops.js?v=26"></script>
   <script src="js/ai-key.js?v=1"></script>
   <script src="js/ai-budget.js?v=1"></script>
   <script src="js/ai-mock.js?v=8"></script>
   <script src="js/ai-templates.js?v=4"></script>
   <script src="js/ai.js?v=17"></script>
-  <script src="js/ai-panel.js?v=13"></script>
-  <script src="js/ai-chat.js?v=14"></script>   <!-- queue 856: the AI you TALK to; after ai-panel (reuses its key form) -->
+  <script src="js/ai-panel.js?v=14"></script>
+  <script src="js/ai-chat.js?v=15"></script>   <!-- queue 856: the AI you TALK to; after ai-panel (reuses its key form) -->
   <!-- queue 921 stage S1 — the pure collaboration core. Path grammar, the diff/apply engine and the
        host sequencer, in dependency order. All three are libraries: they define FM.collab.path /
        .diff / .Host and do nothing else, so with no session running they cost one parse each. -->
@@ -3235,7 +3236,7 @@
        All three are inert until something hands a session a link, which in S2 only the test rig does. -->
   <script src="js/collab-signal.js?v=6"></script>
   <script src="js/collab-link.js?v=10"></script>
-  <script src="js/collab-session.js?v=32"></script>
+  <script src="js/collab-session.js?v=33"></script>
   <script src="js/collab-bridge.js?v=21"></script>
   <!-- queue 921 stage S4 — media. The manifest, the chunked transfer over the bulk channel, the 4 MiB
        resume parts under `collab:`, fonts, and the two honest answers (out of room, still arriving).
@@ -3249,7 +3250,7 @@
   <!-- queue 921 stage S6 — the QR code for an invite link. Hand-written, ~200 lines, defines FM.collab.qr
        and nothing else; it draws only when the Share panel's [QR] is pressed. -->
   <script src="js/collab-qr.js?v=3"></script>
-  <script src="js/collab-ui.js?v=33"></script>
+  <script src="js/collab-ui.js?v=34"></script>
   <!-- queue 921 stage S5 — presence: the other people's selections, pointers, taps, playheads, faces,
        locks, and Follow. Built on a session's attach and taken down on its detach — with no session
        there is no presence DOM, no listener and no timer. -->
@@ -3257,7 +3258,7 @@
   <!-- queue 921 stage S7 — comments: the paper card, replies, resolve, and a mark on the ruler at each
        comment's time. A library like the rest: collab-ui.js installs it only while Labs is on, and a
        comment never stops an export (only a note with a reminder does). -->
-  <script src="js/collab-comments.js?v=12"></script>
+  <script src="js/collab-comments.js?v=13"></script>
   <script>
     /* bughunt6 #14: A NEW BUILD WAITS UNTIL NOTHING WOULD BE LOST. A release that changes sw.js hands every open copy a new
        worker within seconds of launch, and the controllerchange handler below reloaded on the spot, whatever was going on:

@@ -2,23 +2,25 @@
 
 You'll be able to dip to black between two clips, and you will know what to do when you want the whole video to fade to black at the end.
 
-Before you start: a project in Simple with at least two clips next to each other. <!-- walked 9 Oct at 380 with real touch on hunt/simple-tip, three 10 s clips, shots/14-01.jpg to 14-07.jpg -->
+Before you start: a project in Simple with at least two clips next to each other.
 
-1. Slide the timeline to the join you want a dip on. With three clips there are two ◇, and the last one is the join before the final clip. <!-- walked: chips=2 for three clips, last ◇ at x=274; shots/14-02.jpg -->
-2. Tap that **◇**, then **Dip to black**. The first clip fades down to black and the next comes up from black. The line says "Dip to black 0.5 s". <!-- walked: clipC trIn dipblack 0.5; shots/14-03.jpg, 14-04.jpg; the look of the dip is test T3, not judged by eye here -->
-3. Tap **+** three times to make it 0.8 s, and use the **next** button to jump to 00:20:00 to look at the join. <!-- walked: 0.5 to 0.8, FM.time 20; shots/14-05.jpg, 14-06.jpg -->
-4. Tap **Done**. <!-- walked: shots/14-07.jpg -->
+1. With nothing selected, slide the timeline to the join you want the dip on. On the join, in the clip row, there is a small square made of two slanted halves. With three clips there are two, and the last one is the join before the final clip. <!-- js/simple-timeline.js:721-772 -->
+2. Tap that square, then **Dip to black**. The first clip fades down to black and the next comes up from black. It lasts half a second to begin with. <!-- js/simple-tools.js:1219-1224 transitionRow; js/spine-edit.js:3139 planTransition; js/spine.js:137-160 -->
+3. Tap **+** three times to make it 0.8 s. To look at it, tap the previous or next button, either side of the counter, until the line is on the join: the picture is black there. <!-- js/simple-tools.js:1233-1235; index.html:2484, :2498; js/app.js:2107-2135; black at the join js/spine.js:185-202 -->
+4. Tap the **‹** at the left end of the row twice to finish. <!-- js/simple-tools.js:1268, :1276: once for the clip's tools, once to let go of the clip -->
 
-Note: Simple cannot fade the picture to black at the very end of the video. There is no ◇ after the last clip, and the last clip's tools (Audio, Look, Lift off, Duplicate, Crop, Replace, More, Delete) have no Fade. A transition only exists on a join between two clips. <!-- walked: with the playhead at 29.9 s the last clip is selected and the tray lists exactly those ten tools; no chip after the last clip (chips stayed 2). Read: js/simple-tools.js trayFor, a Fade tool exists only for kind 'audio' (that is the music fade); DESIGN has no end-of-video dip for Simple -->
+On a computer: the tools are in a row at the foot of the panel at the bottom left. Turn the mouse wheel over the row to slide it. <!-- js/simple-tools.js:296-305; seen in a picture at 1280 -->
 
-What to do instead: the sound can still fade out (select the music, then **Fade**). For a picture fade to black, open the project in Full (tutorial 08) and fade the last clip's opacity there. <!-- the music Fade is walked in tutorial 09; the Full route is Read, not walked here -->
+Note: Simple cannot fade the picture to black at the very end of the video. There is no square after the last clip, and a clip's tools have no **Fade**: only a sound has one. A transition only exists on a join between two clips. <!-- js/simple-timeline.js:738 none before the first clip or after the last; js/simple-tools.js:769-787 a clip's tools, :822 a sound's -->
 
-Tip: for a moment of black between two clips you do not need a gap: **Dip to black** on the join is that. <!-- Read -->
+What to do instead: the sound can still fade out (select the music, then **Fade**). For a picture fade to black, open the project in Full (see the lesson **When to switch to the Full editor**) and fade the last clip's opacity there. <!-- js/simple-tools.js:1200-1209 -->
+
+Tip: For a moment of black between two clips you do not need a gap: **Dip to black** on the join is that. <!-- js/spine.js:185-202 -->
 
 ## Verification
-| step | what I did (380 px, real touch, hunt/simple-tip) | what happened | file |
-|---|---|---|---|
-| 1 | swiped to the last join | 2 chips for 3 clips | js/simple-timeline.js |
-| 2 | ◇ then Dip to black | clipC trIn dipblack 0.5 | js/spine-edit.js planTransition |
-| 3 | + three times, next to 20 s | 0.8, FM.time 20 | same |
-| end | playhead at 29.9 s, last clip | ten tools, no Fade, no chip | js/simple-tools.js trayFor |
+| step | file:line (read at a3e442aad, v18.90) | how |
+|---|---|---|
+| 1 | js/simple-timeline.js:721-772 | read; two joins for three clips walked 9 Oct (v17.24) |
+| 2, 3 | js/simple-tools.js:1219-1238; js/spine-edit.js:3139 | walked 9 Oct (v17.24): a dip of 0.5, then 0.8, seen at the join |
+| 4 | js/simple-tools.js:1268, :1276 | read |
+| Note | js/simple-timeline.js:738; js/simple-tools.js:769-787, :822 | read |

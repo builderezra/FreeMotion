@@ -2,24 +2,27 @@
 
 You'll know what Simple can do, what it can't, and how to hop to Full and back without losing anything.
 
-Before you start: a project in Simple with a clip in it (tutorial 01 shows how to switch). <!-- shots/08-01.jpg -->
+Before you start: a project in Simple with a clip in it (the lesson **Switch to Simple and back** shows how to switch).
 
-1. Tap the gear at the top right, then **What should you use?**. A card says what each editor is for and which one you're in. <!-- walked: Simple: "Clips one after another, with text, captions and music. Gaps close up by themselves. Best for a quick video, or if you've never edited." Full: "Everything FreeMotion does: layers anywhere, keyframes, masks, 3D and every effect. For animation, and anything Simple can't do."; js/spine-words.js:17-18; shots/08-01.jpg -->
-2. Stay in Simple for: cutting a clip, making it shorter, putting clips in order, text, music, an overlay on top, an effect, a speed change, exporting. Everything in tutorials 02 to 07. <!-- tutorials 02 to 07 were each walked in Simple; the claim is only about those -->
-3. Look for the small **✦** at the end of a clip. It means that clip has moves (keyframes) on it. You can still edit them: select the clip, tap **More**, **Position / Scale**. <!-- js/simple-timeline.js:179 the badge, title "Has moves and effects"; js/spine.js:414-416 sets it for keyframes and behaviours; walked: after two X keyframes in Position / Scale the clip showed ✦; Position / Scale worked in Simple's More panel; shots/08-02.jpg -->
-4. Switch to Full when you want things Simple does not draw: pieces on different layers at the same time with their own timing, a camera, a group you want to open, masks, 3D. <!-- js/spine-words.js:18 (the card's own words); js/simple-tools.js:227 a camera or a group shows only "Open in Full" and Delete; js/spine-words.js:68 "Open in Full to split this"; NOT WALKED: I could not get a camera or a group to show in Simple here, so those two lines are read from the code, not seen -->
-5. To switch: tap the gear, then **Full** in the top block. The project is the same; nothing is converted. <!-- walked: ed-simple removed; shots/08-03.jpg --> To come back: gear, **Simple**. <!-- tutorial 01; js/editor-mode.js:125 -->
-6. When Simple says "Open in Full" in a line or on a button, that is a **hop**: it opens Full for this one thing and does not change the editor your project opens in next time. <!-- js/editor-mode.js:205-208 hop writes no editor memory; NOT WALKED, no such line could be raised here -->
+1. Tap the gear at the top right, then open the **Editor** row, the one with the switch, with the button at its right end. A card called **What should you use?** says what each editor is for, and the one you're in has a lit edge. <!-- js/app.js:10397-10406 the row, :10413-10419 the card, :10433 the edge; the words js/spine-words.js:36-39. On a phone in Simple the row's name is not drawn (styles.css:9423), its switch and its button are. Seen in a picture of a phone, new look -->
+2. Stay in Simple for: cutting a clip, making it shorter, putting clips in order, text, captions, music, a photo or video on top, an effect, a crossfade, a speed change, exporting. The other Simple lessons show most of these. <!-- js/simple-tools.js:594-623 the bottom row, :668-840 the tools; captions and a photo on top have no lesson of their own -->
+3. Look for the small **✦** at the right end of a clip. It means something on that clip moves or changes over time (keyframes). Simple keeps it and plays it; to change it, switch to Full. <!-- js/simple-timeline.js:241-242; js/spine.js:700-703: for keyframes, behaviours and a group, never for a plain effect --> <!-- look instead: 3. Look for two small diamonds joined by a line at the right end of a clip. They mean something on that clip moves or changes over time (keyframes). Simple keeps it and plays it; to change it, switch to Full. -->
+4. Switch to Full for the things Simple has no tools for: moves you set yourself (keyframes), a camera, a group you want to open, masks, 3D, and an effect's own settings. <!-- js/spine-words.js:38-39; js/simple-tools.js:824 a camera or a group has Open in Full and Delete, nothing else -->
+5. To switch: tap the gear, then **Swap editor**. The project is the same; nothing is converted. To come back, do the same: the gear, then **Swap editor**. <!-- js/app.js:10333-10387; js/spine-words.js:35. #1383 (9): there is no Full and no Simple to tap in the panel -->
+6. A song, an effect, a group and a camera have an **Open in Full** button in Simple. It opens Full on that one thing and does not change the editor your project opens in next time. Come back with the gear, then **Swap editor**. <!-- js/simple-tools.js:641, :822-824, :2119; js/editor-mode.js:303-306 a hop writes no memory -->
 
-Tip: If you can't find a tool in Simple, look in **More** on the selected item before you switch: Position / Scale, Speed, Volume, Customise Shape, Presets and Effects are all there. <!-- walked: tutorials 05 and 06 -->
+On a computer: the gear is near the right end of the row above the timeline, beside the up-arrow. On a narrow window both are in a strip under that row. <!-- index.html:2262 #btn-settings, :2269 #btn-export; styles.css:8946-8958. Seen in pictures of Simple at 1280 -->
 
-If it doesn't work: If the switch says "Finish or close the open tool first", close the crop, touch-up or drawing tool first (tutorial 01). <!-- js/app.js:8395-8440 -->
+Tip: If you can't find a tool in Simple, slide the clip's tools sideways before you switch: **Opacity**, **Crop** and **Transform** are further along, and a clip with sound has **Clear voice** too. <!-- js/simple-tools.js:785-787 -->
+
+If it doesn't work: If the switch says "Finish or close the open tool first", close the crop, touch-up or drawing tool first (see the lesson **Switch to Simple and back**). <!-- js/editor-mode.js:133; js/spine-words.js:42 -->
 
 ## Verification
-| step | what I did (380 px, branch 980-p22-r3, v17.24) | what happened | file:line |
-|---|---|---|---|
-| 1 | gear, What should you use? | the card, "You're here" on Simple | js/app.js:8424-8429 |
-| 3 | two X keyframes in Position / Scale | ✦ on the clip's right end | js/simple-timeline.js:179 |
-| 5 | gear, Full | Full editor | js/editor-mode.js:125 |
-| camera / group lines | not seen | Read only | js/simple-tools.js:227; js/spine-words.js:68 |
-| hop | not seen | Read only | js/editor-mode.js:205 |
+| step | file:line (read at a3e442aad, v18.90) | how |
+|---|---|---|
+| 1 | js/app.js:10397-10433 | seen in a picture of Simple on a phone, new look |
+| 2 | js/simple-tools.js:594-623, :668-840 | read |
+| 3 | js/simple-timeline.js:241-242; js/spine.js:700-703 | the mark walked 9 Oct (v17.24) with two keyframes; when it shows, read |
+| 4 | js/simple-tools.js:824 | read, not walked |
+| 5 | js/app.js:10333-10387; js/editor-mode.js:285 | read; walked 9 Oct (v17.24) with the panel's older switch |
+| 6 | js/simple-tools.js:641, :822-824, :2119; js/editor-mode.js:303-306 | read, not walked |

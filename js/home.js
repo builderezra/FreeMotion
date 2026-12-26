@@ -46,12 +46,14 @@ window.FM = window.FM || {};
     g.setAttribute('aria-hidden', 'true');   // decoration: the OPEN badge / .active carry this for a reader
     g.appendChild(document.createElement('i'));
     host.appendChild(g);
+    const spin = g.firstChild; let up = false;
     const fit = () => {
       const r = host.getBoundingClientRect();
       const d = Math.ceil(Math.max(r.width, r.height) * 1.5);
       if (d > 0) g.style.setProperty('--glint-d', d + 'px');
+      if (d > 0 && !up) phase();
+      up = d > 0;
     };
-    fit();
     /* ⚠️ EVERY RING STARTS AT A RANDOM POINT OF ITS ORBIT — queue 589. Ezra: *"the shiny outline starts
        playing from the top left but I feel it add this vibe of constantly resetting, coz it starts again
        at the top left each time - make it so it spawns at a random paint of the spin cycle, this will
@@ -65,13 +67,16 @@ window.FM = window.FM || {};
        rules (hm/am/sfx/vr-glint); a literal here would be a second copy of a number that must agree
        forever, and it would silently stop randomising the moment anyone changed the speed of one of them.
        ⚠️ **This is the one place every glint ring in the app is built**, so all four get it — the same
-       reason it was centralised in queue 304. */
-    const spin = g.firstChild;
-    if (spin) {
-      const cs = getComputedStyle(spin);
-      const dur = parseFloat(cs.animationDuration) || 0;
+       reason it was centralised in queue 304.
+       ⚠️ **AND IT IS ASKED WHEN THE RING COMES UP, NOT WHEN IT IS BUILT.** Most cards are drawn before they stand in the page (the Add menu, Home's
+       open card, Sound Effects, the recorder), and there an element has no animation to read the length of: those rings got no delay and began at the top
+       left as before, except on a tab pressed inside an open menu. fit() runs again when the card first has a size (the observer below, before the frame is
+       painted), and once more each time a hidden card is shown, so no two openings look alike. */
+    function phase() {
+      const dur = parseFloat(getComputedStyle(spin).animationDuration) || 0;
       if (dur > 0) spin.style.animationDelay = (-(Math.random() * dur)).toFixed(3) + 's';
     }
+    fit();
     if (window.ResizeObserver) {
       const ro = new ResizeObserver(fit);
       ro.observe(host);
@@ -212,6 +217,7 @@ window.FM = window.FM || {};
    * finishes FIRST and its animationend would end the push with the editor barely into its entrance.
    * On this path the arriving editor owns the ending instead (onAppPushEnd). (queue 128) */
   let splitRun = false;
+  let afterPush = null;   // what comes once the move is over: a template asking for his media (459). Dropped when he is back on Home before that
   // Who owns the press, and has it actually been seen. Both are load-bearing:
   //   pressHeld    — an async open (project / template / element) has taken the press for the length
   //                  of its wait. While it is set NOTHING else may move or drop the press: not a
@@ -343,6 +349,7 @@ window.FM = window.FM || {};
   // hide=true finishes the push (the home screen goes away); hide=false just unwinds it, which is
   // what open() needs when you come back before the 280ms is up.
   function endPush(hide) {
+    const then = hide ? afterPush : null; afterPush = null;
     if (pushTimer) { clearTimeout(pushTimer); pushTimer = 0; }
     if (waitTimer) { clearTimeout(waitTimer); waitTimer = 0; }
     if (strandedTimer) { clearTimeout(strandedTimer); strandedTimer = 0; }   // queue 553 — see armStrandedGuard
@@ -365,6 +372,7 @@ window.FM = window.FM || {};
     }
     clearPress();
     closing = false;
+    if (then) setTimeout(then, 0);
   }
   /* ---- the POP: the push, run backwards, on the way back to home (v6.27, queue 60) --------------
    * Ezra: "reverse the open animation when returning to home." Opening a project has pushed since
@@ -417,6 +425,7 @@ window.FM = window.FM || {};
        * the last thing that needs the media, and releaseSceneMedia re-checks for itself that the
        * project is still left by the time its own reads return. */
       if (FM.storage && FM.storage.releaseSceneMedia) FM.storage.releaseSceneMedia();
+      if (FM.releaseScratchSoon) FM.releaseScratchSoon();   // …and the canvases and planes its effects drew in: up to 100 MB of a 4K project was held for as long as he stayed on Home
     };
     thumbTimer = setTimeout(function () {
       thumbTimer = 0;
@@ -567,13 +576,23 @@ window.FM = window.FM || {};
    * to visible, a push that is still in flight is FINISHED, not aborted — by then the project has all but
    * certainly loaded, and the editor is recoverable where two half-screens are not (the same call the
    * stranded timer makes). A pop has its own backstop timer and is left alone. */
+  function mediaBack() {   // what opening Home let go of the open project's media (queue 385, see close)
+    if (!FM.storage || !FM.storage.hydrateSceneMedia) return;
+    FM.storage.hydrateSceneMedia({ onlyMissing: true }).then(function (n) {
+      if (!n) return;   // nothing was released, or nothing came back — leave the frame alone
+      if (FM.loadingDot) FM.loadingDot.check();   // decoding from cold again; say so, as an open does
+      if (FM.seekVideosToTime) FM.seekVideosToTime();
+      FM.storage.warmReverseCaches();
+      if (FM.requestRender) FM.requestRender();
+    });
+  }
   function finishIfStranded(why) {
     const app = document.getElementById('app');
     const mid = document.body.classList.contains('fm-pushing') ||
       !!(app && (app.classList.contains('fm-push-wait') || app.classList.contains('fm-push-in')));
     if (!mid) return false;
     try { console.warn('[home] a push was still in flight on ' + why + ': finishing it (queue 553)'); } catch (e) {}
-    endPush(true);
+    endPush(true); mediaBack();   // #508: the project that was on its way may never come
     return true;
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) finishIfStranded('visibilitychange'); });
@@ -611,7 +630,7 @@ window.FM = window.FM || {};
       const a = document.getElementById('app');
       if (!a || !(a.classList.contains('fm-push-wait') || a.classList.contains('fm-push-in'))) return;
       try { console.warn('[home] the push never finished: finishing it (queue 553)'); } catch (e) {}
-      endPush(true);
+      endPush(true); mediaBack();
     }, STRANDED_MS);
     /* A pop still classed on #app would BEAT the park. fm-pop-out has animation-fill-mode:both, and a
      * running animation always wins over a plain declaration — so `fm-push-wait`'s static transform is
@@ -643,19 +662,24 @@ window.FM = window.FM || {};
     document.body.classList.add('fm-pushing');
     root.classList.add('fm-push-out');
     // Phase 1 parks the editor where fm-push-in would have begun; phase 2 (armPushIn) starts it moving.
-    app.classList.add(wait ? 'fm-push-wait' : 'fm-push-in');
+    /* 459 again (25 Dec): TWO MOVES WITH NOTHING TO LOAD AS WELL. The card of the project that is open already, a new project, a template and an element have nothing
+       to wait for, so they still ran both at once ("they move at the same time and it's just off"), and Home's end at 380 ms cut the editor's 520 ms short.
+       Whoever asks for less motion sees nothing slide, so nothing waits. */
+    const two = !wait && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    app.classList.add(wait || two ? 'fm-push-wait' : 'fm-push-in');
     root.addEventListener('animationend', onPushEnd);   // same function ref every time, so this registers once
     // Backstop. animationend does not fire if the tab is hidden mid-push, and a stranded transform
     // on #app is a permanent bug — so the timer always finishes the job. On the waiting path it is
     // armed by armPushIn instead, because there is nothing to back up until the editor is moving.
-    if (!wait) pushTimer = setTimeout(() => { pushTimer = 0; endPush(true); }, PUSH_MS + 140);
+    if (!wait && !two) pushTimer = setTimeout(() => { pushTimer = 0; endPush(true); }, PUSH_MS + 140);
     /* AN OPEN THAT NEVER SETTLES MUST NOT STRAND THE TRANSITION. Before the split, a hung open left a
      * card pressed and holdPress's WAIT.stuck timer let it go. On this path the press was handed to
      * the push on the tap, so what a hung open strands now is the push itself — home dimmed at -24%,
      * the editor parked off-screen, and nothing ever arriving. Same deadline, same reasoning, applied
      * to the thing that is actually at risk. (queue 128) */
     if (wait) waitTimer = setTimeout(() => { waitTimer = 0; abortPush(); }, WAIT.stuck);
-    splitRun = !!wait;
+    splitRun = !!wait || two;
+    if (two) armPushIn();   // nothing to load: it comes as soon as the list has left
     return true;
   }
 
@@ -918,6 +942,9 @@ window.FM = window.FM || {};
     }, { passive: false });
   }
 
+  /* #1389 (20): the name a card, a heading, a menu or a button says for a saved project (a template, an element). One saved empty, or as spaces only, before the fields refused
+     that, is Untitled everywhere here, so nothing on Home is a nameless row or a button for nothing */
+  function nameSaid(x, none) { const s = x && x.name != null ? String(x.name) : ''; return s.trim() ? s : none || 'Untitled'; }
   function el(tag, cls, text) {
     const d = document.createElement(tag);
     if (cls) d.className = cls;
@@ -1161,6 +1188,8 @@ window.FM = window.FM || {};
   function dayStart(ts) { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); }
   function dayEnd(ts) { const d = new Date(ts); d.setHours(23, 59, 59, 999); return d.getTime(); }
   function daysInMonth(y, mo) { return new Date(y, mo + 1, 0).getDate(); }
+  // the Monday a day's week began on, BACK weeks earlier (#1388 (14)). By the calendar, not by 24 hours times seven: a day can have 23 or 25
+  function weekStart(ts, back) { const d = new Date(ts); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (d.getDay() + 6) % 7 - 7 * (back || 0)); return d.getTime(); }
   function monthIndex(w) {
     if (!w || w.length < 3) return -1;
     if (w === 'sept') return 8;
@@ -1187,8 +1216,10 @@ window.FM = window.FM || {};
     let m;
     if (t === 'today') return { a: dayStart(now), b: dayEnd(now) };
     if (t === 'yesterday') return { a: dayStart(now - DAY_MS), b: dayEnd(now - DAY_MS) };
-    if (t === 'this week' || t === 'week') return { a: dayStart(now - 6 * DAY_MS), b: dayEnd(now) };
-    if (t === 'last week') return { a: dayStart(now - 13 * DAY_MS), b: dayEnd(now - 7 * DAY_MS) };
+    /* #1388 (14): HIS WEEKS, Monday to Sunday. They were counted back from today, so on Wednesday 16 December "last week" was the 3rd to the 9th
+       and his projects of Friday and Sunday were in neither week's words: "Nothing matched". */
+    if (t === 'this week' || t === 'week') return { a: weekStart(now), b: dayEnd(now) };
+    if (t === 'last week') return { a: weekStart(now, 1), b: weekStart(now) - 1 };
     if (t === 'this month' || t === 'month') return monthRange(D.getFullYear(), D.getMonth());
     if (t === 'last month') return monthRange(D.getFullYear(), D.getMonth() - 1);
     if (t === 'this year' || t === 'year') return { a: new Date(D.getFullYear(), 0, 1).getTime(), b: new Date(D.getFullYear() + 1, 0, 1).getTime() - 1 };
@@ -1385,7 +1416,7 @@ window.FM = window.FM || {};
     const row = el('div', 'hx-proj'); parent.appendChild(row);
     hxThumb(p, row);
     const vs = el('div', 'hx-vs'); row.appendChild(vs);
-    vs.appendChild(el('div', 'hx-nm', p.name || 'Untitled'));
+    vs.appendChild(el('div', 'hx-nm', nameSaid(p)));
     const bits = [fmtDur(p.duration)];
     if (p.layers != null) bits.push(p.layers + (p.layers === 1 ? ' layer' : ' layers'));
     if (p.modified) bits.push(ago(p.modified));
@@ -1411,7 +1442,7 @@ window.FM = window.FM || {};
     const lib = noun === 'template' ? FM.templates : noun === 'element' ? FM.elements : null;
     const find = id => (lib ? (lib.list() || []).find(x => x.id === id) : null) || (FM.projects.list() || []).find(x => x.id === id) || null;
     const first = lib ? (lib.list() || []).find(x => x.id === ids[0]) : null;
-    const names = ids.map(id => (find(id) || {}).name || 'Untitled');
+    const names = ids.map(id => nameSaid(find(id)));
     return { thumb: first ? first.thumb : null, pid: first ? null : ids[0], name: ids.length + ' ' + noun + (ids.length === 1 ? '' : 's'),
       line: names.slice(0, 3).join(', ') + (names.length > 3 ? ' and ' + (names.length - 3) + ' more' : '') };
   }
@@ -1681,7 +1712,7 @@ window.FM = window.FM || {};
       build: side => {
         const card = sideCard('.hm-card[data-pid="' + cssId(p.id) + '"]', () => projectCard(p)), S = card._fmSide;
         side.appendChild(sidePic(p.width, p.height, FM.projects.getThumb(p.id), false));
-        sideHead(side, open ? { dot: true, words: 'Open in the editor' } : null, p.name || 'Untitled');
+        sideHead(side, open ? { dot: true, words: 'Open in the editor' } : null, nameSaid(p));
         sideFacts(side, [['Aspect', aspectLabel(p.width, p.height)], ['Resolution', p.width && p.height ? p.width + ' × ' + p.height : ''], ['Frame rate', p.fps ? p.fps + ' fps' : ''],
           ['Layers', p.layers != null ? String(p.layers) : ''], ['Length', fmtDur(p.duration)], ['Edited', ago(p.modified)]]);
         const acts = el('div', 'hm-side-acts'), has = S ? S.items().filter(Boolean).map(x => x.label) : [];
@@ -1689,7 +1720,7 @@ window.FM = window.FM || {};
         if (S) acts.appendChild(sideBtn('hm-side-go', 'Continue editing', 'go', () => S.go(), true));
         if (has.indexOf('Duplicate') >= 0) acts.appendChild(sideBtn('hm-side-b', 'Duplicate', 'dup', run('Duplicate')));
         if (has.indexOf('Export video…') >= 0) acts.appendChild(sideBtn('hm-side-b', 'Export', 'exp', run('Export video…')));
-        if (S) acts.appendChild(sideMore(p.name || 'Untitled', S.menu));
+        if (S) acts.appendChild(sideMore(nameSaid(p), S.menu));
         side.appendChild(acts);
       },
     };
@@ -1704,13 +1735,13 @@ window.FM = window.FM || {};
       build: side => {
         const card = sideCard('.hm-card[data-pid="' + cssId(x.id) + '"]', () => (tpl ? templateCard(x) : elementCard(x))), S = card._fmSide;
         side.appendChild(sidePic(tpl ? x.width : 1, tpl ? x.height : 1, x.thumb || null, !tpl));
-        sideHead(side, { words: tpl ? 'Template' : 'Element' }, x.name || (tpl ? 'Template' : 'Element'));
+        sideHead(side, { words: tpl ? 'Template' : 'Element' }, nameSaid(x, tpl ? 'Template' : 'Element'));
         sideFacts(side, tpl ? [['Aspect', aspectLabel(x.width, x.height)], ['Size', x.width && x.height ? x.width + ' × ' + x.height : ''], ['Length', fmtDur(x.duration)]]
           : [['Layers', String(n)], ['Size', x.width && x.height ? x.width + ' × ' + x.height : ''], ['Length', x.duration ? fmtDur(x.duration) : '']]);
         const acts = el('div', 'hm-side-acts');
         if (S && tpl) { acts.appendChild(sideBtn('hm-side-go', 'New project from template', 'go', () => S.go(), true)); acts.appendChild(sideBtn('hm-side-b', 'Edit template', 'edit', () => S.edit())); }
         if (S && !tpl) { acts.appendChild(sideBtn('hm-side-go', 'Edit element', 'go', () => S.go(), true)); acts.appendChild(sideBtn('hm-side-b', 'Add to the open project', 'add', () => S.use())); }
-        if (S) acts.appendChild(sideMore(x.name || (tpl ? 'Template' : 'Element'), S.menu));
+        if (S) acts.appendChild(sideMore(nameSaid(x, tpl ? 'Template' : 'Element'), S.menu));
         side.appendChild(acts);
       },
     };
@@ -1735,7 +1766,7 @@ window.FM = window.FM || {};
         }
         side.appendChild(stage);
         const len = picked.reduce((s, x) => s + (x.duration || 0), 0), lay = picked.reduce((s, x) => s + (x.layers || x.count || 0), 0);
-        const names = picked.slice(0, 3).map(x => x.name || 'Untitled').join(', ') + (picked.length > 3 ? ' and ' + (picked.length - 3) + ' more' : '');
+        const names = picked.slice(0, 3).map(x => nameSaid(x)).join(', ') + (picked.length > 3 ? ' and ' + (picked.length - 3) + ' more' : '');
         sideHead(side, { words: 'Selected' }, n + ' ' + noun, n ? [names, K.noun === 'project' ? fmtDur(len) : '', lay ? lay + (lay === 1 ? ' layer' : ' layers') : ''].filter(Boolean).join(' · ') : '');
         const acts = el('div', 'hm-side-acts');
         const fwd = sel => () => { const b = document.querySelector('#hm-selbar ' + sel); if (b && !b.disabled) b.click(); };
@@ -1774,7 +1805,7 @@ window.FM = window.FM || {};
        offset and the per-card tile pair moved to the background with the field itself, where there is
        one surface and so nothing to de-synchronise. The cards are smooth now; see #hm-grain. */
     card.setAttribute('role', 'button'); card.tabIndex = 0; card.dataset.pid = p.id;
-    card.setAttribute('aria-label', (p.name || 'Untitled') + ', open project');
+    card.setAttribute('aria-label', nameSaid(p) + ', open project');
     const th = el('div', 'hm-thumb');
     // Thumbnails now live in IndexedDB (out of the autosave-hot index) — load async, placeholder first.
     const ph = drawnMark('span', 'hm-thumb-empty', 'play'); th.appendChild(ph);
@@ -1785,7 +1816,7 @@ window.FM = window.FM || {};
     const cx = collabOf(p);
     if (cx) th.appendChild(liveBadge(cx));
     // The tick is selectify's now (v6.17) — appending one here as well would put TWO in the corner.
-    const name = named(p.name || 'Untitled');
+    const name = named(nameSaid(p));
     // duration lives on the thumb badge; the meta line carries the set: aspect · resolution · fps · layers
     const meta = el('div', 'hm-meta');
     const mi = txt => { if (txt) meta.appendChild(el('span', 'hm-mi', txt)); };
@@ -1884,7 +1915,7 @@ window.FM = window.FM || {};
            again (Share would arm a new room, and write a save point of its own, just to show the list). With
            Labs on only, and never on somebody else's shared copy — the save points are the owner's. */
         ...((FM.collab && FM.collab.ui && FM.collab.ui.labsOn && FM.collab.ui.labsOn() && FM.collab.ui.versions && !p.collab && ckptPids && ckptPids.has(p.id))
-          ? [{ label: 'Earlier versions…', action: () => { FM.collab.ui.versions(p.id, p.name || 'Untitled'); } }] : []),
+          ? [{ label: 'Earlier versions…', action: () => { FM.collab.ui.versions(p.id, nameSaid(p)); } }] : []),
         // Sits directly under Duplicate: both make a NEW thing out of this project, so they read as a
         // pair. It was buried below Select… (a mode, not a creation) and Ezra asked for a feature that
         // was already here — which is a findability problem, not a missing one.
@@ -1958,8 +1989,8 @@ window.FM = window.FM || {};
           // #1004 + #1005: a project that can't be opened is asked about in its own words, with Save a copy first
           if (FM.projects.isUnreadable && FM.projects.isUnreadable(p.id)) { await deleteUnreadable(p, shared); return; }
           const message = who.length ? namesOf(who) + (who.length === 1 ? ' is' : ' are') + ' working in this now. Deleting ends it for everyone. This cannot be undone.'
-            : shared ? 'Delete "' + (p.name || 'Untitled') + '"? It is shared, so deleting it stops sharing, and the link and short code stop working. This cannot be undone.'
-            : 'Delete "' + (p.name || 'Untitled') + '"? This cannot be undone.';
+            : shared ? 'Delete "' + nameSaid(p) + '"? It is shared, so deleting it stops sharing, and the link and short code stop working. This cannot be undone.'
+            : 'Delete "' + nameSaid(p) + '"? This cannot be undone.';
           if (!await (lookOn() ? hxOpen('delete', p, { message: message, from: menuFrom }) : FM.ask({ title: 'Delete project', message: message, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look
           await FM.projects.remove(p.id, shared && (() => endSharedFor(p.id))); render();   // #1233: as in deleteUnreadable
         } }]),
@@ -2306,8 +2337,8 @@ window.FM = window.FM || {};
       if (!n) return; let ids = [...selected];
       /* #967 B3 review: the shared projects among them — said, and ended for the people in them first (sharedOf). */
       const sh = K.noun === 'project' ? sharedOf(ids) : { ids: [], who: [], live: null };
-      const liveName = sh.live ? ((FM.projects.list() || []).find(x => x.id === sh.live) || {}).name || 'Untitled' : '';
-      const onlyName = sh.ids.length === 1 ? ((FM.projects.list() || []).find(x => x.id === sh.ids[0]) || {}).name || 'Untitled' : '';
+      const liveName = sh.live ? nameSaid((FM.projects.list() || []).find(x => x.id === sh.live)) : '';
+      const onlyName = sh.ids.length === 1 ? nameSaid((FM.projects.list() || []).find(x => x.id === sh.ids[0])) : '';
       const shareNote = sh.who.length ? ' ' + namesOf(sh.who) + (sh.who.length === 1 ? ' is' : ' are') + ' working in “' + liveName + '” now. Deleting ends it for everyone.'
         : sh.ids.length ? ' ' + (sh.ids.length === 1 ? '“' + onlyName + '” is shared' : sh.ids.length + ' of them are shared') + ', so deleting stops sharing, and the link and short code stop working.'
         : '';
@@ -2581,7 +2612,7 @@ window.FM = window.FM || {};
         if (pid === false) return;   // queue 690: his open project could not be saved and he chose to stay
         if (!pid) { if (FM.toast) FM.toast('That template’s data is missing. Save it again'); return; }
         FM.home.close({ push: true, lead: card });
-        if (FM.toast) FM.toast('Editing “' + (t.name || 'template') + '”. Your changes save back to it when you go Home', 3600);
+        if (FM.toast) FM.toast('Editing “' + (t.name || 'template') + '”', 2400);
       } finally { clearPress(true); editing = false; }
     }
     async function use() {
@@ -2608,7 +2639,7 @@ window.FM = window.FM || {};
              nothing, every time, without a word.
              Silence is the bug, not the behaviour. Same shape as queue 603 and queue 618 clause 2:
              the app knew exactly why and said nothing, so it read as the feature being absent. */
-          setTimeout(() => {
+          const ask = () => {
             if (!FM.templateFill) return;
             if (FM.templateFill.open()) return;
             /* THIS MESSAGE USED TO BE THE WHOLE FIX, and queue 619 replaced it with the feature.
@@ -2618,7 +2649,8 @@ window.FM = window.FM || {};
                no text and no shapes — very nearly an empty one — and the message has to say that
                instead, or it names a cause that is no longer the cause. */
             if (FM.toast) FM.toast('That template has nothing to fill in (no clips, text or shapes), so it opened as a project.', 4600);
-          }, 420);
+          };
+          if (closing) afterPush = ask; else setTimeout(ask, 420);   // once both moves are over, however long they take (459)
         } else if (FM.toast) FM.toast('Could not load that template');
       } finally { clearPress(true); }   // eased: on the push path startPush already took it, so this only runs when nothing happened
     }
@@ -2696,7 +2728,7 @@ window.FM = window.FM || {};
         if (pid === false) return;   // queue 690: his open project could not be saved and he chose to stay
         if (!pid) { if (FM.toast) FM.toast('That element’s data is missing. Save it again'); return; }
         FM.home.close({ push: true, lead: card });
-        if (FM.toast) FM.toast('Editing “' + (e.name || 'element') + '”. Your changes save back to it when you go Home', 3600);
+        if (FM.toast) FM.toast('Editing “' + (e.name || 'element') + '”', 2400);
       } finally { clearPress(true); }
     }
     async function use() {
@@ -2765,7 +2797,7 @@ window.FM = window.FM || {};
     }
     card.appendChild(dthumb);
     const body = el('div', 'hm-meta');
-    body.appendChild(named(p.name || 'Untitled'));
+    body.appendChild(named(nameSaid(p)));
     /* SAY WHICH KIND OF DRAFT THIS IS (queue 525). Two very different things wear this card:
        · `ofElement` set → a workspace that is EDITING an existing element (queue 505's one-workspace-
          per-element route). Closing it writes back into that element. Worth naming, because deleting it
@@ -2788,13 +2820,12 @@ window.FM = window.FM || {};
        Templates, so it must not tell him to save it as an element. */
     const looseT = !!(p.templateDraft && !p.ofTemplate);
     body.appendChild(el('div', 'hm-sub', p.ofTemplate
-      ? (orphanT ? 'Its template was deleted. Open it to keep the work, or delete this draft' : ('Editing ' + (ofTpl ? '“' + ofTpl + '”' : 'a template') + '. Close it to save your changes back'))
+      ? (orphanT ? 'Its template was deleted' : ('Editing ' + (ofTpl ? '“' + ofTpl + '”' : 'a template')))
       : p.ofElement
-      ? (orphanE ? 'Its element was deleted. Open it to keep the work, or delete this draft' : ('Editing ' + (ofName ? '“' + ofName + '”' : 'an element') + '. Close it to save your changes back'))
-      /* #948 fix 2: started from the + card — it saves itself, so the card says so rather than pointing at the ⋯ */
-      : (p.libNew === 'element' || p.libNew === 'template') ? 'Not saved yet. Open it, then go back Home and it saves itself as ' + (p.libNew === 'template' ? 'a template' : 'an element')
-      : looseT ? 'Draft: open it, build it, then ⋯ → Save as template'
-      : 'Draft: open it, build it, then ⋯ → Save as element'));
+      ? (orphanE ? 'Its element was deleted' : ('Editing ' + (ofName ? '“' + ofName + '”' : 'an element')))
+      /* #948 fix 2: started from the + card, it saves itself when he goes Home; a card he sees was refused or left another way: not saved yet */
+      : (p.libNew === 'element' || p.libNew === 'template') ? 'Not saved yet'
+      : 'Draft'));
     /* #1255 HT2 / HE2: under the new look a draft is a poster on Templates and a tile on Elements, its line a Draft tag and its
        state in words (the line above says the same with the instructions, and stays in the card, hidden by the look) */
     if (lookOn()) {
@@ -2854,7 +2885,7 @@ window.FM = window.FM || {};
         { label: 'Select…', action: () => enterSelect(p.id) },
         { sep: true },
         { label: 'Delete draft…', danger: true, action: async () => {
-          const q = 'Delete the draft “' + (p.name || 'Untitled') + '”? ' + (p.ofTemplate ? 'Anything in it that you have not saved back to its template will be lost.' : p.ofElement ? 'Anything in it that you have not saved back to its element will be lost.' : looseT ? 'It was never saved as a template, so everything in it will be lost.' : 'It was never saved as an element, so everything in it will be lost.');   // queue 771: the right noun
+          const q = 'Delete the draft “' + nameSaid(p) + '”? ' + (p.ofTemplate ? 'Anything in it that you have not saved back to its template will be lost.' : p.ofElement ? 'Anything in it that you have not saved back to its element will be lost.' : looseT ? 'It was never saved as a template, so everything in it will be lost.' : 'It was never saved as an element, so everything in it will be lost.');   // queue 771: the right noun
           if (!await (lookOn() ? hxOpen('delete', p, { title: 'Delete draft', message: q, from: more }) : FM.ask({ title: 'Delete draft', message: q, ok: 'Delete', danger: true }))) return;   // #1255 HX2 under the look: a draft is a project, drawn as one
           /* DO IT FOR HIM (queue 617 clause 4). This used to call `discardDraft`, which refuses on the
              draft you have open, and then TOLD HIM to go and open another one first — so the last
@@ -3001,7 +3032,7 @@ window.FM = window.FM || {};
     const b = el('button', 'hm-ln-pc');
     b.type = 'button';
     b.dataset.pid = p.id;
-    b.setAttribute('aria-label', (p.name || 'Untitled') + (which === 'templates' ? ', save it as a template' : ', save it as an element'));
+    b.setAttribute('aria-label', nameSaid(p) + (which === 'templates' ? ', save it as a template' : ', save it as an element'));
     const th = el('span', 'hm-ln-th');
     const ph = drawnMark('span', 'hm-thumb-empty', 'play');   // the placeholder projectCard shows until the picture has painted
     th.appendChild(ph);
@@ -3013,7 +3044,7 @@ window.FM = window.FM || {};
       th.insertBefore(img, ph);
     }).catch(() => {});
     b.appendChild(th);
-    b.appendChild(el('span', 'hm-ln-nm', p.name || 'Untitled'));
+    b.appendChild(el('span', 'hm-ln-nm', nameSaid(p)));
     b.appendChild(el('span', 'hm-ln-mt', [aspectLabel(p.width, p.height), fmtDur(p.duration)].filter(Boolean).join(' · ')));
     b.addEventListener('click', () => lnFromProject(which, p));
     return b;
@@ -3174,7 +3205,7 @@ window.FM = window.FM || {};
   async function lnFromProject(which, p) {
     if (lnBusy) return;
     lnBusy = true;
-    const name = String(p.name || '').trim() || 'Untitled';
+    const name = nameSaid(p).trim();
     try {
       lnClose();
       if (FM.toast) FM.toast('Saving…', 1200);
@@ -3430,10 +3461,7 @@ window.FM = window.FM || {};
          in both modes: nothing above the cards changes height when Select comes on or goes off. */
       const h = FM.projects.health && FM.projects.health();
       if (h && h.level !== 'ok') {
-        const msg = h.level === 'full'
-          ? 'You have ' + h.count + ' projects. Things still run fast. Use a project’s ⋯ menu to select any you don’t need.'
-          : 'You have ' + h.count + ' projects. Use a project’s ⋯ menu to select, bulk-delete or duplicate.';
-        grid.appendChild(el('div', 'hm-note', msg));
+        grid.appendChild(el('div', 'hm-note', h.count + ' projects'));
       }
       list.forEach(p => { shownIds.push(p.id); grid.appendChild(projectCard(p)); });
       pruneSelection();
@@ -3441,7 +3469,7 @@ window.FM = window.FM || {};
       // #1082: the lessons (js/tutorials.js). The list arrives by fetch, so the cards go in when it lands — and not at
       // all if he has moved to another tab by then (still()). Search filters them by title and group.
       if (FM.tutorials) FM.tutorials.fill(grid, query, { emptyState: emptyState, still: () => tab === 'tutorials' });
-      else grid.appendChild(emptyState('tutorial', 'Tutorials are coming', 'Short walkthroughs of the editor will live here.'));
+      else grid.appendChild(emptyState('tutorial', 'Tutorials are coming'));
     } else if (tab === 'templates') {
       let list = pinSort('templates', FM.templates.list(), t => t.id);
       if (query && list.length) {
@@ -3455,7 +3483,7 @@ window.FM = window.FM || {};
         renderSelBar();
         return;
       }
-      if (!list.length) grid.appendChild(emptyState('template', 'No templates yet', 'Tap + to start one from scratch or from one of your projects.'));   // #948: the + card does both
+      if (!list.length) grid.appendChild(emptyState('template', 'No templates yet'));   // #948: the + card does both
       list.forEach(t => { shownIds.push(t.id); grid.appendChild(templateCard(t)); });
       /* ⚠️ queue 828: THE TICK LIST MUST ONLY EVER HOLD WHAT IS ON SCREEN. pruneSelection exists for this
          and its own comment describes the surprise — the PROJECTS tab called it on both its paths, and the
@@ -3493,7 +3521,7 @@ window.FM = window.FM || {};
          the truth about what it holds. Tapping one reopens it to keep building; it becomes a real
          element when you save it from the project's ⋯ menu, and the draft goes with it. */
       const drafts = (FM.projects.list() || []).filter(p => p.elementDraft);
-      if (!list.length && !drafts.length) grid.appendChild(emptyState('element', 'No elements yet', 'An element is a saved piece (a watermark, a logo, a lower-third) that you drop into any edit.'));
+      if (!list.length && !drafts.length) grid.appendChild(emptyState('element', 'No elements yet'));
       drafts.forEach(p => { shownIds.push(p.id); grid.appendChild(elementDraftCard(p)); });
       list.forEach(e => { shownIds.push(e.id); grid.appendChild(elementCard(e)); });
       pruneSelection();   // queue 828: the elements list too — see the note on the templates branch
@@ -3586,7 +3614,7 @@ window.FM = window.FM || {};
     const fab = document.getElementById('hm-new');
     if (fab) {
       fab.classList.add('hm-in-fab');
-      fab.style.animationDelay = (0.05 + Math.min(seq.length, cap + 1) * step).toFixed(3) + 's';
+      fab.style.animationDelay = '0.05s';   // with the bar at the top, never after the last project (Ezra, 23 Dec: it "always loads in last and it looks really tacky")
     }
     // Strip the whole thing once it has played. The class is what arms the animation, so leaving it
     // on would restage the screen on every tab switch and every search keystroke. 2s is past the
@@ -3667,7 +3695,7 @@ window.FM = window.FM || {};
     const row = el('div', 'hm-search-chips'); row.hidden = true;
     row.setAttribute('role', 'group'); row.setAttribute('aria-label', 'Search by date');
     const last = new Date(); last.setDate(1); last.setMonth(last.getMonth() - 1);
-    [['Yesterday', 'Yesterday'], ['Last week', 'Last week'], ['This month', 'This month'],
+    [['Yesterday', 'Yesterday'], ['This week', 'This week'], ['Last week', 'Last week'], ['This month', 'This month'],
       [last.toLocaleString('en', { month: 'long' }), last.toLocaleString('en', { month: 'long' }) + ' ' + last.getFullYear()]].forEach(w => {
       const c = el('button', 'hm-search-chip', w[0]); c.type = 'button';
       c.addEventListener('click', () => { inp.value = w[1]; query = w[1]; render(); });
@@ -3715,7 +3743,6 @@ window.FM = window.FM || {};
     if (on) { inp.focus(); }
     else {
       inp.value = '';
-      const hint = document.querySelector('.hm-search-hint'); if (hint) hint.classList.remove('hidden');
       if (query) { query = ''; render(); }
     }
   }
@@ -4121,7 +4148,7 @@ window.FM = window.FM || {};
     dot.setAttribute('aria-hidden', 'true');
     if (p.color) dot.style.background = p.color;   // his profile's own colour, through the CSSOM (never markup)
     sub.appendChild(dot); sub.appendChild(document.createTextNode('Local profile'));
-    who.appendChild(el('b', 'ctx-head-name', p.name || '')); who.appendChild(sub);
+    who.appendChild(el('b', 'ctx-head-name', nameSaid(p))); who.appendChild(sub);
     h.appendChild(av); h.appendChild(who);
     return h;
   }
@@ -4161,8 +4188,7 @@ window.FM = window.FM || {};
      fallback alone would never show him 60. */
   const NP_FPS = 60;
   const NP_FPS60_KEY = 'fm.newproj.fps60';
-  const NP_ASPECTS = ['9:16', '16:9', '1:1', '4:5', '4:3', 'custom'];   // whitelist: a corrupt remembered value must not reach the a/b maths as NaN
-  let npAspect = '9:16', npBg = '#000000', dlgEsc = null;
+  let npAspect = 'custom', npBg = '#000000', dlgEsc = null;
   const npEl = id => document.getElementById(id);
   const npClampDim = v => Math.max(16, Math.min(7680, Math.round((parseInt(v, 10) || 16) / 2) * 2));   // even + sane bounds, same clamp as Canvas settings
   function npCompute() {
@@ -4519,7 +4545,7 @@ window.FM = window.FM || {};
     const orbRect = orb ? orb.getBoundingClientRect() : null;   // read BEFORE the card covers it (#947's ripple starts here)
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(NEWP_KEY)) || {}; } catch (e) {}
-    npAspect = NP_ASPECTS.indexOf(saved.aspect) >= 0 ? saved.aspect : '9:16';
+    npAspect = 'custom';   // his words, 25 Dec: "Custom should be the first option and default not the last": every time, whatever shape the last project had
     npBg = (saved.bg === 'none' || /^#[0-9a-f]{6}$/i.test(saved.bg || '')) ? saved.bg : '#000000';
     // set every control EVERY time (not just when remembered) — the dialog is reused, so a value
     // left behind by the previous open would silently become the next project's setting
@@ -4562,7 +4588,7 @@ window.FM = window.FM || {};
     const dlg = npEl('hm-dialog');
     const name = (npEl('hm-new-name').value || '').trim() || npDefaultName || 'Untitled';   // queue 991: left empty = the suggestion
     const s = npCompute(), fps = npFps();
-    try { localStorage.setItem(NEWP_KEY, JSON.stringify({ aspect: npAspect, res: npEl('hm-new-res').value, fps: fps, bg: npBg, w: s.w, h: s.h })); } catch (e) {}
+    try { localStorage.setItem(NEWP_KEY, JSON.stringify({ res: npEl('hm-new-res').value, fps: fps, bg: npBg, w: s.w, h: s.h })); } catch (e) {}
     dlg.classList.add('hidden');
     FM.modalFocus(dlg, null);
     if (!(await leaveOk())) return;   // #967 B3: New project is another project too — Stay leaves him on Home
@@ -4660,8 +4686,6 @@ window.FM = window.FM || {};
         // per-keystroke rebuild made a big library strobe its ▶ placeholders while typing
         let sTimer = null;
         sInp.addEventListener('input', () => {
-          const hint = document.querySelector('.hm-search-hint');
-          if (hint) hint.classList.toggle('hidden', !!sInp.value);   // reclaim the space once they're typing (phones: keyboard up)
           clearTimeout(sTimer);
           sTimer = setTimeout(() => { query = sInp.value.trim(); render(); }, 110);
         });
@@ -4688,7 +4712,6 @@ window.FM = window.FM || {};
         const clr = document.getElementById('hm-search-clear');
         if (clr) clr.addEventListener('click', () => {
           sInp.value = ''; query = '';
-          const hint = document.querySelector('.hm-search-hint'); if (hint) hint.classList.remove('hidden');
           render(); sInp.focus();
         });
       }
@@ -4897,16 +4920,11 @@ window.FM = window.FM || {};
        * here rather than there is what makes that path work.
        * `onlyMissing` makes it a no-op in every other case — after a real load every layer already has
        * its record — so this costs one skipped loop on the common path. */
-      if (FM.storage && FM.storage.hydrateSceneMedia) {
-        FM.storage.hydrateSceneMedia({ onlyMissing: true }).then(function (n) {
-          if (!n) return;   // nothing was released, or nothing came back — leave the frame alone
-          if (FM.loadingDot) FM.loadingDot.check();   // decoding from cold again; say so, as an open does
-          if (FM.seekVideosToTime) FM.seekVideosToTime();
-          FM.storage.warmReverseCaches();
-          if (FM.requestRender) FM.requestRender();
-        });
-      }
-      if (FM.requestRender) FM.requestRender();
+      /* #508: …unless he goes into ANOTHER project and the editor is parked for it (`wait`, and the slide did start). What is in the editor is then the project he is leaving: its photos and clips were read
+         and decoded once more, and it was drawn whole, only to be let go again a moment later, while the new one was waiting for its turn. Taken back, Home stands here again and they stay let go. */
+      const onward = push && closing && !!(opts && opts.wait);
+      if (!onward) mediaBack();
+      if (!onward && FM.requestRender) FM.requestRender();
       libEditSync();   // #948 fix 3: a template or element workspace says so, and has no Export
       try { localStorage.setItem('fm.view', 'editor'); } catch (e) {}   // in the editor now — reloads return here
       /* #967: a project he shared, kept behind Home at a cold launch, starts sharing again when he goes INTO it — not

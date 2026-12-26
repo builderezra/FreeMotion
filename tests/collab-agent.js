@@ -312,6 +312,10 @@
       await sleep(400); return snap936();
     },
     fresh936make: async function () { await FM.projects.create({ name: 'First', confirmed: true }); if (FM.home && FM.home.refresh) FM.home.refresh(); await sleep(700); return snap936(); },   // Home re-renders as it does when he comes back to it
+    /* #1412: what the clipboard holds, a layer made and copied, and nothing kept */
+    clip1412: function () { return { n: (FM.clipboard || []).length, names: (FM.clipboard || []).map(function (e) { return e.snapshot.name; }) }; },
+    clip1412copy: async function () { await FM.projects.create({ name: 'Copied from', confirmed: true }); await sleep(300); const L = FM.makeLayer('text', { name: 'Kept 1412', text: 'Kept' }); FM.scene.layers.push(L); FM.scene.selectedIds = [L.id]; FM.scene.selectedId = L.id; const n = FM.copySelection(); await sleep(600); return n; },
+    clip1412none: async function () { FM.clipboard = []; return FM.storage.keepClip(null); },
     fresh936delete: async function () {
       const cur = FM.projects.currentId();
       const ids = cur ? [cur] : FM.projects.list().filter(function (p) { return !p.elementDraft && !p.templateDraft; }).map(function (p) { return p.id; });

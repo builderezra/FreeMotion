@@ -302,8 +302,8 @@ window.FM = window.FM || {};
     card.appendChild(top);
 
     // Said on the panel, not only in a changelog: this is the question anyone sensible asks before
-    // letting an app hear them.
-    card.appendChild(el('div', 'vr-privacy', 'Stays on this device, stored beside your imported files. Nothing is uploaded.'));
+    // letting an app hear them. Four words of privacy, not a line on how to use it (Ezra, 23 Dec).
+    card.appendChild(el('div', 'vr-privacy', 'Stays on this device'));
 
     ui.msg = el('div', 'vr-msg hidden');
     card.appendChild(ui.msg);
@@ -471,7 +471,7 @@ window.FM = window.FM || {};
     if (!rec) ui.quiet.classList.add('hidden');
     ui.status.textContent =
       arming ? 'Asking for the microphone…'
-      : state === 'idle' ? 'Mic is live. Tap to record'
+      : state === 'idle' ? 'Mic is live'
       : rec ? 'Recording…'
       : rev ? 'Recorded ' + seconds.toFixed(1) + 's, mic released'
       : '';
@@ -747,9 +747,7 @@ window.FM = window.FM || {};
   function paintLands() {
     landsFirst = !!(FM.scene && FM.scene.layers && FM.scene.layers.length === 0);
     landsAt = FM.time || 0;
-    ui.lands.textContent = landsFirst
-      ? 'Will start the composition at 0:00.'
-      : 'Lands at ' + clockFine(landsAt) + ': where the playhead is, same as an import.';
+    ui.lands.textContent = 'Lands at ' + clockFine(landsFirst ? 0 : landsAt);
   }
 
   /* 1193 (hunt LOW #8): A TAKE WHOSE ADD FAILED COMES BACK, IT IS NOT THROWN AWAY. commit() closes the panel before the add

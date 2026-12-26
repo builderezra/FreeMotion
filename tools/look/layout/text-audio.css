@@ -178,8 +178,8 @@ html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw > .afxb-bars > i { back
 
 /* ═══ AUDIO: the audio effects sheet on a phone (MAU2, MEQ2, MVO2) ═══ */
 @media (max-width: 700px) {
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet { background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
-  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet > .fxb-top { gap: 8px; padding: 6px 10px 8px; background: var(--n-s1); }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet { --fxb-row: 55px; background: var(--n-s1); border-top: 1px solid var(--n-line-strong); border-radius: 16px 16px 0 0; }
+  html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-top { gap: 8px; padding: 6px 10px 8px; background: var(--n-s1); }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet :is(.fxb-close, .fxb-search-btn) { box-sizing: border-box; width: 40px; height: 40px; background: transparent; border: 1px solid var(--n-line-strong); color: var(--n-t1); box-shadow: none; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-disc { fill: transparent; }
   html:root[data-ui="LOOK"][data-theme] #afx-browser.fxb-sheet .fxb-top .fxb-close .fm-x-cross { stroke: var(--n-t1); }
@@ -315,7 +315,6 @@ html:root[data-ui="LOOK"][data-theme] #stage > .afxb-pvw > .afxb-bars > i { back
   /* this category's search: 44 px on the second surface in the strong hairline, its glass and its words in the third ink; the
      vermilion ink round it while it has the caret */
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch { box-sizing: border-box; display: flex; align-items: center; gap: 8px; height: 44px; margin: 8px clamp(12px, calc(16px - (1440px - 100vw) / 40), 16px) 10px; padding: 0 4px 0 12px; border: 1px solid var(--n-line-strong); border-radius: 9px; background: var(--n-s2); color: var(--n-t3); }
-  html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch:focus-within { border-color: var(--n-accent-ink); background: var(--n-s1); }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch-ico { flex: none; width: 18px; height: 18px; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch-input { flex: 1 1 auto; box-sizing: border-box; min-width: 0; height: 100%; margin: 0; padding: 0; background: transparent; border: 0; border-radius: 0; outline: 0; box-shadow: none; font-size: 14px; font-weight: 400; color: var(--n-t1); -webkit-appearance: none; appearance: none; }
   html:root[data-ui="LOOK"][data-theme] body.fxb-b4r-open #afx-browser.fxb-b4r .afxb-csearch-input::placeholder { color: var(--n-t3); opacity: 1; }

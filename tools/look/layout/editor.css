@@ -143,6 +143,7 @@
 @media (max-width: 700px) {
   html:root[data-ui="LOOK"][data-theme] #topbar-m { gap: 0; padding-left: 2px; padding-right: 6px; }
   html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-tbtn { height: 44px; border-radius: 9px; }
+  html:root[data-ui="LOOK"][data-theme] #topbar-m > #m-dup.active { background: var(--n-s3); color: var(--n-t1); }   /* #1387 (18): the chosen layer follows another */
   html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-projname { font-family: var(--font-display, 'Newsreader', Georgia, serif); font-size: 21px; font-weight: 500; letter-spacing: -.01em; line-height: 1.15; color: var(--n-t1); }
   html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-ver { flex: none; box-sizing: border-box; height: 28px; margin: 0 4px; padding: 0 6px; border: 1px solid var(--n-line-strong); border-radius: 999px; font-size: 12px; font-weight: 600; line-height: 26px; letter-spacing: .01em; white-space: nowrap; color: var(--n-t2); background: transparent; }
   html:root[data-ui="LOOK"][data-theme] #topbar-m > .m-ver:active { color: var(--n-accent-ink); border-color: var(--n-accent); }
@@ -293,6 +294,7 @@ html:root[data-ui="LOOK"][data-theme] body.white-chrome.fm-playing #time-readout
     html:root[data-ui="LOOK"][data-theme] #view-bar:not(.hidden) { display: grid; }
     html:root[data-ui="LOOK"][data-theme] #view-bar { position: fixed; position-anchor: --fm-view-options; top: calc(anchor(--fm-view-options bottom, 50%) + 13px);
       right: anchor(--fm-view-options right, 14px); bottom: auto; left: auto; transform: none;
+      z-index: 57;   /* over the layer's panel (55), which rises over the card's two lower rows (#1383 clause 5) */
       grid-template-columns: repeat(5, 44px); column-gap: 0; row-gap: 4px; align-items: stretch; justify-items: stretch;
       box-sizing: border-box; width: 226px; max-height: none; padding: 6px 2px; overflow: visible;
       border: 1px solid var(--n-line-strong); border-radius: 12px; background: var(--n-menu); -webkit-backdrop-filter: none; backdrop-filter: none;

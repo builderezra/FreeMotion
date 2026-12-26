@@ -194,13 +194,13 @@ window.FM = window.FM || {};
     const ctxOK = m.ctxFilterOK != null ? m.ctxFilterOK : !!(FM.ctxFilterOK && FM.ctxFilterOK());
     if (dead.length) {
       lines.push('THIS DEVICE CANNOT RUN CANVAS FILTERS, AND HAS NO WEBGL TO STAND IN. Brightness,');
-      lines.push('Saturation, Contrast, Grayscale, Sepia, Invert, Hue Shift, Blur and Glow will do');
+      lines.push('Saturation, Contrast, Greyscale, Sepia, Invert, Hue Shift, Blur and Glow will do');
       lines.push('NOTHING here, and they fail silently, which is why they work on the PC and not on');
       lines.push('this device. This is queue 645. Send this line; it is the answer that was missing.');
       lines.push('');
     } else if (!ctxOK) {
       lines.push('ⓘ This device has no canvas filters, but Brightness, Saturation, Contrast,');
-      lines.push('Grayscale, Sepia, Invert, Hue Shift, Blur and Glow DO work here, because the app');
+      lines.push('Greyscale, Sepia, Invert, Hue Shift, Blur and Glow DO work here, because the app');
       lines.push('runs them on the graphics chip instead. That is what v14.02 was for, and this line');
       lines.push('is the proof it reached your phone. Nothing is broken.');
       lines.push('');
@@ -607,5 +607,61 @@ window.FM = window.FM || {};
     stop() { this.running = false; FM._videoDrawSink = null; FM._framePhaseSink = null; },   // a stopped sample never reaches finish(): take the draw timer down here too
     // Exposed so the suite can assert the deadline exists without waiting out a real hidden-tab run.
     _hasDeadline() { return this.running; },
+  };
+
+  /* ═══ EFFECTS SPEED TEST (#1392) ═════════════════════════════════════════════════════════════════════════════════════
+   * "I'm lagging like crazy", "My iPhone lagged": the effects he meant are pure arithmetic on every pixel, and how fast his phone
+   * does that cannot be read off a laptop. One tap, about twenty seconds: a built-in photo of 1080 × 1920 is drawn at one size on
+   * every device, with nothing on it, with Soften Skin, Oil Paint, both, Gaussian Blur and a filter at 60 %; first standing still
+   * (worked out once and kept), then sliding, as a clip does (a heavy effect works on a smaller picture then). It draws on a canvas of
+   * its own and touches no project. The text is what he sends: one screenshot, before a change and after it. */
+  const SPEED_W = 648, SPEED_H = 1152, SPEED_STILL = 1100, SPEED_MOVE = 1700;
+  const SPEED = [['Nothing on it', []], ['Soften Skin', ['softskin']], ['Oil Paint', ['oilpaint']], ['Both of them', ['softskin', 'oilpaint']], ['Gaussian Blur', ['blur']], ['Filter at 60 %', null]];
+  async function speedPhoto() {   // soft skin tones with a few hundred edges in them, the same picture every time
+    const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+    const g = c.getContext('2d'), sky = g.createLinearGradient(0, 0, 1080, 1920);
+    sky.addColorStop(0, '#e8b89a'); sky.addColorStop(0.5, '#a8775c'); sky.addColorStop(1, '#2a3a58'); g.fillStyle = sky; g.fillRect(0, 0, 1080, 1920);
+    for (let i = 0; i < 700; i++) { g.fillStyle = 'hsl(' + (i * 37 % 60) + ' 45% ' + (35 + i % 45) + '%)'; g.beginPath(); g.arc(i * 131 % 1080, i * 211 % 1920, 5 + i % 38, 0, 7); g.fill(); }
+    const img = new Image(); img.src = c.toDataURL('image/jpeg', 0.92); await img.decode(); c.width = c.height = 0; return img;
+  }
+  FM.fxSpeed = {
+    running: false, W: SPEED_W, H: SPEED_H, cases: SPEED.map(s => s[0]),
+    /* say(text): the report as it stands, after every line; resolves with it, or with '' when it was stopped or could not start. o: shorter stretches, for the suite */
+    async run(canvas, say, o) {
+      if (this.running || !FM.renderScene || !FM.makeLayer) return '';
+      this.running = true; if (FM.pause && FM.playing) FM.pause();
+      const ver = document.querySelector('.ver'), row = (...c) => c.join('\t'),   // the card gives each its column (js/settings.js, .set-speed-row)
+            lines = ['EFFECTS  ' + (ver ? ver.textContent.trim() : ''), 'DEVICE   ' + device(), '', row('', 'still', 'move', 'size', 'whole')], tell = more => { try { say(lines.concat(more || []).join('\n')); } catch (e) {} };
+      const L = FM.makeLayer('image', { name: 'Speed test', x: 540, y: 960, start: 0, duration: 60 }), project = { name: 'Speed test', width: 1080, height: 1920, fps: 30, duration: 60, background: '#000000' };
+      const inst = (type, params) => { const e = FM.fxRegistry.makeInstance(type); e.id = 'speed_' + type; Object.assign(e.params, params || {}); return e; };
+      const filter = () => { const e = inst(FM.FX_CONTAINER, { strength: 0.6 }); e.effects = [inst('contrast', { amount: 1.2 }), inst('highlightsshadows'), inst('temperature'), inst('vignette')]; return e; };
+      let out = '';
+      try {
+        tell('Drawing the photo…'); const el = await speedPhoto(); FM.media.set(L.id, { kind: 'image', el: el, width: 1080, height: 1920 });
+        canvas.width = SPEED_W; canvas.height = SPEED_H; canvas.__fmKeep = true; const g = canvas.getContext('2d');
+        /* one stretch: how many frames came in `ms`, and how long the middle one took to draw. A device that hangs in one frame is let finish it. */
+        const stretch = async (ms, moves) => {
+          const took = []; let t0 = performance.now(), last = t0, t = 0, small = 1; if (FM._draft) FM._draft.last = 1;
+          while (this.running && (performance.now() - t0 < ms || took.length < 4)) {
+            t += 1 / 30; canvas.__fmDraft = moves ? 1000 / 60 : 0; const a = performance.now(); FM.renderScene(g, { project: project, layers: [L], selectedId: null, selectedIds: [] }, t); took.push(performance.now() - a);
+            if (moves && FM._draft && FM._draft.stage.ms) small = FM._draft.last || 1;
+            await new Promise(r => requestAnimationFrame(r)); last = performance.now(); if (took.length === 1) t0 = last;   // the first one is told by itself
+          }
+          const s = took.slice(1).sort((x, y) => x - y); return { fps: Math.round((took.length - 1) / Math.max(1, last - t0) * 1000), ms: pct(s, 50), first: took[0], small: small };
+        };
+        const num = v => v < 10 ? v.toFixed(1) : String(Math.round(v));
+        await stretch(o ? 60 : 500, false);   // the photo's own first drawing, and the machinery's, are nobody's time
+        for (const c of SPEED) {
+          tell(c[0] + '…'); L.effects = c[1] ? c[1].map(k => inst(k)) : [filter()]; if (FM._still) FM._still.none();   // nothing worked out for the case before may help this one
+          L.transform.x = 540; const a = await stretch((o && o.still) || SPEED_STILL, false); L.transform.x = { kf: [{ t: 0, v: 540, e: 'linear' }, { t: 60, v: 740, e: 'linear' }] }; const b = await stretch((o && o.move) || SPEED_MOVE, true);
+          if (!this.running) break;
+          lines.push(row(c[0], a.fps, b.fps, Math.round(b.small * 100) + '%', num(a.first))); tell();
+        }
+        if (this.running) out = lines.join('\n');
+      } catch (e) { lines.push('It stopped: ' + (e && e.message ? e.message : e)); tell(); }
+      finally { try { FM.media.remove(L.id); } catch (e) {} canvas.width = canvas.height = 0; if (FM.releaseScratchSoon) FM.releaseScratchSoon(); this.running = false; }
+      return out;
+    },
+    stop() { this.running = false; },
   };
 })(window.FM);

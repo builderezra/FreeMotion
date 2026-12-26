@@ -52,10 +52,10 @@ window.FM = window.FM || {};
   const BIG = THUMB + 'big:';            // + mid: ends with the mid, as today's key does
   const memBig = new Map();              // mid -> { s, url }
 
-  function readIndex() {
-    try { const v = JSON.parse(localStorage.getItem(INDEX)); return Array.isArray(v) ? v : []; } catch (e) { return []; }
-  }
-  function writeIndex(list) { try { localStorage.setItem(INDEX, JSON.stringify(list.slice(0, MAX))); } catch (e) {} }
+  /* #1364: through storage.js's own list helpers (#1049). Read here, a damaged list was an empty one: the next start-up sweep deleted every file only the library
+     keeps, and the next import wrote a list of one over the damaged text. A refused write stays without a word, as it always was (`true`). */
+  function readIndex() { return FM.storage.listFor(INDEX); }
+  function writeIndex(list) { FM.storage.saveList(INDEX, list.slice(0, MAX), true); }
   function newMid() { return 'm_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
   // Same file re-imported → same entry. Name+size+mtime is what a File can tell us without reading it.
   function fingerprint(file) {
@@ -63,6 +63,43 @@ window.FM = window.FM || {};
     return [file.name || '', file.size || 0, file.lastModified || 0].join('|');
   }
   function isLib(k) { return typeof k === 'string' && k.indexOf('lib:') === 0; }
+  function entryOf(rec, key) {   // a file's entry in the list
+    // A song imports through the VIDEO path (an mp3 is a <video> with a 0×0 picture), so `kind`
+    // alone can't tell a track from a clip. Record it, so the Add menu can file songs under Audio
+    // instead of burying them among the video thumbnails (Ezra).
+    /* A DIMENSIONLESS VIDEO IS A MEASUREMENT THAT FAILED, NOT A SONG (#686). "No picture" was the
+     * only evidence used here, and it is not sufficient: js/media.js reports width from
+     * el.videoWidth, which is 0 whenever metadata has not arrived by the time finish() runs — the
+     * timeout path, and the MediaRecorder-webm path the file above already flags as "Infinity until
+     * forced". A screen recording is exactly that shape. The verdict was then written as an EXPLICIT
+     * `audio: true`, and isAudio() gives an explicit flag priority ON PURPOSE, so the row could
+     * never be healed: it sat under Add → Audio with a music note, permanently, and the clip was
+     * simply not where he would look for it.
+     * The corroborating evidence was in hand the whole time and never asked for — the File's own
+     * type and name. A file the OS calls a video is never filed as a song just because this app
+     * could not measure it. A file with no type and no dimensions still falls through to the old
+     * heuristic, because for that genuinely ambiguous case the old guess is the right one. */
+    /* ⚠️ THE MIME TYPE OUTRANKS THE EXTENSION, and .webm is why. It is a container used for BOTH
+     * audio and video, so a voice memo recorded in the app arrives as `audio/webm` with a .webm
+     * name — and an extension-first test calls that a video and buries his recordings in the Media
+     * tab. The existing voice-import test caught exactly that. The extension is the FALLBACK, for
+     * the case the type is missing or unhelpful; a file that states it is audio is audio. */
+    const fname = rec.file.name || '', ftype = rec.file.type || '';
+    const saysAudio = /^audio\//i.test(ftype);
+    const saysVideo = !saysAudio && (/^video\//i.test(ftype) || /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(fname));
+    const isAud = (rec.kind || 'image') !== 'image' && !(rec.width > 0 && rec.height > 0) && !saysVideo;
+    return {
+      mid: newMid(), key: key, fp: fingerprint(rec.file),
+      name: rec.file.name || (isAud ? 'Audio' : rec.kind === 'video' ? 'Video' : 'Photo'),
+      kind: rec.kind || 'image',
+      type: ftype,
+      audio: isAud,
+      w: rec.width || 0, h: rec.height || 0,
+      dur: rec.kind === 'video' ? (rec.duration || 0) : 0,
+      size: rec.file.size || 0,
+      added: Date.now(),
+    };
+  }
   /* Point a tile at its shared copy — but only a tile that still names the record it was read from. One
      removed or re-pointed meanwhile (Replace media drops the tiles keyed at the clip it replaces; Clear
      forgets them) is left exactly as it is: the clip being added holds its own pointer either way. */
@@ -95,6 +132,10 @@ window.FM = window.FM || {};
     // redraw) — a tile whose blob has gone is dropped when it's tapped or its thumbnail is built.
     list() { return readIndex(); },
 
+    /* A stored file's entry, made from the file alone, for one whose own was in a damaged list (#1375, js/storage.js filesAgain). Its size and its length are not in the
+       record: 0, as for a file this app could not measure. */
+    entryFor(rec, key) { if (!rec || !rec.file) return null; const e = entryOf(rec, isLib(rec.ref) ? rec.ref : key); e.added = rec.file.lastModified || 0; return e; },
+
     // Called on every successful import. `key` is the IDB key the blob lives under (the layer id).
     add(rec, key) {
       if (!rec || !key || !rec.file) return null;
@@ -114,41 +155,7 @@ window.FM = window.FM || {};
         writeIndex([hit].concat(list.filter(e => e !== hit)));
         return hit.mid;
       }
-      // A song imports through the VIDEO path (an mp3 is a <video> with a 0×0 picture), so `kind`
-      // alone can't tell a track from a clip. Record it, so the Add menu can file songs under Audio
-      // instead of burying them among the video thumbnails (Ezra).
-      /* A DIMENSIONLESS VIDEO IS A MEASUREMENT THAT FAILED, NOT A SONG (#686). "No picture" was the
-       * only evidence used here, and it is not sufficient: js/media.js reports width from
-       * el.videoWidth, which is 0 whenever metadata has not arrived by the time finish() runs — the
-       * timeout path, and the MediaRecorder-webm path the file above already flags as "Infinity until
-       * forced". A screen recording is exactly that shape. The verdict was then written as an EXPLICIT
-       * `audio: true`, and isAudio() gives an explicit flag priority ON PURPOSE, so the row could
-       * never be healed: it sat under Add → Audio with a music note, permanently, and the clip was
-       * simply not where he would look for it.
-       * The corroborating evidence was in hand the whole time and never asked for — the File's own
-       * type and name. A file the OS calls a video is never filed as a song just because this app
-       * could not measure it. A file with no type and no dimensions still falls through to the old
-       * heuristic, because for that genuinely ambiguous case the old guess is the right one. */
-      /* ⚠️ THE MIME TYPE OUTRANKS THE EXTENSION, and .webm is why. It is a container used for BOTH
-       * audio and video, so a voice memo recorded in the app arrives as `audio/webm` with a .webm
-       * name — and an extension-first test calls that a video and buries his recordings in the Media
-       * tab. The existing voice-import test caught exactly that. The extension is the FALLBACK, for
-       * the case the type is missing or unhelpful; a file that states it is audio is audio. */
-      const fname = rec.file.name || '', ftype = rec.file.type || '';
-      const saysAudio = /^audio\//i.test(ftype);
-      const saysVideo = !saysAudio && (/^video\//i.test(ftype) || /\.(mp4|m4v|mov|webm|mkv|avi|3gp)$/i.test(fname));
-      const isAud = (rec.kind || 'image') !== 'image' && !(rec.width > 0 && rec.height > 0) && !saysVideo;
-      const entry = {
-        mid: newMid(), key: shared || key, fp: fp,
-        name: rec.file.name || (isAud ? 'Audio' : rec.kind === 'video' ? 'Video' : 'Photo'),
-        kind: rec.kind || 'image',
-        type: ftype,
-        audio: isAud,
-        w: rec.width || 0, h: rec.height || 0,
-        dur: rec.kind === 'video' ? (rec.duration || 0) : 0,
-        size: rec.file.size || 0,
-        added: Date.now(),
-      };
+      const entry = entryOf(rec, shared || key);
       writeIndex([entry].concat(list));
       return entry.mid;
     },
